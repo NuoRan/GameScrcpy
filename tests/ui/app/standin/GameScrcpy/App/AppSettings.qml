@@ -13,13 +13,22 @@ QtObject {
     property int retries: 0
     property bool toursQuiet: false
     property bool toursRunning: false
+    property bool wholeTourRunning: false
     property var holding: []
+    property var wholeHolding: []
+    property bool welcomeTourDue: false
+    property int welcomePostponed: 0
 
-    function holdTour(tour, running) {
-        const at = holding.indexOf(tour)
-        holding = running && at < 0 ? holding.concat([tour])
-                 : !running && at >= 0 ? holding.filter(each => each !== tour) : holding
+    function holdTour(tour, running, wholeApp) {
+        holding = holding.filter(each => each !== tour)
+        wholeHolding = wholeHolding.filter(each => each !== tour)
+        if (running) {
+            holding = holding.concat([tour])
+            if (wholeApp === true)
+                wholeHolding = wholeHolding.concat([tour])
+        }
         toursRunning = holding.length > 0
+        wholeTourRunning = wholeHolding.length > 0
     }
     property string palette: ""
     property bool systemReducedMotion: false
@@ -71,5 +80,16 @@ QtObject {
     }
 
     function markTourSeen(key) {
+    }
+
+    function postponeWelcomeTour() {
+        welcomePostponed += 1
+        if (welcomePostponed >= 2)
+            welcomeTourDue = false
+    }
+
+    function resetWelcomeTour() {
+        welcomePostponed = 0
+        welcomeTourDue = true
     }
 }

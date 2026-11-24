@@ -787,6 +787,100 @@ TEST_CASE("ADR-0110: each guided tour is remembered once it is finished or skipp
     }
 }
 
+TEST_CASE("R11: the whole-app tour comes back after two Later answers and stops asking after that")
+{
+    const TemporaryDirectory directory;
+    {
+        int due = 0;
+        AppSettings settings(directory.path());
+        QObject::connect(&settings, &AppSettings::welcomeTourChanged, &settings, [&due] { ++due; });
+        CHECK(settings.welcomeTourDue());
+
+        settings.postponeWelcomeTour();
+        CHECK(settings.welcomeTourDue());
+        CHECK_FALSE(settings.tourSeen(QStringLiteral("welcome")));
+        CHECK(due == 1);
+
+        settings.postponeWelcomeTour();
+        CHECK_FALSE(settings.welcomeTourDue());
+        CHECK(due == 2);
+
+        settings.postponeWelcomeTour();
+        CHECK_FALSE(settings.welcomeTourDue());
+        CHECK(due == 2);
+    }
+    {
+        AppSettings settings(directory.path());
+        CHECK_FALSE(settings.welcomeTourDue());
+    }
+    {
+        AppSettings settings(directory.path());
+        settings.resetWelcomeTour();
+        CHECK(settings.welcomeTourDue());
+    }
+}
+
+TEST_CASE("R11: seeing the whole-app tour is remembered, and seeing it again is asked for on purpose")
+{
+    const TemporaryDirectory directory;
+    {
+        AppSettings settings(directory.path());
+        settings.markTourSeen(QStringLiteral("welcome"));
+        CHECK_FALSE(settings.welcomeTourDue());
+        CHECK(settings.tourSeen(QStringLiteral("welcome")));
+    }
+    {
+        AppSettings settings(directory.path());
+        CHECK_FALSE(settings.welcomeTourDue());
+        settings.resetWelcomeTour();
+        CHECK(settings.welcomeTourDue());
+        CHECK_FALSE(settings.tourSeen(QStringLiteral("welcome")));
+    }
+    {
+        AppSettings settings(directory.path());
+        settings.postponeWelcomeTour();
+        settings.postponeWelcomeTour();
+        CHECK_FALSE(settings.welcomeTourDue());
+        settings.resetTours();
+        CHECK(settings.welcomeTourDue());
+    }
+}
+
+TEST_CASE("R11: a running whole-app tour is known so that page tours wait for it, and that is not saved")
+{
+    const TemporaryDirectory directory;
+    {
+        int changes = 0;
+        AppSettings settings(directory.path());
+        QObject::connect(&settings, &AppSettings::toursRunningChanged, &settings, [&changes] { ++changes; });
+        QObject page;
+        QObject whole;
+        CHECK_FALSE(settings.toursRunning());
+        CHECK_FALSE(settings.wholeTourRunning());
+        settings.holdTour(&page, true);
+        CHECK(settings.toursRunning());
+        CHECK_FALSE(settings.wholeTourRunning());
+        CHECK(changes == 1);
+        settings.holdTour(&whole, true, true);
+        CHECK(settings.wholeTourRunning());
+        CHECK(changes == 2);
+        settings.holdTour(&whole, true, true);
+        CHECK(changes == 2);
+        settings.holdTour(&whole, false, true);
+        CHECK_FALSE(settings.wholeTourRunning());
+        CHECK(settings.toursRunning());
+        CHECK(changes == 3);
+        settings.holdTour(&page, false);
+        CHECK_FALSE(settings.toursRunning());
+        CHECK(changes == 4);
+    }
+    {
+        AppSettings settings(directory.path());
+        CHECK_FALSE(settings.toursRunning());
+        CHECK_FALSE(settings.wholeTourRunning());
+    }
+}
+
 TEST_CASE("ADR-0110: tours keep quiet while the setup guide or a dialog is open, and that is not saved")
 {
     const TemporaryDirectory directory;

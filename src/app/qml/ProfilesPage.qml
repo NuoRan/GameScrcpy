@@ -426,6 +426,8 @@ Item {
     Flickable {
         id: content
 
+        objectName: "profilesList"
+
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: alerts.bottom

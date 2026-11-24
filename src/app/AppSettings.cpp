@@ -36,6 +36,7 @@ namespace gs::app {
 namespace {
 
 constexpr std::chrono::milliseconds kSettle{300};
+constexpr std::string_view kWelcomeTourKey = "welcome";
 
 template <typename E, std::size_t N>
 QString nameOf(E value, const std::array<std::string_view, N>& names)
@@ -867,6 +868,9 @@ void AppSettings::markTourSeen(const QString& key)
     next.hints.tours.push_back(key.toStdString());
     m_file.update(next);
     emit toursChanged();
+    if (key == QString::fromLatin1(kWelcomeTourKey)) {
+        emit welcomeTourChanged();
+    }
 }
 
 void AppSettings::resetTour(const QString& key)
@@ -892,13 +896,15 @@ void AppSettings::resetTour(const QString& key)
 
 void AppSettings::resetTours()
 {
-    if (m_file.document().hints.tours.empty()) {
+    if (m_file.document().hints.tours.empty() && m_file.document().hints.welcomeLater == 0) {
         return;
     }
     settings::Settings next = m_file.document();
     next.hints.tours.clear();
+    next.hints.welcomeLater = 0;
     m_file.update(next);
     emit toursChanged();
+    emit welcomeTourChanged();
 }
 
 void AppSettings::setToursQuiet(bool quiet)
@@ -910,26 +916,68 @@ void AppSettings::setToursQuiet(bool quiet)
     emit toursQuietChanged();
 }
 
-void AppSettings::holdTour(QObject* tour, bool running)
+void AppSettings::holdTour(QObject* tour, bool running, bool wholeApp)
 {
     if (tour == nullptr) {
         return;
     }
-    const bool before = !m_toursHolding.empty();
+    const bool anyBefore = !m_toursHolding.empty();
+    const bool wholeBefore = !m_wholeToursHolding.empty();
     if (running) {
         if (m_toursHolding.insert(tour).second) {
             QObject::connect(tour, &QObject::destroyed, this, [this](QObject* gone) {
-                if (m_toursHolding.erase(gone) > 0 && m_toursHolding.empty()) {
+                const bool anyWas = !m_toursHolding.empty();
+                const bool wholeWas = !m_wholeToursHolding.empty();
+                m_toursHolding.erase(gone);
+                m_wholeToursHolding.erase(gone);
+                if (anyWas != !m_toursHolding.empty() || wholeWas != !m_wholeToursHolding.empty()) {
                     emit toursRunningChanged();
                 }
             });
         }
+        if (wholeApp) {
+            m_wholeToursHolding.insert(tour);
+        } else {
+            m_wholeToursHolding.erase(tour);
+        }
     } else {
         m_toursHolding.erase(tour);
+        m_wholeToursHolding.erase(tour);
     }
-    if ((!m_toursHolding.empty()) != before) {
+    if (anyBefore != !m_toursHolding.empty() || wholeBefore != !m_wholeToursHolding.empty()) {
         emit toursRunningChanged();
     }
+}
+
+bool AppSettings::welcomeTourDue() const
+{
+    const settings::Hints& hints = m_file.document().hints;
+    return !tourSeen(QString::fromLatin1(kWelcomeTourKey)) && hints.welcomeLater < settings::Hints::kMaxWelcomeLater;
+}
+
+void AppSettings::postponeWelcomeTour()
+{
+    if (m_file.document().hints.welcomeLater >= settings::Hints::kMaxWelcomeLater) {
+        return;
+    }
+    settings::Settings next = m_file.document();
+    ++next.hints.welcomeLater;
+    m_file.update(next);
+    emit welcomeTourChanged();
+}
+
+void AppSettings::resetWelcomeTour()
+{
+    const bool seen = tourSeen(QString::fromLatin1(kWelcomeTourKey));
+    if (!seen && m_file.document().hints.welcomeLater == 0) {
+        return;
+    }
+    settings::Settings next = m_file.document();
+    next.hints.welcomeLater = 0;
+    std::erase(next.hints.tours, std::string(kWelcomeTourKey));
+    m_file.update(next);
+    emit toursChanged();
+    emit welcomeTourChanged();
 }
 
 QString AppSettings::acknowledgedCrash() const

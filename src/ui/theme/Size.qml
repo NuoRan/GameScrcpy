@@ -236,4 +236,9 @@ QtObject {
     final readonly property int scrollBarWide: 8
     final readonly property int scrollBarThumbMin: 28
     final readonly property int selectListMax: 352
+    final readonly property int tourCard: 380
+    final readonly property int tourArt: 120
+    final readonly property int tourDot: 6
+    final readonly property int tourDotActive: 16
+    final readonly property int tourProgress: 3
 }

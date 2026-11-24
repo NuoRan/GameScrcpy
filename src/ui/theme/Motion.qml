@@ -12,6 +12,8 @@ QtObject {
     readonly property int pulse: 1000
     readonly property real pulseLow: 0.35
     readonly property int tick: 1000
+    readonly property int tourRing: 1600
+    readonly property int tourNudge: 320
 
     readonly property int tooltipDelay: 500
     readonly property int toastStay: 3000

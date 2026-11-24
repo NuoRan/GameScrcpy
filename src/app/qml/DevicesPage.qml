@@ -279,6 +279,7 @@ Item {
         Button {
             id: pairButton
 
+            objectName: "devicesPair"
             iconName: "wifi"
             text: qsTr("Wireless pairing")
             onClicked: Commands.trigger("wireless.pair")
@@ -439,6 +440,7 @@ Item {
             id: deviceCard
 
             required property int index
+            objectName: "deviceCard"
             width: ListView.view.width
             onCaptureSettingsRequested: captureSheet.show(deviceCard.serial)
             onCaptureAssignRequested: assignDialog.show(deviceCard.serial, deviceCard.capture)
