@@ -2,6 +2,7 @@ package com.gamescrcpy.server.wrappers;
 
 import android.os.Process;
 import android.view.DisplayCutout;
+import com.gamescrcpy.server.Log;
 import com.gamescrcpy.server.device.DisplaySnapshot;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -117,15 +118,23 @@ public final class Displays {
     private long refreshMilliHz(Object info) {
         try {
             final float hz = (float) fields.info.getMethod("getRefreshRate").invoke(info);
-            return Math.round(hz * 1000.0);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            try {
-                final Object mode = fields.info.getMethod("getMode").invoke(info);
-                return Math.round(((android.view.Display.Mode) mode).getRefreshRate() * 1000.0);
-            } catch (ReflectiveOperationException | RuntimeException e2) {
-                return 60_000;
+            if (hz > 0) {
+                return Math.round(hz * 1000.0);
             }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Log.d("the refresh rate is not readable through getRefreshRate: " + e);
         }
+        try {
+            final Object mode = fields.info.getMethod("getMode").invoke(info);
+            final float hz = ((android.view.Display.Mode) mode).getRefreshRate();
+            if (hz > 0) {
+                return Math.round(hz * 1000.0);
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Log.d("the refresh rate is not readable through getMode: " + e);
+        }
+        Log.w("this phone does not say how fast its display refreshes, so the encoder is not told a frame rate");
+        return 0;
     }
 
     private static final class Fields {

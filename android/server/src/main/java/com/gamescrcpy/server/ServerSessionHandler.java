@@ -529,7 +529,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
     }
 
     private int foregroundDisplay() {
-        return Math.max(0, video.videoDisplay());
+        return video.videoDisplay();
     }
 
     private void foregroundChanged(String packageName, String activity, boolean game) {
