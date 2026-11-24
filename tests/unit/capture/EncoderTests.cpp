@@ -237,16 +237,20 @@ TEST_CASE("R11: the recording encoder counts the packets it really produced and 
         CHECK(encoder.encoded() == 0);
         CHECK(encoder.problem().empty());
         const PixelBox region{0, 0, 256, 128};
-        for (int index = 0; index < 8; ++index) {
-            const std::int64_t at = 1'000'000 + std::int64_t{index} * 16'667;
-            encoder.encode(halves(256, 128, at), region, at);
-        }
-        if (!packets.waitFor(3, 10s)) {
+        encoder.encode(halves(256, 128, 1'000'000), region, 1'000'000);
+        if (!packets.waitFor(1, 10s)) {
             MESSAGE("no H.264 encoder on this system (" << encoder.problem() << "): skipped");
             CHECK_FALSE(encoder.problem().empty());
             CHECK(encoder.encoded() == 0);
             return;
         }
+        bool secondFrame = false;
+        for (int index = 1; index < 12 && !secondFrame; ++index) {
+            const std::int64_t at = 1'000'000 + std::int64_t{index} * 16'667;
+            encoder.encode(halves(256, 128, at), region, at);
+            secondFrame = packets.waitFor(4, 500ms);
+        }
+        REQUIRE(secondFrame);
         CHECK(encoder.encoded() >= 1);
         CHECK(encoder.hardware() == false);
         CHECK(failures.empty());

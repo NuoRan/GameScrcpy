@@ -248,17 +248,25 @@ bool setVideoTypes(Transform& transform, int width, int height)
 void tuneForLiveRecording(IMFTransform& transform)
 {
     ComPtr<ICodecAPI> codec;
-    if (FAILED(transform.QueryInterface(IID_PPV_ARGS(&codec)))) {
+    if (const HRESULT queried = transform.QueryInterface(IID_PPV_ARGS(&codec)); FAILED(queried)) {
+        log::warning(kLog, "the recording encoder cannot be tuned for live pictures: 0x{:08X}",
+                     static_cast<unsigned>(queried));
         return;
     }
     VARIANT lowLatency{};
     lowLatency.vt = VT_BOOL;
     lowLatency.boolVal = VARIANT_TRUE;
-    static_cast<void>(codec->SetValue(&CODECAPI_AVLowLatencyMode, &lowLatency));
+    if (const HRESULT set = codec->SetValue(&CODECAPI_AVLowLatencyMode, &lowLatency); FAILED(set)) {
+        log::warning(kLog, "the recording encoder does not take low-latency mode and may hold pictures back: 0x{:08X}",
+                     static_cast<unsigned>(set));
+    }
     VARIANT pictures{};
     pictures.vt = VT_UI4;
     pictures.ulVal = kNominalRate * 2;
-    static_cast<void>(codec->SetValue(&CODECAPI_AVEncMPVGOPSize, &pictures));
+    if (const HRESULT set = codec->SetValue(&CODECAPI_AVEncMPVGOPSize, &pictures); FAILED(set)) {
+        log::warning(kLog, "the recording encoder does not take a key frame interval: 0x{:08X}",
+                     static_cast<unsigned>(set));
+    }
 }
 
 bool openVideo(Transform& transform, IMFDXGIDeviceManager* manager, int width, int height, bool hardware)
@@ -291,11 +299,11 @@ bool openVideo(Transform& transform, IMFDXGIDeviceManager* manager, int width, i
             return false;
         }
     }
+    tuneForLiveRecording(*transform.mft.Get());
     if (!setVideoTypes(transform, width, height) || !refreshStreamInfo(transform)) {
         transform = {};
         return false;
     }
-    tuneForLiveRecording(*transform.mft.Get());
     static_cast<void>(transform.mft->ProcessMessage(MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0));
     static_cast<void>(transform.mft->ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0));
     return true;
