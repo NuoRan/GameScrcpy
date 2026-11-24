@@ -14,7 +14,6 @@ Item {
     property bool allowed: true
     property bool editorUnsaved: false
     property bool open: false
-    property int tours: 0
     property real bubbleRight: Theme.space.lg
     property real bubbleBottom: Theme.space.lg
     property real rightGap: Theme.space.lg
@@ -93,7 +92,7 @@ Item {
     Rectangle {
         id: bubble
 
-        readonly property bool wanted: corner.bubbleShown && !corner.open && corner.tours === 0
+        readonly property bool wanted: corner.bubbleShown && !corner.open && !AppSettings.toursRunning
 
         objectName: "aiBubble"
         visible: opacity > 0

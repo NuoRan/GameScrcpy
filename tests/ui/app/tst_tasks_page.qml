@@ -1,0 +1,76 @@
+import QtQuick
+import QtTest
+import GameScrcpy.App
+
+Item {
+    id: root
+
+    width: 1100
+    height: 700
+
+    TestCase {
+        id: test
+
+        name: "TasksPage"
+        when: windowShown
+
+        property var page: null
+
+        function reset() {
+            TaskLibrary.calls = []
+            TaskLibrary.tasks = []
+            DeviceManager.calls = []
+            DeviceManager.taskRuns = []
+            DeviceManager.taskHistory = []
+            DeviceManager.mirrors = []
+            AppSettings.toursQuiet = true
+        }
+
+        function makePage(): var {
+            const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/TasksPage.qml"))
+            compare(component.status, Component.Ready, component.errorString())
+            const item = component.createObject(root, { width: root.width, height: root.height })
+            verify(item !== null)
+            return item
+        }
+
+        function init() {
+            failOnWarning(/.?/)
+            test.reset()
+            test.page = test.makePage()
+        }
+
+        function cleanup() {
+            if (test.page !== null)
+                test.page.destroy()
+            test.page = null
+            AppSettings.toursQuiet = false
+        }
+
+        function test_R11_yesterdaysRunIsNotCalledTodayWhenNothingIsRunning() {
+            const midnight = new Date(2026, 4, 20, 0, 0, 0, 0)
+            const yesterday = new Date(2026, 4, 19, 23, 50, 0, 0)
+            test.page.dayStart = midnight.getTime()
+
+            const label = test.page.whenText(yesterday.getTime())
+            verify(!label.startsWith("Today"))
+            compare(label, "5/19 23:50")
+
+            const today = new Date(2026, 4, 20, 9, 5, 0, 0)
+            compare(test.page.whenText(today.getTime()), "Today 09:05")
+        }
+
+        function test_R11_theDayFollowsTheCalendarNotTheLastRun() {
+            compare(DeviceManager.taskRuns.length, 0)
+            compare(test.page.dayStart, test.page.midnight(Date.now()))
+
+            const rollover = test.page.nextMidnight(test.page.dayStart)
+            const hours = (rollover - test.page.dayStart) / 3600000
+            verify(hours >= 23 && hours <= 25)
+            const next = new Date(rollover)
+            compare(next.getHours(), 0)
+            compare(next.getMinutes(), 0)
+            compare(test.page.midnight(rollover), rollover)
+        }
+    }
+}

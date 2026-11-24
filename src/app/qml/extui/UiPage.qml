@@ -9,12 +9,20 @@ Item {
     id: page
 
     property string entryId: ""
-    property var known: null
     property var opened: null
-    readonly property var entry: ExtensionPanels.panels.find(each => each.where === "page"
-                                                                     && each.id === page.entryId) ?? null
-    readonly property bool knownFits: page.known !== null && page.known.id === page.entryId
-    readonly property var shownEntry: page.entry ?? (page.knownFits ? page.known : null)
+
+    readonly property var panel: ExtensionPanels.panels.find(each => each.where === "page"
+                                                                    && each.id === page.entryId) ?? null
+    readonly property var installed: ExtensionHost.entries.find(each =>
+        (each.panels ?? []).some(declared => each.id + "/" + declared.name === page.entryId)) ?? null
+    readonly property var entry: page.panel
+    readonly property bool gone: page.entryId !== "" && page.panel === null
+                                 && (page.installed === null || page.installed.enabled !== true)
+    readonly property string title: page.panel !== null ? page.panel.title
+                                         : page.installed !== null ? page.installed.name : ""
+    readonly property string extensionName: page.panel !== null ? page.panel.extensionName
+                                                : page.installed !== null ? page.installed.name : ""
+    readonly property string icon: page.panel !== null ? page.panel.icon : ""
 
     function announce() {
         const wanted = page.visible ? page.entry : null
@@ -30,11 +38,7 @@ Item {
     }
 
     objectName: "extensionPage"
-    onEntryChanged: {
-        if (page.entry !== null)
-            page.known = page.entry
-        page.announce()
-    }
+    onEntryChanged: page.announce()
     onVisibleChanged: page.announce()
     Component.onDestruction: {
         if (page.opened !== null)
@@ -52,7 +56,7 @@ Item {
         Tile {
             anchors.verticalCenter: parent.verticalCenter
             large: true
-            iconName: page.shownEntry !== null && page.shownEntry.icon !== "" ? page.shownEntry.icon : "puzzle"
+            iconName: page.icon !== "" ? page.icon : "puzzle"
             tone: "azure"
         }
 
@@ -61,9 +65,10 @@ Item {
             width: Math.max(0, header.width - Theme.size.tileLarge - header.spacing)
 
             Text {
+                objectName: "extensionPageTitle"
                 width: parent.width
                 textFormat: Text.PlainText
-                text: page.shownEntry !== null ? page.shownEntry.title : ""
+                text: page.title
                 color: Theme.colors.textPrimary
                 font.pixelSize: Theme.type.display.size
                 font.weight: Theme.type.display.weight
@@ -71,10 +76,11 @@ Item {
             }
 
             Text {
+                objectName: "extensionPageExtension"
                 width: parent.width
                 visible: text !== ""
                 textFormat: Text.PlainText
-                text: page.shownEntry !== null ? page.shownEntry.extensionName : ""
+                text: page.extensionName
                 color: Theme.colors.textTertiary
                 font.pixelSize: Theme.type.body.size
                 elide: Text.ElideRight
@@ -88,8 +94,23 @@ Item {
         y: header.y + header.height + Theme.space.lg
         width: Math.min(page.width - 2 * x, Theme.size.readableWidth)
         height: Math.max(0, page.height - y - Theme.size.panelPaddingV)
-        entry: page.entry
-        waitingFor: page.shownEntry !== null ? page.shownEntry.extensionName : ""
+        visible: !page.gone
+        entry: page.panel
+        waitingFor: page.installed !== null ? page.installed.name : ""
         onReleased: page.forceActiveFocus()
+    }
+
+    Text {
+        objectName: "extensionPageGone"
+        x: Theme.size.panelPaddingH
+        y: header.y + header.height + Theme.space.lg
+        width: Math.min(page.width - 2 * x, Theme.size.readableWidth)
+        visible: page.gone
+        horizontalAlignment: Text.AlignHCenter
+        textFormat: Text.PlainText
+        text: qsTr("This extension is turned off or was removed, so it cannot draw this page.")
+        color: Theme.colors.textTertiary
+        font.pixelSize: Theme.type.label.size
+        wrapMode: Text.Wrap
     }
 }

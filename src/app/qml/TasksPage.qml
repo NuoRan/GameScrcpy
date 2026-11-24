@@ -12,6 +12,7 @@ Item {
 
     property string chosen
     property double now: Date.now()
+    property double dayStart: page.midnight(Date.now())
     readonly property var tasks: TaskLibrary.tasks
     readonly property var runs: DeviceManager.taskRuns
     readonly property var history: DeviceManager.taskHistory
@@ -25,6 +26,28 @@ Item {
 
     function runsOf(id: string): var {
         return page.runs.filter(run => run.task === id)
+    }
+
+    function midnight(ms: double): double {
+        const at = new Date(ms)
+        at.setHours(0, 0, 0, 0)
+        return at.getTime()
+    }
+
+    function nextMidnight(ms: double): double {
+        const at = new Date(page.midnight(ms))
+        at.setDate(at.getDate() + 1)
+        return at.getTime()
+    }
+
+    function settleDay() {
+        const now = Date.now()
+        page.dayStart = page.midnight(now)
+        dayTimer.interval = Math.max(1, page.nextMidnight(now) - now)
+        if (page.visible)
+            dayTimer.restart()
+        else
+            dayTimer.stop()
     }
 
     function elapsed(startedMs: double): string {
@@ -110,7 +133,7 @@ Item {
 
     function whenText(ms: double): string {
         const when = new Date(ms)
-        const today = new Date(page.now)
+        const today = new Date(page.dayStart)
         const time = String(when.getHours()).padStart(2, "0") + ":" + String(when.getMinutes()).padStart(2, "0")
         return when.toDateString() === today.toDateString() ? qsTr("Today %1").arg(time)
                                                           : (when.getMonth() + 1) + "/" + when.getDate() + " " + time
@@ -121,6 +144,16 @@ Item {
         repeat: true // source-rule-allow R9: the task list shows how long each run has been going
         running: page.visible && page.runs.length > 0
         onTriggered: page.now = Date.now()
+    }
+
+    onVisibleChanged: page.settleDay()
+    Component.onCompleted: page.settleDay()
+
+    Timer {
+        id: dayTimer
+
+        interval: 1 // source-rule-allow R9: midnight is a calendar boundary, so the label has no signal to wait for
+        onTriggered: page.settleDay()
     }
 
     Row {

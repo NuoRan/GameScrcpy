@@ -85,7 +85,6 @@ Item {
         }
 
         function test_R10_aMirroringPhoneKeepsTheInstallButtonAndHasNoProblem() {
-            AppCatalog.ready = true
             AppCatalog.canInstall = true
             AppCatalog.needsMirror = false
 
@@ -94,6 +93,26 @@ Item {
 
             const install = findChild(test.page, "installApkButton")
             verify(install.enabled)
+        }
+
+        function test_R11_thePageOpensItsPhoneOnceAndAgainOnlyForAnother() {
+            test.page.destroy()
+            test.page = null
+            AppCatalog.calls = []
+
+            const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/AppsPage.qml"))
+            compare(component.status, Component.Ready, component.errorString())
+            test.page = component.createObject(root, { width: root.width, height: root.height, serial: "A" })
+            verify(test.page !== null)
+            compare(AppCatalog.calls.filter(call => call.call === "openFor").length, 1)
+
+            test.page.target = "display:1"
+            compare(AppCatalog.calls.filter(call => call.call === "openFor").length, 2)
+
+            test.page.serial = "B"
+            const opened = AppCatalog.calls.filter(call => call.call === "openFor")
+            compare(opened.length, 3)
+            compare(opened[2].serial, "B")
         }
     }
 }

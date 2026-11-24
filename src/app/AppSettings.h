@@ -47,6 +47,7 @@ class AppSettings : public QObject
     Q_PROPERTY(bool setupGuideShown READ setupGuideShown NOTIFY hintsChanged FINAL)
     Q_PROPERTY(bool disclaimerShown READ disclaimerShown NOTIFY hintsChanged FINAL)
     Q_PROPERTY(bool toursQuiet READ toursQuiet WRITE setToursQuiet NOTIFY toursQuietChanged FINAL)
+    Q_PROPERTY(bool toursRunning READ toursRunning NOTIFY toursRunningChanged FINAL)
     Q_PROPERTY(int sponsorMilestone READ sponsorMilestone NOTIFY hintsChanged FINAL)
     Q_PROPERTY(QString saveProblem READ saveProblem NOTIFY saveProblemChanged FINAL)
 
@@ -71,9 +72,11 @@ public:
 
     [[nodiscard]] QVariantMap values() const;
     Q_INVOKABLE bool setValue(const QString& path, const QVariant& value);
+    Q_INVOKABLE bool setValues(const QVariantMap& values);
     [[nodiscard]] QVariantMap overrides() const;
     [[nodiscard]] QVariantMap invalidOverrides() const;
     Q_INVOKABLE bool setDeviceValue(const QString& id, const QString& path, const QVariant& value);
+    Q_INVOKABLE bool setDeviceValues(const QString& id, const QVariantMap& values);
     Q_INVOKABLE void resetDeviceValue(const QString& id, const QString& path);
 
     Q_INVOKABLE bool placeWindow(QWindow* window, const QString& which = QStringLiteral("hub"));
@@ -118,6 +121,8 @@ public:
     Q_INVOKABLE void resetTours();
     [[nodiscard]] bool toursQuiet() const noexcept { return m_toursQuiet; }
     void setToursQuiet(bool quiet);
+    [[nodiscard]] bool toursRunning() const noexcept { return !m_toursHolding.empty(); }
+    Q_INVOKABLE void holdTour(QObject* tour, bool running);
     [[nodiscard]] QString acknowledgedCrash() const;
     void acknowledgeCrash(const QString& name);
     [[nodiscard]] int launches() const;
@@ -146,6 +151,7 @@ signals:
     void hintsChanged();
     void toursChanged();
     void toursQuietChanged();
+    void toursRunningChanged();
     void saveBusy();
     void saveProblemChanged();
     void mcpClientsChanged();
@@ -175,6 +181,7 @@ private:
     bool m_systemReducedMotion = false;
     bool m_systemReducedTransparency = false;
     bool m_toursQuiet = false;
+    std::set<QObject*> m_toursHolding;
     std::optional<std::chrono::steady_clock::time_point> m_busyShown;
     mutable std::set<std::string> m_reportedOverrides;
     QStringList m_languagePacks;

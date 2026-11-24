@@ -12,21 +12,40 @@ QtObject {
     property string saveProblem: ""
     property int retries: 0
     property bool toursQuiet: false
+    property bool toursRunning: false
+    property var holding: []
+
+    function holdTour(tour, running) {
+        const at = holding.indexOf(tour)
+        holding = running && at < 0 ? holding.concat([tour])
+                 : !running && at >= 0 ? holding.filter(each => each !== tour) : holding
+        toursRunning = holding.length > 0
+    }
     property string palette: ""
     property bool systemReducedMotion: false
     property bool systemReducedTransparency: false
 
     function setValue(path, value) {
-        const next = Object.assign({}, values)
-        next[path] = value
-        values = next
+        return setValues({ [path]: value })
+    }
+
+    function setValues(values) {
+        const next = Object.assign({}, this.values)
+        for (const path of Object.keys(values))
+            next[path] = values[path]
+        this.values = next
         globalWrites += 1
         return true
     }
 
     function setDeviceValue(device, path, value) {
+        return setDeviceValues(device, { [path]: value })
+    }
+
+    function setDeviceValues(device, values) {
         const devices = Object.assign({}, deviceValues)
-        devices[device + "/" + path] = value
+        for (const path of Object.keys(values))
+            devices[device + "/" + path] = values[path]
         deviceValues = devices
         deviceWrites += 1
         return true

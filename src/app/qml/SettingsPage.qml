@@ -794,7 +794,8 @@ Item {
                         description: [touchMethod.baseDescription, touchMethod.methodInfo]
                                      .filter(text => text !== "").join("\n\n")
                         confirmFirst: ["aoa"]
-                        fact: [touchMethod.stateText, touchMethod.blockedText].filter(text => text !== "").join("\n")
+                        fact: [touchMethod.stateText, touchMethod.blockedText, touchMethod.writeProblem]
+                              .filter(text => text !== "").join("\n")
                         onConfirmationWanted: option => touchMethod.pending = String(option)
                         onCurrentChanged: touchMethod.pending = ""
                     }
@@ -854,7 +855,7 @@ Item {
                                 onActionTriggered: {
                                     const option = touchMethod.pending
                                     touchMethod.pending = ""
-                                    touchMethod.choose(option)
+                                    touchMethod.apply(option)
                                 }
                             }
 

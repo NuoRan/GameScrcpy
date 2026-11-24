@@ -403,11 +403,18 @@ QVariantMap AppSettings::values() const
 
 bool AppSettings::setValue(const QString& path, const QVariant& value)
 {
-    const settings::Entry* entry = settings::findSetting(path.toStdString());
-    const auto converted = entry != nullptr ? fromVariant(*entry, value) : std::nullopt;
+    return setValues(QVariantMap{{path, value}});
+}
+
+bool AppSettings::setValues(const QVariantMap& values)
+{
     settings::Settings next = m_file.document();
-    if (!converted || !settings::assign(next, entry->path, *converted)) {
-        return false;
+    for (auto each = values.constBegin(); each != values.constEnd(); ++each) {
+        const settings::Entry* entry = settings::findSetting(each.key().toStdString());
+        const auto converted = entry != nullptr ? fromVariant(*entry, each.value()) : std::nullopt;
+        if (!converted || !settings::assign(next, entry->path, *converted)) {
+            return false;
+        }
     }
     if (next.general.language != m_file.document().general.language && !offersLanguage(next.general.language)) {
         return false;
@@ -465,18 +472,27 @@ QVariantMap AppSettings::invalidOverrides() const
 
 bool AppSettings::setDeviceValue(const QString& id, const QString& path, const QVariant& value)
 {
-    const settings::Entry* entry = settings::findSetting(path.toStdString());
-    const auto converted = entry != nullptr ? fromVariant(*entry, value) : std::nullopt;
+    return setDeviceValues(id, QVariantMap{{path, value}});
+}
+
+bool AppSettings::setDeviceValues(const QString& id, const QVariantMap& values)
+{
     settings::DeviceSettings next = device(id.toStdString());
-    if (!converted || !settings::setOverride(next, entry->path, *converted)) {
-        return false;
+    QStringList paths;
+    for (auto each = values.constBegin(); each != values.constEnd(); ++each) {
+        const settings::Entry* entry = settings::findSetting(each.key().toStdString());
+        const auto converted = entry != nullptr ? fromVariant(*entry, each.value()) : std::nullopt;
+        if (!converted || !settings::setOverride(next, entry->path, *converted)) {
+            return false;
+        }
+        paths.append(QString::fromStdString(entry->path));
     }
     const bool changed = next != device(id.toStdString());
     if (!setDevice(id.toStdString(), next)) {
         return false;
     }
     if (changed) {
-        publishSettingsChanged({QString::fromStdString(entry->path)}, {}, {}, id);
+        publishSettingsChanged(paths, {}, {}, id);
     }
     return true;
 }
@@ -892,6 +908,28 @@ void AppSettings::setToursQuiet(bool quiet)
     }
     m_toursQuiet = quiet;
     emit toursQuietChanged();
+}
+
+void AppSettings::holdTour(QObject* tour, bool running)
+{
+    if (tour == nullptr) {
+        return;
+    }
+    const bool before = !m_toursHolding.empty();
+    if (running) {
+        if (m_toursHolding.insert(tour).second) {
+            QObject::connect(tour, &QObject::destroyed, this, [this](QObject* gone) {
+                if (m_toursHolding.erase(gone) > 0 && m_toursHolding.empty()) {
+                    emit toursRunningChanged();
+                }
+            });
+        }
+    } else {
+        m_toursHolding.erase(tour);
+    }
+    if ((!m_toursHolding.empty()) != before) {
+        emit toursRunningChanged();
+    }
 }
 
 QString AppSettings::acknowledgedCrash() const

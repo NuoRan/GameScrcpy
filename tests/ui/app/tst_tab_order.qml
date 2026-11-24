@@ -56,5 +56,43 @@ Item {
             before.destroy()
             after.destroy()
         }
+
+        function test_R11_theChainFollowsTheCardsThatAreThereNow() {
+            const header = leafMaker.createObject(root)
+            const first = holderMaker.createObject(root)
+            const firstName = leafMaker.createObject(first)
+            const firstLast = leafMaker.createObject(first)
+            const second = holderMaker.createObject(root)
+            const secondName = leafMaker.createObject(second)
+            const secondLast = leafMaker.createObject(second)
+            const footer = holderMaker.createObject(root)
+            const footerName = leafMaker.createObject(footer)
+
+            TabOrder.chain(header, [first, second], footer)
+            compare(header.KeyNavigation.tab, firstName)
+            compare(firstLast.KeyNavigation.tab, secondName)
+            compare(secondName.KeyNavigation.backtab, firstLast)
+            compare(secondLast.KeyNavigation.tab, footerName)
+            compare(footerName.KeyNavigation.backtab, secondLast)
+
+            secondLast.visible = false
+            const shownLast = leafMaker.createObject(second)
+            TabOrder.chain(header, [first, second], footer)
+            compare(header.KeyNavigation.tab, firstName)
+            compare(firstLast.KeyNavigation.tab, secondName)
+            compare(shownLast.KeyNavigation.tab, footerName)
+            verify(secondLast.KeyNavigation.tab === null || secondLast.KeyNavigation.tab === undefined)
+
+            TabOrder.chain(header, [second], footer)
+            compare(header.KeyNavigation.tab, secondName)
+            compare(shownLast.KeyNavigation.tab, footerName)
+            verify(firstLast.KeyNavigation.tab === null || firstLast.KeyNavigation.tab === undefined)
+            verify(firstName.KeyNavigation.backtab === null || firstName.KeyNavigation.backtab === undefined)
+
+            first.destroy()
+            second.destroy()
+            footer.destroy()
+            header.destroy()
+        }
     }
 }

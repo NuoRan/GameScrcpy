@@ -14,11 +14,19 @@ SettingCard {
     readonly property string listener: card.chosen("speech.listenEngine")
     readonly property var listenEngine: card.listeners.find(engine => engine.id === card.listener) ?? null
     property var voices: []
+    property string voicesEngine: ""
     property string voiceProblem
 
     function chosen(path: string): string {
         const value = String(AppSettings.values[path] ?? "")
         return value === "" ? "system" : value
+    }
+
+    function reload() {
+        card.voices = []
+        card.voicesEngine = ""
+        card.voiceProblem = ""
+        SpeechEngines.loadVoices(card.speaker)
     }
 
     function titleOf(list: var, id: string): string {
@@ -38,7 +46,7 @@ SettingCard {
     tone: "rose"
 
     Component.onCompleted: SpeechEngines.loadVoices(card.speaker)
-    onSpeakerChanged: SpeechEngines.loadVoices(card.speaker)
+    onSpeakerChanged: card.reload()
 
     Connections {
         target: SpeechEngines
@@ -47,11 +55,12 @@ SettingCard {
             if (engine !== card.speaker)
                 return
             card.voices = voices
+            card.voicesEngine = engine
             card.voiceProblem = problem
         }
 
         function onEnginesChanged() {
-            SpeechEngines.loadVoices(card.speaker)
+            card.reload()
         }
     }
 
@@ -80,7 +89,13 @@ SettingCard {
     SettingRow {
         id: voiceRow
 
-        readonly property var options: [{ id: "", name: qsTr("The engine's default"), language: "" }].concat(card.voices)
+        readonly property var offered: card.voicesEngine === card.speaker ? card.voices : []
+        readonly property var options: {
+            const list = [{ id: "", name: qsTr("The engine's default"), language: "" }].concat(offered)
+            const current = String(voiceRow.value ?? "")
+            return current === "" || list.some(voice => voice.id === current)
+                   ? list : list.concat([{ id: current, name: current, language: "" }])
+        }
 
         objectName: "speechVoice"
         path: "speech.voice"
@@ -92,7 +107,7 @@ SettingCard {
             model: voiceRow.options.map(voice => voice.language !== ""
                                         ? qsTr("%1 (%2)").arg(voice.name).arg(voice.language) : voice.name)
             currentIndex: Math.max(0, voiceRow.options.findIndex(voice => voice.id === String(voiceRow.value ?? "")))
-            enabled: card.speakers.length > 0
+            enabled: voiceRow.offered.length > 0
             Accessible.name: voiceRow.title
             onActivated: index => voiceRow.commit(voiceRow.options[index].id)
         }
@@ -156,7 +171,11 @@ SettingCard {
     SettingRow {
         id: languageRow
 
-        readonly property var options: [""].concat(card.listenEngine ? card.listenEngine.languages : [])
+        readonly property var options: {
+            const list = [""].concat(card.listenEngine ? card.listenEngine.languages : [])
+            const current = String(languageRow.value ?? "")
+            return current === "" || list.indexOf(current) >= 0 ? list : list.concat([current])
+        }
 
         objectName: "speechLanguage"
         path: "speech.language"

@@ -343,7 +343,7 @@ Item {
     }
 
     function showDetails(entry: var) {
-        detailsDialog.entry = entry
+        detailsDialog.entryKey = entry.key
         detailsDialog.open()
     }
 
@@ -1022,10 +1022,16 @@ Item {
     Dialog {
         id: detailsDialog
 
-        property var entry: ({ name: "", description: "", points: [], permissions: [], problems: [], authors: [],
-                               panels: [] })
+        property string entryKey: ""
+        readonly property var entry: ExtensionHost.entries.find(each => each.key === detailsDialog.entryKey) ?? null
+        readonly property var shown: detailsDialog.entry ?? ({})
 
-        title: detailsDialog.entry.name
+        onEntryChanged: {
+            if (detailsDialog.opened && detailsDialog.entryKey !== "" && detailsDialog.entry === null)
+                detailsDialog.close()
+        }
+
+        title: detailsDialog.shown.name ?? ""
         acceptText: qsTr("Close")
         rejectText: ""
 
@@ -1037,7 +1043,7 @@ Item {
                 Layout.fillWidth: true
                 visible: text !== ""
                 textFormat: Text.PlainText
-                text: detailsDialog.entry.authors ? page.byline(detailsDialog.entry) : ""
+                text: detailsDialog.shown.authors ? page.byline(detailsDialog.shown) : ""
                 color: Theme.colors.textTertiary
                 font.pixelSize: Theme.type.caption.size
                 wrapMode: Text.Wrap
@@ -1049,7 +1055,7 @@ Item {
                 Layout.fillWidth: true
                 visible: text !== ""
                 textFormat: Text.PlainText
-                text: detailsDialog.entry.description ?? ""
+                text: detailsDialog.shown.description ?? ""
                 color: Theme.colors.textSecondary
                 font.pixelSize: Theme.type.body.size
                 wrapMode: Text.Wrap
@@ -1060,7 +1066,7 @@ Item {
             RowLayout {
                 id: publisherDetails
 
-                readonly property string kind: detailsDialog.entry.publisher?.state ?? ""
+                readonly property string kind: detailsDialog.shown.publisher?.state ?? ""
 
                 objectName: "publisherDetails"
                 Layout.fillWidth: true
@@ -1081,7 +1087,7 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         textFormat: Text.PlainText
-                        text: detailsDialog.entry.publisher?.text ?? ""
+                        text: detailsDialog.shown.publisher?.text ?? ""
                         color: page.publisherColor(publisherDetails.kind)
                         font.pixelSize: Theme.type.label.size
                         font.weight: Theme.type.label.weight
@@ -1107,12 +1113,12 @@ Item {
             ColumnLayout {
                 id: updateDetails
 
-                readonly property var record: ExtensionUpdates.states[detailsDialog.entry.id ?? ""] ?? null
+                readonly property var record: ExtensionUpdates.states[detailsDialog.shown.id ?? ""] ?? null
                 readonly property string offered: updateDetails.record?.version ?? ""
 
                 objectName: "extensionUpdates"
                 Layout.fillWidth: true
-                visible: updateDetails.record !== null && detailsDialog.entry.builtin !== true
+                visible: updateDetails.record !== null && detailsDialog.shown.builtin !== true
                 spacing: Theme.space.xs
 
                 Text {
@@ -1208,7 +1214,7 @@ Item {
                         enabled: ExtensionUpdates.downloading === "" && !ExtensionHost.installing && !page.bisecting
                         text: qsTr("Update")
                         onClicked: {
-                            ExtensionUpdates.update(detailsDialog.entry.id)
+                            ExtensionUpdates.update(detailsDialog.shown.id)
                             detailsDialog.close()
                         }
                     }
@@ -1218,16 +1224,16 @@ Item {
                         small: true
                         tone: "ghost"
                         text: qsTr("Skip this version")
-                        onClicked: ExtensionUpdates.skip(detailsDialog.entry.id)
+                        onClicked: ExtensionUpdates.skip(detailsDialog.shown.id)
                     }
                 }
             }
 
             Text {
                 Layout.fillWidth: true
-                visible: (detailsDialog.entry.points ?? []).length > 0
+                visible: (detailsDialog.shown.points ?? []).length > 0
                 textFormat: Text.PlainText
-                text: qsTr("Adds %1").arg((detailsDialog.entry.points ?? []).map(point => page.pointName(point))
+                text: qsTr("Adds %1").arg((detailsDialog.shown.points ?? []).map(point => page.pointName(point))
                                           .join(qsTr(", ", "list separator")))
                 color: Theme.colors.textTertiary
                 font.pixelSize: Theme.type.caption.size
@@ -1241,7 +1247,7 @@ Item {
                 Layout.fillWidth: true
                 visible: text !== ""
                 textFormat: Text.PlainText
-                text: page.nativeText(detailsDialog.entry.native)
+                text: page.nativeText(detailsDialog.shown.native)
                 color: Theme.colors.textTertiary
                 font.pixelSize: Theme.type.caption.size
                 wrapMode: Text.Wrap
@@ -1252,9 +1258,9 @@ Item {
             Text {
                 objectName: "localeDetails"
                 Layout.fillWidth: true
-                visible: (detailsDialog.entry.locales ?? []).length > 0
+                visible: (detailsDialog.shown.locales ?? []).length > 0
                 textFormat: Text.PlainText
-                text: qsTr("Languages: %1").arg((detailsDialog.entry.locales ?? [])
+                text: qsTr("Languages: %1").arg((detailsDialog.shown.locales ?? [])
                                                 .map(item => qsTr("%1 (%2)").arg(item.name).arg(item.locale))
                                                 .join(qsTr(", ", "list separator")))
                 color: Theme.colors.textTertiary
@@ -1266,7 +1272,7 @@ Item {
 
             ColumnLayout {
                 Layout.fillWidth: true
-                visible: (detailsDialog.entry.permissions ?? []).length > 0
+                visible: (detailsDialog.shown.permissions ?? []).length > 0
                 spacing: Theme.space.xs
 
                 Text {
@@ -1280,7 +1286,7 @@ Item {
                 }
 
                 Repeater {
-                    model: detailsDialog.entry.permissions ?? []
+                    model: detailsDialog.shown.permissions ?? []
 
                     delegate: RowLayout {
                         id: permissionRow
@@ -1320,7 +1326,7 @@ Item {
             ColumnLayout {
                 objectName: "extensionPanelList"
                 Layout.fillWidth: true
-                visible: (detailsDialog.entry.panels ?? []).length > 0
+                visible: (detailsDialog.shown.panels ?? []).length > 0
                 spacing: Theme.space.xs
 
                 Text {
@@ -1334,7 +1340,7 @@ Item {
                 }
 
                 Repeater {
-                    model: detailsDialog.entry.panels ?? []
+                    model: detailsDialog.shown.panels ?? []
 
                     delegate: RowLayout {
                         id: panelRow
@@ -1389,7 +1395,7 @@ Item {
             ColumnLayout {
                 objectName: "extensionServiceList"
                 Layout.fillWidth: true
-                visible: (detailsDialog.entry.services ?? []).length > 0
+                visible: (detailsDialog.shown.services ?? []).length > 0
                 spacing: Theme.space.xs
 
                 Text {
@@ -1403,7 +1409,7 @@ Item {
                 }
 
                 Repeater {
-                    model: detailsDialog.entry.services ?? []
+                    model: detailsDialog.shown.services ?? []
 
                     delegate: ColumnLayout {
                         id: serviceRow
@@ -1456,7 +1462,7 @@ Item {
             ColumnLayout {
                 objectName: "extensionConverterList"
                 Layout.fillWidth: true
-                visible: (detailsDialog.entry.converters ?? []).length > 0
+                visible: (detailsDialog.shown.converters ?? []).length > 0
                 spacing: Theme.space.xs
 
                 Text {
@@ -1470,7 +1476,7 @@ Item {
                 }
 
                 Repeater {
-                    model: detailsDialog.entry.converters ?? []
+                    model: detailsDialog.shown.converters ?? []
 
                     delegate: ColumnLayout {
                         id: converterRow
@@ -1509,11 +1515,11 @@ Item {
 
             ColumnLayout {
                 Layout.fillWidth: true
-                visible: (detailsDialog.entry.problems ?? []).length > 0
+                visible: (detailsDialog.shown.problems ?? []).length > 0
                 spacing: Theme.space.sm
 
                 Repeater {
-                    model: detailsDialog.entry.problems ?? []
+                    model: detailsDialog.shown.problems ?? []
 
                     delegate: RowLayout {
                         id: problemRow
@@ -1587,7 +1593,7 @@ Item {
             RowLayout {
                 objectName: "localConnections"
                 Layout.fillWidth: true
-                visible: detailsDialog.entry.localConnections !== undefined
+                visible: detailsDialog.shown.localConnections !== undefined
                 spacing: Theme.space.sm
 
                 ColumnLayout {
@@ -1606,7 +1612,7 @@ Item {
                     }
 
                     Text {
-                        readonly property var open: LocalServers.ports[detailsDialog.entry.id] ?? []
+                        readonly property var open: LocalServers.ports[detailsDialog.shown.id] ?? []
 
                         Layout.fillWidth: true
                         textFormat: Text.PlainText
@@ -1622,20 +1628,16 @@ Item {
 
                 Switch {
                     objectName: "localConnectionsToggle"
-                    checked: detailsDialog.entry.localConnections === true
+                    checked: detailsDialog.shown.localConnections === true
                     Accessible.name: qsTr("Accept connections from programs on this computer")
-                    onToggled: on => {
-                        const key = detailsDialog.entry.key
-                        ExtensionHost.setLocalConnections(detailsDialog.entry.id, on)
-                        detailsDialog.entry = ExtensionHost.entries.find(each => each.key === key) ?? detailsDialog.entry
-                    }
+                    onToggled: on => ExtensionHost.setLocalConnections(detailsDialog.shown.id, on)
                 }
             }
 
             Flow {
                 id: tourButtons
 
-                readonly property var tours: ExtensionHost.tours.filter(tour => tour.extension === detailsDialog.entry.id)
+                readonly property var tours: ExtensionHost.tours.filter(tour => tour.extension === detailsDialog.shown.id)
 
                 objectName: "extensionTours"
                 Layout.fillWidth: true
@@ -1663,7 +1665,7 @@ Item {
             ColumnLayout {
                 objectName: "extensionHealth"
                 Layout.fillWidth: true
-                visible: (detailsDialog.entry.health?.events ?? []).length > 0
+                visible: (detailsDialog.shown.health?.events ?? []).length > 0
                 spacing: Theme.space.xs
 
                 RowLayout {
@@ -1686,16 +1688,12 @@ Item {
                         small: true
                         tone: "ghost"
                         text: qsTr("Clear the record")
-                        onClicked: {
-                            const key = detailsDialog.entry.key
-                            ExtensionHost.clearHealth(detailsDialog.entry.id)
-                            detailsDialog.entry = ExtensionHost.entries.find(each => each.key === key) ?? detailsDialog.entry
-                        }
+                        onClicked: ExtensionHost.clearHealth(detailsDialog.shown.id)
                     }
                 }
 
                 Repeater {
-                    model: detailsDialog.entry.health?.events ?? []
+                    model: detailsDialog.shown.health?.events ?? []
 
                     delegate: RowLayout {
                         id: eventRow

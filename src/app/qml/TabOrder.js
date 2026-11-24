@@ -25,3 +25,25 @@ function link(before, after) {
     if (after !== null)
         after.KeyNavigation.backtab = before
 }
+
+function chain(header, cards, footer) {
+    const stops = []
+    for (const card of cards)
+        stopsIn(card, stops)
+    if (footer !== null)
+        stopsIn(footer, stops)
+    for (const stop of stops) {
+        stop.KeyNavigation.tab = null
+        stop.KeyNavigation.backtab = null
+    }
+    const firsts = []
+    const lasts = []
+    for (const card of cards) {
+        firsts.push(firstStop(card))
+        lasts.push(lastStop(card))
+    }
+    const footerFirst = footer !== null ? firstStop(footer) : null
+    link(header, firsts.length > 0 ? firsts[0] : footerFirst)
+    for (let at = 0; at < cards.length; ++at)
+        link(lasts[at], at + 1 < cards.length ? firsts[at + 1] : footerFirst)
+}

@@ -17,6 +17,7 @@ SettingRow {
     readonly property string current: extensionValue !== "" ? "ext:" + extensionValue : String(value)
     readonly property var method: methods.find(item => "ext:" + item.key === current) ?? null
     readonly property bool methodMissing: current.startsWith("ext:") && method === null
+    property string writeProblem
     readonly property var options: {
         const builtIn = entry ? entry.choices : []
         const list = builtIn.filter(option => option !== "none").concat(methods.map(item => "ext:" + item.key))
@@ -49,19 +50,24 @@ SettingRow {
         return stateOf(option)?.enabled !== false
     }
 
-    function chooseExtension(key: string): bool {
-        if (key === extensionValue)
-            return true
-        return device === "" ? AppSettings.setValue(extensionPath, key)
-                             : AppSettings.setDeviceValue(device, extensionPath, key)
+    function write(values: var): bool {
+        return device === "" ? AppSettings.setValues(values) : AppSettings.setDeviceValues(device, values)
     }
 
     function choose(option: var): bool {
         const text = String(option)
-        if (text.startsWith("ext:"))
-            return chooseExtension(text.substring(4))
-        const done = commit(text)
-        return chooseExtension("") && done
+        if (text.startsWith("ext:")) {
+            const key = text.substring(4)
+            return key === extensionValue ? true : write({ [extensionPath]: key })
+        }
+        if (text === String(value))
+            return true
+        return write({ [path]: text, [extensionPath]: "" })
+    }
+
+    function apply(option: var) {
+        row.writeProblem = row.choose(option)
+                           ? "" : qsTr("The touch method was not changed: its settings could not be saved.")
     }
 
     relatedPaths: [extensionPath, "touch.device"]
@@ -83,7 +89,7 @@ SettingRow {
                 if (row.confirmFirst.indexOf(option) >= 0)
                     row.confirmationWanted(option)
                 else
-                    row.choose(option)
+                    row.apply(option)
             }
         }
     }

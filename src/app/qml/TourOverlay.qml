@@ -19,7 +19,6 @@ Item {
     property bool manualArrival: false
     property bool held: false
     property bool placedOnce: false
-    property var cornerItem: null
 
     readonly property Item candidateItem: {
         if (!tour.running || tour.step < 0 || tour.step >= tour.stepCount)
@@ -122,7 +121,6 @@ Item {
         tour.manualArrival = false
         tour.held = false
         tour.placedOnce = false
-        tour.holdCorner(true)
         tour.started()
         tour.step = 0
         Qt.callLater(tour.settle)
@@ -149,36 +147,6 @@ Item {
                 return found
         }
         return null
-    }
-
-    function findCorner(root: Item): Item {
-        if (root === null)
-            return null
-        if (root.objectName === "aiCorner" || root.objectName.endsWith("AiCorner"))
-            return root
-        const kids = root.children
-        for (let index = 0; index < kids.length; ++index) {
-            const found = tour.findCorner(kids[index])
-            if (found !== null)
-                return found
-        }
-        return null
-    }
-
-    function holdCorner(on: bool) {
-        if (on) {
-            const root = tour.Window.contentItem
-            tour.cornerItem = root !== null ? tour.findCorner(root) : null
-            if (tour.cornerItem !== null && tour.cornerItem.tours !== undefined)
-                tour.cornerItem.tours += 1
-            else
-                tour.cornerItem = null
-            return
-        }
-        if (tour.cornerItem !== null) {
-            tour.cornerItem.tours = Math.max(0, tour.cornerItem.tours - 1)
-            tour.cornerItem = null
-        }
     }
 
     function available(index: int): bool {
@@ -242,7 +210,6 @@ Item {
         tour.running = false
         tour.pendingNext = false
         tour.held = false
-        tour.holdCorner(false)
         tour.step = -1
         tour.ended(false)
     }
@@ -253,7 +220,6 @@ Item {
         tour.running = false
         tour.pendingNext = false
         tour.held = false
-        tour.holdCorner(false)
         tour.step = -1
         if (tour.tourKey !== "" && tour.settings !== null)
             tour.settings.markTourSeen(tour.tourKey)
@@ -290,6 +256,14 @@ Item {
     }
 
     onStartWhenChanged: tour.offer()
+    onRunningChanged: {
+        if (tour.settings !== null && tour.settings.holdTour !== undefined)
+            tour.settings.holdTour(tour, tour.running)
+    }
+    Component.onDestruction: {
+        if (tour.settings !== null && tour.settings.holdTour !== undefined)
+            tour.settings.holdTour(tour, false)
+    }
     onStepChanged: {
         tour.held = tour.manualArrival
         if (tour.held)

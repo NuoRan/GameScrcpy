@@ -24,6 +24,15 @@ Item {
 
     signal back()
 
+    property string openedSerial: ""
+
+    function openPhone() {
+        if (page.serial === page.openedSerial)
+            return
+        page.openedSerial = page.serial
+        PhoneFiles.open(page.serial)
+    }
+
     function askDelete() {
         if (PhoneFiles.selectedCount > 0 && page.canChange)
             deleteDialog.open()
@@ -84,8 +93,8 @@ Item {
         }
     }
 
-    onSerialChanged: PhoneFiles.open(serial)
-    Component.onCompleted: PhoneFiles.open(serial)
+    onSerialChanged: page.openPhone()
+    Component.onCompleted: page.openPhone()
     Component.onDestruction: PhoneFiles.close()
 
     Connections {

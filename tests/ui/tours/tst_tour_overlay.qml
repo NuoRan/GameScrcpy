@@ -13,6 +13,9 @@ Item {
 
         property var seen: []
         property bool toursQuiet: false
+        property var holding: []
+
+        readonly property bool toursRunning: store.holding.length > 0
 
         function tourSeen(key) {
             return store.seen.indexOf(key) >= 0
@@ -21,6 +24,14 @@ Item {
         function markTourSeen(key) {
             if (store.seen.indexOf(key) < 0)
                 store.seen.push(key)
+        }
+
+        function holdTour(tour, running) {
+            const at = store.holding.indexOf(tour)
+            if (running && at < 0)
+                store.holding = store.holding.concat([tour])
+            else if (!running && at >= 0)
+                store.holding = store.holding.filter(each => each !== tour)
         }
     }
 
@@ -103,6 +114,7 @@ Item {
             test.placedAtStart = -1
             store.seen = []
             store.toursQuiet = false
+            store.holding = []
             spot.x = 40
             spot.y = 40
             spot.clicks = 0
@@ -470,6 +482,46 @@ Item {
             verify(card.opacity < 1)
             tryCompare(card, "opacity", 1)
             compare(card.transform[0].y, 0)
+        }
+
+        function test_R11_aRunningTourIsKnownToTheWholeWindowAndEndsWhenItEnds() {
+            compare(store.toursRunning, false)
+            overlay.start()
+            verify(store.toursRunning)
+            compare(store.holding.length, 1)
+
+            overlay.start()
+            compare(store.holding.length, 1)
+
+            overlay.skip()
+            compare(store.toursRunning, false)
+            compare(store.holding.length, 0)
+
+            overlay.start()
+            verify(store.toursRunning)
+            overlay.cancel()
+            compare(store.toursRunning, false)
+
+            overlay.start()
+            verify(store.toursRunning)
+            overlay.stop(true)
+            compare(store.toursRunning, false)
+        }
+
+        function test_R11_aTourThatGoesAwayReleasesTheWindow() {
+            const maker = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/TourOverlay.qml"))
+            compare(maker.status, Component.Ready, maker.errorString())
+            const extra = maker.createObject(root, {
+                width: root.width, height: root.height, settings: store, tourKey: "devices",
+                steps: [{ target: spot, text: "Only step" }]
+            })
+            verify(extra !== null)
+            extra.start()
+            verify(store.toursRunning)
+
+            extra.destroy()
+            tryCompare(store, "toursRunning", false)
+            compare(store.holding.length, 0)
         }
     }
 }

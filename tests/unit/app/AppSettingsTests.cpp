@@ -845,3 +845,29 @@ TEST_CASE("R10: every setting is readable with its default, so the pages do not 
     CHECK(values.value(QStringLiteral("display.cameraGlow")).toBool());
     CHECK(values.value(QStringLiteral("keymap.hintOpacity")).toInt() == 60);
 }
+
+TEST_CASE("R11: two settings written together either both change or neither does")
+{
+    const TemporaryDirectory directory;
+    AppSettings settings(directory.path());
+    CHECK(settings.setValues({{QStringLiteral("touch.method"), QStringLiteral("uhid")},
+                             {QStringLiteral("touch.extension"), QString()}}));
+    CHECK(settings.values().value(QStringLiteral("touch.method")).toString() == QStringLiteral("uhid"));
+    CHECK(settings.values().value(QStringLiteral("touch.extension")).toString().isEmpty());
+
+    const QVariantMap before = settings.values();
+    CHECK_FALSE(settings.setValues({{QStringLiteral("touch.method"), QStringLiteral("aoa")},
+                                    {QStringLiteral("no.such.setting"), 1}}));
+    CHECK(settings.values() == before);
+
+    CHECK(settings.setDeviceValues(QStringLiteral("aid:1"), {{QStringLiteral("touch.method"), QStringLiteral("aoa")},
+                                                             {QStringLiteral("touch.extension"), QString()}}));
+    const QVariantMap own = settings.overrides().value(QStringLiteral("aid:1")).toMap();
+    CHECK(own.value(QStringLiteral("touch.method")).toString() == QStringLiteral("aoa"));
+
+    const QVariantMap overrides = settings.overrides();
+    CHECK_FALSE(settings.setDeviceValues(QStringLiteral("aid:1"), {{QStringLiteral("touch.method"),
+                                                                   QStringLiteral("uhid")},
+                                                                  {QStringLiteral("no.such.setting"), 1}}));
+    CHECK(settings.overrides() == overrides);
+}
