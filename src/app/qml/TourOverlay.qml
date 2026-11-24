@@ -1044,10 +1044,11 @@ Item {
         Item {
             id: sheet
 
+            readonly property real room: tour.height - 2 * Theme.space.lg
+
             anchors.centerIn: parent
             width: Math.min(tour.bubbleWidth + Theme.space.x6l, tour.width - 2 * Theme.space.lg)
-            height: Math.min(sheetColumn.implicitHeight + 2 * Theme.space.xxl,
-                             tour.height - 2 * Theme.space.lg)
+            height: Math.min(sheetColumn.implicitHeight + 2 * Theme.space.xxl, sheet.room)
 
             PopupSurface {
                 anchors.fill: parent
@@ -1094,7 +1095,7 @@ Item {
                     width: parent.width
                     height: Math.min(chapterGrid.implicitHeight,
                                      Math.max(Theme.size.control * 3,
-                                              sheet.height - 2 * Theme.space.xxl - sheetColumn.spacing * 3
+                                              sheet.room - 2 * Theme.space.xxl - sheetColumn.spacing * 3
                                               - closeRow.height - 2 * Theme.type.label.lineHeight))
                     contentWidth: width
                     contentHeight: chapterGrid.implicitHeight
