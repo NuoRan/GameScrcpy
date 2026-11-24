@@ -2919,6 +2919,7 @@ void ExtensionHost::resolve()
     }
     composeProfiles();
     composeLibraries();
+    emit nativeRetired();
     markRun();
     std::map<std::string, Announced, std::less<>> announced;
     for (const Extension& extension : m_extensions) {
