@@ -7,6 +7,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
 #include <QTemporaryDir>
@@ -190,6 +191,28 @@ TEST_CASE("the profile library lists the profile files with their name and game 
     CHECK_FALSE(library.isProfileFile(QUrl(QStringLiteral("https://example.com/x.json"))));
 }
 
+TEST_CASE("R11: a profile file over the size limit is listed as too large, however far over it is")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QByteArray justOver(1024 * 1024 + 1, ' ');
+    const QByteArray farOver(4 * 1024 * 1024, ' ');
+    write(dir.filePath(QStringLiteral("just-over.json")), justOver.constData());
+    write(dir.filePath(QStringLiteral("far-over.json")), farOver.constData());
+    QStringList discarded;
+    const ProfileLibrary library(dir.path().toStdWString(), deleting(discarded));
+
+    const QVariantList entries = library.entries();
+    REQUIRE(entries.size() == 2);
+    for (const QVariant& each : entries) {
+        const QVariantMap entry = each.toMap();
+        INFO(entry[QStringLiteral("id")].toString().toStdString());
+        CHECK(entry[QStringLiteral("error")].toString() == QStringLiteral("The file is too large for a profile."));
+        CHECK(library.profile(entry[QStringLiteral("id")].toString()) == nullptr);
+    }
+}
+
 TEST_CASE("importing copies usable profiles under a free name and refuses the rest with a reason")
 {
     const Application app;
@@ -305,6 +328,26 @@ TEST_CASE("saving writes the edited profile over its file and announces the chan
     CHECK(entry->name == QStringLiteral("Shooter edited"));
     CHECK(entry->controls == 1);
     CHECK_FALSE(library.save(QStringLiteral("missing"), edited));
+}
+
+TEST_CASE("R11: saving a profile fifty times in a row while the library watches it succeeds every time")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    write(dir.filePath(QStringLiteral("shooter.json")), kShooter);
+    QStringList discarded;
+    ProfileLibrary library(dir.path().toStdWString(), deleting(discarded));
+
+    gs::input::Profile edited = *library.profile(QStringLiteral("shooter"));
+    for (int round = 0; round < 50; ++round) {
+        edited.meta.name = "Shooter " + std::to_string(round);
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 0);
+        REQUIRE(library.save(QStringLiteral("shooter"), edited));
+        CHECK_FALSE(library.lastWriteBusy());
+    }
+    CHECK(library.find(QStringLiteral("shooter"))->name == QStringLiteral("Shooter 49"));
+    CHECK(QFileInfo(dir.filePath(QStringLiteral("shooter.json"))).size() > 0);
 }
 
 TEST_CASE("R9: a profile is renamed in its own file and keeps its id and file name")

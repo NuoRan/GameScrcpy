@@ -1057,12 +1057,12 @@ void ProfileLibrary::adoptComponents(const std::filesystem::path& folder)
     if (renamed.empty()) {
         return;
     }
-    QFile file(QString::fromStdWString((folder / "profile.json").wstring()));
-    if (!file.open(QIODevice::ReadOnly)) {
+    std::string profileBytes;
+    if (platform::readFile(folder / "profile.json", static_cast<std::size_t>(kMostProfileBytes + 1), profileBytes,
+                           platform::WhenBusy::GiveUp)) {
         return;
     }
-    const QByteArray bytes = file.read(kMostProfileBytes + 1);
-    file.close();
+    const QByteArray bytes(profileBytes.data(), static_cast<qsizetype>(profileBytes.size()));
     input::LoadResult loaded = input::loadProfile(bytesOf(bytes));
     if (!loaded.ok()) {
         return;
@@ -1258,12 +1258,15 @@ ProfileEntry ProfileLibrary::read(const std::filesystem::path& path, const QStri
     entry.path = path;
     entry.id = id;
     entry.name = entry.id;
-    QFile file(pathText(path));
-    if (!file.open(QIODevice::ReadOnly)) {
-        entry.error = tr("The file cannot be read.");
+    std::string bytes;
+    const std::error_code error = platform::readFile(path, static_cast<std::size_t>(kMostProfileBytes + 1), bytes,
+                                                     platform::WhenBusy::GiveUp);
+    if (error) {
+        entry.error = error == std::errc::file_too_large ? tr("The file is too large for a profile.")
+                                                         : tr("The file cannot be read.");
         return entry;
     }
-    contents = file.read(kMostProfileBytes + 1);
+    contents = QByteArray(bytes.data(), static_cast<qsizetype>(bytes.size()));
     describe(entry, contents);
     return entry;
 }
@@ -1308,11 +1311,14 @@ void ProfileLibrary::applyUserPatch(ProfileEntry& entry, QByteArray& contents) c
     }
     entry.userPatch = true;
     entry.modified = QFileInfo(file).lastModified();
-    if (!file.open(QIODevice::ReadOnly)) {
+    std::string patchBytes;
+    const std::error_code readError = platform::readFile(
+        path, static_cast<std::size_t>(kMostProfileBytes + 1), patchBytes, platform::WhenBusy::GiveUp);
+    if (readError) {
         entry.userPatchProblem = tr("Your changes to this profile cannot be read.");
         return;
     }
-    const QByteArray patch = file.read(kMostProfileBytes + 1);
+    const QByteArray patch(patchBytes.data(), static_cast<qsizetype>(patchBytes.size()));
     const input::PatchOutcome outcome = input::applyPatch(bytesOf(contents), bytesOf(patch));
     if (!outcome.applied) {
         entry.userPatchProblem = tr("Your changes no longer fit this profile.");

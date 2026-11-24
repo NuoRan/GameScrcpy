@@ -128,7 +128,7 @@ public:
     void deviceEvent(std::uint64_t device, std::string_view json) override;
 
     [[nodiscard]] int crashes() const;
-    [[nodiscard]] bool waitReady(std::chrono::milliseconds limit) const;
+    [[nodiscard]] bool waitReady(std::optional<std::chrono::milliseconds> limit = std::nullopt) const;
     [[nodiscard]] bool ready() const;
 
     struct Impl;

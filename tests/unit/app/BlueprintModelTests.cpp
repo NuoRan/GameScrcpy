@@ -1,5 +1,7 @@
 #include "BlueprintModel.h"
 
+#include "AppSettings.h"
+
 #include <gs/bp/Api.h>
 
 #include <QByteArray>
@@ -24,6 +26,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <filesystem>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -185,15 +188,10 @@ QString sidebarText(const BlueprintModel& model)
     return QString::fromUtf8(QJsonDocument::fromVariant(model.sidebar()).toJson(QJsonDocument::Compact));
 }
 
-QString pageWith(BlueprintModel& model, int nodes)
+QString pageNamed(BlueprintModel& model, const QString& key)
 {
-    for (const QString& key : pageKeys(model)) {
-        model.setPage(key);
-        if (nodeCount(model) == nodes) {
-            return key;
-        }
-    }
-    return {};
+    model.setPage(key);
+    return model.page();
 }
 
 QVariantMap nodeKeyed(const BlueprintModel& model, const QString& key)
@@ -270,15 +268,15 @@ TEST_CASE("R10 BP-APP-101 a .gsbp document publishes its pages and the graph")
     REQUIRE(keys.size() == 2);
     CHECK_FALSE(model.page().isEmpty());
 
-    const QString eventPage = pageWith(model, 2);
-    CHECK_FALSE(eventPage.isEmpty());
+    CHECK(model.page() == QStringLiteral("g1"));
     CHECK(nodeCount(model) == 2);
-    const QString functionPage = pageWith(model, 1);
-    CHECK_FALSE(functionPage.isEmpty());
-    CHECK(eventPage != functionPage);
+
+    const QString functionPage = pageNamed(model, QStringLiteral("f1"));
+    CHECK(functionPage == QStringLiteral("f1"));
+    CHECK(nodeCount(model) == 1);
     CHECK(model.page() == functionPage);
     CHECK_FALSE(model.crumbs().isEmpty());
-    model.setPage(eventPage);
+    model.setPage(QStringLiteral("g1"));
     CHECK(nodeKeyed(model, QStringLiteral("n2")).value(QStringLiteral("key")).toString() == QStringLiteral("n2"));
     CHECK(hasInput(model, QStringLiteral("n2"), QStringLiteral("duration")));
     CHECK_FALSE(model.check(QStringLiteral("n1"), QStringLiteral("then"), QStringLiteral("n2"),
@@ -329,7 +327,7 @@ TEST_CASE("R10 BP-APP-103 a change made outside the model is read again")
     BlueprintModel model;
     model.setDocument(&text);
     REQUIRE(model.ready());
-    REQUIRE_FALSE(pageWith(model, 2).isEmpty());
+    REQUIRE(model.page() == QStringLiteral("g1"));
     REQUIRE(nodeCount(model) == 2);
 
     QString edited = kBlueprint;
@@ -350,7 +348,7 @@ TEST_CASE("R10 BP-APP-104 a file that cannot be read keeps the last good graph r
     BlueprintModel model;
     model.setDocument(&text);
     REQUIRE(model.ready());
-    REQUIRE_FALSE(pageWith(model, 2).isEmpty());
+    REQUIRE(model.page() == QStringLiteral("g1"));
     REQUIRE(nodeCount(model) == 2);
     const int edits = text.edits();
 
@@ -385,8 +383,8 @@ TEST_CASE("R10 BP-APP-105 the page, its view and the open page survive a reopen"
         model.setBench(&bench);
         model.setDocument(&text);
         REQUIRE(model.ready());
-        secondary = pageWith(model, 1);
-        REQUIRE_FALSE(secondary.isEmpty());
+        secondary = pageNamed(model, QStringLiteral("f1"));
+        REQUIRE(secondary == QStringLiteral("f1"));
         model.setPage(secondary);
         model.setView(120, 80, 1.25);
         text.save();
@@ -440,8 +438,8 @@ TEST_CASE("R10 BP-APP-107 find lists what matches and focusing a node switches t
     REQUIRE(model.ready());
     CHECK_FALSE(model.find(QStringLiteral("Delay")).isEmpty());
 
-    const QString eventPage = pageWith(model, 2);
-    REQUIRE_FALSE(eventPage.isEmpty());
+    const QString eventPage = pageNamed(model, QStringLiteral("g1"));
+    REQUIRE(eventPage == QStringLiteral("g1"));
     QString focused;
     QObject::connect(&model, &BlueprintModel::focusRequested,
                      [&focused](const QString& key) { focused = key; });
@@ -461,7 +459,7 @@ TEST_CASE("R10 BP-APP-108 the marks of a draft compare its blocks with the block
     BlueprintModel model;
     model.setDocument(&text);
     REQUIRE(model.ready());
-    REQUIRE_FALSE(pageWith(model, 2).isEmpty());
+    REQUIRE(model.page() == QStringLiteral("g1"));
     CHECK(model.diffRemoved().isEmpty());
 
     model.setDiffBase(draft);
@@ -498,7 +496,7 @@ TEST_CASE("R10 BP-APP-109 a diff base that cannot be read leaves the canvas unma
     BlueprintModel model;
     model.setDocument(&text);
     REQUIRE(model.ready());
-    REQUIRE_FALSE(pageWith(model, 2).isEmpty());
+    REQUIRE(model.page() == QStringLiteral("g1"));
 
     model.setDiffBase(QStringLiteral("{\"format\":"));
     CHECK(model.diffRemoved().isEmpty());
@@ -587,10 +585,10 @@ TEST_CASE("R10 BP-APP-109 bookmarks are set, jumped to, renamed, dropped and kep
         model.setBench(&bench);
         model.setDocument(&text);
         REQUIRE(model.ready());
-        const QString eventPage = pageWith(model, 2);
-        secondary = pageWith(model, 1);
-        REQUIRE_FALSE(eventPage.isEmpty());
-        REQUIRE_FALSE(secondary.isEmpty());
+        const QString eventPage = pageNamed(model, QStringLiteral("g1"));
+        secondary = pageNamed(model, QStringLiteral("f1"));
+        REQUIRE(eventPage == QStringLiteral("g1"));
+        REQUIRE(secondary == QStringLiteral("f1"));
         CHECK_FALSE(model.jumpBookmark(3));
         model.setPage(secondary);
         model.setView(140, 60, 1.5);
@@ -744,9 +742,8 @@ TEST_CASE("R10 BP-APP-130 the model collapses blocks into a graph, expands it ag
     BlueprintModel model;
     model.setDocument(&text);
     REQUIRE(model.ready());
-    const QString eventPage = pageWith(model, 3);
-    REQUIRE_FALSE(eventPage.isEmpty());
-    model.setPage(eventPage);
+    const QString eventPage = pageNamed(model, QStringLiteral("g1"));
+    REQUIRE(eventPage == QStringLiteral("g1"));
     CHECK(model.collapseNodes(QStringList{QStringLiteral("n2")}).isEmpty());
     REQUIRE(nodeCount(model) == 3);
     QString collapsedKey;
@@ -918,7 +915,8 @@ TEST_CASE("R10 BP-APP-112 an asynchronous model says it is loading until its env
     REQUIRE(model.ready());
     CHECK(model.problem().isEmpty());
     CHECK(pageKeys(model).size() == 2);
-    CHECK_FALSE(pageWith(model, 2).isEmpty());
+    CHECK(model.page() == QStringLiteral("g1"));
+    CHECK(nodeCount(model) == 2);
     CHECK(model.setValue(QStringLiteral("n2"), QStringLiteral("duration"), 700).isEmpty());
     CHECK(text.edits() == 1);
 }
@@ -960,6 +958,34 @@ TEST_CASE("R11: a failed script API read is not read again while the installed A
     }
     CHECK(model.apiReads() == reads);
     CHECK(model.loading() == false);
+}
+
+TEST_CASE("R11: a case opens on the page its own file names, and a page another case left open does not reach it")
+{
+    const Application application;
+    QTemporaryDir first;
+    REQUIRE(first.isValid());
+    {
+        const DataFolder guard(first.path());
+        FakeText text(kBlueprint);
+        BlueprintModel model;
+        model.setDocument(&text);
+        REQUIRE(model.ready());
+        model.setPage(QStringLiteral("f1"));
+        CHECK(model.page() == QStringLiteral("f1"));
+        CHECK(QFile::exists(QDir(first.path()).filePath(QStringLiteral("blueprints/state.json"))));
+    }
+
+    QTemporaryDir second;
+    REQUIRE(second.isValid());
+    const DataFolder guard(second.path());
+    FakeText text(kBlueprint);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    CHECK(model.page() == QStringLiteral("g1"));
+    CHECK(nodeCount(model) == 2);
+    CHECK(gs::app::dataDirectory() == std::filesystem::path(second.path().toStdWString()));
 }
 
 TEST_CASE("R11 BP-APP-1131 a pause and a pin value sent before the blueprint loads are applied when it does")
@@ -1157,8 +1183,8 @@ TEST_CASE("R10 BP-APP-171 a view change reaches the model, the state file and th
         bookmarkId = bookmark.value(QStringLiteral("id")).toString();
         REQUIRE_FALSE(bookmarkId.isEmpty());
 
-        const QString other = pageWith(model, 1);
-        REQUIRE_FALSE(other.isEmpty());
+        const QString other = pageNamed(model, QStringLiteral("f1"));
+        REQUIRE(other == QStringLiteral("f1"));
         CHECK(model.page() == other);
         CHECK(model.viewState().value(QStringLiteral("zoom")).toDouble() == doctest::Approx(1.0));
         notices = 0;
@@ -1963,8 +1989,8 @@ TEST_CASE("R10: BP-APP-128 a block placed on one page survives page changes and 
     BlueprintModel model;
     model.setDocument(&text);
     REQUIRE(model.ready());
-    const QString eventPage = pageWith(model, 2);
-    REQUIRE_FALSE(eventPage.isEmpty());
+    const QString eventPage = pageNamed(model, QStringLiteral("g1"));
+    REQUIRE(eventPage == QStringLiteral("g1"));
     REQUIRE(model.page() == eventPage);
 
     const QVariantMap added = model.add(QStringLiteral("flow.stop"), 300, 300, QString(), QString());

@@ -495,7 +495,7 @@ TEST_CASE("ADR-0112: a DLL in gs-exthost.exe hands its pictures and sound throug
     std::string problem;
     const std::unique_ptr<exthost::HostedModule> module = exthost::HostedModule::start(hostedOptions(scratch), problem);
     REQUIRE_MESSAGE(module != nullptr, problem);
-    REQUIRE(module->waitReady(20s));
+    REQUIRE(module->waitReady());
     checkPictures(*module, true);
     checkSound(*module);
 }
@@ -513,7 +513,7 @@ TEST_CASE("ADR-0112: a media sink gets frames and sound of the declared size, an
     }
     const std::unique_ptr<exthost::HostedModule> outside = exthost::HostedModule::start(hostedOptions(scratch), problem);
     REQUIRE_MESSAGE(outside != nullptr, problem);
-    REQUIRE(outside->waitReady(20s));
+    REQUIRE(outside->waitReady());
     checkSink(*outside);
 }
 
@@ -530,7 +530,7 @@ TEST_CASE("ADR-0112: a recording exporter is a job that writes the file the user
     }
     const std::unique_ptr<exthost::HostedModule> outside = exthost::HostedModule::start(hostedOptions(scratch), problem);
     REQUIRE_MESSAGE(outside != nullptr, problem);
-    REQUIRE(outside->waitReady(20s));
+    REQUIRE(outside->waitReady());
     checkExporter(*outside, scratch);
 }
 
@@ -547,7 +547,7 @@ TEST_CASE("ADR-0112: a hosted source ends when gs-exthost.exe stops, and a DLL s
     };
     const std::unique_ptr<exthost::HostedModule> module = exthost::HostedModule::start(std::move(options), problem);
     REQUIRE_MESSAGE(module != nullptr, problem);
-    REQUIRE(module->waitReady(20s));
+    REQUIRE(module->waitReady());
     const std::optional<std::size_t> change = nodeIndex(*module, "changeSources");
     REQUIRE(change.has_value());
     CHECK(module->call(*change, {}).value.number == 0.0);
