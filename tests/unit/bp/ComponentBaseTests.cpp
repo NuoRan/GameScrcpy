@@ -205,4 +205,5 @@ TEST_CASE("R10: reading a component folder tells the base class and the componen
     const std::shared_ptr<const gs::bp::Context> unknown =
         gs::bp::readContext(folder.path(), kComponentFile, bp_test::api(), &bp_test::labels());
     CHECK(unknown->baseShape.empty());
+    CHECK(unknown->baseProblem == "MadeUp");
 }

@@ -161,6 +161,7 @@ struct Context {
     bool readOnly = false;
     std::string baseShape;
     std::string baseRef;
+    std::string baseProblem;
     std::vector<StructDef> codeStructs;
     std::vector<EnumDef> codeEnums;
     std::vector<CodeMethod> codeMethods;

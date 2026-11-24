@@ -8878,6 +8878,9 @@ void DeviceManager::noteModuleTrouble(const QString& module, const QString&, int
     case input::ModuleTroubleKind::Stopped:
         text = tr("%1 stopped after an error").arg(title);
         break;
+    case input::ModuleTroubleKind::OutOfRange:
+        text = tr("%1 put a finger outside the picture; it was kept at the edge").arg(title);
+        break;
     }
     if (text.isEmpty()) {
         return;

@@ -114,7 +114,7 @@ bool dataBool(const Node& node, std::string_view key, bool fallback)
 int dataCount(const Node& node, int fallback)
 {
     const int count = static_cast<int>(dataNumber(node, "count", static_cast<double>(fallback)));
-    return std::clamp(count, 2, 16);
+    return count >= 2 && count <= 16 ? count : fallback;
 }
 
 std::string unquote(std::string_view literal)

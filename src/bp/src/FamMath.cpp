@@ -303,7 +303,13 @@ bool mathSpec(const Asset& asset, const Graph& graph, const Node& node, const Co
     spec.pure = true;
     if (countedBlock != nullptr) {
         spec.title = nodeText(context, countedBlock->titleKey, countedBlock->titleEnglish);
-        const int count = std::clamp(intData(node, "count", 2), 2, 8);
+        const int given = intData(node, "count", 2);
+        const bool inRange = given >= 2 && given <= 8;
+        const int count = inRange ? given : 2;
+        if (!inRange) {
+            spec.problem = fillTemplate(nodeText(context, "diag:countRange", "The count must be from %1 to %2"), "2",
+                                        "8");
+        }
         for (int index = 0; index < count; ++index) {
             const auto at = static_cast<std::size_t>(index);
             const std::string id(kInputIds[at]);
@@ -416,19 +422,23 @@ FamilyEdit mathEdit(Asset&, Graph& graph, Node& node, const std::string& field, 
 {
     if (countedOf(node.type) != nullptr && field == "count") {
         int count = 2;
+        bool numbered = true;
         if (value.is_number()) {
             count = static_cast<int>(value.get<double>());
         } else if (value.is_string()) {
             const std::string text = value.get<std::string>();
             const auto parsed = std::from_chars(text.data(), text.data() + text.size(), count);
-            if (parsed.ec != std::errc() || parsed.ptr != text.data() + text.size()) {
-                count = 2;
-            }
+            numbered = parsed.ec == std::errc() && parsed.ptr == text.data() + text.size();
+        } else {
+            numbered = false;
         }
-        const int kept = std::clamp(count, 2, 8);
-        node.data["count"] = kept;
+        if (!numbered || count < 2 || count > 8) {
+            return FamilyEdit{true, fillTemplate(nodeText(context, "reason:count", "The count must be from %1 to %2"),
+                                                 "2", "8")};
+        }
+        node.data["count"] = count;
         std::set<std::string, std::less<>> pins;
-        for (int index = 0; index < kept; ++index) {
+        for (int index = 0; index < count; ++index) {
             pins.insert(std::string(kInputIds[static_cast<std::size_t>(index)]));
         }
         const std::string id = node.id;
@@ -467,7 +477,8 @@ bool mathPure(Build& b, const Graph& graph, const Node& node)
 {
     const std::string& type = node.type;
     if (const CountedDef* countedBlock = countedOf(type)) {
-        const int count = std::clamp(intData(node, "count", 2), 2, 8);
+        const int given = intData(node, "count", 2);
+        const int count = given >= 2 && given <= 8 ? given : 2;
         std::string args;
         for (int index = 0; index < count; ++index) {
             if (!args.empty()) {
@@ -526,6 +537,27 @@ bool mathPure(Build& b, const Graph& graph, const Node& node)
     return true;
 }
 
+void mathCheck(const Asset&, const Graph& graph, const Node& node, const Context& context,
+               std::vector<Diagnostic>& out)
+{
+    if (countedOf(node.type) == nullptr || !node.data.is_object() || !node.data.contains("count")) {
+        return;
+    }
+    const nlohmann::json& given = node.data.at("count");
+    const int count = given.is_number() ? static_cast<int>(given.get<double>()) : 0;
+    if (given.is_number() && count >= 2 && count <= 8) {
+        return;
+    }
+    Diagnostic made;
+    made.severity = Severity::Error;
+    made.code = "bp.countRange";
+    made.graph = graph.id;
+    made.node = node.id;
+    made.text =
+        fillTemplate(nodeText(context, "diag:countRange", "The count must be from %1 to %2"), "2", "8");
+    out.push_back(std::move(made));
+}
+
 bool mathHidesApi(std::string_view member)
 {
     constexpr std::string_view kReplaced[] = {"math.clamp", "math.lerp",     "math.round", "math.floor", "math.ceil",
@@ -545,7 +577,7 @@ const Family& mathFamily()
         .pure = mathPure,
         .exec = nullptr,
         .hidesApi = mathHidesApi,
-        .check = nullptr,
+        .check = mathCheck,
     };
     return family;
 }

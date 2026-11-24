@@ -75,8 +75,12 @@ std::string problemLine(const BlueprintProblem& problem)
 
 std::string endText(const script::ReplayRun& run)
 {
-    return std::format("ended at {} ms{}", static_cast<double>(run.result.ended.count()) / 1000.0,
-                       run.result.reachedLimit ? " (time limit)" : "");
+    std::string text = std::format("ended at {} ms{}", static_cast<double>(run.result.ended.count()) / 1000.0,
+                                   run.result.reachedLimit ? " (time limit)" : "");
+    if (run.result.diverged) {
+        text += " (the recording has no answer for a question the script asked)";
+    }
+    return text;
 }
 
 std::string_view headingOf(script::TestVerdict verdict)
@@ -180,7 +184,8 @@ int runReplayCommand(const std::vector<std::wstring_view>& args)
                           {"lines", lines},
                           {"machines", machines},
                           {"ended", static_cast<double>(run.result.ended.count()) / 1000.0},
-                          {"reachedLimit", run.result.reachedLimit}}
+                          {"reachedLimit", run.result.reachedLimit},
+                          {"diverged", run.result.diverged}}
                          .dump(2)
                   << '\n';
         return run.ok ? kSuccess : kProblems;

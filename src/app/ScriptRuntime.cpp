@@ -2800,7 +2800,9 @@ ScriptRuntime::ScriptRuntime(LogicSource source, std::shared_ptr<LaneAccess> lan
 {
     m_caller = LogicCaller{
         .extension = m_source.extension, .script = m_source.id, .device = m_source.serial, .task = m_source.task};
-    m_caller.logic = LogicServices::instance().join(this, m_caller);
+    m_handle = std::make_shared<LogicServices::Handle>();
+    m_handle->bind(this);
+    m_caller.logic = LogicServices::instance().join(m_handle, m_caller);
     m_writer = std::make_unique<StoreWriter>([this] {
         QMetaObject::invokeMethod(this, [this] { emit storeBusy(); }, Qt::QueuedConnection);
     });
@@ -2855,6 +2857,9 @@ ScriptRuntime::ScriptRuntime(LogicSource source, std::shared_ptr<LaneAccess> lan
 
 ScriptRuntime::~ScriptRuntime()
 {
+    if (m_handle) {
+        m_handle->retire();
+    }
     LogicServices::instance().leave(m_caller.logic);
     m_link->close();
     m_seer.reset();

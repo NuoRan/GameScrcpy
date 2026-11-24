@@ -787,19 +787,26 @@ void readComponentBase(Context& context, const std::filesystem::path& folder, st
     const std::string& base = read.asset->component.base;
     constexpr std::string_view kBuiltin = "builtin:";
     constexpr std::string_view kComponent = "component:";
+    if (base.empty()) {
+        return;
+    }
     if (base.starts_with(kBuiltin)) {
         const std::string shape = base.substr(kBuiltin.size());
         if (shape == "none") {
             return;
         }
-        if (context.api == nullptr || context.api->interfaces.contains(shape)) {
-            context.baseShape = shape;
+        if (context.api != nullptr && !context.api->interfaces.contains(shape)) {
+            context.baseProblem = shape.empty() ? std::string("builtin:") : shape;
+            return;
         }
+        context.baseShape = shape;
         return;
     }
-    if (base.starts_with(kComponent)) {
+    if (base.starts_with(kComponent) && base.size() > kComponent.size()) {
         context.baseRef = base.substr(kComponent.size());
+        return;
     }
+    context.baseProblem = base;
 }
 
 std::shared_ptr<Context> readContext(const std::filesystem::path& folder, std::string_view module,

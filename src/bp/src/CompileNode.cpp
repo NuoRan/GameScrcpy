@@ -1542,7 +1542,8 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
         --b.depth;
         put(b, "}");
     } else if (type == "flow.sequence") {
-        const int count = std::clamp(intData(node, "count", 2), 2, 16);
+        const int given = intData(node, "count", 2);
+        const int count = given >= 2 && given <= 16 ? given : 2;
         put(b, waited + "__bp.sequence(__r, [");
         ++b.depth;
         for (int index = 0; index < count; ++index) {
@@ -1746,7 +1747,8 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
         put(b, "break;");
         --b.depth;
         put(b, "}");
-        const int count = std::clamp(intData(node, "count", 2), 2, 16);
+        const int givenCount = intData(node, "count", 2);
+        const int count = givenCount >= 2 && givenCount <= 16 ? givenCount : 2;
         put(b, "const __index = __bp.multiGate(__bpN, " + id + ", " + std::to_string(count) + ", "
                 + boolText(boolData(node, "random")) + ", " + boolText(boolData(node, "loop")) + ", "
                 + std::to_string(std::max(0, intData(node, "startIndex", 0))) + ");");
@@ -1900,6 +1902,7 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
             emitEnd(b);
         } else {
             std::string call = "__bp.interfaceCall(";
+            bool chosenMissing = false;
             const Wire* incoming = wireTo(graph, node.id, "target");
             if (incoming != nullptr) {
                 call += inExpr(b, graph, node, "target");
@@ -1914,26 +1917,35 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
                 if (chosen.empty()) {
                     chosen = interfaceTargetsOf(b.asset, b.context, iface).fallback;
                 }
-                call += chosen.empty() ? std::string("null") : "globalThis.controls[" + jsString(chosen) + "]";
-            }
-            call += ", " + jsString(iface) + ", " + jsString(function) + ", [";
-            for (const Param& param : target->inputs) {
-                call += inExpr(b, graph, node, param.id) + ", ";
-            }
-            call += "])";
-            put(b, "const __ir = " + std::string(b.awaiting ? "await " : "") + call + ";");
-            if (!target->outputs.empty()) {
-                put(b, "if (__ir !== null) {");
-                ++b.depth;
-                std::string text = "__f.out[" + id + "] = { ";
-                for (std::size_t index = 0; index < target->outputs.size(); ++index) {
-                    text += jsString(target->outputs[index].id) + ": __ir[" + std::to_string(index) + "], ";
+                if (chosen.empty()) {
+                    errorAt(b, "bp.noInterfaceTarget", graph.id, node.id, "target",
+                            "Choose the component this call works on, since nothing here implements “%1”", iface);
+                    emitEnd(b);
+                    chosenMissing = true;
+                } else {
+                    call += "globalThis.controls[" + jsString(chosen) + "]";
                 }
-                put(b, text + "};");
-                --b.depth;
-                put(b, "}");
             }
-            emitNext(b, graph, node, "then");
+            if (!chosenMissing) {
+                call += ", " + jsString(iface) + ", " + jsString(function) + ", [";
+                for (const Param& param : target->inputs) {
+                    call += inExpr(b, graph, node, param.id) + ", ";
+                }
+                call += "])";
+                put(b, "const __ir = " + std::string(b.awaiting ? "await " : "") + call + ";");
+                if (!target->outputs.empty()) {
+                    put(b, "if (__ir !== null) {");
+                    ++b.depth;
+                    std::string text = "__f.out[" + id + "] = { ";
+                    for (std::size_t index = 0; index < target->outputs.size(); ++index) {
+                        text += jsString(target->outputs[index].id) + ": __ir[" + std::to_string(index) + "], ";
+                    }
+                    put(b, text + "};");
+                    --b.depth;
+                    put(b, "}");
+                }
+                emitNext(b, graph, node, "then");
+            }
         }
     } else if (type == "call.event") {
         const std::string event = textData(node, "event");

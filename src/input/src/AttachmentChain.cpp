@@ -10,9 +10,9 @@ namespace {
 
 constexpr Microseconds kSoonestWake{1'000};
 
-Vec2 onPicture(Vec2 position) noexcept
+bool inPicture(Vec2 position) noexcept
 {
-    return {std::clamp(position.x, 0.0, 1.0), std::clamp(position.y, 0.0, 1.0)};
+    return position.x >= 0.0 && position.x <= 1.0 && position.y >= 0.0 && position.y <= 1.0;
 }
 
 }
@@ -74,7 +74,7 @@ void AttachmentChain::tick(Microseconds now, Events& delivered)
         }
         std::vector<FingerCommand> commands;
         for (const FingerCommand& made : out.commands) {
-            if (usable(made)) {
+            if (usable(made, link)) {
                 commands.push_back(made);
             }
         }
@@ -218,7 +218,7 @@ void AttachmentChain::dispatch(std::vector<FingerCommand> batch, std::size_t fro
             }
             link.wake = out.wakeAt;
             for (const FingerCommand& made : out.commands) {
-                if (usable(made) && next.size() < kMostModuleCommands) {
+                if (usable(made, link) && next.size() < kMostModuleCommands) {
                     next.push_back(made);
                 }
             }
@@ -242,7 +242,7 @@ void AttachmentChain::schedule(const FingerCommand& command)
 void AttachmentChain::apply(const FingerCommand& command)
 {
     Finger& finger = m_fingers[command.finger];
-    const Vec2 at = onPicture(command.position);
+    const Vec2 at{std::clamp(command.position.x, 0.0, 1.0), std::clamp(command.position.y, 0.0, 1.0)};
     switch (command.action) {
     case FingerAction::Down:
         if (finger.pointer) {
@@ -321,10 +321,16 @@ bool AttachmentChain::usable(const ModuleEvent& event) const noexcept
     return event.slot < m_inputs && std::isfinite(event.x) && std::isfinite(event.y);
 }
 
-bool AttachmentChain::usable(const FingerCommand& command) noexcept
+bool AttachmentChain::usable(const FingerCommand& command, const Link& link)
 {
-    return command.finger < kMostModuleFingers && std::isfinite(command.position.x) &&
-           std::isfinite(command.position.y);
+    if (command.finger >= kMostModuleFingers || !std::isfinite(command.position.x) ||
+        !std::isfinite(command.position.y)) {
+        return false;
+    }
+    if (!inPicture(command.position) && m_reported.insert(link.module).second) {
+        m_factory.trouble({.kind = ModuleTroubleKind::OutOfRange, .module = link.module, .control = m_control});
+    }
+    return true;
 }
 
 }

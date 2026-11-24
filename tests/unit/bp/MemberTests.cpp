@@ -244,8 +244,10 @@ TEST_CASE("R10: key event edits change the key and the hold time")
     CHECK(dataOf(*outcome.asset, "n2")["holdMs"] == 2500);
 
     outcome = fixture.blueprint->editDetail("g1", "n2", "holdMs", 999999);
-    REQUIRE(outcome.ok());
-    CHECK(dataOf(*outcome.asset, "n2")["holdMs"] == 10000);
+    CHECK_FALSE(outcome.ok());
+    CHECK(outcome.asset == nullptr);
+    CHECK(outcome.reason.find("100") != std::string::npos);
+    CHECK(outcome.reason.find("10000") != std::string::npos);
 }
 
 TEST_CASE("R10: a key event can take its key from a key variable")
@@ -525,8 +527,9 @@ TEST_CASE("R10: sequence and multiGate changes drop the wires of pins that are g
     REQUIRE(outcome.ok());
     CHECK(dataOf(*outcome.asset, "n10")["loop"] == true);
     outcome = fixture.blueprint->editDetail("g1", "n10", "startIndex", 99);
-    REQUIRE(outcome.ok());
-    CHECK(dataOf(*outcome.asset, "n10")["startIndex"] == 15);
+    CHECK_FALSE(outcome.ok());
+    CHECK(outcome.asset == nullptr);
+    CHECK(outcome.reason.find("15") != std::string::npos);
 }
 
 TEST_CASE("R10: gate and doOnce start closed")
