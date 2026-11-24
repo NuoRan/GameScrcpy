@@ -1844,9 +1844,13 @@ void NativeExtensions::noteTrouble(const ModuleNotice& notice)
         log::warning(kCategory, "{}: {} failed on {}, which stopped until the profile is applied again",
                      notice.extension, notice.module, notice.control);
         break;
+    case input::ModuleTroubleKind::OutOfRange:
+        log::warning(kCategory, "{}: {} put a finger outside the picture on {}; it was kept at the edge",
+                     notice.extension, notice.module, notice.control);
+        break;
     }
     emit moduleTrouble(textOf(notice.module), textOf(notice.control), static_cast<int>(notice.kind));
-    if (notice.kind == input::ModuleTroubleKind::Missing) {
+    if (notice.kind == input::ModuleTroubleKind::Missing || notice.kind == input::ModuleTroubleKind::OutOfRange) {
         return;
     }
     const Clock& clock = m_options.clock != nullptr ? *m_options.clock : static_cast<const Clock&>(m_steady);

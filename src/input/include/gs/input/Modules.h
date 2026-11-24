@@ -103,7 +103,7 @@ struct ModuleRequest {
     Microseconds budget{8'333};
 };
 
-enum class ModuleTroubleKind : std::uint8_t { Missing, Failed, Stopped };
+enum class ModuleTroubleKind : std::uint8_t { Missing, Failed, Stopped, OutOfRange };
 
 struct ModuleTrouble {
     ModuleTroubleKind kind = ModuleTroubleKind::Missing;

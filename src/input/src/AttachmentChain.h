@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -61,7 +62,7 @@ private:
     void replay(Microseconds now);
     [[nodiscard]] bool busy(std::size_t finger) const noexcept;
     [[nodiscard]] bool usable(const ModuleEvent& event) const noexcept;
-    [[nodiscard]] static bool usable(const FingerCommand& command) noexcept;
+    [[nodiscard]] bool usable(const FingerCommand& command, const Link& link);
 
     PointerAllocator& m_pointers;
     TouchFrameBuilder& m_frames;
@@ -73,6 +74,7 @@ private:
     std::vector<Link> m_links;
     std::array<Finger, kMostModuleFingers> m_fingers{};
     std::vector<FingerCommand> m_held;
+    std::set<std::string, std::less<>> m_reported;
 };
 
 }
