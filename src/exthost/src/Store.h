@@ -24,7 +24,7 @@ public:
 
     [[nodiscard]] std::optional<std::string> get(std::string_view key);
     [[nodiscard]] StoreResult set(std::string_view key, std::optional<std::string_view> json);
-    [[nodiscard]] bool unreadable() const;
+    [[nodiscard]] bool unreadable();
 
 private:
     void loadOnce();

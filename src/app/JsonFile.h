@@ -144,10 +144,13 @@ public:
         }
         {
             const std::lock_guard lock(m_mutex);
-            if (m_problem == SaveProblem::Unreadable || readOnly()) {
+            if (m_problem == SaveProblem::Unreadable) {
                 return false;
             }
             m_document = document;
+            if (readOnly()) {
+                return true;
+            }
         }
         enqueue(m_codec.write(document));
         return true;

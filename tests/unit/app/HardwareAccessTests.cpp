@@ -261,7 +261,7 @@ TEST_CASE("SCR-026: an open serial device writes, hands over what it reads and c
     fixture.grant(kOwn, 10, R"({"kind":"serial"})", {QStringLiteral("serial:board")});
     const QString opened =
         fixture.open(kOwn, 11, R"({"id":"serial:board","options":{"baudRate":9600,"parity":"even","dtr":false}})");
-    CHECK(opened == QStringLiteral(R"({"handle":"d1","id":"serial:board","kind":"serial","name":"Board"})"));
+    CHECK(opened == QStringLiteral(R"({"handle":"d1","id":"serial:board","kind":"serial","name":"Board","readOnly":false})"));
     const std::shared_ptr<hardware::FakeLink> link = fixture.backend->link("serial:board");
     REQUIRE(link != nullptr);
     CHECK(link->serial().baudRate == 9600);
@@ -332,7 +332,8 @@ TEST_CASE("SCR-026: HID and Bluetooth devices send, read and notify through hard
                   {QString::fromStdString(belt().id)});
     static_cast<void>(fixture.open(kDeck, 32, R"({"id":"hid:pad"})"));
     const QString beltOpened = fixture.open(kDeck, 33, R"({"id":"ble:c0ffee123456"})");
-    CHECK(beltOpened == QStringLiteral(R"({"handle":"d2","id":"ble:c0ffee123456","kind":"ble","name":"Belt"})"));
+    CHECK(beltOpened ==
+          QStringLiteral(R"({"handle":"d2","id":"ble:c0ffee123456","kind":"ble","name":"Belt","readOnly":false})"));
     const std::shared_ptr<hardware::FakeLink> padLink = fixture.backend->link("hid:pad");
     const std::shared_ptr<hardware::FakeLink> beltLink = fixture.backend->link("ble:c0ffee123456");
     REQUIRE(padLink != nullptr);
@@ -670,7 +671,7 @@ TEST_CASE("R11: closing a device that is not open answers GS-API-084 instead of 
 
     fixture.grant(kDeck, 2, R"({"kind":"serial"})", {QStringLiteral("serial:board")});
     CHECK(fixture.open(kDeck, 3, R"({"id":"serial:board"})").startsWith(QStringLiteral(R"({"handle":"d1",)")));
-    fixture.access->request(kOther, "hardware.close", 4, text(R"({"handle":"d1"})"));
+    fixture.access->request(kOwn, "hardware.close", 4, text(R"({"handle":"d1"})"));
     fixture.settle();
     REQUIRE(fixture.refusals.size() == 2);
     CHECK(fixture.refusals.back().second == QStringLiteral("GS-API-084 the device is not open"));

@@ -179,9 +179,9 @@ TEST_CASE("R11: a state file that is not settings keeps the file it cannot read,
                 [](std::string_view text) {
                     gs::app::JsonRead<Marks> read;
                     const nlohmann::json root = nlohmann::json::parse(text, nullptr, false);
-                    if (!root.is_object()) {
+                    if (!root.is_array()) {
                         read.usable = false;
-                        read.problem = "it is not an object";
+                        read.problem = "it is not a list";
                         return read;
                     }
                     for (const auto& owner : root) {

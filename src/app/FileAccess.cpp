@@ -1213,8 +1213,11 @@ void FileAccess::loadFolders()
 
 bool FileAccess::commitFolders(FolderGrants next)
 {
-    if (m_grants != nullptr && !m_grants->update(next)) {
-        return false;
+    if (m_grants != nullptr) {
+        if (!m_grants->update(next)) {
+            return false;
+        }
+        m_grants->flush();
     }
     m_folders = std::move(next);
     emit foldersChanged();

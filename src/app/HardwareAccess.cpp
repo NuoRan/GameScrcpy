@@ -1362,8 +1362,11 @@ void HardwareAccess::loadGrants()
 
 bool HardwareAccess::commitGrants(HardwareGrants next)
 {
-    if (m_grants != nullptr && !m_grants->update(next)) {
-        return false;
+    if (m_grants != nullptr) {
+        if (!m_grants->update(next)) {
+            return false;
+        }
+        m_grants->flush();
     }
     {
         const std::scoped_lock lock(m_shared->mutex);

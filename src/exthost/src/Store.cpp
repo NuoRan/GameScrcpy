@@ -60,9 +60,10 @@ std::optional<std::string> ModuleStore::serialized(const std::map<std::string, s
     return text;
 }
 
-bool ModuleStore::unreadable() const
+bool ModuleStore::unreadable()
 {
     const std::scoped_lock lock(m_mutex);
+    loadOnce();
     return m_unreadable;
 }
 
