@@ -16,8 +16,6 @@ namespace gs::app {
 
 namespace {
 
-constexpr std::chrono::milliseconds kOpenWait{20'000};
-
 std::atomic<std::uint64_t> g_lastStream{0};
 
 session::SessionFailure failure(session::FailureKind kind, std::string detail)
@@ -110,7 +108,15 @@ public:
             return makeUnexpected(failure(session::FailureKind::ConnectFailed,
                                           std::format("{} did not start a connection to the phone", m_route.through)));
         }
-        return session::awaitStream(std::move(stream), m_route.through, std::max(timeout, kOpenWait), stop);
+        auto opened = session::awaitStream(std::move(stream), m_route.through, timeout, stop);
+        if (!opened) {
+            return makeUnexpected(failure(opened.error().kind,
+                                          std::format("{} took the request but opened no {} stream for the phone within "
+                                                      "{} ms: {}",
+                                                      m_route.through, session::streamChannelName(channel),
+                                                      timeout.count(), opened.error().detail)));
+        }
+        return opened;
     }
 
     Expected<void, session::SessionFailure> awaitChange(std::chrono::steady_clock::time_point deadline,
