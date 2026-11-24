@@ -117,7 +117,7 @@ private:
     void cancelPromptsOn(const QString& serial);
     void eraseDrawings(quint64 run);
     void dropRun(quint64 run);
-    void appStopped(const ExtensionScript& script, ScriptRuntime& runtime, const QString& text);
+    void appStopped(const ExtensionScript& script, ScriptRuntime& runtime, const LogicReport& report);
     void restartApp(const ExtensionScript& script, const QPointer<ScriptRuntime>& crashed);
     void stopExtension(const QString& id, const QString& name);
     [[nodiscard]] std::uint64_t nextGestureOffset();

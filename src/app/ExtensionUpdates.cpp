@@ -284,9 +284,13 @@ private:
     {
         drop();
         const Done done = std::exchange(m_done, nullptr);
-        deleteLater();
+        const QUrl from = m_url;
+        const QPointer<UpdateTransfer> self(this);
         if (done) {
-            done(problem, m_url);
+            done(problem, from);
+        }
+        if (self != nullptr) {
+            deleteLater();
         }
     }
 
