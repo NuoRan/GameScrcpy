@@ -21,6 +21,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <vector>
 
 class QJSEngine;
@@ -47,11 +48,17 @@ struct McpOutcome {
     QString code;
 };
 
+enum class McpToolKind : std::uint8_t { Read, Write, Phone };
+
+[[nodiscard]] QString mcpToolKindName(McpToolKind kind);
+[[nodiscard]] std::optional<McpToolKind> mcpToolKindOf(const QJsonObject& tool);
+
 struct McpCall {
     quint64 id = 0;
     QString client;
     QString tool;
     QJsonObject arguments;
+    bool consented = false;
     std::function<void(McpConfirmation confirmation, std::function<void(McpAnswer)> done)> confirm;
 };
 
@@ -115,7 +122,9 @@ public:
     [[nodiscard]] const QString& pipe() const noexcept { return m_pipe; }
     [[nodiscard]] McpDrafts& drafts() noexcept { return m_drafts; }
     [[nodiscard]] QJsonArray localTools() const;
-    void runLocal(const QString& client, const QString& tool, const QJsonObject& arguments, McpToolHost::Reply reply);
+    quint64 runLocal(const QString& client, const QString& tool, const QJsonObject& arguments,
+                     McpToolHost::Reply reply, bool consented = false);
+    void cancelLocal(quint64 call);
     void announceTools();
 
     Q_INVOKABLE QString installSkill() const;

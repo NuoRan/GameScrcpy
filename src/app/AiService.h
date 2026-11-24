@@ -145,6 +145,13 @@ public:
 
     [[nodiscard]] virtual QJsonArray tools() const = 0;
     virtual void run(const QString& tool, const QJsonObject& arguments, McpToolHost::Reply reply) = 0;
+    [[nodiscard]] virtual quint64 deliver(const QString& tool, const QJsonObject& arguments,
+                                          McpToolHost::Reply reply)
+    {
+        run(tool, arguments, std::move(reply));
+        return 0;
+    }
+    virtual void cancel(quint64 call) { static_cast<void>(call); }
 };
 
 [[nodiscard]] QString aiServiceName(AiKind kind);

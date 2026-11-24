@@ -25,6 +25,9 @@ namespace gs::app {
 struct AiScope {
     QString serial;
     QString profile;
+    bool read = true;
+    bool write = true;
+    bool phone = false;
 };
 
 struct AiGuarded {

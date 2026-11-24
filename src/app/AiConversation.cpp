@@ -144,12 +144,19 @@ QJsonArray aiOfferedTools(const QJsonArray& tools, const AiScope& scope)
 {
     QJsonArray offered;
     for (const QJsonValue& value : tools) {
-        const QString name = value.toObject().value(u"name"_s).toString();
+        const QJsonObject tool = value.toObject();
+        const QString name = tool.value(u"name"_s).toString();
         if ((name == u"list_profiles" && !scope.profile.isEmpty()) ||
             (name == u"list_phones" && !scope.serial.isEmpty())) {
             continue;
         }
-        offered.append(value);
+        const std::optional<McpToolKind> kind = mcpToolKindOf(tool);
+        const bool allowed = !kind || (*kind == McpToolKind::Read ? scope.read
+                                                                  : *kind == McpToolKind::Write ? scope.write
+                                                                                                : scope.phone);
+        if (allowed) {
+            offered.append(value);
+        }
     }
     return offered;
 }

@@ -71,7 +71,10 @@ QJsonObject toolSchema(const QString& name, const QString& description, const QJ
     if (!required.isEmpty()) {
         schema.insert(u"required"_s, required);
     }
-    return QJsonObject{{u"name"_s, name}, {u"description"_s, description}, {u"inputSchema"_s, schema}};
+    return QJsonObject{{u"name"_s, name},
+                       {u"kind"_s, mcpToolKindName(McpToolKind::Read)},
+                       {u"description"_s, description},
+                       {u"inputSchema"_s, schema}};
 }
 
 QString inLanguage(const std::map<QString, QString>& texts, const QString& language)
