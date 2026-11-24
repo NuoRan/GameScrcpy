@@ -110,6 +110,10 @@ TEST_CASE("the direct handshake resends every 250 ms and gives up after 5 s")
     CHECK(clientHelloIn(direct.poll(t0 + 550ms)).proof == proof);
     CHECK(clientHelloIn(direct.poll(t0 + 1300ms)).proof == proof);
     CHECK(direct.deadline() == t0 + 1550ms);
+    for (auto at = t0 + 1550ms; at < t0 + 5000ms; at += 250ms) {
+        CHECK(clientHelloIn(direct.poll(at)).proof == proof);
+    }
+    CHECK(direct.deadline() == t0 + 5000ms);
 
     CHECK(direct.poll(t0 + 4999ms).empty());
     CHECK(direct.state() == State::Proving);

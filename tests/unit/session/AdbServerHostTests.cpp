@@ -171,7 +171,7 @@ TEST_CASE("a device older than Android 9 is refused before anything is pushed")
 
 TEST_CASE("R11: a client that connects and leaves without a word is not a protocol error")
 {
-    FakeAdbServer adb(device("emulator-5556          device product:p model:m device:d transport_id:4"));
+    FakeAdbServer adb(device("emulator-5556          device product:p model:m device:d transport_id:4", "26"));
     const std::uint16_t port = adb.port();
     const auto abandon = [port] {
         const SOCKET peer = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
@@ -273,19 +273,19 @@ TEST_CASE("a device adb loses while it is prepared is waited for and prepared ag
     CHECK(failure.phase == SessionPhase::Deploying);
 }
 
-TEST_CASE("R11: an adb that lists no transport_id cannot show that the device that came back is the same one")
+TEST_CASE("R11: without a transport_id, a device that leaves while it is prepared and comes back is prepared again")
 {
     std::atomic<int> asked{0};
+    std::atomic<int> tracked{0};
     FakeAdbServer adb([&](FakeConnection& c) {
         const std::string request = c.readRequest();
         if (request == "host:devices-l") {
-            const std::string line = asked == 0 ? "emulator-5556          device\n"
-                                                : asked == 1 ? "emulator-5556          offline\n"
-                                                             : "emulator-5556          device\n";
+            const std::string line = asked == 1 ? "emulator-5556          offline\n" : "emulator-5556          device\n";
             c.write("OKAY" + FakeConnection::prefixed(line));
             return;
         }
         if (request == "host:track-devices-l") {
+            ++tracked;
             c.write("OKAY");
             c.write(FakeConnection::prefixed("emulator-5556          offline\n"));
             c.write(FakeConnection::prefixed("emulator-5556          device\n"));
@@ -301,14 +301,44 @@ TEST_CASE("R11: an adb that lists no transport_id cannot show that the device th
                 c.write("FAIL" + FakeConnection::prefixed("closed"));
                 return;
             }
-            c.write("OKAY" + shellPacket(1, "35\n") + shellPacket(3, std::string(1, '\0')));
+            c.write("OKAY" + shellPacket(1, "26\n") + shellPacket(3, std::string(1, '\0')));
             return;
         }
         FAIL_CHECK("unexpected adb request: " << request);
     });
     const SessionFailure failure = runUntilFailed(adb::AdbClient(adb.port()));
-    CHECK(failure.kind == FailureKind::ConnectionLost);
-    CHECK(failure.detail.find("transport_id") != std::string::npos);
+    CHECK(tracked == 1);
+    CHECK(failure.kind == FailureKind::UnsupportedAndroid);
+    CHECK(failure.phase == SessionPhase::Deploying);
+}
+
+TEST_CASE("R11: without a transport_id, a failure while the device stays listed is reported at once")
+{
+    std::atomic<int> tracked{0};
+    FakeAdbServer adb([&](FakeConnection& c) {
+        const std::string request = c.readRequest();
+        if (request == "host:devices-l") {
+            c.write("OKAY" + FakeConnection::prefixed("emulator-5556          device\n"));
+            return;
+        }
+        if (request == "host:track-devices-l") {
+            ++tracked;
+            c.write("OKAY");
+            c.waitForClientClose();
+            return;
+        }
+        if (request == "host:transport:" + std::string(kSerial)) {
+            c.write("OKAY");
+            CHECK(c.readRequest() == "shell,v2,raw:getprop ro.build.version.sdk");
+            c.write("FAIL" + FakeConnection::prefixed("closed"));
+            return;
+        }
+        FAIL_CHECK("unexpected adb request: " << request);
+    });
+    const SessionFailure failure = runUntilFailed(adb::AdbClient(adb.port()));
+    CHECK(tracked == 0);
+    CHECK(failure.kind == FailureKind::DeviceOffline);
+    CHECK(failure.detail.find("closed") != std::string::npos);
 }
 
 TEST_CASE("a failure while preparing a device that stays on adb is reported at once, without waiting for it")

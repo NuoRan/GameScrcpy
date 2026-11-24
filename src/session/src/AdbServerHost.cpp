@@ -370,7 +370,9 @@ public:
         m_attemptTransport.reset();
         auto forwarded = forward();
         if (forwarded) {
-            m_attemptTransport = onlineTransport();
+            if (const std::optional<adb::DeviceEntry> online = onlineEntry()) {
+                m_attemptTransport = online->transportId;
+            }
         }
         return forwarded;
     }
@@ -391,7 +393,7 @@ private:
     Expected<void, SessionFailure> prepare(const std::stop_token& stop)
     {
         Expected<void, SessionFailure> prepared = checkAndDeploy();
-        if (prepared || !m_attemptTransport || stop.stop_requested() || onlineTransport() == m_attemptTransport) {
+        if (prepared || !m_attemptListed || stop.stop_requested() || stillOnTheSameTransport()) {
             return prepared;
         }
         log::info(kLog, "[{}] adb lost the device while preparing it ({}); waiting for it to come back", m_id,
@@ -416,6 +418,7 @@ private:
     Expected<void, SessionFailure> checkDevice()
     {
         m_attemptTransport.reset();
+        m_attemptListed = false;
         const auto devices = m_client.devices(m_stop);
         if (!devices) {
             return makeUnexpected(adbFailure(FailureKind::AdbUnavailable, devices.error()));
@@ -431,6 +434,7 @@ private:
             return makeUnexpected(failure(FailureKind::DeviceOffline, std::format("the device is {}", stateName(entry->state))));
         }
         m_attemptTransport = entry->transportId;
+        m_attemptListed = true;
 
         const auto sdk = m_client.shell(m_serial, "getprop ro.build.version.sdk", m_stop);
         if (!sdk) {
@@ -577,7 +581,7 @@ private:
         return {};
     }
 
-    std::optional<std::uint64_t> onlineTransport() const
+    std::optional<adb::DeviceEntry> onlineEntry() const
     {
         const auto devices = m_client.devices(m_stop);
         if (!devices) {
@@ -587,7 +591,13 @@ private:
         if (entry == devices->end() || entry->state != adb::DeviceState::Device) {
             return std::nullopt;
         }
-        return entry->transportId;
+        return *entry;
+    }
+
+    bool stillOnTheSameTransport() const
+    {
+        const std::optional<adb::DeviceEntry> online = onlineEntry();
+        return online && online->transportId == m_attemptTransport;
     }
 
     void release()
@@ -739,6 +749,7 @@ private:
     std::uint16_t m_port = 0;
     std::stop_token m_stop;
     std::optional<std::uint64_t> m_attemptTransport;
+    bool m_attemptListed = false;
     std::unique_ptr<adb::ShellProcess> m_process;
 
     std::mutex m_mutex;
