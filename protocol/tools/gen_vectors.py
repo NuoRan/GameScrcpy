@@ -41,6 +41,8 @@ COPY_KEY = ["none", "copy", "cut"]
 ORIENTATION = ["follow", "lock0", "lock90", "lock180", "lock270"]
 PANEL_ACTION = ["expandNotifications", "expandQuickSettings", "collapse"]
 NOTICE_LEVEL = ["info", "warning", "error"]
+NOTICE_TOPIC = ["none", "showTouches", "systemPanel", "desktop", "application", "clipboard", "injection",
+                "stayAwake", "screenPower", "orientation", "audio", "video"]
 AUDIO_STATUS = ["available", "unsupportedAndroid", "captureFailed"]
 CHANNEL = {"video": 1, "audio": 2, "bulk": 3}
 SCREENSHOT_FORMAT = ["png"]
@@ -479,6 +481,7 @@ def _server_goodbye(w: Writer, f: dict) -> None:
 def _notice(w: Writer, f: dict) -> None:
     w.u8(enum_value(NOTICE_LEVEL, f["level"]))
     w.u16(enum_value(ERROR_CODE, f["code"]))
+    w.u8(enum_value(NOTICE_TOPIC, f["topic"]))
     w.string("u16", f["message"], 1024)
 
 
@@ -1004,21 +1007,34 @@ def event_vectors() -> list[dict]:
         ok("server-goodbye-empty", "ServerGoodbye", {"reason": "none", "message": ""}),
         ok("server-goodbye-max", "ServerGoodbye", {"reason": "internalError",
                                                    "message": "m" * 1024}),
-        ok("notice-warning", "Notice", {"level": "warning", "code": "encoderFailure",
+        ok("notice-warning", "Notice", {"level": "warning", "code": "encoderFailure", "topic": "video",
                                         "message": "hardware encoder failed, using software"}),
-        ok("notice-info-empty", "Notice", {"level": "info", "code": "none", "message": ""}),
-        ok("notice-error-cjk", "Notice", {"level": "error", "code": "permissionDenied",
+        ok("notice-info-empty", "Notice", {"level": "info", "code": "none", "topic": "none", "message": ""}),
+        ok("notice-error-cjk", "Notice", {"level": "error", "code": "permissionDenied", "topic": "audio",
                                           "message": "音频采集权限被拒绝"}),
-        ok("notice-injection-denied", "Notice", {"level": "error", "code": "injectionDenied",
+        ok("notice-injection-denied", "Notice", {"level": "error", "code": "injectionDenied", "topic": "injection",
                                                  "message": "input injection is not permitted (INJECT_EVENTS)"}),
-        ok("notice-clipboard-denied", "Notice", {"level": "error", "code": "clipboardDenied",
+        ok("notice-clipboard-denied", "Notice", {"level": "error", "code": "clipboardDenied", "topic": "clipboard",
                                                  "message": "the clipboard refused access"}),
         ok("notice-audio-capture-failed", "Notice", {"level": "warning", "code": "audioCaptureFailed",
+                                                     "topic": "audio",
                                                      "message": "cannot start capturing the audio output"}),
-        ok("notice-video-reduced", "Notice", {"level": "warning", "code": "videoReduced",
+        ok("notice-video-reduced", "Notice", {"level": "warning", "code": "videoReduced", "topic": "video",
                                               "message": "video reduced to 810x1800 for the link"}),
-        ok("notice-video-restored", "Notice", {"level": "info", "code": "videoRestored",
+        ok("notice-video-restored", "Notice", {"level": "info", "code": "videoRestored", "topic": "video",
                                                "message": "video back to the setting, 1080x2400"}),
+        ok("notice-show-touches-denied", "Notice", {"level": "error", "code": "permissionDenied",
+                                                    "topic": "showTouches",
+                                                    "message": "the phone refused to show touches: no permission"}),
+        ok("notice-system-panel-failed", "Notice", {"level": "error", "code": "unsupportedAndroid",
+                                                    "topic": "systemPanel",
+                                                    "message": "the status bar service cannot be reached"}),
+        ok("notice-desktop-unavailable", "Notice", {"level": "error", "code": "channelUnavailable", "topic": "desktop",
+                                                    "message": "this phone cannot run an independent display"}),
+        ok("notice-application-failed", "Notice", {"level": "error", "code": "notFound", "topic": "application",
+                                                   "message": "no video display to put it on yet"}),
+        ok("notice-stay-awake-denied", "Notice", {"level": "error", "code": "permissionDenied", "topic": "stayAwake",
+                                                  "message": "the phone refused to stay awake: no permission"}),
     ]
 
 
@@ -1374,6 +1390,10 @@ def malformed_vectors() -> list[dict]:
             raw_frame(0x0308, struct.pack(">IBH", 1, 0, 15))),
         bad("goodbye-invalid-reason", "control", "toServer", "InvalidEnum",
             raw_frame(0x0402, struct.pack(">H", len(ERROR_CODE)))),
+        bad("notice-invalid-topic", "control", "toClient", "InvalidEnum",
+            raw_frame(0x8403, struct.pack(">BH", 1, 0) + bytes([len(NOTICE_TOPIC)]) + struct.pack(">H", 0))),
+        bad("notice-invalid-level", "control", "toClient", "InvalidEnum",
+            raw_frame(0x8403, bytes([3]) + struct.pack(">HB", 0, 0) + struct.pack(">H", 0))),
         bad("request-key-frame-trailing", "control", "toServer", "TrailingBytes",
             raw_frame(0x0204, b"\x00")),
         bad("set-video-priority-invalid", "control", "toServer", "InvalidEnum",

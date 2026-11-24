@@ -1083,6 +1083,7 @@ struct Notice {
 
     NoticeLevel level = NoticeLevel::Info;
     ErrorCode code = ErrorCode::None;
+    NoticeTopic topic = NoticeTopic::None;
     std::string message;
 
     template <typename V, typename Self>
@@ -1090,6 +1091,7 @@ struct Notice {
     {
         v.enumeration("level", m.level);
         v.enumeration("code", m.code);
+        v.enumeration("topic", m.topic);
         v.str16("message", m.message, 1024);
     }
 

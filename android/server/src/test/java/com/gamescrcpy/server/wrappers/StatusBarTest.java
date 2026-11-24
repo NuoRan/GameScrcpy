@@ -147,6 +147,6 @@ class StatusBarTest {
         panels.handle((SystemPanel) Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER, frame, 0,
                 frame.length));
         assertEquals(1, notices.size());
-        assertTrue(notices.get(0).startsWith("UNSUPPORTED_ANDROID " + SystemPanels.NOTICE_PREFIX));
+        assertTrue(notices.get(0).startsWith("UNSUPPORTED_ANDROID the status bar service cannot be reached to "));
     }
 }

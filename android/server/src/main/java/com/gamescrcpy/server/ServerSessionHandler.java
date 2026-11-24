@@ -5,6 +5,7 @@ import com.gamescrcpy.protocol.Enums.ChannelId;
 import com.gamescrcpy.protocol.Enums.ErrorCode;
 import com.gamescrcpy.protocol.Enums.KeyAction;
 import com.gamescrcpy.protocol.Enums.NoticeLevel;
+import com.gamescrcpy.protocol.Enums.NoticeTopic;
 import com.gamescrcpy.protocol.Message;
 import com.gamescrcpy.protocol.Messages.BackOrScreenOn;
 import com.gamescrcpy.protocol.Messages.ConfigureAudio;
@@ -89,7 +90,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
 
     private final VideoController video;
     private final AudioController audio = new AudioController(
-            (code, message) -> notice(NoticeLevel.WARNING, code, message));
+            (code, message) -> notice(NoticeLevel.WARNING, NoticeTopic.AUDIO, code, message));
     private final InputDispatch input;
     private final ClipboardSync clipboard;
     private final ScreenPower screen;
@@ -122,13 +123,13 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         InputController created = null;
         String inputProblem = "";
         try {
-            final InputInjector injector = InputInjector.create(reason -> notice(ErrorCode.INJECTION_DENIED,
-                    "input injection is not permitted (INJECT_EVENTS): " + reason));
+            final InputInjector injector = InputInjector.create(reason -> notice(NoticeTopic.INJECTION,
+                    ErrorCode.INJECTION_DENIED, "input injection is not permitted (INJECT_EVENTS): " + reason));
             final InjectionReports refusals = new InjectionReports(
-                    message -> notice(NoticeLevel.WARNING, ErrorCode.INJECTION_DENIED, message),
+                    message -> notice(NoticeLevel.WARNING, NoticeTopic.INJECTION, ErrorCode.INJECTION_DENIED, message),
                     android.os.SystemClock::uptimeMillis);
             final TextInjector text = new TextInjector(injector, clipboard,
-                    reason -> notice(ErrorCode.CLIPBOARD_DENIED, reason), refusals);
+                    reason -> notice(NoticeTopic.CLIPBOARD, ErrorCode.CLIPBOARD_DENIED, reason), refusals);
             created = new InputController(injector, text, this::touchGeometry, PowerState::interactive,
                     touchLeadMillis, refusals);
         } catch (PlatformException e) {
@@ -136,7 +137,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
             inputProblem = "the phone does not take injected input: " + e.getMessage();
         }
         this.input = new InputDispatch(created, inputProblem,
-                problem -> notice(NoticeLevel.ERROR, ErrorCode.INJECTION_DENIED, problem));
+                problem -> notice(NoticeLevel.ERROR, NoticeTopic.INJECTION, ErrorCode.INJECTION_DENIED, problem));
         ScreenPower screenPower = null;
         try {
             screenPower = new ScreenPower(DisplayPower.create());
@@ -200,7 +201,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         this.foreground = foregroundApps;
         AppService appService = null;
         try {
-            appService = new AppService(Apps.create(), video::videoDisplay, this::notice, bulkRequests);
+            appService = new AppService(Apps.create(), video::videoDisplay, this::launchFailed, bulkRequests);
         } catch (PlatformException e) {
             Log.w("apps will not be listed or started", e);
         }
@@ -221,7 +222,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
             Log.w("the notification shade cannot be pulled down from the computer", e);
             statusBar = SystemPanels.unavailable(e.getMessage());
         }
-        this.panels = new SystemPanels(statusBar, this::notice);
+        this.panels = new SystemPanels(statusBar, this::panelFailed);
     }
 
     long capabilities() {
@@ -300,7 +301,8 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
             try {
                 awake.set(true);
             } catch (PlatformException e) {
-                notice(ErrorCode.PERMISSION_DENIED, "the phone refused to stay awake: " + e.getMessage());
+                notice(NoticeTopic.STAY_AWAKE, ErrorCode.PERMISSION_DENIED,
+                        "the phone refused to stay awake: " + e.getMessage());
             }
         }
     }
@@ -369,7 +371,8 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
                 try {
                     clipboard.set(set);
                 } catch (RuntimeException e) {
-                    notice(ErrorCode.CLIPBOARD_DENIED, "the clipboard refused the computer's text: " + e.getMessage());
+                    notice(NoticeTopic.CLIPBOARD, ErrorCode.CLIPBOARD_DENIED,
+                            "the clipboard refused the computer's text: " + e.getMessage());
                 }
             }
         } else if (message instanceof GetClipboard get) {
@@ -384,7 +387,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
                         screenState.changed();
                     }
                 } catch (PlatformException e) {
-                    notice(ErrorCode.INTERNAL_ERROR, e.getMessage());
+                    notice(NoticeTopic.SCREEN_POWER, ErrorCode.INTERNAL_ERROR, e.getMessage());
                 }
             }
         } else if (message instanceof SetOrientation orient) {
@@ -392,7 +395,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
                 try {
                     orientation.set(orient.mode.wireValue());
                 } catch (PlatformException e) {
-                    notice(ErrorCode.INTERNAL_ERROR, e.getMessage());
+                    notice(NoticeTopic.ORIENTATION, ErrorCode.INTERNAL_ERROR, e.getMessage());
                 }
             }
         } else if (message instanceof ReceiverReport report) {
@@ -402,7 +405,8 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
                 try {
                     touches.set(show.on);
                 } catch (PlatformException e) {
-                    notice(ErrorCode.PERMISSION_DENIED, "the phone refused to show touches: " + e.getMessage());
+                    notice(NoticeTopic.SHOW_TOUCHES, ErrorCode.PERMISSION_DENIED,
+                            "the phone refused to show touches: " + e.getMessage());
                 }
             }
         } else if (message instanceof RequestAppList request) {
@@ -425,7 +429,8 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
             if (apps != null && video.supportsIndependentDisplays()) {
                 apps.home();
             } else {
-                notice(ErrorCode.CHANNEL_UNAVAILABLE, "desktop: this phone cannot run an independent display");
+                notice(NoticeTopic.DESKTOP, ErrorCode.CHANNEL_UNAVAILABLE,
+                        "this phone cannot run an independent display");
             }
         } else if (message instanceof SubscribeStatus subscribe) {
             status.subscribe(subscribe.on, subscribe.periodMs);
@@ -476,7 +481,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
 
         @Override
         public void refused(String reason) {
-            notice(NoticeLevel.WARNING, ErrorCode.CLIPBOARD_DENIED, reason);
+            notice(NoticeLevel.WARNING, NoticeTopic.CLIPBOARD, ErrorCode.CLIPBOARD_DENIED, reason);
         }
     }
 
@@ -490,14 +495,31 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
     }
 
     private void notice(ErrorCode code, String message) {
-        notice(NoticeLevel.ERROR, code, message);
+        notice(NoticeLevel.ERROR, NoticeTopic.NONE, code, message);
+    }
+
+    private void launchFailed(NoticeTopic topic, ErrorCode code, String message) {
+        notice(NoticeLevel.ERROR, topic, code, message);
+    }
+
+    private void panelFailed(ErrorCode code, String message) {
+        notice(NoticeLevel.ERROR, NoticeTopic.SYSTEM_PANEL, code, message);
     }
 
     private void notice(NoticeLevel level, ErrorCode code, String message) {
+        notice(level, NoticeTopic.NONE, code, message);
+    }
+
+    private void notice(NoticeTopic topic, ErrorCode code, String message) {
+        notice(NoticeLevel.ERROR, topic, code, message);
+    }
+
+    private void notice(NoticeLevel level, NoticeTopic topic, ErrorCode code, String message) {
         Log.w(message);
         final Notice notice = new Notice();
         notice.level = level;
         notice.code = code;
+        notice.topic = topic;
         notice.message = message.length() > 1000 ? message.substring(0, 1000) : message;
         control.write(notice);
     }

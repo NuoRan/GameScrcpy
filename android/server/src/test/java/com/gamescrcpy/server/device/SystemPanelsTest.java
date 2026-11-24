@@ -35,13 +35,13 @@ class SystemPanelsTest {
     }
 
     @Test
-    void aFailureIsToldWithItsCodeAndAMessageTheComputerRecognizes() {
+    void aFailureIsToldWithItsCodeAndTheReasonThePlatformGave() {
         final List<Told> told = new ArrayList<>();
         final SystemPanels panels = new SystemPanels(action -> {
             throw new SystemPanels.Failure(ErrorCode.PERMISSION_DENIED, "refused");
         }, (code, message) -> told.add(new Told(code, message)));
         panels.handle(request(SystemPanelAction.COLLAPSE));
-        assertEquals(List.of(new Told(ErrorCode.PERMISSION_DENIED, SystemPanels.NOTICE_PREFIX + "refused")), told);
+        assertEquals(List.of(new Told(ErrorCode.PERMISSION_DENIED, "refused")), told);
     }
 
     @Test
@@ -53,7 +53,7 @@ class SystemPanelsTest {
         panels.handle(request(SystemPanelAction.EXPAND_NOTIFICATIONS));
         assertEquals(1, told.size());
         assertEquals(ErrorCode.INTERNAL_ERROR, told.get(0).code());
-        assertTrue(told.get(0).message().startsWith(SystemPanels.NOTICE_PREFIX));
+        assertTrue(told.get(0).message().startsWith("cannot "));
         assertTrue(told.get(0).message().contains("broken"));
     }
 
@@ -68,7 +68,7 @@ class SystemPanelsTest {
         assertEquals(SystemPanelAction.values().length, told.size());
         for (Told each : told) {
             assertEquals(ErrorCode.UNSUPPORTED_ANDROID, each.code());
-            assertTrue(each.message().startsWith(SystemPanels.NOTICE_PREFIX));
+            assertTrue(each.message().startsWith("the status bar service cannot be reached to "));
             assertTrue(each.message().contains("statusbar is not running"));
         }
     }

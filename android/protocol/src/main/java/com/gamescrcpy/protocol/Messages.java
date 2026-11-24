@@ -850,20 +850,22 @@ public final class Messages {
         }
     }
 
-    public static final class Notice implements Message {
-        public NoticeLevel level = NoticeLevel.INFO;
-        public ErrorCode code = ErrorCode.NONE;
-        public String message = "";
+public static final class Notice implements Message {
+          public NoticeLevel level = NoticeLevel.INFO;
+          public ErrorCode code = ErrorCode.NONE;
+          public NoticeTopic topic = NoticeTopic.NONE;
+          public String message = "";
 
-        @Override public MessageType type() { return MessageType.NOTICE; }
+          @Override public MessageType type() { return MessageType.NOTICE; }
 
-        @Override
-        public void visit(FieldVisitor v) {
-            level = v.enumeration("level", level, NoticeLevel.CODEC);
-            code = v.enumeration("code", code, ErrorCode.CODEC);
-            message = v.str16("message", message, 1024);
-        }
-    }
+          @Override
+          public void visit(FieldVisitor v) {
+              level = v.enumeration("level", level, NoticeLevel.CODEC);
+              code = v.enumeration("code", code, ErrorCode.CODEC);
+              topic = v.enumeration("topic", topic, NoticeTopic.CODEC);
+              message = v.str16("message", message, 1024);
+          }
+      }
 
     public static final class AppList implements Message {
         public long requestId;

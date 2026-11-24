@@ -3,6 +3,7 @@ package com.gamescrcpy.server.video;
 import android.os.Looper;
 import com.gamescrcpy.protocol.Enums.ErrorCode;
 import com.gamescrcpy.protocol.Enums.NoticeLevel;
+import com.gamescrcpy.protocol.Enums.NoticeTopic;
 import com.gamescrcpy.protocol.Enums.VideoPriority;
 import com.gamescrcpy.protocol.Enums.VideoSource;
 import com.gamescrcpy.protocol.Messages.ConfigureVideo;
@@ -566,6 +567,7 @@ public final class VideoController {
         final Notice notice = new Notice();
         notice.level = level;
         notice.code = code;
+        notice.topic = NoticeTopic.VIDEO;
         notice.message = message.length() > 1000 ? message.substring(0, 1000) : message;
         final ControlWriter through = writer;
         if (through != null) {

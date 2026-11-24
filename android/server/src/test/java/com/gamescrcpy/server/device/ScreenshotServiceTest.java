@@ -123,7 +123,7 @@ class ScreenshotServiceTest {
     private final BlockingQueue<Message> control = new LinkedBlockingQueue<>();
     private final BulkRequests shared = new BulkRequests(control::add);
     private final ScreenshotService screenshots = new ScreenshotService(phone, shared);
-    private final AppService apps = new AppService(icons, () -> AppService.NO_DISPLAY, (code, message) -> {
+    private final AppService apps = new AppService(icons, () -> AppService.NO_DISPLAY, (topic, code, message) -> {
     }, shared);
 
     ScreenshotServiceTest() {

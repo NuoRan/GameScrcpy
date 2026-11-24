@@ -453,9 +453,10 @@
       "fields": {
         "level": "warning",
         "code": "encoderFailure",
+        "topic": "video",
         "message": "hardware encoder failed, using software"
       },
-      "hex": "84030000002c01000b0027686172647761726520656e636f646572206661696c65642c207573696e6720736f667477617265"
+      "hex": "84030000002d01000b0b0027686172647761726520656e636f646572206661696c65642c207573696e6720736f667477617265"
     },
     {
       "name": "notice-info-empty",
@@ -465,9 +466,10 @@
       "fields": {
         "level": "info",
         "code": "none",
+        "topic": "none",
         "message": ""
       },
-      "hex": "8403000000050000000000"
+      "hex": "840300000006000000000000"
     },
     {
       "name": "notice-error-cjk",
@@ -477,9 +479,10 @@
       "fields": {
         "level": "error",
         "code": "permissionDenied",
+        "topic": "audio",
         "message": "音频采集权限被拒绝"
       },
-      "hex": "84030000002002000c001be99fb3e9a291e98787e99b86e69d83e99990e8a2abe68b92e7bb9d"
+      "hex": "84030000002102000c0a001be99fb3e9a291e98787e99b86e69d83e99990e8a2abe68b92e7bb9d"
     },
     {
       "name": "notice-injection-denied",
@@ -489,9 +492,10 @@
       "fields": {
         "level": "error",
         "code": "injectionDenied",
+        "topic": "injection",
         "message": "input injection is not permitted (INJECT_EVENTS)"
       },
-      "hex": "8403000000350200100030696e70757420696e6a656374696f6e206973206e6f74207065726d69747465642028494e4a4543545f4556454e545329"
+      "hex": "840300000036020010060030696e70757420696e6a656374696f6e206973206e6f74207065726d69747465642028494e4a4543545f4556454e545329"
     },
     {
       "name": "notice-clipboard-denied",
@@ -501,9 +505,10 @@
       "fields": {
         "level": "error",
         "code": "clipboardDenied",
+        "topic": "clipboard",
         "message": "the clipboard refused access"
       },
-      "hex": "840300000021020011001c74686520636c6970626f617264207265667573656420616363657373"
+      "hex": "84030000002202001105001c74686520636c6970626f617264207265667573656420616363657373"
     },
     {
       "name": "notice-audio-capture-failed",
@@ -513,9 +518,10 @@
       "fields": {
         "level": "warning",
         "code": "audioCaptureFailed",
+        "topic": "audio",
         "message": "cannot start capturing the audio output"
       },
-      "hex": "84030000002c010012002763616e6e6f7420737461727420636170747572696e672074686520617564696f206f7574707574"
+      "hex": "84030000002d0100120a002763616e6e6f7420737461727420636170747572696e672074686520617564696f206f7574707574"
     },
     {
       "name": "notice-video-reduced",
@@ -525,9 +531,10 @@
       "fields": {
         "level": "warning",
         "code": "videoReduced",
+        "topic": "video",
         "message": "video reduced to 810x1800 for the link"
       },
-      "hex": "84030000002b0100130026766964656f207265647563656420746f20383130783138303020666f7220746865206c696e6b"
+      "hex": "84030000002c0100130b0026766964656f207265647563656420746f20383130783138303020666f7220746865206c696e6b"
     },
     {
       "name": "notice-video-restored",
@@ -537,9 +544,75 @@
       "fields": {
         "level": "info",
         "code": "videoRestored",
+        "topic": "video",
         "message": "video back to the setting, 1080x2400"
       },
-      "hex": "8403000000290000140024766964656f206261636b20746f207468652073657474696e672c20313038307832343030"
+      "hex": "84030000002a0000140b0024766964656f206261636b20746f207468652073657474696e672c20313038307832343030"
+    },
+    {
+      "name": "notice-show-touches-denied",
+      "message": "Notice",
+      "channel": "control",
+      "direction": "toClient",
+      "fields": {
+        "level": "error",
+        "code": "permissionDenied",
+        "topic": "showTouches",
+        "message": "the phone refused to show touches: no permission"
+      },
+      "hex": "84030000003602000c0100307468652070686f6e65207265667573656420746f2073686f7720746f75636865733a206e6f207065726d697373696f6e"
+    },
+    {
+      "name": "notice-system-panel-failed",
+      "message": "Notice",
+      "channel": "control",
+      "direction": "toClient",
+      "fields": {
+        "level": "error",
+        "code": "unsupportedAndroid",
+        "topic": "systemPanel",
+        "message": "the status bar service cannot be reached"
+      },
+      "hex": "84030000002e020003020028746865207374617475732062617220736572766963652063616e6e6f742062652072656163686564"
+    },
+    {
+      "name": "notice-desktop-unavailable",
+      "message": "Notice",
+      "channel": "control",
+      "direction": "toClient",
+      "fields": {
+        "level": "error",
+        "code": "channelUnavailable",
+        "topic": "desktop",
+        "message": "this phone cannot run an independent display"
+      },
+      "hex": "84030000003202000903002c746869732070686f6e652063616e6e6f742072756e20616e20696e646570656e64656e7420646973706c6179"
+    },
+    {
+      "name": "notice-application-failed",
+      "message": "Notice",
+      "channel": "control",
+      "direction": "toClient",
+      "fields": {
+        "level": "error",
+        "code": "notFound",
+        "topic": "application",
+        "message": "no video display to put it on yet"
+      },
+      "hex": "84030000002702000d0400216e6f20766964656f20646973706c617920746f20707574206974206f6e20796574"
+    },
+    {
+      "name": "notice-stay-awake-denied",
+      "message": "Notice",
+      "channel": "control",
+      "direction": "toClient",
+      "fields": {
+        "level": "error",
+        "code": "permissionDenied",
+        "topic": "stayAwake",
+        "message": "the phone refused to stay awake: no permission"
+      },
+      "hex": "84030000003402000c07002e7468652070686f6e65207265667573656420746f2073746179206177616b653a206e6f207065726d697373696f6e"
     }
   ]
 }
