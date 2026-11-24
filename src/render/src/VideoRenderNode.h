@@ -17,8 +17,10 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -40,7 +42,7 @@ public:
     explicit VideoRenderNode(QQuickWindow* window);
     ~VideoRenderNode() override;
 
-    void setSource(std::shared_ptr<FrameSlot> slot, bool frozen);
+    void setSource(std::shared_ptr<FrameSlot> slot, bool frozen, const void* owner);
     void setBounds(const QRectF& bounds);
     void setCrop(const QRectF& crop);
     void setSharpness(float sharpness);
@@ -54,6 +56,8 @@ public:
     [[nodiscard]] StateFlags changedStates() const override;
     [[nodiscard]] RenderingFlags flags() const override;
     [[nodiscard]] QRectF rect() const override;
+
+    [[nodiscard]] const char* problem() const noexcept { return m_reportedProblem.c_str(); }
 
 private:
     template <typename T>
@@ -86,6 +90,8 @@ private:
     void takeFrame();
     void installWake();
     void postWake();
+    void reportProblem(const char* text);
+    void clearProblem();
     bool createPipeline(ID3D11Device* device);
     void createGpuQueries(ID3D11Device* device);
     void startGpuTiming(ID3D11DeviceContext* context);
@@ -104,6 +110,7 @@ private:
 
     QQuickWindow* m_window;
     std::shared_ptr<FrameSlot> m_slot;
+    const void* m_wakeOwner = nullptr;
     std::shared_ptr<WakeFlag> m_wake;
     PresentClock m_present;
     bool m_guiWake = false;
@@ -111,6 +118,9 @@ private:
     media::VideoFrame m_frame;
     bool m_frameChanged = false;
     bool m_ready = false;
+    bool m_pipelineTried = false;
+    std::string m_pipelineProblem;
+    std::string m_reportedProblem;
     QSize m_reportedSize;
     QRectF m_bounds;
     QRectF m_drawnRect;
@@ -134,6 +144,7 @@ private:
     ComPtr<ID3D11DepthStencilState> m_depthStencil;
 
     std::map<std::pair<ID3D11Texture2D*, UINT>, SurfaceViews> m_surfaces;
+    std::deque<std::pair<ID3D11Texture2D*, UINT>> m_surfaceOrder;
     std::uint16_t m_surfacesSession = 0;
     std::array<Plane, 3> m_planes;
     ComPtr<ID3D11Texture2D> m_staging;

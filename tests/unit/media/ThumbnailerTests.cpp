@@ -131,6 +131,41 @@ TEST_CASE("thumbnails: none for formats the decoder does not make")
     av_frame_free(&frame);
 }
 
+TEST_CASE("R11: a ten-bit picture gives the same thumbnail as the eight-bit one it was made from")
+{
+    Thumbnailer thumbnailer;
+    AVFrame* narrow = solidFrame(64, 128, 81, 90, 240);
+    AVFrame* wide = av_frame_alloc();
+    wide->format = AV_PIX_FMT_P010;
+    wide->width = 64;
+    wide->height = 128;
+    wide->colorspace = AVCOL_SPC_SMPTE170M;
+    wide->color_range = AVCOL_RANGE_MPEG;
+    REQUIRE(av_frame_get_buffer(wide, 0) >= 0);
+    for (int row = 0; row < 128; ++row) {
+        auto* line = reinterpret_cast<std::uint16_t*>(wide->data[0] + row * wide->linesize[0]);
+        for (int column = 0; column < 64; ++column) {
+            line[column] = static_cast<std::uint16_t>(81U << 8U);
+        }
+    }
+    for (int row = 0; row < 64; ++row) {
+        auto* line = reinterpret_cast<std::uint16_t*>(wide->data[1] + row * wide->linesize[1]);
+        for (int column = 0; column < 64; ++column) {
+            line[column] = static_cast<std::uint16_t>(90U << 8U);
+        }
+    }
+    const auto fromNarrow = thumbnailer.make(*narrow, 32);
+    const auto fromWide = thumbnailer.make(*wide, 32);
+    av_frame_free(&narrow);
+    av_frame_free(&wide);
+    REQUIRE(fromNarrow);
+    REQUIRE(fromWide);
+    CHECK(fromWide->width == fromNarrow->width);
+    CHECK(fromWide->height == fromNarrow->height);
+    const std::uint32_t pixel = fromWide->pixels.front();
+    CHECK(std::abs(channel(pixel, 16) - channel(fromNarrow->pixels.front(), 16)) <= 8);
+}
+
 TEST_CASE("thumbnails: a picture the GPU decoded gives the same thumbnail as decoded in software")
 {
     ComPtr<ID3D11Device> device;

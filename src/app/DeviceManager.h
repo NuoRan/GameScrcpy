@@ -540,6 +540,7 @@ private:
         std::uint64_t framesTaken = 0;
         std::uint64_t framesReplaced = 0;
         std::uint64_t framesDiscarded = 0;
+        std::uint64_t framesLate = 0;
         ProblemFilter problems;
         SessionController* controller = nullptr;
         MirrorWindow* mirror = nullptr;

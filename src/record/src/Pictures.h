@@ -28,7 +28,7 @@ public:
     PictureReader& operator=(const PictureReader&) = delete;
 
     [[nodiscard]] PictureProblem read(const std::filesystem::path& file, Picture& picture);
-    [[nodiscard]] Picture scaled(const Picture& picture, int width, int height);
+    [[nodiscard]] std::optional<Picture> scaled(const Picture& picture, int width, int height);
 
 private:
     struct State;

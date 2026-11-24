@@ -47,6 +47,24 @@ QImage scaledPicture(const QImage& picture, script::PictureSize source, int widt
     return picture.scaled(target, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 }
 
+std::optional<QImage> scaledPictureTo(const QImage& picture, script::PictureSize source, int width, int height)
+{
+    if (picture.isNull() || source.width <= 0 || source.height <= 0 || width <= 0 || height <= 0) {
+        return std::nullopt;
+    }
+    const double factor = static_cast<double>(std::max(width, height)) / std::max(source.width, source.height);
+    const QSize target(std::max(1, static_cast<int>(std::lround(picture.width() * factor))),
+                       std::max(1, static_cast<int>(std::lround(picture.height() * factor))));
+    if (target == picture.size()) {
+        return picture;
+    }
+    const QImage made = picture.scaled(target, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    if (made.isNull() || made.size() != target) {
+        return std::nullopt;
+    }
+    return made;
+}
+
 std::shared_ptr<const vision::Template> templateOf(const QImage& picture, bool color, const std::string& label,
                                                    std::string& problem)
 {

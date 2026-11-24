@@ -2567,6 +2567,7 @@ struct DeviceManager::Measures {
     double shownPerSecond = 0;
     double replacedPerSecond = 0;
     double discardedPerSecond = 0;
+    double latePerSecond = 0;
     std::optional<double> arrivalToRender;
     std::optional<double> captureToRender;
     std::optional<double> inputToRender;
@@ -2635,6 +2636,7 @@ void DeviceManager::restartMeasures(Row& row)
         row.framesTaken = frames->taken();
         row.framesReplaced = frames->replaced();
         row.framesDiscarded = frames->discarded();
+        row.framesLate = frames->latePresentations();
         (void)frames->takeArrivalToRenderMs();
     }
 }
@@ -2672,14 +2674,17 @@ DeviceManager::Measures DeviceManager::measure(Row& row)
     const std::uint64_t taken = frames.taken();
     const std::uint64_t replaced = frames.replaced();
     const std::uint64_t discarded = frames.discarded();
+    const std::uint64_t late = frames.latePresentations();
     const double seconds = std::chrono::duration<double>(elapsed).count();
     measures.shownPerSecond = seconds > 0 ? static_cast<double>(taken - row.framesTaken) / seconds : 0;
     measures.replacedPerSecond = seconds > 0 ? static_cast<double>(replaced - row.framesReplaced) / seconds : 0;
     measures.discardedPerSecond =
         seconds > 0 ? static_cast<double>(discarded - row.framesDiscarded) / seconds : 0;
+    measures.latePerSecond = seconds > 0 ? static_cast<double>(late - row.framesLate) / seconds : 0;
     row.framesTaken = taken;
     row.framesReplaced = replaced;
     row.framesDiscarded = discarded;
+    row.framesLate = late;
     measures.arrivalToRender = frames.takeArrivalToRenderMs();
     measures.screen = frames.takeScreenStats();
     measures.gpu = frames.takeGpuTimingStats();
@@ -2735,6 +2740,10 @@ QStringList DeviceManager::describe(const Measures& measures)
     lines << tr("Video: %1 fps received, %2 drawn, %3 replaced before drawn, %4 dropped by Windows")
                  .arg(number(sample.framesPerSecond, 0), number(shownPerSecond, 0), number(replacedPerSecond, 0),
                       number(measures.discardedPerSecond, 1));
+    if (measures.latePerSecond > 0.0) {
+        lines << tr("Frames whose screen time could not be matched: %1 per second (the measurement keeps 16)")
+                     .arg(number(measures.latePerSecond, 1));
+    }
     lines << tr("Bit rate: %1 Mbit/s").arg(number(sample.megabitsPerSecond, 1));
     if (sample.heldFrames > 0) {
         lines << tr("Decoding: %1 ms per frame; the decoder holds %2 frames back")

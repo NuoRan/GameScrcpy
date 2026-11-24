@@ -121,7 +121,7 @@ public:
     void stopLatencyTest();
     [[nodiscard]] const std::optional<LatencyProgress>& latencyTest() const noexcept { return m_latency; }
     void setRecorder(std::shared_ptr<record::Recorder> recorder);
-    [[nodiscard]] std::shared_ptr<record::Recorder> recorder() const;
+    [[nodiscard]] std::weak_ptr<record::Recorder> recording() const;
 
 signals:
     void stateChanged(const gs::session::SessionState& state);

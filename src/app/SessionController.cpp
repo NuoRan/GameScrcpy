@@ -499,28 +499,31 @@ private:
     void keep(const protocol::MediaPacket& packet, protocol::MediaChannel channel, record::MediaHead& head,
               std::weak_ptr<record::Recorder>& primed)
     {
-        const std::shared_ptr<record::Recorder> recorder = m_controller.recorder();
-        const auto deliver = [&recorder, channel](const protocol::MediaPacket& shown) {
-            if (channel == protocol::MediaChannel::Video) {
-                recorder->video(shown);
-            } else {
-                recorder->audio(shown);
-            }
-        };
+        const std::weak_ptr<record::Recorder> watching = m_controller.recording();
+        std::shared_ptr<record::Recorder> recorder = watching.lock();
         if (recorder != nullptr && !sameRecorder(primed, recorder)) {
             primed = recorder;
             if (packet.header.kind != protocol::MediaKind::Session) {
                 for (const protocol::MediaPacket& earlier : head.packets(channel)) {
-                    deliver(earlier);
+                    if (channel == protocol::MediaChannel::Video) {
+                        recorder->video(earlier);
+                    } else {
+                        recorder->audio(earlier);
+                    }
                 }
             }
         }
         head.see(packet);
-        if (recorder != nullptr) {
-            deliver(packet);
-            if (channel == protocol::MediaChannel::Video && recorder->takeKeyFrameRequest()) {
+        if (recorder == nullptr) {
+            return;
+        }
+        if (channel == protocol::MediaChannel::Video) {
+            recorder->video(packet);
+            if (recorder->takeKeyFrameRequest()) {
                 m_controller.m_session->send(protocol::RequestKeyFrame{});
             }
+        } else {
+            recorder->audio(packet);
         }
     }
 
@@ -826,6 +829,7 @@ SessionController::~SessionController()
     if (m_bridge != nullptr) {
         base::Reaper::shared().retire(std::move(m_bridge), "the session bridge of the controller");
     }
+    setRecorder(nullptr);
 }
 
 void SessionController::releaseSession()
@@ -1006,16 +1010,23 @@ std::shared_ptr<LatencyMeter> SessionController::meter() const
 void SessionController::setRecorder(std::shared_ptr<record::Recorder> recorder)
 {
     const bool asked = recorder != nullptr;
+    std::shared_ptr<record::Recorder> previous;
     {
         const std::scoped_lock lock(m_recorderMutex);
+        previous = std::move(m_recorder);
         m_recorder = std::move(recorder);
+    }
+    if (previous != nullptr && previous != m_recorder) {
+        static_cast<void>(previous->stop());
+        base::Reaper::shared().retire(
+            [held = std::move(previous)]() mutable { held.reset(); }, "the recorder of a session");
     }
     if (asked && m_session && m_phase == session::SessionPhase::Streaming) {
         m_session->send(protocol::RequestKeyFrame{});
     }
 }
 
-std::shared_ptr<record::Recorder> SessionController::recorder() const
+std::weak_ptr<record::Recorder> SessionController::recording() const
 {
     const std::scoped_lock lock(m_recorderMutex);
     return m_recorder;

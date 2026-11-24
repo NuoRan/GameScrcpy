@@ -1,5 +1,6 @@
 #include "gs/media/FrameSnapshot.h"
 
+#include "PlaneReader.h"
 #include "gs/media/VideoDecoder.h"
 
 extern "C" {
@@ -41,6 +42,7 @@ struct Slot {
     ComPtr<ID3D11Texture2D> staging;
     UINT width = 0;
     UINT height = 0;
+    DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
     bool pending = false;
     bool color = false;
     std::uint64_t order = 0;
@@ -93,6 +95,11 @@ bool inMemory(int format) noexcept
     return format == AV_PIX_FMT_YUV420P || format == AV_PIX_FMT_YUVJ420P || format == AV_PIX_FMT_NV12;
 }
 
+bool wideInMemory(int format) noexcept
+{
+    return format == AV_PIX_FMT_P010 || format == AV_PIX_FMT_P010LE;
+}
+
 void copyMemory(LumaSnapshot& made, const AVFrame& frame, int left, int top)
 {
     copyRows(made.luma.data(), frame.data[0] + static_cast<std::ptrdiff_t>(top) * frame.linesize[0] + left,
@@ -108,15 +115,31 @@ void copyMemory(LumaSnapshot& made, const AVFrame& frame, int left, int top)
     }
 }
 
-void copyMapped(LumaSnapshot& made, const D3D11_MAPPED_SUBRESOURCE& mapped, UINT textureHeight, int left, int top)
+void copyPlanes(LumaSnapshot& made, const Planes& planes, int left, int top)
 {
-    const auto* pixels = static_cast<const std::uint8_t*>(mapped.pData);
-    const auto pitch = static_cast<std::ptrdiff_t>(mapped.RowPitch);
-    copyRows(made.luma.data(), pixels + pitch * top + left, pitch, made.width, made.height);
-    if (made.colored()) {
-        copyRows(made.chroma.data(),
-                 pixels + pitch * static_cast<std::ptrdiff_t>(textureHeight) + pitch * (top / 2) + left, pitch,
-                 2 * made.chromaWidth(), made.chromaHeight());
+    if (made.luma.size() < static_cast<std::size_t>(made.width) * static_cast<std::size_t>(made.height)) {
+        return;
+    }
+    copyRows(made.luma.data(),
+             planes.luma + planes.lumaPitch * static_cast<std::ptrdiff_t>(top) + left, planes.lumaPitch, made.width,
+             made.height);
+    if (!made.colored()) {
+        return;
+    }
+    const auto chromaLeft = static_cast<std::ptrdiff_t>(left) / 2 * planes.chromaStep;
+    const auto chromaTop = static_cast<std::ptrdiff_t>(top) / 2;
+    const std::uint8_t* cb = planes.cb + planes.chromaPitch * chromaTop + chromaLeft;
+    const std::uint8_t* cr = planes.cr + planes.chromaPitch * chromaTop + chromaLeft;
+    const int width = made.chromaWidth();
+    const int height = made.chromaHeight();
+    for (int y = 0; y < height; ++y) {
+        std::uint8_t* row = made.chroma.data() + static_cast<std::ptrdiff_t>(y) * 2 * width;
+        const std::uint8_t* fromCb = cb + planes.chromaPitch * static_cast<std::ptrdiff_t>(y);
+        const std::uint8_t* fromCr = cr + planes.chromaPitch * static_cast<std::ptrdiff_t>(y);
+        for (int x = 0; x < width; ++x) {
+            row[2 * x] = fromCb[static_cast<std::ptrdiff_t>(x) * planes.chromaStep];
+            row[2 * x + 1] = fromCr[static_cast<std::ptrdiff_t>(x) * planes.chromaStep];
+        }
     }
 }
 
@@ -130,14 +153,14 @@ bool stagingFits(const ComPtr<ID3D11Texture2D>& staging, UINT width, UINT height
     return description.Width == width && description.Height == height;
 }
 
-HRESULT makeStaging(ID3D11Device& device, UINT width, UINT height, ComPtr<ID3D11Texture2D>& staging)
+bool makeStaging(ID3D11Device& device, const D3D11_TEXTURE2D_DESC& source, ComPtr<ID3D11Texture2D>& staging)
 {
     D3D11_TEXTURE2D_DESC layout{};
-    layout.Width = width;
-    layout.Height = height;
+    layout.Width = source.Width;
+    layout.Height = source.Height;
     layout.MipLevels = 1;
     layout.ArraySize = 1;
-    layout.Format = DXGI_FORMAT_NV12;
+    layout.Format = source.Format;
     layout.SampleDesc.Count = 1;
     layout.Usage = D3D11_USAGE_STAGING;
     layout.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
@@ -175,7 +198,10 @@ struct FrameSnapshots::State {
     int lastLeft = 0;
     int lastTop = 0;
     std::mutex captureMutex;
+    std::unique_ptr<PlaneReader> captureReader;
     ComPtr<ID3D11Texture2D> captureStaging;
+    DXGI_FORMAT captureStagingFormat = DXGI_FORMAT_UNKNOWN;
+    std::unique_ptr<PlaneReader> ringReader;
     std::mutex cropMutex;
     std::array<double, 4> crop{0.0, 0.0, 1.0, 1.0};
     bool cropped = false;
@@ -269,7 +295,7 @@ struct FrameSnapshots::State {
         const auto slice = static_cast<UINT>(reinterpret_cast<std::intptr_t>(frame.data[1]));
         D3D11_TEXTURE2D_DESC description{};
         texture->GetDesc(&description);
-        if (description.Format != DXGI_FORMAT_NV12 ||
+        if (!PlaneReader::supported(description.Format) ||
             static_cast<UINT>(region.left + meta.width) > description.Width ||
             static_cast<UINT>(region.top + meta.height) > description.Height) {
             return Copy::Failed;
@@ -278,14 +304,17 @@ struct FrameSnapshots::State {
         if (vacant == ring.end()) {
             return Copy::RingFull;
         }
-        if (!vacant->staging || vacant->width != description.Width || vacant->height != description.Height) {
+        if (!vacant->staging || vacant->width != description.Width || vacant->height != description.Height
+            || vacant->format != description.Format) {
             vacant->width = 0;
             vacant->height = 0;
-            if (FAILED(makeStaging(*device.Get(), description.Width, description.Height, vacant->staging))) {
+            vacant->format = DXGI_FORMAT_UNKNOWN;
+            if (!makeStaging(*device.Get(), description, vacant->staging)) {
                 return Copy::Failed;
             }
             vacant->width = description.Width;
             vacant->height = description.Height;
+            vacant->format = description.Format;
         }
         context->CopySubresourceRegion(vacant->staging.Get(), 0, 0, 0, 0, texture,
                                        D3D11CalcSubresource(0, slice, description.MipLevels), nullptr);
@@ -311,25 +340,39 @@ struct FrameSnapshots::State {
         const auto slice = static_cast<UINT>(reinterpret_cast<std::intptr_t>(frame.data[1]));
         D3D11_TEXTURE2D_DESC description{};
         texture->GetDesc(&description);
-        if (description.Format != DXGI_FORMAT_NV12 || static_cast<UINT>(left + meta.width) > description.Width ||
+        if (!PlaneReader::supported(description.Format) ||
+            static_cast<UINT>(left + meta.width) > description.Width ||
             static_cast<UINT>(top + meta.height) > description.Height) {
             return nullptr;
         }
         const std::scoped_lock lock(captureMutex);
-        if (!stagingFits(captureStaging, description.Width, description.Height)
-            && FAILED(makeStaging(*device.Get(), description.Width, description.Height, captureStaging))) {
-            return nullptr;
+        if (!captureReader) {
+            captureReader = std::make_unique<PlaneReader>(device.Get());
+        }
+        if (!captureStaging || !stagingFits(captureStaging, description.Width, description.Height) ||
+            captureStagingFormat != description.Format) {
+            captureStaging.Reset();
+            captureStagingFormat = DXGI_FORMAT_UNKNOWN;
+            D3D11_TEXTURE2D_DESC wanted = description;
+            wanted.MipLevels = 1;
+            wanted.ArraySize = 1;
+            wanted.Usage = D3D11_USAGE_STAGING;
+            wanted.BindFlags = 0;
+            wanted.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+            wanted.MiscFlags = 0;
+            if (FAILED(device->CreateTexture2D(&wanted, nullptr, &captureStaging))) {
+                return nullptr;
+            }
+            captureStagingFormat = wanted.Format;
         }
         context->CopySubresourceRegion(captureStaging.Get(), 0, 0, 0, 0, texture,
                                        D3D11CalcSubresource(0, slice, description.MipLevels), nullptr);
-        D3D11_MAPPED_SUBRESOURCE mapped{};
-        if (FAILED(context->Map(captureStaging.Get(), 0, D3D11_MAP_READ, 0, &mapped))) {
-            return nullptr;
-        }
         auto made = blankFor(meta, color);
-        copyMapped(*made, mapped, description.Height, left, top);
-        context->Unmap(captureStaging.Get(), 0);
-        return made;
+        const bool read = captureReader->readStaging(
+            *captureStaging.Get(), description.Format, static_cast<int>(description.Width),
+            static_cast<int>(description.Height), 0,
+            [&](const Planes& planes) { copyPlanes(*made, planes, left, top); });
+        return read ? made : nullptr;
     }
 
     Slot* oldestPending()
@@ -358,8 +401,17 @@ struct FrameSnapshots::State {
             return true;
         }
         auto made = blankFor(slot.meta, slot.color);
-        copyMapped(*made, mapped, slot.height, slot.left, slot.top);
+        if (!ringReader) {
+            ringReader = std::make_unique<PlaneReader>(device.Get());
+        }
+        const bool read = ringReader->decode(slot.format, mapped, slot.height, static_cast<int>(slot.width),
+                                             static_cast<int>(slot.height),
+                                             [&](const Planes& planes) { copyPlanes(*made, planes, slot.left, slot.top); });
         context->Unmap(slot.staging.Get(), 0);
+        if (!read) {
+            count(&SnapshotCounters::failed);
+            return true;
+        }
         publish(std::move(made));
         return true;
     }
@@ -448,10 +500,21 @@ void FrameSnapshots::offer(const AVFrame& frame, std::int64_t ptsUs, std::uint16
     if (color) {
         meta.matrix = yuvToRgb(frame);
     }
-    if (inMemory(frame.format)) {
+    if (inMemory(frame.format) || wideInMemory(frame.format)) {
         meta.sequence = state.nextSequence();
         auto made = blankFor(meta, color);
-        copyMemory(*made, frame, region.left, region.top);
+        if (inMemory(frame.format)) {
+            copyMemory(*made, frame, region.left, region.top);
+        } else {
+            PlaneReader reader(nullptr);
+            const bool read = reader.read(frame, [&](const Planes& planes) {
+                copyPlanes(*made, planes, region.left, region.top);
+            });
+            if (!read) {
+                state.count(&SnapshotCounters::failed);
+                return;
+            }
+        }
         state.publish(std::move(made));
         return;
     }
@@ -529,6 +592,11 @@ std::shared_ptr<const LumaSnapshot> FrameSnapshots::capture(bool color)
     if (inMemory(held->format)) {
         made = blankFor(meta, color);
         copyMemory(*made, *held, left, top);
+    } else if (wideInMemory(held->format)) {
+        const auto candidate = blankFor(meta, color);
+        PlaneReader reader(nullptr);
+        const bool read = reader.read(*held, [&](const Planes& planes) { copyPlanes(*candidate, planes, left, top); });
+        made = read ? candidate : nullptr;
     } else if (held->format == AV_PIX_FMT_D3D11) {
         made = state.captureSurface(*held, meta, color, left, top);
     }

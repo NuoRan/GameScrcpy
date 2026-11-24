@@ -75,6 +75,7 @@ struct Thumbnailer::State {
     Microsoft::WRL::ComPtr<ID3D11Texture2D> staging;
     UINT stagingWidth = 0;
     UINT stagingHeight = 0;
+    DXGI_FORMAT stagingFormat = DXGI_FORMAT_UNKNOWN;
     bool pending = false;
     int width = 0;
     int height = 0;
@@ -105,27 +106,30 @@ void Thumbnailer::request(const VideoFrame& frame, int longSide)
     const auto slice = static_cast<UINT>(reinterpret_cast<std::intptr_t>(picture.data[1]));
     D3D11_TEXTURE2D_DESC description{};
     texture->GetDesc(&description);
-    if (description.Format != DXGI_FORMAT_NV12) {
+    if (!PlaneReader::supported(description.Format)) {
         return;
     }
-    if (!state.staging || state.stagingWidth != description.Width || state.stagingHeight != description.Height) {
+    if (!state.staging || state.stagingWidth != description.Width || state.stagingHeight != description.Height
+        || state.stagingFormat != description.Format) {
         D3D11_TEXTURE2D_DESC wanted{};
         wanted.Width = description.Width;
         wanted.Height = description.Height;
         wanted.MipLevels = 1;
         wanted.ArraySize = 1;
-        wanted.Format = DXGI_FORMAT_NV12;
+        wanted.Format = description.Format;
         wanted.SampleDesc.Count = 1;
         wanted.Usage = D3D11_USAGE_STAGING;
         wanted.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
         state.staging.Reset();
         state.stagingWidth = 0;
         state.stagingHeight = 0;
+        state.stagingFormat = DXGI_FORMAT_UNKNOWN;
         if (FAILED(state.device->CreateTexture2D(&wanted, nullptr, &state.staging))) {
             return;
         }
         state.stagingWidth = wanted.Width;
         state.stagingHeight = wanted.Height;
+        state.stagingFormat = wanted.Format;
     }
     state.context->CopySubresourceRegion(state.staging.Get(), 0, 0, 0, 0, texture,
                                          D3D11CalcSubresource(0, slice, description.MipLevels), nullptr);
@@ -146,11 +150,11 @@ std::optional<Thumbnail> Thumbnailer::collect()
         if (result != DXGI_ERROR_WAS_STILL_DRAWING) {
             state.pending = false;
             if (SUCCEEDED(result)) {
-                const auto* luma = static_cast<const std::uint8_t*>(mapped.pData);
-                const auto pitch = static_cast<std::ptrdiff_t>(mapped.RowPitch);
-                const std::uint8_t* chroma = luma + pitch * static_cast<std::ptrdiff_t>(state.stagingHeight);
-                state.ready = scaleDown({luma, pitch, chroma, chroma + 1, pitch, 2}, state.width, state.height,
-                                        state.matrix, state.longSide);
+                const auto scale = [&](const Planes& planes) {
+                    state.ready = scaleDown(planes, state.width, state.height, state.matrix, state.longSide);
+                };
+                static_cast<void>(state.reader.decode(state.stagingFormat, mapped, state.stagingHeight, state.width,
+                                                      state.height, scale));
                 state.context->Unmap(state.staging.Get(), 0);
             }
         }
