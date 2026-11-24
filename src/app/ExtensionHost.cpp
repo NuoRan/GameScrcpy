@@ -2895,6 +2895,9 @@ void ExtensionHost::resolve()
             }
         }
     }
+    for (const std::string& id : m_native->departing(native)) {
+        emit nativeRetiring(QString::fromStdString(id));
+    }
     m_native->apply(std::move(native));
     pushGlobals();
     const std::vector<ext::Diagnostic> nativeProblems = m_native->problems();

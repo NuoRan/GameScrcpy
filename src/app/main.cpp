@@ -718,6 +718,10 @@ int main(int argc, char* argv[])
     extensionLogic.setScripts(extensions.scripts());
     QObject::connect(&extensions, &gs::app::ExtensionHost::scriptsChanged, &extensionLogic,
                      [&extensionLogic, &extensions] { extensionLogic.setScripts(extensions.scripts()); });
+    QObject::connect(&extensions, &gs::app::ExtensionHost::nativeRetiring, &extensionLogic,
+                     [&extensionLogic](const QString& id) { extensionLogic.retireExtension(id); });
+    QObject::connect(&extensions, &gs::app::ExtensionHost::nativeRetired, &extensionLogic,
+                     [&extensionLogic] { extensionLogic.resumeRetired(); });
     devices.setExtensionLogic(&extensionLogic);
     mediaFrames.setSources(
         {.phones =

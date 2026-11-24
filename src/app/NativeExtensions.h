@@ -136,6 +136,7 @@ public:
     [[nodiscard]] static NativeExtensions* instance() noexcept { return s_instance.load(); }
 
     void apply(std::vector<NativeWanted> wanted);
+    [[nodiscard]] std::vector<std::string> departing(const std::vector<NativeWanted>& wanted) const;
     void setGlobals(GlobalChoices globals);
     void setSettings(const std::string& id, const std::string& json);
     void setTouchOptions(TouchOptions options) { m_touchOptions = std::move(options); }

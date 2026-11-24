@@ -983,6 +983,25 @@ void NativeExtensions::failLate(const exthost::Module* module, const std::string
     emit mediaChanged();
 }
 
+std::vector<std::string> NativeExtensions::departing(const std::vector<NativeWanted>& wanted) const
+{
+    std::vector<std::string> going;
+    for (const std::shared_ptr<Entry>& was : entries()) {
+        if (was->module == nullptr) {
+            continue;
+        }
+        const NativeWanted& old = was->wanted;
+        const bool kept = std::ranges::any_of(wanted, [&old](const NativeWanted& now) {
+            return now.id == old.id && now.version == old.version && now.directory == old.directory &&
+                   now.official == old.official && now.native == old.native && now.granted == old.granted;
+        });
+        if (!kept) {
+            going.push_back(old.id);
+        }
+    }
+    return going;
+}
+
 void NativeExtensions::apply(std::vector<NativeWanted> wanted)
 {
     const std::vector<std::shared_ptr<Entry>> previous = entries();

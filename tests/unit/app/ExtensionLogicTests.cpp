@@ -992,3 +992,36 @@ TEST_CASE("R10: every app script crash is reported with its reason, and the one 
     CHECK(heard[3].extensionId == u"alice.helper");
     CHECK(heard[3].reason == stoppedText());
 }
+
+TEST_CASE("R11: an extension whose native module is replaced stops its logic first and starts it again once the new "
+          "module is in place")
+{
+    Setup setup;
+    Folder store;
+    Folder folder;
+    folder.write(QStringLiteral("app.ts"), "log.info(\"up\");\n");
+    Reports reports;
+    ExtensionLogic logic(store.path());
+    reports.watch(logic);
+    const std::vector<ExtensionScript> scripts{contributed(folder, QStringLiteral("tools"), "app.ts", true, {})};
+    logic.setScripts(scripts);
+    REQUIRE(setup.rig.until([&] { return reports.count(QStringLiteral("|up")) == 1; }));
+    REQUIRE(logic.appRuntimes().size() == 1);
+    ScriptRuntime* const first = logic.appRuntimes().front();
+
+    logic.retireExtension(QStringLiteral("alice.helper"));
+    CHECK(logic.appRuntimes().empty());
+    CHECK_FALSE(runningLogic(QStringLiteral("tools"), QString()));
+    logic.resumeRetired();
+    REQUIRE(logic.appRuntimes().size() == 1);
+    CHECK(logic.appRuntimes().front() != first);
+    REQUIRE(setup.rig.until([&] { return reports.count(QStringLiteral("|up")) == 2; }));
+    CHECK(runningLogic(QStringLiteral("tools"), QString()));
+
+    logic.retireExtension(QStringLiteral("another.helper"));
+    CHECK(logic.appRuntimes().size() == 1);
+    logic.resumeRetired();
+    CHECK(logic.appRuntimes().size() == 1);
+    setup.rig.settle(200ms);
+    CHECK(reports.count(QStringLiteral("|up")) == 2);
+}
