@@ -1060,6 +1060,7 @@ TEST_CASE("a profile folder travels as a .gsprofile package with its logic and p
 
     const QVariantMap first = receiver.importFiles({QUrl::fromLocalFile(package)}, true);
     CHECK(first[QStringLiteral("imported")].toStringList() == QStringList{QStringLiteral("Logic demo")});
+    CHECK(first[QStringLiteral("ids")].toStringList() == QStringList{QStringLiteral("demo")});
     CHECK(first[QStringLiteral("failed")].toList().isEmpty());
     CHECK(first[QStringLiteral("logic")].toList().isEmpty());
     CHECK(QFile::exists(received.filePath(QStringLiteral("demo/logic.ts"))));
@@ -1070,6 +1071,7 @@ TEST_CASE("a profile folder travels as a .gsprofile package with its logic and p
 
     const QVariantMap again = receiver.importFiles({QUrl::fromLocalFile(package)}, true);
     CHECK(again[QStringLiteral("imported")].toStringList() == QStringList{QStringLiteral("Logic demo (2)")});
+    CHECK(again[QStringLiteral("ids")].toStringList() == QStringList{QStringLiteral("demo-2")});
     CHECK(receiver.find(QStringLiteral("demo-2")) != nullptr);
 
     const QVariantMap unasked = receiver.importFiles({QUrl::fromLocalFile(root.filePath(QStringLiteral("demo")))});
@@ -1087,6 +1089,7 @@ TEST_CASE("a profile folder travels as a .gsprofile package with its logic and p
 
     const QVariantMap present = receiver.importFiles({QUrl::fromLocalFile(received.filePath(QStringLiteral("demo")))});
     CHECK(present[QStringLiteral("imported")].toStringList() == QStringList{QStringLiteral("Logic demo")});
+    CHECK(present[QStringLiteral("ids")].toStringList() == QStringList{QStringLiteral("demo")});
     CHECK(receiver.all().size() == 3);
 
     const QDir spare(out.path());
@@ -1108,6 +1111,26 @@ TEST_CASE("a profile folder travels as a .gsprofile package with its logic and p
     CHECK(failed[2].toMap()[QStringLiteral("reason")].toString() ==
           QStringLiteral("The folder has no readable profile.json."));
     CHECK(receiver.all().size() == 3);
+}
+
+TEST_CASE("R11: importing a folder that is already in the library names the profile it already has")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QDir root(dir.path());
+    makeDemo(root, QStringLiteral("demo"));
+    QStringList discarded;
+    ProfileLibrary library(dir.path().toStdWString(), deletingFolders(discarded));
+    REQUIRE(library.find(QStringLiteral("demo")) != nullptr);
+    const int before = static_cast<int>(library.all().size());
+
+    const QVariantMap result = library.importFiles({QUrl::fromLocalFile(root.filePath(QStringLiteral("demo")))}, true);
+    CHECK(result[QStringLiteral("failed")].toList().isEmpty());
+    CHECK(result[QStringLiteral("imported")].toStringList() == QStringList{QStringLiteral("Logic demo")});
+    CHECK(result[QStringLiteral("ids")].toStringList() == QStringList{QStringLiteral("demo")});
+    CHECK(static_cast<int>(library.all().size()) == before);
+    CHECK_FALSE(QFileInfo::exists(root.filePath(QStringLiteral("demo-2"))));
 }
 
 TEST_CASE("an import cut short leaves no hidden folder behind once the library opens again (ADR-0081)")

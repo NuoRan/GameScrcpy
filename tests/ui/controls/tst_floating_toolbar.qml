@@ -258,6 +258,38 @@ Item {
             tryVerify(() => !glow.visible)
         }
 
+        function test_R11_theToolbarSaysHowWideItIsAtEachTier() {
+            const bar = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nFloatingToolbar { ToolbarButton { objectName: "one"; iconName: "house"; text: "One" } '
+                + 'ToolbarSeparator { objectName: "line"; tier: "tight" } '
+                + 'ToolbarButton { objectName: "two"; iconName: "monitor"; text: "Two"; tier: "compact" } '
+                + 'ToolbarButton { objectName: "three"; iconName: "camera"; text: "Three"; tier: "tight" } }', root)
+            const one = findChild(bar, "one")
+            const two = findChild(bar, "two")
+            const three = findChild(bar, "three")
+            const line = findChild(bar, "line")
+            verify(one !== null && two !== null && three !== null && line !== null)
+            fuzzyCompare(bar.widthOf("tight"), one.implicitWidth, 0.5)
+            fuzzyCompare(bar.widthOf("compact"), one.implicitWidth + two.implicitWidth + Theme.space.xxs, 0.5)
+            fuzzyCompare(bar.widthOf("full"),
+                         one.implicitWidth + two.implicitWidth + three.implicitWidth + line.implicitWidth
+                         + 3 * Theme.space.xxs, 0.5)
+            compare(bar.widthOf("full") > bar.widthOf("compact"), true)
+            bar.destroy()
+        }
+
+        function test_R11_theToolbarCountsTheButtonsItCannotDrawItself() {
+            const bar = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nFloatingToolbar { ToolbarButton { objectName: "one"; iconName: "house"; text: "One" } }',
+                root)
+            const one = findChild(bar, "one")
+            const plain = bar.widthOf("full")
+            bar.extensionWidth = 2 * Theme.size.toolbarButton + Theme.space.xxs
+            tryVerify(() => bar.widthOf("full") > plain + Theme.size.toolbarButton)
+            compare(bar.widthOf("compact"), plain)
+            bar.destroy()
+        }
+
         function test_flatToolbarDrawsNoSurface() {
             const flat = createTemporaryQmlObject(
                 "import GameScrcpy.Controls\nFloatingToolbar { flat: true; ToolbarButton { iconName: \"pin\"; text: \"Pin\" } }", root)

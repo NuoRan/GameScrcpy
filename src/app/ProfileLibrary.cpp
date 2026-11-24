@@ -559,6 +559,7 @@ QVariantMap ProfileLibrary::importFiles(const QList<QUrl>& files, bool allowLogi
     m_busy = false;
     const QString library = QDir(folder()).canonicalPath();
     QStringList imported;
+    QStringList ids;
     QStringList reserved;
     QStringList names;
     QVariantList failed;
@@ -579,6 +580,8 @@ QVariantMap ProfileLibrary::importFiles(const QList<QUrl>& files, bool allowLogi
             if (info.isDir() && info.dir().canonicalPath() == library) {
                 const ProfileEntry* entry = find(info.fileName());
                 imported.append(entry != nullptr ? entry->name : info.fileName());
+                if (entry != nullptr)
+                    ids.append(entry->id);
                 continue;
             }
             const bool withLogic = carriesLogic(source, info.isDir());
@@ -598,6 +601,7 @@ QVariantMap ProfileLibrary::importFiles(const QList<QUrl>& files, bool allowLogi
             reserved.append(id);
             names.append(name);
             imported.append(name);
+            ids.append(id);
             if (withLogic) {
                 confirmed.append(id);
             }
@@ -618,6 +622,9 @@ QVariantMap ProfileLibrary::importFiles(const QList<QUrl>& files, bool allowLogi
         const QString present = toQString(loaded.profile.meta.name);
         if (info.absoluteDir().canonicalPath() == library) {
             imported.append(present.isEmpty() ? info.completeBaseName() : present);
+            const ProfileEntry* entry = find(info.completeBaseName());
+            if (entry != nullptr)
+                ids.append(entry->id);
             continue;
         }
         const QString name = present.isEmpty() ? info.completeBaseName() : uniqueName(present, names);
@@ -630,6 +637,7 @@ QVariantMap ProfileLibrary::importFiles(const QList<QUrl>& files, bool allowLogi
         reserved.append(id);
         names.append(name);
         imported.append(name);
+        ids.append(id);
         wrote = true;
     }
     if (!confirmed.isEmpty()) {
@@ -639,6 +647,7 @@ QVariantMap ProfileLibrary::importFiles(const QList<QUrl>& files, bool allowLogi
         reload();
     }
     return {{QStringLiteral("imported"), imported},
+            {QStringLiteral("ids"), ids},
             {QStringLiteral("failed"), failed},
             {QStringLiteral("logic"), logic}};
 }

@@ -137,7 +137,6 @@ Item {
 
                         MenuItem {
                             visible: TaskLibrary.tasks.length === 0
-                            height: visible ? implicitHeight : 0
                             enabled: false
                             text: qsTr("No tasks yet")
                         }

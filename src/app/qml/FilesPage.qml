@@ -936,7 +936,6 @@ Item {
         MenuItem {
             objectName: "fileMenuOpen"
             visible: page.lastRow >= 0 && PhoneFiles.selectedCount === 1 && PhoneFiles.selectionHasFolders
-            height: visible ? implicitHeight : 0
             iconName: "folder-open"
             text: qsTr("Open")
             onTriggered: page.openRow(page.lastRow)

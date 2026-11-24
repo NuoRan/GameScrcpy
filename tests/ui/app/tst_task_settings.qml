@@ -113,6 +113,71 @@ Item {
             compare(schedules.length, 0)
         }
 
+        function test_R11_theTimeFieldSaysWhyItKeptTheOldTime() {
+            const panel = loader.item
+            const time = findChild(panel, "scheduleTime")
+            compare(time.errorText, "")
+            time.forceActiveFocus(Qt.TabFocusReason)
+            time.selectAll()
+            typeText("9:00")
+            keyClick(Qt.Key_Return)
+            compare(time.errorText, "Use 24-hour time, such as 09:30")
+            compare(time.text, "09:00")
+            compare(TaskLibrary.calls.filter(call => call.call === "setSchedule").length, 0)
+            time.selectAll()
+            typeText("10:15")
+            keyClick(Qt.Key_Return)
+            compare(time.errorText, "")
+            const schedules = TaskLibrary.calls.filter(call => call.call === "setSchedule")
+            compare(schedules.length, 1)
+            compare(schedules[0].time, "10:15")
+        }
+
+        function test_R11_anotherTaskClearsTheTimeFieldMessage() {
+            const panel = loader.item
+            const time = findChild(panel, "scheduleTime")
+            time.forceActiveFocus(Qt.TabFocusReason)
+            time.selectAll()
+            typeText("9:00")
+            keyClick(Qt.Key_Return)
+            verify(time.errorText !== "")
+            root.forceActiveFocus()
+            panel.task = root.evening
+            compare(time.errorText, "")
+            compare(time.text, "18:00")
+        }
+
+        function test_R11_aCardRemovalAsksAboutThatCardNotTheOpenOne() {
+            const panel = loader.item
+            compare(panel.task.id, "morning")
+            panel.confirmRemoval(root.evening)
+            const removal = findChild(panel, "removeTaskDialog")
+            verify(removal !== null)
+            tryVerify(() => removal.opened)
+            compare(removal.title, "Delete Evening?")
+            compare(panel.task.id, "morning")
+            mouseClick(findChild(removal.footer, "accept"))
+            tryVerify(() => !removal.visible)
+            const removals = TaskLibrary.calls.filter(call => call.call === "remove")
+            compare(removals.length, 1)
+            compare(removals[0].id, "evening")
+            compare(loader.item.task.id, "morning")
+        }
+
+        function test_R11_aCopyAsksAboutTheCardNotTheOpenOne() {
+            const panel = loader.item
+            const wanted = Object.assign({}, root.evening, { readOnly: true, name: "Evening", id: "evening" })
+            panel.askCopy(wanted)
+            const copy = findChild(panel, "copyToMineDialog")
+            verify(copy !== null)
+            tryVerify(() => copy.opened)
+            compare(copy.source, "evening")
+            compare(copy.sourceName, "Evening")
+            compare(panel.task.id, "morning")
+            copy.close()
+            tryVerify(() => !copy.visible)
+        }
+
         function test_R10_aSwitchWritesTheChoiceItWasGiven() {
             const panel = loader.item
             const wake = findChild(findChild(panel, "wake"), "rowSwitch")

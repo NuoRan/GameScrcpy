@@ -161,7 +161,6 @@ Item {
     }
 
     function importStart(game: string, files: var, allowLogic: bool) {
-        const before = ProfileLibrary.entries.map(entry => entry.id)
         const result = ProfileLibrary.importFiles(files, allowLogic)
         if (result.failed.length > 0) {
             toast(qsTr("Could not import %1: %2").arg(result.failed[0].file).arg(result.failed[0].reason),
@@ -173,15 +172,16 @@ Item {
             logicImport.ask(result.logic)
             return
         }
-        const added = ProfileLibrary.entries.filter(entry => !before.includes(entry.id) && entry.error === "")
-        if (added.length !== 1) {
+        if (result.ids.length !== 1) {
             if (result.imported.length > 0)
                 toast(qsTr("Imported %n profile(s)", "", result.imported.length), "check")
             return
         }
-        if (added[0].app === "" && game !== "")
-            ProfileLibrary.setApp(added[0].id, game)
-        DeviceManager.useProfile(serial, added[0].id)
+        const id = result.ids[0]
+        const entry = ProfileLibrary.entries.find(each => each.id === id)
+        if (entry !== undefined && entry.app === "" && game !== "")
+            ProfileLibrary.setApp(id, game)
+        DeviceManager.useProfile(serial, id)
         internal.startOpened = false
     }
 
@@ -251,6 +251,28 @@ Item {
         const hours = Math.floor(seconds / 3600)
         const pad = value => (value < 10 ? "0" : "") + value
         return (hours > 0 ? hours + ":" : "") + pad(Math.floor(seconds / 60) % 60) + ":" + pad(seconds % 60)
+    }
+
+    readonly property var tierOf: ({
+        screen: "compact",
+        diagnostics: "compact",
+        rotate: "tight",
+        volume: "tight",
+        tasks: "tight",
+        record: "tight",
+        panels: "tight",
+        fullScreen: "tight",
+        mute: "tight",
+        pin: "tight"
+    })
+
+    function hiddenByTier(action: string, compact: bool, tight: bool): bool {
+        const tier = overlay.tierOf[action] ?? "always"
+        return (tier === "compact" && compact) || (tier === "tight" && tight)
+    }
+
+    function shownAt(action: string, compact: bool, tight: bool): bool {
+        return !overlay.hiddenByTier(action, compact, tight)
     }
 
     function revealToolbar() {
@@ -343,17 +365,10 @@ Item {
         property bool hinted: false
         property bool chromeAttached: false
         property var prompts: []
-        property real fullToolbarWidth: 0
-        property real compactToolbarWidth: 0
         property bool startOpened: false
         property bool focusStart: false
         property int convertTicket: 0
         property string convertGame
-
-        function forgetToolbarWidths() {
-            fullToolbarWidth = 0
-            compactToolbarWidth = 0
-        }
 
         function hintFirstRun() {
             if (!overlay.firstRun || hinted || overlay.Window.visibility === Window.Hidden
@@ -453,7 +468,6 @@ Item {
         required property int turn
 
         objectName: "turnChoice"
-        height: visible ? implicitHeight : 0
         choice: true
         chosen: overlay.controlTurn === turn
         onTriggered: DeviceManager.setControlOrientation(overlay.serial, turn)
@@ -951,18 +965,15 @@ Item {
         id: floatingToolbar
 
         readonly property int buttons: overlay.toolbarButtons.length
-        readonly property bool compact: overlay.width < internal.fullToolbarWidth + 2 * Theme.space.sm
-        readonly property bool tight: compact && overlay.width < internal.compactToolbarWidth + 2 * Theme.space.sm
+        readonly property bool compact: widthOf("full") > overlay.width - 2 * Theme.space.sm
+        readonly property bool tight: compact && widthOf("compact") > overlay.width - 2 * Theme.space.sm
+
+        extensionWidth: overlay.toolbarButtons.length > 0
+                        ? overlay.toolbarButtons.length * Theme.size.toolbarButton
+                          + (overlay.toolbarButtons.length - 1) * Theme.space.xxs + Theme.space.xxs : 0
 
         visible: !overlay.mini && !overlay.editing && opacity > 0
 
-        onImplicitWidthChanged: {
-            if (!compact)
-                internal.fullToolbarWidth = implicitWidth
-            else if (!tight)
-                internal.compactToolbarWidth = implicitWidth
-        }
-        onButtonsChanged: internal.forgetToolbarWidths()
 
         x: {
             const centered = Math.max(Theme.space.xs, (overlay.width - width) / 2)
@@ -986,7 +997,8 @@ Item {
 
             objectName: "syncCapsule"
             anchors.verticalCenter: parent.verticalCenter
-            visible: overlay.syncRole === "master"
+            readonly property bool available: overlay.syncRole === "master"
+            visible: available
             implicitWidth: syncRow.implicitWidth + 2 * Theme.space.md
             implicitHeight: Theme.size.controlSmall
             hoverEnabled: true
@@ -1047,22 +1059,28 @@ Item {
             }
         }
 
-        ToolbarSeparator { visible: syncCapsule.visible }
+        ToolbarSeparator {
+            objectName: "syncSeparator"
+            available: syncCapsule.available
+            visible: available
+        }
 
         CommandButton {
             id: keymapButton
 
             objectName: "tourKeymap"
+            tier: "always"
             commandState: keymapCommand
             fallbackIcon: "keyboard"
         }
 
-        Item { width: Theme.space.xxs }
+        Item { objectName: "keymapGap"; width: Theme.space.xxs }
 
         ToolbarButton {
             id: keymapMenuButton
 
             compact: true
+            tier: "always"
             iconName: "chevron-down"
             text: qsTr("Key mapping options")
             enabled: backCommand.enabled
@@ -1071,8 +1089,6 @@ Item {
 
             Menu {
                 id: keymapMenu
-
-                readonly property int firstProfile: 4
 
                 y: keymapMenuButton.height + Theme.space.xs
                 onClosed: {
@@ -1129,6 +1145,8 @@ Item {
                 MenuSeparator {}
 
                 Item {
+                    id: profileAnchor
+
                     implicitWidth: profileLabel.implicitWidth + 2 * (Theme.space.sm + Theme.space.xxs)
                     implicitHeight: Theme.size.pill + Theme.space.xs
 
@@ -1167,7 +1185,15 @@ Item {
                         onTriggered: DeviceManager.useProfile(overlay.serial, modelData.id)
                     }
 
-                    onObjectAdded: (index, object) => keymapMenu.insertItem(keymapMenu.firstProfile + index, object as Item)
+                    onObjectAdded: (index, object) => {
+                        for (let at = 0; at < keymapMenu.count; ++at) {
+                            if (keymapMenu.itemAt(at) === profileAnchor) {
+                                keymapMenu.insertItem(at + 1 + index, object as Item)
+                                return
+                            }
+                        }
+                        keymapMenu.addItem(object as Item)
+                    }
                     onObjectRemoved: (index, object) => keymapMenu.removeItem(object as Item)
                 }
 
@@ -1206,19 +1232,25 @@ Item {
             }
         }
 
-        ToolbarSeparator {}
+        ToolbarSeparator { objectName: "keymapSeparator" }
 
         CommandButton { id: backButton; commandState: backCommand; fallbackIcon: "arrow-left" }
         CommandButton { id: homeButton; commandState: homeCommand; fallbackIcon: "house" }
         CommandButton { id: appSwitchButton; commandState: appSwitchCommand; fallbackIcon: "square" }
 
-        ToolbarSeparator { visible: !floatingToolbar.tight }
+        ToolbarSeparator {
+            objectName: "orientationSeparator"
+            tier: "tight"
+            available: overlay.shownAt("rotate", floatingToolbar.compact, floatingToolbar.tight)
+            visible: available
+        }
 
         ToolbarButton {
             id: rotateButton
 
             objectName: "rotateButton"
-            visible: !floatingToolbar.tight
+            tier: "tight"
+            visible: overlay.shownAt("rotate", floatingToolbar.compact, floatingToolbar.tight)
             iconName: "rotate-cw"
             text: overlay.noPicture ? qsTr("How the phone is held")
                                     : overlay.captureCard ? qsTr("Which way the phone turns") : qsTr("Orientation")
@@ -1270,12 +1302,20 @@ Item {
             }
         }
 
-        CommandButton { id: screenButton; commandState: screenCommand; fallbackIcon: "power"; visible: !floatingToolbar.compact }
+        CommandButton {
+            id: screenButton
+
+            tier: "compact"
+            commandState: screenCommand
+            fallbackIcon: "power"
+            visible: overlay.shownAt("screen", floatingToolbar.compact, floatingToolbar.tight)
+        }
 
         ToolbarButton {
             id: volumeButton
 
-            visible: !floatingToolbar.tight
+            tier: "tight"
+            visible: overlay.shownAt("volume", floatingToolbar.compact, floatingToolbar.tight)
             iconName: muteCommand.checked ? "volume-x" : "volume-2"
             text: qsTr("Volume")
             enabled: muteCommand.enabled
@@ -1331,7 +1371,8 @@ Item {
             id: tasksButton
 
             objectName: "tasksButton"
-            visible: !floatingToolbar.tight
+            tier: "tight"
+            visible: overlay.shownAt("tasks", floatingToolbar.compact, floatingToolbar.tight)
             iconName: "bot"
             text: overlay.taskRuns.length > 0 ? qsTr("Tasks: %n running", "", overlay.taskRuns.length) : qsTr("Tasks")
             selected: tasksMenu.visible || overlay.taskRuns.length > 0
@@ -1377,7 +1418,6 @@ Item {
 
                 MenuItem {
                     visible: TaskLibrary.tasks.length === 0
-                    height: visible ? implicitHeight : 0
                     enabled: false
                     text: qsTr("No tasks yet")
                 }
@@ -1397,7 +1437,8 @@ Item {
             id: recordButton
 
             objectName: "recordButton"
-            visible: !floatingToolbar.tight
+            tier: "tight"
+            visible: overlay.shownAt("record", floatingToolbar.compact, floatingToolbar.tight)
             text: recordCommand.title
             shortcut: recordCommand.shortcut
             enabled: recordCommand.enabled
@@ -1418,7 +1459,9 @@ Item {
             id: extensionPanelsButton
 
             objectName: "extensionPanelsButton"
-            visible: !floatingToolbar.tight && overlay.sidePanels.length > 0
+            tier: "tight"
+            available: overlay.sidePanels.length > 0
+            visible: overlay.shownAt("panels", floatingToolbar.compact, floatingToolbar.tight) && available
             iconName: "puzzle"
             text: qsTr("Extension panels")
             selected: extensionSide.shown || panelsMenu.visible
@@ -1464,7 +1507,7 @@ Item {
         }
 
         Repeater {
-            model: floatingToolbar.tight ? 0 : overlay.toolbarButtons.length
+            model: overlay.shownAt("panels", floatingToolbar.compact, floatingToolbar.tight) ? overlay.toolbarButtons.length : 0
 
             delegate: UiToolbarButton {
                 id: extensionButton
@@ -1477,11 +1520,19 @@ Item {
 
         ToolbarSeparator {}
 
-        CommandButton { id: diagnosticsButton; commandState: diagnosticsCommand; fallbackIcon: "activity"; visible: !floatingToolbar.compact }
+        CommandButton {
+            id: diagnosticsButton
+
+            tier: "compact"
+            commandState: diagnosticsCommand
+            fallbackIcon: "activity"
+            visible: overlay.shownAt("diagnostics", floatingToolbar.compact, floatingToolbar.tight)
+        }
         CommandButton {
             id: fullScreenButton
 
-            visible: !floatingToolbar.tight
+            tier: "tight"
+            visible: overlay.shownAt("fullScreen", floatingToolbar.compact, floatingToolbar.tight)
             commandState: fullScreenCommand
             fallbackIcon: "maximize-2"
             checkedIcon: "minimize-2"
@@ -1507,54 +1558,87 @@ Item {
                 x: moreButton.width - width
                 y: moreButton.height + Theme.space.xs
 
-                CommandMenuItem { commandState: screenCommand; visible: floatingToolbar.compact && commandState.enabled }
-                CommandMenuItem { commandState: diagnosticsCommand; visible: floatingToolbar.compact && commandState.enabled }
-                CommandMenuItem { commandState: fullScreenCommand; visible: floatingToolbar.tight && commandState.enabled }
-                CommandMenuItem { commandState: muteCommand; visible: floatingToolbar.tight && commandState.enabled }
+                CommandMenuItem {
+                    commandState: screenCommand
+                    visible: overlay.hiddenByTier("screen", floatingToolbar.compact, floatingToolbar.tight) && commandState.enabled
+                }
+                CommandMenuItem {
+                    commandState: diagnosticsCommand
+                    visible: overlay.hiddenByTier("diagnostics", floatingToolbar.compact, floatingToolbar.tight)
+                             && commandState.enabled
+                }
+                CommandMenuItem {
+                    commandState: fullScreenCommand
+                    visible: overlay.hiddenByTier("fullScreen", floatingToolbar.compact, floatingToolbar.tight)
+                             && commandState.enabled
+                }
+                CommandMenuItem {
+                    commandState: muteCommand
+                    visible: overlay.hiddenByTier("mute", floatingToolbar.compact, floatingToolbar.tight) && commandState.enabled
+                }
                 MenuItem {
-                    visible: floatingToolbar.tight
-                    height: visible ? implicitHeight : 0
+                    visible: overlay.hiddenByTier("pin", floatingToolbar.compact, floatingToolbar.tight)
                     iconName: "pin"
                     text: overlay.toolbarPinned ? qsTr("Unpin the toolbar") : qsTr("Pin the toolbar above the picture")
                     onTriggered: AppSettings.setValue("display.toolbar", overlay.toolbarPinned ? "dwell" : "pinned")
                 }
-                MenuLabel { text: qsTr("Orientation"); visible: floatingToolbar.tight && rotateButton.enabled && !overlay.noPicture }
-                CommandMenuItem { commandState: followCommand; choice: true; visible: floatingToolbar.tight && commandState.enabled }
+                MenuLabel {
+                    text: qsTr("Orientation")
+                    visible: overlay.hiddenByTier("rotate", floatingToolbar.compact, floatingToolbar.tight)
+                             && rotateButton.enabled && !overlay.noPicture
+                }
+                CommandMenuItem {
+                    commandState: followCommand
+                    choice: true
+                    visible: overlay.hiddenByTier("rotate", floatingToolbar.compact, floatingToolbar.tight)
+                             && commandState.enabled
+                }
                 CommandMenuItem {
                     commandState: portraitCommand
                     choice: true
-                    visible: floatingToolbar.tight && commandState.enabled
+                    visible: overlay.hiddenByTier("rotate", floatingToolbar.compact, floatingToolbar.tight)
+                             && commandState.enabled
                 }
                 CommandMenuItem {
                     commandState: landscapeCommand
                     choice: true
-                    visible: floatingToolbar.tight && commandState.enabled
+                    visible: overlay.hiddenByTier("rotate", floatingToolbar.compact, floatingToolbar.tight)
+                             && commandState.enabled
                 }
-                MenuLabel { text: qsTr("How the phone is held"); visible: floatingToolbar.tight && overlay.noPicture }
-                TurnChoice { turn: 0; text: qsTr("Portrait"); visible: floatingToolbar.tight && overlay.noPicture }
+                MenuLabel {
+                    text: qsTr("How the phone is held")
+                    visible: overlay.hiddenByTier("rotate", floatingToolbar.compact, floatingToolbar.tight) && overlay.noPicture
+                }
+                TurnChoice {
+                    turn: 0
+                    text: qsTr("Portrait")
+                    visible: overlay.hiddenByTier("rotate", floatingToolbar.compact, floatingToolbar.tight) && overlay.noPicture
+                }
                 TurnChoice {
                     turn: 1
                     text: qsTr("Landscape (turned left)")
-                    visible: floatingToolbar.tight && overlay.noPicture
+                    visible: overlay.hiddenByTier("rotate", floatingToolbar.compact, floatingToolbar.tight) && overlay.noPicture
                 }
                 TurnChoice {
                     turn: 2
                     text: qsTr("Landscape (turned right)")
-                    visible: floatingToolbar.tight && overlay.noPicture
+                    visible: overlay.hiddenByTier("rotate", floatingToolbar.compact, floatingToolbar.tight)
+                             && overlay.noPicture
                 }
                 MenuLabel {
                     text: qsTr("When the picture is landscape, the phone is")
-                    visible: floatingToolbar.tight && overlay.captureCard
+                    visible: overlay.hiddenByTier("rotate", floatingToolbar.compact, floatingToolbar.tight) && overlay.captureCard
                 }
                 TurnChoice {
                     turn: 1
                     text: qsTr("Landscape (turned left)")
-                    visible: floatingToolbar.tight && overlay.captureCard
+                    visible: overlay.hiddenByTier("rotate", floatingToolbar.compact, floatingToolbar.tight) && overlay.captureCard
                 }
                 TurnChoice {
                     turn: 2
                     text: qsTr("Landscape (turned right)")
-                    visible: floatingToolbar.tight && overlay.captureCard
+                    visible: overlay.hiddenByTier("rotate", floatingToolbar.compact, floatingToolbar.tight)
+                             && overlay.captureCard
                 }
                 MenuLabel { text: qsTr("Status capsule") }
                 CapsuleChoice { mode: "auto"; text: qsTr("Automatic") }
@@ -1566,7 +1650,6 @@ Item {
                 CommandMenuItem { objectName: "collapsePanelsInMore"; commandState: collapsePanelsCommand }
                 MenuSeparator {
                     visible: notificationsCommand.enabled
-                    height: visible ? implicitHeight : 0
                 }
                 MenuItem {
                     objectName: "phoneStatusItem"
@@ -1578,8 +1661,7 @@ Item {
                 }
                 MenuItem {
                     objectName: "tasksInMore"
-                    visible: floatingToolbar.tight
-                    height: visible ? implicitHeight : 0
+                    visible: overlay.hiddenByTier("tasks", floatingToolbar.compact, floatingToolbar.tight)
                     iconName: "bot"
                     text: qsTr("Tasks…")
                     onTriggered: tasksPageCommand.trigger()
@@ -1587,7 +1669,8 @@ Item {
                 CommandMenuItem {
                     objectName: "recordInMore"
                     commandState: recordCommand
-                    visible: floatingToolbar.tight && commandState.enabled
+                    visible: overlay.hiddenByTier("record", floatingToolbar.compact, floatingToolbar.tight)
+                             && commandState.enabled
                 }
                 CommandMenuItem {
                     objectName: "screenshotInMore"
@@ -1600,7 +1683,6 @@ Item {
                 MenuItem {
                     objectName: "recordingsInMore"
                     visible: !overlay.noPicture
-                    height: visible ? implicitHeight : 0
                     iconName: "history"
                     text: qsTr("Recordings…")
                     onTriggered: recordingsDialog.show(overlay.serial)
@@ -1609,8 +1691,8 @@ Item {
                     id: panelsInMore
 
                     objectName: "extensionPanelsInMore"
-                    visible: floatingToolbar.tight && overlay.sidePanels.length > 0
-                    height: visible ? implicitHeight : 0
+                    visible: overlay.hiddenByTier("panels", floatingToolbar.compact, floatingToolbar.tight)
+                             && overlay.sidePanels.length > 0
                     iconName: "puzzle"
                     text: extensionSide.shown ? qsTr("Close the extension panel") : qsTr("Extension panel")
                     onTriggered: {
@@ -1621,7 +1703,8 @@ Item {
                     }
                 }
                 Instantiator {
-                    model: floatingToolbar.tight ? overlay.toolbarButtons.length : 0
+                    model: overlay.hiddenByTier("panels", floatingToolbar.compact, floatingToolbar.tight)
+                           ? overlay.toolbarButtons.length : 0
 
                     delegate: MenuItem {
                         id: toolbarItem
@@ -1662,7 +1745,6 @@ Item {
                 }
                 MenuSeparator {
                     visible: overlay.frameTaps.length > 0
-                    height: visible ? implicitHeight : 0
                 }
                 MenuLabel {
                     id: frameTapsLabel
@@ -1741,7 +1823,6 @@ Item {
                 MenuItem {
                     objectName: "adjustPictureArea"
                     visible: overlay.captureCard
-                    height: visible ? implicitHeight : 0
                     iconName: "expand"
                     text: qsTr("Adjust the picture area…")
                     onTriggered: DeviceManager.beginCaptureCrop(overlay.serial)
@@ -1749,7 +1830,6 @@ Item {
                 MenuItem {
                     objectName: "automaticPictureArea"
                     visible: overlay.captureCard && overlay.manualCrop
-                    height: visible ? implicitHeight : 0
                     iconName: "refresh-cw"
                     text: qsTr("Back to automatic")
                     onTriggered: DeviceManager.autoCaptureCrop(overlay.serial)
@@ -1807,12 +1887,18 @@ Item {
             }
         }
 
-        ToolbarSeparator { visible: !floatingToolbar.tight }
+        ToolbarSeparator {
+            objectName: "pinSeparator"
+            tier: "tight"
+            available: overlay.shownAt("pin", floatingToolbar.compact, floatingToolbar.tight)
+            visible: available
+        }
 
         ToolbarButton {
             id: pinButton
 
-            visible: !floatingToolbar.tight
+            tier: "tight"
+            visible: overlay.shownAt("pin", floatingToolbar.compact, floatingToolbar.tight)
             iconName: "pin"
             text: overlay.toolbarPinned ? qsTr("Unpin the toolbar") : qsTr("Pin the toolbar above the picture")
             selected: overlay.toolbarPinned

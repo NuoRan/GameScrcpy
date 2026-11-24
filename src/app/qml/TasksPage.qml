@@ -419,30 +419,25 @@ Item {
 
                                     MenuItem {
                                         visible: card.modelData.readOnly === true
-                                        height: visible ? implicitHeight : 0
                                         iconName: "copy"
                                         text: qsTr("Copy to my tasks")
                                         onTriggered: {
-                                            page.chosen = card.modelData.id
-                                            taskSettings.askCopy()
+                                            taskSettings.askCopy(card.modelData)
                                         }
                                     }
 
                                     MenuSeparator {
                                         visible: card.modelData.readOnly !== true
-                                        height: visible ? implicitHeight : 0
                                     }
 
                                     MenuItem {
                                         objectName: "deleteTaskFromCard"
                                         visible: card.modelData.readOnly !== true
-                                        height: visible ? implicitHeight : 0
                                         iconName: "trash-2"
                                         danger: true
                                         text: qsTr("Delete…")
                                         onTriggered: {
-                                            page.chosen = card.modelData.id
-                                            taskSettings.confirmRemoval()
+                                            taskSettings.confirmRemoval(card.modelData)
                                         }
                                     }
                                 }

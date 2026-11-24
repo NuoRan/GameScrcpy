@@ -27,7 +27,6 @@ Instantiator {
         objectName: "convertExport"
         visible: items.shown
         enabled: items.usable
-        height: visible ? implicitHeight : 0
         iconName: "share"
         text: converterChoice.converter !== null ? qsTr("Export as %1…").arg(converterChoice.converter.title) : ""
         shortcut: converterChoice.converter !== null ? converterChoice.converter.extensionName : ""

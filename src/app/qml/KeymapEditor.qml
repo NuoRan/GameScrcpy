@@ -652,7 +652,6 @@ Item {
             MenuItem {
                 objectName: "copyComponentToMine"
                 visible: tile.copyOnly
-                height: visible ? implicitHeight : 0
                 iconName: "copy"
                 text: qsTr("Copy to my components")
                 onTriggered: keymapEditor.copyComponent(tile.modelData)
@@ -661,7 +660,6 @@ Item {
             MenuItem {
                 objectName: "exportComponentPackage"
                 visible: !tile.copyOnly
-                height: visible ? implicitHeight : 0
                 iconName: "puzzle"
                 text: qsTr("Export as extension package…")
                 onTriggered: exportPackageDialog.start("component", tile.modelData.ref, tile.modelData.text)
@@ -1515,7 +1513,6 @@ Item {
                         MenuItem {
                             objectName: "renameProfile"
                             visible: moreButton.entry !== null && !moreButton.entry.readOnly
-                            height: visible ? implicitHeight : 0
                             iconName: "pencil"
                             text: qsTr("Rename…")
                             onTriggered: renameDialog.start(moreButton.entry.id, moreButton.entry.name)
@@ -1524,7 +1521,6 @@ Item {
                         MenuItem {
                             objectName: "restoreOriginal"
                             visible: moreButton.patched
-                            height: visible ? implicitHeight : 0
                             iconName: "rotate-ccw"
                             text: qsTr("Restore original…")
                             onTriggered: restoreDialog.open()
@@ -1533,7 +1529,6 @@ Item {
                         MenuItem {
                             objectName: "openFolder"
                             visible: keymapEditor.logicBench !== null
-                            height: visible ? implicitHeight : 0
                             iconName: "folder-open"
                             text: qsTr("Open folder")
                             onTriggered: keymapEditor.logicBench.openFolder()
@@ -1542,7 +1537,6 @@ Item {
                         MenuItem {
                             objectName: "openExternal"
                             visible: keymapEditor.logicBench !== null
-                            height: visible ? implicitHeight : 0
                             iconName: "share"
                             text: qsTr("Open in external editor")
                             onTriggered: keymapEditor.logicBench.openExternal()

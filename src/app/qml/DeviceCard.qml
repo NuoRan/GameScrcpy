@@ -649,7 +649,6 @@ Card {
                             visible: (appsCommand.enabled || filesCommand.enabled || screenshotCommand.enabled
                                       || rebootCommand.enabled)
                                      && (screenCommand.enabled || followCommand.enabled || backCommand.enabled)
-                            height: visible ? implicitHeight : 0
                         }
                         CommandMenuItem { commandState: screenCommand }
                         CommandMenuItem { commandState: followCommand; choice: true }
@@ -657,34 +656,28 @@ Card {
                         CommandMenuItem { commandState: landscapeCommand; choice: true }
                         MenuSeparator {
                             visible: backCommand.enabled
-                            height: visible ? implicitHeight : 0
                         }
                         CommandMenuItem { commandState: backCommand }
                         CommandMenuItem { commandState: homeCommand }
                         CommandMenuItem { commandState: appSwitchCommand }
                         MenuSeparator {
                             visible: diagnosticsCommand.enabled
-                            height: visible ? implicitHeight : 0
                         }
                         CommandMenuItem { commandState: diagnosticsCommand; choice: true }
                         MenuSeparator {
                             visible: backCommand.enabled && endWirelessCommand.enabled
-                            height: visible ? implicitHeight : 0
                         }
                         CommandMenuItem { commandState: endWirelessCommand }
                         MenuSeparator {
                             visible: backCommand.enabled && networkCommand.enabled
-                            height: visible ? implicitHeight : 0
                         }
                         CommandMenuItem { commandState: networkCommand }
                         MenuSeparator {
                             visible: card.isCapture && (backCommand.enabled || diagnosticsCommand.enabled)
-                            height: visible ? implicitHeight : 0
                         }
                         MenuItem {
                             objectName: "assignCaptureCard"
                             visible: card.assignment === "standalone" || card.assignment === "assigned"
-                            height: visible ? implicitHeight : 0
                             iconName: "link"
                             text: qsTr("Assign to a phone…")
                             onTriggered: card.captureAssignRequested()
@@ -692,7 +685,6 @@ Card {
                         MenuItem {
                             objectName: "hideCaptureCard"
                             visible: card.isCapture && card.capture.demo !== true
-                            height: visible ? implicitHeight : 0
                             iconName: "eye"
                             text: qsTr("This is not a capture card, hide it")
                             onTriggered: DeviceManager.hideCaptureCard(card.serial)
@@ -700,7 +692,6 @@ Card {
                         MenuItem {
                             objectName: "hideCaptureDevice"
                             visible: card.isCapture && card.capture.demo !== true
-                            height: visible ? implicitHeight : 0
                             iconName: "eye"
                             text: qsTr("Don't show this device")
                             onTriggered: DeviceManager.hideCaptureDevice(card.serial)
@@ -708,14 +699,12 @@ Card {
                         MenuItem {
                             objectName: "captureGuide"
                             visible: card.isCapture
-                            height: visible ? implicitHeight : 0
                             iconName: "circle-help"
                             text: qsTr("About capture cards")
                             onTriggered: Commands.trigger("app.help", "capture-card")
                         }
                         MenuSeparator {
                             visible: extensionItems.count > 0 && moreButton.ownItems
-                            height: visible ? implicitHeight : 0
                         }
 
                         UiCardMenuItems {
