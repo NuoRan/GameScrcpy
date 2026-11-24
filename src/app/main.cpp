@@ -534,9 +534,12 @@ int main(int argc, char* argv[])
     }
     gs::app::UiStallProbe uiStallProbe;
     uiStallProbe.start();
+    gs::base::Reaper reaper;
+    gs::base::Reaper::installHost(&reaper);
     const auto drainReaper = qScopeGuard([] {
         const std::optional<gs::base::Reaper::Stall> stall =
             gs::base::Reaper::shared().drain(kReaperExitLimit);
+        gs::base::Reaper::installHost(nullptr);
         if (!stall) {
             return;
         }

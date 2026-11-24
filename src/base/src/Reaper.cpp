@@ -91,10 +91,25 @@ std::size_t Reaper::pending() const
     return m_queue.size() + m_running;
 }
 
+namespace {
+
+Reaper*& hostPointer()
+{
+    static Reaper* host = nullptr;
+    return host;
+}
+
+}
+
 Reaper& Reaper::shared()
 {
-    static Reaper reaper;
-    return reaper;
+    static Reaper fallback;
+    return hostPointer() != nullptr ? *hostPointer() : fallback;
+}
+
+void Reaper::installHost(Reaper* reaper) noexcept
+{
+    hostPointer() = reaper;
 }
 
 void Reaper::run(const std::stop_token& stop)

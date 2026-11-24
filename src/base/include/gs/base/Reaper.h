@@ -65,6 +65,7 @@ public:
     [[nodiscard]] std::size_t pending() const;
 
     static Reaper& shared();
+    static void installHost(Reaper* reaper) noexcept;
 
 private:
     struct Item {
