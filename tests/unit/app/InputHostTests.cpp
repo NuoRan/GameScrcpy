@@ -1594,6 +1594,74 @@ TEST_CASE("R10: a script press the phone refuses is not followed by moves or a l
     CHECK(sink.frames[1].points[0].pointerId == InputHost::kEnginePointers);
 }
 
+TEST_CASE("R11: a lift the phone never takes is given up on and its pointer comes back, with a problem on the window")
+{
+    const auto profile = profileOf(kLogicProfile);
+    RecordingSink sink;
+    const auto channel = streaming(sink, 7);
+    const auto watch = std::make_shared<Observer>();
+    std::vector<std::string> problems;
+    InputHost host{{.pressedMouse = noButtons,
+                    .inputProblem = [&problems](const ControlChannel*, std::string_view text) {
+                        problems.emplace_back(text);
+                    }}};
+    host.setChannel(channel, 0us);
+    host.setProfile(profile, 0us);
+    host.setActive(true, 0us);
+    host.attach(channel, profile, watch, 0us);
+
+    host.tap(channel.get(), 51, {0.3, 0.5}, 10ms, 1000us);
+    REQUIRE(sink.frames.size() == 1);
+    sink.refusals = 1000000;
+    host.wake(11000us);
+    CHECK(sink.frames.size() == 1);
+    CHECK(host.nextWakeup() == 15000us);
+    CHECK(problems.empty());
+
+    int rounds = 0;
+    while (host.nextWakeup().has_value() && rounds < 1000) {
+        const std::optional<Microseconds> due = host.nextWakeup();
+        host.wake(*due);
+        ++rounds;
+    }
+    CHECK(sink.frames.size() == 1);
+    REQUIRE(problems.size() == 1);
+    CHECK(problems[0].find("1 finger lift") != std::string::npos);
+    CHECK(problems[0].find("1000 ms") != std::string::npos);
+
+    sink.refusals = 0;
+    host.tap(channel.get(), 52, {0.5, 0.5}, 10ms, 2000000us);
+    REQUIRE(sink.frames.size() == 2);
+    CHECK(sink.frames[1].points[0].pointerId == InputHost::kEnginePointers);
+}
+
+TEST_CASE("R11: a script gesture that cannot go out says so instead of returning quietly")
+{
+    const auto profile = profileOf(kLogicProfile);
+    RecordingSink sink;
+    const auto channel = streaming(sink, 7);
+    const auto watch = std::make_shared<Observer>();
+    std::vector<std::string> problems;
+    InputHost host{{.pressedMouse = noButtons,
+                    .inputProblem = [&problems](const ControlChannel*, std::string_view text) {
+                        problems.emplace_back(text);
+                    }}};
+    host.setChannel(channel, 0us);
+    host.setProfile(profile, 0us);
+    host.setActive(true, 0us);
+    host.attach(channel, profile, watch, 0us);
+
+    for (int gesture = 0; gesture < 8; ++gesture) {
+        CHECK(host.holdGesture(channel.get(), static_cast<std::uint64_t>(gesture), {0.1, 0.5}, 1000us));
+    }
+    CHECK(host.activeTouches() == 8);
+    sink.refusals = 1000;
+    CHECK_FALSE(host.holdGesture(channel.get(), 60, {0.5, 0.5}, 2000us));
+    CHECK_FALSE(host.tap(channel.get(), 61, {0.5, 0.5}, 10ms, 3000us));
+    REQUIRE(problems.size() == 1);
+    CHECK(problems[0].find("all 8 script fingers") != std::string::npos);
+}
+
 TEST_CASE("R11: a refused script press gives its pointer back to the next press")
 {
     const auto profile = profileOf(kLogicProfile);
