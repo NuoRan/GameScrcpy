@@ -416,7 +416,7 @@ TEST_CASE("only the cell that has the keyboard and mouse shows key hints and the
     CHECK(gs::app::gridHints(cells, true, false, false, u"A"_s) ==
           GridHints{.serial = u"A"_s, .keyHints = true, .wheel = false});
 
-    CHECK(cells.press(middleOf(cells, u"B"_s), Qt::LeftButton, 1000).action == GridCells::Action::Select);
+    CHECK(cells.press(middleOf(cells, u"B"_s), Qt::LeftButton, false).action == GridCells::Action::Select);
     CHECK(gs::app::gridHints(cells, true, false, true, u"A"_s) ==
           GridHints{.serial = u"B"_s, .keyHints = true, .wheel = false});
     CHECK(gs::app::gridHints(cells, true, false, true, u"B"_s).wheel);
@@ -551,21 +551,21 @@ TEST_CASE("ADR-0107: a press on a cell's menu button opens its menu without choo
     const QPointF menu = a->menu.center();
     const QPointF picture = middleOf(cells, u"A"_s);
 
-    const GridCells::Press opened = cells.press(menu, Qt::LeftButton, 1000);
+    const GridCells::Press opened = cells.press(menu, Qt::LeftButton, false);
     CHECK(opened.action == GridCells::Action::Menu);
     CHECK(opened.serial == u"A"_s);
     CHECK(cells.target().isEmpty());
-    CHECK(cells.press(menu, Qt::LeftButton, 1100).action == GridCells::Action::Menu);
+    CHECK(cells.press(menu, Qt::LeftButton, true).action == GridCells::Action::Menu);
 
-    CHECK(cells.press(picture, Qt::LeftButton, 2000).action == GridCells::Action::Select);
-    CHECK(cells.press(menu, Qt::LeftButton, 2100).action == GridCells::Action::Menu);
-    CHECK(cells.press(picture, Qt::LeftButton, 2200).action == GridCells::Action::Forward);
+    CHECK(cells.press(picture, Qt::LeftButton, false).action == GridCells::Action::Select);
+    CHECK(cells.press(menu, Qt::LeftButton, false).action == GridCells::Action::Menu);
+    CHECK(cells.press(picture, Qt::LeftButton, false).action == GridCells::Action::Forward);
     CHECK(cells.target() == u"A"_s);
 
     REQUIRE(cells.setSeparate(u"B"_s, true));
     const GridCells::Cell* b = cells.find(u"B"_s);
     REQUIRE(b != nullptr);
-    CHECK(cells.press(b->menu.center(), Qt::LeftButton, 3000).action == GridCells::Action::Menu);
-    CHECK(cells.press(headerOf(cells, u"B"_s), Qt::LeftButton, 3100).action == GridCells::Action::None);
+    CHECK(cells.press(b->menu.center(), Qt::LeftButton, false).action == GridCells::Action::Menu);
+    CHECK(cells.press(headerOf(cells, u"B"_s), Qt::LeftButton, false).action == GridCells::Action::None);
     CHECK(cells.target() == u"A"_s);
 }
