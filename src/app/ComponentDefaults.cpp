@@ -63,6 +63,7 @@ bool ComponentDefaults::contains(std::string_view component) const
 bool ComponentDefaults::store(std::string_view component, const Json& control)
 {
     m_busy = false;
+    clearProblem();
     if (component.empty() || !control.is_object()) {
         return false;
     }
@@ -74,6 +75,7 @@ bool ComponentDefaults::store(std::string_view component, const Json& control)
 bool ComponentDefaults::forget(std::string_view component)
 {
     m_busy = false;
+    clearProblem();
     if (!contains(component)) {
         return false;
     }
@@ -91,14 +93,17 @@ bool ComponentDefaults::keep(Json next)
     const std::error_code error = save();
     if (!error) {
         m_unsaved = false;
+        clearProblem();
         return true;
     }
     if (platform::fileBusy(error)) {
         m_unsaved = true;
         m_busy = true;
+        report(DefaultsProblem::Busy, error.message());
         return true;
     }
     std::swap(m_components, next);
+    report(DefaultsProblem::Failed, error.message());
     return false;
 }
 
@@ -111,6 +116,7 @@ void ComponentDefaults::load()
     if (std::filesystem::file_size(m_file, error) > kMostBytes || error) {
         log::warning("defaults", "{} is too large or unreadable: using the factory defaults", utf8(m_file));
         m_readOnly = true;
+        report(DefaultsProblem::ReadOnly, "the file is too large or cannot be read");
         return;
     }
     std::ifstream in(m_file, std::ios::binary);
@@ -119,6 +125,7 @@ void ComponentDefaults::load()
     if (!jsonNestingWithin(text, kMostJsonNesting)) {
         log::warning("defaults", "{} is nested more than 64 levels deep: using the factory defaults", utf8(m_file));
         m_readOnly = true;
+        report(DefaultsProblem::ReadOnly, "the file is nested too deeply to be read");
         return;
     }
     const Json root = Json::parse(text, nullptr, false);
@@ -136,6 +143,7 @@ void ComponentDefaults::load()
         log::warning("defaults", "{} comes from another GameScrcpy: using the factory defaults, and not saving over it",
                      utf8(m_file));
         m_readOnly = true;
+        report(DefaultsProblem::ReadOnly, "the file comes from another GameScrcpy");
         return;
     }
     const auto components = root.find("components");
@@ -160,6 +168,18 @@ std::error_code ComponentDefaults::save() const
                      platform::fileBusy(error) ? "another program is using it, " : "", error.value());
     }
     return error;
+}
+
+void ComponentDefaults::report(DefaultsProblem problem, std::string detail)
+{
+    m_problem = problem;
+    m_problemDetail = std::move(detail);
+}
+
+void ComponentDefaults::clearProblem()
+{
+    m_problem = DefaultsProblem::None;
+    m_problemDetail.clear();
 }
 
 }

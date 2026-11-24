@@ -28,6 +28,7 @@ namespace gs::app {
 
 struct ComponentChild;
 struct DeclaredModule;
+class ComponentDefaults;
 
 class ProfileEditor : public QObject
 {
@@ -160,6 +161,7 @@ signals:
     void selectionChanged();
     void tryingChanged();
     void defaultsBusy();
+    void defaultsProblem(const QString& text);
     void logicChanged();
     void logicShownChanged();
     void logicWanted(const QString& folder);
@@ -182,6 +184,7 @@ private:
     [[nodiscard]] std::optional<std::size_t> indexOf(const QString& id) const;
     [[nodiscard]] QString displayName(std::size_t index) const;
     [[nodiscard]] QString conflictText(const std::string& path) const;
+    [[nodiscard]] static QString defaultsProblemText(const ComponentDefaults& defaults);
     [[nodiscard]] input::CoordinateMapper mapper() const;
     [[nodiscard]] std::string freeId(std::string_view base, const input::Profile& profile) const;
     void placeAt(input::Control& control, input::Vec2 position) const;

@@ -2757,6 +2757,9 @@ bool ProfileEditor::saveAsDefault(const QString& id)
     if (stored && defaults->lastSaveBusy()) {
         emit defaultsBusy();
     }
+    if (!stored) {
+        emit defaultsProblem(defaultsProblemText(*defaults));
+    }
     return stored;
 }
 
@@ -2772,12 +2775,32 @@ bool ProfileEditor::restoreFactoryDefault(const QString& id)
     ComponentDefaults* defaults = ComponentDefaults::instance();
     const QString component = componentOf(id);
     if (defaults == nullptr || component.isEmpty() || !defaults->forget(component.toStdString())) {
+        if (defaults != nullptr) {
+            emit defaultsProblem(defaultsProblemText(*defaults));
+        }
         return false;
     }
     if (defaults->lastSaveBusy()) {
         emit defaultsBusy();
     }
     return true;
+}
+
+QString ProfileEditor::defaultsProblemText(const ComponentDefaults& defaults)
+{
+    switch (defaults.problem()) {
+    case DefaultsProblem::ReadOnly:
+        return tr("The saved defaults cannot be changed: %1, so this key keeps using the saved ones")
+            .arg(QString::fromStdString(defaults.problemDetail()));
+    case DefaultsProblem::Busy:
+        return tr("Another program is using the file of saved defaults, so this change is kept until it can be "
+                  "written");
+    case DefaultsProblem::Failed:
+        return tr("The saved defaults could not be written: %1").arg(QString::fromStdString(defaults.problemDetail()));
+    case DefaultsProblem::None:
+        break;
+    }
+    return {};
 }
 
 void ProfileEditor::undo()

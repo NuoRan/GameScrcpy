@@ -1257,6 +1257,8 @@ void DeviceManager::setEditing(const QString& serial, bool on)
     connect(editor, &ProfileEditor::changed, this, [this, serial] { followTrial(serial, false); });
     connect(editor, &ProfileEditor::defaultsBusy, row.mirror,
             [this, mirror = row.mirror] { mirror->showToast(busyText(), QStringLiteral("triangle-alert")); });
+    connect(editor, &ProfileEditor::defaultsProblem, row.mirror,
+            [mirror = row.mirror](const QString& text) { mirror->showToast(text, QStringLiteral("triangle-alert")); });
     foregroundChanged();
     rowChanged(index);
     emit mirrorsChanged();
@@ -1495,6 +1497,8 @@ bool DeviceManager::openDraftPreviewAt(const QString& target, const QString& ser
             [mirror = row.mirror](const QString& text) { mirror->showToast(text, QStringLiteral("triangle-alert")); });
     connect(editor, &ProfileEditor::defaultsBusy, row.mirror,
             [this, mirror = row.mirror] { mirror->showToast(busyText(), QStringLiteral("triangle-alert")); });
+    connect(editor, &ProfileEditor::defaultsProblem, row.mirror,
+            [mirror = row.mirror](const QString& text) { mirror->showToast(text, QStringLiteral("triangle-alert")); });
     foregroundChanged();
     rowChanged(index);
     emit mirrorsChanged();
