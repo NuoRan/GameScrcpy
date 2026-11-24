@@ -2,6 +2,16 @@
 
 本文件记录每个版本的主要变化，格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [未发布]
+
+### 不兼容的变更
+
+- **脚本与扩展接口里的 `DeviceInfo`**：手机还没把 Android 版本和屏幕尺寸报上来之前，`android`、`width`、`height` 是 `null`，不再用 0 表示“还不知道”。读这三个字段之前先判断是否为空；`sdk/` 里的类型声明和接口说明已经同步。
+
+### English summary
+
+- **Breaking**: in the script and extension API, `DeviceInfo.android`, `width` and `height` are `null` until the phone has reported them; 0 no longer stands for "not known yet". Check for `null` before using them; the types and the reference in `sdk/` say so.
+
 ## [2.2.1] - 2026-11-17
 
 2.2.1 修了一批问题：方案可以改名，任务可以删除、运行记录可以清除，扩展页卡片的间距恢复正常，录像的声音与画面对齐，触控盒与 AOA 的控制窗口键鼠和转屏更顺，打开设置不再偶尔闪退，界面上常驻的说明小字也精简了。手机上的服务端随之更新（2.2.1，声音采集），伴侣 App 没有变化。
