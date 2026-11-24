@@ -313,6 +313,9 @@ public:
         }
         if (UhidTouchSink* uhid = m_controller.m_uhidSink.get()) {
             uhid->phaseChanged(state.phase);
+            if (uhid->createRefused()) {
+                m_controller.m_touchMissing = true;
+            }
         }
         if (AoaTouchSink* aoa = m_controller.m_aoaSink.get()) {
             aoa->phaseChanged(state.phase);
@@ -936,6 +939,10 @@ ControlSink& SessionController::aoaSink()
     }
     m_aoaPort = std::make_unique<AoaPort>(std::move(link), [this](AoaState state) {
         QMetaObject::invokeMethod(this, [this, state] { aoaChanged(state); }, Qt::QueuedConnection);
+    });
+    m_aoaPort->setFailures([this](std::string_view problem) {
+        const QString text = QString::fromStdString(std::string(problem));
+        QMetaObject::invokeMethod(this, [this, text] { emit inputRefused(text); }, Qt::QueuedConnection);
     });
     m_aoaSink = std::make_unique<AoaTouchSink>(m_controlSink.get(), *m_aoaPort, AoaDevices{});
     qInfo("touch on %s goes through an AOA touch screen on the USB cable", qUtf8Printable(m_serial));

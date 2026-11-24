@@ -503,6 +503,10 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
             m_rows[static_cast<std::size_t>(index)].mirror->showToast(text, QStringLiteral("gamepad-2"));
         }
     });
+    connect(m_input, &InputController::inputProblem, this, [this](const QString& serial, const QString& text) {
+        qWarning("input on %s: %s", qUtf8Printable(serial), qUtf8Printable(text));
+        warnInputDropped(serial, tr("Input from a script did not reach the phone"));
+    });
     m_keyHints = m_settings.effective({}).keymap.hints;
     m_recordings = new Recordings(m_settings, this);
     connect(m_recordings, &Recordings::failed, this, [this](const QString& serial, const QString& problem) {
@@ -1917,6 +1921,10 @@ void DeviceManager::connectDevice(const QString& serial)
         row.controller->setTouchMethods(m_extensions != nullptr ? m_extensions->touchSource() : nullptr);
         connect(row.controller, &SessionController::touchUnavailable, this,
                 [this, serial] { warnTouchUnavailable(serial); });
+        connect(row.controller, &SessionController::inputRefused, this, [this, serial](const QString& problem) {
+            qWarning("input on %s: %s", qUtf8Printable(serial), qUtf8Printable(problem));
+            warnInputDropped(serial, tr("The USB touch screen did not take some input"));
+        });
         connect(row.controller, &SessionController::padLinkChanged, this,
                 [this, channel = row.controller->channel()] { m_input->padLinkChanged(channel); });
         connect(row.controller, &SessionController::uhidOutput, this,
@@ -3369,6 +3377,9 @@ void DeviceManager::sessionChanged(const QString& serial, const session::Session
     const bool wasStreaming = row.session.phase == session::SessionPhase::Streaming;
     const bool wasReconnecting = row.session.phase == session::SessionPhase::Reconnecting;
     row.session = state;
+    if (state.phase == session::SessionPhase::Streaming && !wasStreaming) {
+        row.inputDropped.clear();
+    }
     const bool streaming = state.phase == session::SessionPhase::Streaming;
     const bool reconnecting = state.phase == session::SessionPhase::Reconnecting;
     const std::string powerKey = row.serial.toStdString();
@@ -4004,8 +4015,9 @@ void DeviceManager::sendScroll(const QString& serial, input::Vec2 position, int 
     const int at = indexOf(serial);
     const std::shared_ptr<ControlChannel> channel = at >= 0 ? channelOf(m_rows[static_cast<std::size_t>(at)]) : nullptr;
     if (channel != nullptr) {
-        static_cast<void>(
-            channel->scroll(position, static_cast<std::int16_t>(horizontal), static_cast<std::int16_t>(vertical)));
+        if (!channel->scroll(position, static_cast<std::int16_t>(horizontal), static_cast<std::int16_t>(vertical))) {
+            warnInputDropped(serial, tr("A scroll did not reach the phone"));
+        }
         forwardScroll(serial, position, horizontal, vertical);
     }
 }
@@ -4020,7 +4032,9 @@ void DeviceManager::sendKey(const QString& serial, int keycode, int metaState, b
         key.keycode = static_cast<std::uint32_t>(keycode);
         key.metaState = static_cast<std::uint32_t>(metaState);
         key.repeat = static_cast<std::uint16_t>(std::clamp(repeat, 0, 0xFFFF));
-        static_cast<void>(channel->send(key));
+        if (!channel->send(key)) {
+            warnInputDropped(serial, tr("A key press did not reach the phone"));
+        }
     }
 }
 
@@ -4028,8 +4042,8 @@ void DeviceManager::sendText(const QString& serial, const QString& text)
 {
     const int at = indexOf(serial);
     const std::shared_ptr<ControlChannel> channel = at >= 0 ? channelOf(m_rows[static_cast<std::size_t>(at)]) : nullptr;
-    if (channel != nullptr) {
-        static_cast<void>(channel->type(text.toStdString()));
+    if (channel != nullptr && !channel->type(text.toStdString())) {
+        warnInputDropped(serial, tr("Typed text did not reach the phone"));
     }
 }
 
@@ -4709,6 +4723,23 @@ void DeviceManager::endMaterials(const QString& client)
     m_materialsClient.clear();
     if (m_vision != nullptr) {
         m_vision->abandonRequest();
+    }
+}
+
+void DeviceManager::warnInputDropped(const QString& serial, const QString& text)
+{
+    const int index = indexOf(serial);
+    if (index < 0) {
+        return;
+    }
+    Row& row = m_rows[static_cast<std::size_t>(index)];
+    if (row.inputDropped.contains(text)) {
+        return;
+    }
+    row.inputDropped.append(text);
+    qWarning("input on %s: %s", qUtf8Printable(serial), qUtf8Printable(text));
+    if (row.mirror != nullptr) {
+        row.mirror->showToast(text, QStringLiteral("triangle-alert"));
     }
 }
 

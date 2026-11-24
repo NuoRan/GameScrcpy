@@ -2,6 +2,8 @@
 
 #include <gs/session/Session.h>
 
+#include <QtLogging>
+
 #include <string>
 
 namespace gs::app {
@@ -107,25 +109,31 @@ void UhidTouchSink::welcomed(std::uint32_t phone)
 
 void UhidTouchSink::phaseChanged(session::SessionPhase phase)
 {
-    const std::scoped_lock lock(m_mutex);
-    switch (phase) {
-    case session::SessionPhase::Streaming:
-        if (m_offered && !m_created && !m_detached) {
-            create();
+    bool failed = false;
+    {
+        const std::scoped_lock lock(m_mutex);
+        switch (phase) {
+        case session::SessionPhase::Streaming:
+            if (m_offered && !m_created && !m_detached) {
+                failed = !create();
+            }
+            break;
+        case session::SessionPhase::Stopping:
+            if (m_created) {
+                destroy();
+            }
+            break;
+        case session::SessionPhase::Reconnecting:
+        case session::SessionPhase::Stopped:
+        case session::SessionPhase::Failed:
+            forget();
+            break;
+        default:
+            break;
         }
-        break;
-    case session::SessionPhase::Stopping:
-        if (m_created) {
-            destroy();
-        }
-        break;
-    case session::SessionPhase::Reconnecting:
-    case session::SessionPhase::Stopped:
-    case session::SessionPhase::Failed:
-        forget();
-        break;
-    default:
-        break;
+    }
+    if (failed) {
+        qWarning("the UHID touch screen of this phone was not made: touches go through injection");
     }
 }
 
@@ -140,6 +148,12 @@ bool UhidTouchSink::usesUhid() const
 {
     const std::scoped_lock lock(m_mutex);
     return m_routed;
+}
+
+bool UhidTouchSink::createRefused() const
+{
+    const std::scoped_lock lock(m_mutex);
+    return m_createRefused;
 }
 
 int UhidTouchSink::ignoredContacts() const
@@ -178,7 +192,7 @@ bool UhidTouchSink::touch(const protocol::TouchFrame& frame)
     });
 }
 
-void UhidTouchSink::create()
+bool UhidTouchSink::create()
 {
     protocol::UhidCreate message;
     message.id = kUhidTouchId;
@@ -188,11 +202,14 @@ void UhidTouchSink::create()
     const std::span<const std::uint8_t> descriptor = uhidTouchDescriptor();
     message.reportDescriptor.assign(descriptor.begin(), descriptor.end());
     if (!m_wire.send(message)) {
-        return;
+        m_createRefused = true;
+        return false;
     }
+    m_createRefused = false;
     m_created = true;
     m_encoder.reset();
     m_routed = m_injected == 0;
+    return true;
 }
 
 void UhidTouchSink::destroy()
@@ -202,6 +219,7 @@ void UhidTouchSink::destroy()
     static_cast<void>(m_wire.send(message));
     m_created = false;
     m_routed = false;
+    m_createRefused = false;
     m_encoder.reset();
 }
 
@@ -209,6 +227,7 @@ void UhidTouchSink::forget()
 {
     m_created = false;
     m_routed = false;
+    m_createRefused = false;
     m_injected = 0;
     m_encoder.reset();
 }

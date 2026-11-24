@@ -369,6 +369,27 @@ TEST_CASE("a touch that began on injection before the touch screen existed ends 
     CHECK(rig.reports().size() == 1);
 }
 
+TEST_CASE("R11: a UHID touch screen the phone never makes is reported, and another session tries again")
+{
+    Rig rig(true, false);
+    rig.wire.refusals = 1;
+    rig.sink.phaseChanged(session::SessionPhase::Streaming);
+    CHECK_FALSE(rig.sink.usesUhid());
+    CHECK(rig.sink.createRefused());
+    CHECK(rig.wire.sent<protocol::UhidCreate>().empty());
+    CHECK(rig.injection.frames.empty());
+
+    rig.sink.phaseChanged(session::SessionPhase::Reconnecting);
+    CHECK_FALSE(rig.sink.createRefused());
+    rig.sink.welcomed(protocol::Welcome::kUhid);
+    rig.sink.phaseChanged(session::SessionPhase::Streaming);
+    const auto made = rig.wire.sent<protocol::UhidCreate>();
+    REQUIRE(made.size() == 1);
+    CHECK(rig.sink.usesUhid());
+    CHECK_FALSE(rig.sink.createRefused());
+    rig.channel.detach();
+}
+
 TEST_CASE("a frame the session cannot take is refused whole and goes out when it is sent again (HID-002)")
 {
     Rig rig;

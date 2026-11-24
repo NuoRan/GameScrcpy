@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <format>
 #include <random>
 #include <utility>
 
@@ -58,12 +59,12 @@ void upsert(Values& values, std::string_view id, bool value)
     }
 }
 
-void sendKey(ControlChannel& channel, std::uint32_t keycode, bool down)
+bool sendKey(ControlChannel& channel, std::uint32_t keycode, bool down)
 {
     protocol::Key key;
     key.action = down ? protocol::KeyAction::Down : protocol::KeyAction::Up;
     key.keycode = keycode;
-    static_cast<void>(channel.send(key));
+    return channel.send(key);
 }
 
 input::Vec2 along(input::Vec2 from, input::Vec2 to, Microseconds start, Microseconds end, Microseconds now)
@@ -89,6 +90,7 @@ std::uint8_t pointerBit(std::uint8_t pointer)
 
 constexpr Microseconds kLiftRetry{4000};
 constexpr Microseconds kTouchWarnGap{1'000'000};
+constexpr Microseconds kLiftGiveUp{1'000'000};
 
 }
 
@@ -271,6 +273,8 @@ public:
     std::vector<input::InputSource> scriptHeld;
     std::vector<std::string> handedOver;
     Microseconds retryAt{0};
+    Microseconds liftSince{0};
+    std::uint16_t liftSession = 0;
     std::optional<Microseconds> warnedTouch;
     std::uint8_t usedPointers = 0;
     std::uint8_t nextPointer = 0;
@@ -737,7 +741,9 @@ void InputHost::typeText(const ControlChannel* channel, std::string_view text)
     if (lane == nullptr || !usable(*lane)) {
         return;
     }
-    static_cast<void>(lane->channel->type(text));
+    if (!lane->channel->type(text)) {
+        tellProblem(*lane, "typed text did not reach the phone");
+    }
 }
 
 void InputHost::tellScript(Lane& lane, const input::DeviceEvent& event)
@@ -801,26 +807,30 @@ void InputHost::releaseScriptKeys(Lane& lane)
     }
 }
 
-void InputHost::tap(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 at, Microseconds duration,
+bool InputHost::tap(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 at, Microseconds duration,
                     Microseconds now)
 {
-    swipe(channel, gesture, at, at, duration, now);
+    return swipe(channel, gesture, at, at, duration, now);
 }
 
-void InputHost::swipe(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 from, input::Vec2 to,
+bool InputHost::swipe(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 from, input::Vec2 to,
                       Microseconds duration, Microseconds now)
 {
     Lane* lane = find(channel);
     if (lane == nullptr || !usable(*lane)) {
-        return;
+        return false;
     }
     const std::optional<InputScreen> screen = lane->channel->screen();
     if (!screen) {
-        return;
+        tellProblem(*lane, "a script gesture does not go out: the phone's screen size is not known yet");
+        return false;
     }
     const std::optional<std::uint8_t> pointer = scriptPointer(*lane, now);
     if (!pointer) {
-        return;
+        tellProblem(*lane,
+                    "a script gesture does not go out: all 8 script fingers are on the screen or still waiting to be "
+                    "lifted");
+        return false;
     }
     const bool moves = from != to;
     ScriptTouch touch;
@@ -837,22 +847,26 @@ void InputHost::swipe(const ControlChannel* channel, std::uint64_t gesture, inpu
     if (!sendTouch(*lane, protocol::TouchAction::Down, touch.pointer, touch.videoSession, from)) {
         lane->usedPointers = static_cast<std::uint8_t>(lane->usedPointers & ~pointerBit(touch.pointer));
         lane->nextPointer = static_cast<std::uint8_t>(touch.pointer - kEnginePointers);
-        warnTouch(*lane, now,
-                  "the phone refused a script press, so that finger is not on the screen and the rest of the gesture is "
-                  "skipped");
-        return;
+        tellProblem(*lane,
+                    "the phone refused a script press, so that finger is not on the screen and the rest of the gesture "
+                    "is skipped");
+        return false;
     }
     lane->touches.push_back(touch);
+    return true;
 }
 
-void InputHost::holdGesture(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 at, Microseconds now)
+bool InputHost::holdGesture(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 at, Microseconds now)
 {
-    swipe(channel, gesture, at, at, Microseconds{0}, now);
+    if (!swipe(channel, gesture, at, at, Microseconds{0}, now)) {
+        return false;
+    }
     if (Lane* lane = find(channel); lane != nullptr && !lane->touches.empty() &&
                                     lane->touches.back().gesture == gesture) {
         lane->touches.back().held = true;
         lane->touches.back().next = Microseconds::max();
     }
+    return true;
 }
 
 void InputHost::moveGesture(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 to, Microseconds duration,
@@ -908,7 +922,9 @@ void InputHost::androidKey(const ControlChannel* channel, std::uint32_t keycode,
     if (lane == nullptr || (down && !usable(*lane))) {
         return;
     }
-    sendKey(*lane->channel, keycode, down);
+    if (!sendKey(*lane->channel, keycode, down)) {
+        tellProblem(*lane, "a key press did not reach the phone");
+    }
 }
 
 std::size_t InputHost::setFollowers(const std::shared_ptr<ControlChannel>& master,
@@ -1273,6 +1289,10 @@ void InputHost::dropEngine(Lane& lane, Microseconds now)
         return;
     }
     release(lane, now);
+    for (const ScriptLift& pending : lane.lifts) {
+        lane.usedPointers = static_cast<std::uint8_t>(lane.usedPointers & ~pointerBit(pending.pointer));
+    }
+    lane.lifts.clear();
     const input::Profile& profile = lane.profile != nullptr ? *lane.profile : noProfile();
     Memory memory{.valid = true};
     for (const input::Variable& state : profile.vars) {
@@ -1424,12 +1444,15 @@ bool InputHost::sendTouch(Lane& lane, protocol::TouchAction action, std::uint8_t
 
 void InputHost::lift(Lane& lane, const ScriptLift& pending, Microseconds now)
 {
-    if (lane.lifts.empty() && sendTouch(lane, pending.action, pending.pointer, pending.videoSession, pending.position)) {
+    if (lane.lifts.empty() &&
+        sendTouch(lane, pending.action, pending.pointer, pending.videoSession, pending.position)) {
         lane.usedPointers = static_cast<std::uint8_t>(lane.usedPointers & ~pointerBit(pending.pointer));
         return;
     }
     if (lane.lifts.empty()) {
         lane.retryAt = now + kLiftRetry;
+        lane.liftSince = now;
+        lane.liftSession = pending.videoSession;
     }
     lane.lifts.push_back(pending);
 }
@@ -1443,22 +1466,48 @@ void InputHost::warnTouch(Lane& lane, Microseconds now, std::string_view text)
     log::warning("input", "{}", text);
 }
 
+void InputHost::tellProblem(Lane& lane, std::string_view text)
+{
+    log::warning("input", "{}", text);
+    if (m_callbacks.inputProblem) {
+        m_callbacks.inputProblem(lane.channel.get(), text);
+    }
+}
+
 void InputHost::retryLifts(Lane& lane, Microseconds now)
 {
     while (!lane.lifts.empty()) {
         const ScriptLift& next = lane.lifts.front();
-        if (!sendTouch(lane, next.action, next.pointer, next.videoSession, next.position)) {
-            lane.retryAt = now + kLiftRetry;
+        if (sendTouch(lane, next.action, next.pointer, next.videoSession, next.position)) {
+            lane.usedPointers = static_cast<std::uint8_t>(lane.usedPointers & ~pointerBit(next.pointer));
+            lane.lifts.erase(lane.lifts.begin());
+            continue;
+        }
+        if (now - lane.liftSince >= kLiftGiveUp) {
+            const std::size_t given = lane.lifts.size();
+            for (const ScriptLift& pending : lane.lifts) {
+                lane.usedPointers = static_cast<std::uint8_t>(lane.usedPointers & ~pointerBit(pending.pointer));
+            }
+            lane.lifts.clear();
+            tellProblem(lane,
+                        std::format("the phone did not take {} finger lift(s) within {} ms, so the fingers are given up "
+                                    "on and their places are free again",
+                                    given, kLiftGiveUp.count() / 1000));
             return;
         }
-        lane.usedPointers = static_cast<std::uint8_t>(lane.usedPointers & ~pointerBit(next.pointer));
-        lane.lifts.erase(lane.lifts.begin());
+        lane.retryAt = now + kLiftRetry;
+        return;
     }
 }
 
 std::optional<std::uint8_t> InputHost::scriptPointer(Lane& lane, Microseconds now)
 {
-    if (lane.touches.size() >= kScriptPointers) {
+    const auto takenByLift = [&lane](std::uint8_t pointer) {
+        return std::ranges::any_of(lane.lifts, [pointer](const ScriptLift& pending) {
+            return pending.pointer == pointer;
+        });
+    };
+    while (lane.touches.size() >= kScriptPointers) {
         const ScriptTouch oldest = lane.touches.front();
         lane.touches.erase(lane.touches.begin());
         lift(lane,
@@ -1470,19 +1519,30 @@ std::optional<std::uint8_t> InputHost::scriptPointer(Lane& lane, Microseconds no
     }
     for (std::uint8_t i = 0; i < kScriptPointers; ++i) {
         const auto slot = static_cast<std::uint8_t>((lane.nextPointer + i) % kScriptPointers);
-        if ((lane.usedPointers & (1U << slot)) == 0) {
-            lane.usedPointers = static_cast<std::uint8_t>(lane.usedPointers | (1U << slot));
-            lane.nextPointer = static_cast<std::uint8_t>((slot + 1) % kScriptPointers);
-            return static_cast<std::uint8_t>(kEnginePointers + slot);
+        const auto pointer = static_cast<std::uint8_t>(kEnginePointers + slot);
+        if ((lane.usedPointers & (1U << slot)) != 0 || takenByLift(pointer)) {
+            continue;
         }
+        lane.usedPointers = static_cast<std::uint8_t>(lane.usedPointers | (1U << slot));
+        lane.nextPointer = static_cast<std::uint8_t>((slot + 1) % kScriptPointers);
+        return pointer;
     }
     return std::nullopt;
 }
 
 void InputHost::advanceTouches(Lane& lane, Microseconds now)
 {
-    if (!lane.lifts.empty() && now >= lane.retryAt) {
-        retryLifts(lane, now);
+    if (!lane.lifts.empty()) {
+        const std::optional<InputScreen> screen = lane.channel->screen();
+        const bool stale = screen && screen->videoSession != lane.liftSession;
+        if (stale) {
+            for (const ScriptLift& pending : lane.lifts) {
+                lane.usedPointers = static_cast<std::uint8_t>(lane.usedPointers & ~pointerBit(pending.pointer));
+            }
+            lane.lifts.clear();
+        } else if (now >= lane.retryAt) {
+            retryLifts(lane, now);
+        }
     }
     for (auto it = lane.touches.begin(); it != lane.touches.end();) {
         if (it->next > now) {

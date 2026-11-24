@@ -62,6 +62,7 @@ public:
         std::function<void(const std::string& control, bool open, int cell)> wheel;
         std::function<void(const input::PadRumble& rumble)> rumble;
         std::function<void(const ControlChannel* channel, PadNotice notice, input::PadFamily family)> padNotice;
+        std::function<void(const ControlChannel* channel, std::string_view problem)> inputProblem;
     };
 
     struct Follower {
@@ -104,11 +105,11 @@ public:
     void claimKeys(const ControlChannel* channel, std::vector<input::InputSource> keys);
     void handOver(const ControlChannel* channel, std::vector<std::string> ids);
     void typeText(const ControlChannel* channel, std::string_view text);
-    void tap(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 at, Microseconds duration,
+    bool tap(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 at, Microseconds duration,
              Microseconds now);
-    void swipe(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 from, input::Vec2 to,
+    bool swipe(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 from, input::Vec2 to,
                Microseconds duration, Microseconds now);
-    void holdGesture(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 at, Microseconds now);
+    bool holdGesture(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 at, Microseconds now);
     void moveGesture(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 to, Microseconds duration,
                      Microseconds now);
     void liftGesture(const ControlChannel* channel, std::uint64_t gesture, Microseconds now);
@@ -193,6 +194,7 @@ private:
     void lift(Lane& lane, const ScriptLift& pending, Microseconds now);
     void retryLifts(Lane& lane, Microseconds now);
     void warnTouch(Lane& lane, Microseconds now, std::string_view text);
+    void tellProblem(Lane& lane, std::string_view text);
     [[nodiscard]] std::optional<std::uint8_t> scriptPointer(Lane& lane, Microseconds now);
     void advanceTouches(Lane& lane, Microseconds now);
     void endTouches(Lane& lane, Microseconds now);

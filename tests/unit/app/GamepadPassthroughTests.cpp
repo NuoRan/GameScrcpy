@@ -46,8 +46,20 @@ public:
     bool send(const protocol::Scroll&) override { return true; }
     bool send(const protocol::Text&) override { return true; }
     bool padFeature(const protocol::UhidFeature& feature) override { return keep(feature); }
-    bool padCreate(const protocol::UhidCreate& create) override { return keep(create); }
-    bool padInput(const protocol::UhidInput& input) override { return keep(input); }
+    bool padCreate(const protocol::UhidCreate& create) override
+    {
+        if (failCreate) {
+            return false;
+        }
+        return keep(create);
+    }
+    bool padInput(const protocol::UhidInput& input) override
+    {
+        if (failInput) {
+            return false;
+        }
+        return keep(input);
+    }
     bool padDestroy(const protocol::UhidDestroy& destroy) override { return keep(destroy); }
 
     template <typename M>
@@ -64,6 +76,8 @@ public:
 
     std::vector<protocol::TouchFrame> frames;
     std::vector<PadMessage> messages;
+    bool failCreate = false;
+    bool failInput = false;
 
 private:
     bool keep(PadMessage message)
@@ -84,10 +98,15 @@ struct Rig {
     std::shared_ptr<ControlChannel> channel = std::make_shared<ControlChannel>();
     std::vector<input::PadRumble> rumbles;
     std::vector<Notice> notices;
+    std::vector<QString> problems;
     GamepadPassthrough pad{{.rumble = [this](const input::PadRumble& rumble) { rumbles.push_back(rumble); },
                             .notice =
                                 [this](const ControlChannel* on, PadNotice notice, input::PadFamily family) {
                                     notices.push_back({.channel = on, .notice = notice, .family = family});
+                                },
+                            .problem =
+                                [this](const ControlChannel*, std::string_view problem) {
+                                    problems.emplace_back(QString::fromStdString(std::string(problem)));
                                 }}};
 
     explicit Rig(PadRoute route = PadRoute::Uhid, bool reports = true)
@@ -670,6 +689,41 @@ TEST_CASE("the input host hands the pad to the passthrough instead of the key ma
     CHECK(host.activeTouches() == 1);
     host.forget(channel.get(), 40'000us);
     channel->detach();
+}
+
+TEST_CASE("R11: a pad the phone refuses to make is reported once with a reason, and is not retried every frame")
+{
+    Rig rig;
+    rig.pad.setTarget(rig.channel, true, 0us);
+    rig.pad.setActive(true, 0us);
+    rig.sink.failCreate = true;
+    for (int frame = 0; frame < 100; ++frame) {
+        rig.pad.gamepad(padOf(platform::PadKind::PlayStation4), static_cast<Microseconds>(frame * 1000));
+    }
+    CHECK(rig.sink.sent<protocol::UhidCreate>().size() == 1);
+    CHECK(rig.pad.family() == std::nullopt);
+    REQUIRE(rig.notices.size() == 1);
+    CHECK(rig.notices[0].notice == PadNotice::Unavailable);
+    CHECK(rig.notices[0].family == input::PadFamily::DualShock4);
+
+    static_cast<void>(rig.channel->setPadLink({.route = PadRoute::Uhid, .epoch = 2, .reports = true}));
+    rig.pad.linkChanged(rig.channel.get(), 500'000us);
+    CHECK(rig.sink.sent<protocol::UhidCreate>().size() == 2);
+}
+
+TEST_CASE("R11: a gamepad report that does not reach the phone is reported with its reason once")
+{
+    Rig rig;
+    rig.pad.setTarget(rig.channel, true, 0us);
+    rig.pad.setActive(true, 0us);
+    rig.pad.gamepad(padOf(platform::PadKind::Other), 0us);
+    REQUIRE(rig.sink.sent<protocol::UhidCreate>().size() == 1);
+    rig.sink.failInput = true;
+    rig.pad.gamepad(padOf(platform::PadKind::Other, input::xinput::kA), 10'000us);
+    rig.pad.gamepad(padOf(platform::PadKind::Other, input::xinput::kB), 30'000us);
+    REQUIRE(rig.problems.size() == 1);
+    CHECK(rig.problems[0] == QStringLiteral("Reports of a generic gamepad are not reaching the phone any more"));
+    CHECK(rig.sink.sent<protocol::UhidInput>().size() == 1);
 }
 
 TEST_CASE("the gamepad notices read as the toasts on the mirror window (ADR-0103)")

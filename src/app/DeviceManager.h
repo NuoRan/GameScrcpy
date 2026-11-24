@@ -593,6 +593,7 @@ private:
         bool focused = false;
         std::function<void()> toastAction;
         std::function<void()> toastSecondAction;
+        QStringList inputDropped;
         bool reconnectWhenStopped = false;
         bool aoaOnly = false;
         std::optional<platform::UsbPhone> usb;
@@ -769,6 +770,7 @@ private:
     void releaseMemoryAfter(QWindow& window);
     void releaseWindowMemory();
     void warnInputRefused(Row& row);
+    void warnInputDropped(const QString& serial, const QString& text);
     void useUhidTouch(const QString& serial);
     void usbChanged();
     void connectAoa(Row& row);

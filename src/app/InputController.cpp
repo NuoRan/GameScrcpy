@@ -86,6 +86,18 @@ InputController::InputController(QObject* parent)
                               }
                           },
                           Qt::QueuedConnection);
+                  },
+              .inputProblem =
+                  [this](const ControlChannel* channel, std::string_view problem) {
+                      QMetaObject::invokeMethod(
+                          this,
+                          [this, channel, text = QString::fromStdString(std::string(problem))] {
+                              const QString serial = serialOf(channel);
+                              if (!serial.isEmpty()) {
+                                  emit inputProblem(serial, text);
+                              }
+                          },
+                          Qt::QueuedConnection);
                   }})
     , m_capture(m_host)
 {

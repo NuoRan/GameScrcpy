@@ -130,6 +130,18 @@ bool sameContacts(const TouchReport& a, const TouchReport& b) noexcept
     return true;
 }
 
+int heldContacts(const TouchReport& report) noexcept
+{
+    const std::size_t count = std::min<std::size_t>(report[kCountOffset], static_cast<std::size_t>(kUhidMaxContacts));
+    int held = 0;
+    for (std::size_t contact = 0; contact < count; ++contact) {
+        if (report[kContactsOffset + contact * kContactSize] != 0) {
+            ++held;
+        }
+    }
+    return held;
+}
+
 bool TouchscreenEncoder::holding() const noexcept
 {
     return std::ranges::any_of(m_slots, [](const Slot& slot) { return slot.held; });
