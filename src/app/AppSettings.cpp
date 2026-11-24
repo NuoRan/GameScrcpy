@@ -894,6 +894,28 @@ void AppSettings::setToursQuiet(bool quiet)
     emit toursQuietChanged();
 }
 
+void AppSettings::holdTour(QObject* tour, bool running)
+{
+    if (tour == nullptr) {
+        return;
+    }
+    const bool before = !m_toursHolding.empty();
+    if (running) {
+        if (m_toursHolding.insert(tour).second) {
+            QObject::connect(tour, &QObject::destroyed, this, [this](QObject* gone) {
+                if (m_toursHolding.erase(gone) > 0 && m_toursHolding.empty()) {
+                    emit toursRunningChanged();
+                }
+            });
+        }
+    } else {
+        m_toursHolding.erase(tour);
+    }
+    if ((!m_toursHolding.empty()) != before) {
+        emit toursRunningChanged();
+    }
+}
+
 QString AppSettings::acknowledgedCrash() const
 {
     return QString::fromStdString(m_file.document().hints.crashNotice);

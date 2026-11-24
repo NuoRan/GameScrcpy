@@ -12,6 +12,15 @@ QtObject {
     property string saveProblem: ""
     property int retries: 0
     property bool toursQuiet: false
+    property bool toursRunning: false
+    property var holding: []
+
+    function holdTour(tour, running) {
+        const at = holding.indexOf(tour)
+        holding = running && at < 0 ? holding.concat([tour])
+                 : !running && at >= 0 ? holding.filter(each => each !== tour) : holding
+        toursRunning = holding.length > 0
+    }
     property string palette: ""
     property bool systemReducedMotion: false
     property bool systemReducedTransparency: false
