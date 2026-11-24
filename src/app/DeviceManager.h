@@ -14,6 +14,7 @@
 #include "FileTransfers.h"
 #include "FilterBudget.h"
 #include "LatencyMeter.h"
+#include "NoticeGate.h"
 #include "PictureTouch.h"
 #include "ProblemText.h"
 #include "ProvidedDevice.h"
@@ -151,7 +152,7 @@ class DeviceManager : public QAbstractListModel
     Q_PROPERTY(int deviceCount READ deviceCount NOTIFY countsChanged FINAL)
     Q_PROPERTY(int mirroringCount READ mirroringCount NOTIFY countsChanged FINAL)
     Q_PROPERTY(QStringList onlineSerials READ onlineSerials NOTIFY countsChanged FINAL)
-    Q_PROPERTY(QVariantMap leadDevice READ leadDevice NOTIFY countsChanged FINAL)
+    Q_PROPERTY(QVariantMap leadDevice READ leadDevice NOTIFY leadDeviceChanged FINAL)
     Q_PROPERTY(QVariantList mirrors READ mirrors NOTIFY mirrorsChanged FINAL)
     Q_PROPERTY(QVariantList taskRuns READ taskRuns NOTIFY taskRunsChanged FINAL)
     Q_PROPERTY(QVariantList taskHistory READ taskHistory NOTIFY taskRunsChanged FINAL)
@@ -406,6 +407,7 @@ signals:
     void detailsChanged();
     void setupChanged();
     void countsChanged();
+    void leadDeviceChanged();
     void devicePanelWanted(const QString& extension, const QString& panel, const QString& device, const QString& name);
     void mirrorsChanged();
     void filterBudgetExceeded(const QString& serial, const QString& filter, double frameMs);
@@ -492,9 +494,9 @@ private:
 
     struct PushedSync {
         std::shared_ptr<ControlChannel> channel;
-        std::vector<std::pair<std::shared_ptr<ControlChannel>, std::shared_ptr<const input::Profile>>> followers;
+        std::vector<SyncFollower> followers;
 
-        friend bool operator==(const PushedSync&, const PushedSync&) = default;
+        [[nodiscard]] bool sameAs(const PushedSync& other) const;
     };
 
     void refreshSync();
@@ -737,6 +739,7 @@ private:
     void checkBudget(const QString& serial);
     [[nodiscard]] int indexOf(const QString& serial) const;
     void rowChanged(int index);
+    void publishCounts();
     [[nodiscard]] QString identityOf(const Row& row) const;
     [[nodiscard]] bool carded(const Row& row) const;
     [[nodiscard]] QVariantList linksOf(const Row& row) const;
@@ -864,9 +867,9 @@ private:
     std::filesystem::path m_overrideFolder;
     std::filesystem::path m_scriptStore;
     std::optional<TouchBackend> m_touchBackend;
-    std::map<QString, std::chrono::steady_clock::time_point> m_logicNotices;
+    std::map<QString, NoticeGate> m_logicNotices;
     std::map<QString, QString> m_logicStopped;
-    std::set<QString> m_fastNotices;
+    std::map<QString, NoticeGate> m_fastNotices;
     struct ReadAsk {
         ScriptRuntime* runtime = nullptr;
         QString serial;
@@ -942,6 +945,9 @@ private:
     QVariantList m_otherVideoDevices;
     std::unique_ptr<KeymapBackgrounds> m_backgrounds;
     int m_backgroundRevision = 0;
+    int m_publishedDevices = -1;
+    int m_publishedMirroring = -1;
+    QStringList m_publishedOnline;
     std::uint32_t m_lastShot = 0;
     std::jthread m_starter;
     std::jthread m_rebootTask;

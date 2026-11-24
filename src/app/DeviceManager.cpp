@@ -491,8 +491,12 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
         this);
     connect(this, &DeviceManager::installUpdated, m_batch, &DeviceBatch::installUpdated);
     connect(this, &DeviceManager::transferUpdated, m_batch, &DeviceBatch::transferUpdated);
-    connect(this, &DeviceManager::countsChanged, this, &DeviceManager::refreshSync);
     connect(this, &DeviceManager::mirrorsChanged, this, &DeviceManager::refreshSync);
+    connect(this, &QAbstractItemModel::rowsInserted, this, &DeviceManager::refreshSync);
+    connect(this, &QAbstractItemModel::rowsRemoved, this, &DeviceManager::refreshSync);
+    connect(this, &QAbstractItemModel::dataChanged, this, &DeviceManager::refreshBatchPhones);
+    connect(this, &QAbstractItemModel::rowsInserted, this, &DeviceManager::refreshBatchPhones);
+    connect(this, &QAbstractItemModel::rowsRemoved, this, &DeviceManager::refreshBatchPhones);
     connect(this, &DeviceManager::mirrorsChanged, this, &DeviceManager::syncGrid);
     connect(this, &QAbstractItemModel::rowsRemoved, this, &DeviceManager::syncGrid);
     connect(m_input, &InputController::gamepadNotice, this, [this](const QString& serial, const QString& text) {
@@ -1137,6 +1141,21 @@ QStringList DeviceManager::onlineSerials() const
         }
     }
     return serials;
+}
+
+void DeviceManager::publishCounts()
+{
+    const int devices = deviceCount();
+    const int mirroring = mirroringCount();
+    const QStringList online = onlineSerials();
+    if (devices == m_publishedDevices && mirroring == m_publishedMirroring && online == m_publishedOnline) {
+        return;
+    }
+    m_publishedDevices = devices;
+    m_publishedMirroring = mirroring;
+    m_publishedOnline = online;
+    emit countsChanged();
+    emit leadDeviceChanged();
 }
 
 void DeviceManager::showWindow(const QString& serial)
@@ -1815,7 +1834,7 @@ bool DeviceManager::addDemoDevice(const QString& recording, const QString& game)
     Row& added = m_rows.back();
     openDemoMirror(added);
     updateStatsTimer();
-    emit countsChanged();
+    publishCounts();
     publishPhoneEvent(AppTopic::DeviceConnected, added.serial, added.name());
     publishPhoneEvent(AppTopic::SessionStarted, added.serial, added.name());
     qInfo("%s: playing %s", demoLogName(added.demoNumber).constData(), qUtf8Printable(recording));
@@ -2872,7 +2891,7 @@ void DeviceManager::retranslate()
     if (!m_rows.empty()) {
         emit dataChanged(index(0), index(static_cast<int>(m_rows.size()) - 1));
     }
-    emit countsChanged();
+    publishCounts();
     refreshTrayTip();
 }
 
@@ -3050,7 +3069,7 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
     if (!m_rows.empty()) {
         emit dataChanged(index(0), index(static_cast<int>(m_rows.size()) - 1));
     }
-    emit countsChanged();
+    publishCounts();
 }
 
 void DeviceManager::offlineGraceExpired()
@@ -3073,7 +3092,6 @@ void DeviceManager::offlineGraceExpired()
         if (at >= 0) {
             rowChanged(at);
         }
-        refreshBatchPhones();
         refreshTrayTip();
     }
     if (pending) {
@@ -3086,7 +3104,7 @@ void DeviceManager::offlineGraceExpired()
             removeRow(i);
         }
     }
-    emit countsChanged();
+    publishCounts();
 }
 
 void DeviceManager::autoMirrorArrivals()
@@ -3354,7 +3372,7 @@ void DeviceManager::sessionChanged(const QString& serial, const session::Session
     }
     if (state.phase == session::SessionPhase::Stopped && !row.listed && row.reach != DeviceReach::Reconnecting) {
         removeRow(index);
-        emit countsChanged();
+        publishCounts();
         return;
     }
     rowChanged(index);
@@ -4981,6 +4999,12 @@ void DeviceManager::syncLogic(Row& row)
     if (channel == nullptr) {
         return;
     }
+    for (auto it = m_fastNotices.begin(); it != m_fastNotices.end();) {
+        it = it->first == wanted.id ? m_fastNotices.erase(it) : std::next(it);
+    }
+    for (auto it = m_logicNotices.begin(); it != m_logicNotices.end();) {
+        it = it->first.startsWith(wanted.id + u'\n') ? m_logicNotices.erase(it) : std::next(it);
+    }
     if (wanted.name.isEmpty()) {
         wanted.name = wanted.id;
     }
@@ -5355,6 +5379,8 @@ void DeviceManager::prepareTray()
     refreshTrayTip();
     connect(this, &DeviceManager::countsChanged, this, &DeviceManager::refreshTrayTip);
     connect(this, &DeviceManager::mirrorsChanged, this, &DeviceManager::refreshTrayTip);
+    connect(this, &QAbstractItemModel::rowsInserted, this, &DeviceManager::refreshTrayTip);
+    connect(this, &QAbstractItemModel::rowsRemoved, this, &DeviceManager::refreshTrayTip);
 }
 
 QString DeviceManager::mainWindowCloseAction()
@@ -5672,14 +5698,14 @@ void DeviceManager::logicFailed(const QString& serial, const QString& text)
         return;
     }
     Row& row = m_rows[static_cast<std::size_t>(index)];
-    const auto now = std::chrono::steady_clock::now();
-    std::erase_if(m_logicNotices, [now](const auto& notice) { return now - notice.second >= std::chrono::minutes(1); });
     const QString key = (row.logic != nullptr ? row.logic->source().id : row.profileId) + u'\n' + text;
-    if (!m_logicNotices.try_emplace(key, now).second) {
+    int held = 0;
+    if (!m_logicNotices[key].due(std::chrono::steady_clock::now(), held)) {
         return;
     }
     if (row.mirror != nullptr) {
-        row.mirror->showToast(text, QStringLiteral("triangle-alert"));
+        row.mirror->showToast(held > 0 ? tr("%1 (repeated %2 times)").arg(text).arg(held) : text,
+                              QStringLiteral("triangle-alert"));
     }
 }
 
@@ -5694,13 +5720,15 @@ void DeviceManager::logicTooFast(const QString& serial)
     const QString name = row.logic != nullptr ? row.logic->source().name : key;
     qInfo("logic %s on %s: more than %zu actions in a second", qUtf8Printable(name), qUtf8Printable(row.name()),
           ScriptRuntime::kFastActions);
-    if (!m_fastNotices.insert(key).second) {
+    int held = 0;
+    if (!m_fastNotices[key].due(std::chrono::steady_clock::now(), held)) {
         return;
     }
     if (row.mirror != nullptr) {
-        row.mirror->showToast(
-            tr("Logic is acting more than %1 times a second").arg(QString::number(ScriptRuntime::kFastActions)),
-            QStringLiteral("info"));
+        const QString text =
+            tr("Logic is acting more than %1 times a second").arg(QString::number(ScriptRuntime::kFastActions));
+        row.mirror->showToast(held > 0 ? tr("%1 (repeated %2 times)").arg(text).arg(held) : text,
+                              QStringLiteral("info"));
     }
 }
 
@@ -6796,30 +6824,26 @@ void DeviceManager::refreshSync()
                             static_cast<int>(group->followers.size()),
                             leader >= 0 ? m_rows[static_cast<std::size_t>(leader)].name() : QString());
     }
-    refreshBatchPhones();
     refreshGrid();
 }
 
 void DeviceManager::pushFollowers()
 {
     std::map<QString, PushedSync> next;
-    std::map<QString, std::vector<SyncFollower>> lists;
     for (const SyncGroup& group : m_sync.groups()) {
         const int at = indexOf(group.master);
         if (at < 0) {
             continue;
         }
         PushedSync pushed{.channel = channelOf(m_rows[static_cast<std::size_t>(at)])};
-        std::vector<SyncFollower>& list = lists[group.master];
         for (const QString& serial : group.followers) {
             const int follower = indexOf(serial);
             if (follower < 0) {
                 continue;
             }
             const Row& row = m_rows[static_cast<std::size_t>(follower)];
-            SyncFollower each{.serial = serial, .channel = channelOf(row), .profile = effectiveProfile(row)};
-            pushed.followers.emplace_back(each.channel, each.profile);
-            list.push_back(std::move(each));
+            pushed.followers.push_back(
+                {.serial = serial, .channel = channelOf(row), .profile = effectiveProfile(row)});
         }
         next.emplace(group.master, std::move(pushed));
     }
@@ -6831,11 +6855,26 @@ void DeviceManager::pushFollowers()
     }
     for (const auto& [serial, pushed] : next) {
         const auto before = m_pushedSync.find(serial);
-        if (before == m_pushedSync.end() || before->second != pushed) {
-            m_input->setFollowers(serial, pushed.channel, lists[serial]);
+        if (before == m_pushedSync.end() || before->second.channel != pushed.channel ||
+            !before->second.sameAs(pushed)) {
+            m_input->setFollowers(serial, pushed.channel, pushed.followers);
         }
     }
     m_pushedSync = std::move(next);
+}
+
+bool DeviceManager::PushedSync::sameAs(const PushedSync& other) const
+{
+    if (followers.size() != other.followers.size()) {
+        return false;
+    }
+    for (const SyncFollower& follower : followers) {
+        const auto found = std::ranges::find(other.followers, follower.serial, &SyncFollower::serial);
+        if (found == other.followers.end() || found->channel != follower.channel || found->profile != follower.profile) {
+            return false;
+        }
+    }
+    return true;
 }
 
 void DeviceManager::refreshBatchPhones()
@@ -7346,7 +7385,7 @@ void DeviceManager::usbChanged()
     if (!m_rows.empty()) {
         emit dataChanged(index(0), index(static_cast<int>(m_rows.size()) - 1));
     }
-    emit countsChanged();
+    publishCounts();
 }
 
 QString DeviceManager::busyText() const
@@ -7558,8 +7597,7 @@ void DeviceManager::showActionWheel(const QString& control, bool open, int cell)
 
 void DeviceManager::applyKeymap()
 {
-    for (std::size_t i = 0; i < m_rows.size(); ++i) {
-        Row& row = m_rows[i];
+    for (Row& row : m_rows) {
         if (row.mirror != nullptr) {
             row.mirror->setKeymap(keymapOf(row));
             row.mirror->setCameraLocked(cameraLockedFor(row.serial));
@@ -7570,7 +7608,9 @@ void DeviceManager::applyKeymap()
         }
         const bool keymapOn = keymapOf(row);
         forSessionScripts(row.serial, [keymapOn](ScriptRuntime& runtime) { runtime.setKeymapOn(keymapOn); });
-        rowChanged(static_cast<int>(i));
+    }
+    if (!m_rows.empty()) {
+        emit dataChanged(index(0), index(static_cast<int>(m_rows.size()) - 1));
     }
     if (m_grid != nullptr) {
         const QString target = m_grid->target();
@@ -8812,7 +8852,7 @@ void DeviceManager::rowChanged(int index)
             }
         }
     }
-    emit countsChanged();
+    publishCounts();
 }
 
 QString DeviceManager::identityOf(const Row& row) const
@@ -9484,7 +9524,7 @@ void DeviceManager::captureDevicesChanged()
     }
     updateStatsTimer();
     usbChanged();
-    emit countsChanged();
+    publishCounts();
 }
 
 void DeviceManager::addCaptureRow(const QString& serial, const QString& name, const std::wstring& link,
@@ -9515,7 +9555,7 @@ void DeviceManager::addCaptureRow(const QString& serial, const QString& name, co
     m_rows.push_back(std::move(row));
     endInsertRows();
     qInfo("capture card plugged in: %s (%s)", qUtf8Printable(m_rows.back().name()), qUtf8Printable(serial));
-    emit countsChanged();
+    publishCounts();
 }
 
 void DeviceManager::startCapture(Row& row)
@@ -9567,7 +9607,7 @@ void DeviceManager::stopCapture(Row& row)
     const int index = indexOf(serial);
     if (!row.listed && index >= 0) {
         removeRow(index);
-        emit countsChanged();
+        publishCounts();
         return;
     }
     qInfo("capture card %s: stopped", qUtf8Printable(row.name()));
@@ -10794,7 +10834,7 @@ void DeviceManager::bumpLinks()
         if (listed != m_listedCaptures) {
             m_listedCaptures = std::move(listed);
             refreshCaptureRows();
-            emit countsChanged();
+            publishCounts();
         }
     }, Qt::QueuedConnection);
 }
@@ -11189,7 +11229,7 @@ void DeviceManager::syncProvided()
             rowChanged(static_cast<int>(index));
         }
     }
-    emit countsChanged();
+    publishCounts();
 }
 
 void DeviceManager::syncSources()
@@ -11262,7 +11302,7 @@ void DeviceManager::syncSources()
     }
     updateStatsTimer();
     usbChanged();
-    emit countsChanged();
+    publishCounts();
 }
 
 void DeviceManager::addSourceRow(const QString& serial, const MediaSourceDevice& source)
@@ -11310,7 +11350,7 @@ void DeviceManager::addSourceRow(const QString& serial, const MediaSourceDevice&
     endInsertRows();
     qInfo("%s adds the picture %s to the devices page (%s)", qUtf8Printable(source.extensionName),
           qUtf8Printable(source.name), qUtf8Printable(serial));
-    emit countsChanged();
+    publishCounts();
 }
 
 bool DeviceManager::setAudioTap(const QString& serial,
@@ -11579,7 +11619,7 @@ void DeviceManager::syncTransportPhones()
             rowChanged(i);
         }
     }
-    emit countsChanged();
+    publishCounts();
 }
 
 std::function<std::unique_ptr<session::ServerHost>()> DeviceManager::transportHost(const TransportPhone& phone) const

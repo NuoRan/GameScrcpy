@@ -555,6 +555,7 @@ if(GS_BUILD_APP)
             unit/app/NativeExtensionTests.cpp
             unit/app/NativeMediaTests.cpp
             unit/app/NetAccessTests.cpp
+            unit/app/NoticeGateTests.cpp
             unit/app/OfflineNetworkTests.cpp
             unit/app/PhoneFilesTests.cpp
             unit/app/PhoneStatusTests.cpp
