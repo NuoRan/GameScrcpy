@@ -1134,6 +1134,45 @@ void InputHost::wake(Microseconds now)
     m_passthrough.wake(now);
 }
 
+void InputHost::resync(Microseconds now)
+{
+    if (!m_active || m_target == nullptr) {
+        return;
+    }
+    std::vector<input::InputSource> released;
+    for (const input::InputSource source : m_down) {
+        if (m_callbacks.held && !m_callbacks.held(source)) {
+            released.push_back(source);
+        }
+    }
+    if (released.empty()) {
+        return;
+    }
+    for (const input::InputSource source : released) {
+        std::erase(m_down, source);
+    }
+    m_pushed.erase(std::remove_if(m_pushed.begin(), m_pushed.end(),
+                                  [this](const std::pair<input::InputSource, input::Vec2>& pushed) {
+                                      return m_callbacks.held && !m_callbacks.held(pushed.first);
+                                  }),
+                   m_pushed.end());
+    const auto up = [&released](input::MappingEngine& engine, Lane& lane, Microseconds when) {
+        for (const input::InputSource source : released) {
+            const input::DeviceEvent event{.source = source, .action = input::DeviceAction::Up, .value = {}};
+            input::deliver(event, engine, when);
+            tellScript(lane, event);
+        }
+    };
+    if (input::MappingEngine* engine = engineOf(*m_target, now)) {
+        up(*engine, *m_target, now);
+    }
+    for (Lane* follower : followersOf(*m_target)) {
+        if (input::MappingEngine* engine = engineOf(*follower, now)) {
+            up(*engine, *follower, now);
+        }
+    }
+}
+
 std::optional<Microseconds> InputHost::nextWakeup() const
 {
     std::optional<Microseconds> earliest;

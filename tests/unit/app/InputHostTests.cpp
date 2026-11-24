@@ -304,6 +304,38 @@ TEST_CASE("a mouse button already down when the keymap turns on stays out until 
     CHECK(rig.host.activeTouches() == 0);
 }
 
+TEST_CASE("R11: a capture layer that lost a key release frees the finger once the host resyncs with the keyboard")
+{
+    RecordingSink sink;
+    const auto channel = streaming(sink, 7);
+    bool spaceDown = true;
+    InputHost host({.pressedMouse = noButtons,
+                    .held = [&spaceDown](input::InputSource source) {
+                        return source != *input::parseSource("Space") || spaceDown;
+                    }});
+    host.setChannel(channel, 0us);
+    host.setProfile(profileOf(kProfile), 0us);
+    host.setActive(true, 0us);
+    host.key(kSpace, 1000us);
+    REQUIRE(host.activeTouches() == 1);
+
+    spaceDown = false;
+    host.resync(2000us);
+    CHECK(host.activeTouches() == 0);
+    REQUIRE(sink.frames.size() == 2);
+    CHECK(sink.frames.back().points[0].action == protocol::TouchAction::Up);
+
+    host.key(kSpace, 3000us);
+    CHECK(host.activeTouches() == 1);
+    host.key(kSpaceUp, 4000us);
+    CHECK(host.activeTouches() == 0);
+
+    host.key(kSpace, 5000us);
+    spaceDown = true;
+    host.resync(6000us);
+    CHECK(host.activeTouches() == 1);
+}
+
 TEST_CASE("mouse buttons and gamepad buttons reach their targets (ADR-0069)")
 {
     Rig rig;

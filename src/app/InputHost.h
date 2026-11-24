@@ -56,6 +56,7 @@ public:
         std::function<void(input::EngineNotice)> notice;
         std::function<void(const ControlChannel*, std::vector<bool>, std::uintptr_t)> live;
         std::function<std::uint8_t()> pressedMouse;
+        std::function<bool(input::InputSource)> held;
         input::CursorLocator cursor;
         std::function<void(const ControlChannel*, std::vector<bool>, std::uintptr_t)> aiming;
         std::function<void(bool)> peek;
@@ -134,6 +135,7 @@ public:
     void mouse(const platform::RawMouse& report, Microseconds now) override;
     void gamepad(const platform::PadState& state, Microseconds now) override;
     void wake(Microseconds now) override;
+    void resync(Microseconds now) override;
     [[nodiscard]] std::optional<Microseconds> nextWakeup() const override;
 
 private:

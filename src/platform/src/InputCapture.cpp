@@ -172,6 +172,7 @@ struct InputCapture::Impl {
     PadState lastPad;
     std::optional<POINT> lastAbsolute;
     std::vector<BYTE> buffer;
+    bool deliveryPaused = false;
     std::jthread thread;
 };
 
@@ -371,7 +372,16 @@ void InputCapture::Impl::handleInput(HRAWINPUT input, Microseconds now)
 {
     if (!isInFront(captureTarget)) {
         lastAbsolute.reset();
+        if (captureTarget != 0 && !deliveryPaused) {
+            deliveryPaused = true;
+            handler.resync(now);
+        }
         return;
+    }
+    if (deliveryPaused) {
+        deliveryPaused = false;
+        lastAbsolute.reset();
+        handler.resync(now);
     }
     UINT size = 0;
     if (GetRawInputData(input, RID_INPUT, nullptr, &size, sizeof(RAWINPUTHEADER)) != 0 || size == 0) {
@@ -385,6 +395,7 @@ void InputCapture::Impl::handleInput(HRAWINPUT input, Microseconds now)
     if (raw->header.dwType == RIM_TYPEKEYBOARD) {
         const RAWKEYBOARD& keyboard = raw->data.keyboard;
         if (keyboard.MakeCode == KEYBOARD_OVERRUN_MAKE_CODE) {
+            handler.resync(now);
             return;
         }
         handler.key({.makeCode = keyboard.MakeCode,

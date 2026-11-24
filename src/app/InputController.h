@@ -99,6 +99,8 @@ private:
     void lockChanged(bool locked);
     void updateCursorTarget();
     [[nodiscard]] std::optional<input::Vec2> locateCursor() const;
+    [[nodiscard]] bool heldKey(const input::Chord& chord) const;
+    [[nodiscard]] bool heldOnTarget(input::InputSource source) const;
     [[nodiscard]] QString serialOf(const ControlChannel* channel) const;
 
     mutable std::mutex m_cursorMutex;

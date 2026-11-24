@@ -19,6 +19,7 @@ InputController::InputController(QObject* parent)
                           this, [this, state] { lockChanged(state == input::PointerState::Captured); },
                           Qt::QueuedConnection);
                   },
+              .held = [this](input::InputSource source) { return heldOnTarget(source); },
               .notice =
                   [this](input::EngineNotice notice) {
                       if (notice == input::EngineNotice::NoCamera) {
@@ -287,6 +288,11 @@ bool InputController::heldOn(const QString& serial, std::string_view name) const
     if (!chord) {
         return false;
     }
+    return heldKey(*chord);
+}
+
+bool InputController::heldKey(const input::Chord& chord) const
+{
     const auto modifierHeld = [](std::string_view left, std::string_view right) {
         const auto scan = [](std::string_view key) {
             const std::optional<input::InputSource> source = input::parseSource(key);
@@ -295,27 +301,47 @@ bool InputController::heldOn(const QString& serial, std::string_view name) const
         };
         return scan(left) || scan(right);
     };
-    if (((chord->modifiers & input::modifier::kCtrl) != 0 && !modifierHeld("ControlLeft", "ControlRight")) ||
-        ((chord->modifiers & input::modifier::kShift) != 0 && !modifierHeld("ShiftLeft", "ShiftRight")) ||
-        ((chord->modifiers & input::modifier::kAlt) != 0 && !modifierHeld("AltLeft", "AltRight"))) {
+    if (((chord.modifiers & input::modifier::kCtrl) != 0 && !modifierHeld("ControlLeft", "ControlRight")) ||
+        ((chord.modifiers & input::modifier::kShift) != 0 && !modifierHeld("ShiftLeft", "ShiftRight")) ||
+        ((chord.modifiers & input::modifier::kAlt) != 0 && !modifierHeld("AltLeft", "AltRight"))) {
         return false;
     }
-    if (chord->source.device == input::Device::Keyboard) {
-        const std::optional<std::uint16_t> code = input::scanCodeOf(chord->source);
+    if (chord.source.device == input::Device::Keyboard) {
+        const std::optional<std::uint16_t> code = input::scanCodeOf(chord.source);
         return code && platform::scanCodeHeld(*code);
     }
-    if (chord->source.device == input::Device::Mouse) {
+    if (chord.source.device == input::Device::Mouse) {
         constexpr std::pair<std::string_view, std::uint8_t> kButtons[] = {
             {"Mouse.Left", platform::mouse_button::kLeft},   {"Mouse.Right", platform::mouse_button::kRight},
             {"Mouse.Middle", platform::mouse_button::kMiddle}, {"Mouse.X1", platform::mouse_button::kX1},
             {"Mouse.X2", platform::mouse_button::kX2}};
         for (const auto& [button, bit] : kButtons) {
-            if (input::parseSource(button) == chord->source) {
+            if (input::parseSource(button) == chord.source) {
                 return (platform::pressedMouseButtons() & bit) != 0;
             }
         }
     }
     return false;
+}
+
+bool InputController::heldOnTarget(input::InputSource source) const
+{
+    if (source.device == input::Device::Keyboard) {
+        const std::optional<std::uint16_t> code = input::scanCodeOf(source);
+        return !code || platform::scanCodeHeld(*code);
+    }
+    if (source.device == input::Device::Mouse) {
+        constexpr std::pair<std::uint16_t, std::uint8_t> kButtons[] = {
+            {0, platform::mouse_button::kLeft},   {1, platform::mouse_button::kRight},
+            {2, platform::mouse_button::kMiddle}, {3, platform::mouse_button::kX1},
+            {4, platform::mouse_button::kX2}};
+        for (const auto& [code, bit] : kButtons) {
+            if (source.code == code) {
+                return (platform::pressedMouseButtons() & bit) != 0;
+            }
+        }
+    }
+    return true;
 }
 
 void InputController::attachScript(const QString& serial, const std::shared_ptr<ControlChannel>& channel,
