@@ -47,7 +47,7 @@ QtObject {
 
     onViewChanged: reveal.tryScroll()
 
-    Connections {
+    readonly property Connections targetWatch: Connections {
         target: reveal.target
 
         function onYChanged() {
@@ -63,7 +63,7 @@ QtObject {
         }
     }
 
-    Connections {
+    readonly property Connections viewWatch: Connections {
         target: reveal.view
 
         function onContentHeightChanged() {

@@ -96,8 +96,8 @@ void LogFile::run(const std::stop_token& stop)
             m_queue.swap(batch);
             dropped = std::exchange(m_dropped, 0);
         }
-        if (dropped > 0) {
-            writeLine(std::format("[log] {} lines dropped: logging outran the disk", dropped));
+        if (dropped > 0 && !writeLine(std::format("[log] {} lines dropped: logging outran the disk", dropped))) {
+            m_missed += dropped;
         }
         for (std::size_t index = 0; index < batch.size(); ++index) {
             if (!writeLine(batch[index])) {

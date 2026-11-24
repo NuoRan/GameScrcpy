@@ -98,15 +98,10 @@ struct Rig {
     std::shared_ptr<ControlChannel> channel = std::make_shared<ControlChannel>();
     std::vector<input::PadRumble> rumbles;
     std::vector<Notice> notices;
-    std::vector<QString> problems;
     GamepadPassthrough pad{{.rumble = [this](const input::PadRumble& rumble) { rumbles.push_back(rumble); },
                             .notice =
                                 [this](const ControlChannel* on, PadNotice notice, input::PadFamily family) {
                                     notices.push_back({.channel = on, .notice = notice, .family = family});
-                                },
-                            .problem =
-                                [this](const ControlChannel*, std::string_view problem) {
-                                    problems.emplace_back(QString::fromStdString(std::string(problem)));
                                 }}};
 
     explicit Rig(PadRoute route = PadRoute::Uhid, bool reports = true)
@@ -721,8 +716,9 @@ TEST_CASE("R11: a gamepad report that does not reach the phone is reported with 
     rig.sink.failInput = true;
     rig.pad.gamepad(padOf(platform::PadKind::Other, input::xinput::kA), 10'000us);
     rig.pad.gamepad(padOf(platform::PadKind::Other, input::xinput::kB), 30'000us);
-    REQUIRE(rig.problems.size() == 1);
-    CHECK(rig.problems[0] == QStringLiteral("Reports of a generic gamepad are not reaching the phone any more"));
+    REQUIRE(rig.notices.size() == 1);
+    CHECK(rig.notices[0].notice == PadNotice::Unavailable);
+    CHECK(rig.notices[0].family == input::PadFamily::Generic);
     CHECK(rig.sink.sent<protocol::UhidInput>().size() == 1);
 }
 

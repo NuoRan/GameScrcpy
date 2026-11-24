@@ -38,7 +38,6 @@ bool PlaneReader::read(const AVFrame& frame, const std::function<void(const Plan
     case AV_PIX_FMT_NV12:
         use({frame.data[0], frame.linesize[0], frame.data[1], frame.data[1] + 1, frame.linesize[1], 2});
         return true;
-    case AV_PIX_FMT_P010:
     case AV_PIX_FMT_P010LE:
         use(narrowPlanes(reinterpret_cast<const std::uint16_t*>(frame.data[0]), frame.linesize[0],
                          reinterpret_cast<const std::uint16_t*>(frame.data[1]), frame.linesize[1], frame.width,

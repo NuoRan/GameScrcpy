@@ -101,7 +101,7 @@ Item {
         topPadding: footer.listed && footer.others.length > 0 ? Theme.space.sm + Theme.space.xxs : 0
         spacing: Theme.space.xxl + Theme.space.xxs
 
-        onHeightChanged: list.chainFooter()
+        onHeightChanged: list.relink()
 
         Card {
             id: otherVideo
@@ -375,8 +375,7 @@ Item {
             tone: "info"
             title: qsTr("%n USB device(s) may be a phone that Windows cannot tell apart", "",
                         DeviceManager.usbCandidates)
-            detail: qsTr("These devices have only a vendor interface and the WinUSB driver, as some phones do "
-                         "without adb; GameScrcpy leaves them out of the list until one of them answers as a phone.")
+            detail: qsTr("These devices have only a vendor interface and the WinUSB driver, as some phones do without adb; GameScrcpy leaves them out of the list until one of them answers as a phone.")
         }
     }
 

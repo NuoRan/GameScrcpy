@@ -182,7 +182,7 @@ private:
     void giveBackSink() const;
 
     mutable std::mutex m_mutex;
-    std::condition_variable m_sendersDone;
+    mutable std::condition_variable m_sendersDone;
     mutable int m_senders = 0;
     ControlSink* m_sink = nullptr;
     TouchObserver m_touchObserver;

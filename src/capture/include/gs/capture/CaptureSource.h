@@ -55,7 +55,7 @@ public:
     virtual void sample(const CaptureSample& sample) = 0;
     virtual void frame(media::VideoFrame frame) = 0;
     virtual void ended(const std::string& problem) = 0;
-    virtual void ended(CaptureProblem problem, const std::string& text) { ended(text); }
+    virtual void ended(CaptureProblem, const std::string& text) { ended(text); }
     virtual void heard(std::span<const float>, int, int, std::int64_t) {}
 };
 

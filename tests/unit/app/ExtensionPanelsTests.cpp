@@ -4,6 +4,8 @@
 
 #include <doctest/doctest.h>
 
+#include <nlohmann/json.hpp>
+
 #include <QByteArray>
 #include <QCoreApplication>
 #include <QDir>
@@ -817,14 +819,14 @@ TEST_CASE("R11: a failure inside a panel service is reported by what it was: bad
     const gs::script::ServiceAnswer starved =
         gs::app::panelServiceFailure(std::make_exception_ptr(std::bad_alloc()));
     CHECK(starved.code == "GS-API-077");
-    CHECK(starved.problem.contains("ran out of memory"));
+    CHECK(starved.problem.find("ran out of memory") != std::string::npos);
 
     const gs::script::ServiceAnswer broken = gs::app::panelServiceFailure(
         std::make_exception_ptr(std::runtime_error("the icon list is corrupt")));
     CHECK(broken.code == "GS-API-078");
-    CHECK(broken.problem.contains("the icon list is corrupt"));
+    CHECK(broken.problem.find("the icon list is corrupt") != std::string::npos);
 
     const gs::script::ServiceAnswer unknown = gs::app::panelServiceFailure(std::make_exception_ptr(7));
     CHECK(unknown.code == "GS-API-078");
-    CHECK(unknown.problem.contains("unknown error"));
+    CHECK(unknown.problem.find("unknown error") != std::string::npos);
 }

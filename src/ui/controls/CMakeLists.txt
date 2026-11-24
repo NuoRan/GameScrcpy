@@ -2,6 +2,8 @@
 # Templates (ADR-0002) from the theme's tokens alone; tools/check_source_rules.py rejects bare
 # colors, durations and sizes here (UI-001).
 
+set_source_files_properties(ModalStack.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+
 qt_add_library(gs_ui_controls STATIC)
 qt_add_qml_module(gs_ui_controls
     URI GameScrcpy.Controls
@@ -63,8 +65,6 @@ qt_add_qml_module(gs_ui_controls
         Tooltip.qml
         Workbench.qml
 )
-
-set_source_files_properties(ModalStack.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 gs_quiet_qmlcachegen_warnings(gs_ui_controls)
 target_link_libraries(gs_ui_controls PRIVATE Qt6::QuickTemplates2)

@@ -50,9 +50,7 @@ std::wstring allocatedString(IMFActivate& activate, REFGUID key)
 CaptureCategory categoryOf(IMFActivate& activate)
 {
     GUID category{};
-    UINT32 size = sizeof(category);
-    if (FAILED(activate.GetGUID(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_CATEGORY, &category, &size)) ||
-        size != sizeof(category)) {
+    if (FAILED(activate.GetGUID(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_CATEGORY, &category))) {
         return CaptureCategory::Unknown;
     }
     if (IsEqualGUID(category, kVideoCameraClass)) {

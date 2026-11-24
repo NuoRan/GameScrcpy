@@ -115,7 +115,7 @@ TEST_CASE("R11: gs mcp says which pipe it could not open and why, rather than gu
     CHECK(message.contains(pipe));
     CHECK(message.contains(QStringLiteral("Allow AI to connect through MCP")));
     CHECK_FALSE(message.contains(QStringLiteral("was busy")));
-    CHECK(relay.readAllStandardError().contains(pipe));
+    CHECK(QString::fromUtf8(relay.readAllStandardError()).contains(pipe));
 }
 
 TEST_CASE("ADR-0112: gs mcp ignores a request whose id is nested more than 64 levels deep instead of running out of "

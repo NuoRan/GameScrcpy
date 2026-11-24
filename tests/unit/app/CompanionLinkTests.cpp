@@ -269,7 +269,7 @@ private:
             if (!m_enabledImes.empty()) {
                 return m_enabledImes;
             }
-            std::string list = kPhoneIme;
+            std::string list(kPhoneIme);
             list += '\n';
             if (!m_imeRefused) {
                 list += std::string(gs::app::kCompanionIme) + '\n';

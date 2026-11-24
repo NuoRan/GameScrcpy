@@ -731,7 +731,7 @@ SessionController::SessionController(adb::AdbClient adb, QString serial,
     m_latencyPoll.setInterval(kLatencyPollInterval); // source-rule-allow R9: the latency test pings at a fixed rate to show a live average
     connect(&m_latencyPoll, &QTimer::timeout, this, &SessionController::pollLatency);
     connect(this, &SessionController::refused, this,
-            [this](protocol::NoticeTopic topic, protocol::ErrorCode code, const QString& text) {
+            [this](protocol::NoticeTopic topic, protocol::ErrorCode code, const QString&) {
         if (topic == protocol::NoticeTopic::ShowTouches) {
             refuseLatencyTest();
             return;

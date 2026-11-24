@@ -152,13 +152,15 @@ gs_add_unit_test(gs_ext_tests
         "${PROJECT_SOURCE_DIR}/src/exthost/src/Channel.cpp"
         unit/ext/MediaRingTests.cpp
         "${PROJECT_SOURCE_DIR}/src/exthost/src/MediaRing.cpp"
+        "${PROJECT_SOURCE_DIR}/src/exthost/src/Module.cpp"
     LIBRARIES
         gs::ext
         gs::miniz
         gs::nlohmann_json
         gs::base
 )
-target_include_directories(gs_ext_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/exthost/src")
+target_include_directories(gs_ext_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/exthost/src"
+    "${PROJECT_SOURCE_DIR}/src/exthost/include")
 target_compile_definitions(gs_ext_tests PRIVATE
     GS_EXAMPLES_DIR="${PROJECT_SOURCE_DIR}/examples"
     GS_TEST_NATIVE_INJECT="$<TARGET_FILE:gs_test_native_inject>"
@@ -669,6 +671,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintLabels.h"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintLabelsApi.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintLabelsFamilies.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/PreviousNames.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/PreviousNames.h"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintModel.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintModel.h"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintApi.cpp"
@@ -1231,7 +1235,7 @@ if(GS_BUILD_APP)
     )
     target_include_directories(gs_persist_writer PRIVATE "${PROJECT_SOURCE_DIR}/src/app")
     target_link_libraries(gs_persist_writer PRIVATE
-        gs::bp gs::ext gs::input gs::nlohmann_json gs::platform gs::script gs::session Qt6::Core Qt6::Gui Qt6::Qml)
+        gs::bp gs::capture gs::ext gs::input gs::nlohmann_json gs::platform gs::record gs::script gs::session Qt6::Core Qt6::Gui Qt6::Qml)
     target_compile_definitions(gs_persist_writer PRIVATE
         GS_PROFILE_TEMPLATE="${PROJECT_SOURCE_DIR}/src/app/templates/shooter.json"
     )

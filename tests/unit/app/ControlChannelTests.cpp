@@ -82,14 +82,14 @@ TEST_CASE("R11: a sink that asks the channel about itself while taking a pad rep
     BlockingSink sink;
     channel.attach(sink);
     channel.setVideo(1, 1080, 2400);
-    static_cast<void>(channel.setPadLink({.route = PadRoute::Uhid, .epoch = 1, .reports = true}));
+    static_cast<void>(channel.setPadLink({.route = gs::app::PadRoute::Uhid, .epoch = 1, .reports = true}));
 
     std::future<std::optional<gs::app::InputScreen>> asked;
     sink.m_nested = [&channel, &asked] {
         asked = std::async(std::launch::async, [&channel] { return channel.screen(); });
         asked.wait();
     };
-    protocol::UhidCreate create;
+    gs::protocol::UhidCreate create;
     create.id = 1;
     CHECK(channel.padCreate(create));
     CHECK(asked.valid());

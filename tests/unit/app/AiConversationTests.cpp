@@ -24,6 +24,7 @@ using gs::app::AiToolCall;
 using gs::app::AiTurn;
 using gs::app::McpOutcome;
 using gs::app::McpToolHost;
+using gs::app::McpToolKind;
 using namespace Qt::StringLiterals;
 
 namespace {
@@ -113,7 +114,7 @@ public:
             return 0;
         }
         if (name == u"read_logs") {
-            reply(McpOutcome{.content = text(u"2026-11-24 10:00:00.000 [session] connected to Pixel")});
+            reply(McpOutcome{.content = text(u"2026-11-24 10:00:00.000 [session] connected to Pixel"_s)});
             return 0;
         }
         reply(McpOutcome{.content = text(u"done: "_s + name)});
@@ -840,7 +841,7 @@ TEST_CASE("R11: tools are offered by the kind their registry entry declares, nev
     CHECK_FALSE(readable.contains(u"run_script"));
 
     const gs::app::AiScope writingOnly{.read = false, .write = true, .phone = false};
-    CHECK(names(gs::app::aiOfferedTools(all, writingOnly)) == QStringList{u"write_profile"});
+    CHECK(names(gs::app::aiOfferedTools(all, writingOnly)) == QStringList{u"write_profile"_s});
 
     const gs::app::AiScope withPhone{.read = true, .write = true, .phone = true};
     CHECK(names(gs::app::aiOfferedTools(all, withPhone)).contains(u"run_script"));

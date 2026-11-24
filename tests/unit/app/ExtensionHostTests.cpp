@@ -226,7 +226,7 @@ TEST_CASE("R11: a folder that cannot be read now keeps its entry and says why")
     HANDLE holder = ::CreateFileW(native.c_str(), FILE_LIST_DIRECTORY, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
                                   FILE_FLAG_BACKUP_SEMANTICS, nullptr);
     REQUIRE(holder != INVALID_HANDLE_VALUE);
-    host.reload();
+    host.start(false);
     ::CloseHandle(holder);
     INFO(listed(host.problems()));
     CHECK(rowOf().value(QStringLiteral("id")).toString() == QStringLiteral("alice.glow"));
@@ -234,7 +234,7 @@ TEST_CASE("R11: a folder that cannot be read now keeps its entry and says why")
     CHECK_FALSE(rowOf().value(QStringLiteral("usable")).toBool());
     CHECK(reports(host.problems(), gs::ext::Code::FolderUnreadable));
 
-    host.reload();
+    host.start(false);
     CHECK(rowOf().value(QStringLiteral("problems")).toList().isEmpty());
     CHECK(rowOf().value(QStringLiteral("usable")).toBool());
 }

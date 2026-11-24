@@ -49,7 +49,7 @@ Column {
             title: sight.phoneName !== "" ? sight.phoneName : sight.serial
             detail: qsTr("Connected phone · id %1").arg(sight.serial)
             watched: sight.conversation.seesDevice
-            onToggled: sight.conversation.seesDevice = next
+            onToggled: next => sight.conversation.seesDevice = next
         }
 
         SightRow {
@@ -58,7 +58,7 @@ Column {
             title: sight.profileLabel !== "" ? sight.profileLabel : sight.profileId
             detail: qsTr("Profile open here · id %1").arg(sight.profileId)
             watched: sight.conversation.seesProfile
-            onToggled: sight.conversation.seesProfile = next
+            onToggled: next => sight.conversation.seesProfile = next
         }
 
         SightRow {
@@ -67,7 +67,7 @@ Column {
             title: sight.blueprint
             detail: qsTr("Open in the logic editor")
             watched: sight.conversation.seesBlueprint
-            onToggled: sight.conversation.seesBlueprint = next
+            onToggled: next => sight.conversation.seesBlueprint = next
         }
 
         SightRow {
@@ -75,7 +75,7 @@ Column {
             title: qsTr("The latest log lines")
             detail: qsTr("The last 200 lines, oldest first")
             watched: sight.conversation.seesLogs
-            onToggled: sight.conversation.seesLogs = next
+            onToggled: next => sight.conversation.seesLogs = next
         }
     }
 

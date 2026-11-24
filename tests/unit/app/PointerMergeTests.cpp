@@ -139,8 +139,8 @@ TEST_CASE("R11: a step refused before the pointer is back is put back in order, 
     clock.advance(kTick);
     const std::optional<MouseStep> cornerAgain = merge.take();
     REQUIRE(cornerAgain.has_value());
-    CHECK(cornerAgain->dx == -kMostMouseDelta);
-    CHECK(cornerAgain->dy == -kMostMouseDelta);
+    CHECK(cornerAgain->dx == -gs::app::kMostMouseDelta);
+    CHECK(cornerAgain->dy == -gs::app::kMostMouseDelta);
 
     clock.advance(gs::app::kRecenterPause);
     const std::optional<MouseStep> back = merge.take();

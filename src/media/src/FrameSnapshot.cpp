@@ -353,17 +353,17 @@ struct FrameSnapshots::State {
             captureStagingFormat != description.Format) {
             captureStaging.Reset();
             captureStagingFormat = DXGI_FORMAT_UNKNOWN;
-            D3D11_TEXTURE2D_DESC wanted = description;
-            wanted.MipLevels = 1;
-            wanted.ArraySize = 1;
-            wanted.Usage = D3D11_USAGE_STAGING;
-            wanted.BindFlags = 0;
-            wanted.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-            wanted.MiscFlags = 0;
-            if (FAILED(device->CreateTexture2D(&wanted, nullptr, &captureStaging))) {
+            D3D11_TEXTURE2D_DESC staging = description;
+            staging.MipLevels = 1;
+            staging.ArraySize = 1;
+            staging.Usage = D3D11_USAGE_STAGING;
+            staging.BindFlags = 0;
+            staging.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+            staging.MiscFlags = 0;
+            if (FAILED(device->CreateTexture2D(&staging, nullptr, &captureStaging))) {
                 return nullptr;
             }
-            captureStagingFormat = wanted.Format;
+            captureStagingFormat = staging.Format;
         }
         context->CopySubresourceRegion(captureStaging.Get(), 0, 0, 0, 0, texture,
                                        D3D11CalcSubresource(0, slice, description.MipLevels), nullptr);

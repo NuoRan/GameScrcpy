@@ -407,7 +407,7 @@ TEST_CASE("R11: a file the bundle could not read, or left out for its size, is n
     write(data / "settings.json", "{}\n");
     {
         std::ofstream big(data / "huge.log", std::ios::binary);
-        big << std::string(diagnostics::kLargestFile + 16, 'x');
+        big << std::string(kLargestFile + 16, 'x');
     }
     const Sources sources{.system = "GameScrcpy 2.1.0\n",
                           .devices = "Pixel 7\n",

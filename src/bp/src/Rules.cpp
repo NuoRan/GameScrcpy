@@ -1288,7 +1288,7 @@ std::vector<Diagnostic> validate(const Asset& source, const Context& context)
     std::vector<Diagnostic> out;
     const Say say(context.labels);
     if (asset.kind == AssetKind::Component && !context.baseProblem.empty()) {
-        add(out, Severity::Error, "bp.unknownBase", {}, {},
+        add(out, Severity::Error, "bp.unknownBase", {}, {}, {},
             say.fill("diag:unknownBase", "The base component “%1” does not exist", context.baseProblem));
     }
     std::set<std::string, std::less<>> moduleNames;

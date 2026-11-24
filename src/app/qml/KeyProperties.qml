@@ -600,8 +600,7 @@ Item {
                     visible: behaviorGroup.unreadable
                     wrapMode: Text.Wrap
                     textFormat: Text.PlainText
-                    text: qsTr("The saved values of this component are nested too deeply to be read, so they cannot be "
-                               "shown here and nothing will be changed.")
+                    text: qsTr("The saved values of this component are nested too deeply to be read, so they cannot be shown here and nothing will be changed.")
                     color: Theme.colors.warningText
                     font.pixelSize: Theme.type.caption.size
                 }
@@ -766,8 +765,7 @@ Item {
                                          && addOn.modelData.paramsUnreadable === true
                                 wrapMode: Text.Wrap
                                 textFormat: Text.PlainText
-                                text: qsTr("The saved values of this add-on are nested too deeply to be read, so they "
-                                           "cannot be shown here and nothing will be changed.")
+                                text: qsTr("The saved values of this add-on are nested too deeply to be read, so they cannot be shown here and nothing will be changed.")
                                 color: Theme.colors.warningText
                                 font.pixelSize: Theme.type.caption.size
                             }

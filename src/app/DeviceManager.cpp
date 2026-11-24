@@ -4494,7 +4494,7 @@ void DeviceManager::setProfileLibrary(ProfileLibrary* library)
         connect(m_library, &ProfileLibrary::scanProblemChanged, this,
                 [this] { libraryProblem(tr("The profiles could not be read"), m_library->scanProblem()); });
     }
-    refreshAllProfiles();
+    refreshRows({}, true);
 }
 
 void DeviceManager::libraryProblem(const QString& title, const QString& text)

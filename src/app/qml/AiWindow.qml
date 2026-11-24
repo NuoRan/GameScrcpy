@@ -158,7 +158,6 @@ Window {
             anchors.bottomMargin: Theme.space.md
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-            model: AiChats.recent
             spacing: Theme.space.xxs
 
             T.ScrollBar.vertical: ScrollBar {}
@@ -182,8 +181,8 @@ Window {
                     objectName: "aiWindowGroupTitle"
                     width: parent.width
                     x: Theme.space.sm
-                    height: modelData.entries.length > 0 ? implicitHeight + Theme.space.xs : 0
-                    visible: modelData.entries.length > 0
+                    height: group.modelData.entries.length > 0 ? implicitHeight + Theme.space.xs : 0
+                    visible: group.modelData.entries.length > 0
                     textFormat: Text.PlainText
                     text: group.modelData.heading
                     color: Theme.colors.textTertiary

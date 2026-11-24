@@ -85,6 +85,7 @@ private:
 
     [[nodiscard]] Cell* cellOf(const QString& serial);
     [[nodiscard]] std::vector<GridItem> items(const Metrics& metrics) const;
+    void remember(const Cell& cell, bool header, bool selecting);
 
     std::vector<Cell> m_cells;
     QString m_target;

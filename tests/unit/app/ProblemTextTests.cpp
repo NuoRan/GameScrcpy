@@ -139,25 +139,25 @@ TEST_CASE("R11: a recording problem is named by the code the recorder gives it, 
 {
     const Application application;
     CHECK(ProblemText::of("", {}, {}).summary == ProblemText::unknownSummary());
-    CHECK(ProblemText::forRecording(record::RecordingProblem::FolderExists, QStringLiteral("anything at all")).code ==
+    CHECK(ProblemText::forRecording(gs::record::RecordingProblem::FolderExists, QStringLiteral("anything at all")).code ==
           QStringLiteral("record.folder-exists"));
-    CHECK(ProblemText::forRecording(record::RecordingProblem::FolderUnwritable, QStringLiteral("anything at all"))
+    CHECK(ProblemText::forRecording(gs::record::RecordingProblem::FolderUnwritable, QStringLiteral("anything at all"))
               .code == QStringLiteral("record.folder-unwritable"));
-    CHECK(ProblemText::forRecording(record::RecordingProblem::SessionUnwritable,
+    CHECK(ProblemText::forRecording(gs::record::RecordingProblem::SessionUnwritable,
                                     QStringLiteral("the recording's session could not be written to the disk"))
               .code == QStringLiteral("record.session-write-failed"));
-    CHECK(ProblemText::forRecording(record::RecordingProblem::DiskSlow, QStringLiteral("anything at all")).code ==
+    CHECK(ProblemText::forRecording(gs::record::RecordingProblem::DiskSlow, QStringLiteral("anything at all")).code ==
           QStringLiteral("record.disk-slow"));
-    CHECK(ProblemText::forRecording(record::RecordingProblem::WriteFailed, QStringLiteral("anything at all")).code ==
+    CHECK(ProblemText::forRecording(gs::record::RecordingProblem::WriteFailed, QStringLiteral("anything at all")).code ==
           QStringLiteral("record.write-failed"));
-    CHECK(ProblemText::forRecording(record::RecordingProblem::Failed, QStringLiteral("the encoder refused a picture"))
+    CHECK(ProblemText::forRecording(gs::record::RecordingProblem::Failed, QStringLiteral("the encoder refused a picture"))
               .code == QStringLiteral("record.failed"));
-    CHECK(ProblemText::forRecording(record::RecordingProblem::None, QStringLiteral("anything at all")).code ==
+    CHECK(ProblemText::forRecording(gs::record::RecordingProblem::None, QStringLiteral("anything at all")).code ==
           QStringLiteral("record.failed"));
-    CHECK(ProblemText::forRecording(record::RecordingProblem::None, {}).code.isEmpty());
+    CHECK(ProblemText::forRecording(gs::record::RecordingProblem::None, {}).code.isEmpty());
 
     const ProblemText::Message written = ProblemText::forRecording(
-        record::RecordingProblem::SessionUnwritable, QStringLiteral("the recording's session could not be written"));
+        gs::record::RecordingProblem::SessionUnwritable, QStringLiteral("the recording's session could not be written"));
     CHECK(written.summary.contains(QStringLiteral("session")));
     CHECK(written.detail.startsWith(QStringLiteral("the recording's session could not be written")));
 }
@@ -178,19 +178,19 @@ TEST_CASE("R10: a recording read failure says which file could not be read")
 TEST_CASE("R11: a capture failure the source named is translated from that name, not from its words")
 {
     const Application application;
-    CHECK(ProblemText::forCapture(capture::CaptureProblem::DeviceOpen, QStringLiteral("anything at all")).code ==
+    CHECK(ProblemText::forCapture(gs::capture::CaptureProblem::DeviceOpen, QStringLiteral("anything at all")).code ==
           QStringLiteral("capture.device-open"));
-    CHECK(ProblemText::forCapture(capture::CaptureProblem::MediaFoundation, QStringLiteral("whatever")).code ==
+    CHECK(ProblemText::forCapture(gs::capture::CaptureProblem::MediaFoundation, QStringLiteral("whatever")).code ==
           QStringLiteral("capture.mf-missing"));
-    CHECK(ProblemText::forCapture(capture::CaptureProblem::DeviceStopped, QStringLiteral("whatever")).code ==
+    CHECK(ProblemText::forCapture(gs::capture::CaptureProblem::DeviceStopped, QStringLiteral("whatever")).code ==
           QStringLiteral("capture.device-stopped"));
-    CHECK(ProblemText::forCapture(capture::CaptureProblem::DeviceNoPicture, QStringLiteral("whatever")).code ==
+    CHECK(ProblemText::forCapture(gs::capture::CaptureProblem::DeviceNoPicture, QStringLiteral("whatever")).code ==
           QStringLiteral("capture.device-no-picture"));
-    CHECK(ProblemText::forCapture(capture::CaptureProblem::DeviceRead, QStringLiteral("whatever")).code ==
+    CHECK(ProblemText::forCapture(gs::capture::CaptureProblem::DeviceRead, QStringLiteral("whatever")).code ==
           QStringLiteral("capture.device-read"));
-    CHECK(ProblemText::forCapture(capture::CaptureProblem::FormatRefused, QStringLiteral("whatever")).code ==
+    CHECK(ProblemText::forCapture(gs::capture::CaptureProblem::FormatRefused, QStringLiteral("whatever")).code ==
           QStringLiteral("capture.not-started"));
-    CHECK(ProblemText::forCapture(capture::CaptureProblem::None, QStringLiteral("whatever")).code.isEmpty());
+    CHECK(ProblemText::forCapture(gs::capture::CaptureProblem::None, QStringLiteral("whatever")).code.isEmpty());
 }
 
 TEST_CASE("R10: a capture failure is recognised from the capture card's own words")

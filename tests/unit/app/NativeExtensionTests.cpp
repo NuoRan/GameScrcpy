@@ -3899,9 +3899,9 @@ TEST_CASE("the profile editor adds the add-ons that fit, edits their parameters,
     const std::string kept = deepEditor.profile().controls.at(0).attachments.at(0).params;
     CHECK_FALSE(deepEditor.setModuleParam(held, 0, QStringLiteral("dx"), QStringLiteral("0.2")));
     CHECK(deepEditor.profile().controls.at(0).attachments.at(0).params == kept);
-    CHECK_FALSE(deepEditor.setModulePoint(held, QStringLiteral("module:0:dx"), 0.5, 0.5));
+    CHECK_FALSE(deepEditor.setPlacedPoint(held, QStringLiteral("module:0:dx"), 0.5, 0.5));
     CHECK(deepEditor.profile().controls.at(0).attachments.at(0).params == kept);
-    CHECK(deepEditor.modulePoints(0, 2400.0, 1080.0).isEmpty());
+    CHECK_FALSE(deepEditor.markers(2400.0, 1080.0).at(0).toMap().value(QStringLiteral("modulePoints")).toBool());
     CHECK_FALSE(editor.moveAttachment(fire, 0, -1));
     CHECK(editor.removeAttachment(fire, 0));
     REQUIRE(attachmentsNow().size() == 1);

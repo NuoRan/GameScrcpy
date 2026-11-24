@@ -178,8 +178,8 @@ public:
     void startPick(const QString& kind, const QString& prompt, std::function<void(const QString&)> done);
     [[nodiscard]] bool closeWanted() const noexcept { return m_closeWanted; }
     [[nodiscard]] bool requestClose();
-    void keepOpen();
-    void discardChanges();
+    Q_INVOKABLE void keepOpen();
+    Q_INVOKABLE void discardChanges();
 
     Q_INVOKABLE void attachVideo(QQuickItem* host);
     Q_INVOKABLE void setPhone(const QString& serial);

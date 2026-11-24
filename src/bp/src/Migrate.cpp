@@ -75,7 +75,7 @@ std::filesystem::path pathOf(std::string_view utf8)
     return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
 }
 
-bool exists(const std::filesystem::path& path)
+bool pathExists(const std::filesystem::path& path)
 {
     std::error_code failure;
     return std::filesystem::exists(path, failure);
@@ -122,7 +122,7 @@ bool removeFile(const std::filesystem::path& path)
 {
     std::error_code failure;
     std::filesystem::remove(path, failure);
-    return !failure && !exists(path);
+    return !failure && !pathExists(path);
 }
 
 void removeIfEmpty(const std::filesystem::path& path)
@@ -619,7 +619,7 @@ private:
 bool readSources(const std::filesystem::path& folder, Plan& plan, MigrationState& state)
 {
     const std::filesystem::path mainPath = folder / pathOf(kMainFile);
-    if (exists(mainPath)) {
+    if (pathExists(mainPath)) {
         std::string text;
         if (!readText(mainPath, text)) {
             state.problem = "logic.gsbp cannot be read; nothing was moved";
@@ -729,7 +729,7 @@ bool makeBackupFolder(const std::filesystem::path& folder, std::filesystem::path
     const std::string base = "." + stem + ".backup-" + timestamp();
     for (int attempt = 0; attempt < 100; ++attempt) {
         const std::filesystem::path where = parent / pathOf(attempt == 0 ? base : base + "-" + std::to_string(attempt));
-        if (exists(where)) {
+        if (pathExists(where)) {
             continue;
         }
         std::error_code failure;
@@ -885,7 +885,7 @@ MigrationState migrationState(const std::filesystem::path& folder)
         }
         return state;
     }
-    state.needed = exists(folder / pathOf(kMainFile)) || hasOldControls(folder);
+    state.needed = pathExists(folder / pathOf(kMainFile)) || hasOldControls(folder);
     return state;
 }
 
@@ -910,7 +910,7 @@ MigrationState migrateProfile(const std::filesystem::path& folder)
         return state;
     }
     const std::string start = startFile();
-    if (plan.main && exists(folder / pathOf(start))) {
+    if (plan.main && pathExists(folder / pathOf(start))) {
         state.problem = start + " already exists; nothing was moved";
         return state;
     }
@@ -1010,7 +1010,7 @@ bool restoreMigration(const std::filesystem::path& folder, std::string& problem)
     }
     for (const std::string& file : state.removed) {
         const std::filesystem::path saved = backup / pathOf(file);
-        if (!exists(saved)) {
+        if (!pathExists(saved)) {
             continue;
         }
         if (!copyFile(saved, folder / pathOf(file))) {

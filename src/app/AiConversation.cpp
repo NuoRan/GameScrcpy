@@ -475,8 +475,7 @@ QString aiChangeSummary(const QString& result)
     return u"+%1 \u2212%2"_s.arg(added).arg(removed);
 }
 
-QString aiSystemPrompt(const AiContext& context, const QString& snapshot, const QString& problem,
-                       const QString& logs = {})
+QString aiSystemPrompt(const AiContext& context, const QString& snapshot, const QString& problem, const QString& logs)
 {
     QString text = QStringLiteral(
         "You are the assistant built into GameScrcpy. GameScrcpy mirrors Android phones to this computer, maps keys "

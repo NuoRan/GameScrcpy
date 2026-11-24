@@ -8,6 +8,8 @@
 
 #include "gs/exthost/InProcess.h"
 
+#include <gamescrcpy_ext.h>
+
 #include <gs/base/Log.h>
 #include <gs/platform/CrashHandler.h>
 
