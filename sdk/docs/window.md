@@ -35,6 +35,7 @@ Errors:
 
 - `GS-API-008` when the handler is not a function. Pass a function.
 - `GS-API-009` when again is not one of ignore, restart, stop, queue or parallel. Use one of the five rules.
+- `GS-API-021` when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
 
 ```ts
 window.onFocus(() => hints.show());
@@ -59,6 +60,7 @@ Errors:
 
 - `GS-API-008` when the handler is not a function. Pass a function.
 - `GS-API-009` when again is not one of ignore, restart, stop, queue or parallel. Use one of the five rules.
+- `GS-API-021` when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
 
 ```ts
 window.onBlur(() => touch.releaseAll());

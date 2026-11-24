@@ -67,8 +67,8 @@ type ExtensionJob<T> = { readonly result: Promise<T>; onProgress(listener: (frac
 /** What the handler of a service gets besides the arguments: the id of the extension that calls it ("" for the user's own logic), the permissions the call runs with, which are those that both extensions have, and the signal that aborts when the caller cancels or the call takes longer than 10 seconds. */
 type ServiceContext = TaskContext & { readonly caller: string; readonly permissions: readonly string[] };
 
-/** What happens when the event comes again while the last task it started is still running: ignore it (default), restart (cancel the running task first), stop (only cancel the running task), queue (run after it) or parallel (run both). */
-type ListenOptions = { readonly again?: "ignore" | "restart" | "stop" | "queue" | "parallel" };
+/** again is what happens when the event comes again while the last task it started is still running: ignore it (default), restart (cancel the running task first), stop (only cancel the running task), queue (run after it) or parallel (run both). scope is "task" (the default) to stop listening when the task that registered the listener ends, or "logic" to keep listening until dispose() or the logic stops. */
+type ListenOptions = { readonly again?: "ignore" | "restart" | "stop" | "queue" | "parallel"; readonly scope?: Scope };
 
 /** The options of a control's key events: again as for other events, and consume. With consume true (the default), the profile's logic takes the key of a tap, hold, long press, turbo, swipe or multi-press control it listens to: pressing the key no longer touches the phone, and the control touches only when the logic calls it, such as with press() or tap(), a few milliseconds later than its own touch would. consume: false keeps the control's own touch, which comes before the handler runs. Only the profile's own logic takes keys: tasks, extension scripts and scripts an AI client runs only listen, the event methods a component class overrides keep the built-in touch, and other controls always keep working. */
 type KeyListenOptions = ListenOptions & { readonly consume?: boolean };
@@ -355,11 +355,11 @@ type HardwareRequest = { readonly kind: HardwareKind; readonly filters?: readonl
 /** An allowed device: the id to open it with, its kind and name and, in hardware.list(), whether it is connected now. */
 type HardwareInfo = { readonly id: string; readonly kind: HardwareKind; readonly name: string; readonly present?: boolean };
 
-/** wait asks whoever holds the hardware to let it go and waits up to 3 seconds for it. onWanted is called with the name of whoever wants the hardware this logic holds; return true to let it go, and it is released for them. */
-type HardwareClaimOptions = { readonly wait?: boolean; readonly onWanted?: (by: string) => boolean | Promise<boolean> };
+/** wait asks whoever holds the hardware to let it go and waits up to 3 seconds for it. onWanted is called with the name of whoever wants the hardware this logic holds; return true to let it go, and it is released for them. scope is "task" (the default) to let the claim go when the task that made it ends, or "logic" to keep it until hardware.release() or the logic stops. */
+type HardwareClaimOptions = { readonly wait?: boolean; readonly onWanted?: (by: string) => boolean | Promise<boolean>; readonly scope?: Scope };
 
-/** Up to 16 sites, such as "https://example.com", whose pages may call the server from a browser; pages from the server itself always may, and pages whose origin is null, such as local files, may not. */
-type NetListenOptions = { readonly origins?: readonly string[] };
+/** origins is up to 16 sites, such as "https://example.com", whose pages may call the server from a browser; pages from the server itself always may, and pages whose origin is null, such as local files, may not. scope is "task" (the default) to close the server when the task that opened it ends, or "logic" to keep it until close() or the logic stops. */
+type NetListenOptions = { readonly origins?: readonly string[]; readonly scope?: Scope };
 
 /** A request to a server of net.listen(): the path without the query, the query and headers (names in lowercase), and the body as text, bytes or parsed JSON. Bodies are up to 1 MiB. */
 type NetRequest = { readonly method: string; readonly path: string; readonly query: Readonly<Record<string, string>>; readonly headers: Readonly<Record<string, string>>; readonly text: string; readonly bytes: Uint8Array; json(): unknown };
@@ -373,8 +373,8 @@ type SpeechSayOptions = { readonly engine?: string; readonly voice?: string; rea
 /** The id of an engine from speech.engines(). */
 type SpeechVoicesOptions = { readonly engine?: string };
 
-/** engine is the id of an engine from speech.engines() that listens; language is one of its languages, such as "zh-CN" or "en-US"; confidence, from 0 to 1, is how sure the engine must be before the handler runs. */
-type SpeechListenOptions = { readonly engine?: string; readonly language?: string; readonly confidence?: number };
+/** engine is the id of an engine from speech.engines() that listens; language is one of its languages, such as "zh-CN" or "en-US"; confidence, from 0 to 1, is how sure the engine must be before the handler runs; scope is "task" (the default) to close the listener when the task that opened it ends, or "logic" to keep it until close() or the logic stops. */
+type SpeechListenOptions = { readonly engine?: string; readonly language?: string; readonly confidence?: number; readonly scope?: Scope };
 
 /** A command that was heard: the phrase of the list it matched (null when the engine took any words), the words as the engine wrote them, and how sure it is, from 0 to 1. */
 type SpeechHeard = { readonly phrase: string | null; readonly text: string; readonly confidence: number };
@@ -388,8 +388,11 @@ type SpeechEngineInfo = { readonly id: string; readonly title: string; readonly 
 /** Bytes to send: a Uint8Array, another typed array or a list of numbers from 0 to 255. */
 type HardwareBytes = Uint8Array | ArrayBuffer | ArrayBufferView | readonly number[];
 
+/** How long a resource lasts: "task" closes it when the task that opened it ends, "logic" keeps it until close() or dispose(), or until the logic stops or the script is reloaded. */
+type Scope = "task" | "logic";
+
 /** How a serial port talks: 115200 baud (50 to 4000000), 8 data bits, no parity, 1 stop bit and no flow control unless given, with the DTR and RTS lines on. */
-type SerialOptions = { readonly baudRate?: number; readonly dataBits?: 5 | 6 | 7 | 8; readonly parity?: "none" | "even" | "odd" | "mark" | "space"; readonly stopBits?: 1 | 1.5 | 2; readonly flowControl?: "none" | "hardware" | "software"; readonly dtr?: boolean; readonly rts?: boolean };
+type SerialOptions = { readonly baudRate?: number; readonly dataBits?: 5 | 6 | 7 | 8; readonly parity?: "none" | "even" | "odd" | "mark" | "space"; readonly stopBits?: 1 | 1.5 | 2; readonly flowControl?: "none" | "hardware" | "software"; readonly dtr?: boolean; readonly rts?: boolean; readonly scope?: Scope };
 
 /** The DTR and RTS lines of a serial port to turn on or off; the lines left out stay as they are. */
 type SerialSignals = { readonly dtr?: boolean; readonly rts?: boolean };
@@ -418,8 +421,8 @@ type DeviceCloseEvent = TaskContext & { readonly reason: "removed" | "failed" | 
 /** What ai.ask() sends along and how long it waits: picture true for the whole phone picture, a region or the name of one for that part of it, false or nothing for no picture; timeoutMs from 1000 to 120000 milliseconds, 60000 by default. */
 type AiAskOptions = { readonly picture?: boolean | Region | RegionName; readonly timeoutMs?: number };
 
-/** How media.frames() takes frames: at most fps a second, from 0.1 to 10 (2 by default); the long side at most size pixels, a whole number from 64 to 1920 (640 by default); only region, a part of the picture in ratios, when it is given. */
-type MediaFrameOptions = { readonly fps?: number; readonly size?: number; readonly region?: Region };
+/** How media.frames() takes frames: at most fps a second, from 0.1 to 10 (2 by default); the long side at most size pixels, a whole number from 64 to 1920 (640 by default); only region, a part of the picture in ratios, when it is given; scope "task" (the default) to stop when the task that asked ends, or "logic" to keep them until dispose() or the logic stops. */
+type MediaFrameOptions = { readonly fps?: number; readonly size?: number; readonly region?: Region; readonly scope?: Scope };
 
 /** What a converter of an extension receives: the name of the file, the formats it converts from and to, and the contents as bytes, as text read as UTF-8, or parsed by json(). A converter is the export named convert, or the default export, of the script that contributes.converters names; it runs in the logic sandbox without a phone and returns a ConvertOutput. A profile comes as its JSON file, a task as its task.ts and a recording as its session.json. At most 32 MiB go in and at most 32 MiB come out, and a conversion may take 30 seconds; the message of what it throws is what the user sees. The conversion fails with GS-API-165 when the script exports no such function, GS-API-166 when the result is not something GameScrcpy can write, and GS-API-167 when the result is larger than 32 MiB. */
 type ConvertInput = { readonly name: string; readonly from: string; readonly to: string; readonly bytes: Uint8Array; readonly text: string; json<T = unknown>(): T; readonly signal: AbortSignal };
@@ -454,8 +457,8 @@ type NetFetchOptions = { readonly method?: "GET" | "HEAD" | "POST" | "PUT" | "PA
 /** The answer to net.fetch(): its status, 404 and 500 too, the address it came from after redirects, its headers with lowercase names, and its body as text, bytes or parsed JSON. */
 type NetResponse = { readonly status: number; readonly url: string; readonly headers: Readonly<Record<string, string>>; readonly text: string; readonly bytes: Uint8Array; json(): unknown };
 
-/** Up to 8 subprotocols to offer the server, such as "graphql-ws"; the protocol of the socket says which one it took. */
-type NetSocketOptions = { readonly protocols?: readonly string[] };
+/** protocols is up to 8 subprotocols to offer the server, such as "graphql-ws"; the protocol of the socket says which one it took. scope is "task" (the default) to close the socket when the task that opened it ends, or "logic" to keep it until close() or the logic stops. */
+type NetSocketOptions = { readonly protocols?: readonly string[]; readonly scope?: Scope };
 
 /** What onMessage receives: a text message as a string, or a binary one as bytes when binary is true. */
 type NetMessageEvent = TaskContext & { readonly data: string | Uint8Array; readonly binary: boolean };
@@ -2103,7 +2106,7 @@ interface Extensions {
     call<T = StoreValue>(service: string, args?: StoreValue): Promise<T>;
 
     /**
-     * Answers the calls of a service that the extension declares in contributes.services with this app script as its script. Each call runs as a task of its own with the permissions that both the calling extension and this one have; what the handler returns is the result (nothing gives null), and when it throws the call fails with its message. Providing the same name again replaces the handler; dispose() stops answering. Throws GS-API-145 when the extension does not declare the service for this script, and GS-API-008 when the handler is not a function.
+     * Answers the calls of a service that the extension declares in contributes.services with this app script as its script. Each call runs as a task of its own with the permissions that both the calling extension and this one have; what the handler returns is the result (nothing gives null), and when it throws the call fails with its message. Providing the same name again replaces the handler; dispose() stops answering, and so does the end of the logic, but a task ending does not. Throws GS-API-145 when the extension does not declare the service for this script, and GS-API-008 when the handler is not a function.
      * @example ext.provide("add", ({ a, b }) => a + b);
      */
     provide<A = any>(name: string, handler: (args: A, context: ServiceContext) => StoreValue | void | Promise<StoreValue | void>): Subscription;
@@ -3155,6 +3158,7 @@ declare namespace device {
      * @param options What happens when it comes again while the last task is running.
      * @throws GS-API-008 when the handler is not a function. Pass a function.
      * @throws GS-API-009 when again is not one of ignore, restart, stop, queue or parallel. Use one of the five rules.
+     * @throws GS-API-021 when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
      * @since 1 (stable)
      * @example device.onForegroundApp(({ game }) => { if (game) mapping.on(); });
      */
@@ -3166,6 +3170,7 @@ declare namespace device {
      * @param options What happens when it turns again while the last task is running.
      * @throws GS-API-008 when the handler is not a function. Pass a function.
      * @throws GS-API-009 when again is not one of ignore, restart, stop, queue or parallel. Use one of the five rules.
+     * @throws GS-API-021 when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
      * @since 1 (stable)
      * @example device.onRotate(({ rotation }) => { if (rotation % 2 === 1) mapping.on(); });
      */
@@ -3184,6 +3189,7 @@ declare namespace device {
      * @param options What happens when it drops again while the last task is running.
      * @throws GS-API-008 when the handler is not a function. Pass a function.
      * @throws GS-API-009 when again is not one of ignore, restart, stop, queue or parallel. Use one of the five rules.
+     * @throws GS-API-021 when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
      * @since 1 (stable)
      * @example device.onDisconnect(() => log.warn("the phone dropped"));
      */
@@ -3195,6 +3201,7 @@ declare namespace device {
      * @param options What happens when it comes back again while the last task is running.
      * @throws GS-API-008 when the handler is not a function. Pass a function.
      * @throws GS-API-009 when again is not one of ignore, restart, stop, queue or parallel. Use one of the five rules.
+     * @throws GS-API-021 when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
      * @since 1 (stable)
      * @example device.onReconnect(async () => { await device.home(); });
      */
@@ -3206,6 +3213,7 @@ declare namespace device {
      * @param options What happens when it changes again while the last task is running.
      * @throws GS-API-008 when the handler is not a function. Pass a function.
      * @throws GS-API-009 when again is not one of ignore, restart, stop, queue or parallel. Use one of the five rules.
+     * @throws GS-API-021 when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
      * @since 1 (stable)
      * @example device.onInputBox(({ shown, action }) => { if (shown && action === "send") log.info("chat box"); });
      */
@@ -3702,7 +3710,7 @@ declare namespace hardware {
     function list(): HardwareInfo[];
 
     /**
-     * Opens an allowed device; a device can be open only once in GameScrcpy. A device opened in a task closes when the task ends, one opened at the top level when the logic stops.
+     * Opens an allowed device; a device can be open only once in GameScrcpy. A device opened inside a task closes when that task ends, unless options.scope is "logic", which keeps it until close() or the logic stops.
      * @param id The id of an allowed device, from hardware.request() or hardware.list().
      * @param options For a serial port: speed, data bits, parity, stop bits, flow control and the DTR and RTS lines.
      * @throws GS-API-081 when the device has not been allowed. Ask for it with hardware.request() first.
@@ -3710,6 +3718,7 @@ declare namespace hardware {
      * @throws GS-API-083 when Windows could not open, read or write the device, or it is already open. The message says why; close the program or logic that holds it.
      * @throws GS-API-085 when the serial options are not possible, or this logic already has 16 devices open. Use the values SerialOptions describes, and close the devices you no longer need.
      * @throws GS-API-080 when the logic belongs to an extension whose manifest does not ask for the permission hardware. Add "hardware" to the permissions in the extension's manifest.
+     * @throws GS-API-021 when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
      * @since 1 (stable)
      * @example const port = await hardware.open(board.id, { baudRate: 9600 }); await port.write("ping\n");
      */
@@ -3726,11 +3735,12 @@ declare namespace hardware {
     function forget(id: string): Promise<void>;
 
     /**
-     * Tells other extensions and GameScrcpy's own sessions that this logic is using the hardware, so that they leave it alone. Resolves with false when someone else holds it. Devices opened with hardware.open() are claimed while they are open. A claim made in a task ends with the task, one made at the top level when the logic stops.
+     * Tells other extensions and GameScrcpy's own sessions that this logic is using the hardware, so that they leave it alone. Resolves with false when someone else holds it. Devices opened with hardware.open() are claimed while they are open. A claim made inside a task ends with that task, unless options.scope is "logic", which keeps it until hardware.release() or the logic stops.
      * @param resource The hardware: serial:COM9, ble:AA:BB:CC:DD:EE:FF, hid: and the device path, or usb:vid:pid:serial number in hexadecimal, such as usb:2341:0043:A1B2.
      * @param options Whether to wait for whoever holds it, and how to let it go to others.
      * @throws GS-API-085 when the resource does not name hardware, or the options are not an object. Name it as serial:, ble:, hid: or usb: and the rest, as the resource parameter describes.
      * @throws GS-API-080 when the logic belongs to an extension whose manifest does not ask for the permission hardware. Add "hardware" to the permissions in the extension's manifest.
+     * @throws GS-API-021 when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
      * @since 1 (stable)
      * @example if (await hardware.claim("serial:COM9", { onWanted: () => true })) log.info("the board is ours");
      */
@@ -3741,6 +3751,7 @@ declare namespace hardware {
      * @param resource The hardware, named as for hardware.claim().
      * @throws GS-API-085 when the resource does not name hardware, or the options are not an object. Name it as serial:, ble:, hid: or usb: and the rest, as the resource parameter describes.
      * @throws GS-API-080 when the logic belongs to an extension whose manifest does not ask for the permission hardware. Add "hardware" to the permissions in the extension's manifest.
+     * @throws GS-API-021 when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
      * @since 1 (stable)
      * @example hardware.release("serial:COM9");
      */
@@ -3750,13 +3761,14 @@ declare namespace hardware {
 /** Web services over https and WebSocket, made by GameScrcpy for the logic, and connections from programs on this computer over HTTP on 127.0.0.1. The logic of an extension needs the permission network, which lists the hosts it may reach, and network.listen to listen. */
 declare namespace net {
     /**
-     * Opens an HTTP server on 127.0.0.1 that programs on this computer, such as Stream Deck or OBS, can call; nothing from other computers can reach it. Each request goes to the handler, which answers with an object, a text or nothing (204); a handler that throws answers 500. A server opened in a task closes when the task ends, one opened at the top level when the logic stops.
+     * Opens an HTTP server on 127.0.0.1 that programs on this computer, such as Stream Deck or OBS, can call; nothing from other computers can reach it. Each request goes to the handler, which answers with an object, a text or nothing (204); a handler that throws answers 500. A server opened inside a task closes when that task ends, unless options.scope is "logic", which keeps it until close() or the logic stops. In an event handler write options.scope as "logic" so that the server outlives the click.
      * @param port The port on 127.0.0.1, from 1024 to 65535.
      * @param handler Answers one request; it runs as a task of its own for each request, several at a time.
      * @param options Web pages of other sites that may call it from a browser.
      * @throws GS-API-100 when the logic belongs to an extension whose manifest does not ask for the permission network.listen, or local connections are turned off for it in its details. Add "network.listen" to the permissions in the extension's manifest, or turn local connections on.
      * @throws GS-API-101 when the port is not from 1024 to 65535, or an origin is not written as https://host. Pass a port from 1024 to 65535 and origins such as "https://example.com".
      * @throws GS-API-102 when another program uses the port, or the extension listens on 4 ports already. Pick another port, or close a server you no longer need.
+     * @throws GS-API-021 when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
      * @since 1 (stable)
      * @example await net.listen(8765, (request) => ({ json: { path: request.path, query: request.query } }));
      */
@@ -3776,13 +3788,14 @@ declare namespace net {
     function fetch(url: string, options?: NetFetchOptions): Promise<NetResponse>;
 
     /**
-     * Opens a WebSocket connection over wss and resolves once the server has taken it; the hosts are the same as for net.fetch. Messages are text or bytes of at most 1 MiB each, and each logic may have 4 sockets open. A socket opened in a task closes when the task ends, one opened at the top level when the logic stops.
+     * Opens a WebSocket connection over wss and resolves once the server has taken it; the hosts are the same as for net.fetch. Messages are text or bytes of at most 1 MiB each, and each logic may have 4 sockets open. A socket opened inside a task closes when that task ends, unless options.scope is "logic", which keeps it until close() or the logic stops.
      * @param url A wss address on a host this logic may reach, up to 4096 characters.
      * @param options The subprotocols to offer the server.
      * @throws GS-API-155 when the logic belongs to an extension whose manifest does not ask for the permission network or does not list the host, or the server sends the request on to a host it does not list or to an address that is not https. List the host, such as "api.example.com" or "*.example.com", under hosts of the permission network in the extension's manifest.
      * @throws GS-API-156 when the address is not wss, or a protocol is not a name that HTTP allows. Use a wss:// address and protocols such as "chat".
      * @throws GS-API-157 when the logic has 4 sockets open already. Close a socket you no longer need.
      * @throws GS-API-158 when the host could not be reached, its certificate is not valid, or the server did not take the WebSocket connection; the message says why. Check the address, the network and the protocols.
+     * @throws GS-API-021 when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
      * @since 1 (stable)
      * @example const live = await net.socket("wss://live.example.com/feed"); live.onMessage(({ data }) => log.info(data)); live.send("hello");
      */
@@ -3828,7 +3841,7 @@ declare namespace speech {
     function voices(options?: SpeechVoicesOptions): Promise<readonly SpeechVoice[]>;
 
     /**
-     * Listens to the microphone for voice commands with the engine and language set in Settings, Audio, unless the options pick others. Each command heard with at least the confidence asked for (0.6 by default) runs the handler as a task, one after another. A listener opened in a task closes when the task ends, one opened at the top level when the logic stops; it also closes when its engine stops, and the log says why.
+     * Listens to the microphone for voice commands with the engine and language set in Settings, Audio, unless the options pick others. Each command heard with at least the confidence asked for (0.6 by default) runs the handler as a task, one after another. A listener opened inside a task closes when that task ends, unless options.scope is "logic", which keeps it until close() or the logic stops; it also closes when its engine stops, and the log says why.
      * @param phrases The commands to listen for, 1 to 256 of 1 to 64 characters each; null takes any words when the engine can.
      * @param handler What to run for each command heard, one after another.
      * @param options The engine, the language and how sure the engine must be.
@@ -3836,6 +3849,7 @@ declare namespace speech {
      * @throws GS-API-111 when the commands are not 1 to 256 texts of 1 to 64 characters, confidence is not from 0 to 1, or the logic listens with 8 listeners already. Pass fewer or shorter commands and values in range, or close a listener.
      * @throws GS-API-113 when the logic belongs to an extension whose manifest does not ask for the permission speech.listen. Add "speech.listen" to the permissions in the extension's manifest, with a reason.
      * @throws GS-API-008 when the handler is not a function. Pass a function.
+     * @throws GS-API-021 when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
      * @since 1 (stable)
      * @example await speech.listen(["open map", "close bag"], ({ phrase }) => log.info("heard", phrase));
      */
@@ -3857,6 +3871,7 @@ declare namespace window {
      * @param options What happens when it comes again while the last task is running.
      * @throws GS-API-008 when the handler is not a function. Pass a function.
      * @throws GS-API-009 when again is not one of ignore, restart, stop, queue or parallel. Use one of the five rules.
+     * @throws GS-API-021 when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
      * @since 1 (stable)
      * @example window.onFocus(() => hints.show());
      */
@@ -3868,16 +3883,17 @@ declare namespace window {
      * @param options What happens when it comes again while the last task is running.
      * @throws GS-API-008 when the handler is not a function. Pass a function.
      * @throws GS-API-009 when again is not one of ignore, restart, stop, queue or parallel. Use one of the five rules.
+     * @throws GS-API-021 when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
      * @since 1 (stable)
      * @example window.onBlur(() => touch.releaseAll());
      */
     function onBlur(handler: (event: TaskContext) => void | Promise<void>, options?: ListenOptions): Subscription;
 }
 
-/** Finding pictures in the phone's picture: the next frame, or the picture already shown when none comes within 0.25 s. */
+/** Finding pictures in the phone's picture, in the frame that comes after each look. */
 declare namespace vision {
     /**
-     * Looks for a picture in the next frame, or in the picture already shown when no new frame comes within 0.25 s, and resolves with the best place; null when it is not there, or when there is no picture before the timeout.
+     * Looks for a picture in the next frame after the call and resolves with the best place; null when it is not there, and rejects with GS-API-021 when no new picture comes within the timeout.
      * @param image A template name from res/resources.json, whose threshold, match mode, region and picture size are the defaults, a picture in the profile folder such as "res/chest.png" (png, jpg or bmp) cut from the mirrored picture at the same size, or an image from vision.capture(), compared in color and 0.9 alike by default like a template cut in the vision workbench; transparent pixels are ignored.
      * @param options Where to look, how alike it must be, how many and how long to wait for a picture.
      * @throws GS-API-015 when the image is not a template name, a png, jpg or bmp path inside the profile folder or an image from vision.capture(). Use a name made in the vision workbench, or a relative path such as "res/chest.png".
@@ -3889,6 +3905,7 @@ declare namespace vision {
      * @throws GS-API-003 when the timeout is not more than 0 and at most 10000. Pass milliseconds.
      * @throws GS-API-017 when the threshold is not from 0 to 1, or max is not from 1 to 64. Use a ratio and a whole number.
      * @throws GS-API-019 when match is not "color" or "grey". Write one of the two.
+     * @throws GS-API-021 when no new picture came within the timeout: the picture has not been updated since the query. Check that the phone is mirroring and its picture is not paused.
      * @throws GS-API-001 when no phone is connected to this script. Start the script on a phone that is mirroring.
      * @since 1 (stable)
      * @example const chest = await vision.find("res/chest.png"); if (chest) await touch.tap(chest.x, chest.y);
@@ -3896,7 +3913,7 @@ declare namespace vision {
     function find(image: TemplateName | ImagePath | CapturedImage, options?: FindOptions): Promise<Found | null>;
 
     /**
-     * Looks for every place a picture appears in the next frame (or the picture already shown), best first, without overlapping matches.
+     * Looks for every place a picture appears in the next frame after the call, best first, without overlapping matches.
      * @param image A template name from res/resources.json, whose threshold, match mode, region and picture size are the defaults, a picture in the profile folder such as "res/chest.png" (png, jpg or bmp) cut from the mirrored picture at the same size, or an image from vision.capture(), compared in color and 0.9 alike by default like a template cut in the vision workbench; transparent pixels are ignored.
      * @param options Where to look, how alike it must be, how many and how long to wait for a picture.
      * @throws GS-API-015 when the image is not a template name, a png, jpg or bmp path inside the profile folder or an image from vision.capture(). Use a name made in the vision workbench, or a relative path such as "res/chest.png".
@@ -3908,6 +3925,7 @@ declare namespace vision {
      * @throws GS-API-003 when the timeout is not more than 0 and at most 10000. Pass milliseconds.
      * @throws GS-API-017 when the threshold is not from 0 to 1, or max is not from 1 to 64. Use a ratio and a whole number.
      * @throws GS-API-019 when match is not "color" or "grey". Write one of the two.
+     * @throws GS-API-021 when no new picture came within the timeout: the picture has not been updated since the query. Check that the phone is mirroring and its picture is not paused.
      * @throws GS-API-001 when no phone is connected to this script. Start the script on a phone that is mirroring.
      * @since 1 (stable)
      * @example const coins = await vision.findAll("res/coin.png", { max: 8 });
@@ -3915,7 +3933,7 @@ declare namespace vision {
     function findAll(image: TemplateName | ImagePath | CapturedImage, options?: FindOptions): Promise<Found[]>;
 
     /**
-     * Looks for a color in the next frame (or the picture already shown) and resolves with its largest group of pixels: a pixel matches when its red, green and blue each differ from the color by at most tolerance times 255, and matching pixels that touch, diagonally too, form one group. x and y are the center of the group's bounding box, width and height its size, and score the share of matching pixels in that box; null when no pixel matches, or when there is no picture before the timeout.
+     * Looks for a color in the next frame after the call and resolves with its largest group of pixels: a pixel matches when its red, green and blue each differ from the color by at most tolerance times 255, and matching pixels that touch, diagonally too, form one group. x and y are the center of the group's bounding box, width and height its size, and score the share of matching pixels in that box; null when no pixel matches, and rejects with GS-API-021 when no new picture comes within the timeout.
      * @param color A color written "#RRGGBB", or the name of a color in res/resources.json, whose tolerance and region are the defaults.
      * @param options Where to look, how far a pixel may be from the color and how long to wait for a picture.
      * @throws GS-API-019 when the color is not a string written "#RRGGBB" or a name. Write it as "#F5C542" or use a name.
@@ -3924,6 +3942,7 @@ declare namespace vision {
      * @throws GS-API-002 when the region is outside the picture. Regions are picture ratios.
      * @throws GS-API-003 when the timeout is not more than 0 and at most 10000. Pass milliseconds.
      * @throws GS-API-017 when the tolerance is not from 0 to 1. Use a ratio.
+     * @throws GS-API-021 when no new picture came within the timeout: the picture has not been updated since the query. Check that the phone is mirroring and its picture is not paused.
      * @throws GS-API-001 when no phone is connected to this script. Start the script on a phone that is mirroring.
      * @since 1 (stable)
      * @example const banner = await vision.findColor("#F5C542", { tolerance: 0.15 }); if (banner) await touch.tap(banner.x, banner.y);
@@ -3931,12 +3950,13 @@ declare namespace vision {
     function findColor(color: ColorName | HexColor, options?: ColorOptions): Promise<Found | null>;
 
     /**
-     * Reads the color of one pixel in the next frame, or in the picture already shown when no new frame comes within 0.25 s, and resolves with it written "#RRGGBB"; null when there is no picture before the timeout.
+     * Reads the color of one pixel in the next frame after the call and resolves with it written "#RRGGBB"; null when there is no such pixel, and rejects with GS-API-021 when no new picture comes within the timeout.
      * @param at The pixel to read, as picture ratios.
      * @param options How long to wait for a picture.
      * @throws GS-API-002 when the position is not a point inside the picture. Pass a point such as point(0.5, 0.5).
      * @throws GS-API-011 when the options are not an object. Pass a plain object.
      * @throws GS-API-003 when the timeout is not more than 0 and at most 10000. Pass milliseconds.
+     * @throws GS-API-021 when no new picture came within the timeout: the picture has not been updated since the query. Check that the phone is mirroring and its picture is not paused.
      * @throws GS-API-001 when no phone is connected to this script. Start the script on a phone that is mirroring.
      * @since 1 (stable)
      * @example const sky = await vision.pickColor(point(0.5, 0.05)); log.info("sky", sky);
@@ -3944,7 +3964,7 @@ declare namespace vision {
     function pickColor(at: PicturePoint, options?: PixelOptions): Promise<HexColor | null>;
 
     /**
-     * Checks one pixel in the next frame (or the picture already shown) against a color: true when its red, green and blue each differ from the color by at most tolerance times 255; false when they do not, or when there is no picture before the timeout.
+     * Checks one pixel in the next frame after the call against a color: true when its red, green and blue each differ from the color by at most tolerance times 255, false when they do not, and rejects with GS-API-021 when no new picture comes within the timeout.
      * @param at The pixel to compare, as picture ratios.
      * @param color A color written "#RRGGBB", or the name of a color in res/resources.json, whose tolerance is the default.
      * @param options How far the pixel may be from the color and how long to wait for a picture.
@@ -3955,6 +3975,7 @@ declare namespace vision {
      * @throws GS-API-011 when the options are not an object. Pass a plain object.
      * @throws GS-API-003 when the timeout is not more than 0 and at most 10000. Pass milliseconds.
      * @throws GS-API-017 when the tolerance is not from 0 to 1. Use a ratio.
+     * @throws GS-API-021 when no new picture came within the timeout: the picture has not been updated since the query. Check that the phone is mirroring and its picture is not paused.
      * @throws GS-API-001 when no phone is connected to this script. Start the script on a phone that is mirroring.
      * @since 1 (stable)
      * @example if (await vision.matchColor(point(0.9, 0.1), "#E53935")) await touch.tap(0.9, 0.1);
@@ -3962,7 +3983,7 @@ declare namespace vision {
     function matchColor(at: PicturePoint, color: ColorName | HexColor, options?: PixelMatchOptions): Promise<boolean>;
 
     /**
-     * Looks for a picture again and again until it appears and resolves with where it is; null when it has not appeared within timeoutMs.
+     * Looks for a picture again and again until it appears and resolves with where it is; null when it has not appeared within timeoutMs. A look that finds no new picture is another look; when no new picture comes before timeoutMs, it rejects with GS-API-021.
      * @param image A template name, a picture in the profile folder or an image from vision.capture(), as for find().
      * @param options Where to look and how alike it must be, as for find(), and how long and how often to look.
      * @throws GS-API-015 when the image is not a template name, a png, jpg or bmp path inside the profile folder or an image from vision.capture(). Use a name made in the vision workbench, or a relative path such as "res/chest.png".
@@ -3974,6 +3995,7 @@ declare namespace vision {
      * @throws GS-API-003 when the time is out of range. Pass milliseconds in the range given.
      * @throws GS-API-017 when the threshold is not from 0 to 1, or max is not from 1 to 64. Use a ratio and a whole number.
      * @throws GS-API-019 when match is not "color" or "grey". Write one of the two.
+     * @throws GS-API-021 when no new picture came within the timeout: the picture has not been updated since the query. Check that the phone is mirroring and its picture is not paused.
      * @throws GS-API-001 when no phone is connected to this script. Start the script on a phone that is mirroring.
      * @since 1 (stable)
      * @example const start = await vision.waitFor("res/start.png", { timeoutMs: 30000 }); if (start) await touch.tap(start);
@@ -3981,7 +4003,7 @@ declare namespace vision {
     function waitFor(image: TemplateName | ImagePath | CapturedImage, options?: WaitOptions): Promise<Found | null>;
 
     /**
-     * Looks for a picture again and again until it is gone; true when it went away, false when it was still there after timeoutMs.
+     * Looks for a picture again and again until it is gone; true when it went away, false when it was still there after timeoutMs, and rejects with GS-API-021 when no new picture comes before timeoutMs.
      * @param image A template name, a picture in the profile folder or an image from vision.capture(), as for find().
      * @param options Where to look and how alike it must be, as for find(), and how long and how often to look.
      * @throws GS-API-015 when the image is not a template name, a png, jpg or bmp path inside the profile folder or an image from vision.capture(). Use a name made in the vision workbench, or a relative path such as "res/chest.png".
@@ -3993,6 +4015,7 @@ declare namespace vision {
      * @throws GS-API-003 when the time is out of range. Pass milliseconds in the range given.
      * @throws GS-API-017 when the threshold is not from 0 to 1, or max is not from 1 to 64. Use a ratio and a whole number.
      * @throws GS-API-019 when match is not "color" or "grey". Write one of the two.
+     * @throws GS-API-021 when no new picture came within the timeout: the picture has not been updated since the query. Check that the phone is mirroring and its picture is not paused.
      * @throws GS-API-001 when no phone is connected to this script. Start the script on a phone that is mirroring.
      * @since 1 (stable)
      * @example await vision.waitGone("res/loading.png", { timeoutMs: 60000 });
@@ -4012,6 +4035,7 @@ declare namespace vision {
      * @throws GS-API-003 when the timeout is not more than 0 and at most 10000. Pass milliseconds.
      * @throws GS-API-017 when the threshold is not from 0 to 1, or max is not from 1 to 64. Use a ratio and a whole number.
      * @throws GS-API-019 when match is not "color" or "grey". Write one of the two.
+     * @throws GS-API-021 when no new picture came within the timeout: the picture has not been updated since the query. Check that the phone is mirroring and its picture is not paused.
      * @throws GS-API-001 when no phone is connected to this script. Start the script on a phone that is mirroring.
      * @since 1 (stable)
      * @example await vision.findAndTap("res/close.png");
@@ -4019,7 +4043,7 @@ declare namespace vision {
     function findAndTap(image: TemplateName | ImagePath | CapturedImage, options?: FindOptions): Promise<Found | null>;
 
     /**
-     * Keeps looking for a picture, starting onAppear each time it appears and onGone each time it goes away, each run as its own task; dispose() stops looking.
+     * Keeps looking for a picture, starting onAppear each time it appears and onGone each time it goes away, each run as its own task; dispose() stops looking. A look that finds no new picture changes nothing.
      * @param image A template name, a picture in the profile folder or an image from vision.capture(), as for find().
      * @param onAppear What to run when the picture appears; the event says where it is.
      * @param onGone What to run when the picture goes away.
@@ -4036,7 +4060,7 @@ declare namespace vision {
     function watch(image: TemplateName | ImagePath | CapturedImage, onAppear: (event: TaskContext & Found) => void | Promise<void>, onGone?: (event: TaskContext) => void | Promise<void>, options?: WatchOptions): Subscription;
 
     /**
-     * Takes part of the next frame, or of the picture already shown when no new frame comes within 0.25 s, as an image: look for it later with find(), show it with ui.image() or keep it with save(). Resolves with null when there is no picture before the timeout. A script keeps its 8 latest images; older ones can no longer be used.
+     * Takes part of the next frame after the call as an image: look for it later with find(), show it with ui.image() or keep it with save(). Resolves with null when the frame has no color, and rejects with GS-API-021 when no new picture comes within the timeout. A script keeps its 8 latest images; older ones can no longer be used.
      * @param region The part to take; the whole picture by default.
      * @param options How long to wait for a picture.
      * @throws GS-API-002 when the region is outside the picture. Regions are picture ratios.
@@ -4044,6 +4068,7 @@ declare namespace vision {
      * @throws GS-API-020 when res/resources.json cannot be read or is not valid. Open the vision workbench, or fix the file.
      * @throws GS-API-011 when the options are not an object. Pass a plain object.
      * @throws GS-API-003 when the timeout is not more than 0 and at most 10000. Pass milliseconds.
+     * @throws GS-API-021 when no new picture came within the timeout: the picture has not been updated since the query. Check that the phone is mirroring and its picture is not paused.
      * @throws GS-API-001 when no phone is connected to this script. Start the script on a phone that is mirroring.
      * @since 1 (stable)
      * @example const before = await vision.capture(res.region("Score"));
@@ -4051,7 +4076,7 @@ declare namespace vision {
     function capture(region?: Region | RegionName, options?: PixelOptions): Promise<CapturedImage | null>;
 
     /**
-     * Looks at part of the next frame (or the picture already shown) and compares it with how it looked the last time changed() looked at the same region: true when it changed. The first look only remembers it and resolves with false, as does a look without a picture before the timeout.
+     * Looks at part of the next frame after the call and compares it with how it looked the last time changed() looked at the same region: true when it changed. The first look only remembers it and resolves with false; a look rejects with GS-API-021 when no new picture comes within the timeout.
      * @param region The part to look at; the whole picture by default.
      * @param options How much must change and how long to wait for a picture.
      * @throws GS-API-002 when the region is outside the picture. Regions are picture ratios.
@@ -4060,6 +4085,7 @@ declare namespace vision {
      * @throws GS-API-011 when the options are not an object. Pass a plain object.
      * @throws GS-API-017 when the threshold is not from 0 to 1. Use a ratio.
      * @throws GS-API-003 when the timeout is not more than 0 and at most 10000. Pass milliseconds.
+     * @throws GS-API-021 when no new picture came within the timeout: the picture has not been updated since the query. Check that the phone is mirroring and its picture is not paused.
      * @throws GS-API-001 when no phone is connected to this script. Start the script on a phone that is mirroring.
      * @since 1 (stable)
      * @example if (await vision.changed(res.region("Score"))) log.info("the score changed");
@@ -4067,7 +4093,7 @@ declare namespace vision {
     function changed(region?: Region | RegionName, options?: ChangeOptions): Promise<boolean>;
 
     /**
-     * Keeps looking at part of the picture and starts a task each time it changed since the last look; the first look only remembers it. dispose() stops looking.
+     * Keeps looking at part of the picture and starts a task each time it changed since the last look; the first look only remembers it, and a look that finds no new picture changes nothing. dispose() stops looking.
      * @param region The part to keep looking at.
      * @param handler What to run each time it changed.
      * @param options How much must change, how often to look and what happens when it changes again while the last task is running.
@@ -4084,7 +4110,7 @@ declare namespace vision {
     function onChange(region: Region | RegionName, handler: (event: TaskContext) => void | Promise<void>, options?: OnChangeOptions): Subscription;
 
     /**
-     * Reads the text in the next frame, or in the picture already shown when no new frame comes within 0.25 s, with the text recognition that comes with Windows, and resolves with each line and where it is; null when there is no picture before the timeout. Chinese and Japanese characters are joined without spaces, other words with one. Name the language the game is written in: Chinese recognition reads English words poorly and English recognition cannot read Chinese. Reading a whole picture can take a few tenths of a second, so give a region when you can.
+     * Reads the text in the next frame after the call with the text recognition that comes with Windows, and resolves with each line and where it is; rejects with GS-API-021 when no new picture comes within the timeout. Chinese and Japanese characters are joined without spaces, other words with one. Name the language the game is written in: Chinese recognition reads English words poorly and English recognition cannot read Chinese. Reading a whole picture can take a few tenths of a second, so give a region when you can.
      * @param options Where to read, in which language and how long to wait for a picture.
      * @throws GS-API-011 when the options are not an object, or the language is not a tag such as "zh-Hans". Pass a plain object and a language tag.
      * @throws GS-API-002 when the region is outside the picture. Regions are picture ratios.
@@ -4092,6 +4118,7 @@ declare namespace vision {
      * @throws GS-API-020 when res/resources.json cannot be read or is not valid. Open the vision workbench, or fix the file.
      * @throws GS-API-003 when the timeout is not more than 0 and at most 10000. Pass milliseconds.
      * @throws GS-API-039 when this computer has no text recognition for the language, or Windows could not read the picture. Add the language in Windows Settings, Time & language, Language & region, or name one the computer has.
+     * @throws GS-API-021 when no new picture came within the timeout: the picture has not been updated since the query. Check that the phone is mirroring and its picture is not paused.
      * @throws GS-API-001 when no phone is connected to this script. Start the script on a phone that is mirroring.
      * @since 1 (stable)
      * @example const gold = await vision.readText({ region: res.region("Gold") }); if (gold) log.info(gold.text);
@@ -4099,7 +4126,7 @@ declare namespace vision {
     function readText(options?: ReadTextOptions): Promise<TextResult | null>;
 
     /**
-     * Reads the text in the next frame (or the picture already shown) and resolves with where a line says it: a line that says only that comes first, then the first line from the top that contains it, ignoring capitals and spaces. The place covers the words that say it and score is always 1; null when no line says it, or when there is no picture before the timeout.
+     * Reads the text in the next frame after the call and resolves with where a line says it: a line that says only that comes first, then the first line from the top that contains it, ignoring capitals and spaces. The place covers the words that say it and score is always 1; null when no line says it, and rejects with GS-API-021 when no new picture comes within the timeout.
      * @param text The text to look for, up to 200 characters; capitals and spaces do not matter.
      * @param options Where to look, in which language and how long to wait for a picture.
      * @throws GS-API-011 when the text is not a string of 1 to 200 characters that are not all spaces, the options are not an object, or the language is not a tag such as "zh-Hans". Pass the words to find, a plain object and a language tag.
@@ -4108,6 +4135,7 @@ declare namespace vision {
      * @throws GS-API-020 when res/resources.json cannot be read or is not valid. Open the vision workbench, or fix the file.
      * @throws GS-API-003 when the timeout is not more than 0 and at most 10000. Pass milliseconds.
      * @throws GS-API-039 when this computer has no text recognition for the language, or Windows could not read the picture. Add the language in Windows Settings, Time & language, Language & region, or name one the computer has.
+     * @throws GS-API-021 when no new picture came within the timeout: the picture has not been updated since the query. Check that the phone is mirroring and its picture is not paused.
      * @throws GS-API-001 when no phone is connected to this script. Start the script on a phone that is mirroring.
      * @since 1 (stable)
      * @example const ok = await vision.findText("OK"); if (ok) await touch.tap(ok);
@@ -4122,7 +4150,7 @@ declare namespace vision {
     function engines(): readonly VisionEngineInfo[];
 
     /**
-     * Recognizes text ("ocr"), things ("detect") or what the picture shows ("classify") with an engine, in the next frame or in the picture already shown when no new frame comes within 0.25 s, and resolves with what it found, in the order the engine gives: x and y are the middle and width and height the size, as ratios of the whole picture, and confidence goes from 0 to 1. Resolves with null when there is no picture within 2 seconds. An engine works on one picture at a time and stops waiting for an extension's engine after 5 seconds. The logic of an extension needs the permission device.screen.
+     * Recognizes text ("ocr"), things ("detect") or what the picture shows ("classify") with an engine, in the next frame after the call, and resolves with what it found, in the order the engine gives: x and y are the middle and width and height the size, as ratios of the whole picture, and confidence goes from 0 to 1. Rejects with GS-API-021 when no new picture comes within the timeout. An engine works on one picture at a time and stops waiting for an extension's engine after 5 seconds. The logic of an extension needs the permission device.screen.
      * @param engine The id of an engine from vision.engines(): "system" for the text recognition that comes with Windows, or "<extension id>/<name>" for one an extension provides.
      * @param kind What to recognize: "ocr" for text, "detect" for things, "classify" for what the picture shows.
      * @param region The part of the picture to look at; the whole picture by default.
@@ -4132,6 +4160,7 @@ declare namespace vision {
      * @throws GS-API-172 when the engine is not an id, kind is not "ocr", "detect" or "classify", params is not an object of at most 64 KiB as JSON, or the engine does not take these params. Pass the id, one of the three kinds and a plain object the engine takes.
      * @throws GS-API-173 when the engine failed or gave a result that is not a valid list; the message says why. Try again, or check the engine's extension.
      * @throws GS-API-174 when the engine took longer than 5 seconds, is still working on an earlier picture, or has 16 pictures waiting already. Pass a smaller region, or ask less often.
+     * @throws GS-API-021 when no new picture came within the timeout: the picture has not been updated since the query. Check that the phone is mirroring and its picture is not paused.
      * @throws GS-API-002 when the region is outside the picture. Regions are picture ratios.
      * @throws GS-API-018 when there is no region with that name. Use a name from res/resources.json.
      * @throws GS-API-072 when the logic belongs to an extension whose manifest does not ask for the permission device.screen. Add "device.screen" to the permissions in the extension's manifest, with a reason.
@@ -4855,10 +4884,11 @@ declare namespace ai {
 /** The phone's picture as frames, for analysis and AI; the logic of an extension needs the permission media.read. */
 declare namespace media {
     /**
-     * Hands the phone's picture to a handler: the frame shown when it starts, then new ones, at most fps a second (2 by default), made smaller so that the long side is at most size pixels (640 by default), and cut to region when one is given. The image is a CapturedImage as vision.capture() gives; it stays usable while its handler runs and until two newer frames came. Frames taken in a task stop when the task ends, ones taken at the top level when the logic stops.
+     * Hands the phone's picture to a handler: the frame shown when it starts, then new ones, at most fps a second (2 by default), made smaller so that the long side is at most size pixels (640 by default), and cut to region when one is given. The image is a CapturedImage as vision.capture() gives; it stays usable while its handler runs and until two newer frames came. Frames taken inside a task stop when that task ends, unless options.scope is "logic", which keeps them until dispose() or the logic stops.
      * @param handler Runs as a task for each frame with its picture and the time the phone made it, in milliseconds of the phone's own clock; a frame that comes while it still runs is left out.
      * @param options How often, how large and which part of the picture.
      * @throws GS-API-008 when the handler is not a function. Pass a function.
+     * @throws GS-API-021 when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
      * @throws GS-API-120 when fps is not from 0.1 to 10, size is not a whole number from 64 to 1920, or the region is not a part of the picture. Pass fps from 0.1 to 10, size from 64 to 1920 and a region in ratios from 0 to 1.
      * @throws GS-API-121 when the phone shows no picture, such as a touch box without a capture card. Take frames on a phone whose picture is shown.
      * @throws GS-API-122 when this logic takes frames with 4 subscriptions already. Dispose a subscription it no longer needs.

@@ -1011,7 +1011,7 @@
     "label": "hardware.open",
     "kind": "function",
     "detail": "hardware.open(id: string, options?: SerialOptions): Promise<SerialDevice | HidDevice | BleDevice>",
-    "documentation": "Opens an allowed device; a device can be open only once in GameScrcpy. A device opened in a task closes when the task ends, one opened at the top level when the logic stops.",
+    "documentation": "Opens an allowed device; a device can be open only once in GameScrcpy. A device opened inside a task closes when that task ends, unless options.scope is \"logic\", which keeps it until close() or the logic stops.",
     "insertText": "hardware.open(${1:id})"
   },
   {
@@ -1025,7 +1025,7 @@
     "label": "hardware.claim",
     "kind": "function",
     "detail": "hardware.claim(resource: string, options?: HardwareClaimOptions): Promise<boolean>",
-    "documentation": "Tells other extensions and GameScrcpy's own sessions that this logic is using the hardware, so that they leave it alone. Resolves with false when someone else holds it. Devices opened with hardware.open() are claimed while they are open. A claim made in a task ends with the task, one made at the top level when the logic stops.",
+    "documentation": "Tells other extensions and GameScrcpy's own sessions that this logic is using the hardware, so that they leave it alone. Resolves with false when someone else holds it. Devices opened with hardware.open() are claimed while they are open. A claim made inside a task ends with that task, unless options.scope is \"logic\", which keeps it until hardware.release() or the logic stops.",
     "insertText": "hardware.claim(${1:resource})"
   },
   {
@@ -1046,7 +1046,7 @@
     "label": "net.listen",
     "kind": "function",
     "detail": "net.listen(port: number, handler: (request: NetRequest) => NetAnswer | Promise<NetAnswer>, options?: NetListenOptions): Promise<NetServer>",
-    "documentation": "Opens an HTTP server on 127.0.0.1 that programs on this computer, such as Stream Deck or OBS, can call; nothing from other computers can reach it. Each request goes to the handler, which answers with an object, a text or nothing (204); a handler that throws answers 500. A server opened in a task closes when the task ends, one opened at the top level when the logic stops.",
+    "documentation": "Opens an HTTP server on 127.0.0.1 that programs on this computer, such as Stream Deck or OBS, can call; nothing from other computers can reach it. Each request goes to the handler, which answers with an object, a text or nothing (204); a handler that throws answers 500. A server opened inside a task closes when that task ends, unless options.scope is \"logic\", which keeps it until close() or the logic stops. In an event handler write options.scope as \"logic\" so that the server outlives the click.",
     "insertText": "net.listen(${1:port}, ${2:handler})"
   },
   {
@@ -1060,7 +1060,7 @@
     "label": "net.socket",
     "kind": "function",
     "detail": "net.socket(url: string, options?: NetSocketOptions): Promise<NetSocket>",
-    "documentation": "Opens a WebSocket connection over wss and resolves once the server has taken it; the hosts are the same as for net.fetch. Messages are text or bytes of at most 1 MiB each, and each logic may have 4 sockets open. A socket opened in a task closes when the task ends, one opened at the top level when the logic stops.",
+    "documentation": "Opens a WebSocket connection over wss and resolves once the server has taken it; the hosts are the same as for net.fetch. Messages are text or bytes of at most 1 MiB each, and each logic may have 4 sockets open. A socket opened inside a task closes when that task ends, unless options.scope is \"logic\", which keeps it until close() or the logic stops.",
     "insertText": "net.socket(${1:url})"
   },
   {
@@ -1102,7 +1102,7 @@
     "label": "speech.listen",
     "kind": "function",
     "detail": "speech.listen(phrases: readonly string[] | null, handler: (heard: TaskContext & SpeechHeard) => void | Promise<void>, options?: SpeechListenOptions): Promise<SpeechListener>",
-    "documentation": "Listens to the microphone for voice commands with the engine and language set in Settings, Audio, unless the options pick others. Each command heard with at least the confidence asked for (0.6 by default) runs the handler as a task, one after another. A listener opened in a task closes when the task ends, one opened at the top level when the logic stops; it also closes when its engine stops, and the log says why.",
+    "documentation": "Listens to the microphone for voice commands with the engine and language set in Settings, Audio, unless the options pick others. Each command heard with at least the confidence asked for (0.6 by default) runs the handler as a task, one after another. A listener opened inside a task closes when that task ends, unless options.scope is \"logic\", which keeps it until close() or the logic stops; it also closes when its engine stops, and the log says why.",
     "insertText": "speech.listen(${1:phrases}, ${2:handler})"
   },
   {
@@ -1137,56 +1137,56 @@
     "label": "vision",
     "kind": "namespace",
     "detail": "vision",
-    "documentation": "Finding pictures in the phone's picture: the next frame, or the picture already shown when none comes within 0.25 s.",
+    "documentation": "Finding pictures in the phone's picture, in the frame that comes after each look.",
     "insertText": "vision"
   },
   {
     "label": "vision.find",
     "kind": "function",
     "detail": "vision.find(image: TemplateName | ImagePath | CapturedImage, options?: FindOptions): Promise<Found | null>",
-    "documentation": "Looks for a picture in the next frame, or in the picture already shown when no new frame comes within 0.25 s, and resolves with the best place; null when it is not there, or when there is no picture before the timeout.",
+    "documentation": "Looks for a picture in the next frame after the call and resolves with the best place; null when it is not there, and rejects with GS-API-021 when no new picture comes within the timeout.",
     "insertText": "vision.find(${1:image})"
   },
   {
     "label": "vision.findAll",
     "kind": "function",
     "detail": "vision.findAll(image: TemplateName | ImagePath | CapturedImage, options?: FindOptions): Promise<Found[]>",
-    "documentation": "Looks for every place a picture appears in the next frame (or the picture already shown), best first, without overlapping matches.",
+    "documentation": "Looks for every place a picture appears in the next frame after the call, best first, without overlapping matches.",
     "insertText": "vision.findAll(${1:image})"
   },
   {
     "label": "vision.findColor",
     "kind": "function",
     "detail": "vision.findColor(color: ColorName | HexColor, options?: ColorOptions): Promise<Found | null>",
-    "documentation": "Looks for a color in the next frame (or the picture already shown) and resolves with its largest group of pixels: a pixel matches when its red, green and blue each differ from the color by at most tolerance times 255, and matching pixels that touch, diagonally too, form one group. x and y are the center of the group's bounding box, width and height its size, and score the share of matching pixels in that box; null when no pixel matches, or when there is no picture before the timeout.",
+    "documentation": "Looks for a color in the next frame after the call and resolves with its largest group of pixels: a pixel matches when its red, green and blue each differ from the color by at most tolerance times 255, and matching pixels that touch, diagonally too, form one group. x and y are the center of the group's bounding box, width and height its size, and score the share of matching pixels in that box; null when no pixel matches, and rejects with GS-API-021 when no new picture comes within the timeout.",
     "insertText": "vision.findColor(${1:color})"
   },
   {
     "label": "vision.pickColor",
     "kind": "function",
     "detail": "vision.pickColor(at: PicturePoint, options?: PixelOptions): Promise<HexColor | null>",
-    "documentation": "Reads the color of one pixel in the next frame, or in the picture already shown when no new frame comes within 0.25 s, and resolves with it written \"#RRGGBB\"; null when there is no picture before the timeout.",
+    "documentation": "Reads the color of one pixel in the next frame after the call and resolves with it written \"#RRGGBB\"; null when there is no such pixel, and rejects with GS-API-021 when no new picture comes within the timeout.",
     "insertText": "vision.pickColor(${1:at})"
   },
   {
     "label": "vision.matchColor",
     "kind": "function",
     "detail": "vision.matchColor(at: PicturePoint, color: ColorName | HexColor, options?: PixelMatchOptions): Promise<boolean>",
-    "documentation": "Checks one pixel in the next frame (or the picture already shown) against a color: true when its red, green and blue each differ from the color by at most tolerance times 255; false when they do not, or when there is no picture before the timeout.",
+    "documentation": "Checks one pixel in the next frame after the call against a color: true when its red, green and blue each differ from the color by at most tolerance times 255, false when they do not, and rejects with GS-API-021 when no new picture comes within the timeout.",
     "insertText": "vision.matchColor(${1:at}, ${2:color})"
   },
   {
     "label": "vision.waitFor",
     "kind": "function",
     "detail": "vision.waitFor(image: TemplateName | ImagePath | CapturedImage, options?: WaitOptions): Promise<Found | null>",
-    "documentation": "Looks for a picture again and again until it appears and resolves with where it is; null when it has not appeared within timeoutMs.",
+    "documentation": "Looks for a picture again and again until it appears and resolves with where it is; null when it has not appeared within timeoutMs. A look that finds no new picture is another look; when no new picture comes before timeoutMs, it rejects with GS-API-021.",
     "insertText": "vision.waitFor(${1:image})"
   },
   {
     "label": "vision.waitGone",
     "kind": "function",
     "detail": "vision.waitGone(image: TemplateName | ImagePath | CapturedImage, options?: WaitOptions): Promise<boolean>",
-    "documentation": "Looks for a picture again and again until it is gone; true when it went away, false when it was still there after timeoutMs.",
+    "documentation": "Looks for a picture again and again until it is gone; true when it went away, false when it was still there after timeoutMs, and rejects with GS-API-021 when no new picture comes before timeoutMs.",
     "insertText": "vision.waitGone(${1:image})"
   },
   {
@@ -1200,42 +1200,42 @@
     "label": "vision.watch",
     "kind": "function",
     "detail": "vision.watch(image: TemplateName | ImagePath | CapturedImage, onAppear: (event: TaskContext & Found) => void | Promise<void>, onGone?: (event: TaskContext) => void | Promise<void>, options?: WatchOptions): Subscription",
-    "documentation": "Keeps looking for a picture, starting onAppear each time it appears and onGone each time it goes away, each run as its own task; dispose() stops looking.",
+    "documentation": "Keeps looking for a picture, starting onAppear each time it appears and onGone each time it goes away, each run as its own task; dispose() stops looking. A look that finds no new picture changes nothing.",
     "insertText": "vision.watch(${1:image}, ${2:onAppear})"
   },
   {
     "label": "vision.capture",
     "kind": "function",
     "detail": "vision.capture(region?: Region | RegionName, options?: PixelOptions): Promise<CapturedImage | null>",
-    "documentation": "Takes part of the next frame, or of the picture already shown when no new frame comes within 0.25 s, as an image: look for it later with find(), show it with ui.image() or keep it with save(). Resolves with null when there is no picture before the timeout. A script keeps its 8 latest images; older ones can no longer be used.",
+    "documentation": "Takes part of the next frame after the call as an image: look for it later with find(), show it with ui.image() or keep it with save(). Resolves with null when the frame has no color, and rejects with GS-API-021 when no new picture comes within the timeout. A script keeps its 8 latest images; older ones can no longer be used.",
     "insertText": "vision.capture()"
   },
   {
     "label": "vision.changed",
     "kind": "function",
     "detail": "vision.changed(region?: Region | RegionName, options?: ChangeOptions): Promise<boolean>",
-    "documentation": "Looks at part of the next frame (or the picture already shown) and compares it with how it looked the last time changed() looked at the same region: true when it changed. The first look only remembers it and resolves with false, as does a look without a picture before the timeout.",
+    "documentation": "Looks at part of the next frame after the call and compares it with how it looked the last time changed() looked at the same region: true when it changed. The first look only remembers it and resolves with false; a look rejects with GS-API-021 when no new picture comes within the timeout.",
     "insertText": "vision.changed()"
   },
   {
     "label": "vision.onChange",
     "kind": "function",
     "detail": "vision.onChange(region: Region | RegionName, handler: (event: TaskContext) => void | Promise<void>, options?: OnChangeOptions): Subscription",
-    "documentation": "Keeps looking at part of the picture and starts a task each time it changed since the last look; the first look only remembers it. dispose() stops looking.",
+    "documentation": "Keeps looking at part of the picture and starts a task each time it changed since the last look; the first look only remembers it, and a look that finds no new picture changes nothing. dispose() stops looking.",
     "insertText": "vision.onChange(${1:region}, ${2:handler})"
   },
   {
     "label": "vision.readText",
     "kind": "function",
     "detail": "vision.readText(options?: ReadTextOptions): Promise<TextResult | null>",
-    "documentation": "Reads the text in the next frame, or in the picture already shown when no new frame comes within 0.25 s, with the text recognition that comes with Windows, and resolves with each line and where it is; null when there is no picture before the timeout. Chinese and Japanese characters are joined without spaces, other words with one. Name the language the game is written in: Chinese recognition reads English words poorly and English recognition cannot read Chinese. Reading a whole picture can take a few tenths of a second, so give a region when you can.",
+    "documentation": "Reads the text in the next frame after the call with the text recognition that comes with Windows, and resolves with each line and where it is; rejects with GS-API-021 when no new picture comes within the timeout. Chinese and Japanese characters are joined without spaces, other words with one. Name the language the game is written in: Chinese recognition reads English words poorly and English recognition cannot read Chinese. Reading a whole picture can take a few tenths of a second, so give a region when you can.",
     "insertText": "vision.readText()"
   },
   {
     "label": "vision.findText",
     "kind": "function",
     "detail": "vision.findText(text: string, options?: ReadTextOptions): Promise<Found | null>",
-    "documentation": "Reads the text in the next frame (or the picture already shown) and resolves with where a line says it: a line that says only that comes first, then the first line from the top that contains it, ignoring capitals and spaces. The place covers the words that say it and score is always 1; null when no line says it, or when there is no picture before the timeout.",
+    "documentation": "Reads the text in the next frame after the call and resolves with where a line says it: a line that says only that comes first, then the first line from the top that contains it, ignoring capitals and spaces. The place covers the words that say it and score is always 1; null when no line says it, and rejects with GS-API-021 when no new picture comes within the timeout.",
     "insertText": "vision.findText(${1:text})"
   },
   {
@@ -1249,7 +1249,7 @@
     "label": "vision.recognize",
     "kind": "function",
     "detail": "vision.recognize(engine: string, kind: VisionKind, region?: Region | RegionName, params?: VisionParams): Promise<readonly VisionResult[] | null>",
-    "documentation": "Recognizes text (\"ocr\"), things (\"detect\") or what the picture shows (\"classify\") with an engine, in the next frame or in the picture already shown when no new frame comes within 0.25 s, and resolves with what it found, in the order the engine gives: x and y are the middle and width and height the size, as ratios of the whole picture, and confidence goes from 0 to 1. Resolves with null when there is no picture within 2 seconds. An engine works on one picture at a time and stops waiting for an extension's engine after 5 seconds. The logic of an extension needs the permission device.screen.",
+    "documentation": "Recognizes text (\"ocr\"), things (\"detect\") or what the picture shows (\"classify\") with an engine, in the next frame after the call, and resolves with what it found, in the order the engine gives: x and y are the middle and width and height the size, as ratios of the whole picture, and confidence goes from 0 to 1. Rejects with GS-API-021 when no new picture comes within the timeout. An engine works on one picture at a time and stops waiting for an extension's engine after 5 seconds. The logic of an extension needs the permission device.screen.",
     "insertText": "vision.recognize(${1:engine}, ${2:kind})"
   },
   {
@@ -1809,7 +1809,7 @@
     "label": "media.frames",
     "kind": "function",
     "detail": "media.frames(handler: (frame: TaskContext & { readonly image: CapturedImage; readonly time: number }) => void | Promise<void>, options?: MediaFrameOptions): Subscription",
-    "documentation": "Hands the phone's picture to a handler: the frame shown when it starts, then new ones, at most fps a second (2 by default), made smaller so that the long side is at most size pixels (640 by default), and cut to region when one is given. The image is a CapturedImage as vision.capture() gives; it stays usable while its handler runs and until two newer frames came. Frames taken in a task stop when the task ends, ones taken at the top level when the logic stops.",
+    "documentation": "Hands the phone's picture to a handler: the frame shown when it starts, then new ones, at most fps a second (2 by default), made smaller so that the long side is at most size pixels (640 by default), and cut to region when one is given. The image is a CapturedImage as vision.capture() gives; it stays usable while its handler runs and until two newer frames came. Frames taken inside a task stop when that task ends, unless options.scope is \"logic\", which keeps them until dispose() or the logic stops.",
     "insertText": "media.frames(${1:handler})"
   },
   {
@@ -3552,7 +3552,7 @@
     "label": "Extensions.provide",
     "kind": "method",
     "detail": "provide<A = any>(name: string, handler: (args: A, context: ServiceContext) => StoreValue | void | Promise<StoreValue | void>): Subscription",
-    "documentation": "Answers the calls of a service that the extension declares in contributes.services with this app script as its script. Each call runs as a task of its own with the permissions that both the calling extension and this one have; what the handler returns is the result (nothing gives null), and when it throws the call fails with its message. Providing the same name again replaces the handler; dispose() stops answering. Throws GS-API-145 when the extension does not declare the service for this script, and GS-API-008 when the handler is not a function.",
+    "documentation": "Answers the calls of a service that the extension declares in contributes.services with this app script as its script. Each call runs as a task of its own with the permissions that both the calling extension and this one have; what the handler returns is the result (nothing gives null), and when it throws the call fails with its message. Providing the same name again replaces the handler; dispose() stops answering, and so does the end of the logic, but a task ending does not. Throws GS-API-145 when the extension does not declare the service for this script, and GS-API-008 when the handler is not a function.",
     "insertText": "provide(${1})"
   },
   {
@@ -4098,7 +4098,7 @@
     "label": "ListenOptions",
     "kind": "type",
     "detail": "type ListenOptions",
-    "documentation": "What happens when the event comes again while the last task it started is still running: ignore it (default), restart (cancel the running task first), stop (only cancel the running task), queue (run after it) or parallel (run both).",
+    "documentation": "again is what happens when the event comes again while the last task it started is still running: ignore it (default), restart (cancel the running task first), stop (only cancel the running task), queue (run after it) or parallel (run both). scope is \"task\" (the default) to stop listening when the task that registered the listener ends, or \"logic\" to keep listening until dispose() or the logic stops.",
     "insertText": "ListenOptions"
   },
   {
@@ -4770,14 +4770,14 @@
     "label": "HardwareClaimOptions",
     "kind": "type",
     "detail": "type HardwareClaimOptions",
-    "documentation": "wait asks whoever holds the hardware to let it go and waits up to 3 seconds for it. onWanted is called with the name of whoever wants the hardware this logic holds; return true to let it go, and it is released for them.",
+    "documentation": "wait asks whoever holds the hardware to let it go and waits up to 3 seconds for it. onWanted is called with the name of whoever wants the hardware this logic holds; return true to let it go, and it is released for them. scope is \"task\" (the default) to let the claim go when the task that made it ends, or \"logic\" to keep it until hardware.release() or the logic stops.",
     "insertText": "HardwareClaimOptions"
   },
   {
     "label": "NetListenOptions",
     "kind": "type",
     "detail": "type NetListenOptions",
-    "documentation": "Up to 16 sites, such as \"https://example.com\", whose pages may call the server from a browser; pages from the server itself always may, and pages whose origin is null, such as local files, may not.",
+    "documentation": "origins is up to 16 sites, such as \"https://example.com\", whose pages may call the server from a browser; pages from the server itself always may, and pages whose origin is null, such as local files, may not. scope is \"task\" (the default) to close the server when the task that opened it ends, or \"logic\" to keep it until close() or the logic stops.",
     "insertText": "NetListenOptions"
   },
   {
@@ -4812,7 +4812,7 @@
     "label": "SpeechListenOptions",
     "kind": "type",
     "detail": "type SpeechListenOptions",
-    "documentation": "engine is the id of an engine from speech.engines() that listens; language is one of its languages, such as \"zh-CN\" or \"en-US\"; confidence, from 0 to 1, is how sure the engine must be before the handler runs.",
+    "documentation": "engine is the id of an engine from speech.engines() that listens; language is one of its languages, such as \"zh-CN\" or \"en-US\"; confidence, from 0 to 1, is how sure the engine must be before the handler runs; scope is \"task\" (the default) to close the listener when the task that opened it ends, or \"logic\" to keep it until close() or the logic stops.",
     "insertText": "SpeechListenOptions"
   },
   {
@@ -4842,6 +4842,13 @@
     "detail": "type HardwareBytes",
     "documentation": "Bytes to send: a Uint8Array, another typed array or a list of numbers from 0 to 255.",
     "insertText": "HardwareBytes"
+  },
+  {
+    "label": "Scope",
+    "kind": "type",
+    "detail": "type Scope",
+    "documentation": "How long a resource lasts: \"task\" closes it when the task that opened it ends, \"logic\" keeps it until close() or dispose(), or until the logic stops or the script is reloaded.",
+    "insertText": "Scope"
   },
   {
     "label": "SerialOptions",
@@ -4917,7 +4924,7 @@
     "label": "MediaFrameOptions",
     "kind": "type",
     "detail": "type MediaFrameOptions",
-    "documentation": "How media.frames() takes frames: at most fps a second, from 0.1 to 10 (2 by default); the long side at most size pixels, a whole number from 64 to 1920 (640 by default); only region, a part of the picture in ratios, when it is given.",
+    "documentation": "How media.frames() takes frames: at most fps a second, from 0.1 to 10 (2 by default); the long side at most size pixels, a whole number from 64 to 1920 (640 by default); only region, a part of the picture in ratios, when it is given; scope \"task\" (the default) to stop when the task that asked ends, or \"logic\" to keep them until dispose() or the logic stops.",
     "insertText": "MediaFrameOptions"
   },
   {
@@ -5001,7 +5008,7 @@
     "label": "NetSocketOptions",
     "kind": "type",
     "detail": "type NetSocketOptions",
-    "documentation": "Up to 8 subprotocols to offer the server, such as \"graphql-ws\"; the protocol of the socket says which one it took.",
+    "documentation": "protocols is up to 8 subprotocols to offer the server, such as \"graphql-ws\"; the protocol of the socket says which one it took. scope is \"task\" (the default) to close the socket when the task that opened it ends, or \"logic\" to keep it until close() or the logic stops.",
     "insertText": "NetSocketOptions"
   },
   {

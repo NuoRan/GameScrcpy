@@ -4,7 +4,7 @@ The phone's picture as frames, for analysis and AI; the logic of an extension ne
 
 ## media.frames(handler, options?)
 
-Hands the phone's picture to a handler: the frame shown when it starts, then new ones, at most fps a second (2 by default), made smaller so that the long side is at most size pixels (640 by default), and cut to region when one is given. The image is a CapturedImage as vision.capture() gives; it stays usable while its handler runs and until two newer frames came. Frames taken in a task stop when the task ends, ones taken at the top level when the logic stops.
+Hands the phone's picture to a handler: the frame shown when it starts, then new ones, at most fps a second (2 by default), made smaller so that the long side is at most size pixels (640 by default), and cut to region when one is given. The image is a CapturedImage as vision.capture() gives; it stays usable while its handler runs and until two newer frames came. Frames taken inside a task stop when that task ends, unless options.scope is "logic", which keeps them until dispose() or the logic stops.
 
 ```ts
 media.frames(handler: (frame: TaskContext & { readonly image: CapturedImage; readonly time: number }) => void | Promise<void>, options?: MediaFrameOptions): Subscription
@@ -20,6 +20,7 @@ Returns `Subscription`. stable since API 1.
 Errors:
 
 - `GS-API-008` when the handler is not a function. Pass a function.
+- `GS-API-021` when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
 - `GS-API-120` when fps is not from 0.1 to 10, size is not a whole number from 64 to 1920, or the region is not a part of the picture. Pass fps from 0.1 to 10, size from 64 to 1920 and a region in ratios from 0 to 1.
 - `GS-API-121` when the phone shows no picture, such as a touch box without a capture card. Take frames on a phone whose picture is shown.
 - `GS-API-122` when this logic takes frames with 4 subscriptions already. Dispose a subscription it no longer needs.

@@ -4,7 +4,7 @@ Web services over https and WebSocket, made by GameScrcpy for the logic, and con
 
 ## net.listen(port, handler, options?)
 
-Opens an HTTP server on 127.0.0.1 that programs on this computer, such as Stream Deck or OBS, can call; nothing from other computers can reach it. Each request goes to the handler, which answers with an object, a text or nothing (204); a handler that throws answers 500. A server opened in a task closes when the task ends, one opened at the top level when the logic stops.
+Opens an HTTP server on 127.0.0.1 that programs on this computer, such as Stream Deck or OBS, can call; nothing from other computers can reach it. Each request goes to the handler, which answers with an object, a text or nothing (204); a handler that throws answers 500. A server opened inside a task closes when that task ends, unless options.scope is "logic", which keeps it until close() or the logic stops. In an event handler write options.scope as "logic" so that the server outlives the click.
 
 ```ts
 net.listen(port: number, handler: (request: NetRequest) => NetAnswer | Promise<NetAnswer>, options?: NetListenOptions): Promise<NetServer>
@@ -23,6 +23,7 @@ Errors:
 - `GS-API-100` when the logic belongs to an extension whose manifest does not ask for the permission network.listen, or local connections are turned off for it in its details. Add "network.listen" to the permissions in the extension's manifest, or turn local connections on.
 - `GS-API-101` when the port is not from 1024 to 65535, or an origin is not written as https://host. Pass a port from 1024 to 65535 and origins such as "https://example.com".
 - `GS-API-102` when another program uses the port, or the extension listens on 4 ports already. Pick another port, or close a server you no longer need.
+- `GS-API-021` when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
 
 ```ts
 await net.listen(8765, (request) => ({ json: { path: request.path, query: request.query } }));
@@ -56,7 +57,7 @@ const reply = await net.fetch("https://api.example.com/scores", { method: "POST"
 
 ## net.socket(url, options?)
 
-Opens a WebSocket connection over wss and resolves once the server has taken it; the hosts are the same as for net.fetch. Messages are text or bytes of at most 1 MiB each, and each logic may have 4 sockets open. A socket opened in a task closes when the task ends, one opened at the top level when the logic stops.
+Opens a WebSocket connection over wss and resolves once the server has taken it; the hosts are the same as for net.fetch. Messages are text or bytes of at most 1 MiB each, and each logic may have 4 sockets open. A socket opened inside a task closes when that task ends, unless options.scope is "logic", which keeps it until close() or the logic stops.
 
 ```ts
 net.socket(url: string, options?: NetSocketOptions): Promise<NetSocket>
@@ -75,6 +76,7 @@ Errors:
 - `GS-API-156` when the address is not wss, or a protocol is not a name that HTTP allows. Use a wss:// address and protocols such as "chat".
 - `GS-API-157` when the logic has 4 sockets open already. Close a socket you no longer need.
 - `GS-API-158` when the host could not be reached, its certificate is not valid, or the server did not take the WebSocket connection; the message says why. Check the address, the network and the protocols.
+- `GS-API-021` when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
 
 ```ts
 const live = await net.socket("wss://live.example.com/feed"); live.onMessage(({ data }) => log.info(data)); live.send("hello");

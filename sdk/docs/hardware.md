@@ -45,7 +45,7 @@ for (const device of hardware.list()) log.info(device.name, device.present);
 
 ## hardware.open(id, options?)
 
-Opens an allowed device; a device can be open only once in GameScrcpy. A device opened in a task closes when the task ends, one opened at the top level when the logic stops.
+Opens an allowed device; a device can be open only once in GameScrcpy. A device opened inside a task closes when that task ends, unless options.scope is "logic", which keeps it until close() or the logic stops.
 
 ```ts
 hardware.open(id: string, options?: SerialOptions): Promise<SerialDevice | HidDevice | BleDevice>
@@ -65,6 +65,7 @@ Errors:
 - `GS-API-083` when Windows could not open, read or write the device, or it is already open. The message says why; close the program or logic that holds it.
 - `GS-API-085` when the serial options are not possible, or this logic already has 16 devices open. Use the values SerialOptions describes, and close the devices you no longer need.
 - `GS-API-080` when the logic belongs to an extension whose manifest does not ask for the permission hardware. Add "hardware" to the permissions in the extension's manifest.
+- `GS-API-021` when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
 
 ```ts
 const port = await hardware.open(board.id, { baudRate: 9600 }); await port.write("ping\n");
@@ -95,7 +96,7 @@ await hardware.forget(device.id);
 
 ## hardware.claim(resource, options?)
 
-Tells other extensions and GameScrcpy's own sessions that this logic is using the hardware, so that they leave it alone. Resolves with false when someone else holds it. Devices opened with hardware.open() are claimed while they are open. A claim made in a task ends with the task, one made at the top level when the logic stops.
+Tells other extensions and GameScrcpy's own sessions that this logic is using the hardware, so that they leave it alone. Resolves with false when someone else holds it. Devices opened with hardware.open() are claimed while they are open. A claim made inside a task ends with that task, unless options.scope is "logic", which keeps it until hardware.release() or the logic stops.
 
 ```ts
 hardware.claim(resource: string, options?: HardwareClaimOptions): Promise<boolean>
@@ -112,6 +113,7 @@ Errors:
 
 - `GS-API-085` when the resource does not name hardware, or the options are not an object. Name it as serial:, ble:, hid: or usb: and the rest, as the resource parameter describes.
 - `GS-API-080` when the logic belongs to an extension whose manifest does not ask for the permission hardware. Add "hardware" to the permissions in the extension's manifest.
+- `GS-API-021` when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
 
 ```ts
 if (await hardware.claim("serial:COM9", { onWanted: () => true })) log.info("the board is ours");
@@ -135,6 +137,7 @@ Errors:
 
 - `GS-API-085` when the resource does not name hardware, or the options are not an object. Name it as serial:, ble:, hid: or usb: and the rest, as the resource parameter describes.
 - `GS-API-080` when the logic belongs to an extension whose manifest does not ask for the permission hardware. Add "hardware" to the permissions in the extension's manifest.
+- `GS-API-021` when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
 
 ```ts
 hardware.release("serial:COM9");

@@ -669,7 +669,8 @@
           "permission": "",
           "errors": [
             "GS-API-008",
-            "GS-API-009"
+            "GS-API-009",
+            "GS-API-021"
           ]
         },
         {
@@ -680,7 +681,8 @@
           "permission": "",
           "errors": [
             "GS-API-008",
-            "GS-API-009"
+            "GS-API-009",
+            "GS-API-021"
           ]
         },
         {
@@ -699,7 +701,8 @@
           "permission": "",
           "errors": [
             "GS-API-008",
-            "GS-API-009"
+            "GS-API-009",
+            "GS-API-021"
           ]
         },
         {
@@ -710,7 +713,8 @@
           "permission": "",
           "errors": [
             "GS-API-008",
-            "GS-API-009"
+            "GS-API-009",
+            "GS-API-021"
           ]
         },
         {
@@ -721,7 +725,8 @@
           "permission": "",
           "errors": [
             "GS-API-008",
-            "GS-API-009"
+            "GS-API-009",
+            "GS-API-021"
           ]
         },
         {
@@ -1271,7 +1276,8 @@
             "GS-API-082",
             "GS-API-083",
             "GS-API-085",
-            "GS-API-080"
+            "GS-API-080",
+            "GS-API-021"
           ]
         },
         {
@@ -1293,7 +1299,8 @@
           "permission": "",
           "errors": [
             "GS-API-085",
-            "GS-API-080"
+            "GS-API-080",
+            "GS-API-021"
           ]
         },
         {
@@ -1304,7 +1311,8 @@
           "permission": "",
           "errors": [
             "GS-API-085",
-            "GS-API-080"
+            "GS-API-080",
+            "GS-API-021"
           ]
         }
       ]
@@ -1321,7 +1329,8 @@
           "errors": [
             "GS-API-100",
             "GS-API-101",
-            "GS-API-102"
+            "GS-API-102",
+            "GS-API-021"
           ]
         },
         {
@@ -1347,7 +1356,8 @@
             "GS-API-155",
             "GS-API-156",
             "GS-API-157",
-            "GS-API-158"
+            "GS-API-158",
+            "GS-API-021"
           ]
         }
       ]
@@ -1404,7 +1414,8 @@
             "GS-API-110",
             "GS-API-111",
             "GS-API-113",
-            "GS-API-008"
+            "GS-API-008",
+            "GS-API-021"
           ]
         }
       ]
@@ -1428,7 +1439,8 @@
           "permission": "",
           "errors": [
             "GS-API-008",
-            "GS-API-009"
+            "GS-API-009",
+            "GS-API-021"
           ]
         },
         {
@@ -1439,7 +1451,8 @@
           "permission": "",
           "errors": [
             "GS-API-008",
-            "GS-API-009"
+            "GS-API-009",
+            "GS-API-021"
           ]
         }
       ]
@@ -1463,6 +1476,7 @@
             "GS-API-003",
             "GS-API-017",
             "GS-API-019",
+            "GS-API-021",
             "GS-API-001"
           ]
         },
@@ -1482,6 +1496,7 @@
             "GS-API-003",
             "GS-API-017",
             "GS-API-019",
+            "GS-API-021",
             "GS-API-001"
           ]
         },
@@ -1498,6 +1513,7 @@
             "GS-API-002",
             "GS-API-003",
             "GS-API-017",
+            "GS-API-021",
             "GS-API-001"
           ]
         },
@@ -1511,6 +1527,7 @@
             "GS-API-002",
             "GS-API-011",
             "GS-API-003",
+            "GS-API-021",
             "GS-API-001"
           ]
         },
@@ -1528,6 +1545,7 @@
             "GS-API-011",
             "GS-API-003",
             "GS-API-017",
+            "GS-API-021",
             "GS-API-001"
           ]
         },
@@ -1547,6 +1565,7 @@
             "GS-API-003",
             "GS-API-017",
             "GS-API-019",
+            "GS-API-021",
             "GS-API-001"
           ]
         },
@@ -1566,6 +1585,7 @@
             "GS-API-003",
             "GS-API-017",
             "GS-API-019",
+            "GS-API-021",
             "GS-API-001"
           ]
         },
@@ -1585,6 +1605,7 @@
             "GS-API-003",
             "GS-API-017",
             "GS-API-019",
+            "GS-API-021",
             "GS-API-001"
           ]
         },
@@ -1615,6 +1636,7 @@
             "GS-API-020",
             "GS-API-011",
             "GS-API-003",
+            "GS-API-021",
             "GS-API-001"
           ]
         },
@@ -1631,6 +1653,7 @@
             "GS-API-011",
             "GS-API-017",
             "GS-API-003",
+            "GS-API-021",
             "GS-API-001"
           ]
         },
@@ -1663,6 +1686,7 @@
             "GS-API-020",
             "GS-API-003",
             "GS-API-039",
+            "GS-API-021",
             "GS-API-001"
           ]
         },
@@ -1679,6 +1703,7 @@
             "GS-API-020",
             "GS-API-003",
             "GS-API-039",
+            "GS-API-021",
             "GS-API-001"
           ]
         },
@@ -1702,6 +1727,7 @@
             "GS-API-172",
             "GS-API-173",
             "GS-API-174",
+            "GS-API-021",
             "GS-API-002",
             "GS-API-018",
             "GS-API-072",
@@ -2473,6 +2499,7 @@
           "permission": "",
           "errors": [
             "GS-API-008",
+            "GS-API-021",
             "GS-API-120",
             "GS-API-121",
             "GS-API-122",
@@ -3240,7 +3267,7 @@
     },
     {
       "name": "ListenOptions",
-      "definition": "{ readonly again?: \"ignore\" | \"restart\" | \"stop\" | \"queue\" | \"parallel\" }"
+      "definition": "{ readonly again?: \"ignore\" | \"restart\" | \"stop\" | \"queue\" | \"parallel\"; readonly scope?: Scope }"
     },
     {
       "name": "KeyListenOptions",
@@ -3624,11 +3651,11 @@
     },
     {
       "name": "HardwareClaimOptions",
-      "definition": "{ readonly wait?: boolean; readonly onWanted?: (by: string) => boolean | Promise<boolean> }"
+      "definition": "{ readonly wait?: boolean; readonly onWanted?: (by: string) => boolean | Promise<boolean>; readonly scope?: Scope }"
     },
     {
       "name": "NetListenOptions",
-      "definition": "{ readonly origins?: readonly string[] }"
+      "definition": "{ readonly origins?: readonly string[]; readonly scope?: Scope }"
     },
     {
       "name": "NetRequest",
@@ -3648,7 +3675,7 @@
     },
     {
       "name": "SpeechListenOptions",
-      "definition": "{ readonly engine?: string; readonly language?: string; readonly confidence?: number }"
+      "definition": "{ readonly engine?: string; readonly language?: string; readonly confidence?: number; readonly scope?: Scope }"
     },
     {
       "name": "SpeechHeard",
@@ -3667,8 +3694,12 @@
       "definition": "Uint8Array | ArrayBuffer | ArrayBufferView | readonly number[]"
     },
     {
+      "name": "Scope",
+      "definition": "\"task\" | \"logic\""
+    },
+    {
       "name": "SerialOptions",
-      "definition": "{ readonly baudRate?: number; readonly dataBits?: 5 | 6 | 7 | 8; readonly parity?: \"none\" | \"even\" | \"odd\" | \"mark\" | \"space\"; readonly stopBits?: 1 | 1.5 | 2; readonly flowControl?: \"none\" | \"hardware\" | \"software\"; readonly dtr?: boolean; readonly rts?: boolean }"
+      "definition": "{ readonly baudRate?: number; readonly dataBits?: 5 | 6 | 7 | 8; readonly parity?: \"none\" | \"even\" | \"odd\" | \"mark\" | \"space\"; readonly stopBits?: 1 | 1.5 | 2; readonly flowControl?: \"none\" | \"hardware\" | \"software\"; readonly dtr?: boolean; readonly rts?: boolean; readonly scope?: Scope }"
     },
     {
       "name": "SerialSignals",
@@ -3708,7 +3739,7 @@
     },
     {
       "name": "MediaFrameOptions",
-      "definition": "{ readonly fps?: number; readonly size?: number; readonly region?: Region }"
+      "definition": "{ readonly fps?: number; readonly size?: number; readonly region?: Region; readonly scope?: Scope }"
     },
     {
       "name": "ConvertInput",
@@ -3756,7 +3787,7 @@
     },
     {
       "name": "NetSocketOptions",
-      "definition": "{ readonly protocols?: readonly string[] }"
+      "definition": "{ readonly protocols?: readonly string[]; readonly scope?: Scope }"
     },
     {
       "name": "NetMessageEvent",

@@ -18,7 +18,7 @@ Positions are ratios of the phone picture: (0, 0) is the top left corner and (1,
 - [`net`](net.md): Web services over https and WebSocket, made by GameScrcpy for the logic, and connections from programs on this computer over HTTP on 127.0.0.1. The logic of an extension needs the permission network, which lists the hosts it may reach, and network.listen to listen.
 - [`speech`](speech.md): Reading text aloud and listening for voice commands, with Windows or an engine that an extension provides; the logic of an extension needs the permission speech.listen to listen.
 - [`window`](window.md): The phone's mirror window.
-- [`vision`](vision.md): Finding pictures in the phone's picture: the next frame, or the picture already shown when none comes within 0.25 s.
+- [`vision`](vision.md): Finding pictures in the phone's picture, in the frame that comes after each look.
 - [`res`](res.md): The named points, regions and paths of the profile, kept in res/resources.json by the vision workbench.
 - [`math`](math.md): Numbers and positions.
 - [`list`](list.md): Lists of values, changed in place.
@@ -650,7 +650,7 @@ The system nodes of the installed native extensions, by extension; GameScrcpy wr
 | Member | Description |
 |---|---|
 | `call<T = StoreValue>(service: string, args?: StoreValue): Promise<T>` | Calls a service of an extension, named "<extension id>/<service>" as its manifest declares it in contributes.services, with arguments that its input schema accepts, and gives the result, which its output schema checks. The logic of an extension may call the services of the extensions it lists in dependencies, optional ones too, and its own; your own logic may call any service of an extension that is on. Cancelling the task cancels the call. Throws GS-API-146 when no extension that is on offers the service or its app script has not provided it within 10 seconds, GS-API-147 when this extension does not depend on the one that offers it, GS-API-148 when the arguments or the result do not match the schemas or are not JSON of at most 252 KiB, and GS-API-149 with the service's own message when it fails, or when it takes longer than 10 seconds. |
-| `provide<A = any>(name: string, handler: (args: A, context: ServiceContext) => StoreValue \| void \| Promise<StoreValue \| void>): Subscription` | Answers the calls of a service that the extension declares in contributes.services with this app script as its script. Each call runs as a task of its own with the permissions that both the calling extension and this one have; what the handler returns is the result (nothing gives null), and when it throws the call fails with its message. Providing the same name again replaces the handler; dispose() stops answering. Throws GS-API-145 when the extension does not declare the service for this script, and GS-API-008 when the handler is not a function. |
+| `provide<A = any>(name: string, handler: (args: A, context: ServiceContext) => StoreValue \| void \| Promise<StoreValue \| void>): Subscription` | Answers the calls of a service that the extension declares in contributes.services with this app script as its script. Each call runs as a task of its own with the permissions that both the calling extension and this one have; what the handler returns is the result (nothing gives null), and when it throws the call fails with its message. Providing the same name again replaces the handler; dispose() stops answering, and so does the end of the logic, but a task ending does not. Throws GS-API-145 when the extension does not declare the service for this script, and GS-API-008 when the handler is not a function. |
 
 ### HardwareDevice
 
@@ -971,10 +971,10 @@ type ServiceContext = TaskContext & { readonly caller: string; readonly permissi
 
 ### ListenOptions
 
-What happens when the event comes again while the last task it started is still running: ignore it (default), restart (cancel the running task first), stop (only cancel the running task), queue (run after it) or parallel (run both).
+again is what happens when the event comes again while the last task it started is still running: ignore it (default), restart (cancel the running task first), stop (only cancel the running task), queue (run after it) or parallel (run both). scope is "task" (the default) to stop listening when the task that registered the listener ends, or "logic" to keep listening until dispose() or the logic stops.
 
 ```ts
-type ListenOptions = { readonly again?: "ignore" | "restart" | "stop" | "queue" | "parallel" };
+type ListenOptions = { readonly again?: "ignore" | "restart" | "stop" | "queue" | "parallel"; readonly scope?: Scope };
 ```
 
 ### KeyListenOptions
@@ -1739,18 +1739,18 @@ type HardwareInfo = { readonly id: string; readonly kind: HardwareKind; readonly
 
 ### HardwareClaimOptions
 
-wait asks whoever holds the hardware to let it go and waits up to 3 seconds for it. onWanted is called with the name of whoever wants the hardware this logic holds; return true to let it go, and it is released for them.
+wait asks whoever holds the hardware to let it go and waits up to 3 seconds for it. onWanted is called with the name of whoever wants the hardware this logic holds; return true to let it go, and it is released for them. scope is "task" (the default) to let the claim go when the task that made it ends, or "logic" to keep it until hardware.release() or the logic stops.
 
 ```ts
-type HardwareClaimOptions = { readonly wait?: boolean; readonly onWanted?: (by: string) => boolean | Promise<boolean> };
+type HardwareClaimOptions = { readonly wait?: boolean; readonly onWanted?: (by: string) => boolean | Promise<boolean>; readonly scope?: Scope };
 ```
 
 ### NetListenOptions
 
-Up to 16 sites, such as "https://example.com", whose pages may call the server from a browser; pages from the server itself always may, and pages whose origin is null, such as local files, may not.
+origins is up to 16 sites, such as "https://example.com", whose pages may call the server from a browser; pages from the server itself always may, and pages whose origin is null, such as local files, may not. scope is "task" (the default) to close the server when the task that opened it ends, or "logic" to keep it until close() or the logic stops.
 
 ```ts
-type NetListenOptions = { readonly origins?: readonly string[] };
+type NetListenOptions = { readonly origins?: readonly string[]; readonly scope?: Scope };
 ```
 
 ### NetRequest
@@ -1787,10 +1787,10 @@ type SpeechVoicesOptions = { readonly engine?: string };
 
 ### SpeechListenOptions
 
-engine is the id of an engine from speech.engines() that listens; language is one of its languages, such as "zh-CN" or "en-US"; confidence, from 0 to 1, is how sure the engine must be before the handler runs.
+engine is the id of an engine from speech.engines() that listens; language is one of its languages, such as "zh-CN" or "en-US"; confidence, from 0 to 1, is how sure the engine must be before the handler runs; scope is "task" (the default) to close the listener when the task that opened it ends, or "logic" to keep it until close() or the logic stops.
 
 ```ts
-type SpeechListenOptions = { readonly engine?: string; readonly language?: string; readonly confidence?: number };
+type SpeechListenOptions = { readonly engine?: string; readonly language?: string; readonly confidence?: number; readonly scope?: Scope };
 ```
 
 ### SpeechHeard
@@ -1825,12 +1825,20 @@ Bytes to send: a Uint8Array, another typed array or a list of numbers from 0 to 
 type HardwareBytes = Uint8Array | ArrayBuffer | ArrayBufferView | readonly number[];
 ```
 
+### Scope
+
+How long a resource lasts: "task" closes it when the task that opened it ends, "logic" keeps it until close() or dispose(), or until the logic stops or the script is reloaded.
+
+```ts
+type Scope = "task" | "logic";
+```
+
 ### SerialOptions
 
 How a serial port talks: 115200 baud (50 to 4000000), 8 data bits, no parity, 1 stop bit and no flow control unless given, with the DTR and RTS lines on.
 
 ```ts
-type SerialOptions = { readonly baudRate?: number; readonly dataBits?: 5 | 6 | 7 | 8; readonly parity?: "none" | "even" | "odd" | "mark" | "space"; readonly stopBits?: 1 | 1.5 | 2; readonly flowControl?: "none" | "hardware" | "software"; readonly dtr?: boolean; readonly rts?: boolean };
+type SerialOptions = { readonly baudRate?: number; readonly dataBits?: 5 | 6 | 7 | 8; readonly parity?: "none" | "even" | "odd" | "mark" | "space"; readonly stopBits?: 1 | 1.5 | 2; readonly flowControl?: "none" | "hardware" | "software"; readonly dtr?: boolean; readonly rts?: boolean; readonly scope?: Scope };
 ```
 
 ### SerialSignals
@@ -1907,10 +1915,10 @@ type AiAskOptions = { readonly picture?: boolean | Region | RegionName; readonly
 
 ### MediaFrameOptions
 
-How media.frames() takes frames: at most fps a second, from 0.1 to 10 (2 by default); the long side at most size pixels, a whole number from 64 to 1920 (640 by default); only region, a part of the picture in ratios, when it is given.
+How media.frames() takes frames: at most fps a second, from 0.1 to 10 (2 by default); the long side at most size pixels, a whole number from 64 to 1920 (640 by default); only region, a part of the picture in ratios, when it is given; scope "task" (the default) to stop when the task that asked ends, or "logic" to keep them until dispose() or the logic stops.
 
 ```ts
-type MediaFrameOptions = { readonly fps?: number; readonly size?: number; readonly region?: Region };
+type MediaFrameOptions = { readonly fps?: number; readonly size?: number; readonly region?: Region; readonly scope?: Scope };
 ```
 
 ### ConvertInput
@@ -2003,10 +2011,10 @@ type NetResponse = { readonly status: number; readonly url: string; readonly hea
 
 ### NetSocketOptions
 
-Up to 8 subprotocols to offer the server, such as "graphql-ws"; the protocol of the socket says which one it took.
+protocols is up to 8 subprotocols to offer the server, such as "graphql-ws"; the protocol of the socket says which one it took. scope is "task" (the default) to close the socket when the task that opened it ends, or "logic" to keep it until close() or the logic stops.
 
 ```ts
-type NetSocketOptions = { readonly protocols?: readonly string[] };
+type NetSocketOptions = { readonly protocols?: readonly string[]; readonly scope?: Scope };
 ```
 
 ### NetMessageEvent
