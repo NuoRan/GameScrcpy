@@ -244,6 +244,30 @@ TEST_CASE("a new video session releases held touches and rebuilds, a detached ch
     CHECK(rig.host.activeTouches() == 0);
 }
 
+TEST_CASE("R11: a sink that replaces another gets the held fingers pressed again, and the engine keeps its state")
+{
+    Rig rig;
+    rig.host.setActive(true, 0us);
+    rig.host.key(kSpace, 1000us);
+    REQUIRE(rig.host.activeTouches() == 1);
+    REQUIRE(rig.sink.frames.size() == 1);
+
+    RecordingSink replacement;
+    rig.channel->attach(replacement);
+    rig.host.wake(2000us);
+    REQUIRE(replacement.frames.size() == 2);
+    CHECK(replacement.frames[0].videoSession == 7);
+    CHECK(replacement.frames[0].points[0].action == protocol::TouchAction::Cancel);
+    CHECK(replacement.frames[1].videoSession == 7);
+    CHECK(replacement.frames[1].points[0].action == protocol::TouchAction::Down);
+    CHECK(rig.host.activeTouches() == 1);
+
+    rig.host.key(kSpaceUp, 3000us);
+    REQUIRE(replacement.frames.size() == 3);
+    CHECK(replacement.frames.back().points[0].action == protocol::TouchAction::Up);
+    CHECK(rig.sink.frames.size() == 1);
+}
+
 TEST_CASE("deactivating releases every held touch (ADR-0069)")
 {
     Rig rig;

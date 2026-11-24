@@ -29,6 +29,8 @@ struct ScreenGeometry {
     double safeTop = 0.0;
     double safeRight = 0.0;
     double safeBottom = 0.0;
+
+    friend bool operator==(const ScreenGeometry&, const ScreenGeometry&) = default;
 };
 
 class CoordinateMapper

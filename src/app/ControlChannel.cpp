@@ -129,27 +129,37 @@ bool SessionControlSink::padDestroy(const protocol::UhidDestroy& destroy)
 
 void ControlChannel::attach(ControlSink& sink)
 {
+    bool replaced = false;
     {
         std::unique_lock lock(m_mutex);
         m_sendersDone.wait(lock, [this] { return m_senders == 0; });
-        if (m_sink != nullptr && m_sink != &sink) {
+        replaced = m_sink != &sink;
+        if (replaced && m_sink != nullptr) {
             m_sink->detached();
         }
         m_sink = &sink;
         m_sink->setTouchWaitLimit(touchWaitLimit());
+    }
+    if (replaced) {
+        m_sinkEpoch.fetch_add(1, std::memory_order_acq_rel);
     }
     changed();
 }
 
 void ControlChannel::detach()
 {
+    bool had = false;
     {
         std::unique_lock lock(m_mutex);
-        if (m_sink != nullptr) {
+        had = m_sink != nullptr;
+        if (had) {
             m_sink->detached();
         }
         m_sink = nullptr;
         m_sendersDone.wait(lock, [this] { return m_senders == 0; });
+    }
+    if (had) {
+        m_sinkEpoch.fetch_add(1, std::memory_order_acq_rel);
     }
     changed();
 }
@@ -231,6 +241,12 @@ std::optional<InputScreen> ControlChannel::screen() const
 {
     const std::scoped_lock lock(m_mutex);
     return m_screen;
+}
+
+bool ControlChannel::attached() const
+{
+    const std::scoped_lock lock(m_mutex);
+    return m_sink != nullptr;
 }
 
 SinkCapabilities ControlChannel::capabilities() const

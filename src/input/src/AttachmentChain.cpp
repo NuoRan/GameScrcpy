@@ -26,7 +26,7 @@ AttachmentChain::AttachmentChain(PointerAllocator& pointers, TouchFrameBuilder& 
     , m_factory(factory)
     , m_control(std::move(control))
     , m_inputs(inputs)
-    , m_out(pointers, frames, this, std::move(starved))
+    , m_out(pointers, frames, this, starved)
 {
 }
 

@@ -215,7 +215,6 @@ private:
     bool m_active = false;
     bool m_locked = false;
     bool m_peeking = false;
-    bool m_relocking = false;
     std::uint8_t m_heldMouse = 0;
     std::vector<input::InputSource> m_down;
     std::vector<std::pair<input::InputSource, input::Vec2>> m_pushed;

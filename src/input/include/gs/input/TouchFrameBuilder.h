@@ -32,6 +32,7 @@ public:
 
     void setTick(Microseconds tick) noexcept { m_tick = tick; }
     void setVideoSession(std::uint16_t session) noexcept { m_videoSession = session; }
+    [[nodiscard]] std::uint16_t videoSession() const noexcept { return m_videoSession; }
 
     void down(std::uint8_t pointerId, Vec2 position);
     void move(std::uint8_t pointerId, Vec2 position);

@@ -1396,6 +1396,68 @@ TEST_CASE("a multi-press holds every place in one frame while its key is held an
     CHECK_FALSE(h.engine.controlStatus("peekFire")->touching);
 }
 
+TEST_CASE("R11: a new geometry moves every control without losing the state or the lock the user set")
+{
+    Recorder recorder;
+    MappingEngine engine(Harness::load(R"("controls":[
+        {"id":"jump","type":"hold","anchor":"bottomRight","offset":[-0.2,-0.2],"inputs":{"press":"Space"}},
+        {"id":"look","type":"camera","lockKey":"Backquote","inputs":{"look":"Mouse.Move"}}],
+        "vars":[{"id":"bag"}]})"),
+                         EngineConfig{.screen = {.width = 2400, .height = 1080},
+                                      .refreshHz = 60.0,
+                                      .pacingTick = Microseconds{0}},
+                         recorder, recorder);
+    engine.setState("bag", Switch::On, ms(0));
+    engine.setCameraLock(Switch::On, ms(10));
+    CHECK(engine.cameraLocked());
+    engine.buttonDown(source("Space"), ms(20));
+    REQUIRE(engine.activeTouches() == 1);
+    const std::uint16_t landed = recorder.frames.back().points.back().x;
+
+    CHECK(engine.retarget({.width = 1080, .height = 2400}, 9, ms(30)));
+    CHECK(engine.state("bag") == true);
+    CHECK(engine.cameraLocked());
+    CHECK(engine.activeTouches() == 0);
+    REQUIRE(recorder.frames.size() == 2);
+    CHECK(recorder.frames.back().points.back().action == TouchAction::Cancel);
+
+    engine.buttonDown(source("Space"), ms(40));
+    REQUIRE(engine.activeTouches() == 1);
+    CHECK(recorder.frames.back().videoSession == 9);
+    CHECK(recorder.frames.back().points.back().x != landed);
+
+    CHECK_FALSE(engine.retarget({.width = 1080, .height = 2400}, 9, ms(50)));
+    CHECK(engine.activeTouches() == 1);
+    engine.buttonUp(source("Space"), ms(60));
+    CHECK(engine.activeTouches() == 0);
+}
+
+TEST_CASE("R11: a new video session on the same geometry lifts the fingers on the old one before anything is pressed again")
+{
+    Recorder recorder;
+    MappingEngine engine(Harness::load(
+                             R"("controls":[{"id":"jump","type":"hold","inputs":{"press":"Space"}}])"),
+                         EngineConfig{.screen = {.width = 2400, .height = 1080},
+                                      .refreshHz = 60.0,
+                                      .pacingTick = Microseconds{0}},
+                         recorder, recorder);
+    engine.buttonDown(source("Space"), ms(0));
+    REQUIRE(engine.activeTouches() == 1);
+    const std::size_t sent = recorder.frames.size();
+
+    CHECK(engine.retarget({.width = 2400, .height = 1080}, 5, ms(10)));
+    REQUIRE(recorder.frames.size() == sent + 1);
+    CHECK(recorder.frames.back().videoSession == 0);
+    CHECK(recorder.frames.back().points.back().action == TouchAction::Cancel);
+    CHECK(engine.activeTouches() == 0);
+
+    engine.resumeHeld(source("Space"), ms(20));
+    REQUIRE(recorder.frames.size() == sent + 2);
+    CHECK(recorder.frames.back().videoSession == 5);
+    CHECK(recorder.frames.back().points.back().action == TouchAction::Down);
+    CHECK(engine.activeTouches() == 1);
+}
+
 TEST_CASE("a temporary cursor frees the mouse while held, keeps the lock and only works while locked (ADR-0094)")
 {
     Harness h(R"("controls":[{"id":"fire","type":"hold","inputs":{"press":"Mouse.Left"}},

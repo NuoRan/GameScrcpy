@@ -66,6 +66,7 @@ struct EngineConfig {
     std::uint32_t seed = 0;
     std::optional<Chord> defaultLockKey;
     std::shared_ptr<ModuleFactory> modules;
+    bool locked = false;
 };
 
 enum class CursorPhase : std::uint8_t { Down, Move, Up, Cancel };
@@ -92,6 +93,7 @@ public:
     void setVideoSession(std::uint16_t session) noexcept { m_builder.setVideoSession(session); }
     void setRefreshHz(double hz) noexcept;
     void setTouchRateHz(int hz) noexcept;
+    bool retarget(const ScreenGeometry& geometry, std::uint16_t session, Microseconds now);
 
     void setCameraLock(Switch action, Microseconds now);
     bool setState(std::string_view id, Switch action, Microseconds now);
@@ -251,6 +253,8 @@ private:
     std::vector<WheelRelease> m_wheelReleases;
     bool m_hasCamera = false;
     bool m_compiled = false;
+    Profile m_profile;
+    std::vector<std::optional<Control>> m_tuned;
 
     std::vector<ControlState> m_controls;
     std::vector<Entry> m_entries;
