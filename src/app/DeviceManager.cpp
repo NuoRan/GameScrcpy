@@ -1438,27 +1438,9 @@ bool DeviceManager::openDraftPreviewAt(const QString& target, const QString& ser
         }
     }
     const QString id = target.section(u':', 1);
-    int index = serial.isEmpty() ? -1 : indexOf(serial);
-    if (index < 0 || m_rows[static_cast<std::size_t>(index)].mirror == nullptr) {
-        index = -1;
-        for (int at = 0; at < static_cast<int>(m_rows.size()); ++at) {
-            const Row& row = m_rows[static_cast<std::size_t>(at)];
-            if (row.mirror != nullptr && row.profileId == id) {
-                index = at;
-                break;
-            }
-        }
-    }
+    const int index = serial.isEmpty() ? -1 : indexOf(serial);
     if (index < 0) {
-        for (int at = 0; at < static_cast<int>(m_rows.size()); ++at) {
-            if (m_rows[static_cast<std::size_t>(at)].mirror != nullptr) {
-                index = at;
-                break;
-            }
-        }
-    }
-    if (index < 0) {
-        problem = tr("Start mirroring a phone first; the key mapping editor draws the keys on its picture");
+        problem = tr("Choose the phone to show the draft on first");
         return false;
     }
     Row& row = m_rows[static_cast<std::size_t>(index)];
@@ -1525,7 +1507,27 @@ bool DeviceManager::openDraftPreviewAt(const QString& target, const QString& ser
 bool DeviceManager::openDraftPreview(const QString& target)
 {
     QString problem;
-    if (openDraftPreviewAt(target, QString(), problem)) {
+    const QString id = target.section(u':', 1);
+    QString onProfile;
+    for (const Row& row : m_rows) {
+        if (row.mirror != nullptr && row.profileId == id) {
+            onProfile = row.serial;
+            break;
+        }
+    }
+    if (onProfile.isEmpty()) {
+        const QString text =
+            tr("No phone is mirroring with %1, so there is nothing to show the draft on").arg(profileName(id));
+        for (const Row& row : m_rows) {
+            if (row.mirror != nullptr) {
+                row.mirror->showToast(text, QStringLiteral("triangle-alert"));
+                return false;
+            }
+        }
+        notifyMain(tr("The draft cannot be shown"), text);
+        return false;
+    }
+    if (openDraftPreviewAt(target, onProfile, problem)) {
         return true;
     }
     for (const Row& row : m_rows) {
@@ -4367,12 +4369,18 @@ QVariantList DeviceManager::mirrors() const
         if (row.mirror == nullptr) {
             continue;
         }
+        const ProfileEditor* editor = row.mirror->editor();
+        const bool preview = editor != nullptr && editor->preview();
+        const QString previewTarget = preview ? editor->previewTarget() : QString();
         list.append(QVariantMap{{QStringLiteral("serial"), row.serial},
                                 {QStringLiteral("name"), row.name()},
                                 {QStringLiteral("app"), row.foregroundApp},
                                 {QStringLiteral("profileId"), row.profileId},
                                 {QStringLiteral("profileName"), profileName(row.profileId)},
-                                {QStringLiteral("editingId"), row.editingId}});
+                                {QStringLiteral("editingId"), row.editingId},
+                                {QStringLiteral("previewTarget"), previewTarget},
+                                {QStringLiteral("previewId"),
+                                 previewTarget.isEmpty() ? QString() : previewTarget.section(u':', 1)}});
     }
     return list;
 }

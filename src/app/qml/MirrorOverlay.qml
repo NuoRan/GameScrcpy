@@ -2301,7 +2301,11 @@ Item {
         editorUnsaved: overlay.keymapItem !== null && overlay.keymapItem.unsaved
         context: {
             const mirror = DeviceManager.mirrors.find(each => each.serial === overlay.serial) ?? {}
-            const profile = overlay.editing ? (mirror.editingId ?? overlay.profileId) : overlay.profileId
+            const editing = mirror.editingId ?? ""
+            const previewing = mirror.previewId ?? ""
+            const profile = overlay.editing
+                            ? (editing !== "" ? editing : (previewing !== "" ? previewing : overlay.profileId))
+                            : overlay.profileId
             const entry = ProfileLibrary.entries.find(each => each.id === profile) ?? {}
             return {
                 serial: overlay.serial,
