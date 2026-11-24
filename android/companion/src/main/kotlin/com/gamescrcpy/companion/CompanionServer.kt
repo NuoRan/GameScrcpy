@@ -59,7 +59,6 @@ class CompanionServer(
         var lastBox: InputBox? = null
         var clientGoodbye = false
         var writing = false
-        var version = Constants.COMPANION_VERSION
 
         @Volatile
         var session: SettingsSync.Link? = null
@@ -129,8 +128,8 @@ class CompanionServer(
                 return
             }
             link.lastOverlay = info
-            link.enqueue(Outgoing.Send(overlayChangedMessage(info, link.version)))
-            overlayProblem(info, link.version)?.let { link.enqueue(Outgoing.Send(it)) }
+            link.enqueue(Outgoing.Send(overlayChangedMessage(info)))
+            overlayProblem(info)?.let { link.enqueue(Outgoing.Send(it)) }
         }
     }
 
@@ -306,7 +305,6 @@ class CompanionServer(
             )
             return
         }
-        link.version = first.version
         when (admit(link, first.token)) {
             Admission.CLOSED -> return
             Admission.REFUSED -> {
@@ -392,8 +390,8 @@ class CompanionServer(
             previous = active
             active = link
             link.lastOverlay = overlayInfo
-            link.enqueue(Outgoing.Send(welcome(overlayInfo, link.version)))
-            overlayProblem(overlayInfo, link.version)?.let { link.enqueue(Outgoing.Send(it)) }
+            link.enqueue(Outgoing.Send(welcome(overlayInfo)))
+            overlayProblem(overlayInfo)?.let { link.enqueue(Outgoing.Send(it)) }
             val box = ime.box
             link.lastBox = box
             if (box != InputBox.HIDDEN) {
@@ -531,19 +529,19 @@ class CompanionServer(
         else -> ErrorCode.MALFORMED_FRAME
     }
 
-    private fun welcome(info: OverlayInfo, version: Int): Messages.CompanionWelcome {
+    private fun welcome(info: OverlayInfo): Messages.CompanionWelcome {
         val message = Messages.CompanionWelcome()
-        message.version = version
-        message.overlay = statusOf(info, version)
+        message.version = Constants.COMPANION_VERSION
+        message.overlay = statusOf(info)
         message.width = dimension(info, info.width)
         message.height = dimension(info, info.height)
         message.rotation = info.rotation.coerceIn(0, 3)
         return message
     }
 
-    private fun overlayChangedMessage(info: OverlayInfo, version: Int): Messages.OverlayChanged {
+    private fun overlayChangedMessage(info: OverlayInfo): Messages.OverlayChanged {
         val message = Messages.OverlayChanged()
-        message.overlay = statusOf(info, version)
+        message.overlay = statusOf(info)
         message.width = dimension(info, info.width)
         message.height = dimension(info, info.height)
         message.rotation = info.rotation.coerceIn(0, 3)
@@ -559,8 +557,8 @@ class CompanionServer(
         return message
     }
 
-    private fun overlayProblem(info: OverlayInfo, version: Int): Messages.OverlayProblem? {
-        if (statusOf(info, version) != OverlayStatus.FAILED) {
+    private fun overlayProblem(info: OverlayInfo): Messages.OverlayProblem? {
+        if (statusOf(info) != OverlayStatus.FAILED) {
             return null
         }
         val message = Messages.OverlayProblem()
@@ -568,17 +566,8 @@ class CompanionServer(
         return message
     }
 
-    private fun statusOf(info: OverlayInfo, version: Int): OverlayStatus {
-        if (info.granted) {
-            return OverlayStatus.GRANTED
-        }
-        val status = OverlayFailures.statusOf(info.failure)
-        return if (status == OverlayStatus.FAILED && version < Constants.COMPANION_OVERLAY_PROBLEM_VERSION) {
-            OverlayStatus.NO_PERMISSION
-        } else {
-            status
-        }
-    }
+    private fun statusOf(info: OverlayInfo): OverlayStatus =
+        if (info.granted) OverlayStatus.GRANTED else OverlayFailures.statusOf(info.failure)
 
     private fun dimension(info: OverlayInfo, value: Int): Int =
         if (info.granted) value.coerceIn(0, MAX_U16) else 0

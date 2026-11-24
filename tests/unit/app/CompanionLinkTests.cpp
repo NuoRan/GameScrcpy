@@ -571,8 +571,7 @@ private:
                 reply.height = 2400;
                 reply.rotation = m_rotation;
                 write(c, reply);
-                if (reply.overlay == protocol::OverlayStatus::Failed &&
-                    reply.version >= protocol::kCompanionOverlayProblemVersion) {
+                if (reply.overlay == protocol::OverlayStatus::Failed) {
                     protocol::OverlayProblem problem;
                     problem.problem = m_overlayProblem;
                     write(c, problem);

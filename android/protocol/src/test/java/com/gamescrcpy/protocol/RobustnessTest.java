@@ -306,8 +306,6 @@ class RobustnessTest {
         assertFalse(FrameContext.CONTROL.allows(MessageType.OVERLAY_PROBLEM));
         assertFalse(FrameContext.HANDSHAKE.allows(MessageType.OVERLAY_PROBLEM));
         assertEquals(Direction.TO_CLIENT, MessageType.OVERLAY_PROBLEM.direction());
-        assertEquals(3, Constants.COMPANION_OVERLAY_PROBLEM_VERSION);
-        assertTrue(Constants.COMPANION_OVERLAY_PROBLEM_VERSION <= Constants.COMPANION_VERSION);
     }
 
     @Test

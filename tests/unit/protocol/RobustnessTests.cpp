@@ -370,8 +370,6 @@ TEST_CASE("R11: the reason an overlay cannot be added is a version 3 message fro
     CHECK_FALSE(isAllowedIn(FrameContext::Control, type));
     CHECK_FALSE(isAllowedIn(FrameContext::Handshake, type));
     CHECK(directionOf(type) == Direction::ToClient);
-    CHECK(kCompanionOverlayProblemVersion == 3);
-    CHECK(kCompanionOverlayProblemVersion <= kCompanionVersion);
     CHECK(enumName(OverlayStatus::Failed) == "failed");
 }
 
@@ -389,7 +387,6 @@ TEST_CASE("ADR-0112: the companion's settings snapshot and setting change stay i
     CHECK(directionOf(static_cast<std::uint16_t>(MessageType::CompanionSettings)) == Direction::ToServer);
     CHECK(directionOf(static_cast<std::uint16_t>(MessageType::CompanionSettingChange)) == Direction::ToClient);
     CHECK(kCompanionVersion == 3);
-    CHECK(kCompanionSettingsVersion == 2);
     CHECK(CompanionHello{}.version == 3);
 
     const CompanionSettings defaults;

@@ -711,8 +711,12 @@ std::optional<CompanionNotice> CompanionLink::install(const std::stop_token& sto
     const std::string output = outputOf(*result);
     const std::string reason = installReasonOf(output);
     if (result->exitCode != 0 || !reason.empty()) {
-        return noticeOf(CompanionEvent::InstallFailed,
-                        reason.empty() ? detailOf(*result) : std::format("{} ({})", detailOf(*result), reason));
+        std::string detail = output;
+        if (result->exitCode != 0) {
+            detail = detail.empty() ? std::format("the command ended with {}", result->exitCode)
+                                    : std::format("{} (the command ended with {})", detail, result->exitCode);
+        }
+        return noticeOf(CompanionEvent::InstallFailed, detail);
     }
     log::info(kLog, "[{}] the companion app is installed", m_serial);
     return std::nullopt;
@@ -1125,8 +1129,7 @@ void CompanionLink::listen(CompanionChannel& channel)
             notify(changed);
             continue;
         }
-        if (const auto* problem = std::get_if<protocol::OverlayProblem>(&*message);
-            problem != nullptr && m_version >= protocol::kCompanionOverlayProblemVersion) {
+        if (const auto* problem = std::get_if<protocol::OverlayProblem>(&*message)) {
             CompanionNotice failed = noticeOf(CompanionEvent::OverlayProblem);
             failed.overlayProblem = problem->problem;
             notify(failed);

@@ -681,29 +681,6 @@ class CompanionServerTest {
     }
 
     @Test
-    fun r11AWindowThatCannotBeAddedIsToldAsMissingPermissionToAComputerThatOnlyKnowsVersion2() {
-        val recorder = Recorder()
-        val listener = SocketListener()
-        CompanionServer(listener, recorder, recorder, timing).use { server ->
-            server.setToken(token)
-            server.overlayChanged(OverlayInfo(granted = false, width = 0, height = 0, rotation = 0,
-                failure = OverlayFailure.Failed("WindowManager\$BadTokenException: Unable to add window")))
-            server.start()
-            Client(listener.port).use { client ->
-                client.send(hello(version = 2))
-                val welcome = assertInstanceOf(Messages.CompanionWelcome::class.java, client.read())
-                assertEquals(2, welcome.version)
-                assertEquals(OverlayStatus.NO_PERMISSION, welcome.overlay)
-                client.send(Messages.Ping().also {
-                    it.nonce = 3
-                    it.clientTimeUs = 5
-                })
-                assertInstanceOf(Messages.Pong::class.java, client.read())
-            }
-        }
-    }
-
-    @Test
     fun r11AWindowThatCannotBeAddedIsWelcomedWithItsReasonOnVersion3() {
         val recorder = Recorder()
         val listener = SocketListener()
