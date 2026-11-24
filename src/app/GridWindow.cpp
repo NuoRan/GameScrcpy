@@ -20,6 +20,8 @@
 #include <QVariant>
 #include <QVariantMap>
 
+#include <windows.h>
+
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -39,7 +41,6 @@ constexpr double kFitShare = 0.8;
 constexpr int kSizeSlack = 2;
 constexpr int kLeastWidth = 480;
 constexpr int kLeastHeight = 320;
-constexpr std::chrono::milliseconds kClipCheck{100};
 
 void setChanged(QObject& item, const char* name, const QVariant& value)
 {
@@ -60,8 +61,6 @@ GridWindow::GridWindow(const render::GraphicsDevice& graphics)
         const QSize wanted(qRound(area.width() * kScreenShare), qRound(area.height() * kScreenShare));
         setGeometry(QRect(area.center() - QPoint(wanted.width() / 2, wanted.height() / 2), wanted));
     }
-    m_clipGuard.setInterval(kClipCheck); // source-rule-allow R9: Windows drops the cursor clip on its own and pinning it again is the only way
-    connect(&m_clipGuard, &QTimer::timeout, this, &GridWindow::keepClip);
     updateTitle();
 }
 
@@ -396,6 +395,9 @@ bool GridWindow::event(QEvent* event)
         scheduleFit();
     } else if (type == QEvent::Move) {
         applyPointer();
+    } else if (type == QEvent::WindowActivate || type == QEvent::WindowDeactivate || type == QEvent::FocusIn ||
+               type == QEvent::FocusOut) {
+        applyPointer();
     } else if (type == QEvent::MouseButtonPress || type == QEvent::MouseButtonDblClick) {
         const auto* mouse = static_cast<const QMouseEvent*>(event);
         if (routePress(*mouse, type == QEvent::MouseButtonDblClick, m_forwarded)) {
@@ -417,6 +419,18 @@ bool GridWindow::event(QEvent* event)
         }
     }
     return QQuickWindow::event(event);
+}
+
+bool GridWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr* result)
+{
+    if (eventType == "windows_generic_MSG" && message != nullptr) {
+        const auto* msg = static_cast<const MSG*>(message);
+        if (msg->message == WM_ACTIVATEAPP || msg->message == WM_ACTIVATE || msg->message == WM_SETFOCUS ||
+            msg->message == WM_KILLFOCUS) {
+            restoreClip();
+        }
+    }
+    return QQuickWindow::nativeEvent(eventType, message, result);
 }
 
 bool GridWindow::routePress(const QMouseEvent& mouse, bool doubleClick, bool forwarded)
@@ -650,28 +664,30 @@ void GridWindow::applyPointer()
         if (!share.isEmpty() && platform::isInFront(window)) {
             setCursor(Qt::BlankCursor);
             m_clipped = platform::pinCursorInClientArea(window, share.center().x(), share.center().y());
-            if (!m_clipGuard.isActive()) {
-                m_clipGuard.start();
-            }
             return;
         }
     }
-    m_clipGuard.stop();
     unsetCursor();
     if (std::exchange(m_clipped, false)) {
         platform::releaseCursorClip();
     }
 }
 
-void GridWindow::keepClip()
+void GridWindow::restoreClip()
 {
-    const auto window = static_cast<std::uintptr_t>(winId());
-    const QRectF share = pictureShare(target());
-    if (share.isEmpty() || !platform::isInFront(window)) {
-        applyPointer();
+    if (!m_clipped) {
         return;
     }
-    m_clipped = platform::pinCursorInClientArea(window, share.center().x(), share.center().y());
+    const auto window = static_cast<std::uintptr_t>(winId());
+    const QRectF share = pictureShare(target());
+    if (m_foreground && !share.isEmpty() && !windowStates().testFlag(Qt::WindowMinimized) &&
+        platform::isInFront(window)) {
+        m_clipped = platform::pinCursorInClientArea(window, share.center().x(), share.center().y());
+        return;
+    }
+    if (std::exchange(m_clipped, false)) {
+        platform::releaseCursorClip();
+    }
 }
 
 void GridWindow::applyClaims()

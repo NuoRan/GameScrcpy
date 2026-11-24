@@ -51,7 +51,6 @@ constexpr int kLeastViewSide = 160;
 constexpr qreal kLeastZoom = 0.5;
 constexpr qreal kMostZoom = 2.0;
 constexpr std::chrono::milliseconds kTitleRest{2000};
-constexpr std::chrono::milliseconds kClipCheck{100};
 
 bool plain(Qt::WindowStates states)
 {
@@ -128,8 +127,6 @@ MirrorWindow::MirrorWindow(const render::GraphicsDevice& graphics, std::shared_p
     m_titleRest.setSingleShot(true); // source-rule-allow R9: resting on the title bar is what shows the toolbar
     m_titleRest.setInterval(kTitleRest);
     connect(&m_titleRest, &QTimer::timeout, this, &MirrorWindow::titleRested);
-    m_clipGuard.setInterval(kClipCheck); // source-rule-allow R9: Windows drops the cursor clip on its own and pinning it again is the only way
-    connect(&m_clipGuard, &QTimer::timeout, this, &MirrorWindow::keepClip);
     QCoreApplication::instance()->installNativeEventFilter(this);
     resize(360, 720);
 }
@@ -169,6 +166,9 @@ bool MirrorWindow::nativeEvent(const QByteArray& eventType, void* message, qintp
         } else if (msg->message == WM_SIZING && shapeSizing(message)) {
             *result = TRUE;
             return true;
+        } else if (msg->message == WM_ACTIVATEAPP || msg->message == WM_ACTIVATE || msg->message == WM_SETFOCUS ||
+                   msg->message == WM_KILLFOCUS) {
+            restoreClip();
         }
     }
     return QQuickWindow::nativeEvent(eventType, message, result);
@@ -1158,27 +1158,13 @@ void MirrorWindow::applyPointer()
         if (platform::isInFront(window)) {
             setCursor(Qt::BlankCursor);
             m_clipped = pinCursor(window);
-            if (!m_clipGuard.isActive()) {
-                m_clipGuard.start();
-            }
             return;
         }
     }
-    m_clipGuard.stop();
     unsetCursor();
     if (std::exchange(m_clipped, false)) {
         platform::releaseCursorClip();
     }
-}
-
-void MirrorWindow::keepClip()
-{
-    const auto window = static_cast<std::uintptr_t>(winId());
-    if (!platform::isInFront(window)) {
-        applyPointer();
-        return;
-    }
-    m_clipped = pinCursor(window);
 }
 
 bool MirrorWindow::pinCursor(std::uintptr_t window) const
@@ -1186,6 +1172,21 @@ bool MirrorWindow::pinCursor(std::uintptr_t window) const
     const QPointF center = pictureInWindow().center();
     return width() > 0 && height() > 0 &&
            platform::pinCursorInClientArea(window, center.x() / width(), center.y() / height());
+}
+
+void MirrorWindow::restoreClip()
+{
+    if (!m_clipped) {
+        return;
+    }
+    const auto window = static_cast<std::uintptr_t>(winId());
+    if (m_foreground && platform::isInFront(window) && !windowStates().testFlag(Qt::WindowMinimized)) {
+        m_clipped = pinCursor(window);
+        return;
+    }
+    if (std::exchange(m_clipped, false)) {
+        platform::releaseCursorClip();
+    }
 }
 
 bool MirrorWindow::handleEscape()
@@ -1440,6 +1441,9 @@ bool MirrorWindow::event(QEvent* event)
     } else if (type == QEvent::NonClientAreaMouseMove && m_overlay != nullptr && !m_locked && !m_mini) {
         QMetaObject::invokeMethod(m_overlay.data(), "revealToolbar");
     } else if (type == QEvent::Move) {
+        applyPointer();
+    } else if (type == QEvent::WindowActivate || type == QEvent::WindowDeactivate || type == QEvent::FocusIn ||
+               type == QEvent::FocusOut || type == QEvent::WindowStateChange) {
         applyPointer();
     }
     if (type == QEvent::MouseMove || type == QEvent::MouseButtonPress || type == QEvent::MouseButtonRelease ||

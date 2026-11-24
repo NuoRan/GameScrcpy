@@ -93,6 +93,7 @@ public slots:
 
 protected:
     bool event(QEvent* event) override;
+    bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
     void keyPressEvent(QKeyEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
 
@@ -126,7 +127,7 @@ private:
     void targetChanged();
     void focusTarget();
     void applyPointer();
-    void keepClip();
+    void restoreClip();
     void applyClaims();
     void centerCursor();
     void publishCells();
@@ -161,7 +162,6 @@ private:
     bool m_textInput = false;
     bool m_foreground = false;
     bool m_clipped = false;
-    QTimer m_clipGuard;
     std::shared_ptr<const input::Profile> m_profile;
     std::vector<input::CursorClaim> m_cursorClaims;
     QVariantList m_published;
