@@ -716,6 +716,41 @@ TEST_CASE("ADR-0112: extension pictures join the list of capture cards only with
     CHECK_FALSE(source.problem().empty());
 }
 
+TEST_CASE("R11: an extension picture whose paired sound source exists but cannot be opened says so (S-015)")
+{
+    ApplicationScope application;
+    Scratch scratch;
+    const fs::path folder = scratch / "gstest.native/1.0.0";
+    fs::create_directories(folder);
+    fs::copy_file(kTestDll, folder / "native.dll");
+    app::NativeExtensions registry({.program = kProgram, .storeRoot = scratch / ".store", .clock = nullptr});
+    app::NativeWanted wanted = mediaWanted(folder);
+    wanted.granted = {"media.capture"};
+    registry.apply({wanted});
+    const std::vector<app::MediaSourceDevice> sources = registry.mediaSources();
+    REQUIRE(sources.size() == 2);
+    const app::MediaSourceDevice video = sources[0];
+
+    Collector collector;
+    app::ExtensionVideoSource opened(
+        [&registry, video](exthost::MediaKind kind, const std::string& params) -> std::unique_ptr<app::SourceLease> {
+            return kind == exthost::MediaKind::Video ? registry.openSource(video, params) : nullptr;
+        },
+        [] { return std::string("phone-1"); }, [] { return true; });
+    REQUIRE(opened.start(collector, {}));
+    CHECK_FALSE(opened.givesSound());
+    CHECK(opened.problem().find("sound could not be opened") != std::string::npos);
+
+    app::ExtensionVideoSource plain(
+        [&registry, video](exthost::MediaKind kind, const std::string& params) -> std::unique_ptr<app::SourceLease> {
+            return kind == exthost::MediaKind::Video ? registry.openSource(video, params) : nullptr;
+        },
+        [] { return std::string("phone-1"); }, [] { return false; });
+    REQUIRE(plain.start(collector, {}));
+    CHECK_FALSE(plain.givesSound());
+    CHECK(plain.problem().empty());
+}
+
 TEST_CASE("ADR-0112: a mirror window is sent to a sink from its More menu with its picture letterboxed and its sound, "
           "and the sending stops with the window")
 {
