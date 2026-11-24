@@ -87,7 +87,7 @@ Returns `Promise<void>`. stable since API 1.
 
 Errors:
 
-- `GS-API-085` when the id is not a string that is not empty. Pass the id of a device from hardware.list().
+- `GS-API-085` when the id is not a string that is not empty, or no granted device has that id. Pass the id of a device from hardware.list(), or one the user allowed earlier; a device the user removed cannot be given up twice.
 - `GS-API-080` when the logic belongs to an extension whose manifest does not ask for the permission hardware. Add "hardware" to the permissions in the extension's manifest.
 
 ```ts

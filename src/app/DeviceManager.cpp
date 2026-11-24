@@ -8081,6 +8081,16 @@ void DeviceManager::companionNotice(const QString& serial, quint64 ticket, const
                               QStringLiteral("smartphone"));
         }
         return;
+    case CompanionEvent::NotificationsRefused:
+        qWarning("companion on %s cannot post notifications: %s", qUtf8Printable(row.name()),
+                 notice.detail.c_str());
+        if (mirror != nullptr) {
+            mirror->showToast(
+                tr("GameScrcpy Companion cannot show its notifications on the phone; allow notifications for it in "
+                   "the phone's settings"),
+                QStringLiteral("triangle-alert"));
+        }
+        return;
     case CompanionEvent::Connected:
         row.companionOverlay = notice.overlay;
         qInfo("companion on %s: the app is connected%s", qUtf8Printable(row.name()),

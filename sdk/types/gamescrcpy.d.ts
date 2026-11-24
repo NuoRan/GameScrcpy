@@ -3727,7 +3727,7 @@ declare namespace hardware {
     /**
      * Gives up the permission to use a device, as its remove button on the Extensions page does; the device closes if it is open.
      * @param id The id of an allowed device.
-     * @throws GS-API-085 when the id is not a string that is not empty. Pass the id of a device from hardware.list().
+     * @throws GS-API-085 when the id is not a string that is not empty, or no granted device has that id. Pass the id of a device from hardware.list(), or one the user allowed earlier; a device the user removed cannot be given up twice.
      * @throws GS-API-080 when the logic belongs to an extension whose manifest does not ask for the permission hardware. Add "hardware" to the permissions in the extension's manifest.
      * @since 1 (stable)
      * @example await hardware.forget(device.id);

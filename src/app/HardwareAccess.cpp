@@ -1714,7 +1714,10 @@ void HardwareAccess::forgetDevice(const LogicCaller& caller, quint64 id, const Q
         refuse(caller.logic, id, invalidWith(QStringLiteral("the device id must be text")));
         return;
     }
-    static_cast<void>(forget(ownerOf(caller), wanted));
+    if (!forget(ownerOf(caller), wanted)) {
+        refuse(caller.logic, id, invalidWith(QStringLiteral("the logic has no granted device with id %1").arg(wanted)));
+        return;
+    }
     answer(caller.logic, id, QStringLiteral("null"));
 }
 

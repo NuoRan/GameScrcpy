@@ -54,6 +54,7 @@ enum class CompanionEvent : std::uint8_t {
     InstallNeeded,
     Installing,
     PermissionNeeded,
+    NotificationsRefused,
     Connected,
     OverlayChanged,
     InputBox,
@@ -149,6 +150,7 @@ private:
     [[nodiscard]] std::optional<CompanionNotice> install(const std::stop_token& stop);
     [[nodiscard]] adb::AdbResult<adb::ShellResult> runLong(std::string_view command, const std::stop_token& stop);
     void grantOverlay(const std::stop_token& stop);
+    void grantNotifications(const std::stop_token& stop);
     void openPermissionPage(const std::stop_token& stop);
     [[nodiscard]] Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> launch(const std::stop_token& stop);
     [[nodiscard]] Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> handshake(

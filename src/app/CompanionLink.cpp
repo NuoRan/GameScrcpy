@@ -628,13 +628,27 @@ Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> CompanionLink::esta
     }
     grantOverlay(stop);
     if (level >= kNotificationsSdk) {
-        static_cast<void>(m_client.shell(
-            m_serial, std::format("pm grant {} android.permission.POST_NOTIFICATIONS", kCompanionPackage), stop));
+        grantNotifications(stop);
     }
     if (stopping()) {
         return makeUnexpected(noticeOf(CompanionEvent::Ended));
     }
     return launch(stop);
+}
+
+void CompanionLink::grantNotifications(const std::stop_token& stop)
+{
+    const auto granted = m_client.shell(
+        m_serial, std::format("pm grant {} android.permission.POST_NOTIFICATIONS", kCompanionPackage), stop);
+    if (granted && granted->exitCode == 0) {
+        return;
+    }
+    const std::string reason =
+        granted ? outputOf(*granted) : std::string("the phone did not answer: ") + granted.error().message;
+    log::warning(kLog, "[{}] the companion cannot post notifications: {}", m_serial,
+                 reason.empty() ? std::string("pm grant said nothing") : reason);
+    notify(noticeOf(CompanionEvent::NotificationsRefused,
+                    reason.empty() ? std::string("pm grant said nothing") : reason));
 }
 
 bool CompanionLink::awaitInstall()

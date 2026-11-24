@@ -498,6 +498,33 @@ TEST_CASE("SCR-026: taking a permission or a device back closes what was open an
     CHECK_FALSE(fixture.access->forget(QStringLiteral("mine"), QStringLiteral("serial:board")));
 }
 
+TEST_CASE("R11: hardware.forget of an id the logic never had is refused instead of answered as done")
+{
+    Fixture fixture;
+    fixture.grant(kDeck, 20, R"({"kind":"serial"})", {QStringLiteral("serial:board")});
+    REQUIRE(fixture.access->grantsOf(QStringLiteral("com.example.deck")).size() == 1);
+    fixture.answers.clear();
+    fixture.refusals.clear();
+
+    fixture.access->request(kDeck, "hardware.forget", 21, text(R"({"id":"serial:absent"})"));
+    REQUIRE(fixture.refusals.size() == 1);
+    CHECK(fixture.refusals[0].first == 21);
+    CHECK(fixture.refusals[0].second.startsWith(QStringLiteral("GS-API-085 ")));
+    CHECK(fixture.refusals[0].second.contains(QStringLiteral("serial:absent")));
+    CHECK(fixture.answers.empty());
+    CHECK(fixture.access->grantsOf(QStringLiteral("com.example.deck")).size() == 1);
+
+    fixture.access->request(kDeck, "hardware.forget", 22, text(R"({"id":"serial:board"})"));
+    REQUIRE(fixture.answers.size() == 1);
+    CHECK(fixture.answers[0].first == 22);
+    CHECK(fixture.access->grantsOf(QStringLiteral("com.example.deck")).empty());
+
+    fixture.access->request(kDeck, "hardware.forget", 23, text(R"({"id":"serial:board"})"));
+    REQUIRE(fixture.refusals.size() == 2);
+    CHECK(fixture.refusals[1].first == 23);
+    CHECK(fixture.refusals[1].second.startsWith(QStringLiteral("GS-API-085 ")));
+}
+
 TEST_CASE("SCR-026: Bluetooth is looked for only while a Bluetooth request is shown, and a cancelled task closes the "
           "picker without an answer")
 {
