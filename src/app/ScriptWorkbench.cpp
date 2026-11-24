@@ -2170,7 +2170,7 @@ void ScriptWorkbench::checkFinished()
         m_checkNotice.clear();
         m_checkedPrint = m_checkPrint;
         for (ScriptProblem& problem : outcome.problems) {
-            problem.message = localizedCheckMessage(problem.code, problem.message);
+            problem.message = localizedCheckMessage(problem);
         }
         setProblems(std::move(outcome.problems));
         break;

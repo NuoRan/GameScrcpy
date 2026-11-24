@@ -66,6 +66,7 @@ struct ScriptProblem {
     QString severity;
     QString code;
     QString message;
+    QStringList arguments;
     QString source;
     QString graph;
     QString node;
@@ -110,7 +111,7 @@ struct LogicSnippet {
 };
 
 [[nodiscard]] LogicSnippet referenceSnippet(const QString& id);
-[[nodiscard]] QString localizedCheckMessage(const QString& code, const QString& message);
+[[nodiscard]] QString localizedCheckMessage(const ScriptProblem& problem);
 
 enum class LogicWrite : std::uint8_t { Written, Exists, Busy, Failed };
 enum class NewFileWrite : std::uint8_t { Written, Exists, Busy, Failed };
