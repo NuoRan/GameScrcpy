@@ -19,13 +19,6 @@ namespace {
 
 constexpr QStringView kCapturePrefix = u"capture-";
 
-constexpr std::array<QStringView, 12> kCaptureWords{
-    u"capture", u"hdmi",   u"cam link",  u"elgato", u"avermedia",     u"magewell",
-    u"ugreen",  u"acasis", u"usb video", u"uvc",    u"video grabber", u"采集"};
-
-constexpr std::array<QStringView, 9> kOtherVideoWords{
-    u"virtual", u"虚拟", u"obs", u"vcam", u"streaming center", u"webcastmate", u"camera", u"webcam", u"摄像"};
-
 std::int32_t scaled(double fraction)
 {
     return static_cast<std::int32_t>(
@@ -55,13 +48,12 @@ QString captureCardName(const QString& friendlyName)
     return name.isEmpty() ? QCoreApplication::translate("CaptureCards", "Unnamed capture device") : name;
 }
 
-bool looksLikeCaptureCard(QStringView name)
+bool looksLikeCaptureCard(capture::CaptureCategory category) noexcept
 {
-    const auto named = [name](QStringView word) { return name.contains(word, Qt::CaseInsensitive); };
-    return std::ranges::any_of(kCaptureWords, named) || std::ranges::none_of(kOtherVideoWords, named);
+    return category == capture::CaptureCategory::Capture;
 }
 
-bool listedAsCaptureCard(settings::CaptureKind kind, QStringView name)
+bool listedAsCaptureCard(settings::CaptureKind kind, capture::CaptureCategory category) noexcept
 {
     switch (kind) {
     case settings::CaptureKind::CaptureCard:
@@ -71,7 +63,7 @@ bool listedAsCaptureCard(settings::CaptureKind kind, QStringView name)
     case settings::CaptureKind::Automatic:
         break;
     }
-    return looksLikeCaptureCard(name);
+    return looksLikeCaptureCard(category);
 }
 
 std::vector<CaptureCard> captureCardsOf(const std::vector<capture::CaptureDeviceInfo>& devices)
@@ -84,7 +76,8 @@ std::vector<CaptureCard> captureCardsOf(const std::vector<capture::CaptureDevice
         CaptureCard card{.serial = captureSerialOf(device.link),
                          .name = QString::fromStdString(device.name),
                          .link = device.link,
-                         .container = device.container};
+                         .container = device.container,
+                         .category = device.category};
         if (std::ranges::none_of(cards, [&card](const CaptureCard& other) { return other.serial == card.serial; })) {
             cards.push_back(std::move(card));
         }
@@ -130,7 +123,7 @@ CapturePlan planCaptureCards(const std::vector<capture::CaptureDeviceInfo>& devi
             continue;
         }
         const settings::CaptureKind kind = kindOf ? kindOf(card.serial) : settings::CaptureKind::Automatic;
-        if (!listedAsCaptureCard(kind, card.name)) {
+        if (!listedAsCaptureCard(kind, card.category)) {
             plan.others.push_back({.serial = card.serial,
                                    .name = captureCardName(card.name),
                                    .hidden = kind == settings::CaptureKind::NotCaptureCard});

@@ -502,6 +502,12 @@ private:
     void refreshBatchPhones();
     void forwardScroll(const QString& serial, input::Vec2 position, int horizontal, int vertical);
 
+    struct Caller {
+        std::shared_ptr<int> alive;
+    };
+
+    [[nodiscard]] Caller caller() const { return Caller{m_alive}; }
+
     struct Row {
         QString serial;
         QString model;
@@ -944,6 +950,7 @@ private:
     std::unique_ptr<KeymapBackgrounds> m_backgrounds;
     int m_backgroundRevision = 0;
     std::uint32_t m_lastShot = 0;
+    std::shared_ptr<int> m_alive = std::make_shared<int>(0);
     std::jthread m_starter;
     std::jthread m_rebootTask;
     std::atomic<bool> m_rebooting{false};
