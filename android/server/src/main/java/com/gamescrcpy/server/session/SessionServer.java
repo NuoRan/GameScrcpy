@@ -253,7 +253,8 @@ public final class SessionServer implements SessionTransport.Events {
             goodbye.message = "malformed control frame: " + e.error().specName();
             try {
                 control.write(goodbye);
-            } catch (IOException ignored) {
+            } catch (IOException write) {
+                Log.w("the reason the session ends cannot be sent (" + goodbye.message + "): " + write.getMessage());
             }
             handler.connectionLost();
             return Outcome.PROTOCOL_ERROR;
