@@ -22,6 +22,7 @@
 #include "StatusProblem.h"
 #include "SyncGroups.h"
 #include "TransportPhones.h"
+#include "TrayMenu.h"
 #include "TrayNotices.h"
 
 #include <gs/adb/AdbClient.h>
@@ -358,6 +359,8 @@ public:
     Q_INVOKABLE void quitFromMainWindow();
     Q_INVOKABLE bool rememberCloseChoice(const QString& choice);
     [[nodiscard]] bool quitting() const noexcept { return m_quitting; }
+    void lastWindowGone();
+    Q_INVOKABLE void cancelPendingQuit();
 
     [[nodiscard]] DeviceBatch* batch() const noexcept { return m_batch; }
     Q_INVOKABLE QVariantList syncCandidates(const QString& master) const;
@@ -930,6 +933,7 @@ private:
     QTimer m_scheduleClock;
     bool m_trayNoticeShown = false;
     bool m_quitting = false;
+    QuitStage m_quitStage = QuitStage::Running;
     std::unique_ptr<UsbPhoneWatcher> m_usb;
     std::map<std::string, platform::UsbDriver> m_usbDrivers;
     Recordings* m_recordings = nullptr;

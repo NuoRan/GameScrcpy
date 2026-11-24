@@ -407,6 +407,8 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
                 Qt::QueuedConnection);
         });
     describeRendering();
+    connect(qApp, &QGuiApplication::lastWindowClosed, this, &DeviceManager::lastWindowGone, Qt::UniqueConnection);
+    connect(this, &DeviceManager::mainWindowWanted, this, [this] { cancelPendingQuit(); });
     m_statsTimer.setInterval(500); // source-rule-allow R9: device CPU and memory are read every half second; adb has no subscription
     connect(&m_statsTimer, &QTimer::timeout, this, &DeviceManager::refreshStats);
     m_offlineGrace.setSingleShot(true); // source-rule-allow R9: a wireless phone that drops off adb for a moment is not disconnected at once; the 3 s window is the behaviour and its expiry only settles the rows it holds
@@ -5432,9 +5434,10 @@ bool DeviceManager::keepRunningInTray()
 
 void DeviceManager::quitFromMainWindow()
 {
-    if (m_quitting) {
+    if (m_quitStage == QuitStage::Closing) {
         return;
     }
+    m_quitStage = QuitStage::Closing;
     m_quitting = true;
     emit quittingChanged();
     const bool quitOnLastWindow = QGuiApplication::quitOnLastWindowClosed();
@@ -5448,6 +5451,7 @@ void DeviceManager::quitFromMainWindow()
     QCoreApplication::quit();
     const bool waits = std::ranges::any_of(QGuiApplication::topLevelWindows(),
                                            [](const QWindow* window) { return window->isVisible(); });
+    m_quitStage = quitStageAfter(m_quitStage, waits);
     if (!waits) {
         return;
     }
@@ -5460,6 +5464,25 @@ void DeviceManager::quitFromMainWindow()
             row.mirror->setClosingForQuit(false);
         }
     }
+}
+
+void DeviceManager::lastWindowGone()
+{
+    if (!quitsWhenLastWindowCloses(m_quitStage)) {
+        return;
+    }
+    m_quitStage = QuitStage::Running;
+    qInfo("the windows that asked about their changes are gone: quitting");
+    quitFromMainWindow();
+}
+
+void DeviceManager::cancelPendingQuit()
+{
+    if (m_quitStage != QuitStage::WaitingForWindows) {
+        return;
+    }
+    m_quitStage = QuitStage::Running;
+    qInfo("quitting is off again: the window that asked about its changes was kept");
 }
 
 bool DeviceManager::rememberCloseChoice(const QString& choice)

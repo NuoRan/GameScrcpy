@@ -135,6 +135,27 @@ TEST_CASE("R10: closing the main window follows the setting, and quits when the 
     CHECK(closeAction(CloseMainWindow::Quit, false) == CloseMainWindow::Quit);
 }
 
+TEST_CASE("R11: quitting that a window holds back waits for the windows themselves, not for the last-window rule")
+{
+    using gs::app::QuitStage;
+    using gs::app::quitStageAfter;
+    using gs::app::quitsWhenLastWindowCloses;
+    using gs::app::quitStageWhenWindowShown;
+
+    CHECK(quitStageAfter(QuitStage::Closing, false) == QuitStage::Running);
+    CHECK(quitStageAfter(QuitStage::Closing, true) == QuitStage::WaitingForWindows);
+    CHECK(quitStageAfter(QuitStage::WaitingForWindows, true) == QuitStage::WaitingForWindows);
+    CHECK(quitStageAfter(QuitStage::Running, true) == QuitStage::Running);
+
+    CHECK(quitsWhenLastWindowCloses(QuitStage::WaitingForWindows));
+    CHECK_FALSE(quitsWhenLastWindowCloses(QuitStage::Closing));
+    CHECK_FALSE(quitsWhenLastWindowCloses(QuitStage::Running));
+
+    CHECK(quitStageWhenWindowShown(QuitStage::WaitingForWindows) == QuitStage::Running);
+    CHECK(quitStageWhenWindowShown(QuitStage::Closing) == QuitStage::Closing);
+    CHECK(quitStageWhenWindowShown(QuitStage::Running) == QuitStage::Running);
+}
+
 TEST_CASE("R10: the close choice the window asks for is spelled the way the setting stores it")
 {
     CHECK(closeChoiceName(CloseMainWindow::Ask) == u"ask"_s);

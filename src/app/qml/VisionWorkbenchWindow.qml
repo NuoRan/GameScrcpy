@@ -2079,7 +2079,10 @@ Window {
             root.leaving = true
             root.close()
         }
-        onRejected: root.bench.keepOpen()
+        onRejected: {
+            root.bench.keepOpen()
+            DeviceManager.cancelPendingQuit()
+        }
 
         Text {
             width: parent.width

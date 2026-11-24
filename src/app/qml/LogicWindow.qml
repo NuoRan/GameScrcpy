@@ -316,6 +316,7 @@ Window {
             root.leaving = true
             root.close()
         }
+        onRejected: DeviceManager.cancelPendingQuit()
 
         Text {
             width: parent.width

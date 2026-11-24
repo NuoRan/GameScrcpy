@@ -37,6 +37,14 @@ inline constexpr std::size_t kMaxTrayPhones = 8;
 
 [[nodiscard]] settings::CloseMainWindow closeAction(settings::CloseMainWindow preference, bool trayReady) noexcept;
 
+enum class QuitStage : std::uint8_t { Running, Closing, WaitingForWindows };
+
+[[nodiscard]] QuitStage quitStageAfter(QuitStage stage, bool windowsLeft) noexcept;
+
+[[nodiscard]] QuitStage quitStageWhenWindowShown(QuitStage stage) noexcept;
+
+[[nodiscard]] bool quitsWhenLastWindowCloses(QuitStage stage) noexcept;
+
 [[nodiscard]] QString closeChoiceName(settings::CloseMainWindow choice);
 
 [[nodiscard]] std::optional<settings::CloseMainWindow> closeChoiceFromName(std::string_view name) noexcept;
