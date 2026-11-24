@@ -11538,7 +11538,11 @@ void DeviceManager::startProvidedJob(Row& row, const QString& job, const QString
                       "to allow it")
                 .arg(device.extensionName);
         }
-        return QString::fromStdString(problem);
+        if (!problem.empty()) {
+            qInfo("%s: the job of %s failed with %s: %s", qUtf8Printable(device.extensionName),
+                  qUtf8Printable(device.name), code.c_str(), problem.c_str());
+        }
+        return tr("%1 reported an error while doing this").arg(device.extensionName);
     };
     const NativeJobTarget target = native->jobTarget(device.extension, job.toStdString());
     if (!target.code.empty()) {
@@ -11561,10 +11565,21 @@ void DeviceManager::startProvidedJob(Row& row, const QString& job, const QString
                 }
             },
         .done =
-            [self, serial, shown](bool worked, const QString& text) {
-                if (self) {
-                    self->showProvidedJob(serial, shown(false, !worked, -1.0, worked ? QString() : text));
+            [self, serial, shown, name = device.extensionName,
+             extension = device.extension](bool worked, const QString& text) {
+                if (!self) {
+                    return;
                 }
+                if (worked) {
+                    self->showProvidedJob(serial, shown(false, false, -1.0, QString()));
+                    return;
+                }
+                if (!text.isEmpty()) {
+                    qInfo("%s: its job on %s failed: %s", qUtf8Printable(name), extension.c_str(),
+                          qUtf8Printable(text));
+                }
+                self->showProvidedJob(
+                    serial, shown(false, true, -1.0, tr("%1 reported an error while doing this").arg(name)));
             }};
     showProvidedJob(serial, shown(true, false, -1.0, QString()));
     const script::ServiceAnswer started = m_jobs->startForHost(request.dump(), std::move(events));
@@ -11612,7 +11627,10 @@ void DeviceManager::runDeviceAction(const QString& serial, const QString& action
                                      {QStringLiteral("running"), false},
                                      {QStringLiteral("failed"), !done.ok()},
                                      {QStringLiteral("finished"), done.ok()},
-                                     {QStringLiteral("text"), QString::fromStdString(done.problem)}});
+                                     {QStringLiteral("text"),
+                                      done.ok() ? QString()
+                                                : tr("%1 reported an error while doing this")
+                                                      .arg(device.extensionName)}});
         }
         return;
     }
@@ -11781,16 +11799,16 @@ std::optional<Advice> DeviceManager::transportedAdviceOf(const Row& row)
         return std::nullopt;
     }
     const TransportPhone& phone = *row.transported;
-    const QString reason = QString::fromStdString(row.session.failure->detail);
+    const session::SessionFailure& failure = *row.session.failure;
     if (row.session.phase == session::SessionPhase::Reconnecting) {
-        return Advice{tr("Reconnecting: %1").arg(reason),
+        return Advice{FailureAdvice::forReconnecting(failure).problem,
                       tr("GameScrcpy connects again by itself as soon as %1 reaches the phone again")
                           .arg(phone.transportTitle)};
     }
     if (row.session.phase != session::SessionPhase::Failed) {
         return std::nullopt;
     }
-    return Advice{tr("Not connected: %1").arg(reason),
+    return Advice{FailureAdvice::forFailure(failure).problem,
                   tr("Check that %1 is on and can reach the phone, then connect again").arg(phone.extensionName)};
 }
 
