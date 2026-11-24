@@ -1172,7 +1172,11 @@ McpOutcome replayed(const ReplayPlan& plan)
     }
     const double endedMs = static_cast<double>(result.ended.count()) / 1000.0;
     lines.append(toQString(std::format("ended at {} ms{}", endedMs, result.reachedLimit ? " (time limit)" : "")));
-    McpOutcome outcome = !result.loaded || failed
+    if (result.diverged) {
+        lines.append(QStringLiteral("the recording has no answer for a question the script asked, so the replay "
+                                    "stopped there"));
+    }
+    McpOutcome outcome = !result.loaded || failed || result.diverged
                              ? failure(QStringLiteral("GS-MCP-013"),
                                        QStringLiteral("The logic failed while replaying; the lines show where:\n") +
                                            lines.join(u'\n'))

@@ -750,11 +750,14 @@ inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
         }
         return value;
     };
-    const parsedSettings = (text) => {
+    const parsedSettings = (text, what) => {
         try {
             const parsed = JSON.parse(text || "{}");
             return parsed !== null && typeof parsed === "object" ? parsed : {};
-        } catch {
+        } catch (error) {
+            const shown = typeof text === "string" ? text : String(text);
+            globalThis.log.warn((what === undefined ? "a component" : String(what)) + ": its settings cannot be read (" +
+                (shown.length > 80 ? shown.slice(0, 79) + "\u2026" : shown) + "): " + String(error));
             return {};
         }
     };
@@ -931,7 +934,7 @@ inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
                 this.#id = info.id;
                 this.#name = info.name;
                 this.#type = info.type;
-                const { at, points, ...settings } = parsedSettings(info.props);
+                const { at, points, ...settings } = parsedSettings(info.props, info.id);
                 this.#position = positionOf(at);
                 builtInSettings.set(this, deepFreeze(Array.isArray(points) ? { ...settings, points } : settings));
                 this.#plain = info.given === undefined;
@@ -1154,7 +1157,7 @@ inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
             if (this.#script) {
                 throw noScreenAction(this);
             }
-            const { at, points, ...settings } = parsedSettings(host.tune(this.#id, JSON.stringify(change)));
+            const { at, points, ...settings } = parsedSettings(host.tune(this.#id, JSON.stringify(change)), this.#id);
             this.#position = positionOf(at);
             builtInSettings.set(this, deepFreeze(Array.isArray(points) ? { ...settings, points } : settings));
             if (this.#plain) {
@@ -2064,7 +2067,7 @@ inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
         mountable.length = 0;
         childIds.clear();
         for (const info of host.controls()) {
-            const settings = parsedSettings(info.props);
+            const settings = parsedSettings(info.props, info.id);
             if (typeof settings.parent === "string" && typeof settings.child === "string") {
 )js",
     R"js(                childIds.set(settings.parent + "\n" + settings.child, info.id);
@@ -2119,7 +2122,7 @@ inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
             }
         }
         for (const info of mountable) {
-            const settings = parsedSettings(info.props);
+            const settings = parsedSettings(info.props, info.id);
             const { Kind, children } = classes.get(settings.component) ?? {};
             if (typeof Kind !== "function" || !(Kind.prototype instanceof Component)) {
                 globalThis.log.warn(info.id + ": " + settings.component + " has no default export that extends Component");
@@ -6677,7 +6680,9 @@ inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
                     advance(delta / 1000);
                 }
             };
-            run().catch(() => {});
+            run().catch((error) => {
+                globalThis.log.warn("the timeline stopped: " + String(error));
+            });
         };
         return freeze({
             play: (fromStart) => {

@@ -544,7 +544,17 @@ ReplayResult replay(const ReplayOptions& options, RecordingServices& services, M
                 reply = std::move(answers.front());
                 answers.pop_front();
             } else if (!later) {
-                reply = pending.front().second == PromptKind::Confirm ? "false" : "null";
+                result.diverged = true;
+                const std::uint64_t request = pending.front().first;
+                const PromptKind kind = pending.front().second;
+                pending.erase(pending.begin());
+                const std::string what = kind == PromptKind::Confirm ? "a question"
+                                        : kind == PromptKind::Choose ? "a choice"
+                                                                    : "an answer";
+                services.note(std::format("the recording has no {} here, so the replay stops at this point", what));
+                services.withdraw(request);
+                echo();
+                return;
             } else {
                 return;
             }

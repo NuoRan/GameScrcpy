@@ -147,6 +147,7 @@ struct ReplayOptions {
 struct ReplayResult {
     bool loaded = false;
     bool reachedLimit = false;
+    bool diverged = false;
     Microseconds ended{0};
 };
 

@@ -294,6 +294,11 @@ TestOutcome runTest(const fs::path& file, const fs::path& folder, std::string_vi
         outcome.detail = "the script failed while replaying";
         return outcome;
     }
+    if (run.result.diverged) {
+        outcome.verdict = TestVerdict::Fail;
+        outcome.detail = "the replay met a question the recording has no answer for";
+        return outcome;
+    }
     const std::vector<std::string> actual = outputLines(run.lines);
     if (update) {
         spec["expect"] = actual;
