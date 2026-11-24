@@ -6,6 +6,7 @@
 
 #include <gs/bp/Asset.h>
 #include <gs/bp/Context.h>
+#include <gs/base/Log.h>
 #include <gs/input/Profile.h>
 #include <gs/platform/AtomicFile.h>
 #include <gs/script/ApiFiles.h>
@@ -471,7 +472,8 @@ std::optional<ComponentEntry> readComponent(const std::filesystem::path& folder,
     return entry;
 }
 
-void relinkSiblings(const std::filesystem::path& file, const std::vector<std::pair<QString, QString>>& renamed)
+std::vector<std::filesystem::path> relinkSiblings(const std::filesystem::path& file,
+                                                  const std::vector<std::pair<QString, QString>>& renamed)
 {
     QString code = readText(file);
     const QString original = code;
@@ -483,9 +485,13 @@ void relinkSiblings(const std::filesystem::path& file, const std::vector<std::pa
             code.replace(quote + QStringLiteral("../") + from + u'/', quote + QStringLiteral("../") + to + u'/');
         }
     }
-    if (code != original) {
-        static_cast<void>(platform::writeFileAtomically(file, code.toStdString()));
+    if (code == original) {
+        return {};
     }
+    if (const std::error_code error = platform::writeFileAtomically(file, code.toStdString())) {
+        return {file};
+    }
+    return {};
 }
 
 }
@@ -742,7 +748,11 @@ QString ComponentLibrary::copyToMine(const QString& ref)
         copied = QStringLiteral("mine/") + id;
     }
     for (const std::filesystem::path& folder : made) {
-        relinkSiblings(folder / toPath(entryName()), renamed);
+        for (const std::filesystem::path& unlinked :
+             relinkSiblings(folder / toPath(entryName()), renamed)) {
+            log::warning("components", "{} still points at a component that was copied under a new name: {}",
+                         unlinked.filename().string(), unlinked.string());
+        }
     }
     reload();
     return copied;

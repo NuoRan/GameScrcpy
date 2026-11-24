@@ -1660,7 +1660,9 @@ bool VisionWorkbench::save()
             ++known;
             continue;
         }
-        static_cast<void>(platform::removeFile(m_res / pathOf(known->first)));
+        if (const std::error_code removed = platform::removeFile(m_res / pathOf(known->first))) {
+            return failed(removed);
+        }
         known = m_onDisk.erase(known);
     }
     m_base = m_state.resources;

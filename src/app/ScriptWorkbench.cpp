@@ -1199,7 +1199,12 @@ int ScriptWorkbench::newCode(const QString& kind)
     const std::filesystem::path root = toPath(m_folder);
     std::error_code missing;
     if (!std::filesystem::exists(root / "tsconfig.json", missing) && !missing) {
-        static_cast<void>(platform::writeFileAtomically(root / "tsconfig.json", script::profileTsconfig()));
+        if (const std::error_code config =
+                platform::writeFileAtomically(root / "tsconfig.json", script::profileTsconfig())) {
+            emit notify(tr("tsconfig.json could not be written, so the type check does not know this folder: %1")
+                            .arg(platform::fileBusy(config) ? busyText() : tr("the file cannot be written")),
+                        QStringLiteral("warn"));
+        }
     }
     if (InputReadGrants* grants = InputReadGrants::instance()) {
         grants->allowFolder(m_folder);
