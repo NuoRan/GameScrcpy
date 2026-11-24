@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import GameScrcpy.App
+import GameScrcpy.Theme
 import "../../../src/app/qml" as Source
 
 Item {
@@ -21,6 +22,14 @@ Item {
         Source.AiPanel {
             width: root.width
             height: root.height
+        }
+    }
+
+    Component {
+        id: permissionMaker
+
+        Source.AiPermissionCard {
+            width: root.width - 2 * Theme.space.lg
         }
     }
 
@@ -163,31 +172,49 @@ Item {
         }
 
         function test_R11_aToolThatChangesSomethingAsksInTheConversation() {
-            AiChats.conversation.rows.clear()
-            AiChats.conversation.rows.append({
-                kind: "tool", text: "", blocks: [], title: "write_profile", input: "{\n  \"profile\": \"shooter\"\n}",
-                output: "", running: false, failed: false, seconds: 0, changes: "", run: {},
-                decided: "", awaiting: true
-            })
-            AiChats.conversation.asking = true
-            const panel = makePanel()
-            const card = findChild(panel, "aiPermission")
+            AiChats.conversation.calls = []
+            const card = permissionMaker.createObject(root, { conversation: AiChats.conversation, row: 3,
+                                                             tool: "write_profile",
+                                                             input: "{\n  \"profile\": \"shooter\"\n}" })
             verify(card !== null)
+            test.panel = card
+            waitForRendering(card)
             compare(card.visible, true)
             const title = findChild(card, "aiPermissionTitle")
             verify(title !== null)
-            compare(title.text.indexOf("Write files of the profile") >= 0, true)
+            verify(title.text.indexOf("Write files of the profile") >= 0)
+            verify(findChild(card, "aiPermissionInput") !== null)
 
-            AiChats.conversation.asking = false
             const allow = findChild(card, "aiAllow")
             verify(allow !== null)
             mouseClick(allow)
             compare(AiChats.conversation.calls.filter(call => call.call === "allow").length, 1)
+            compare(AiChats.conversation.calls.filter(call => call.call === "allow")[0].row, 3)
+            compare(AiChats.conversation.calls.filter(call => call.call === "allow")[0].always, false)
+
+            const always = findChild(card, "aiAllowAlways")
+            verify(always !== null)
+            mouseClick(always)
+            compare(AiChats.conversation.calls.filter(call => call.call === "allow").length, 2)
+            compare(AiChats.conversation.calls.filter(call => call.call === "allow")[1].always, true)
 
             const refuse = findChild(card, "aiRefuse")
             verify(refuse !== null)
             mouseClick(refuse)
             compare(AiChats.conversation.calls.filter(call => call.call === "refuse").length, 1)
+        }
+
+        function test_R11_theConversationShowsTheCardForTheToolThatWaits() {
+            AiChats.conversation.rows.clear()
+            AiChats.conversation.rows.append({
+                kind: "tool", text: "", blocks: [], title: "write_profile", input: "{}",
+                output: "", running: false, failed: false, seconds: 0, changes: "", run: {},
+                decided: "", awaiting: true
+            })
+            const panel = makePanel()
+            const card = findChild(panel, "aiPermission")
+            verify(card !== null)
+            compare(card.visible, true)
         }
     }
 }

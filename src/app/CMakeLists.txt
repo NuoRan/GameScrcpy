@@ -19,6 +19,7 @@ qt_add_qml_module(GameScrcpy
         qml/AiDisclosureDialog.qml
         qml/AiModelPicker.qml
         qml/AiPanel.qml
+        qml/AiPermissionCard.qml
         qml/AiSightPanel.qml
         qml/AiSettings.qml
         qml/AiWindow.qml
