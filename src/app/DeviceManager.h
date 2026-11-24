@@ -653,7 +653,7 @@ private:
     void askToSave(const QString& serial, ScriptRuntime& runtime, quint64 request, const QVariantList& changes,
                    std::shared_ptr<const input::Profile> profile);
     void finishSave(Row& row, bool confirmed);
-    void DeviceManager::askToRead(const QString& serial, ScriptRuntime& runtime);
+    void askToRead(const QString& serial, ScriptRuntime& runtime);
     [[nodiscard]] bool answerRead(const QString& serial, quint64 request, const QString& json);
     void dropReadAsk(const ScriptRuntime* runtime);
     void writeClipboardFor(const QString& serial, ScriptRuntime& runtime, quint64 request, const QString& text);
