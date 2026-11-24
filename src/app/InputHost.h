@@ -168,6 +168,12 @@ private:
         std::vector<input::InputSource> held;
     };
 
+    struct Attached {
+        std::shared_ptr<LaneObserver> observer;
+        std::shared_ptr<const input::Profile> profile;
+        bool synced = false;
+    };
+
     class Lane;
 
     [[nodiscard]] Lane* find(const ControlChannel* channel) const noexcept;

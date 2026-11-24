@@ -114,11 +114,13 @@ public:
     void controlPressed(std::string_view id, bool down) override { presses.emplace_back(id, down); }
     void stateChanged(std::string_view id, bool value) override { states.emplace_back(id, value); }
     void controlEnabledChanged(std::string_view id, bool on) override { enabled.emplace_back(id, on); }
+    void keyEvent(std::string_view name, bool down) override { keys.emplace_back(name, down); }
 
     std::vector<LaneValues> syncs;
     Events presses;
     Events states;
     Events enabled;
+    Events keys;
 };
 
 std::shared_ptr<ControlChannel> streaming(RecordingSink& sink, std::uint16_t videoSession)
@@ -731,6 +733,42 @@ TEST_CASE("logic drives a phone in the background with its own pointers and hear
     host.androidKey(b.get(), 4, true);
     CHECK(sinkB.frames.size() == sent);
     CHECK(sinkB.keys.size() == 2);
+}
+
+TEST_CASE("R11: two logics attached to one phone both hear its keys and its components, and one leaving leaves the "
+          "other")
+{
+    const auto profile = profileOf(kLogicProfile);
+    RecordingSink sink;
+    const auto channel = streaming(sink, 7);
+    const auto first = std::make_shared<Observer>();
+    const auto second = std::make_shared<Observer>();
+    InputHost host{{.pressedMouse = noButtons}};
+    host.setChannel(channel, 0us);
+    host.setProfile(profile, 0us);
+    host.setActive(true, 0us);
+    host.attach(channel, profile, first, 0us);
+    host.attach(channel, profile, second, 0us);
+    REQUIRE(first->syncs.size() == 1);
+    REQUIRE(second->syncs.size() == 1);
+
+    host.key(kSpace, 1000us);
+    host.key(kSpaceUp, 2000us);
+    CHECK(first->presses == Events{{"jump", true}, {"jump", false}});
+    CHECK(second->presses == Events{{"jump", true}, {"jump", false}});
+
+    host.claimKeys(channel.get(), {*input::parseSource("KeyE")});
+    host.key(kUseKey, 3000us);
+    CHECK(first->keys == Events{{"KeyE", true}});
+    CHECK(second->keys == Events{{"KeyE", true}});
+
+    host.detach(channel.get(), first.get(), 4000us);
+    host.key(kUseKeyUp, 5000us);
+    host.key(kSpace, 6000us);
+    CHECK(first->presses.size() == 2);
+    CHECK(second->presses.size() == 3);
+    CHECK(second->presses.back() == std::pair<std::string, bool>{"jump", true});
+    CHECK(second->keys.back() == std::pair<std::string, bool>{"KeyE", false});
 }
 
 TEST_CASE("a script lift the phone's queue refuses is sent again, and its pointer stays taken until then (ADR-0081)")

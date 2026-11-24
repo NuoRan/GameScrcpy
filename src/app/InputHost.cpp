@@ -108,7 +108,33 @@ public:
     }
 
     [[nodiscard]] bool target() const noexcept { return host.m_target == this; }
-    [[nodiscard]] bool connected() const noexcept { return observer != nullptr && profile == observerProfile; }
+    [[nodiscard]] bool connected() const noexcept
+    {
+        return std::ranges::any_of(attached, [this](const Attached& each) { return each.profile == profile; });
+    }
+
+    [[nodiscard]] std::vector<std::shared_ptr<LaneObserver>> attachedListeners() const
+    {
+        std::vector<std::shared_ptr<LaneObserver>> listeners;
+        listeners.reserve(attached.size());
+        for (const Attached& each : attached) {
+            if (each.observer != nullptr && each.profile == profile) {
+                listeners.push_back(each.observer);
+            }
+        }
+        return listeners;
+    }
+
+    template <typename Call>
+    void tellAttached(const Call& call) const
+    {
+        if (restoring) {
+            return;
+        }
+        for (const std::shared_ptr<LaneObserver>& listener : attachedListeners()) {
+            call(*listener);
+        }
+    }
 
     bool trySend(const protocol::TouchFrame& frame) override { return channel->send(frame); }
 
@@ -127,8 +153,7 @@ public:
             host.m_callbacks.pointer(state);
         }
         if (connected() && !restoring) {
-            const std::shared_ptr<LaneObserver> watcher = observer;
-            watcher->lockChanged(state == input::PointerState::Captured);
+            tellAttached([state](LaneObserver& each) { each.lockChanged(state == input::PointerState::Captured); });
         }
         tellWatchers([state](LaneObserver& each) { each.lockChanged(state == input::PointerState::Captured); });
     }
@@ -136,8 +161,7 @@ public:
     void followLock(bool locked)
     {
         if (connected() && !restoring) {
-            const std::shared_ptr<LaneObserver> watcher = observer;
-            watcher->lockChanged(locked);
+            tellAttached([locked](LaneObserver& each) { each.lockChanged(locked); });
         }
         tellWatchers([locked](LaneObserver& each) { each.lockChanged(locked); });
     }
@@ -184,7 +208,7 @@ public:
     void controlPressed(std::string_view id, bool down) override
     {
         if (connected() && !restoring) {
-            observer->controlPressed(id, down);
+            tellAttached([id, down](LaneObserver& each) { each.controlPressed(id, down); });
         }
         tellWatchers([id, down](LaneObserver& each) { each.controlPressed(id, down); });
     }
@@ -192,7 +216,7 @@ public:
     void stateChanged(std::string_view id, bool value) override
     {
         if (connected() && !restoring) {
-            observer->stateChanged(id, value);
+            tellAttached([id, value](LaneObserver& each) { each.stateChanged(id, value); });
         }
         tellWatchers([id, value](LaneObserver& each) { each.stateChanged(id, value); });
     }
@@ -200,7 +224,7 @@ public:
     void controlEnabledChanged(std::string_view id, bool enabled) override
     {
         if (connected() && !restoring) {
-            observer->controlEnabledChanged(id, enabled);
+            tellAttached([id, enabled](LaneObserver& each) { each.controlEnabledChanged(id, enabled); });
         }
         tellWatchers([id, enabled](LaneObserver& each) { each.controlEnabledChanged(id, enabled); });
     }
@@ -208,7 +232,7 @@ public:
     void statusChanged(std::string_view id, const input::ControlStatus& status) override
     {
         if (connected() && !restoring) {
-            observer->statusChanged(id, status);
+            tellAttached([id, &status](LaneObserver& each) { each.statusChanged(id, status); });
         }
         tellWatchers([id, &status](LaneObserver& each) { each.statusChanged(id, status); });
     }
@@ -232,8 +256,7 @@ public:
     InputHost& host;
     std::shared_ptr<ControlChannel> channel;
     std::shared_ptr<const input::Profile> profile;
-    std::shared_ptr<const input::Profile> observerProfile;
-    std::shared_ptr<LaneObserver> observer;
+    std::vector<Attached> attached;
     std::vector<Watcher> watchers;
     std::optional<input::MappingEngine> engine;
     std::uint64_t revision = 0;
@@ -447,23 +470,33 @@ void InputHost::attach(const std::shared_ptr<ControlChannel>& channel, std::shar
     if (!lane.target()) {
         changeProfile(lane, profile, now);
     }
-    lane.observer = std::move(observer);
-    lane.observerProfile = std::move(profile);
-    lane.synced = false;
+    const auto found = std::ranges::find_if(lane.attached, [&observer](const Attached& each) {
+        return each.observer == observer;
+    });
+    if (found == lane.attached.end()) {
+        lane.attached.push_back(Attached{.observer = observer, .profile = std::move(profile)});
+    } else {
+        found->profile = std::move(profile);
+        found->synced = false;
+    }
     connect(lane, now);
 }
 
 void InputHost::detach(const ControlChannel* channel, const LaneObserver* observer, Microseconds now)
 {
     Lane* lane = find(channel);
-    if (lane == nullptr || lane->observer.get() != observer) {
+    if (lane == nullptr) {
         return;
     }
-    lane->observer.reset();
-    lane->observerProfile.reset();
-    lane->synced = false;
-    endTouches(*lane, now);
-    if (!lane->target()) {
+    const auto found = std::ranges::find_if(lane->attached, [observer](const Attached& each) {
+        return each.observer.get() == observer;
+    });
+    if (found == lane->attached.end()) {
+        return;
+    }
+    lane->attached.erase(found);
+    if (lane->attached.empty() && !lane->target() && lane->watchers.empty()) {
+        endTouches(*lane, now);
         release(*lane, now);
     }
 }
@@ -475,7 +508,7 @@ void InputHost::watch(const std::shared_ptr<ControlChannel>& channel, std::share
         return;
     }
     Lane& lane = laneFor(channel);
-    if (!lane.target() && lane.observer == nullptr && lane.watchers.empty() && profile != nullptr) {
+    if (!lane.target() && lane.attached.empty() && lane.watchers.empty() && profile != nullptr) {
         changeProfile(lane, profile, now);
     }
     if (std::ranges::any_of(lane.watchers, [&](const Watcher& each) { return each.observer == observer; })) {
@@ -503,7 +536,7 @@ void InputHost::unwatch(const ControlChannel* channel, const LaneObserver* obser
     for (const input::InputSource source : gone.held) {
         gone.observer->keyEvent(input::sourceName(source), false);
     }
-    if (lane->observer == nullptr && lane->watchers.empty() && !lane->target()) {
+    if (lane->attached.empty() && lane->watchers.empty() && !lane->target()) {
         release(*lane, now);
     }
 }
@@ -676,9 +709,10 @@ void InputHost::claimKeys(const ControlChannel* channel, std::vector<input::Inpu
         return true;
     });
     if (lane->connected()) {
-        const std::shared_ptr<LaneObserver> observer = lane->observer;
-        for (const input::InputSource source : released) {
-            observer->keyEvent(input::sourceName(source), false);
+        for (const std::shared_ptr<LaneObserver>& listener : lane->attachedListeners()) {
+            for (const input::InputSource source : released) {
+                listener->keyEvent(input::sourceName(source), false);
+            }
         }
     }
 }
@@ -714,8 +748,9 @@ void InputHost::tellScript(Lane& lane, const input::DeviceEvent& event)
     const bool down = event.action == input::DeviceAction::Down;
     if (lane.connected() && std::ranges::binary_search(lane.scriptKeys, event.source) &&
         noteKey(lane.scriptHeld, event.source, down)) {
-        const std::shared_ptr<LaneObserver> observer = lane.observer;
-        observer->keyEvent(input::sourceName(event.source), down);
+        for (const std::shared_ptr<LaneObserver>& listener : lane.attachedListeners()) {
+            listener->keyEvent(input::sourceName(event.source), down);
+        }
     }
     std::vector<std::shared_ptr<LaneObserver>> told;
     for (Watcher& watcher : lane.watchers) {
@@ -749,9 +784,10 @@ void InputHost::releaseScriptKeys(Lane& lane)
 {
     const std::vector<input::InputSource> held = std::exchange(lane.scriptHeld, {});
     if (!held.empty() && lane.connected()) {
-        const std::shared_ptr<LaneObserver> observer = lane.observer;
-        for (const input::InputSource source : held) {
-            observer->keyEvent(input::sourceName(source), false);
+        for (const std::shared_ptr<LaneObserver>& listener : lane.attachedListeners()) {
+            for (const input::InputSource source : held) {
+                listener->keyEvent(input::sourceName(source), false);
+            }
         }
     }
     std::vector<std::pair<std::shared_ptr<LaneObserver>, input::InputSource>> released;
@@ -1288,7 +1324,9 @@ void InputHost::changeProfile(Lane& lane, std::shared_ptr<const input::Profile> 
     lane.tunings.clear();
     lane.profile = std::move(profile);
     lane.revision = 0;
-    lane.synced = false;
+    for (Attached& each : lane.attached) {
+        each.synced = false;
+    }
     if (!lane.watchers.empty()) {
         std::vector<std::shared_ptr<LaneObserver>> listeners;
         for (const Watcher& watcher : lane.watchers) {
@@ -1304,12 +1342,17 @@ void InputHost::changeProfile(Lane& lane, std::shared_ptr<const input::Profile> 
 
 void InputHost::connect(Lane& lane, Microseconds now)
 {
-    if (!lane.connected() || lane.synced) {
+    if (!lane.connected()) {
         return;
     }
-    lane.synced = true;
-    const std::shared_ptr<LaneObserver> observer = lane.observer;
-    observer->synced(valuesOf(lane, now));
+    const LaneValues values = valuesOf(lane, now);
+    for (Attached& each : lane.attached) {
+        if (each.synced || each.profile != lane.profile) {
+            continue;
+        }
+        each.synced = true;
+        each.observer->synced(values);
+    }
 }
 
 LaneValues InputHost::valuesOf(Lane& lane, Microseconds now)
@@ -1354,11 +1397,10 @@ bool InputHost::remember(Lane& lane, std::string_view id, bool value, bool state
     lane.memory.valid = true;
     upsert(values, id, value);
     if (before != value && lane.connected()) {
-        const std::shared_ptr<LaneObserver> observer = lane.observer;
         if (state) {
-            observer->stateChanged(id, value);
+            tellAttached([id, value](LaneObserver& each) { each.stateChanged(id, value); });
         } else {
-            observer->controlEnabledChanged(id, value);
+            tellAttached([id, value](LaneObserver& each) { each.controlEnabledChanged(id, value); });
         }
     }
     return true;
