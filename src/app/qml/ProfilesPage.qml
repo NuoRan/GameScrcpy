@@ -15,7 +15,6 @@ Item {
     property string failure
     property string filter: "all"
     property string fresh
-    property Item freshCard: null
     property int tourBaseProfiles: 0
     property var converting: []
     readonly property var profiles: ProfileLibrary.entries
@@ -47,6 +46,17 @@ Item {
     }
 
     signal notify(string message, string tone)
+
+    ScrollReveal {
+        id: reveal
+
+        view: content
+        margin: Theme.space.lg
+        onFinished: reached => {
+            if (reached)
+                page.fresh = ""
+        }
+    }
 
     function failed(message: string) {
         if (ProfileLibrary.lastWriteBusy())
@@ -242,34 +252,17 @@ Item {
             page.notify(qsTr("Created %1").arg(entry.name), "ok")
     }
 
-    function reveal(card: Item) {
-        const top = card.mapToItem(groupList, 0, 0).y
-        content.contentY = Math.max(0, Math.min(top - Theme.space.lg, content.contentHeight - content.height))
-    }
-
     function revealFresh(card: Item) {
-        page.freshCard = card
-        page.settleFresh()
+        reveal.request(card)
     }
 
-    function settleFresh() {
-        const card = page.freshCard
-        if (card === null) {
-            if (page.fresh !== "" && !page.groups.some(group => group.entries.some(entry => entry.id === page.fresh)))
-                page.fresh = ""
+    function forgetUnshownFresh() {
+        if (page.fresh === "" || page.groups.some(group => group.entries.some(entry => entry.id === page.fresh)))
             return
-        }
-        if (!card.visible) {
-            page.freshCard = null
-            page.fresh = ""
-            return
-        }
-        if (card.height <= 0)
-            return
-        page.freshCard = null
         page.fresh = ""
-        page.reveal(card)
     }
+
+    onGroupsChanged: page.forgetUnshownFresh()
 
     onVisibleChanged: {
         if (!visible)
@@ -446,8 +439,6 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
-        onContentHeightChanged: page.settleFresh()
-
         T.ScrollBar.vertical: ScrollBar {}
 
         Column {
@@ -592,10 +583,6 @@ Item {
                                 onFreshChanged: {
                                     if (card.fresh)
                                         page.revealFresh(card)
-                                }
-                                onYChanged: {
-                                    if (page.freshCard === card)
-                                        page.settleFresh()
                                 }
                                 Component.onCompleted: {
                                     if (card.fresh)

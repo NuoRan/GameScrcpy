@@ -115,6 +115,7 @@ qt_add_qml_module(GameScrcpy
         qml/ScriptWorkbenchPanel.qml
         qml/ScriptWorkbenchSidebar.qml
         qml/ScriptWorkbenchTree.qml
+        qml/ScrollReveal.qml
         qml/SegmentsSetting.qml
         qml/SelectSetting.qml
         qml/SettingCard.qml

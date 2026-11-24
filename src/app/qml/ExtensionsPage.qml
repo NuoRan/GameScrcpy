@@ -36,9 +36,20 @@ Item {
     signal packageChosen(string url)
     signal tourRequested(string key)
 
+    ScrollReveal {
+        id: revealer
+
+        view: content
+        margin: Theme.space.lg
+    }
+
     onVisibleChanged: {
         if (!page.visible)
             page.highlighted = ""
+    }
+    onHighlightedChanged: {
+        if (page.highlighted === "")
+            revealer.cancel()
     }
     onCapabilitiesChanged: {
         if (page.filter !== "" && !page.capabilities.includes(page.filter))
@@ -265,11 +276,6 @@ Item {
         const found = page.extensions.some(entry => entry.id === id)
         page.highlighted = found ? id : ""
         return found
-    }
-
-    function scrollTo(item: Item) {
-        const top = item.mapToItem(cards, 0, 0).y - Theme.space.lg
-        content.contentY = Math.max(0, Math.min(top, content.contentHeight - content.height))
     }
 
     function healthText(health: var): string {
@@ -658,11 +664,11 @@ Item {
                         active: card.highlighted
                         onHighlightedChanged: {
                             if (card.highlighted)
-                                Qt.callLater(() => page.scrollTo(card))
+                                revealer.request(card)
                         }
-                        onYChanged: {
+                        Component.onCompleted: {
                             if (card.highlighted)
-                                page.scrollTo(card)
+                                revealer.request(card)
                         }
 
                         ColumnLayout {
