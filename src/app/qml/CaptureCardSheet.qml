@@ -105,6 +105,8 @@ SettingsSheet {
     Text {
         objectName: "captureSheetProblem"
         Layout.fillWidth: true
+        Layout.leftMargin: Theme.space.lg
+        Layout.rightMargin: Theme.space.lg
         visible: sheet.problem !== ""
         textFormat: Text.PlainText
         wrapMode: Text.Wrap

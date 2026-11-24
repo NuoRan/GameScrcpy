@@ -10222,8 +10222,9 @@ QString DeviceManager::setCaptureOption(const QString& serial, const QString& ke
     settings::DeviceSettings device = m_settings.device(id);
     settings::CaptureSettings& wanted = device.capture;
     const QString text = value.toString();
-    const qsizetype most = key == u"touch" ? static_cast<qsizetype>(settings::CaptureSettings::kMaxTouchLength)
-                                           : static_cast<qsizetype>(settings::CaptureSettings::kMaxPhoneLength);
+    const qsizetype most = key == u"touch"     ? static_cast<qsizetype>(settings::CaptureSettings::kMaxTouchLength)
+                           : key == u"format" ? static_cast<qsizetype>(settings::CaptureSettings::kMaxFormatLength)
+                                              : static_cast<qsizetype>(settings::CaptureSettings::kMaxPhoneLength);
     if (key != u"sound" && text.size() > most) {
         return tr("That name is too long to remember (at most %1 characters)").arg(most);
     }
