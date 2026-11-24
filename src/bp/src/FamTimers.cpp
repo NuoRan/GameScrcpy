@@ -61,7 +61,7 @@ bool timerSpec(const Asset& asset, const Graph&, const Node& node, const Context
     spec.icon = "timer";
     if (type == kSet) {
         spec.tone = Tone::Wait;
-        spec.title = nodeText(context, "node:timerSet", "Set Timer by Event");
+        spec.title = nodeText(context, "node:timerSet", "Set Timer");
         spec.inputs.push_back(execPinOf("exec", std::string()));
         spec.inputs.push_back(
             dataPinOf("event", nodeText(context, "pin:delegate", "Delegate"), "object:Delegate", false, asset, context));
@@ -91,25 +91,25 @@ bool timerSpec(const Asset& asset, const Graph&, const Node& node, const Context
         spec.tone = Tone::Pure;
         spec.inputs.push_back(handleInput(asset, context));
         if (type == kIsActive) {
-            spec.title = nodeText(context, "node:timerIsActive", "Is Timer Active by Handle");
+            spec.title = nodeText(context, "node:timerIsActive", "Is Timer Active");
             spec.outputs.push_back(dataPinOf("result", nodeText(context, "pin:result", "Result"), "bool", false, asset,
                                              context));
         } else if (type == kIsPaused) {
-            spec.title = nodeText(context, "node:timerIsPaused", "Is Timer Paused by Handle");
+            spec.title = nodeText(context, "node:timerIsPaused", "Is Timer Paused");
             spec.outputs.push_back(dataPinOf("result", nodeText(context, "pin:result", "Result"), "bool", false, asset,
                                              context));
         } else if (type == kExists) {
-            spec.title = nodeText(context, "node:timerExists", "Is Timer Valid Handle");
+            spec.title = nodeText(context, "node:timerExists", "Is Timer Valid");
             spec.outputs.push_back(dataPinOf("result", nodeText(context, "pin:result", "Result"), "bool", false, asset,
                                              context));
         } else if (type == kRemaining) {
-            spec.title = nodeText(context, "node:timerRemaining", "Get Timer Remaining Time by Handle");
+            spec.title = nodeText(context, "node:timerRemaining", "Get Timer Remaining Time");
             PinSpec made = dataPinOf("remaining", nodeText(context, "pin:remaining", "Remaining"), "float", false, asset,
                                      context);
             made.unit = nodeText(context, "unit:s", "s");
             spec.outputs.push_back(std::move(made));
         } else {
-            spec.title = nodeText(context, "node:timerElapsed", "Get Timer Elapsed Time by Handle");
+            spec.title = nodeText(context, "node:timerElapsed", "Get Timer Elapsed Time");
             PinSpec made = dataPinOf("elapsed", nodeText(context, "pin:elapsed", "Elapsed"), "float", false, asset,
                                      context);
             made.unit = nodeText(context, "unit:s", "s");
@@ -119,11 +119,11 @@ bool timerSpec(const Asset& asset, const Graph&, const Node& node, const Context
     }
     spec.tone = Tone::Wait;
     if (type == kClear) {
-        spec.title = nodeText(context, "node:timerClear", "Clear and Invalidate Timer by Handle");
+        spec.title = nodeText(context, "node:timerClear", "Clear Timer");
     } else if (type == kPause) {
-        spec.title = nodeText(context, "node:timerPause", "Pause Timer by Handle");
+        spec.title = nodeText(context, "node:timerPause", "Pause Timer");
     } else {
-        spec.title = nodeText(context, "node:timerUnpause", "Unpause Timer by Handle");
+        spec.title = nodeText(context, "node:timerUnpause", "Resume Timer");
     }
     spec.inputs.push_back(execPinOf("exec", std::string()));
     spec.inputs.push_back(handleInput(asset, context));

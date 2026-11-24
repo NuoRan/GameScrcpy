@@ -116,7 +116,7 @@ struct Fixture {
         labels.texts["node:codeDispatcherCall"] = "Call %1";
         labels.texts["node:codeDispatcherBind"] = "Bind Event to %1";
         labels.texts["node:codeDispatcherUnbind"] = "Unbind Event from %1";
-        labels.texts["detail:codeDispatcher"] = "Event dispatcher";
+        labels.texts["detail:codeDispatcher"] = "Event Dispatcher";
         labels.texts["detail:codeDispatcherNone"] = "None";
         labels.texts["diag:noCodeDispatcher"] = "Choose the event dispatcher";
         labels.texts["diag:missingDispatcher"] = "The event dispatcher “%1” does not exist";

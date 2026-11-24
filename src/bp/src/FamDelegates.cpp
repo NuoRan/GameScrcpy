@@ -186,7 +186,7 @@ void collectTargets(const Asset& asset, const Context& context, std::vector<Targ
     case TargetKind::Function:
         return target.name;
     case TargetKind::Event:
-        return nodeText(context, "node:customEvent", "Custom Event") + " · " + target.name;
+        return nodeText(context, "node:customEvent", "On Custom Event") + " · " + target.name;
     case TargetKind::Library:
         return target.name + " · " + target.file;
     case TargetKind::None:
@@ -239,7 +239,7 @@ void addDiagnostic(std::vector<Diagnostic>& out, std::string_view code, std::str
     case TargetKind::Function:
         break;
     case TargetKind::Event:
-        spec.subtitle = nodeText(context, "node:customEvent", "Custom Event");
+        spec.subtitle = nodeText(context, "node:customEvent", "On Custom Event");
         break;
     case TargetKind::Library:
         spec.subtitle = target.file;
@@ -283,7 +283,7 @@ void createFields(const Asset& asset, const Graph&, const Node& node, const Cont
     }
     named.insert("target");
     nlohmann::ordered_json which =
-        detailField("target", nodeText(context, "detail:delegateTarget", "Function or event"), "choice",
+        detailField("target", nodeText(context, "detail:delegateTarget", "Function or Event"), "choice",
                     textData(node, "target"));
     which["choices"].push_back(detailChoice("", nodeText(context, "detail:delegateNone", "None")));
     std::vector<Target> targets;

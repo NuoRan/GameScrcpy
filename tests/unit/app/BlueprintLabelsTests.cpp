@@ -142,6 +142,16 @@ TEST_CASE("R10: the extension services and key events the picker lists read thei
     QCoreApplication::removeTranslator(&translator);
 }
 
+TEST_CASE("R11: a block still answers to the name it had before the naming rules")
+{
+    const Application application;
+    const BlueprintLabels labels;
+    CHECK(labels.earlierNames("On Key Pressed") == "Key Event 按键事件");
+    CHECK(labels.earlierNames("Tap at Position") == "Tap Screen 点击屏幕");
+    CHECK(labels.earlierNames("Wait") == "Delay 延迟");
+    CHECK(labels.earlierNames("Branch").empty());
+}
+
 TEST_CASE("R10 BP-APP-126 one English word with two meanings keeps its labels apart")
 {
     const Application application;
@@ -158,7 +168,7 @@ TEST_CASE("R10 BP-APP-126 one English word with two meanings keeps its labels ap
     translator.add("Interface", QStringLiteral("interface-ui"));
     translator.add("Interface", QStringLiteral("interface-blueprint"), "blueprint interface");
     translator.add("Log", QStringLiteral("log"));
-    translator.add("Loge", QStringLiteral("loge"));
+    translator.add("Natural Log", QStringLiteral("loge"));
     REQUIRE(QCoreApplication::installTranslator(&translator));
 
     const BlueprintLabels labels;

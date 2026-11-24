@@ -676,7 +676,7 @@ TEST_CASE("R10: the picker puts the block named exactly like the search first, l
     REQUIRE_FALSE(add.empty());
     CHECK(add.front().id == "math.add");
     CHECK(hasEntry(add, "object.call:AbortSignal:addEventListener"));
-    const std::vector<gs::bp::CatalogEntry> delay = gs::bp::catalog(asset, *graph, context, "", "", "Delay");
+    const std::vector<gs::bp::CatalogEntry> delay = gs::bp::catalog(asset, *graph, context, "", "", "Wait");
     REQUIRE_FALSE(delay.empty());
     CHECK(delay.front().id == "flow.delay");
     const std::vector<gs::bp::CatalogEntry> whole = gs::bp::catalog(asset, *graph, context, "", "", "");

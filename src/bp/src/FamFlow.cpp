@@ -105,7 +105,7 @@ bool flowSpec(const Asset& asset, const Graph& graph, const Node& node, const Co
         timeout.step = 10;
         s.inputs.push_back(std::move(timeout));
         s.outputs.push_back(execPinOf("then", std::string()));
-        s.outputs.push_back(dataPinOf("timedOut", nodeText(context, "pin:timedOut", "Timed out"), "bool", false, asset,
+        s.outputs.push_back(dataPinOf("timedOut", nodeText(context, "pin:timedOut", "Timed Out"), "bool", false, asset,
                                       context));
         return true;
     }
@@ -113,7 +113,7 @@ bool flowSpec(const Asset& asset, const Graph& graph, const Node& node, const Co
         s.tone = Tone::Wait;
         s.icon = "activity";
         s.latent = true;
-        s.title = nodeText(context, "node:nextFrame", "Delay Until Next Frame");
+        s.title = nodeText(context, "node:nextFrame", "Wait One Frame");
         s.inputs.push_back(execPinOf("exec", std::string()));
         s.outputs.push_back(execPinOf("then", std::string()));
         return true;

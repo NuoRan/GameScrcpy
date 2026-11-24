@@ -64,7 +64,7 @@ public:
         static const bp_test::KeyLabels labels = [] {
             bp_test::KeyLabels made;
             made.missingIsEmpty = true;
-            made.texts["reason:notFound"] = "Not found";
+            made.texts["reason:notFound"] = "Not Found";
             made.texts["reason:noField"] = "There is no field “%1”";
             made.texts["reason:paramOption"] = "“%1” is not an option of “%2”";
             return made;

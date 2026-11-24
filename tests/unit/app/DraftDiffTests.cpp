@@ -300,7 +300,7 @@ TEST_CASE("R10 draft blueprint diff: a block the draft removes is listed with it
     REQUIRE(changes.removed.size() == 1);
     const QVariantMap removed = changes.removed.front().toMap();
     CHECK(removed.value(QStringLiteral("key")).toString() == u"n2");
-    CHECK(removed.value(QStringLiteral("title")).toString() == u"Delay");
+    CHECK(removed.value(QStringLiteral("title")).toString() == u"Wait");
     CHECK(removed.value(QStringLiteral("kind")).toString() == u"flow");
     CHECK(removed.value(QStringLiteral("note")).toString() == u"the wait");
 }

@@ -22,7 +22,7 @@ class CollectionLabels final : public gs::bp::Labels
 {
 public:
     std::map<std::string, std::string, std::less<>> texts = {
-        {"node:makeArray", "Make Array"},   {"node:arrayGet", "Get (a copy)"},
+        {"node:makeArray", "Make Array"},   {"node:arrayGet", "Get Copy"},
         {"node:arrayAdd", "Add"},           {"node:makeMap", "Make Map"},
         {"node:makeSet", "Make Set"},       {"param:count", "Count"},
         {"pin:list", "List"},               {"pin:result", "Result"},
@@ -34,7 +34,7 @@ public:
         {"pin:values", "Values"},           {"pin:items", "Items"},
         {"pin:removed", "Removed"},         {"pin:found", "Found"},
         {"pin:start", "Start"},             {"pin:count", "Count"},
-        {"group:list", "List"},             {"group:dict", "Dictionary"},
+        {"group:list", "List"},             {"group:dict", "Map"},
         {"group:set", "Set"},
     };
 
@@ -258,10 +258,10 @@ TEST_CASE("R10: the collection blocks reach the picker and replace the old calls
     }
     CHECK(groups["array.make"] == "List");
     CHECK(groups["array.slice"] == "List");
-    CHECK(groups["map.find"] == "Dictionary");
+    CHECK(groups["map.find"] == "Map");
     CHECK(groups["set.union"] == "Set");
     CHECK(titles["array.make"] == "Make Array");
-    CHECK(titles["array.get"] == "Get (a copy)");
+    CHECK(titles["array.get"] == "Get Copy");
     CHECK(titles["array.add"] == "Add");
     CHECK(titles["map.make"] == "Make Map");
     CHECK(titles["set.make"] == "Make Set");

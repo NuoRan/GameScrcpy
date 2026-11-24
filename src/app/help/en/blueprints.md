@@ -89,7 +89,7 @@ Select a block and the right side shows its details:
 Every change rechecks the blueprint, and the top right says **Compiled**, **N warning(s)** or **N error(s)**. A click opens **Compile results**; a click on a row jumps to that block.
 
 - **Errors**: a blueprint with an error does not run. Common ones are a required pin with no value or wire, a component, variable, function or type that is gone, two types that do not fit, a block this version does not know, a block with execution pins inside a pure function, or an interface implementation that does not match its signature.
-- **Warnings** are only warnings; the blueprint still runs. For example, both switches of **Print String** are off, or the two sides of **Value or Fallback** are clearly different types.
+- **Warnings** are only warnings; the blueprint still runs. For example, both switches of **Print Text** are off, or the two sides of **Value or Fallback** are clearly different types.
 - Saving writes the file; a phone mirroring with this profile reloads the logic. A blueprint with an error does not run, and the log in the mirror window says so.
 
 ## Find, find references and bookmarks {#find}
@@ -118,13 +118,13 @@ An event graph is where logic starts: every event begins a path that runs to the
 | On Logic Loaded | Once when the logic loads; in a blueprint component (`component.gsbp`), once for each component placed on the picture. |
 | On Component Ready | Once for each instance of a blueprint component, when it is ready. |
 | On Task Started | Once when the task starts, in a task blueprint. |
-| Key Event | When a key is pressed. Fill the key (press it to record it) and choose Pressed, Released, While held, Tap, Double tap or Long press; long press also has **Hold for**. The key can come from a variable of type Key instead, and an empty variable registers nothing and reports nothing. |
-| Component Event | A component's press, release, hold, touch start, touch end and so on. In a component blueprint, leaving the component empty means this component. Both key and component events offer **When the key is pressed** in the details: run only the logic, or press as usual and then run the logic. |
-| API Event | Events of the script API, such as **On Timer** (every 1000 ms), **On Speech Heard** or **On Menu Item Picked**. Its inputs are on the left, `then` on the right is the path that runs, and the outputs below carry the event's data; `subscription` is this registration's handle, which can be stored in a variable and stopped later with the object's `dispose` or `close`. |
-| Custom Event | An event you declare. It can take parameters, and with **Public** turned on code can call it too; **Call <name>** anywhere starts a run, and every call gets its own. |
-| Override Event | A blueprint component overriding a built-in component's event method (such as **On Pressed**): the built-in component presses first, then this runs. |
+| On Key Pressed | When a key is pressed. Fill the key (press it to record it) and choose Pressed, Released, While held, Tap, Double tap or Long press; long press also has **Hold Time**. The key can come from a variable of type Key instead, and an empty variable registers nothing and reports nothing. |
+| On Component Event | A component's press, release, hold, touch start, touch end and so on. In a component blueprint, leaving the component empty means this component. Both key and component events offer **Default Action** in the details: run only the logic, or press as usual and then run the logic. |
+| On API Event | Events of the script API, such as **On Timer** (every 1000 ms), **On Speech Recognized** or **On Menu Item Picked**. Its inputs are on the left, `then` on the right is the path that runs, and the outputs below carry the event's data; `subscription` is this registration's handle, which can be stored in a variable and stopped later with the object's `dispose` or `close`. |
+| On Custom Event | An event you declare. It can take parameters, and with **Public** turned on code can call it too; **Call <name>** anywhere starts a run, and every call gets its own. |
+| On Override Event | A blueprint component overriding a built-in component's event method (such as **On Pressed**): the built-in component presses first, then this runs. |
 
-- **Default Action**: the block after a component blueprint's key event is **Default Action**, which means “press as usual”. Delete it and the key only runs the logic; put **Tap Screen** or **Touch Down** where it should press.
+- **Default Action**: the block after a component blueprint's key event is **Default Action**, which means “press as usual”. Delete it and the key only runs the logic; put **Tap at Position** or **Press Touch** where it should press.
 - **Custom events**: **+** on **Custom events** in **My blueprint** makes one; the details add parameters and set **Public**. A call waits until the event reaches its first waiting block or finishes, then moves on.
 - An event can start several paths, and several paths can meet at the same block.
 
@@ -146,10 +146,10 @@ A block that takes time carries a clock mark next to its title; resting the poin
 
 | Block | How it waits |
 |---|---|
-| Delay | Waits for **Duration** (seconds). When the same Delay block is reached again while it counts down, that arrival does nothing and the first one carries on. |
-| Retriggerable Delay | Waits the same way, but a second arrival restarts the countdown. |
+| Wait | Waits for **Duration** (seconds). When the same Wait block is reached again while it counts down, that arrival does nothing and the first one carries on. |
+| Retriggerable Wait | Waits the same way, but a second arrival restarts the countdown. |
 | Wait Until | Works out **Condition** every **Interval** (100 ms by default). When true it takes `then` with **Timed out** false; when **Timeout** (0 means wait forever) runs out first it takes `then` too, with **Timed out** true. |
-| Delay Until Next Frame | Waits one frame (16 ms), for a loop that does a little each frame. |
+| Wait One Frame | Waits one frame (16 ms), for a loop that does a little each frame. |
 
 - A **Sequence** does not wait for a waiting block in one path: that path starts waiting, and the Sequence starts the next path.
 - A loop does not wait either: when the body reaches a waiting block, that turn has started and the next one begins; **Done** runs once the last turn has started.
@@ -259,7 +259,7 @@ Note that a block that never ran gives its type's default, not an empty value, s
 - With nothing selected, the details add parameters, return values and local variables.
 - **Pure** removes the execution pins, allows only pure blocks, and makes the result a value.
 - **Public** lets code `import` it (see [Code and blueprints](help:blueprints#code)).
-- A function may hold any block, including Delay and Find Image; a call to such a function carries the clock mark and waits for it to return. A function may have several **Return** blocks, in different branches.
+- A function may hold any block, including Wait and Find Image; a call to such a function carries the clock mark and waits for it to return. A function may have several **Return** blocks, in different branches.
 - Select a connected run of blocks and right-click **Collapse into a function** to move them into a new function, leaving a call in their place.
 
 **Macros**: **+** on **Macros** makes one. A macro differs from a function:
@@ -317,11 +317,11 @@ A **delegate** is a function that can be passed around:
 
 | Block | What it does |
 |---|---|
-| Set Timer by Event | Calls the delegate on **Delegate** after **Time** seconds; **Looping** calls it again every **Time**; **Initial Delay** only waits before the first call, and defaults to **Time**. It gives a timer handle. |
-| Clear and Invalidate Timer by Handle | Stops the timer and invalidates the handle, so clearing it again does nothing. |
-| Pause Timer by Handle, Unpause Timer by Handle | Freezes the remaining time and lets it run on again. |
+| Set Timer | Calls the delegate on **Delegate** after **Time** seconds; **Looping** calls it again every **Time**; **Initial Delay** only waits before the first call, and defaults to **Time**. It gives a timer handle. |
+| Clear Timer | Stops the timer and invalidates the handle, so clearing it again does nothing. |
+| Pause Timer, Resume Timer | Freezes the remaining time and lets it run on again. |
 | Is Timer Active by Handle, Is Timer Paused by Handle | The state of a handle. |
-| Is Timer Valid Handle | Whether the handle can still be used. |
+| Is Timer Valid | Whether the handle can still be used. |
 | Get Timer Remaining Time by Handle, Get Timer Elapsed Time by Handle | Seconds; both give −1 for an invalid handle. |
 
 - Timers belong to a blueprint instance: one blueprint component placed on two components has one set each.
@@ -335,7 +335,7 @@ A timeline moves a value over time, for a swipe along a curve for instance:
 1. Place a **Timeline** block in an event graph (it only works there). It comes with one float track.
 2. With it selected, the details show its name, length, loop, **Play when the blueprint loads** and **Edit timeline**.
 3. Double-click the block to open the timeline editor: add tracks on the left (**Float**, **Point**, **Event**) and click a track's row to select it; on the right change the track's name, add keys, set each key's value and time, and choose how values move between keys (**Linear**, **Constant**, **Cubic**); an event track fires on its keys.
-4. Pins: **Play**, **Play from Start**, **Stop**, **Reverse**, **Reverse from End**, **Set New Time** (with **New Time**); outputs **Update** (every 16 ms, not waited for), **Finished**, **Time** and **Direction**. A track's own output is its value at that moment.
+4. Pins: **Play**, **Play from Start**, **Stop**, **Reverse**, **Reverse from End**, **Set Time** (with **New Time**); outputs **Update** (every 16 ms, not waited for), **Finished**, **Time** and **Direction**. A track's own output is its value at that moment.
 
 A timeline is identified by its name inside one blueprint, and two with the same name are an error; its settings belong to each blueprint instance.
 
@@ -386,7 +386,7 @@ These blocks build points and boxes in picture fractions and take them apart, ad
 | Add Points, Subtract Points | Adds or subtracts two points component by component. |
 | Scale Point | Multiplies x and y by one factor. |
 | Lerp Points | A point between two, by a fraction. |
-| Distance between Points | How far apart two points are, in picture fractions. |
+| Distance Between Points | How far apart two points are, in picture fractions. |
 | Offset Point | Moves a point by an amount. |
 | Make Region, Break Region | Builds a box from x, y, width and height, or splits one. |
 | Region from Corners | Makes the box that holds two corner points. |
@@ -399,7 +399,7 @@ These blocks build points and boxes in picture fractions and take them apart, ad
 
 A negative width or height is turned into a positive box; the blocks do not clamp values to 0–1, and an out-of-range value reaches image search or touch and is reported there.
 
-For example, `Make Region(0.25, 0.25, 0.5, 0.5)` into **Region Center** and then into **Tap Screen** taps the middle of the picture.
+For example, `Make Region(0.25, 0.25, 0.5, 0.5)` into **Region Center** and then into **Tap at Position** taps the middle of the picture.
 
 ### Math {#math}
 
@@ -431,7 +431,7 @@ These are all pure: no execution pins, worked out again when a value changes.
 | Digits Only | From a recognition result such as “Score: 12.30”, leaves “12.30”. |
 | Pad Left | Pads to a width; filling with `0` pads with zeros. |
 | Repeat | Repeats a piece of text. |
-| Print String | Writes a line to the log and shows text on the phone's picture; **To Screen** and **To Log** are two switches on the block, and **Duration** says how long it stays (2 seconds by default; a duration of 0 shows nothing on screen). With both switches off the block does nothing, and the editor warns. |
+| Print Text | Writes a line to the log and shows text on the phone's picture; **To Screen** and **To Log** are two switches on the block, and **Duration** says how long it stays (2 seconds by default; a duration of 0 shows nothing on screen). With both switches off the block does nothing, and the editor warns. |
 
 For example, a recognition result “Score: 12.30” goes through **Digits Only** and **To Float**, and 12.3 can be compared or printed.
 
@@ -450,7 +450,7 @@ For example, to fire when the key is pressed and the “aiming” variable is tr
 
 The flow blocks not listed above:
 
-- **Wait Until**, **Delay Until Next Frame** and **Fail**: see [Waiting and time](help:blueprints#waits) and [Flow blocks](help:blueprints#flow).
+- **Wait Until**, **Wait One Frame** and **Fail**: see [Waiting and time](help:blueprints#waits) and [Flow blocks](help:blueprints#flow).
 - **For Each Map**, **For Each Enum** and **For Each Loop (Reverse)**: see [Flow blocks](help:blueprints#flow).
 
 ### JSON literals {#json}

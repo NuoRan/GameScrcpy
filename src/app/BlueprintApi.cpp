@@ -73,6 +73,10 @@ public:
     [[nodiscard]] std::string text(std::string_view key) const override { return labels().text(key); }
     [[nodiscard]] std::string english(std::string_view key) const override { return labels().english(key); }
     [[nodiscard]] std::string keyName(std::string_view key) const override { return labels().keyName(key); }
+    [[nodiscard]] std::string earlierNames(std::string_view name) const override
+    {
+        return labels().earlierNames(name);
+    }
 
 private:
     [[nodiscard]] static const BlueprintLabels& labels()

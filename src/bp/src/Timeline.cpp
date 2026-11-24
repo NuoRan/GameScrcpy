@@ -414,7 +414,7 @@ void timelinePins(const Asset& asset, const Context& context, const Node& node, 
     inputs.push_back(execPin("stop", label("pin:stop", "Stop")));
     inputs.push_back(execPin("reverse", label("pin:reverse", "Reverse")));
     inputs.push_back(execPin("reverseFromEnd", label("pin:reverseFromEnd", "Reverse from End")));
-    inputs.push_back(execPin("setNewTime", label("pin:setNewTime", "Set New Time")));
+    inputs.push_back(execPin("setNewTime", label("pin:setNewTime", "Set Time")));
     PinSpec moment = dataPin(asset, "newTime", label("pin:newTime", "New Time"), "float");
     moment.optional = true;
     inputs.push_back(std::move(moment));

@@ -501,6 +501,8 @@ qt_add_qml_module(GameScrcpy
         BlueprintLabels.h
         BlueprintLabelsApi.cpp
         BlueprintLabelsFamilies.cpp
+        PreviousNames.cpp
+        PreviousNames.h
         BlueprintModel.cpp
         BlueprintModel.h
         BlueprintApi.cpp

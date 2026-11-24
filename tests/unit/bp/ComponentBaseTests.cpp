@@ -168,7 +168,7 @@ TEST_CASE("R10: a block that gets a member of the component says Get before the 
     static bp_test::KeyLabels labels = [] {
         bp_test::KeyLabels made;
         made.texts["node:get"] = "Get %1";
-        made.texts["Component.heldMs"] = "Held Duration";
+        made.texts["Component.heldMs"] = "Held Time";
         made.missingIsEmpty = true;
         return made;
     }();
@@ -180,8 +180,8 @@ TEST_CASE("R10: a block that gets a member of the component says Get before the 
     const std::optional<gs::bp::CatalogEntry> held =
         gs::bp::catalogEntry(asset, graph, *context, "get.control:@this:heldMs");
     REQUIRE(held.has_value());
-    CHECK(held->title == "Get Child · Held Duration");
-    CHECK(gs::bp::specOf(asset, graph, held->node, *context).title == "Get Child · Held Duration");
+    CHECK(held->title == "Get Child · Held Time");
+    CHECK(gs::bp::specOf(asset, graph, held->node, *context).title == "Get Child · Held Time");
 }
 
 TEST_CASE("R10: reading a component folder tells the base class and the component it is based on")

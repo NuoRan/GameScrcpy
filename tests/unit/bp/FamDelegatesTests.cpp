@@ -101,9 +101,9 @@ struct Fixture {
         : asset(std::make_shared<const gs::bp::Asset>(bp_test::parse(json)))
     {
         labels.texts["node:createEvent"] = "Create Event %1";
-        labels.texts["node:customEvent"] = "Custom Event";
+        labels.texts["node:customEvent"] = "On Custom Event";
         labels.texts["pin:delegate"] = "Delegate";
-        labels.texts["detail:delegateTarget"] = "Function or event";
+        labels.texts["detail:delegateTarget"] = "Function or Event";
         labels.texts["detail:delegateNone"] = "None";
         labels.texts["diag:delegateTarget"] = "Choose the function or custom event the delegate calls";
         labels.texts["diag:delegateMissing"] = "“%1” does not exist any more";
@@ -229,7 +229,7 @@ TEST_CASE("R10: a create event block names the function, the custom event or the
 
     const gs::bp::NodeSpec event = fixture.spec("n10");
     CHECK(event.title == "Create Event fired");
-    CHECK(event.subtitle == "Custom Event");
+    CHECK(event.subtitle == "On Custom Event");
     CHECK(event.outputs.size() == 1);
 
     const gs::bp::NodeSpec blueprintLibrary = fixture.spec("n11");

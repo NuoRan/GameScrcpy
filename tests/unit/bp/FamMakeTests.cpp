@@ -38,7 +38,7 @@ gs::bp::Context labelledContext()
         made.texts["node:makeJson"] = "Make JSON";
         made.texts["node:setMembers"] = "Set Members in %1";
         made.texts["detail:apiType"] = "Type";
-        made.texts["detail:chooseType"] = "Choose a type";
+        made.texts["detail:chooseType"] = "Choose a Type";
         made.texts["pin:value"] = "Value";
         made.texts["pin:result"] = "Result";
         made.missingIsEmpty = true;

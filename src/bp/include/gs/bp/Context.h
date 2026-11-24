@@ -26,6 +26,7 @@ public:
     [[nodiscard]] virtual std::string text(std::string_view key) const = 0;
     [[nodiscard]] virtual std::string english(std::string_view key) const = 0;
     [[nodiscard]] virtual std::string keyName(std::string_view key) const = 0;
+    [[nodiscard]] virtual std::string earlierNames(std::string_view) const { return {}; }
 };
 
 struct ControlSetting {

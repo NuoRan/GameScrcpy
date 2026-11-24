@@ -163,7 +163,7 @@ constexpr ApiLabel kLabels[] = {
 
     {"AbortSignal.aborted", QT_TRANSLATE_NOOP("Blueprint", "Aborted")},
     {"AbortSignal.addEventListener", QT_TRANSLATE_NOOP("Blueprint", "Add Event Listener")},
-    {"AbortSignal.onabort", QT_TRANSLATE_NOOP("Blueprint", "On Abort")},
+    {"AbortSignal.onabort", QT_TRANSLATE_NOOP("Blueprint", "On Aborted")},
     {"AbortSignal.reason", QT_TRANSLATE_NOOP("Blueprint", "Reason")},
     {"AbortSignal.removeEventListener", QT_TRANSLATE_NOOP("Blueprint", "Remove Event Listener")},
     {"AbortSignal.throwIfAborted", QT_TRANSLATE_NOOP("Blueprint", "Throw If Aborted")},
@@ -209,8 +209,8 @@ constexpr ApiLabel kLabels[] = {
     {"Drawing.dispose", QT_TRANSLATE_NOOP("Blueprint", "Dispose")},
     {"ExtensionJob.cancel", QT_TRANSLATE_NOOP("Blueprint", "Cancel")},
     {"ExtensionJob.follow", QT_TRANSLATE_NOOP("Blueprint", "Follow")},
-    {"ExtensionJob.onLog", QT_TRANSLATE_NOOP("Blueprint", "On Log")},
-    {"ExtensionJob.onOutput", QT_TRANSLATE_NOOP("Blueprint", "On Output")},
+    {"ExtensionJob.onLog", QT_TRANSLATE_NOOP("Blueprint", "On Log Received")},
+    {"ExtensionJob.onOutput", QT_TRANSLATE_NOOP("Blueprint", "On Output Received")},
     {"ExtensionJob.onProgress", QT_TRANSLATE_NOOP("Blueprint", "On Progress")},
     {"ExtensionJob.result", QT_TRANSLATE_NOOP("Blueprint", "Result")},
     {"FileHandle.close", QT_TRANSLATE_NOOP("Blueprint", "Close")},
@@ -434,7 +434,7 @@ constexpr ApiLabel kLabels[] = {
     {"param:multiLine", QT_TRANSLATE_NOOP("Blueprint", "Multi-line")},
     {"param:namePrefix", QT_TRANSLATE_NOOP("Blueprint", "Name Prefix")},
     {"param:ok", QT_TRANSLATE_NOOP("Blueprint", "OK Button")},
-    {"param:onWanted", QT_TRANSLATE_NOOP("Blueprint", "When Someone Wants It")},
+    {"param:onWanted", QT_TRANSLATE_NOOP("Blueprint", "On Resource Requested")},
     {"param:opacity", QT_TRANSLATE_NOOP("Blueprint", "Opacity")},
     {"param:orientation", QT_TRANSLATE_NOOP("Blueprint", "Orientation")},
     {"param:origins", QT_TRANSLATE_NOOP("Blueprint", "Allowed Origins")},
@@ -508,7 +508,7 @@ constexpr ApiLabel kLabels[] = {
     {"param:voice", QT_TRANSLATE_NOOP("Blueprint", "Voice")},
     {"param:volume", QT_TRANSLATE_NOOP("Blueprint", "Volume")},
     {"param:wait", QT_TRANSLATE_NOOP("Blueprint", "Wait")},
-    {"param:waitMs", QT_TRANSLATE_NOOP("Blueprint", "Wait Time (ms)")},
+    {"param:waitMs", QT_TRANSLATE_NOOP("Blueprint", "Quiet Time")},
     {"param:width", QT_TRANSLATE_NOOP("Blueprint", "Width")},
 };
 

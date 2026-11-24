@@ -144,7 +144,7 @@ bool arraySpec(const Asset& asset, const Graph& graph, const Node& node, const C
     if (type == "array.get") {
         spec.pure = true;
         spec.tone = Tone::Pure;
-        spec.title = label(context, "node:arrayGet", "Get (a copy)");
+        spec.title = label(context, "node:arrayGet", "Get Copy");
         addInput(spec, asset, context, "list", label(context, "pin:list", "List"), list, false);
         addInput(spec, asset, context, "index", label(context, "pin:index", "Index"), "int");
         addOutput(spec, asset, context, "value", label(context, "pin:value", "Value"), element);
@@ -153,7 +153,7 @@ bool arraySpec(const Asset& asset, const Graph& graph, const Node& node, const C
     }
     if (type == "array.set") {
         spec.tone = Tone::Action;
-        spec.title = label(context, "node:arraySet", "Set Array Element");
+        spec.title = label(context, "node:arraySet", "Set List Item");
         addExecIn(spec);
         addInput(spec, asset, context, "list", label(context, "pin:list", "List"), list, false);
         addInput(spec, asset, context, "index", label(context, "pin:index", "Index"), "int");
@@ -253,7 +253,7 @@ bool arraySpec(const Asset& asset, const Graph& graph, const Node& node, const C
     }
     if (type == "array.append") {
         spec.tone = Tone::Action;
-        spec.title = label(context, "node:arrayAppend", "Append Array");
+        spec.title = label(context, "node:arrayAppend", "Append List");
         addExecIn(spec);
         addInput(spec, asset, context, "list", label(context, "pin:list", "List"), list, false);
         addInput(spec, asset, context, "source", label(context, "pin:source", "Source"), list);
@@ -357,7 +357,7 @@ bool mapSpec(const Asset& asset, const Graph& graph, const Node& node, const Con
     if (type == "map.keys") {
         spec.pure = true;
         spec.tone = Tone::Pure;
-        spec.title = label(context, "node:mapKeys", "Keys");
+        spec.title = label(context, "node:mapKeys", "Get All Keys");
         addInput(spec, asset, context, "map", label(context, "pin:map", "Map"), map, false);
         addOutput(spec, asset, context, "keys", label(context, "pin:keys", "Keys"), "list<text>");
         return true;
@@ -365,7 +365,7 @@ bool mapSpec(const Asset& asset, const Graph& graph, const Node& node, const Con
     if (type == "map.values") {
         spec.pure = true;
         spec.tone = Tone::Pure;
-        spec.title = label(context, "node:mapValues", "Values");
+        spec.title = label(context, "node:mapValues", "Get All Values");
         addInput(spec, asset, context, "map", label(context, "pin:map", "Map"), map, false);
         addOutput(spec, asset, context, "values", label(context, "pin:values", "Values"), "list<" + element + ">");
         return true;
@@ -373,7 +373,7 @@ bool mapSpec(const Asset& asset, const Graph& graph, const Node& node, const Con
     if (type == "map.length") {
         spec.pure = true;
         spec.tone = Tone::Pure;
-        spec.title = label(context, "node:mapLength", "Length");
+        spec.title = label(context, "node:mapLength", "Size");
         addInput(spec, asset, context, "map", label(context, "pin:map", "Map"), map, false);
         addOutput(spec, asset, context, "length", label(context, "pin:length", "Length"), "int");
         return true;
@@ -454,7 +454,7 @@ bool setSpec(const Asset& asset, const Graph& graph, const Node& node, const Con
     if (type == "set.toArray") {
         spec.pure = true;
         spec.tone = Tone::Pure;
-        spec.title = label(context, "node:setToArray", "To Array");
+        spec.title = label(context, "node:setToArray", "To List");
         addInput(spec, asset, context, "set", label(context, "pin:set", "Set"), set, false);
         addOutput(spec, asset, context, "items", label(context, "pin:items", "Items"), "list<" + element + ">");
         return true;

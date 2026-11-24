@@ -744,10 +744,10 @@ TEST_CASE("ADR-0099 02:4x: the assistant looks up the blocks, the settings with 
     CHECK(groups.contains(u"Branch"));
     CHECK(groups.contains(u"blocks of a Movement component"));
     const QString tap = textOf(ran(tools, u"read_blocks"_s, {{u"query"_s, u"tap screen"_s}}));
-    CHECK(tap.contains(u"- Tap Screen"));
+    CHECK(tap.contains(u"- Tap at Position"));
     CHECK(tap.contains(u"`touch.tap`"));
     CHECK(textOf(ran(tools, u"read_blocks"_s, {{u"query"_s, u"tap button"_s}}))
-              .contains(u"blocks of a Tap button component"));
+              .contains(u"blocks of a Tap Button component"));
     CHECK(textOf(ran(tools, u"read_blocks"_s, {{u"query"_s, u"zzzz-no-block"_s}})).startsWith(u"No block"));
 
     const QString sections = textOf(ran(tools, u"read_settings"_s, {}));
@@ -776,7 +776,7 @@ TEST_CASE("R10 the blocks of the assistant name the API a block calls instead of
     const QString tap = textOf(ran(tools, u"read_blocks"_s, {{u"query"_s, u"tap screen"_s}}));
     CHECK(tap.startsWith(u"Blocks that mention"));
     CHECK(tap.contains(u"the API it calls"));
-    CHECK(tap.contains(u"- Tap Screen · Touch · `touch.tap`"));
+    CHECK(tap.contains(u"- Tap at Position · Touch · `touch.tap`"));
     CHECK_FALSE(tap.contains(u"the code it writes"));
     const QString branch = textOf(ran(tools, u"read_blocks"_s, {{u"query"_s, u"branch"_s}}));
     CHECK(branch.contains(u"- Branch"));
