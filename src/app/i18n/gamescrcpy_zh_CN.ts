@@ -15540,15 +15540,15 @@
         <translation>都生效</translation>
     </message>
     <message>
-        <source>When it applies</source>
+        <source>Claim</source>
         <translation>什么时候生效</translation>
     </message>
     <message>
-        <source>Position and size</source>
+        <source>Position and Size</source>
         <translation>位置与大小</translation>
     </message>
     <message>
-        <source>Drag on the picture too</source>
+        <source>Drag on Picture</source>
         <translation>也可以在画面上拖</translation>
     </message>
     <message>
@@ -15592,7 +15592,7 @@
         <translation>按键</translation>
     </message>
     <message>
-        <source>Hold for</source>
+        <source>Hold Time</source>
         <translation>按住时长</translation>
     </message>
     <message>
@@ -15612,7 +15612,7 @@
         <translation>冲刺</translation>
     </message>
     <message>
-        <source>How far sprint pushes</source>
+        <source>Sprint Push</source>
         <translation>冲刺时推多远</translation>
     </message>
     <message>
@@ -15628,7 +15628,7 @@
         <translation>停下</translation>
     </message>
     <message>
-        <source>Walk time per screen height</source>
+        <source>Crossing Time</source>
         <translation>走过一屏高的时间</translation>
     </message>
     <message>
@@ -15664,7 +15664,7 @@
         <translation>°</translation>
     </message>
     <message>
-        <source>Applies when</source>
+        <source>Condition</source>
         <translation>生效条件</translation>
     </message>
     <message>
@@ -15726,7 +15726,7 @@
         <translation>英雄位置</translation>
     </message>
     <message>
-        <source>Pause walking while casting</source>
+        <source>Pause While Casting</source>
         <translation>施法时暂停走路</translation>
     </message>
     <message>

@@ -52,14 +52,14 @@ constexpr Field claimField(std::string_view key, std::string_view path, int grou
                  .path = path,
                  .widget = Widget::Select,
                  .measure = Measure::Choice,
-                 .title = GS_TRANSLATE_NOOP("ProfileForm", "When it applies"),
+                 .title = GS_TRANSLATE_NOOP("ProfileForm", "Claim"),
                  .choices = kClaimChoices,
                  .shown = Shown::MouseBound,
                  .group = group};
 }
 
-constexpr const char* kPlace = GS_TRANSLATE_NOOP("ProfileForm", "Position and size");
-constexpr const char* kDrag = GS_TRANSLATE_NOOP("ProfileForm", "Drag on the picture too");
+constexpr const char* kPlace = GS_TRANSLATE_NOOP("ProfileForm", "Position and Size");
+constexpr const char* kDrag = GS_TRANSLATE_NOOP("ProfileForm", "Drag on Picture");
 
 constexpr Field kX{.key = "x",
                    .path = "offset",
@@ -238,7 +238,7 @@ constexpr std::array kLongPressFields{
     Field{.key = "holdMs",
           .path = "holdMs",
           .widget = Widget::Slider,
-          .title = GS_TRANSLATE_NOOP("ProfileForm", "Hold for"),
+          .title = GS_TRANSLATE_NOOP("ProfileForm", "Hold Time"),
           .unit = Unit::Milliseconds,
           .sliderFrom = 100,
           .sliderTo = 5000,
@@ -283,7 +283,7 @@ constexpr std::array kWasdFields{
     Field{.key = "sprintScale",
           .path = "sprintScale",
           .widget = Widget::Slider,
-          .title = GS_TRANSLATE_NOOP("ProfileForm", "How far sprint pushes"),
+          .title = GS_TRANSLATE_NOOP("ProfileForm", "Sprint Push"),
           .hint = GS_TRANSLATE_NOOP("ProfileForm", "The dashed ring on the picture"),
           .unit = Unit::Times,
           .sliderFrom = 1.0,
@@ -304,7 +304,7 @@ constexpr std::array kRightWalkFields{
     kAnchor,
     Field{.key = "walkMsPerUnit",
           .path = "walkMsPerUnit",
-          .title = GS_TRANSLATE_NOOP("ProfileForm", "Walk time per screen height"),
+          .title = GS_TRANSLATE_NOOP("ProfileForm", "Crossing Time"),
           .unit = Unit::Milliseconds,
           .step = 50,
           .group = 2},
@@ -416,7 +416,7 @@ constexpr std::array kSkillFields{
           .path = "pauses",
           .widget = Widget::Switch,
           .measure = Measure::Pauses,
-          .title = GS_TRANSLATE_NOOP("ProfileForm", "Pause walking while casting"),
+          .title = GS_TRANSLATE_NOOP("ProfileForm", "Pause While Casting"),
           .group = 3},
 };
 
@@ -982,7 +982,7 @@ QVariantMap whenField(const Context& context, const std::string& when)
     }
     return {{QStringLiteral("key"), QStringLiteral("when")},
             {QStringLiteral("widget"), QStringLiteral("select")},
-            {QStringLiteral("title"), QCoreApplication::translate("ProfileForm", "Applies when")},
+            {QStringLiteral("title"), QCoreApplication::translate("ProfileForm", "Condition")},
             {QStringLiteral("hint"), QString()},
             {QStringLiteral("half"), false},
             {QStringLiteral("enabled"), true},

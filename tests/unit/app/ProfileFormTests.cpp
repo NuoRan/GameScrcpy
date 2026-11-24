@@ -110,7 +110,7 @@ TEST_CASE("profile form: a slot bound to a mouse button offers when it applies, 
     QVariantMap claim = fieldOf(editor.form(fire), QStringLiteral("claim.press"));
     REQUIRE_FALSE(claim.isEmpty());
     CHECK(claim.value(QStringLiteral("widget")).toString() == QStringLiteral("select"));
-    CHECK(claim.value(QStringLiteral("title")).toString() == QStringLiteral("When it applies"));
+    CHECK(claim.value(QStringLiteral("title")).toString() == QStringLiteral("Claim"));
     CHECK(claim.value(QStringLiteral("hint")).toString() == QStringLiteral("Left button"));
     CHECK(claim.value(QStringLiteral("value")).toString() == QStringLiteral("lock"));
     const QVariantList options = claim.value(QStringLiteral("options")).toList();
