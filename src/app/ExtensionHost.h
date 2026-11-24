@@ -206,6 +206,8 @@ signals:
     void addOnProblemChanged();
     void nativeStopped(const QString& name);
     void modulesFailed(const QString& name);
+    void nativeRetiring(const QString& extension);
+    void nativeRetired();
 
 private:
     struct Filter {

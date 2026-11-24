@@ -55,6 +55,8 @@ public:
     void updateSession(const QString& serial, const script::DeviceInfo& device, const QString& deviceKey);
     void endSession(const QString& serial);
     void endSessions();
+    void retireExtension(const QString& id);
+    void resumeRetired();
     void setClock(const Clock* clock) noexcept { m_clock = clock; }
     void setFrontPhone(FrontPhone front) { m_front = std::move(front); }
     void setProfileSaver(ProfileSaver saver) { m_saver = std::move(saver); }

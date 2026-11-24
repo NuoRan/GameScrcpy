@@ -62,6 +62,7 @@ $Samples = @(
     @{ Id = 'example.slate-theme'; Folder = Join-Path $root 'examples\extensions\slate-theme' },
     @{ Id = 'example.deck-bridge'; Folder = Join-Path $root 'examples\extensions\deck-bridge' },
     @{ Id = 'example.voice-commands'; Folder = Join-Path $root 'examples\extensions\voice-commands' },
+    @{ Id = 'example.serial-board'; Folder = Join-Path $root 'examples\extensions\serial-board' },
     @{ Id = 'example.event-log'; Folder = Join-Path $root 'examples\extensions\event-log' },
     @{ Id = 'example.tour-and-help'; Folder = Join-Path $root 'examples\extensions\tour-and-help' },
     @{ Id = 'example.key-list'; Folder = Join-Path $root 'examples\extensions\key-list' },

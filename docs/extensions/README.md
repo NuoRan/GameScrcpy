@@ -168,6 +168,7 @@ GameScrcpy 2.2.0 提供的版本：
 | [pc-clock](../../examples/extensions/pc-clock) | 最小的原生扩展：一个系统节点 |
 | [deck-bridge](../../examples/extensions/deck-bridge) | `net.listen` 给 Stream Deck 这类程序调，`input.source` 把按键送进键位，`ext.provide` 给别的扩展用 |
 | [voice-commands](../../examples/extensions/voice-commands) | `speech.listen` 听语音命令、`speech.say` 回答 |
+| [serial-board](../../examples/extensions/serial-board) | `hardware.open` 开串口、`onData` 按行收、`write` 发一行，DTR 与 RTS 随时改；在处理函数里打开的设备写 `scope: "logic"` 才不会随这次点击关掉 |
 | [event-log](../../examples/extensions/event-log) | `events.on` 记录 GameScrcpy 的程序事件 |
 | [tour-and-help](../../examples/extensions/tour-and-help) | 扩展自带的功能引导与帮助文章 |
 | [key-list](../../examples/extensions/key-list) | 一对转换器：一种自造的纯文本键位格式与方案互相转换 |

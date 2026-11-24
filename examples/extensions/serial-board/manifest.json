@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "example.serial-board",
+  "version": "1.0.0",
+  "gamescrcpy": "2.1",
+  "name": "Serial board",
+  "description": "Reads what a serial board sends into a page and writes back to it: choose the port, its baud rate, and the DTR and RTS lines.",
+  "authors": ["GameScrcpy"],
+  "license": "Apache-2.0",
+  "repository": "https://github.com/NuoRan/GameScrcpy",
+  "requires": {
+    "script": "^1.1",
+    "panel": "^1.0"
+  },
+  "contributes": {
+    "scripts": [
+      {"name": "main", "entry": "src/main.ts", "run": "app"}
+    ],
+    "panels": [
+      {"name": "board", "title": "Serial board", "icon": "usb", "where": "page", "script": "main"}
+    ]
+  },
+  "permissions": [
+    {"name": "hardware", "reason": "Opens the serial port you tick and reads what the board sends, so that the page can show it and send back."}
+  ],
+  "l10n": {
+    "zh_CN": {
+      "name": "串口板",
+      "description": "在页面里收发串口：选串口、波特率，以及 DTR 与 RTS 线。",
+      "panels.board.title": "串口板"
+    }
+  }
+}

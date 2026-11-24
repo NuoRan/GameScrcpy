@@ -497,16 +497,29 @@ void ExtensionLogic::restartApp(const ExtensionScript& script, const QPointer<Sc
     }
 }
 
-void ExtensionLogic::stopExtension(const QString& id, const QString& name)
+void ExtensionLogic::retireExtension(const QString& id)
 {
-    if (!m_stopped.contains(id)) {
-        return;
-    }
     const auto from = [&id](const Running& running) { return running.script.extensionId == id; };
     std::erase_if(m_apps, from);
     for (auto& [serial, session] : m_sessions) {
         std::erase_if(session.running, from);
     }
+}
+
+void ExtensionLogic::resumeRetired()
+{
+    syncApps();
+    for (auto& [serial, session] : m_sessions) {
+        syncSession(session);
+    }
+}
+
+void ExtensionLogic::stopExtension(const QString& id, const QString& name)
+{
+    if (!m_stopped.contains(id)) {
+        return;
+    }
+    retireExtension(id);
     emit stoppedWorking(id, name);
 }
 
