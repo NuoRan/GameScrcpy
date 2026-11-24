@@ -87,6 +87,8 @@ public final class InputDispatch {
     public void releaseAll() {
         if (target != null) {
             target.releaseAll();
+        } else {
+            complain();
         }
     }
 

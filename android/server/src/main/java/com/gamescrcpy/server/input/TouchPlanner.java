@@ -51,6 +51,8 @@ public final class TouchPlanner {
     private final float[] pressX = new float[POINTERS];
     private final float[] pressY = new float[POINTERS];
     private final float[] pressPressure = new float[POINTERS];
+    private final int[] cancelIds = new int[POINTERS];
+    private int cancelPending;
 
     public TouchPlanner(int leadMillis) {
         this.leadMillis = leadMillis;
@@ -137,17 +139,42 @@ public final class TouchPlanner {
     }
 
     public int cancelAll(long nowMillis) {
+        final boolean[] delivered = new boolean[prepareCancelAll(nowMillis)];
+        java.util.Arrays.fill(delivered, true);
+        commitCancelAll(delivered);
+        return delivered.length;
+    }
+
+    public int prepareCancelAll(long nowMillis) {
         final long eventTime = nowMillis - leadMillis;
         freedInBatch = 0;
         int count = 0;
-        while (active != 0) {
-            final int id = Integer.numberOfTrailingZeros(active);
-            final boolean last = Integer.bitCount(active) == 1;
-            fill(pool[count++], last ? ACTION_CANCEL : ACTION_POINTER_UP | (indexOf(id) << ACTION_POINTER_INDEX_SHIFT),
-                    !last, false, eventTime);
-            release(id);
+        int left = assigned;
+        while (left != 0) {
+            final int android = Integer.numberOfTrailingZeros(left);
+            final int index = Integer.bitCount(left & ((1 << android) - 1));
+            final boolean last = Integer.bitCount(left) == 1;
+            final int action = last ? ACTION_CANCEL : ACTION_POINTER_UP | (index << ACTION_POINTER_INDEX_SHIFT);
+            fillFor(pool[count], action, !last, false, eventTime, left);
+            cancelIds[count] = clientOf[android];
+            ++count;
+            left &= ~(1 << android);
         }
+        cancelPending = count;
         return count;
+    }
+
+    public int commitCancelAll(boolean[] delivered) {
+        int released = 0;
+        for (int i = 0; i < cancelPending && i < delivered.length; ++i) {
+            if (!delivered[i]) {
+                break;
+            }
+            release(cancelIds[i]);
+            ++released;
+        }
+        cancelPending = 0;
+        return released;
     }
 
     private int allocate() {
@@ -176,6 +203,11 @@ public final class TouchPlanner {
     }
 
     private void fill(Event event, int action, boolean canceled, boolean gestureStart, long eventTime) {
+        fillFor(event, action, canceled, gestureStart, eventTime, assigned);
+    }
+
+    private void fillFor(Event event, int action, boolean canceled, boolean gestureStart, long eventTime,
+                         int pointers) {
         event.action = action;
         event.canceled = canceled;
         event.gestureStart = gestureStart;
@@ -186,7 +218,7 @@ public final class TouchPlanner {
         }
         event.downTime = gestureDownTime;
         int n = 0;
-        for (int bits = assigned; bits != 0; bits &= bits - 1) {
+        for (int bits = pointers; bits != 0; bits &= bits - 1) {
             final int android = Integer.numberOfTrailingZeros(bits);
             final int id = clientOf[android];
             event.ids[n] = android;
