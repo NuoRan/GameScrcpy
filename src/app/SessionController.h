@@ -107,6 +107,7 @@ public:
     [[nodiscard]] bool active() const noexcept;
     [[nodiscard]] std::size_t controlBacklog() const noexcept;
     [[nodiscard]] bool restartQueued() const noexcept { return m_restartTransport.has_value(); }
+    [[nodiscard]] std::uint64_t sessionGeneration() const;
     [[nodiscard]] const std::shared_ptr<render::FrameSlot>& frames() const noexcept { return m_frames; }
     [[nodiscard]] const std::shared_ptr<render::FrameSlot>& benchFrames() const noexcept { return m_benchFrames; }
     void setBenchFed(bool fed) noexcept { m_benchFed.store(fed, std::memory_order_relaxed); }

@@ -572,6 +572,37 @@ TEST_CASE("R10: a connect asked for while a session is reconnecting starts a new
     CHECK(stops->load() == 2);
 }
 
+TEST_CASE("R11: each session the controller starts has a generation of its own, so a late callback cannot speak for the next one")
+{
+    const Application application;
+    session::test::FakeDeviceServer device;
+    auto stops = std::make_shared<std::atomic<int>>(0);
+    std::size_t hosts = 0;
+    SessionController controller(gs::adb::AdbClient(1),
+                                 QString::fromLatin1(kSerial.data(), static_cast<qsizetype>(kSerial.size())),
+                                 fakePackage(), nullptr);
+    controller.setHostFactory([&] {
+        ++hosts;
+        return std::make_unique<HoldHost>(device, 0ms, stops);
+    });
+    const std::uint64_t none = controller.sessionGeneration();
+    controller.start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(settle([&controller] { return controller.phase() == session::SessionPhase::Streaming; }, 20s));
+    const std::uint64_t first = controller.sessionGeneration();
+    CHECK(first != none);
+
+    controller.start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(settle([&controller] { return controller.phase() == session::SessionPhase::Streaming; }, 20s));
+    CHECK(hosts == 2);
+    const std::uint64_t second = controller.sessionGeneration();
+    CHECK(second != first);
+
+    controller.stop();
+    REQUIRE(settle([&controller] { return controller.phase() == session::SessionPhase::Stopped; }, 20s));
+    CHECK(controller.sessionGeneration() != second);
+    CHECK_FALSE(gs::base::Reaper::shared().drain(20s).has_value());
+}
+
 TEST_CASE("R10: destroying a session controller during a reconnect does not wait for the session thread")
 {
     const Application application;
