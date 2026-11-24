@@ -30,6 +30,7 @@ struct AdbPhone {
 struct UsbPlan {
     std::vector<std::pair<std::size_t, std::size_t>> attached;
     std::vector<std::size_t> alone;
+    std::vector<std::size_t> candidates;
 
     friend bool operator==(const UsbPlan&, const UsbPlan&) = default;
 };

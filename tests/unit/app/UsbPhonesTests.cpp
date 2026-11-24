@@ -56,6 +56,18 @@ TEST_CASE("a phone on USB and the same phone in adb are one card, matched by the
           std::vector<std::size_t>{0});
 }
 
+TEST_CASE("R11: a vendor interface with the WinUSB driver is a candidate, not a phone, until the user adds it")
+{
+    platform::UsbPhone possible = phone("usb:2341:0043");
+    possible.candidate = true;
+    possible.driver = platform::UsbDriver::Ready;
+    const UsbPlan plan = planUsbPhones({possible, phone("R58N123ABC")},
+                                       {{.serial = QStringLiteral("R58N123ABC")}});
+    CHECK(plan.attached == std::vector<std::pair<std::size_t, std::size_t>>{{1, 0}});
+    CHECK(plan.alone.empty());
+    CHECK(plan.candidates == std::vector<std::size_t>{0});
+}
+
 TEST_CASE("the serial inside a wireless debugging name, adb's USB serials and the AOA cards' own serials")
 {
     CHECK(serialInMdnsName(QStringLiteral("adb-ZY22BXK-Ab12Cd._adb-tls-connect._tcp")) == QStringLiteral("ZY22BXK"));

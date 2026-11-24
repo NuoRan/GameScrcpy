@@ -366,6 +366,17 @@ Item {
             title: DeviceManager.renderNotice
             detail: DeviceManager.renderDetail
         }
+
+        InlineAlert {
+            objectName: "usbCandidates"
+            width: parent.width
+            visible: DeviceManager.usbCandidates > 0
+            tone: "info"
+            title: qsTr("%n USB device(s) may be a phone that Windows cannot tell apart", "",
+                        DeviceManager.usbCandidates)
+            detail: qsTr("These devices have only a vendor interface and the WinUSB driver, as some phones do "
+                         "without adb; GameScrcpy leaves them out of the list until one of them answers as a phone.")
+        }
     }
 
     ListView {

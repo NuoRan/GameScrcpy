@@ -7366,7 +7366,17 @@ void DeviceManager::usbChanged()
     if (!m_rows.empty()) {
         emit dataChanged(index(0), index(static_cast<int>(m_rows.size()) - 1));
     }
+    const int candidates = static_cast<int>(plan.candidates.size());
+    if (candidates != m_usbCandidates) {
+        m_usbCandidates = candidates;
+        emit setupChanged();
+    }
     emit countsChanged();
+}
+
+int DeviceManager::usbCandidates() const
+{
+    return m_usbCandidates;
 }
 
 QString DeviceManager::busyText() const
