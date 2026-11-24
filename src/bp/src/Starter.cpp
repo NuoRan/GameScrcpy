@@ -77,6 +77,12 @@ std::set<std::string, std::less<>> eventMembersOf(const Context& environment, st
     return names;
 }
 
+bool wantsPosition(std::string_view shape)
+{
+    return shape == "Tap" || shape == "Hold" || shape == "LongPress" || shape == "Turbo" || shape == "Swipe"
+        || shape == "MultiPress";
+}
+
 Node makeNode(std::string id, std::string type, double x, double y)
 {
     Node node;
@@ -150,8 +156,15 @@ Asset controlStarter(const Context& environment, std::string_view control)
         Node event = makeNode(eventId, "event.control", kEventX, y);
         event.data["event"] = events[index];
         canvas.nodes.push_back(std::move(event));
-        canvas.nodes.push_back(makeNode(actionId, "default.action", kActionX, y));
+        Node action = makeNode(actionId, "default.action", kActionX, y);
+        canvas.nodes.push_back(std::move(action));
         connect(canvas, eventId, actionId);
+    }
+    if (wantsPosition(info->type)) {
+        Node place = makeNode("np", "get.control", kActionX + 260, 60);
+        place.data["control"] = std::string(control);
+        place.data["member"] = "position";
+        canvas.nodes.push_back(std::move(place));
     }
     asset.graphs.push_back(std::move(canvas));
     return asset;

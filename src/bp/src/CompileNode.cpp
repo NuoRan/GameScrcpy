@@ -1251,6 +1251,17 @@ std::string inExpr(Build& b, const Graph& graph, const Node& node, std::string_v
         const std::string type = spec == nullptr ? "any" : spec->type;
         const auto found = node.values.find(std::string(pin));
         if (found != node.values.end() && !found->is_null()) {
+            if (found->is_object() && found->contains("fromControl") && (*found)["fromControl"].is_string()) {
+                std::string control = (*found)["fromControl"].get<std::string>();
+                if (control.empty()) {
+                    control = b.context.ownControl;
+                }
+                if (control.empty()) {
+                    errorAt(b, "bp.needControl", graph.id, node.id, pin, "This block has no component yet");
+                    return defaultOf(b, type);
+                }
+                return "globalThis.controls[" + jsString(control) + "].position";
+            }
             return literalOf(b, type, *found);
         }
         if (spec != nullptr && !spec->defaultValue.is_null()) {

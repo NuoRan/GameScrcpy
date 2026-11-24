@@ -2009,3 +2009,32 @@ TEST_CASE("R11: a global file cannot listen for a key or a component")
         CHECK(diagnostic.code != "bp.globalKeyEvent");
     }
 }
+
+TEST_CASE("R11: a position left empty in a key file is the place of its component on the screen")
+{
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "call.api", {{"member", "touch.tap"}, {"overload", 0}},
+                                   {{"x", nlohmann::json{{"fromControl", "holdF"}}}, {"y", nullptr}}),
+                               logNode("n3", "tapped")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec")}))}));
+    const std::shared_ptr<gs::bp::Context> context = bp_test::context("按键/F 开火.gsbp");
+    const gs::bp::CompileResult result = gs::bp::compile(bp_test::parse(file.dump()), *context,
+                                                         gs::bp::CompileOptions{.module = "按键/F 开火.gsbp"});
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("globalThis.controls[\"holdF\"].position") != std::string::npos);
+
+    const nlohmann::json own = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "call.api", {{"member", "touch.tap"}, {"overload", 0}},
+                                   {{"x", nlohmann::json{{"fromControl", ""}}}, {"y", nullptr}}),
+                               logNode("n3", "tapped")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec")}))}));
+    const std::shared_ptr<gs::bp::Context> mine = bp_test::context("controls/holdF.gsbp");
+    const gs::bp::CompileResult here = gs::bp::compile(bp_test::parse(own.dump()), *mine,
+                                                       gs::bp::CompileOptions{.module = "controls/holdF.gsbp"});
+    INFO((here.diagnostics.empty() ? std::string() : here.diagnostics.front().text));
+    REQUIRE(here.ok);
+    CHECK(here.javascript.find("globalThis.controls[\"holdF\"].position") != std::string::npos);
+}

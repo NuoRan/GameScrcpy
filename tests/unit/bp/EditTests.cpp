@@ -299,7 +299,7 @@ TEST_CASE("R11: the starter of each control shape is the same thing the profile 
     const Asset pressed = Blueprint::starter(AssetKind::Control, *hold);
     REQUIRE(pressed.graphs.size() == 1);
     const Graph& holdCanvas = pressed.graphs.front();
-    REQUIRE(holdCanvas.nodes.size() == 4);
+    REQUIRE(holdCanvas.nodes.size() == 5);
     CHECK(holdCanvas.nodes[0].type == "event.control");
     CHECK(holdCanvas.nodes[0].data["event"] == "onPress");
     CHECK(holdCanvas.nodes[1].type == "default.action");
@@ -308,11 +308,15 @@ TEST_CASE("R11: the starter of each control shape is the same thing the profile 
     REQUIRE(holdCanvas.wires.size() == 2);
     CHECK(holdCanvas.wires[0].from.node == holdCanvas.nodes[0].id);
     CHECK(holdCanvas.wires[0].to.node == holdCanvas.nodes[1].id);
+    const Node& place = holdCanvas.nodes.back();
+    CHECK(place.type == "get.control");
+    CHECK(place.data["control"] == "holdF");
+    CHECK(place.data["member"] == "position");
 
     std::shared_ptr<Context> tap = context("controls/tapG.gsbp");
     const Asset tapped = Blueprint::starter(AssetKind::Control, *tap);
     REQUIRE(tapped.graphs.size() == 1);
-    REQUIRE(tapped.graphs.front().nodes.size() == 2);
+    REQUIRE(tapped.graphs.front().nodes.size() == 3);
     CHECK(tapped.graphs.front().nodes[0].data["event"] == "onPress");
     CHECK(tapped.graphs.front().nodes[1].type == "default.action");
 
@@ -343,7 +347,7 @@ TEST_CASE("R11: each control shape gets the events it really has, and no others"
     std::shared_ptr<Context> turbo = context("controls/turboMouseLeft.gsbp");
     const Asset burst = Blueprint::starter(AssetKind::Control, *turbo);
     REQUIRE(burst.graphs.size() == 1);
-    REQUIRE(burst.graphs.front().nodes.size() == 4);
+    REQUIRE(burst.graphs.front().nodes.size() == 5);
     CHECK(burst.graphs.front().nodes[0].data["event"] == "onPress");
     CHECK(burst.graphs.front().nodes[2].data["event"] == "onRelease");
 
