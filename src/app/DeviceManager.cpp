@@ -4973,7 +4973,6 @@ void DeviceManager::applyProfile(Row& row)
     } else {
         row.mirror->setProfile(effectiveProfile(row), defaultLockKey(), row.profileId, profileName(row.profileId));
     }
-    m_moduleTroubles.clear();
     showModuleNotice(row);
     syncLogic(row);
     const auto [appliedId, appliedName] = profileInfoOf(row);
@@ -8575,7 +8574,7 @@ void DeviceManager::setExtensionLogic(ExtensionLogic* logic)
                     const QString text = tr("Script %1 crashed and has been restarted: %2").arg(script, reason);
                     bool shown = false;
                     for (Row& row : m_rows) {
-                        if (row.mirror != nullptr) {
+                        if (row.mirror != nullptr && rowUsesExtension(row, id)) {
                             row.mirror->showToast(text, QStringLiteral("triangle-alert"));
                             shown = true;
                         }
@@ -8626,6 +8625,18 @@ void DeviceManager::setExtensionLogic(ExtensionLogic* logic)
                     entry = m_logicStopped.erase(entry);
                 } else {
                     ++entry;
+                }
+            }
+            for (auto entry = m_moduleTroubles.begin(); entry != m_moduleTroubles.end();) {
+                const std::string& id = entry->first;
+                const bool on = std::ranges::any_of(
+                    m_extensions->extensions(), [&id](const ExtensionHost::Extension& extension) {
+                        return extension.active && extension.manifest && extension.manifest->id == id;
+                    });
+                if (on) {
+                    ++entry;
+                } else {
+                    entry = m_moduleTroubles.erase(entry);
                 }
             }
             for (Row& row : m_rows) {
@@ -8728,7 +8739,6 @@ void DeviceManager::applyModules()
     if (m_input != nullptr) {
         m_input->post([modules](InputHost& host, Microseconds now) { host.setModules(modules, now); });
     }
-    m_moduleTroubles.clear();
     showModuleNotices();
 }
 
@@ -8746,18 +8756,49 @@ void DeviceManager::showModuleNotice(Row& row)
     }
 }
 
+bool DeviceManager::rowUsesExtension(const Row& row, const QString& extension) const
+{
+    const std::shared_ptr<const input::Profile> profile = effectiveProfile(row);
+    if (profile == nullptr) {
+        return false;
+    }
+    const std::string id = extension.toStdString();
+    const NativeExtensions* native = m_extensions != nullptr ? m_extensions->native() : nullptr;
+    const std::shared_ptr<ExtensionModules> modules = native != nullptr ? native->moduleFactory() : nullptr;
+    if (modules != nullptr &&
+        std::ranges::any_of(modules->globals(), [&id](const input::GlobalAttachment& each) {
+            return input::moduleExtension(each.module) == id;
+        })) {
+        return true;
+    }
+    return usesExtension(*profile, id);
+}
+
 QString DeviceManager::moduleNotice(const Row& row) const
 {
-    if (!m_logicStopped.empty()) {
-        QStringList stopped;
-        for (const auto& entry : m_logicStopped) {
-            stopped.append(entry.second);
-        }
-        return stopped.join(QStringLiteral(" "));
-    }
     const NativeExtensions* native = m_extensions != nullptr ? m_extensions->native() : nullptr;
     const std::shared_ptr<const input::Profile> profile = effectiveProfile(row);
-    if (native == nullptr || profile == nullptr) {
+    if (profile == nullptr) {
+        return {};
+    }
+    const std::shared_ptr<ExtensionModules> modules = native != nullptr ? native->moduleFactory() : nullptr;
+    const auto global = [&modules](const std::string& extension) {
+        return modules != nullptr &&
+               std::ranges::any_of(modules->globals(), [&extension](const input::GlobalAttachment& each) {
+                   return input::moduleExtension(each.module) == extension;
+               });
+    };
+    QStringList stopped;
+    for (const auto& [id, text] : m_logicStopped) {
+        const std::string extension = id.toStdString();
+        if (global(extension) || usesExtension(*profile, extension)) {
+            stopped.append(text);
+        }
+    }
+    if (!stopped.isEmpty()) {
+        return stopped.join(QStringLiteral(" "));
+    }
+    if (native == nullptr) {
         return {};
     }
     const std::vector<std::string> missing = input::missingExtensions(*profile, native->moduleCatalog());
@@ -8777,12 +8818,7 @@ QString DeviceManager::moduleNotice(const Row& row) const
         return tr("Extension missing or off: %1").arg(names.join(QStringLiteral(", ")));
     }
     for (const auto& [extension, text] : m_moduleTroubles) {
-        const std::shared_ptr<ExtensionModules> modules = native->moduleFactory();
-        const bool global = modules != nullptr &&
-                            std::ranges::any_of(modules->globals(), [&extension](const input::GlobalAttachment& each) {
-                                return input::moduleExtension(each.module) == extension;
-                            });
-        if (global || usesExtension(*profile, extension)) {
+        if (global(extension) || usesExtension(*profile, extension)) {
             return text;
         }
     }
