@@ -58,6 +58,7 @@ struct TransferJob {
 [[nodiscard]] QString windowsName(const QString& name);
 [[nodiscard]] bool mediaFile(const QString& name);
 [[nodiscard]] QString mediaScanCommand(const QString& remotePath);
+[[nodiscard]] QString failureText(const adb::AdbError& error);
 
 class FileTransfers final : public QObject
 {

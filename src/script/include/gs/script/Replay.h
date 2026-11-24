@@ -5,6 +5,7 @@
 #include "gs/script/Session.h"
 
 #include <gs/base/Clock.h>
+#include <gs/base/Log.h>
 
 #include <cstdint>
 #include <functional>
@@ -18,14 +19,21 @@
 
 namespace gs::script {
 
+enum class ReplayLineKind : std::uint8_t { Action, Note, Log, Failure };
+
 struct ReplayLine {
     Microseconds at{0};
     std::string text;
-    bool output = true;
+    ReplayLineKind kind = ReplayLineKind::Action;
+    log::Level level = log::Level::Info;
+
+    [[nodiscard]] bool output() const noexcept { return kind == ReplayLineKind::Action; }
 
     friend bool operator==(const ReplayLine&, const ReplayLine&) = default;
 };
 
+[[nodiscard]] std::string_view levelName(log::Level level) noexcept;
+[[nodiscard]] std::string_view replayKindName(ReplayLineKind kind) noexcept;
 [[nodiscard]] std::string formatLine(const ReplayLine& line);
 
 struct ReplayMachineState {
@@ -96,6 +104,8 @@ public:
     void setServiceHook(std::function<bool(std::string_view service)> offers,
                         std::function<ServiceAnswer(std::string_view service, std::string_view json)> call);
     void note(std::string text);
+    void note(log::Level level, std::string text);
+    void fail(std::string text);
     bool answer(std::uint64_t request, std::string_view reply);
     bool applyState(std::string_view id, bool value);
     [[nodiscard]] std::vector<std::pair<std::string, VarValue>> takeStateChanges();

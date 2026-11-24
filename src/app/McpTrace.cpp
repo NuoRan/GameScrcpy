@@ -27,19 +27,20 @@ double millisecondsOf(Microseconds at)
 
 QString kindOf(const script::ReplayLine& line, const QString& text)
 {
-    if (line.output) {
+    switch (line.kind) {
+    case script::ReplayLineKind::Action:
         return text.startsWith(QStringLiteral("vision ")) ? QStringLiteral("vision") : QStringLiteral("action");
-    }
-    if (text.startsWith(QStringLiteral("vision answer "))) {
-        return QStringLiteral("found");
-    }
-    if (text.startsWith(QStringLiteral("vision refused "))) {
-        return QStringLiteral("refused");
-    }
-    if (text.startsWith(QStringLiteral("log "))) {
+    case script::ReplayLineKind::Note:
+        if (text.startsWith(QStringLiteral("vision answer "))) {
+            return QStringLiteral("found");
+        }
+        if (text.startsWith(QStringLiteral("vision refused "))) {
+            return QStringLiteral("refused");
+        }
+        return QStringLiteral("note");
+    case script::ReplayLineKind::Log:
         return QStringLiteral("log");
-    }
-    if (text.startsWith(QStringLiteral("error "))) {
+    case script::ReplayLineKind::Failure:
         return QStringLiteral("error");
     }
     return QStringLiteral("note");
@@ -97,7 +98,10 @@ QJsonObject McpTrace::steps(const std::vector<script::ReplayLine>& lines) const
         const QString text = toQString(line.text);
         const QString kind = kindOf(line, text);
         QJsonObject item{{QStringLiteral("at"), millisecondsOf(line.at)}, {QStringLiteral("kind"), kind}};
-        if (kind == u"found") {
+        if (kind == u"log") {
+            item.insert(QStringLiteral("level"), toQString(script::levelName(line.level)));
+            item.insert(QStringLiteral("text"), text);
+        } else if (kind == u"found") {
             const QByteArray answer = text.mid(14).toUtf8();
             const QJsonDocument parsed = QJsonDocument::fromJson("[" + answer + "]");
             item.insert(QStringLiteral("result"), parsed.isArray() && !parsed.array().isEmpty() ? parsed.array().at(0)
@@ -128,7 +132,7 @@ std::vector<double> McpTrace::frameTimes(const std::vector<script::ReplayLine>& 
 {
     std::vector<double> finds;
     for (const script::ReplayLine& line : lines) {
-        if (!line.output || !line.text.starts_with("vision ")) {
+        if (line.kind != script::ReplayLineKind::Action || !line.text.starts_with("vision ")) {
             continue;
         }
         const double at = millisecondsOf(line.at);

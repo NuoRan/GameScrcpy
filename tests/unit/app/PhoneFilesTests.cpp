@@ -532,6 +532,18 @@ TEST_CASE("file transfers: a missing file fails with a reason, and a request wit
     CHECK(transfers.jobs(QStringLiteral("emulator-5556")).empty());
 }
 
+TEST_CASE("R11: a transfer blames the local file only when adb says the local file is at fault")
+{
+    using gs::app::failureText;
+    const QString local = failureText(adb::AdbError{adb::AdbErrorKind::LocalFile, "the local file cannot be read"});
+    const QString link = failureText(adb::AdbError{adb::AdbErrorKind::Io, "connection closed during push"});
+    CHECK(local != link);
+    CHECK(local.contains(QStringLiteral("this computer")));
+    CHECK(link.contains(QStringLiteral("connection")));
+    CHECK(failureText(adb::AdbError{adb::AdbErrorKind::LocalFile, "cannot open the file on this computer"}) == local);
+    CHECK(failureText(adb::AdbError{adb::AdbErrorKind::Io, "the local file cannot be read"}) == link);
+}
+
 TEST_CASE("phone files: dragging out downloads to a temporary folder first, up to 200 MB and without folders")
 {
     const FilesApplication application;

@@ -492,6 +492,56 @@ TEST_CASE("adb client: an unknown device is rejected at the transport switch")
     CHECK(result.error().message == "device 'nosuchdevice' not found");
 }
 
+TEST_CASE("R11: the words adb answers with become a reason at the one place that speaks its protocol")
+{
+    const auto replyOf = [](std::string reply) {
+        FakeAdbServer server([reply = std::move(reply)](FakeConnection& c) {
+            (void)c.readRequest();
+            c.write("FAIL" + FakeConnection::prefixed(reply));
+        });
+        return AdbClient(server.port()).connect("192.168.1.5:5555");
+    };
+
+    const auto pairing = replyOf("Failed: Unable to start pairing client.");
+    REQUIRE_FALSE(pairing);
+    CHECK(pairing.error().reason == AdbFailureReason::PairingServiceUnreachable);
+
+    const auto code = replyOf("Failed: Wrong password or connection was dropped.");
+    REQUIRE_FALSE(code);
+    CHECK(code.error().reason == AdbFailureReason::PairingCodeRejected);
+
+    const auto refused = replyOf("cannot connect to 192.168.31.68:5555: \xe7\x94\xb1\xe4\xba\x8e (10061)");
+    REQUIRE_FALSE(refused);
+    CHECK(refused.error().reason == AdbFailureReason::ConnectionRefused);
+    CHECK(refused.error().systemError == 10061);
+
+    const auto timedOut = replyOf("cannot connect to 192.0.2.1:5555: \xe7\x94\xb1\xe4\xba\x8e (10060)");
+    REQUIRE_FALSE(timedOut);
+    CHECK(timedOut.error().reason == AdbFailureReason::ConnectionTimedOut);
+
+    const auto unresolved = replyOf("cannot resolve host 'abc' and port 5555:  (11001)");
+    REQUIRE_FALSE(unresolved);
+    CHECK(unresolved.error().reason == AdbFailureReason::NameNotResolved);
+
+    const auto port = replyOf("Invalid port while parsing address [notanaddress]");
+    REQUIRE_FALSE(port);
+    CHECK(port.error().reason == AdbFailureReason::AddressNotUnderstood);
+    const auto empty = replyOf("empty address");
+    REQUIRE_FALSE(empty);
+    CHECK(empty.error().reason == AdbFailureReason::AddressNotUnderstood);
+    const auto down = replyOf("cannot connect to 192.168.1.5:5555:  (10050)");
+    REQUIRE_FALSE(down);
+    CHECK(down.error().reason == AdbFailureReason::HostUnreachable);
+
+    const auto needsPairing = replyOf("failed to authenticate to 192.168.1.5:41234");
+    REQUIRE_FALSE(needsPairing);
+    CHECK(needsPairing.error().reason == AdbFailureReason::AuthenticationRequired);
+
+    const auto parseOnly = replyOf("failed to parse the pairing code the phone showed");
+    REQUIRE_FALSE(parseOnly);
+    CHECK(parseOnly.error().reason == AdbFailureReason::Unknown);
+}
+
 TEST_CASE("adb client: requests longer than the length prefix allows are refused")
 {
     FakeAdbServer server([](FakeConnection& c) {
@@ -1064,6 +1114,19 @@ TEST_CASE("R11: a local file that cannot be read is refused before anything is s
     const std::filesystem::path missing = temp.path() / "gone.bin";
     const auto pushed = AdbClient(closedPort()).pushFile("emulator-5556", missing, "/sdcard/gone.bin");
     REQUIRE_FALSE(pushed);
-    CHECK(pushed.error().kind == AdbErrorKind::Io);
+    CHECK(pushed.error().kind == AdbErrorKind::LocalFile);
     CHECK(pushed.error().message == "the local file cannot be read");
+}
+
+TEST_CASE("R11: a pull whose local file cannot be made says the local file is at fault, not the connection")
+{
+    FakeStorage storage;
+    storage.addFile("/sdcard/a.bin", "abcd");
+    FakeAdbServer server([&storage](FakeConnection& c) { storage.serve(c); });
+    const TempFolder temp;
+    const std::filesystem::path unwritable = temp.path() / "no-such-folder" / "a.bin";
+    const auto pulled = AdbClient(server.port()).pullFile("emulator-5556", "/sdcard/a.bin", unwritable);
+    REQUIRE_FALSE(pulled);
+    CHECK(pulled.error().kind == AdbErrorKind::LocalFile);
+    CHECK(pulled.error().message == "the local file cannot be created");
 }

@@ -297,15 +297,16 @@ class CompanionServer(
             refuse(link, ErrorCode.UNEXPECTED_MESSAGE, "expected CompanionHello, got ${first.type().specName()}")
             return
         }
-        if (first.version < 1) {
+        if (first.version != Constants.COMPANION_VERSION) {
             refuse(
                 link,
                 ErrorCode.VERSION_MISMATCH,
-                "companion protocol version ${Constants.COMPANION_VERSION}, client version ${first.version}",
+                "this GameScrcpy companion speaks protocol version ${Constants.COMPANION_VERSION}; update " +
+                    "GameScrcpy on the computer (client version ${first.version})",
             )
             return
         }
-        link.version = minOf(first.version, Constants.COMPANION_VERSION)
+        link.version = first.version
         when (admit(link, first.token)) {
             Admission.CLOSED -> return
             Admission.REFUSED -> {
@@ -314,7 +315,7 @@ class CompanionServer(
             }
             Admission.ADMITTED -> Unit
         }
-        if (link.version >= Constants.COMPANION_SETTINGS_VERSION && sync != null) {
+        if (sync != null) {
             val pc = (connection as? LanConnection)?.pc.orEmpty()
             link.session = sync.open(pc) { change -> link.enqueue(Outgoing.Send(change)) }
         }
@@ -361,10 +362,6 @@ class CompanionServer(
                     }
                 }
                 is Messages.CompanionSettings -> {
-                    if (link.version < Constants.COMPANION_SETTINGS_VERSION) {
-                        refuse(link, ErrorCode.UNEXPECTED_MESSAGE, "unexpected CompanionSettings on version 1")
-                        return
-                    }
                     val session = link.session
                     if (active === link && session != null) {
                         sync?.snapshot(session, message)

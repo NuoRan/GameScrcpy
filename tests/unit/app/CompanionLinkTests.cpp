@@ -180,6 +180,12 @@ public:
         m_failures[std::move(command)] = std::move(err);
     }
 
+    void setExit(std::string command, int code)
+    {
+        const std::lock_guard lock(m_mutex);
+        m_exits[std::move(command)] = code;
+    }
+
     [[nodiscard]] std::vector<std::string> commands() const
     {
         const std::lock_guard lock(m_mutex);
@@ -205,6 +211,12 @@ public:
         m_currentIme = std::move(ime);
     }
 
+    void setEnabledImes(std::string list)
+    {
+        const std::lock_guard lock(m_mutex);
+        m_enabledImes = std::move(list);
+    }
+
     [[nodiscard]] std::string currentIme() const
     {
         const std::lock_guard lock(m_mutex);
@@ -215,6 +227,12 @@ public:
     {
         const std::lock_guard lock(m_mutex);
         m_imeRefused = refused;
+    }
+
+    void setImeStuck(bool stuck)
+    {
+        const std::lock_guard lock(m_mutex);
+        m_imeStuck = stuck;
     }
 
     bool waitForCommand(std::string_view command)
@@ -241,14 +259,27 @@ private:
         if (command == kCurrentIme) {
             return m_currentIme + "\n";
         }
+        if (command == kEnabledImes) {
+            if (!m_enabledImes.empty()) {
+                return m_enabledImes;
+            }
+            std::string list = kPhoneIme;
+            list += '\n';
+            if (!m_imeRefused) {
+                list += std::string(gs::app::kCompanionIme) + '\n';
+            }
+            return list;
+        }
         if (command.starts_with("ime enable ")) {
             const std::string id = command.substr(std::string_view("ime enable ").size());
             return m_imeRefused ? "Unknown input method " + id + " cannot be enabled for user #0\n"
                                 : "Input method " + id + ": now enabled\n";
         }
         if (command.starts_with("ime set ")) {
-            m_currentIme = command.substr(std::string_view("ime set ").size());
-            return "Input method " + m_currentIme + " selected for user #0\n";
+            if (!m_imeStuck) {
+                m_currentIme = command.substr(std::string_view("ime set ").size());
+            }
+            return "Input method " + command.substr(std::string_view("ime set ").size()) + " selected for user #0\n";
         }
         return std::nullopt;
     }
@@ -333,12 +364,18 @@ private:
             const std::string command = service.substr(shell.size());
             const std::optional<std::string> refused = failureOf(command);
             const std::string out = imeReply(command).value_or(replyTo(command));
+            int code = 0;
+            {
+                const std::lock_guard lock(m_mutex);
+                const auto found = m_exits.find(command);
+                code = found == m_exits.end() ? 0 : found->second;
+            }
             record(command);
             if (refused) {
                 c.write("OKAY" + shellPacket(1, out) + shellPacket(2, *refused) +
-                        shellPacket(3, std::string(1, '\x01')));
+                        shellPacket(3, std::string(1, static_cast<char>(code != 0 ? code : 1))));
             } else {
-                c.write("OKAY" + shellPacket(1, out) + shellPacket(3, std::string(1, '\0')));
+                c.write("OKAY" + shellPacket(1, out) + shellPacket(3, std::string(1, static_cast<char>(code))));
             }
             return;
         }
@@ -351,10 +388,13 @@ private:
     std::condition_variable m_recorded;
     std::map<std::string, std::string> m_replies;
     std::map<std::string, std::string> m_failures;
+    std::map<std::string, int> m_exits;
     std::vector<std::string> m_commands;
     std::string m_pushed;
     std::string m_currentIme{kPhoneIme};
+    std::string m_enabledImes;
     bool m_imeRefused = false;
+    bool m_imeStuck = false;
     FakeAdbServer m_server;
 };
 
@@ -922,6 +962,56 @@ TEST_CASE("companion link: a refused installation and a missing package are repo
     }
 }
 
+TEST_CASE("R11: an installation is judged by its exit code and its Failure reason, not by whether the output says Success")
+{
+    {
+        Rig rig;
+        rig.phone.reply(std::string(kInstall), "Streaming install completed\n");
+        auto link = rig.link(apkOf(2));
+        REQUIRE(rig.notices.waitFor(CompanionEvent::InstallNeeded));
+        link->allowInstall();
+        REQUIRE(rig.notices.waitFor(CompanionEvent::Connected));
+        CHECK_FALSE(rig.notices.waitFor(CompanionEvent::InstallFailed, 0ms).has_value());
+    }
+    {
+        Rig rig;
+        rig.phone.reply(std::string(kInstall), "Success\n");
+        rig.phone.setExit(std::string(kInstall), 1);
+        auto link = rig.link(apkOf(2));
+        REQUIRE(rig.notices.waitFor(CompanionEvent::InstallNeeded));
+        link->allowInstall();
+        const auto failed = rig.notices.waitFor(CompanionEvent::InstallFailed);
+        REQUIRE(failed);
+        CHECK(failed->detail.find("Success") != std::string::npos);
+        CHECK(failed->detail.find("1") != std::string::npos);
+        CHECK_FALSE(contains(rig.phone.commands(), kStart));
+    }
+    {
+        Rig rig;
+        rig.phone.reply(std::string(kInstall), "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]\n");
+        auto link = rig.link(apkOf(2));
+        REQUIRE(rig.notices.waitFor(CompanionEvent::InstallNeeded));
+        link->allowInstall();
+        const auto failed = rig.notices.waitFor(CompanionEvent::InstallFailed);
+        REQUIRE(failed);
+        CHECK(failed->detail.find("INSTALL_FAILED_INSUFFICIENT_STORAGE") != std::string::npos);
+        CHECK_FALSE(contains(rig.phone.commands(), kStart));
+    }
+}
+
+TEST_CASE("R11: the companion service is started by its exit code, and an Error in a warning does not stop it")
+{
+    Rig rig;
+    rig.phone.reply(std::string(kListPackages), std::string(kCurrent));
+    rig.phone.reply(std::string(kStart), "Starting service: Intent { cmp=com.gamescrcpy.companion/.CompanionService }\n"
+                                         "Error: a warning the phone printed beside it\n");
+    auto link = rig.link(apkOf(2));
+    const auto connected = rig.notices.waitFor(CompanionEvent::Connected);
+    REQUIRE(connected);
+    CHECK(contains(rig.phone.commands(), kReady));
+    CHECK(contains(rig.phone.commands(), kForward));
+}
+
 TEST_CASE("companion link: a companion that is not listening or refuses the token fails and is stopped again")
 {
     {
@@ -1057,21 +1147,10 @@ std::vector<M> othersOf(const FakeCompanion& companion)
 
 }
 
-TEST_CASE("companion link: the ime command results, the input method to go back to and long text are read exactly")
+TEST_CASE("companion link: the input method to go back to and long text are read exactly")
 {
-    using gs::app::imeEnabled;
-    using gs::app::imeSelected;
     using gs::app::previousInputMethod;
     using gs::app::splitCommitText;
-
-    CHECK(imeEnabled("Input method com.gamescrcpy.companion/.CompanionIme: now enabled"));
-    CHECK(imeEnabled("Input method com.gamescrcpy.companion/.CompanionIme: already enabled for user #0"));
-    CHECK_FALSE(imeEnabled("Unknown input method com.gamescrcpy.companion/.CompanionIme cannot be enabled for user #0"));
-    CHECK_FALSE(imeEnabled("Exception occurred while executing 'enable': java.lang.SecurityException"));
-    CHECK(imeSelected("Input method com.gamescrcpy.companion/.CompanionIme selected for user #0"));
-    CHECK(imeSelected("Input method com.gamescrcpy.companion/.CompanionIme selected"));
-    CHECK_FALSE(imeSelected("Unknown input method com.gamescrcpy.companion/.CompanionIme cannot be selected for user #0"));
-    CHECK_FALSE(imeSelected("Error: input method not selected"));
 
     CHECK(previousInputMethod("com.example.keyboard/.LatinIme\n", {}) == "com.example.keyboard/.LatinIme");
     CHECK(previousInputMethod("null\n", "com.gamescrcpy.companion/.CompanionIme\ncom.sohu.inputmethod/.Ime\n") ==
@@ -1103,17 +1182,18 @@ TEST_CASE("companion link: with typing on, the phone switches to the companion i
     REQUIRE(rig.notices.waitFor(CompanionEvent::ImeSwitched));
     CHECK(rig.phone.currentIme() == gs::app::kCompanionIme);
     CHECK(after(rig.phone.commands(), kCurrentIme) ==
-          std::vector<std::string>{std::string(kCurrentIme), std::string(kImeEnable), std::string(kImeSet)});
+          std::vector<std::string>{std::string(kCurrentIme), std::string(kImeEnable), std::string(kEnabledImes),
+                                   std::string(kImeSet), std::string(kCurrentIme)});
 
     link->stop();
     REQUIRE(rig.notices.waitFor(CompanionEvent::Ended));
     CHECK(rig.phone.currentIme() == kPhoneIme);
     const auto commands = rig.phone.commands();
-    REQUIRE(commands.size() >= 4);
-    CHECK(std::vector<std::string>(commands.end() - 4, commands.end()) ==
-          std::vector<std::string>{std::string(kCurrentIme), "ime set " + std::string(kPhoneIme), std::string(kStop),
-                                   rig.unforward()});
-    CHECK_FALSE(contains(commands, kEnabledImes));
+    REQUIRE(commands.size() >= 5);
+    CHECK(std::vector<std::string>(commands.end() - 5, commands.end()) ==
+          std::vector<std::string>{std::string(kCurrentIme), "ime set " + std::string(kPhoneIme),
+                                   std::string(kCurrentIme), std::string(kStop), rig.unforward()});
+    CHECK(contains(commands, kEnabledImes));
     CHECK_FALSE(contains(commands, kImeSettings));
 }
 
@@ -1136,7 +1216,7 @@ TEST_CASE("companion link: the input method goes back when the companion is lost
         Rig rig;
         rig.phone.reply(std::string(kListPackages), std::string(kCurrent));
         rig.phone.setCurrentIme("null");
-        rig.phone.reply(std::string(kEnabledImes), "com.gamescrcpy.companion/.CompanionIme\ncom.sohu.inputmethod/.Ime\n");
+        rig.phone.setEnabledImes("com.gamescrcpy.companion/.CompanionIme\ncom.sohu.inputmethod/.Ime\n");
         auto link = rig.link(apkOf(2));
         link->setIme(true);
         REQUIRE(rig.notices.waitFor(CompanionEvent::ImeSwitched));
@@ -1182,6 +1262,30 @@ TEST_CASE("companion link: a phone that refuses the input method opens its keybo
     link->stop();
     REQUIRE(rig.notices.waitFor(CompanionEvent::Ended));
     CHECK(rig.phone.currentIme() == kPhoneIme);
+}
+
+TEST_CASE("R11: whether the companion input method took over is read back from the phone, not taken from ime's words")
+{
+    Rig rig;
+    rig.phone.reply(std::string(kListPackages), std::string(kCurrent));
+    rig.phone.setImeStuck(true);
+    auto link = rig.link(apkOf(2));
+    link->setIme(true);
+    REQUIRE(rig.notices.waitFor(CompanionEvent::ImeRefused));
+    CHECK(contains(rig.phone.commands(), kImeSet));
+    CHECK(rig.phone.currentIme() == kPhoneIme);
+    CHECK(std::ranges::count(rig.phone.commands(), std::string(kImeSettings)) == 1);
+
+    rig.phone.setImeStuck(false);
+    link->retryIme();
+    REQUIRE(rig.notices.waitFor(CompanionEvent::ImeSwitched));
+    CHECK(rig.phone.currentIme() == gs::app::kCompanionIme);
+
+    link->stop();
+    REQUIRE(rig.notices.waitFor(CompanionEvent::Ended));
+    CHECK(rig.phone.currentIme() == kPhoneIme);
+    const auto commands = rig.phone.commands();
+    CHECK(std::ranges::count(commands, std::string(kCurrentIme)) >= 4);
 }
 
 TEST_CASE("companion link: typed text goes to the companion as CommitText, in order with Enter, and only while connected")
@@ -1269,7 +1373,7 @@ TEST_CASE("companion link: an input box the companion reports reaches the listen
     CHECK_FALSE(gs::app::isFinal(CompanionEvent::ImeRefused));
 }
 
-TEST_CASE("ADR-0112: a companion that speaks only version 1 is greeted again with version 1 and gets no settings")
+TEST_CASE("R11: a companion that speaks another protocol version is refused with the reason, not greeted again")
 {
     Rig rig;
     rig.phone.reply(std::string(kListPackages), std::string(kCurrent));
@@ -1278,19 +1382,16 @@ TEST_CASE("ADR-0112: a companion that speaks only version 1 is greeted again wit
     timing.ping = 60s;
     auto link = rig.link(apkOf(2), timing);
     link->setSettings(protocol::CompanionSettings{});
-    const auto connected = rig.notices.waitFor(CompanionEvent::Connected);
-    REQUIRE(connected);
-    CHECK(connected->version == 1);
-    CHECK(rig.companion.helloVersions() == std::vector<std::uint16_t>{protocol::kCompanionVersion, 1});
+    const auto refused = rig.notices.waitFor(CompanionEvent::InstallFailed);
+    REQUIRE(refused);
+    CHECK(refused->detail.find("older") != std::string::npos);
+    CHECK(refused->detail.find("install") != std::string::npos);
+    CHECK(rig.companion.helloVersions() == std::vector<std::uint16_t>{protocol::kCompanionVersion});
     CHECK(rig.companion.helloToken() == rig.phone.token());
     CHECK(std::ranges::count(rig.phone.commands(), std::string(kForward)) == 1);
-    CHECK_FALSE(rig.notices.waitFor(CompanionEvent::Failed, 0ms).has_value());
-    CHECK_FALSE(rig.companion.waitForOthers(1, 300ms));
-
-    link->commitText("gg");
-    REQUIRE(rig.companion.waitForOthers(1));
+    CHECK_FALSE(rig.notices.waitFor(CompanionEvent::Connected, 0ms).has_value());
     CHECK(othersOf<protocol::CompanionSettings>(rig.companion).empty());
-    CHECK(othersOf<protocol::CommitText>(rig.companion).size() == 1);
+    CHECK(othersOf<protocol::CommitText>(rig.companion).empty());
 }
 
 TEST_CASE("ADR-0112: the settings go to a version 2 companion when it connects and again only when they change, and "
@@ -1336,7 +1437,7 @@ TEST_CASE("ADR-0112: the settings go to a version 2 companion when it connects a
     CHECK_FALSE(rig.notices.waitFor(CompanionEvent::Failed, 0ms).has_value());
 }
 
-TEST_CASE("ADR-0112: a setting change on a version 1 connection ends the link as a broken companion")
+TEST_CASE("R11: a companion that speaks another protocol version never reaches the point where settings change")
 {
     Rig rig;
     rig.phone.reply(std::string(kListPackages), std::string(kCurrent));
@@ -1344,11 +1445,9 @@ TEST_CASE("ADR-0112: a setting change on a version 1 connection ends the link as
     CompanionTiming timing;
     timing.ping = 60s;
     auto link = rig.link(apkOf(2), timing);
-    REQUIRE(rig.notices.waitFor(CompanionEvent::Connected));
+    REQUIRE(rig.notices.waitFor(CompanionEvent::InstallFailed));
+    CHECK_FALSE(rig.notices.waitFor(CompanionEvent::Connected, 0ms).has_value());
     rig.companion.send(
         protocol::CompanionSettingChange{.change = 1, .item = protocol::CompanionItem::Cursor, .value = 1});
-    const auto failed = rig.notices.waitFor(CompanionEvent::Failed);
-    REQUIRE(failed.has_value());
-    CHECK(failed->detail.find("CompanionSettingChange") != std::string::npos);
     CHECK_FALSE(rig.notices.waitFor(CompanionEvent::SettingChanged, 0ms).has_value());
 }

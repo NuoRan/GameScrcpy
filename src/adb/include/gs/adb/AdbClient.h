@@ -30,14 +30,29 @@ enum class AdbErrorKind : std::uint8_t {
     Rejected,
     Protocol,
     Io,
+    LocalFile,
     TimedOut,
     Cancelled,
     LaunchFailed,
 };
 
+enum class AdbFailureReason : std::uint8_t {
+    Unknown,
+    PairingCodeRejected,
+    PairingServiceUnreachable,
+    AddressNotUnderstood,
+    AuthenticationRequired,
+    NameNotResolved,
+    HostUnreachable,
+    ConnectionRefused,
+    ConnectionTimedOut,
+};
+
 struct AdbError {
     AdbErrorKind kind = AdbErrorKind::Io;
     std::string message;
+    AdbFailureReason reason = AdbFailureReason::Unknown;
+    int systemError = 0;
 };
 
 template <typename T>

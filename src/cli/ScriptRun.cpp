@@ -169,7 +169,9 @@ int runReplayCommand(const std::vector<std::wstring_view>& args)
         for (const script::ReplayLine& line : run.lines) {
             lines.push_back({{"at", static_cast<double>(line.at.count()) / 1000.0},
                              {"text", line.text},
-                             {"output", line.output}});
+                             {"kind", script::replayKindName(line.kind)},
+                             {"level", script::levelName(line.level)},
+                             {"output", line.output()}});
         }
         Json machines = Json::array();
         for (const script::ReplayMachineState& state : run.machines) {

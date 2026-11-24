@@ -121,34 +121,6 @@ SessionFailure launchRefused(std::string_view text)
     return failure(kind, std::format("the server could not start ({}): {}", protocol::enumName(code), message), code);
 }
 
-std::pair<log::Level, std::string_view> serverLogLine(std::string_view line) noexcept
-{
-    constexpr std::string_view prefix = "GameScrcpy server ";
-    if (!line.starts_with(prefix)) {
-        return {log::Level::Info, line};
-    }
-    const std::string_view rest = line.substr(prefix.size());
-    const std::size_t colon = rest.find(": ");
-    if (colon == std::string_view::npos) {
-        return {log::Level::Info, line};
-    }
-    const std::string_view level = rest.substr(0, colon);
-    const std::string_view text = rest.substr(colon + 2);
-    if (level == "TRACE") {
-        return {log::Level::Trace, text};
-    }
-    if (level == "DEBUG") {
-        return {log::Level::Debug, text};
-    }
-    if (level == "WARNING") {
-        return {log::Level::Warning, text};
-    }
-    if (level == "ERROR") {
-        return {log::Level::Error, text};
-    }
-    return {log::Level::Info, text};
-}
-
 class UnreachableTransport final : public Transport
 {
 public:
@@ -165,6 +137,43 @@ private:
     SessionFailure m_failure;
 };
 
+}
+
+std::pair<std::optional<log::Level>, std::string_view> serverLogLine(std::string_view line) noexcept
+{
+    constexpr std::string_view prefix = "GSLOG ";
+    if (!line.starts_with(prefix)) {
+        return {std::nullopt, line};
+    }
+    const std::string_view rest = line.substr(prefix.size());
+    const std::size_t space = rest.find(' ');
+    if (space == std::string_view::npos) {
+        return {std::nullopt, line};
+    }
+    std::optional<log::Level> level;
+    switch (rest.front()) {
+    case 'T':
+        level = log::Level::Trace;
+        break;
+    case 'D':
+        level = log::Level::Debug;
+        break;
+    case 'I':
+        level = log::Level::Info;
+        break;
+    case 'W':
+        level = log::Level::Warning;
+        break;
+    case 'E':
+        level = log::Level::Error;
+        break;
+    default:
+        break;
+    }
+    if (!level || space > 1) {
+        return {std::nullopt, line};
+    }
+    return {level, rest.substr(space + 1)};
 }
 
 std::shared_ptr<const ServerPackage> ServerPackage::load(const std::filesystem::path& path)
@@ -765,7 +774,11 @@ private:
     void onStderr(std::string_view line)
     {
         const auto [level, text] = serverLogLine(line);
-        log::message(level, kServerLog, "[{}] {}", m_id, text);
+        if (level) {
+            log::message(*level, kServerLog, "[{}] {}", m_id, text);
+        } else {
+            log::info(kServerLog, "[{}] {}", m_id, line);
+        }
         {
             const std::lock_guard lock(m_mutex);
             ++m_linesSeen;

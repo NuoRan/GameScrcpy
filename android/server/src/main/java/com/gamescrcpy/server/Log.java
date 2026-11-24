@@ -51,7 +51,7 @@ public final class Log {
         if (!enabled(level)) {
             return;
         }
-        final StringBuilder line = new StringBuilder("GameScrcpy server ").append(level.name()).append(": ")
+        final StringBuilder line = new StringBuilder("GSLOG ").append(level.name().charAt(0)).append(' ')
                 .append(message);
         if (cause != null) {
             line.append(" (").append(cause.getClass().getSimpleName()).append(": ").append(cause.getMessage())

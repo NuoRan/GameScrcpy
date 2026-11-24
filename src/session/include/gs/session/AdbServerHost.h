@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gs/adb/AdbClient.h"
+#include "gs/base/Log.h"
 #include "gs/platform/UdpSocket.h"
 #include "gs/session/ServerHost.h"
 
@@ -11,6 +12,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace gs::session {
@@ -35,6 +37,8 @@ private:
 [[nodiscard]] std::string serverCommand(const ServerPackage& package, const LaunchParams& params,
                                         std::string_view extra = {});
 [[nodiscard]] std::string serverInput(const LaunchParams& params);
+
+[[nodiscard]] std::pair<std::optional<log::Level>, std::string_view> serverLogLine(std::string_view line) noexcept;
 
 enum class TransportChoice : std::uint8_t {
     AdbTunnel,

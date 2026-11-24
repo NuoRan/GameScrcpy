@@ -35,7 +35,7 @@ AdbResult<std::string> readText(TcpStream& stream, std::string_view header, std:
 
 Unexpected<AdbError> failure(AdbErrorKind kind, std::string message)
 {
-    return makeUnexpected(AdbError{kind, std::move(message)});
+    return makeUnexpected(AdbError{.kind = kind, .message = std::move(message)});
 }
 
 std::span<std::uint8_t> bytesOf(std::string& text) noexcept

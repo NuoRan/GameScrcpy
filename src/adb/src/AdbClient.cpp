@@ -53,6 +53,74 @@ std::optional<T> parseNumber(std::string_view text, int base) noexcept
     return value;
 }
 
+std::optional<int> bracketedNumber(std::string_view text) noexcept
+{
+    const std::size_t open = text.rfind('(');
+    if (open == std::string_view::npos || !text.ends_with(')')) {
+        return std::nullopt;
+    }
+    return parseNumber<int>(text.substr(open + 1, text.size() - open - 2), 10);
+}
+
+AdbFailureReason socketReasonOf(int code) noexcept
+{
+    switch (code) {
+    case 10050:
+    case 10051:
+    case 10065:
+        return AdbFailureReason::HostUnreachable;
+    case 10060:
+        return AdbFailureReason::ConnectionTimedOut;
+    case 10061:
+        return AdbFailureReason::ConnectionRefused;
+    case 11001:
+        return AdbFailureReason::NameNotResolved;
+    default:
+        break;
+    }
+    return AdbFailureReason::Unknown;
+}
+
+AdbFailureReason reasonOfWirelessReply(std::string_view reply) noexcept
+{
+    if (reply == "empty address") {
+        return AdbFailureReason::AddressNotUnderstood;
+    }
+    if (reply.find("Unable to start pairing client") != std::string_view::npos) {
+        return AdbFailureReason::PairingServiceUnreachable;
+    }
+    if (reply.find("Wrong password") != std::string_view::npos) {
+        return AdbFailureReason::PairingCodeRejected;
+    }
+    if (reply.find("failed to authenticate") != std::string_view::npos) {
+        return AdbFailureReason::AuthenticationRequired;
+    }
+    if (reply.find("Invalid port") != std::string_view::npos) {
+        return AdbFailureReason::AddressNotUnderstood;
+    }
+    if (const std::optional<int> code = bracketedNumber(reply)) {
+        if (const AdbFailureReason socket = socketReasonOf(*code); socket != AdbFailureReason::Unknown) {
+            return socket;
+        }
+    }
+    if (reply.find("unable to connect") != std::string_view::npos) {
+        return AdbFailureReason::HostUnreachable;
+    }
+    return AdbFailureReason::Unknown;
+}
+
+AdbError wirelessRefusal(std::string message)
+{
+    AdbError error;
+    error.kind = AdbErrorKind::Rejected;
+    error.reason = reasonOfWirelessReply(message);
+    if (const std::optional<int> code = bracketedNumber(message)) {
+        error.systemError = *code;
+    }
+    error.message = std::move(message);
+    return error;
+}
+
 AdbResult<std::string> hostQuery(std::uint16_t port, std::string_view text, const std::stop_token& stop,
                                  std::chrono::milliseconds timeout)
 {
@@ -469,7 +537,7 @@ AdbResult<std::string> AdbClient::connect(std::string_view address, std::stop_to
             return serial;
         }
     }
-    return failure(AdbErrorKind::Rejected, std::move(*reply));
+    return makeUnexpected(wirelessRefusal(std::move(*reply)));
 }
 
 AdbResult<std::string> AdbClient::pair(std::string_view address, std::string_view code, std::stop_token stop) const
@@ -482,7 +550,7 @@ AdbResult<std::string> AdbClient::pair(std::string_view address, std::string_vie
     if (reply->starts_with("Successfully paired")) {
         return reply;
     }
-    return failure(AdbErrorKind::Rejected, std::move(*reply));
+    return makeUnexpected(wirelessRefusal(std::move(*reply)));
 }
 
 AdbResult<std::vector<WirelessService>> AdbClient::wirelessServices(std::stop_token stop) const
@@ -850,19 +918,19 @@ AdbResult<void> AdbClient::pushFile(std::string_view serial, const std::filesyst
     std::error_code error;
     const std::uint64_t total = std::filesystem::file_size(local, error);
     if (error) {
-        return failure(AdbErrorKind::Io, "the local file cannot be read");
+        return failure(AdbErrorKind::LocalFile, "the local file cannot be read");
     }
     std::ifstream file(local, std::ios::binary);
     if (!file) {
-        return failure(AdbErrorKind::Io, "the local file cannot be read");
+        return failure(AdbErrorKind::LocalFile, "the local file cannot be read");
     }
     const std::optional<std::uint32_t> mode = localMode(local);
     if (!mode) {
-        return failure(AdbErrorKind::Io, "the permissions of the local file cannot be read");
+        return failure(AdbErrorKind::LocalFile, "the permissions of the local file cannot be read");
     }
     const std::optional<std::uint32_t> modified = localModified(local);
     if (!modified) {
-        return failure(AdbErrorKind::Io, "the last write time of the local file cannot be read");
+        return failure(AdbErrorKind::LocalFile, "the last write time of the local file cannot be read");
     }
     const std::string pathAndMode = std::format("{},{}", remote, kRegularFile | *mode);
     if (pathAndMode.size() > kSyncPathMax) {
@@ -904,7 +972,7 @@ AdbResult<void> AdbClient::pushFile(std::string_view serial, const std::filesyst
         }
         if (!file) {
             if (!file.eof()) {
-                return failure(AdbErrorKind::Io, "the local file cannot be read");
+                return failure(AdbErrorKind::LocalFile, "the local file cannot be read");
             }
             break;
         }
@@ -960,7 +1028,7 @@ AdbResult<void> AdbClient::pullFile(std::string_view serial, std::string_view re
     partial += L".gs-part";
     std::ofstream file(partial, std::ios::binary | std::ios::trunc);
     if (!file) {
-        return failure(AdbErrorKind::Io, "the local file cannot be created");
+        return failure(AdbErrorKind::LocalFile, "the local file cannot be created");
     }
     const auto discard = [&file, &partial] {
         file.close();
@@ -1008,7 +1076,7 @@ AdbResult<void> AdbClient::pullFile(std::string_view serial, std::string_view re
         file.write(reinterpret_cast<const char*>(chunk.data()), static_cast<std::streamsize>(length));
         if (!file) {
             discard();
-            return failure(AdbErrorKind::Io, "the local file cannot be written");
+            return failure(AdbErrorKind::LocalFile, "the local file cannot be written");
         }
         done += length;
         if (progress) {
@@ -1022,13 +1090,13 @@ AdbResult<void> AdbClient::pullFile(std::string_view serial, std::string_view re
     file.close();
     if (file.fail()) {
         discard();
-        return failure(AdbErrorKind::Io, "the local file cannot be written");
+        return failure(AdbErrorKind::LocalFile, "the local file cannot be written");
     }
     std::error_code renamed;
     std::filesystem::rename(partial, local, renamed);
     if (renamed) {
         discard();
-        return failure(AdbErrorKind::Io, "the local file cannot be replaced");
+        return failure(AdbErrorKind::LocalFile, "the local file cannot be replaced");
     }
     quitSync(*stream);
     return {};

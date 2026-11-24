@@ -37,23 +37,6 @@ fs::path pathOf(std::string_view text)
     return fs::path(std::u8string(reinterpret_cast<const char8_t*>(text.data()), text.size()));
 }
 
-std::string_view levelName(log::Level level)
-{
-    switch (level) {
-    case log::Level::Trace:
-        return "trace";
-    case log::Level::Debug:
-        return "debug";
-    case log::Level::Info:
-        return "info";
-    case log::Level::Warning:
-        return "warn";
-    case log::Level::Error:
-        return "error";
-    }
-    return "info";
-}
-
 bool failing(ReportKind kind) noexcept
 {
     return kind == ReportKind::ScriptFailed || kind == ReportKind::TaskFailed || kind == ReportKind::TaskInterrupted
@@ -197,10 +180,10 @@ ReplayRun replaySession(const ReplayRequest& request, const ReplayKit& kit)
     bool failed = false;
     const ScriptHost::Sink sink = [&services, &failed](const Report& report) {
         if (report.kind == ReportKind::Log) {
-            services.note(std::format("log {} {}", levelName(report.level), report.message));
+            services.note(report.level, report.message);
         } else if (failing(report.kind)) {
             failed = true;
-            services.note("error " + describe(report));
+            services.fail(describe(report));
         }
     };
     ReplayOptions options;
@@ -223,7 +206,7 @@ std::vector<std::string> outputLines(const std::vector<ReplayLine>& lines)
 {
     std::vector<std::string> shown;
     for (const ReplayLine& line : lines) {
-        if (line.output) {
+        if (line.output()) {
             shown.push_back(formatLine(line));
         }
     }
