@@ -15,6 +15,8 @@
 #include <QProcessEnvironment>
 #include <QString>
 
+#include <chrono>
+
 using gs::app::McpCall;
 using gs::app::McpOutcome;
 using gs::test::hello;
@@ -93,7 +95,27 @@ TEST_CASE("gs mcp answers initialize with an error asking to turn the setting on
     const QJsonObject error = reply.value(QStringLiteral("error")).toObject();
     CHECK(error.value(QStringLiteral("code")).toInt() == gs::app::McpServer::kRefused);
     CHECK(error.value(QStringLiteral("message")).toString().contains(QStringLiteral("Allow AI to connect through MCP")));
-    CHECK(relay.readAllStandardError().contains("not accepting AI connections"));
+    CHECK(relay.readAllStandardError().contains("GameScrcpy AI connection at"));
+}
+
+TEST_CASE("R11: gs mcp says which pipe it could not open and why, rather than guessing that MCP is off")
+{
+    const gs::test::McpApplication application;
+    const QString pipe = gs::test::uniquePipe();
+    QProcess relay;
+    startRelay(relay, pipe);
+    const auto started = std::chrono::steady_clock::now();
+    relay.write(lineOf(hello(9, QStringLiteral("Test client"))));
+    REQUIRE(ended(relay));
+    CHECK(relay.exitCode() == 1);
+    CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(10));
+    const QJsonObject error =
+        QJsonDocument::fromJson(relay.readAllStandardOutput().trimmed()).object().value(QStringLiteral("error")).toObject();
+    const QString message = error.value(QStringLiteral("message")).toString();
+    CHECK(message.contains(pipe));
+    CHECK(message.contains(QStringLiteral("Allow AI to connect through MCP")));
+    CHECK_FALSE(message.contains(QStringLiteral("was busy")));
+    CHECK(relay.readAllStandardError().contains(pipe));
 }
 
 TEST_CASE("ADR-0112: gs mcp ignores a request whose id is nested more than 64 levels deep instead of running out of "

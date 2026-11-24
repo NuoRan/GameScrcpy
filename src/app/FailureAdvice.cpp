@@ -98,6 +98,9 @@ Advice FailureAdvice::forFailure(const session::SessionFailure& failure, bool wi
                    "its devices (AP isolation), and that no firewall or security software (such as Huorong or 360) "
                    "blocks GameScrcpy's UDP traffic; allow GameScrcpy there if it asks. Or switch the connection to "
                    "adb tunnel.")};
+    case FailureKind::DisplaySizeUnknown:
+        return {tr("This phone's screen size is not known yet"),
+                tr("Touches and independent displays need it. Mirror the phone's screen once, then try again.")};
     }
     return {};
 }

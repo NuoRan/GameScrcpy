@@ -14,6 +14,9 @@ import com.gamescrcpy.server.Log;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 public final class ProcessEnvironment {
 
@@ -23,6 +26,7 @@ public final class ProcessEnvironment {
     private static Object activityThread;
     @SuppressLint("StaticFieldLeak")
     private static Context context;
+    private static final List<String> missingParts = new ArrayList<>();
 
     interface Step {
         void run() throws ReflectiveOperationException;
@@ -45,6 +49,7 @@ public final class ProcessEnvironment {
             setField("sCurrentActivityThread", null, activityThread);
             setField("mSystemThread", activityThread, true);
         } catch (ReflectiveOperationException e) {
+            missingParts.add("the activity thread");
             Log.w("cannot create an ActivityThread", e);
             return;
         }
@@ -65,9 +70,38 @@ public final class ProcessEnvironment {
             step.run();
             return true;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            addMissing(part);
             Log.w(part + " is missing on " + phone, e);
             return false;
         }
+    }
+
+    private static synchronized void addMissing(String part) {
+        if (!missingParts.contains(part)) {
+            missingParts.add(part);
+        }
+    }
+
+    static synchronized void resetForTest() {
+        missingParts.clear();
+        activityThread = null;
+        activityThreadClass = null;
+        context = null;
+    }
+
+    public static synchronized List<String> missingParts() {
+        return Collections.unmodifiableList(new ArrayList<>(missingParts));
+    }
+
+    public static PlatformException contextProblem(String what) {
+        final StringBuilder text = new StringBuilder("the platform layer of this phone is incomplete (");
+        text.append(what);
+        synchronized (ProcessEnvironment.class) {
+            if (!missingParts.isEmpty()) {
+                text.append("; missing: ").append(String.join(", ", missingParts));
+            }
+        }
+        return new PlatformException(text.append(')').toString());
     }
 
     public static synchronized Context context() {
@@ -79,6 +113,7 @@ public final class ProcessEnvironment {
             final Method method = activityThreadClass.getDeclaredMethod("getSystemContext");
             return (Context) method.invoke(activityThread);
         } catch (ReflectiveOperationException | RuntimeException e) {
+            addMissing("the system context");
             Log.w("cannot get the system context", e);
             return null;
         }

@@ -33,21 +33,27 @@ namespace {
 
 const capture::CaptureDeviceInfo kCard{.link = L"\\\\?\\usb#vid_534d&pid_2109&mi_00#7&2b8e4f1&0&0000#{e5323777-f976-4f5b-9b55-b94699c46e44}\\global",
                                        .name = "USB3 Video",
-                                       .container = L"{A1B2C3D4-E5F6-4711-8899-AABBCCDDEEFF}"};
+                                       .container = L"{A1B2C3D4-E5F6-4711-8899-AABBCCDDEEFF}",
+                                       .category = capture::CaptureCategory::Capture};
 const capture::CaptureDeviceInfo kSecond{.link = L"\\\\?\\usb#vid_0fd9&pid_0066#5&1d0a7c3&0&4#{e5323777-f976-4f5b-9b55-b94699c46e44}\\global",
                                          .name = "Game Capture HD60 S+",
-                                         .container = L"{0F0F0F0F-0000-1111-2222-333344445555}"};
+                                         .container = L"{0F0F0F0F-0000-1111-2222-333344445555}",
+                                         .category = capture::CaptureCategory::Capture};
 const capture::CaptureDeviceInfo kBezel{.link = L"\\\\?\\usb#vid_0bda&pid_5634#6&3a1b2c&0&5#{e5323777-f976-4f5b-9b55-b94699c46e44}\\global",
                                         .name = "Integrated Camera",
                                         .container = L"{00000000-0000-0000-FFFF-FFFFFFFFFFFF}",
                                         .panelLocated = true,
-                                        .removable = false};
+                                        .removable = false,
+                                        .category = capture::CaptureCategory::VideoCamera};
 const capture::CaptureDeviceInfo kObs{.link = L"\\\\?\\root#image#0000#{e5323777-f976-4f5b-9b55-b94699c46e44}\\global",
-                                      .name = "OBS Virtual Camera"};
+                                      .name = "OBS Virtual Camera",
+                                      .virtualCamera = true};
 const capture::CaptureDeviceInfo kStreaming{.link = L"\\\\?\\root#image#0001#{e5323777-f976-4f5b-9b55-b94699c46e44}\\global",
-                                            .name = "Streaming Center Virtual Camera"};
+                                            .name = "Streaming Center Virtual Camera",
+                                            .virtualCamera = true};
 const capture::CaptureDeviceInfo kWebcam{.link = L"\\\\?\\usb#vid_046d&pid_085e#8&1f2e3d&0&3#{e5323777-f976-4f5b-9b55-b94699c46e44}\\global",
-                                         .name = "Logitech BRIO Webcam"};
+                                         .name = "Logitech BRIO Webcam",
+                                         .category = capture::CaptureCategory::VideoCamera};
 const capture::CaptureDeviceInfo kNameless{.link = L"\\\\?\\usb#vid_1b3f&pid_2002#9&2c3d4e&0&2#{e5323777-f976-4f5b-9b55-b94699c46e44}\\global",
                                            .name = ""};
 
@@ -94,27 +100,17 @@ TEST_CASE("ADR-0107: a capture card is called by its own name, with no category 
     CHECK(captureCardName(QStringLiteral("   ")) == QStringLiteral("Unnamed capture device"));
 }
 
-TEST_CASE("ADR-0107: names of capture cards are told from virtual cameras and webcams, and the capture words win")
+TEST_CASE("R11: a capture card is told by the category the driver registers it under, not by words in its name")
 {
-    for (const char* other : {"Streaming Center Virtual Camera", "WebcastMate VirtualCamera", "Integrated Camera",
-                              "OBS Virtual Camera", "Logitech BRIO Webcam", "OBS-Camera", "e2eSoft VCam"}) {
-        CAPTURE(other);
-        CHECK_FALSE(looksLikeCaptureCard(QString::fromUtf8(other)));
-    }
-    for (const char* card : {"USB3 Video", "Cam Link 4K", "UGREEN HDMI Capture", "Elgato HD60 X",
-                             "AVerMedia Live Gamer", "USB Video", "Magewell USB Capture HDMI", "ACASIS 4K",
-                             "UVC Camera", "HDMI Video Grabber", "", "AV TO USB2.0"}) {
-        CAPTURE(card);
-        CHECK(looksLikeCaptureCard(QString::fromUtf8(card)));
-    }
-    CHECK(looksLikeCaptureCard(u"usb3.0 hdmi 采集卡"));
-    CHECK_FALSE(looksLikeCaptureCard(u"虚拟摄像头"));
-    CHECK_FALSE(looksLikeCaptureCard(u"USB2.0 摄像头"));
+    CHECK(looksLikeCaptureCard(capture::CaptureCategory::Capture));
+    CHECK_FALSE(looksLikeCaptureCard(capture::CaptureCategory::VideoCamera));
+    CHECK_FALSE(looksLikeCaptureCard(capture::CaptureCategory::Unknown));
 
-    CHECK(listedAsCaptureCard(settings::CaptureKind::Automatic, u"Cam Link 4K"));
-    CHECK_FALSE(listedAsCaptureCard(settings::CaptureKind::Automatic, u"OBS Virtual Camera"));
-    CHECK(listedAsCaptureCard(settings::CaptureKind::CaptureCard, u"OBS Virtual Camera"));
-    CHECK_FALSE(listedAsCaptureCard(settings::CaptureKind::NotCaptureCard, u"Cam Link 4K"));
+    CHECK(listedAsCaptureCard(settings::CaptureKind::Automatic, capture::CaptureCategory::Capture));
+    CHECK_FALSE(listedAsCaptureCard(settings::CaptureKind::Automatic, capture::CaptureCategory::VideoCamera));
+    CHECK_FALSE(listedAsCaptureCard(settings::CaptureKind::Automatic, capture::CaptureCategory::Unknown));
+    CHECK(listedAsCaptureCard(settings::CaptureKind::CaptureCard, capture::CaptureCategory::Unknown));
+    CHECK_FALSE(listedAsCaptureCard(settings::CaptureKind::NotCaptureCard, capture::CaptureCategory::Capture));
 }
 
 TEST_CASE("capture rows appear and disappear with the devices, and the hidden ones stay out (MED-014)")
@@ -154,7 +150,8 @@ TEST_CASE("capture rows appear and disappear with the devices, and the hidden on
     CHECK(planCaptureCards({}, {first}, {}).removed == std::vector<QString>{first});
 }
 
-TEST_CASE("ADR-0107: capture cards without a capture-like name go to other video devices, with the ones hidden by hand")
+TEST_CASE("R11: a device the driver does not register as a capture source goes to other video devices until the "
+          "user treats it as a card, and a hidden one is named there")
 {
     const QString card = captureSerialOf(kCard.link);
     const QString obs = captureSerialOf(kObs.link);
@@ -184,11 +181,12 @@ TEST_CASE("ADR-0107: capture cards without a capture-like name go to other video
               {.serial = nameless, .name = QStringLiteral("Unnamed capture device"), .hidden = true}});
 
     const CapturePlan automatic = planCaptureCards({kNameless, kObs}, {}, {});
-    REQUIRE(automatic.added.size() == 1);
-    CHECK(automatic.added[0].serial == nameless);
-    REQUIRE(automatic.others.size() == 1);
-    CHECK(automatic.others[0].serial == obs);
+    CHECK(automatic.added.empty());
+    REQUIRE(automatic.others.size() == 2);
+    CHECK(automatic.others[0].serial == nameless);
     CHECK_FALSE(automatic.others[0].hidden);
+    CHECK(automatic.others[1].serial == obs);
+    CHECK_FALSE(automatic.others[1].hidden);
 
     const CapturePlan backToAutomatic = planCaptureCards({kCard, kObs}, {card, obs}, {});
     CHECK(backToAutomatic.added.empty());

@@ -47,6 +47,23 @@ std::wstring allocatedString(IMFActivate& activate, REFGUID key)
     return copy;
 }
 
+CaptureCategory categoryOf(IMFActivate& activate)
+{
+    GUID category{};
+    UINT32 size = sizeof(category);
+    if (FAILED(activate.GetGUID(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_CATEGORY, &category, &size)) ||
+        size != sizeof(category)) {
+        return CaptureCategory::Unknown;
+    }
+    if (IsEqualGUID(category, kVideoCameraClass)) {
+        return CaptureCategory::VideoCamera;
+    }
+    if (IsEqualGUID(category, kCaptureClass)) {
+        return CaptureCategory::Capture;
+    }
+    return CaptureCategory::Unknown;
+}
+
 bool beginsWith(std::wstring_view text, std::wstring_view prefix) noexcept
 {
     if (text.size() < prefix.size()) {
@@ -197,6 +214,7 @@ CaptureDeviceList listCaptureDevices()
         if (found[index] != nullptr) {
             device.link = allocatedString(*found[index], MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK);
             device.name = utf8Of(allocatedString(*found[index], MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME));
+            device.category = categoryOf(*found[index]);
             found[index]->Release();
         }
         if (!device.link.empty()) {

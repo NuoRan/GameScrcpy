@@ -27,6 +27,8 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <new>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -797,4 +799,32 @@ TEST_CASE("ADR-0112: the app logic draws panels for Settings and the extension's
 
     REQUIRE(call(app, "ui.contextMenu", R"({"name":"more","items":null})").code.empty());
     REQUIRE(settle([&] { return panels.menus().size() == 1; }));
+}
+
+TEST_CASE("R11: a failure inside a panel service is reported by what it was: bad input, out of memory, or the host's own error with its text")
+{
+    std::exception_ptr malformed;
+    try {
+        static_cast<void>(nlohmann::json::parse("{not json"));
+    } catch (...) {
+        malformed = std::current_exception();
+    }
+    REQUIRE(malformed != nullptr);
+    const gs::script::ServiceAnswer bad = gs::app::panelServiceFailure(malformed);
+    CHECK(bad.code == "GS-API-075");
+    CHECK(bad.problem.starts_with("what was sent could not be read"));
+
+    const gs::script::ServiceAnswer starved =
+        gs::app::panelServiceFailure(std::make_exception_ptr(std::bad_alloc()));
+    CHECK(starved.code == "GS-API-077");
+    CHECK(starved.problem.contains("ran out of memory"));
+
+    const gs::script::ServiceAnswer broken = gs::app::panelServiceFailure(
+        std::make_exception_ptr(std::runtime_error("the icon list is corrupt")));
+    CHECK(broken.code == "GS-API-078");
+    CHECK(broken.problem.contains("the icon list is corrupt"));
+
+    const gs::script::ServiceAnswer unknown = gs::app::panelServiceFailure(std::make_exception_ptr(7));
+    CHECK(unknown.code == "GS-API-078");
+    CHECK(unknown.problem.contains("unknown error"));
 }

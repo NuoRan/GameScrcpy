@@ -78,6 +78,7 @@ bool transportKindOf(const SessionFailure& failure) noexcept
     case FailureKind::ProtocolError:
     case FailureKind::Timeout:
     case FailureKind::ServerEnded:
+    case FailureKind::DisplaySizeUnknown:
         break;
     }
     return false;

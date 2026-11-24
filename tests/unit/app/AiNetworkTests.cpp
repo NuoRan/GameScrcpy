@@ -91,11 +91,17 @@ private:
     std::map<QTcpSocket*, QByteArray> m_buffers;
 };
 
-void respond(QTcpSocket& socket, const QByteArray& status, const QByteArray& type, const QByteArray& content)
+void respondLength(QTcpSocket& socket, const QByteArray& status, const QByteArray& type, qsizetype length)
 {
     socket.write("HTTP/1.1 " + status + "\r\nContent-Type: " + type +
-                 "\r\nContent-Length: " + QByteArray::number(content.size()) + "\r\nConnection: close\r\n\r\n" +
-                 content);
+                 "\r\nContent-Length: " + QByteArray::number(length) + "\r\nConnection: close\r\n\r\n");
+    socket.flush();
+}
+
+void respond(QTcpSocket& socket, const QByteArray& status, const QByteArray& type, const QByteArray& content)
+{
+    respondLength(socket, status, type, content.size());
+    socket.write(content);
     socket.flush();
     socket.disconnectFromHost();
 }
@@ -208,6 +214,30 @@ TEST_CASE("a whole answer is read when the service does not stream, with the Ant
     const QJsonObject sent = QJsonDocument::fromJson(service.body).object();
     CHECK(sent.value(u"max_tokens"_s).toInt() > 0);
     CHECK_FALSE(sent.value(u"stream"_s).toBool());
+}
+
+TEST_CASE("R11: a whole answer longer than the body limit says it was cut, instead of failing as unreadable")
+{
+    Network network;
+    FakeService service;
+    REQUIRE(service.listening);
+    const qsizetype size = (qsizetype{8} << 20) + 4096;
+    service.answer = [size](QTcpSocket& socket) {
+        respondLength(socket, "200 OK", "application/json", size);
+        QByteArray filler(size, ' ');
+        socket.write(filler);
+        socket.flush();
+        socket.disconnectFromHost();
+    };
+    const auto provider = gs::app::makeAiProvider(
+        network.manager,
+        AiConnection{.kind = AiKind::OpenAi, .url = service.url(u"/v1/chat/completions"_s), .model = u"m"_s});
+    Outcome outcome;
+    provider->send(hello(false), collect(outcome));
+    REQUIRE(gs::test::waitUntil([&outcome] { return outcome.reply.has_value(); }));
+    CHECK(outcome.reply->problem.contains(u"8 MiB"));
+    CHECK(outcome.reply->problem.contains(u"not read in full"));
+    CHECK(outcome.reply->status == 200);
 }
 
 TEST_CASE("a refused connection names the address, and a cancelled request never calls back")

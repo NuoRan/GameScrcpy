@@ -60,8 +60,20 @@ void add(CommandTable& table, DeviceCommandHost& host, const DeviceCommand& spec
             run(*facts);
         }
     };
-    [[maybe_unused]] const bool added = table.add(std::move(command));
-    Q_ASSERT_X(added, "addDeviceCommands", "invalid or duplicate command");
+    const QString id = command.id;
+    switch (table.add(std::move(command))) {
+    case CommandTable::Result::Added:
+        return;
+    case CommandTable::Result::DuplicateId:
+        table.recordProblem(QStringLiteral("a command is registered twice: ") + id);
+        return;
+    case CommandTable::Result::InvalidId:
+        table.recordProblem(QStringLiteral("a command has an id that is not dotted lower camel case words: ") + id);
+        return;
+    case CommandTable::Result::NoAction:
+        table.recordProblem(QStringLiteral("a command has nothing to do: ") + id);
+        return;
+    }
 }
 
 void addUi(CommandTable& table, const UiRequest& request, const char* id, const char* title, const char* keywords,
@@ -78,8 +90,20 @@ void addUi(CommandTable& table, const UiRequest& request, const char* id, const 
     command.shortcut = shortcut;
     command.enabled = [](const QString&) { return true; };
     command.run = [request, id = command.id](const QString& target) { request(id, target); };
-    [[maybe_unused]] const bool added = table.add(std::move(command));
-    Q_ASSERT_X(added, "addHubCommands", "invalid or duplicate command");
+    const QString what = command.id;
+    switch (table.add(std::move(command))) {
+    case CommandTable::Result::Added:
+        return;
+    case CommandTable::Result::DuplicateId:
+        table.recordProblem(QStringLiteral("a command is registered twice: ") + what);
+        return;
+    case CommandTable::Result::InvalidId:
+        table.recordProblem(QStringLiteral("a command has an id that is not dotted lower camel case words: ") + what);
+        return;
+    case CommandTable::Result::NoAction:
+        table.recordProblem(QStringLiteral("a command has nothing to do: ") + what);
+        return;
+    }
 }
 
 bool canControlAudio(const DeviceFacts& facts)
@@ -595,8 +619,9 @@ void addHubCommands(CommandTable& table, DeviceCommandHost& host, const UiReques
     grid.icon = QStringLiteral("layout-grid");
     grid.enabled = [mirroring](const QString&) { return mirroring() >= 2; };
     grid.run = [request](const QString&) { request(QStringLiteral("devices.grid"), {}); };
-    [[maybe_unused]] const bool gridAdded = table.add(std::move(grid));
-    Q_ASSERT_X(gridAdded, "addHubCommands", "invalid or duplicate command");
+    if (table.add(std::move(grid)) != CommandTable::Result::Added) {
+        table.recordProblem(QStringLiteral("a command is registered twice: devices.grid"));
+    }
     Command tile;
     tile.id = QStringLiteral("devices.tile");
     tile.title = GS_TRANSLATE_NOOP("Commands", "Tile all mirror windows");
@@ -604,8 +629,9 @@ void addHubCommands(CommandTable& table, DeviceCommandHost& host, const UiReques
     tile.icon = QStringLiteral("windows-tile");
     tile.enabled = [mirroring](const QString&) { return mirroring() >= 1; };
     tile.run = [request](const QString&) { request(QStringLiteral("devices.tile"), {}); };
-    [[maybe_unused]] const bool tileAdded = table.add(std::move(tile));
-    Q_ASSERT_X(tileAdded, "addHubCommands", "invalid or duplicate command");
+    if (table.add(std::move(tile)) != CommandTable::Result::Added) {
+        table.recordProblem(QStringLiteral("a command is registered twice: devices.tile"));
+    }
 
     Command retry;
     retry.id = QStringLiteral("adb.retry");
@@ -613,8 +639,9 @@ void addHubCommands(CommandTable& table, DeviceCommandHost& host, const UiReques
     retry.keywords = GS_TRANSLATE_NOOP("Commands", "restart server devices");
     retry.enabled = [&host](const QString&) { return host.canRetryAdb(); };
     retry.run = [&host](const QString&) { host.retryAdb(); };
-    [[maybe_unused]] const bool added = table.add(std::move(retry));
-    Q_ASSERT_X(added, "addHubCommands", "invalid or duplicate command");
+    if (table.add(std::move(retry)) != CommandTable::Result::Added) {
+        table.recordProblem(QStringLiteral("a command is registered twice: adb.retry"));
+    }
 }
 
 bool passesTyping(QStringView command) noexcept

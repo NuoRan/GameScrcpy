@@ -183,6 +183,7 @@ public:
     void end();
     [[nodiscard]] std::vector<AiSseEvent> take();
     [[nodiscard]] bool broken() const noexcept { return m_broken; }
+    [[nodiscard]] const QString& brokenReason() const noexcept { return m_brokenReason; }
 
 private:
     void line(QByteArrayView text);
@@ -193,6 +194,7 @@ private:
     QByteArray m_data;
     bool m_hasData = false;
     bool m_broken = false;
+    QString m_brokenReason;
     std::vector<AiSseEvent> m_events;
 };
 
@@ -227,6 +229,7 @@ public:
     AiDelta feed(const AiSseEvent& event);
     [[nodiscard]] bool complete() const noexcept { return m_done || !m_stop.isEmpty(); }
     [[nodiscard]] AiReply reply() const;
+    [[nodiscard]] int unreadableEvents() const noexcept { return m_unreadable; }
 
 private:
     struct Partial {
@@ -258,6 +261,7 @@ private:
     QString m_problem;
     QString m_code;
     qsizetype m_readCharacters = 0;
+    int m_unreadable = 0;
     bool m_done = false;
     bool m_tooLong = false;
 };

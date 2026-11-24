@@ -3,6 +3,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
+#include <iphlpapi.h>
 
 #include <gs/base/Log.h>
 #include <gs/base/Reaper.h>
@@ -13,6 +14,8 @@
 #include <QHostAddress>
 #include <QNetworkInterface>
 #include <QString>
+
+#include <windows.h>
 
 #include <algorithm>
 #include <array>
@@ -471,25 +474,53 @@ std::string mdnsInstanceName(const LanId& pc)
     return "gs-" + platform::toHex(pc);
 }
 
-std::string lanAddress()
+std::string lanAddressAmong(const std::vector<LanCandidate>& candidates, quint32 routeIndex)
 {
-    int bestScore = 0;
-    QString best;
+    if (candidates.empty()) {
+        return {};
+    }
+    const auto pick = [&candidates](const std::function<bool(const LanCandidate&)>& fits) {
+        for (const LanCandidate& candidate : candidates) {
+            if (fits(candidate)) {
+                return candidate.address.toStdString();
+            }
+        }
+        return std::string();
+    };
+    if (routeIndex != 0) {
+        if (std::string routed = pick([routeIndex](const LanCandidate& c) { return c.index == routeIndex; });
+            !routed.empty()) {
+            return routed;
+        }
+    }
+    if (std::string privateOne = pick([](const LanCandidate& c) { return c.privateRange; }); !privateOne.empty()) {
+        return privateOne;
+    }
+    return candidates.front().address.toStdString();
+}
+
+namespace {
+
+quint32 defaultRouteInterface() noexcept
+{
+    SOCKADDR_INET destination{};
+    destination.si_family = AF_INET;
+    destination.Ipv4.sin_addr.s_addr = htonl(0x08080808U);
+    NET_IFINDEX index = 0;
+    if (GetBestInterfaceEx(reinterpret_cast<SOCKADDR*>(&destination), &index) != NO_ERROR) {
+        return 0;
+    }
+    return static_cast<quint32>(index);
+}
+
+std::vector<LanCandidate> lanCandidates()
+{
+    std::vector<LanCandidate> candidates;
     for (const QNetworkInterface& network : QNetworkInterface::allInterfaces()) {
         const QNetworkInterface::InterfaceFlags flags = network.flags();
         if (!flags.testFlag(QNetworkInterface::IsUp) || !flags.testFlag(QNetworkInterface::IsRunning) ||
             flags.testFlag(QNetworkInterface::IsLoopBack)) {
             continue;
-        }
-        int score = network.type() == QNetworkInterface::Wifi       ? 30
-                    : network.type() == QNetworkInterface::Ethernet ? 20
-                                                                    : 10;
-        const QString name = network.humanReadableName().toLower();
-        for (const char* virtualName : {"vethernet", "vmware", "virtualbox", "hyper-v", "wsl", "docker", "vpn", "tap"}) {
-            if (name.contains(QLatin1String(virtualName))) {
-                score -= 15;
-                break;
-            }
         }
         for (const QNetworkAddressEntry& entry : network.addressEntries()) {
             const QHostAddress ip = entry.ip();
@@ -498,14 +529,19 @@ std::string lanAddress()
             }
             const quint32 v4 = ip.toIPv4Address();
             const bool privateRange = (v4 >> 24U) == 10U || (v4 >> 20U) == 0xAC1U || (v4 >> 16U) == 0xC0A8U;
-            const int total = score + (privateRange ? 5 : 0);
-            if (total > bestScore) {
-                bestScore = total;
-                best = ip.toString();
-            }
+            candidates.push_back({.address = ip.toString(),
+                                  .index = static_cast<quint32>(network.index()),
+                                  .privateRange = privateRange});
         }
     }
-    return best.toStdString();
+    return candidates;
+}
+
+}
+
+std::string lanAddress()
+{
+    return lanAddressAmong(lanCandidates(), defaultRouteInterface());
 }
 
 class CompanionLan::Announcer final
@@ -515,6 +551,9 @@ public:
     {
         HMODULE dns = LoadLibraryExW(L"dnsapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (dns == nullptr) {
+            m_problem = "this Windows has no mDNS service, so the phone finds this computer only by the address it "
+                        "saw before";
+            log::warning(kLog, "{}", m_problem);
             return;
         }
         m_construct = reinterpret_cast<MdnsConstruct>(reinterpret_cast<void*>(GetProcAddress(dns, "DnsServiceConstructInstance")));
@@ -523,8 +562,16 @@ public:
         g_mdnsFree = reinterpret_cast<MdnsFree>(reinterpret_cast<void*>(GetProcAddress(dns, "DnsServiceFreeInstance")));
         m_host = dnsHostName();
         if (m_construct == nullptr || m_register == nullptr || m_deregister == nullptr || g_mdnsFree.load() == nullptr) {
-            log::info(kLog, "this Windows cannot announce over mDNS; the companion reconnects to the last address only");
+            m_problem = "this Windows cannot announce over mDNS, so the phone finds this computer only by the address "
+                        "it saw before";
+            log::warning(kLog, "{}", m_problem);
         }
+    }
+
+    [[nodiscard]] std::string problem()
+    {
+        const std::lock_guard lock(m_mutex);
+        return m_problem;
     }
 
     ~Announcer() { announce({}, 0); }
@@ -572,7 +619,12 @@ public:
                                          .credentials = nullptr,
                                          .unicastEnabled = FALSE};
             if (const DWORD status = m_register(&entry->request, nullptr); status != kMdnsPending) {
-                log::info(kLog, "the companion could not be announced over mDNS (status {})", status);
+                log::warning(kLog, "the companion could not be announced over mDNS (status {})", status);
+                if (m_problem.empty()) {
+                    m_problem = std::format("this computer's name was refused by the mDNS service (status {}), so "
+                                            "the phone finds it only by the address it saw before",
+                                            status);
+                }
                 m_retired.push_back(std::move(entry));
                 continue;
             }
@@ -595,6 +647,7 @@ private:
     MdnsRegister m_register = nullptr;
     MdnsRegister m_deregister = nullptr;
     std::wstring m_host;
+    std::string m_problem;
     std::map<std::string, std::unique_ptr<Entry>> m_registered;
     std::vector<std::unique_ptr<Entry>> m_retired;
 };
@@ -697,6 +750,14 @@ void CompanionLan::detachHandler()
     std::unique_lock lock(m_mutex);
     m_arrived = {};
     m_handlerDone.wait(lock, [this] { return m_handling == 0; });
+}
+
+QString CompanionLan::announceProblem() const
+{
+    if (m_announcer == nullptr) {
+        return {};
+    }
+    return QString::fromStdString(m_announcer->problem());
 }
 
 void CompanionLan::expect(std::vector<LanExpectation> expectations)

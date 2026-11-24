@@ -1400,6 +1400,12 @@ void AiSseParser::feed(QByteArrayView bytes)
     }
     m_pending.remove(0, start);
     if (m_pending.size() > kMostLineBytes) {
+        if (!m_broken) {
+            m_brokenReason = QCoreApplication::translate(
+                                 "AiService", "One line of the stream is longer than %1 MiB, so the rest of the answer "
+                                              "was not read.")
+                                 .arg(kMostLineBytes / (qsizetype{1} << 20));
+        }
         m_broken = true;
         m_pending.clear();
     }
@@ -1619,6 +1625,7 @@ AiDelta AiStream::feed(const AiSseEvent& event)
     QJsonParseError error{};
     const QJsonDocument document = QJsonDocument::fromJson(data, &error);
     if (error.error != QJsonParseError::NoError || !document.isObject()) {
+        ++m_unreadable;
         return {};
     }
     const QJsonObject object = document.object();
@@ -1711,6 +1718,12 @@ AiReply AiStream::reply() const
     if (assembled.problem.isEmpty() && !complete()) {
         assembled.problem =
             QCoreApplication::translate("AiService", "The answer stopped before it was complete. Try again.");
+    }
+    if (m_unreadable > 0) {
+        const QString unreadable = QCoreApplication::translate("AiService", "%1 event(s) of the answer could not be "
+                                                                           "read and were left out.")
+                                       .arg(m_unreadable);
+        assembled.problem = assembled.problem.isEmpty() ? unreadable : assembled.problem + u' ' + unreadable;
     }
     return assembled;
 }

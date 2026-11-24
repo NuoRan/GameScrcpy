@@ -25,6 +25,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <exception>
+#include <new>
+#include <stdexcept>
 #include <system_error>
 #include <utility>
 
@@ -37,6 +40,8 @@ using Json = nlohmann::json;
 
 constexpr std::string_view kTreeCode = "GS-API-075";
 constexpr std::string_view kPanelCode = "GS-API-076";
+constexpr std::string_view kOutOfMemoryCode = "GS-API-077";
+constexpr std::string_view kInternalCode = "GS-API-078";
 constexpr int kMostJsonNesting = 48;
 constexpr std::size_t kMostIdLength = 64;
 constexpr std::size_t kMostTitleLength = 200;
@@ -1249,6 +1254,23 @@ UiCheck checkUiTree(std::string_view json, const std::filesystem::path& folder)
     return checkTree(json, folder, kMostUiNodes, false);
 }
 
+script::ServiceAnswer panelServiceFailure(std::exception_ptr failure)
+{
+    try {
+        std::rethrow_exception(failure);
+    } catch (const std::bad_alloc&) {
+        return refused(kOutOfMemoryCode, "GameScrcpy ran out of memory while drawing this panel");
+    } catch (const Json::exception& e) {
+        return refused(kTreeCode, std::string("what was sent could not be read: ") + e.what());
+    } catch (const std::exception& e) {
+        qWarning("a panel service failed inside GameScrcpy: %s", e.what());
+        return refused(kInternalCode, std::string("GameScrcpy failed while drawing this panel: ") + e.what());
+    } catch (...) {
+        qWarning("a panel service failed inside GameScrcpy with an unknown error");
+        return refused(kInternalCode, "GameScrcpy failed while drawing this panel");
+    }
+}
+
 UiCheck checkStatusTree(std::string_view json)
 {
     return checkTree(json, {}, kMostStatusNodes, true);
@@ -1380,7 +1402,7 @@ ExtensionPanels::ExtensionPanels(QObject* parent)
             try {
                 return handle(*inbox, caller, json);
             } catch (...) {
-                return refused(kTreeCode, "what was sent could not be read");
+                return panelServiceFailure(std::current_exception());
             }
         };
     };

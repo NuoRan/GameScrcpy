@@ -78,12 +78,14 @@ import com.gamescrcpy.server.wrappers.Displays;
 import com.gamescrcpy.server.wrappers.ForegroundApps;
 import com.gamescrcpy.server.wrappers.InputInjector;
 import com.gamescrcpy.server.wrappers.PlatformException;
+import com.gamescrcpy.server.wrappers.ProcessEnvironment;
 import com.gamescrcpy.server.wrappers.PowerState;
 import com.gamescrcpy.server.wrappers.ScreenStateWatcher;
 import com.gamescrcpy.server.wrappers.Screenshots;
 import com.gamescrcpy.server.wrappers.StatusBar;
 import com.gamescrcpy.server.wrappers.SystemSettings;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 final class ServerSessionHandler implements SessionServer.SessionHandler {
@@ -292,6 +294,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         }
         missing.beginSession();
         missing.report();
+        reportPlatformGaps();
         String watchProblem = null;
         String displayProblem = null;
         synchronized (this) {
@@ -548,6 +551,16 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
 
     private void notice(NoticeTopic topic, ErrorCode code, String message) {
         notice(NoticeLevel.ERROR, topic, code, message);
+    }
+
+    private void reportPlatformGaps() {
+        final List<String> gaps = ProcessEnvironment.missingParts();
+        if (gaps.isEmpty()) {
+            return;
+        }
+        notice(NoticeLevel.WARNING, NoticeTopic.NONE, ErrorCode.INTERNAL_ERROR, "this phone's platform layer is "
+                + "incomplete; these parts are missing: " + String.join(", ", gaps)
+                + ". Whatever needs them will not work on this phone.");
     }
 
     private void notice(NoticeLevel level, NoticeTopic topic, ErrorCode code, String message) {

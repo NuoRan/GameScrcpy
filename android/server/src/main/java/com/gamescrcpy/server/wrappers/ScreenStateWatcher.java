@@ -39,7 +39,7 @@ public final class ScreenStateWatcher implements ScreenStateReporter.Platform {
     public static ScreenStateWatcher create() throws PlatformException {
         final Context context = ProcessEnvironment.context();
         if (context == null) {
-            throw new PlatformException("no context to read the screen state");
+            throw ProcessEnvironment.contextProblem("the screen state needs a context");
         }
         final DisplayManager displays = context.getSystemService(DisplayManager.class);
         final PowerManager power = context.getSystemService(PowerManager.class);

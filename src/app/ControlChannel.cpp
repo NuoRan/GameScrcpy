@@ -196,12 +196,16 @@ void ControlChannel::setVideo(std::uint16_t videoSession, std::uint16_t width, s
     ScreenObserver observer;
     {
         const std::scoped_lock lock(m_mutex);
-        InputScreen next;
-        next.videoSession = videoSession;
-        next.geometry.width = width;
-        next.geometry.height = height;
-        next.refreshHz = m_refreshHz;
-        m_screen = next;
+        if (width == 0 || height == 0) {
+            m_screen.reset();
+        } else {
+            InputScreen next;
+            next.videoSession = videoSession;
+            next.geometry.width = width;
+            next.geometry.height = height;
+            next.refreshHz = m_refreshHz;
+            m_screen = next;
+        }
         observer = m_screenObserver;
     }
     changed();

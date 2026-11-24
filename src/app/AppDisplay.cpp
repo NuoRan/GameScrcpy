@@ -1,5 +1,7 @@
 #include "AppDisplay.h"
 
+#include <QCoreApplication>
+
 #include <algorithm>
 #include <cmath>
 
@@ -88,6 +90,44 @@ AppDisplaySize independentDisplaySize(const settings::IndependentDisplay& settin
         size.density = std::clamp(setting.density, kMinimumDensity, kMaximumDensity);
     }
     return size;
+}
+
+QString appDisplayProblemText(AppDisplayProblem problem)
+{
+    switch (problem) {
+    case AppDisplayProblem::PhoneSizeUnknown:
+        return QCoreApplication::translate("AppDisplay", "This phone's screen size is not known yet, so an "
+                                                        "independent display cannot be sized; mirror the phone's "
+                                                        "screen once first.");
+    case AppDisplayProblem::ScreenSizeUnknown:
+        return QCoreApplication::translate("AppDisplay", "This computer's screen size is not known, so a display "
+                                                        "shaped like it cannot be described.");
+    case AppDisplayProblem::NoUsableSize:
+        return QCoreApplication::translate("AppDisplay", "The independent display has no usable size.");
+    case AppDisplayProblem::None:
+        break;
+    }
+    return {};
+}
+
+AppDisplayPlan independentDisplayPlan(const settings::IndependentDisplay& setting, int naturalWidth,
+                                      int naturalHeight, int screenWidth, int screenHeight)
+{
+    AppDisplayPlan plan;
+    plan.size = independentDisplaySize(setting, naturalWidth, naturalHeight, screenWidth, screenHeight);
+    if (setting.size == settings::AppDisplayPreset::Same || (plan.size.width > 0 && plan.size.height > 0)) {
+        return plan;
+    }
+    if (naturalWidth <= 0 || naturalHeight <= 0) {
+        plan.problem = AppDisplayProblem::PhoneSizeUnknown;
+        return plan;
+    }
+    if (setting.size == settings::AppDisplayPreset::Screen && (screenWidth <= 0 || screenHeight <= 0)) {
+        plan.problem = AppDisplayProblem::ScreenSizeUnknown;
+        return plan;
+    }
+    plan.problem = AppDisplayProblem::NoUsableSize;
+    return plan;
 }
 
 }

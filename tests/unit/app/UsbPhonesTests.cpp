@@ -73,8 +73,8 @@ TEST_CASE("the serial inside a wireless debugging name, adb's USB serials and th
     CHECK_FALSE(sameSerial(QStringView{}, QStringView{}));
 }
 
-TEST_CASE("the control window takes the phone's screen in the picked orientation, or 9:20 when it was never seen "
-          "(HID-006)")
+TEST_CASE("R11: the control window takes the phone's screen in the picked orientation, and a size never seen stays "
+          "unknown instead of a made-up 9:20")
 {
     CHECK(rotationOf(ControlTurn::Portrait) == 0);
     CHECK(rotationOf(ControlTurn::LandscapeLeft) == 1);
@@ -82,8 +82,9 @@ TEST_CASE("the control window takes the phone's screen in the picked orientation
     CHECK(controlCanvas(QSize(1080, 2340), ControlTurn::Portrait) == QSize(1080, 2340));
     CHECK(controlCanvas(QSize(1080, 2340), ControlTurn::LandscapeLeft) == QSize(2340, 1080));
     CHECK(controlCanvas(QSize(1080, 2340), ControlTurn::LandscapeRight) == QSize(2340, 1080));
-    CHECK(controlCanvas(QSize(), ControlTurn::Portrait) == QSize(1080, 2400));
-    CHECK(controlCanvas(QSize(0, 2400), ControlTurn::LandscapeLeft) == QSize(2400, 1080));
+    CHECK_FALSE(controlCanvas(QSize(), ControlTurn::Portrait).isValid());
+    CHECK_FALSE(controlCanvas(QSize(0, 2400), ControlTurn::LandscapeLeft).isValid());
+    CHECK_FALSE(controlCanvas(QSize(-1, 2400), ControlTurn::Portrait).isValid());
     CHECK(naturalScreenOf(QSize(2400, 1080), 1) == QSize(1080, 2400));
     CHECK(naturalScreenOf(QSize(2400, 1080), 3) == QSize(1080, 2400));
     CHECK(naturalScreenOf(QSize(1080, 2400), 0) == QSize(1080, 2400));

@@ -11,6 +11,8 @@ namespace gs::capture {
 
 enum class CaptureBus : std::uint8_t { Usb, Pci, Software, Root, Other };
 
+enum class CaptureCategory : std::uint8_t { VideoCamera, Capture, Unknown };
+
 struct CaptureDeviceInfo {
     std::wstring link;
     std::string name;
@@ -19,6 +21,7 @@ struct CaptureDeviceInfo {
     bool panelLocated = false;
     bool removable = true;
     bool virtualCamera = false;
+    CaptureCategory category = CaptureCategory::Unknown;
 
     friend bool operator==(const CaptureDeviceInfo&, const CaptureDeviceInfo&) = default;
 };

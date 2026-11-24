@@ -2,6 +2,7 @@
 
 #include <QKeyCombination>
 #include <QString>
+#include <QStringList>
 #include <QStringView>
 
 #include <cstdint>
@@ -35,14 +36,19 @@ class CommandTable
 public:
     static constexpr qsizetype kMaxIdLength = 64;
 
+    enum class Result : std::uint8_t { Added, InvalidId, DuplicateId, NoAction };
+
     [[nodiscard]] static bool validId(QStringView id);
 
-    bool add(Command command);
+    Result add(Command command);
+    void recordProblem(QString problem);
+    [[nodiscard]] const QStringList& problems() const noexcept { return m_problems; }
     [[nodiscard]] const Command* find(QStringView id) const;
     [[nodiscard]] const std::vector<Command>& all() const noexcept { return m_commands; }
 
 private:
     std::vector<Command> m_commands;
+    QStringList m_problems;
 };
 
 }

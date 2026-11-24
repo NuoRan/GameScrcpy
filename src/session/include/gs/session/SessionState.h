@@ -42,6 +42,7 @@ enum class FailureKind : std::uint8_t {
     ServerEnded,
     DirectNoAddress,
     DirectUnreachable,
+    DisplaySizeUnknown,
 };
 
 struct SessionFailure {

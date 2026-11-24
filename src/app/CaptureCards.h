@@ -33,6 +33,7 @@ struct CaptureCard {
     QString name;
     std::wstring link;
     std::wstring container;
+    capture::CaptureCategory category = capture::CaptureCategory::Unknown;
 
     friend bool operator==(const CaptureCard&, const CaptureCard&) = default;
 };
@@ -58,8 +59,8 @@ using CaptureHiddenOf = std::function<bool(const QString& serial)>;
 [[nodiscard]] bool isCaptureSerial(QStringView serial) noexcept;
 [[nodiscard]] QString demoCaptureSerial();
 [[nodiscard]] QString captureCardName(const QString& friendlyName);
-[[nodiscard]] bool looksLikeCaptureCard(QStringView name);
-[[nodiscard]] bool listedAsCaptureCard(settings::CaptureKind kind, QStringView name);
+[[nodiscard]] bool looksLikeCaptureCard(capture::CaptureCategory category) noexcept;
+[[nodiscard]] bool listedAsCaptureCard(settings::CaptureKind kind, capture::CaptureCategory category) noexcept;
 [[nodiscard]] std::vector<CaptureCard> captureCardsOf(const std::vector<capture::CaptureDeviceInfo>& devices);
 [[nodiscard]] QVariantList hiddenCaptureCardsOf(
     const std::map<std::string, settings::DeviceSettings, std::less<>>& devices);

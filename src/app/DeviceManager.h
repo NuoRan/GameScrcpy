@@ -555,6 +555,7 @@ private:
         bool companionChosen = false;
         bool companionHeld = false;
         bool companionRetried = false;
+        QString companionProblem;
         bool companionOverlay = true;
         std::string companionOverlayProblem;
         std::optional<protocol::CursorState> loggedCursor;
@@ -770,7 +771,7 @@ private:
     void appDisplayChanged(const QString& key, const session::SessionState& state);
     void appDisplayRefused(const QString& key, protocol::NoticeTopic topic, protocol::ErrorCode code,
                            const QString& message);
-    void endAppDisplay(const QString& key);
+    void endAppDisplay(const QString& key, const QString& reason = {});
     struct Measures;
     [[nodiscard]] Measures measure(Row& row);
     [[nodiscard]] static QStringList describe(const Measures& measures);

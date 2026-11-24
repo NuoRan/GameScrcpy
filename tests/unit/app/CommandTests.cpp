@@ -175,19 +175,39 @@ TEST_CASE("a command table takes each id once, and only with an action")
     Command command;
     command.id = QStringLiteral("test.one");
     command.run = [](const QString&) {};
-    CHECK(table.add(command));
-    CHECK_FALSE(table.add(command));
+    CHECK(table.add(command) == CommandTable::Result::Added);
+    CHECK(table.add(command) == CommandTable::Result::DuplicateId);
     Command nameless = command;
     nameless.id = QStringLiteral("Test");
-    CHECK_FALSE(table.add(nameless));
+    CHECK(table.add(nameless) == CommandTable::Result::InvalidId);
     Command idle;
     idle.id = QStringLiteral("test.two");
-    CHECK_FALSE(table.add(idle));
+    CHECK(table.add(idle) == CommandTable::Result::NoAction);
     REQUIRE(table.find(u"test.one") != nullptr);
     CHECK(table.find(u"test.two") == nullptr);
     CHECK(table.all().size() == 1);
     REQUIRE(table.find(u"test.one")->enabled);
     CHECK(table.find(u"test.one")->enabled(QString()));
+    CHECK(table.problems().isEmpty());
+}
+
+TEST_CASE("R11: a command registered twice, with an id not of this form, or with nothing to do is reported "
+          "in every build, and the real table has none")
+{
+    FakeHost host;
+    const Commands commands(host);
+    CHECK(commands.table().problems().isEmpty());
+
+    CommandTable table;
+    Command command;
+    command.id = QStringLiteral("test.one");
+    command.run = [](const QString&) {};
+    CHECK(table.add(command) == CommandTable::Result::Added);
+    table.recordProblem(QStringLiteral("a command is registered twice: test.one"));
+    Command again = command;
+    CHECK(table.add(again) == CommandTable::Result::DuplicateId);
+    REQUIRE(table.problems().size() == 1);
+    CHECK(table.problems().front().contains(QStringLiteral("test.one")));
 }
 
 TEST_CASE("the registered command ids match the snapshot")

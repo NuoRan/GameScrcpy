@@ -64,8 +64,19 @@ TEST_CASE("generic serial numbers")
 
     CHECK_FALSE(isGenericSerial("R58M123ABC"));
     CHECK_FALSE(isGenericSerial("EMULATO"));
-    CHECK_FALSE(isGenericSerial("0123456789ABCDEF0"));
-    CHECK_FALSE(isGenericSerial("00000001"));
+}
+
+TEST_CASE("R11: a factory placeholder is told by its pattern, not by a list of the ones seen so far")
+{
+    for (const char* placeholder : {"fedcba9876543210", "FEDCBA9876543210", "1234567890123456", "0000000000000001",
+                                    "0123456789ABCDEF0", "00000001", "null", "none"}) {
+        CAPTURE(placeholder);
+        CHECK(isGenericSerial(placeholder));
+    }
+    for (const char* real : {"R58M123ABC", "8f4c2a91", "ZY22BXK", "SN12345678", "HT7A1A12345", "1A2B3C4D5E6F7A8B"}) {
+        CAPTURE(real);
+        CHECK_FALSE(isGenericSerial(real));
+    }
 }
 
 TEST_CASE("stable device id prefers ro.serialno, then ro.boot.serialno, then the Android ID")

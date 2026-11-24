@@ -9,7 +9,9 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
+#include <format>
 #include <iostream>
 #include <memory>
 #include <mutex>
@@ -27,13 +29,9 @@ constexpr int kSuccess = 0;
 constexpr int kProblems = 1;
 constexpr int kUsage = 2;
 constexpr DWORD kChunkBytes = 64 * 1024;
-constexpr DWORD kBusyWaitMs = 2000;
-constexpr int kBusyAttempts = 5;
+constexpr std::chrono::milliseconds kBusyBudget{1500};
 constexpr std::size_t kMostLineBytes = std::size_t{32} << 20;
 constexpr int kRefused = -32001;
-constexpr std::string_view kOffText =
-    "GameScrcpy is not accepting AI connections. Open GameScrcpy, turn on Settings > AI connection (MCP) > Allow AI "
-    "to connect through MCP, then start this server again.";
 
 struct Shared {
     std::mutex mutex;
@@ -68,19 +66,55 @@ std::wstring pipePath()
     return L"\\\\.\\pipe\\" + gs::platform::mcpPipeName();
 }
 
-HANDLE connectTo(const std::wstring& path)
+HANDLE connectTo(const std::wstring& path, DWORD& error)
 {
-    for (int attempt = 0; attempt < kBusyAttempts; ++attempt) {
+    const auto deadline = std::chrono::steady_clock::now() + kBusyBudget;
+    for (;;) {
         const HANDLE pipe = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
                                         FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
         if (pipe != INVALID_HANDLE_VALUE) {
+            error = ERROR_SUCCESS;
             return pipe;
         }
-        if (GetLastError() != ERROR_PIPE_BUSY || WaitNamedPipeW(path.c_str(), kBusyWaitMs) == FALSE) {
-            break;
+        error = GetLastError();
+        if (error != ERROR_PIPE_BUSY) {
+            return INVALID_HANDLE_VALUE;
+        }
+        const auto left =
+            std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
+        if (left.count() <= 0) {
+            return INVALID_HANDLE_VALUE;
+        }
+        if (WaitNamedPipeW(path.c_str(), static_cast<DWORD>(left.count())) == FALSE) {
+            error = GetLastError();
+            return INVALID_HANDLE_VALUE;
         }
     }
-    return INVALID_HANDLE_VALUE;
+}
+
+std::string systemSaid(DWORD error)
+{
+    wchar_t* text = nullptr;
+    const DWORD length = FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM |
+                                            FORMAT_MESSAGE_IGNORE_INSERTS,
+                                        nullptr, error, 0, reinterpret_cast<wchar_t*>(&text), 0, nullptr);
+    std::wstring message;
+    if (length > 0 && text != nullptr) {
+        message.assign(text, length);
+        LocalFree(text);
+    }
+    while (!message.empty() && (message.back() == L'\r' || message.back() == L'\n' || message.back() == L' ')) {
+        message.pop_back();
+    }
+    if (message.empty()) {
+        return std::format("error {}", error);
+    }
+    const int size = WideCharToMultiByte(CP_UTF8, 0, message.data(), static_cast<int>(message.size()), nullptr, 0,
+                                         nullptr, nullptr);
+    std::string utf8(static_cast<std::size_t>(size), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, message.data(), static_cast<int>(message.size()), utf8.data(), size, nullptr,
+                        nullptr);
+    return utf8;
 }
 
 DWORD chunkOf(std::size_t size)
@@ -168,12 +202,40 @@ private:
     bool m_long = false;
 };
 
-void reportOff()
+std::string refuseText(DWORD error, const std::wstring& pipe)
 {
-    std::cerr << "gs mcp: " << kOffText << '\n';
+    const int bytes = WideCharToMultiByte(CP_UTF8, 0, pipe.data(), static_cast<int>(pipe.size()), nullptr, 0, nullptr,
+                                          nullptr);
+    std::string name(bytes > 0 ? static_cast<std::size_t>(bytes) : 0, '\0');
+    if (bytes > 0) {
+        WideCharToMultiByte(CP_UTF8, 0, pipe.data(), static_cast<int>(pipe.size()), name.data(), bytes, nullptr,
+                            nullptr);
+    }
+    const std::string said = systemSaid(error);
+    if (error == ERROR_FILE_NOT_FOUND) {
+        return std::format("no GameScrcpy AI connection at {} ({}). Either GameScrcpy is not running, or AI "
+                           "connection (MCP) is off; turn on Settings > AI connection (MCP) > Allow AI to connect "
+                           "through MCP, then start this server again from the same data directory.",
+                           name, said);
+    }
+    if (error == ERROR_ACCESS_DENIED) {
+        return std::format("GameScrcpy does not let this program use its AI connection at {} ({}). Start gs mcp as "
+                           "the user who runs GameScrcpy.",
+                           name, said);
+    }
+    if (error == ERROR_PIPE_BUSY) {
+        return std::format("GameScrcpy's AI connection at {} was busy for {} ms and did not answer ({}); try again.",
+                           name, kBusyBudget.count(), said);
+    }
+    return std::format("GameScrcpy's AI connection at {} cannot be opened ({}).", name, said);
 }
 
-int refuse()
+void report(const std::string& text)
+{
+    std::cerr << "gs mcp: " << text << '\n';
+}
+
+int refuse(const std::string& reason)
 {
     const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
     const HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -190,17 +252,17 @@ int refuse()
             if (message.is_object() && message.contains("method") && message.contains("id")) {
                 const Json reply = {{"jsonrpc", "2.0"},
                                     {"id", message.at("id")},
-                                    {"error", {{"code", kRefused}, {"message", kOffText}}}};
+                                    {"error", {{"code", kRefused}, {"message", reason}}}};
                 const std::string text = reply.dump(-1, ' ', false, Json::error_handler_t::replace) + "\n";
                 static_cast<void>(writeAll(output, text.data(), text.size()));
-                reportOff();
+                report(reason);
                 return kProblems;
             }
         }
         DWORD read = 0;
         if (buffer.size() > kMostLineBytes ||
             ReadFile(input, chunk.data(), kChunkBytes, &read, nullptr) == FALSE || read == 0) {
-            reportOff();
+            report(reason);
             return kProblems;
         }
         buffer.append(chunk.data(), read);
@@ -315,9 +377,11 @@ int runMcpRelay(const std::vector<std::wstring_view>& args)
         std::cerr << "usage: gs mcp\n";
         return kUsage;
     }
-    const HANDLE pipe = connectTo(pipePath());
+    const std::wstring path = pipePath();
+    DWORD error = ERROR_SUCCESS;
+    const HANDLE pipe = connectTo(path, error);
     if (pipe == INVALID_HANDLE_VALUE) {
-        return refuse();
+        return refuse(refuseText(error, path));
     }
     return relay(pipe);
 }
