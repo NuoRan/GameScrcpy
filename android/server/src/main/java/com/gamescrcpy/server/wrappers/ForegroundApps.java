@@ -57,7 +57,7 @@ public final class ForegroundApps implements AutoCloseable {
     public static ForegroundApps start(Listener listener, IntSupplier display) throws PlatformException {
         final Context context = ProcessEnvironment.context();
         if (context == null) {
-            throw new PlatformException("no context to read the running tasks");
+            throw ProcessEnvironment.contextProblem("the foreground app needs a context");
         }
         final ActivityManager activities = context.getSystemService(ActivityManager.class);
         if (activities == null) {

@@ -36,7 +36,7 @@ public final class DisplayWatcher implements AutoCloseable {
     private static DisplayWatcher throughDisplayManager(Listener listener) throws PlatformException {
         final Context context = ProcessEnvironment.context();
         if (context == null) {
-            throw new PlatformException("no context to reach the DisplayManager");
+            throw ProcessEnvironment.contextProblem("display changes need a context");
         }
         final DisplayManager manager = context.getSystemService(DisplayManager.class);
         final HandlerThread thread = new HandlerThread("gs-display");

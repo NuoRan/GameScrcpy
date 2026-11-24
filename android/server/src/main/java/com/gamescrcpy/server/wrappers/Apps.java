@@ -58,7 +58,7 @@ public final class Apps implements AppService.Platform {
     public static Apps create() throws PlatformException {
         final Context context = ProcessEnvironment.context();
         if (context == null) {
-            throw new PlatformException("no context to reach the package manager");
+            throw ProcessEnvironment.contextProblem("the apps page needs a context");
         }
         final PackageManager packages = context.getPackageManager();
         if (packages == null) {

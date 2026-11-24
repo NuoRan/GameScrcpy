@@ -79,4 +79,34 @@ class ProcessEnvironmentTest {
         assertTrue(warning.contains("ONYX Boox Palma"), warning);
         assertTrue(warning.contains("NoSuchFieldException"), warning);
     }
+
+    @Test
+    void r11ThePartsThatWereMissingAreRememberedOnceAndCarriedIntoWhatNeedsThem() {
+        ProcessEnvironment.resetForTest();
+        assertTrue(ProcessEnvironment.missingParts().isEmpty());
+        ProcessEnvironment.attempt("the system context", "Xiaomi 23113RKC6C", () -> {
+            throw new NoSuchMethodException("getSystemContext");
+        });
+        ProcessEnvironment.attempt("the system context", "Xiaomi 23113RKC6C", () -> {
+            throw new NoSuchMethodException("getSystemContext");
+        });
+        ProcessEnvironment.attempt("the configuration controller", "Xiaomi 23113RKC6C", () -> {
+            throw new ClassNotFoundException("android.app.ConfigurationController");
+        });
+        assertEquals(List.of("the system context", "the configuration controller"), ProcessEnvironment.missingParts());
+
+        final PlatformException problem = ProcessEnvironment.contextProblem("the clipboard needs a context");
+        assertTrue(problem.getMessage().contains("platform layer"), problem.getMessage());
+        assertTrue(problem.getMessage().contains("the system context"), problem.getMessage());
+        assertTrue(problem.getMessage().contains("the clipboard needs a context"), problem.getMessage());
+        ProcessEnvironment.resetForTest();
+    }
+
+    @Test
+    void r11APhoneWhosePlatformLayerIsWholeSaysNothingAboutIt() {
+        ProcessEnvironment.resetForTest();
+        assertTrue(ProcessEnvironment.attempt("the bound application info", "Google Pixel 8", () -> {
+        }));
+        assertTrue(ProcessEnvironment.missingParts().isEmpty());
+    }
 }

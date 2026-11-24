@@ -271,6 +271,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         if (clipboard != null) {
             clipboard.controlConnected();
         }
+        reportPlatformGaps();
         synchronized (this) {
             reported.clear();
             try {
@@ -491,6 +492,15 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
 
     private void notice(ErrorCode code, String message) {
         notice(NoticeLevel.ERROR, code, message);
+    }
+
+    private void reportPlatformGaps() {
+        final List<String> missing = ProcessEnvironment.missingParts();
+        if (missing.isEmpty()) {
+            return;
+        }
+        notice(NoticeLevel.WARNING, ErrorCode.INTERNAL_ERROR, "this phone's platform layer is incomplete; these parts "
+                + "are missing: " + String.join(", ", missing) + ". Whatever needs them will not work on this phone.");
     }
 
     private void notice(NoticeLevel level, ErrorCode code, String message) {

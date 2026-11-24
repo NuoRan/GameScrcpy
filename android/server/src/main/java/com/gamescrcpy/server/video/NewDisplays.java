@@ -42,7 +42,7 @@ public final class NewDisplays implements IndependentDisplays {
         }
         final Context context = ProcessEnvironment.context();
         if (context == null) {
-            throw new PlatformException("no shell context to create displays");
+            throw ProcessEnvironment.contextProblem("independent displays need a context");
         }
         try {
             final Constructor<DisplayManager> constructor = DisplayManager.class.getDeclaredConstructor(Context.class);

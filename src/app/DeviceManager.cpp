@@ -2006,7 +2006,7 @@ void DeviceManager::connectDevice(const QString& serial)
             }
         });
         connect(row.controller, &SessionController::refused, this,
-                [this, serial](protocol::ErrorCode code, const QString&) {
+                [this, serial](protocol::ErrorCode code, const QString& message) {
                     const int at = indexOf(serial);
                     if (at < 0) {
                         return;
@@ -2018,6 +2018,13 @@ void DeviceManager::connectDevice(const QString& serial)
                             refused.refusalAction.clear();
                             refused.refusalCode = protocol::ErrorCode::None;
                             rowChanged(at);
+                        }
+                        return;
+                    }
+                    if (code == protocol::ErrorCode::InternalError) {
+                        qWarning("the phone reported: %s", qUtf8Printable(message));
+                        if (refused.mirror != nullptr && !message.isEmpty()) {
+                            refused.mirror->showToast(message, QStringLiteral("triangle-alert"));
                         }
                         return;
                     }

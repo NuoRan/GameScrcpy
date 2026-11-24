@@ -25,7 +25,7 @@ public final class Clipboard implements ClipboardSync.Store {
     public static Clipboard create() throws PlatformException {
         final Context context = ProcessEnvironment.context();
         if (context == null) {
-            throw new PlatformException("no shell context for the clipboard");
+            throw ProcessEnvironment.contextProblem("the clipboard needs a context");
         }
         try {
             final Constructor<ClipboardManager> constructor = ClipboardManager.class.getDeclaredConstructor(
