@@ -37,16 +37,19 @@ HardwareClaims::~HardwareClaims()
     if (s_instance == this) {
         s_instance = nullptr;
     }
-    {
-        const std::scoped_lock lock(m_mutex);
-        m_closing = true;
-    }
-    m_freed.notify_all();
     std::vector<Waiter> waiters;
     {
         const std::scoped_lock lock(m_waitersMutex);
         waiters.swap(m_waiters);
     }
+    for (Waiter& waiter : waiters) {
+        waiter.answered->store(true);
+    }
+    {
+        const std::scoped_lock lock(m_mutex);
+        m_closing = true;
+    }
+    m_freed.notify_all();
     waiters.clear();
 }
 
@@ -86,7 +89,7 @@ exthost::ClaimResult HardwareClaims::claim(std::string_view resource, const Clai
             return exthost::ClaimResult::Busy;
         }
         std::unique_lock lock(m_mutex);
-        m_freed.wait_until(lock, std::chrono::steady_clock::now() + kYieldWait, [this, &key, &current] {
+        m_freed.wait(lock, [this, &key, &current] {
             const auto found = m_held.find(key);
             return m_closing || found == m_held.end() || found->second.holder != current;
         });
@@ -119,15 +122,16 @@ void HardwareClaims::claimLater(std::string resource, ClaimHolder holder, Done d
             full = true;
         } else {
             auto finished = std::make_shared<std::atomic<bool>>(false);
+            auto answered = std::make_shared<std::atomic<bool>>(false);
             std::jthread thread([this, resource = std::move(resource), holder = std::move(holder),
-                                 done = std::move(done), finished] {
+                                 done = std::move(done), finished, answered] {
                 const exthost::ClaimResult result = claim(resource, holder, true);
-                if (done) {
+                if (done && !answered->exchange(true)) {
                     done(result);
                 }
                 finished->store(true);
             });
-            m_waiters.push_back(Waiter{std::move(thread), std::move(finished), group});
+            m_waiters.push_back(Waiter{std::move(thread), std::move(finished), group, std::move(answered)});
         }
     }
     if (full) {

@@ -17,7 +17,6 @@
 #include <QSizeF>
 #include <QString>
 #include <QStringList>
-#include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -93,6 +92,7 @@ public slots:
 
 protected:
     bool event(QEvent* event) override;
+    bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
     void keyPressEvent(QKeyEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
 
@@ -114,19 +114,18 @@ private:
         QRectF crop{0.0, 0.0, 1.0, 1.0};
     };
 
-    [[nodiscard]] bool routePress(const QMouseEvent& mouse, bool doubleClick);
+    [[nodiscard]] bool routePress(const QMouseEvent& mouse, bool doubleClickEvent);
     [[nodiscard]] bool popupOpen() const;
     [[nodiscard]] bool overlayTakes(QPointF at) const;
     void layoutCells();
-    void scheduleLayout();
+    void relayout();
     [[nodiscard]] Fit fitWanted() const;
-    void scheduleFit();
     void fitToCells();
     void followFrame(const QString& serial);
     void targetChanged();
     void focusTarget();
     void applyPointer();
-    void keepClip();
+    void restoreClip();
     void applyClaims();
     void centerCursor();
     void publishCells();
@@ -147,10 +146,8 @@ private:
     QVariantMap m_wheel;
     GridCells::Metrics m_metrics;
     int m_top = 40;
-    bool m_layoutQueued = false;
+    bool m_userSizing = false;
     Fit m_fitted;
-    QSize m_fitSize;
-    bool m_fitQueued = false;
     bool m_userSized = false;
     bool m_placed = false;
     bool m_forwarded = true;
@@ -161,7 +158,6 @@ private:
     bool m_textInput = false;
     bool m_foreground = false;
     bool m_clipped = false;
-    QTimer m_clipGuard;
     std::shared_ptr<const input::Profile> m_profile;
     std::vector<input::CursorClaim> m_cursorClaims;
     QVariantList m_published;

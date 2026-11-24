@@ -16,10 +16,16 @@ namespace gs::app {
 
 namespace {
 
+bool openPopup(const QObject* object)
+{
+    return object != nullptr && object->metaObject()->indexOfProperty("closePolicy") >= 0 &&
+           object->property("opened").toBool();
+}
+
 bool insidePopup(const QQuickItem* item)
 {
     for (; item != nullptr; item = item->parentItem()) {
-        if (item->inherits("QQuickPopupItem")) {
+        if (openPopup(item->parent())) {
             return true;
         }
     }
@@ -28,7 +34,7 @@ bool insidePopup(const QQuickItem* item)
 
 bool listOpen(const QQuickItem* item)
 {
-    if (item == nullptr || !item->inherits("QQuickComboBox")) {
+    if (item == nullptr) {
         return false;
     }
     const auto* popup = item->property("popup").value<QObject*>();
@@ -38,12 +44,9 @@ bool listOpen(const QQuickItem* item)
 bool modalOpen(const QQuickWindow& window)
 {
     for (const QQuickItem* layer : window.contentItem()->childItems()) {
-        if (!layer->inherits("QQuickOverlay")) {
-            continue;
-        }
         for (const QQuickItem* item : layer->childItems()) {
-            const QObject* popup = item->inherits("QQuickPopupItem") ? item->parent() : nullptr;
-            if (popup != nullptr && item->isVisible() && popup->property("modal").toBool()) {
+            const QObject* popup = item->parent();
+            if (item->isVisible() && openPopup(popup) && popup->property("modal").toBool()) {
                 return true;
             }
         }

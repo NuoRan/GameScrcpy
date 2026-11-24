@@ -193,8 +193,8 @@ private:
     void followWindowState();
     void applyPointer();
     void applyScreenAsleep();
-    void keepClip();
     [[nodiscard]] bool pinCursor(std::uintptr_t window) const;
+    void restoreClip();
     void applyClaims();
     [[nodiscard]] std::vector<input::Chord> liveClaims() const;
     void centerCursor();
@@ -216,7 +216,6 @@ private:
     int m_titleHeight = 40;
     bool m_restingOnTitle = false;
     QTimer m_titleRest;
-    QTimer m_clipGuard;
     bool m_restoreMaximized = false;
     bool m_actualSizePending = false;
     QRect m_normalGeometry;

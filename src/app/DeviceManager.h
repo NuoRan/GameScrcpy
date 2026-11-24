@@ -514,7 +514,7 @@ private:
         adb::DeviceState state = adb::DeviceState::Unknown;
         DeviceReach reach = DeviceReach::Offline;
         bool listed = true;
-        session::SessionState session;
+        [[nodiscard]] const session::SessionState& session() const noexcept { return m_session; }
         QString manufacturer;
         QString refusalProblem;
         QString refusalAction;
@@ -600,7 +600,6 @@ private:
         std::function<void()> toastAction;
         std::function<void()> toastSecondAction;
         QStringList inputDropped;
-        bool reconnectWhenStopped = false;
         bool aoaOnly = false;
         std::optional<platform::UsbPhone> usb;
         AoaSession* aoa = nullptr;
@@ -621,6 +620,11 @@ private:
         quint64 shotAskedTicket = 0;
 
         [[nodiscard]] QString name() const;
+
+    private:
+        session::SessionState m_session;
+
+        friend class DeviceManager;
     };
 
     [[nodiscard]] bool canConnect(const Row& row) const;
@@ -685,6 +689,7 @@ private:
     void offlineGraceExpired();
     void autoMirrorArrivals();
     void sessionChanged(const QString& serial, const session::SessionState& state);
+    void setSession(const QString& serial, const session::SessionState& state);
     void identify(Row& row);
     void identified(const QString& serial, const std::optional<adb::DeviceInfo>& info, const QString& problem);
     void adoptDeviceIdMapping(const QString& serial, const QString& deviceId);

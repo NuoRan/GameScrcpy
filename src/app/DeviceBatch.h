@@ -49,8 +49,8 @@ public:
     struct Actions {
         std::function<QString(const QString& task, const QString& serial)> startTask;
         std::function<void(const QString& serial, const QString& package, const QString& label)> launchApp;
-        std::function<void(const QStringList& serials, const QString& apkPath)> installApk;
-        std::function<void(const QStringList& serials, const QStringList& localPaths)> pushFiles;
+        std::function<qint64(const QString& serial, const QString& apkPath)> installApk;
+        std::function<qint64(const QString& serial, const QString& localPath)> pushFile;
         std::function<void(const QString& serial, std::function<void(bool, const QString&)>)> screenshot;
     };
 
@@ -106,7 +106,7 @@ private:
         double done = 0.0;
         double total = 0.0;
         qint64 id = 0;
-        bool assigned = false;
+        bool holdsId = false;
         bool pending = false;
     };
 

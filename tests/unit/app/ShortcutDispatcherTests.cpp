@@ -300,6 +300,35 @@ TEST_CASE("an open list, a modal popup or focus inside a popup holds shortcuts b
     CHECK(fixture.requests.size() == 2);
 }
 
+TEST_CASE("R11: a popup holds shortcuts back because it says it is open, not because its items have a Qt class name")
+{
+    Fixture fixture;
+    QQuickItem* list = fixture.item("list");
+    REQUIRE(list != nullptr);
+    auto* dropdown = list->property("popup").value<QObject*>();
+    REQUIRE(dropdown != nullptr);
+    QMetaObject::invokeMethod(dropdown, "open");
+    CHECK(dropdown->property("opened").toBool());
+    list->forceActiveFocus();
+    fixture.press(Qt::Key_F, Qt::ControlModifier);
+    CHECK(fixture.requests.isEmpty());
+    QMetaObject::invokeMethod(dropdown, "close");
+
+    QObject* dialog = fixture.popup("dialog");
+    REQUIRE(dialog != nullptr);
+    QMetaObject::invokeMethod(dialog, "open");
+    CHECK(dialog->property("opened").toBool());
+    QQuickItem* probe = fixture.item("probe");
+    REQUIRE(probe != nullptr);
+    probe->forceActiveFocus();
+    fixture.press(Qt::Key_F, Qt::ControlModifier);
+    CHECK(fixture.requests.isEmpty());
+    QMetaObject::invokeMethod(dialog, "close");
+    CHECK_FALSE(dialog->property("opened").toBool());
+    fixture.press(Qt::Key_F, Qt::ControlModifier);
+    CHECK(fixture.requests == QStringList{QStringLiteral("settings.search")});
+}
+
 TEST_CASE("a mirror window matches its own scope and acts on its device")
 {
     Fixture fixture;

@@ -205,3 +205,15 @@ TEST_CASE("R11: a stop token wakes a thread whose stop path blocks, so the reape
     CHECK(spent < 1500ms);
     CHECK(reaper.pending() == 0);
 }
+
+TEST_CASE("R11: the shared reaper is the one the program installed, so its lifetime is the program's and not a "
+          "static's")
+{
+    Reaper outside;
+    Reaper::installHost(&outside);
+    CHECK(&Reaper::shared() == &outside);
+    outside.retire([] {}, "an empty job");
+    CHECK_FALSE(outside.drain(5s).has_value());
+    Reaper::installHost(nullptr);
+    CHECK(&Reaper::shared() != &outside);
+}

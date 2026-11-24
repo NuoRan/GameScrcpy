@@ -34,7 +34,6 @@ class HardwareClaims final : public QObject
 public:
     using Done = std::function<void(exthost::ClaimResult)>;
 
-    static constexpr std::chrono::milliseconds kYieldWait{3'000};
     static constexpr std::size_t kMostWaiters = 8;
 
     explicit HardwareClaims(QObject* parent = nullptr);
@@ -66,6 +65,7 @@ private:
         std::jthread thread;
         std::shared_ptr<std::atomic<bool>> finished;
         std::string group;
+        std::shared_ptr<std::atomic<bool>> answered;
     };
 
     static inline HardwareClaims* s_instance = nullptr;

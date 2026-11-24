@@ -496,9 +496,10 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
         {.startTask = [this](const QString& id, const QString& serial) { return startTask(id, serial); },
          .launchApp = [this](const QString& serial, const QString& package,
                              const QString& label) { launchApp(serial, package, label, false); },
-         .installApk = [this](const QStringList& serials, const QString& apkPath) { installApk(serials, apkPath); },
-         .pushFiles = [this](const QStringList& serials,
-                             const QStringList& localPaths) { pushFiles(serials, localPaths); },
+         .installApk = [this](const QString& serial, const QString& apkPath) { return installOn(serial, apkPath); },
+         .pushFile = [this](const QString& serial, const QString& localPath) {
+             return m_transfers->push(serial, localPath, QStringLiteral("/sdcard/Download"), QStringLiteral("batch"));
+         },
          .screenshot = [this](const QString& serial, std::function<void(bool, const QString&)> done) {
              captureScreenshot(serial, false, std::move(done));
          }},
@@ -704,7 +705,7 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
         return {};
     }
     const Row& row = m_rows[static_cast<std::size_t>(index.row())];
-    const session::SessionPhase phase = row.session.phase;
+    const session::SessionPhase phase = row.session().phase;
     std::optional<Advice> advice = row.aoaOnly ? aoaAdviceOf(row) : adviceOf(row);
     if (!advice && !row.aoaOnly) {
         advice = aoaAdviceOf(row);
@@ -793,10 +794,10 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
     case RankRole: {
         const DevicePresentation shown =
             row.provided    ? providedPresentation(row)
-            : row.aoaOnly   ? DevicePresentation::ofAoa(phase, row.session.failure, row.reach,
+            : row.aoaOnly   ? DevicePresentation::ofAoa(phase, row.session().failure, row.reach,
                                                         row.usb && row.usb->driver == platform::UsbDriver::Ready)
-            : row.transported ? DevicePresentation::of(phase, row.session.failure, row.reach, adb::DeviceState::Device)
-                            : DevicePresentation::of(phase, row.session.failure, row.reach, row.state);
+            : row.transported ? DevicePresentation::of(phase, row.session().failure, row.reach, adb::DeviceState::Device)
+                            : DevicePresentation::of(phase, row.session().failure, row.reach, row.state);
         switch (role) {
         case PillRole:
             return shown.pill;
@@ -859,7 +860,7 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
     case LinksRole:
         return linksOf(row);
     case TunnelOfferRole:
-        return row.demo == nullptr && offersTunnel(row.session.phase, row.session.failure);
+        return row.demo == nullptr && offersTunnel(row.session().phase, row.session().failure);
     case ThumbnailRole:
         return row.thumbnail;
     case DeviceIdRole:
@@ -907,12 +908,12 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
 
 std::optional<Advice> DeviceManager::adviceOf(const Row& row)
 {
-    const session::SessionPhase phase = row.session.phase;
-    if (phase == session::SessionPhase::Failed && row.session.failure) {
-        return FailureAdvice::forFailure(*row.session.failure, isWireless(row.serial));
+    const session::SessionPhase phase = row.session().phase;
+    if (phase == session::SessionPhase::Failed && row.session().failure) {
+        return FailureAdvice::forFailure(*row.session().failure, isWireless(row.serial));
     }
-    if (phase == session::SessionPhase::Reconnecting && row.session.failure) {
-        return FailureAdvice::forReconnecting(*row.session.failure);
+    if (phase == session::SessionPhase::Reconnecting && row.session().failure) {
+        return FailureAdvice::forReconnecting(*row.session().failure);
     }
     if (!row.refusalProblem.isEmpty() && phase == session::SessionPhase::Streaming) {
         return Advice{row.refusalProblem, row.refusalAction};
@@ -951,15 +952,15 @@ QString DeviceManager::vendorOf(const Row& row)
 
 QString DeviceManager::guideOf(const Row& row)
 {
-    const session::SessionPhase phase = row.session.phase;
+    const session::SessionPhase phase = row.session().phase;
     if (phase == session::SessionPhase::Streaming && row.refusalCode == protocol::ErrorCode::InjectionDenied) {
         return vendorOf(row) + QStringLiteral("/input");
     }
     if (row.reach == DeviceReach::Online && row.state == adb::DeviceState::Unauthorized) {
         return vendorOf(row) + QStringLiteral("/allow");
     }
-    if (phase == session::SessionPhase::Failed && row.session.failure) {
-        switch (row.session.failure->kind) {
+    if (phase == session::SessionPhase::Failed && row.session().failure) {
+        switch (row.session().failure->kind) {
         case session::FailureKind::DeviceUnauthorized:
             return vendorOf(row) + QStringLiteral("/allow");
         case session::FailureKind::DeviceNotFound:
@@ -987,7 +988,7 @@ QVariantMap DeviceManager::leadDevice() const
         state = QStringLiteral("streaming");
     } else if (connecting(*lead)) {
         state = QStringLiteral("busy");
-    } else if (lead->session.phase == session::SessionPhase::Failed) {
+    } else if (lead->session().phase == session::SessionPhase::Failed) {
         state = QStringLiteral("failed");
     } else if (canConnect(*lead)) {
         state = QStringLiteral("ready");
@@ -1012,38 +1013,38 @@ QVariantMap DeviceManager::leadDevice() const
 bool DeviceManager::canConnect(const Row& row) const
 {
     if (row.demo != nullptr) {
-        return !active(row.session.phase);
+        return !active(row.session().phase);
     }
     if (row.capture != nullptr) {
         return row.reach == DeviceReach::Online && row.capture->feed != nullptr && row.capture->drivenBy.isEmpty() &&
-               !active(row.session.phase);
+               !active(row.session().phase);
     }
     if (row.aoaOnly) {
         const bool driver = row.usb.has_value() && row.usb->driver == platform::UsbDriver::Ready;
         const bool card = m_settings.effective(row.deviceId.toStdString()).picture.source ==
                               settings::PictureSource::Capture &&
                           cardIndexOf(row.deviceId) >= 0;
-        return row.reach == DeviceReach::Online && (driver || card) && !active(row.session.phase);
+        return row.reach == DeviceReach::Online && (driver || card) && !active(row.session().phase);
     }
     if (row.provided) {
         return row.reach == DeviceReach::Online && row.provided->state == u"ready" &&
-               !row.provided->touchMethod.empty() && !active(row.session.phase);
+               !row.provided->touchMethod.empty() && !active(row.session().phase);
     }
     if (row.transported) {
-        return row.reach == DeviceReach::Online && !active(row.session.phase);
+        return row.reach == DeviceReach::Online && !active(row.session().phase);
     }
     return m_package && m_adbReady && row.reach == DeviceReach::Online &&
-           row.state == adb::DeviceState::Device && !active(row.session.phase);
+           row.state == adb::DeviceState::Device && !active(row.session().phase);
 }
 
 bool DeviceManager::streaming(const Row& row)
 {
-    return row.session.phase == session::SessionPhase::Streaming;
+    return row.session().phase == session::SessionPhase::Streaming;
 }
 
 bool DeviceManager::connecting(const Row& row)
 {
-    return active(row.session.phase) && !streaming(row);
+    return active(row.session().phase) && !streaming(row);
 }
 
 bool DeviceManager::hasCapability(const Row& row, std::uint32_t capability)
@@ -1149,7 +1150,7 @@ int DeviceManager::deviceCount() const
 int DeviceManager::mirroringCount() const
 {
     return static_cast<int>(std::ranges::count_if(m_rows, [](const Row& row) {
-        return row.host.isEmpty() && row.session.phase == session::SessionPhase::Streaming;
+        return row.host.isEmpty() && row.session().phase == session::SessionPhase::Streaming;
     }));
 }
 
@@ -1206,6 +1207,7 @@ void DeviceManager::setMini(const QString& serial, bool on)
         showFromGrid(serial, true);
     }
     m_rows[static_cast<std::size_t>(index)].mirror->setMini(on);
+    syncGrid();
     foregroundChanged();
     rowChanged(index);
 }
@@ -1374,6 +1376,7 @@ void DeviceManager::finishEditing(const QString& serial, bool save)
     editor->deleteLater();
     applyProfile(row);
     syncInputProfile();
+    syncGrid();
     foregroundChanged();
     rowChanged(index);
     emit mirrorsChanged();
@@ -1875,7 +1878,7 @@ bool DeviceManager::addDemoDevice(const QString& recording, const QString& game)
     row.state = adb::DeviceState::Device;
     row.deviceId = serial;
     row.demoNumber = number > 1 ? number : 0;
-    row.session = {session::SessionPhase::Streaming, std::nullopt};
+    row.m_session = session::SessionState{session::SessionPhase::Streaming, std::nullopt};
     row.demo = std::move(demo);
     row.demoChannel = std::make_shared<ControlChannel>();
     logDemoAs(*row.demoChannel, row.demoSink, *row.demo, row.demoNumber);
@@ -1924,7 +1927,7 @@ void DeviceManager::connectDevice(const QString& serial)
     }
     Row& row = m_rows[static_cast<std::size_t>(index)];
     if (row.demo != nullptr) {
-        if (active(row.session.phase)) {
+        if (active(row.session().phase)) {
             return;
         }
         if (!row.demo->start()) {
@@ -1932,11 +1935,11 @@ void DeviceManager::connectDevice(const QString& serial)
             return;
         }
         row.demoChannel->setVideo(row.demo->videoSession(), row.demo->frameWidth(), row.demo->frameHeight());
-        row.session = {session::SessionPhase::Streaming, std::nullopt};
-        openDemoMirror(row);
+        usePicture(row);
+        restartMeasures(row);
+        setSession(serial, {session::SessionPhase::Streaming, std::nullopt});
         updateStatsTimer();
         rowChanged(index);
-        publishPhoneEvent(AppTopic::SessionStarted, row.serial, row.name());
         qInfo("demo device: playing again");
         return;
     }
@@ -2004,7 +2007,7 @@ void DeviceManager::connectDevice(const QString& serial)
         });
         connect(row.controller, &SessionController::thumbnailed, this, [this, serial](const QImage& image) {
             const int at = indexOf(serial);
-            if (at < 0 || m_rows[static_cast<std::size_t>(at)].session.phase != session::SessionPhase::Streaming ||
+            if (at < 0 || m_rows[static_cast<std::size_t>(at)].session().phase != session::SessionPhase::Streaming ||
                 m_rows[static_cast<std::size_t>(at)].picture.value_or(settings::PictureSource::Phone) !=
                     settings::PictureSource::Phone) {
                 return;
@@ -2227,7 +2230,7 @@ void DeviceManager::connectDevice(const QString& serial)
     const settings::Settings chosen = m_settings.effective(row.deviceId.toStdString());
     if (row.controller->active()) {
         qInfo("%s is asked to connect while it is %s; the request waits for the session to stop", qUtf8Printable(row.name()),
-              qUtf8Printable(FailureAdvice::phase(row.session.phase)));
+              qUtf8Printable(FailureAdvice::phase(row.session().phase)));
         row.controller->start(row.transport, chosen);
         return;
     }
@@ -2240,7 +2243,7 @@ void DeviceManager::connectDevice(const QString& serial)
     row.link.reset();
     qInfo("connecting to %s (%s)", qUtf8Printable(row.name()), qUtf8Printable(serial));
     row.controller->start(row.transport, chosen);
-    row.session = {session::SessionPhase::Deploying, std::nullopt};
+    setSession(serial, {session::SessionPhase::Deploying, std::nullopt});
     rowChanged(index);
 }
 
@@ -2270,13 +2273,9 @@ void DeviceManager::disconnectDevice(const QString& serial)
         returnCapture(row);
         row.picture.reset();
         row.demo->stop();
-        const bool wasPlaying = active(row.session.phase);
-        row.session = {session::SessionPhase::Stopped, std::nullopt};
+        setSession(serial, {session::SessionPhase::Stopped, std::nullopt});
         updateStatsTimer();
         rowChanged(index);
-        if (wasPlaying) {
-            publishPhoneEvent(AppTopic::SessionEnded, row.serial, row.name(), {{QStringLiteral("failed"), false}});
-        }
         qInfo("demo device: stopped");
     } else if (row.aoaOnly) {
         if (!row.pictureCard.isEmpty()) {
@@ -2293,7 +2292,7 @@ void DeviceManager::disconnectDevice(const QString& serial)
     }
     std::vector<QPointer<SessionController>> displays;
     for (const Row& shown : m_rows) {
-        if (shown.host == serial && shown.controller != nullptr && active(shown.session.phase)) {
+        if (shown.host == serial && shown.controller != nullptr && active(shown.session().phase)) {
             displays.emplace_back(shown.controller);
         }
     }
@@ -2652,7 +2651,7 @@ void DeviceManager::refreshStats()
                                 row.pictureCard.isEmpty())) {
             (void)row.problems.update(StatusProblem::None);
             if (row.mirror != nullptr) {
-                const bool reconnecting = row.session.phase == session::SessionPhase::Reconnecting;
+                const bool reconnecting = row.session().phase == session::SessionPhase::Reconnecting;
                 row.mirror->setStatus(-1.0, -1.0, linkName(row),
                                       problemText(reconnecting ? StatusProblem::Reconnecting : StatusProblem::None));
             }
@@ -3182,7 +3181,7 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
     }
     for (int i = static_cast<int>(m_rows.size()) - 1; i >= 0; --i) {
         const Row& row = m_rows[static_cast<std::size_t>(i)];
-        if (!row.listed && row.reach == DeviceReach::Offline && !active(row.session.phase) && row.demo == nullptr &&
+        if (!row.listed && row.reach == DeviceReach::Offline && !active(row.session().phase) && row.demo == nullptr &&
             !row.aoaOnly && row.capture == nullptr && !isBoxRow(row) && !row.transported && !row.provided) {
             removeRow(i);
         }
@@ -3228,7 +3227,7 @@ void DeviceManager::offlineGraceExpired()
     }
     for (int i = static_cast<int>(m_rows.size()) - 1; i >= 0; --i) {
         const Row& row = m_rows[static_cast<std::size_t>(i)];
-        if (!row.listed && row.reach == DeviceReach::Offline && !active(row.session.phase) && row.demo == nullptr &&
+        if (!row.listed && row.reach == DeviceReach::Offline && !active(row.session().phase) && row.demo == nullptr &&
             !row.aoaOnly && row.capture == nullptr && !isBoxRow(row) && !row.transported && !row.provided) {
             removeRow(i);
         }
@@ -3256,7 +3255,7 @@ void DeviceManager::autoMirrorArrivals()
     }
     std::set<QString> busy;
     for (const Row& row : m_rows) {
-        if (row.mirror == nullptr && !active(row.session.phase)) {
+        if (row.mirror == nullptr && !active(row.session().phase)) {
             continue;
         }
         busy.insert(row.serial);
@@ -3425,14 +3424,19 @@ QString DeviceManager::deviceIdOf(const QString& serial) const
 
 void DeviceManager::sessionChanged(const QString& serial, const session::SessionState& state)
 {
+    setSession(serial, state);
+}
+
+void DeviceManager::setSession(const QString& serial, const session::SessionState& state)
+{
     const int index = indexOf(serial);
     if (index < 0) {
         return;
     }
     Row& row = m_rows[static_cast<std::size_t>(index)];
-    const bool wasStreaming = row.session.phase == session::SessionPhase::Streaming;
-    const bool wasReconnecting = row.session.phase == session::SessionPhase::Reconnecting;
-    row.session = state;
+    const bool wasStreaming = row.session().phase == session::SessionPhase::Streaming;
+    const bool wasReconnecting = row.session().phase == session::SessionPhase::Reconnecting;
+    row.m_session = state;
     if (state.phase == session::SessionPhase::Streaming && !wasStreaming) {
         row.inputDropped.clear();
     }
@@ -3510,19 +3514,6 @@ void DeviceManager::sessionChanged(const QString& serial, const session::Session
     rowChanged(index);
     if (streaming) {
         advanceScheduledStarts();
-    }
-    if (!active(state.phase) && std::exchange(row.reconnectWhenStopped, false)) {
-        QMetaObject::invokeMethod(this, [this, serial] {
-            const int at = indexOf(serial);
-            if (at < 0) {
-                return;
-            }
-            const Row& again = m_rows[static_cast<std::size_t>(at)];
-            if (again.controller == nullptr || again.controller->restartQueued() || again.controller->active()) {
-                return;
-            }
-            connectDevice(serial);
-        }, Qt::QueuedConnection);
     }
 }
 
@@ -3875,7 +3866,8 @@ bool DeviceManager::gridEligible(const Row& row)
 
 bool DeviceManager::placeInGrid(Row& row)
 {
-    if (m_grid == nullptr || !gridEligible(row) || m_grid->contains(row.serial)) {
+    if (m_grid == nullptr || !gridEligible(row) || m_grid->contains(row.serial) || row.mirror->editing() ||
+        row.mirror->mini()) {
         return false;
     }
     const QSize picture = row.mirror->pictureSize();
@@ -3883,9 +3875,6 @@ bool DeviceManager::placeInGrid(Row& row)
                     picture.isEmpty() ? 0.0 : static_cast<double>(picture.width()) / picture.height());
     cropGridCell(row);
     row.mirror->setKeptOnClose(true);
-    if (row.mirror->editing() || row.mirror->mini()) {
-        return false;
-    }
     row.mirror->hide();
     row.mirror->lendVideo(true);
     m_grid->setFrames(row.serial, framesOf(row));
@@ -3932,7 +3921,7 @@ void DeviceManager::refreshGrid()
             continue;
         }
         const Row& row = m_rows[static_cast<std::size_t>(index)];
-        const StatusProblem problem = row.session.phase == session::SessionPhase::Reconnecting
+        const StatusProblem problem = row.session().phase == session::SessionPhase::Reconnecting
                                           ? StatusProblem::Reconnecting
                                           : row.problems.shown();
         m_grid->setLabel(serial, row.name(),
@@ -4879,12 +4868,7 @@ void DeviceManager::useUhidTouch(const QString& serial)
     }
     m_settings.setDevice(key, device);
     qInfo("%s refuses simulated taps: switching it to a UHID touch screen and reconnecting", qUtf8Printable(row.name()));
-    if (!active(row.session.phase)) {
-        connectDevice(serial);
-        return;
-    }
-    row.reconnectWhenStopped = true;
-    row.controller->stop();
+    connectDevice(serial);
 }
 
 void DeviceManager::releaseMemoryAfter(QWindow& window)
@@ -5515,7 +5499,7 @@ std::vector<platform::TrayMenuItem> DeviceManager::trayMenu()
                  .chosen =
                      [this, serial = command.serial, mirrored = command.mirrored] {
                          const int at = indexOf(serial);
-                         const bool started = at >= 0 && active(m_rows[static_cast<std::size_t>(at)].session.phase);
+                         const bool started = at >= 0 && active(m_rows[static_cast<std::size_t>(at)].session().phase);
                          if (mirrored || started) {
                              showWindow(serial);
                          } else {
@@ -6748,7 +6732,7 @@ void DeviceManager::advanceScheduledStarts()
             continue;
         }
         if (row.reach == DeviceReach::Online && row.state == adb::DeviceState::Device) {
-            if (!active(row.session.phase)) {
+            if (!active(row.session().phase)) {
                 start.connecting = true;
                 qInfo("task %s: connecting %s for its scheduled start", qUtf8Printable(entry->name),
                       qUtf8Printable(start.serial));
@@ -7300,7 +7284,7 @@ std::optional<Advice> DeviceManager::aoaAdviceOf(const Row& row) const
         }
         return std::nullopt;
     }
-    if (row.aoa != nullptr && row.session.phase == session::SessionPhase::Failed) {
+    if (row.aoa != nullptr && row.session().phase == session::SessionPhase::Failed) {
         switch (row.aoa->failure()) {
         case platform::UsbFailure::NoDriver:
             return needsDriver;
@@ -7327,7 +7311,7 @@ QString DeviceManager::driverHelpOf(const Row& row) const
 {
     const bool missing = row.usb && row.usb->driver == platform::UsbDriver::Missing;
     if (row.aoaOnly) {
-        const bool refused = row.aoa != nullptr && row.session.phase == session::SessionPhase::Failed &&
+        const bool refused = row.aoa != nullptr && row.session().phase == session::SessionPhase::Failed &&
                              row.aoa->failure() == platform::UsbFailure::NoDriver;
         return missing || refused ? aoaHelpSlug() : QString();
     }
@@ -7412,7 +7396,7 @@ void DeviceManager::setControlOrientation(const QString& serial, int orientation
     const auto turn = static_cast<ControlTurn>(orientation);
     const QSize canvas = controlCanvasOf(row, orientation);
     const int heldBefore = row.rotation;
-    if (row.aoa != nullptr && active(row.session.phase)) {
+    if (row.aoa != nullptr && active(row.session().phase)) {
         row.aoa->setOrientation(rotationOf(turn), canvas);
         row.rotation = rotationOf(turn);
         if (row.mirror != nullptr) {
@@ -7425,7 +7409,7 @@ void DeviceManager::setControlOrientation(const QString& serial, int orientation
             m_extensionLogic->updateSession(row.serial, deviceInfoOf(row), logicKeyOf(row));
         }
     }
-    if (row.touchBox != nullptr && active(row.session.phase)) {
+    if (row.touchBox != nullptr && active(row.session().phase)) {
         row.touchBox->setOrientation(rotationOf(turn), canvas);
         row.rotation = rotationOf(turn);
         if (row.mirror != nullptr) {
@@ -7468,7 +7452,7 @@ QStringList DeviceManager::noPictureLimits(const QString& serial) const
 
 void DeviceManager::connectAoa(Row& row)
 {
-    if (active(row.session.phase)) {
+    if (active(row.session().phase)) {
         return;
     }
     const QString serial = row.serial;
@@ -7613,7 +7597,7 @@ void DeviceManager::usbChanged()
         const bool present = alone.contains(row.serial);
         row.listed = present;
         row.reach = present ? DeviceReach::Online : DeviceReach::Offline;
-        if ((!present || (!wantsAoa(row.deviceId) && cardIndexOf(row.deviceId) < 0)) && !active(row.session.phase)) {
+        if ((!present || (!wantsAoa(row.deviceId) && cardIndexOf(row.deviceId) < 0)) && !active(row.session().phase)) {
             removeRow(i);
         }
     }
@@ -7924,7 +7908,7 @@ void DeviceManager::syncCompanion(Row& row)
     }
     const bool wanted = chosen && !row.companionHeld && row.demo == nullptr && row.host.isEmpty() &&
                         row.capture == nullptr && row.mirror != nullptr && !row.transported &&
-                        row.session.phase == session::SessionPhase::Streaming;
+                        row.session().phase == session::SessionPhase::Streaming;
     if (!wanted) {
         stopCompanion(row);
         return;
@@ -7988,7 +7972,7 @@ void DeviceManager::syncCompanionLan(Row& row)
 {
     const bool wanted = row.mirror != nullptr && noPictureOf(row) &&
                         (row.aoa != nullptr || row.touchBox != nullptr) && !row.deviceId.isEmpty() &&
-                        row.session.phase == session::SessionPhase::Streaming;
+                        row.session().phase == session::SessionPhase::Streaming;
     if (!wanted) {
         stopCompanion(row);
         row.lanToken.clear();
@@ -8008,7 +7992,7 @@ void DeviceManager::syncLanService()
     std::vector<LanExpectation> expected;
     for (const Row& row : m_rows) {
         if (!noPictureOf(row) || row.mirror == nullptr || (row.aoa == nullptr && row.touchBox == nullptr) ||
-            row.deviceId.isEmpty() || row.session.phase != session::SessionPhase::Streaming) {
+            row.deviceId.isEmpty() || row.session().phase != session::SessionPhase::Streaming) {
             continue;
         }
         const bool connected = row.companion != nullptr;
@@ -8164,7 +8148,7 @@ void DeviceManager::companionOverlayFailed(Row& row, const CompanionNotice& noti
 
 void DeviceManager::followCompanionTurn(Row& row, const CompanionNotice& notice)
 {
-    if (!noPictureOf(row) || (row.touchBox == nullptr && row.aoa == nullptr) || !active(row.session.phase)) {
+    if (!noPictureOf(row) || (row.touchBox == nullptr && row.aoa == nullptr) || !active(row.session().phase)) {
         return;
     }
     const CompanionTurn next = companionTurn(notice.rotation, notice.width, notice.height, controlTurnOf(row));
@@ -9241,19 +9225,19 @@ bool DeviceManager::carded(const Row& row) const
         return false;
     }
     if (row.capture != nullptr) {
-        return captureListingOf(row).listed || active(row.session.phase) || row.mirror != nullptr;
+        return captureListingOf(row).listed || active(row.session().phase) || row.mirror != nullptr;
     }
     if (row.demo != nullptr) {
         return true;
     }
     const QString identity = identityOf(row);
     if (identity.isEmpty()) {
-        return row.listed || active(row.session.phase);
+        return row.listed || active(row.session().phase);
     }
     const auto chosen = m_chosenLink.find(identity);
     const auto score = [&](const Row& candidate) {
         const bool online = candidate.reach == DeviceReach::Online && candidate.state == adb::DeviceState::Device;
-        return std::tuple(active(candidate.session.phase), online && chosen != m_chosenLink.end() &&
+        return std::tuple(active(candidate.session().phase), online && chosen != m_chosenLink.end() &&
                                                                chosen->second == candidate.serial,
                           online, !candidate.aoaOnly, !isWireless(candidate.serial));
     };
@@ -9364,8 +9348,8 @@ void DeviceManager::launchApp(const QString& serial, const QString& package, con
         const int at = indexOf(target);
         if (at >= 0) {
             Row& display = m_rows[static_cast<std::size_t>(at)];
-            if (display.host == serial && display.controller != nullptr && active(display.session.phase) &&
-                display.session.phase != session::SessionPhase::Stopping) {
+            if (display.host == serial && display.controller != nullptr && active(display.session().phase) &&
+                display.session().phase != session::SessionPhase::Stopping) {
                 if (display.controller->startApp(package)) {
                     qInfo("starting %s on the independent display %s of %s", qUtf8Printable(package),
                           qUtf8Printable(display.appLabel), qUtf8Printable(serial));
@@ -9393,8 +9377,8 @@ void DeviceManager::launchApp(const QString& serial, const QString& package, con
         return;
     }
     const auto running = std::ranges::find_if(m_rows, [&serial, &package](const Row& row) {
-        return row.host == serial && row.appPackage == package && active(row.session.phase) &&
-               row.session.phase != session::SessionPhase::Stopping;
+        return row.host == serial && row.appPackage == package && active(row.session().phase) &&
+               row.session().phase != session::SessionPhase::Stopping;
     });
     if (running != m_rows.end()) {
         const QString key = running->serial;
@@ -9416,8 +9400,8 @@ void DeviceManager::openDesktop(const QString& serial)
         return;
     }
     const auto running = std::ranges::find_if(m_rows, [&serial](const Row& row) {
-        return row.host == serial && row.appPackage.isEmpty() && active(row.session.phase) &&
-               row.session.phase != session::SessionPhase::Stopping;
+        return row.host == serial && row.appPackage.isEmpty() && active(row.session().phase) &&
+               row.session().phase != session::SessionPhase::Stopping;
     });
     if (running != m_rows.end()) {
         const QString key = running->serial;
@@ -9571,7 +9555,7 @@ void DeviceManager::openAppDisplay(const Row& phone, const QString& package, con
     row.transport = phone.transport;
     row.silent = true;
     row.foregroundApp = package;
-    row.session = {session::SessionPhase::Deploying, std::nullopt};
+    row.m_session = session::SessionState{session::SessionPhase::Deploying, std::nullopt};
     const QString key = row.serial;
     const session::TransportChoice transport = row.transport;
     const std::string deviceId = row.deviceId.toStdString();
@@ -9667,7 +9651,7 @@ void DeviceManager::endAppDisplay(const QString& key)
         m_rows[static_cast<std::size_t>(host)].mirror->showToast(
             tr("%1 could not open on an independent display").arg(row.appLabel), QStringLiteral("triangle-alert"));
     }
-    if (row.controller != nullptr && active(row.session.phase)) {
+    if (row.controller != nullptr && active(row.session().phase)) {
         row.controller->stop();
         return;
     }
@@ -9895,7 +9879,7 @@ void DeviceManager::captureDevicesChanged()
             }
             if (!was && !row.capture->drivenBy.isEmpty()) {
                 lentCaptureBack(row);
-            } else if (!was && row.session.phase == session::SessionPhase::Reconnecting) {
+            } else if (!was && row.session().phase == session::SessionPhase::Reconnecting) {
                 startCapture(row);
             }
             continue;
@@ -9905,10 +9889,12 @@ void DeviceManager::captureDevicesChanged()
                 qInfo("capture card unplugged while a phone showed its picture: %s", qUtf8Printable(row.name()));
                 lentCaptureLeft(row);
             }
-            rowChanged(indexOfRow(*it));
+            if (const int at = indexOfRow(*it); at >= 0) {
+                rowChanged(at);
+            }
             continue;
         }
-        if (!active(row.session.phase) && row.mirror == nullptr) {
+        if (!active(row.session().phase) && row.mirror == nullptr) {
             qInfo("capture card unplugged: %s", qUtf8Printable(row.name()));
             removeRow(i);
             continue;
@@ -9923,9 +9909,11 @@ void DeviceManager::captureDevicesChanged()
                 row.capture->feed->stop();
             }
             detachCaptureTouch(row);
-            row.session = {session::SessionPhase::Reconnecting, std::nullopt};
+            setSession(row.serial, {session::SessionPhase::Reconnecting, std::nullopt});
         }
-        rowChanged(indexOfRow(*it));
+        if (const int at = indexOfRow(*it); at >= 0) {
+            rowChanged(at);
+        }
     }
     if (othersChanged) {
         emit capturesChanged();
@@ -9971,7 +9959,7 @@ void DeviceManager::startCapture(Row& row)
 {
     CaptureRow& state = *row.capture;
     if (state.feed == nullptr || !state.drivenBy.isEmpty() ||
-        (active(row.session.phase) && row.session.phase != session::SessionPhase::Reconnecting)) {
+        (active(row.session().phase) && row.session().phase != session::SessionPhase::Reconnecting)) {
         return;
     }
     const QString serial = row.serial;
@@ -9981,12 +9969,13 @@ void DeviceManager::startCapture(Row& row)
     });
     state.feed->setMuted(row.muted);
     state.feed->setVolume(row.volume);
-    const bool reopening = row.session.phase == session::SessionPhase::Reconnecting;
-    row.session = {reopening ? session::SessionPhase::Reconnecting : session::SessionPhase::Connecting, std::nullopt};
+    const bool reopening = row.session().phase == session::SessionPhase::Reconnecting;
+    setSession(serial, {reopening ? session::SessionPhase::Reconnecting : session::SessionPhase::Connecting,
+                        std::nullopt});
     qInfo("opening the capture card %s", qUtf8Printable(row.name()));
     if (!state.feed->start(captureOptionsOf(wanted))) {
         qWarning("capture card %s: %s", qUtf8Printable(row.name()), qUtf8Printable(state.feed->problem()));
-        row.session = captureFailure(state.feed->problem());
+        setSession(serial, captureFailure(state.feed->problem()));
         rowChanged(indexOf(serial));
         return;
     }
@@ -9998,28 +9987,26 @@ void DeviceManager::startCapture(Row& row)
 void DeviceManager::stopCapture(Row& row)
 {
     const QString serial = row.serial;
-    releaseInput(serial);
-    if (row.mirror != nullptr) {
-        row.mirror->deleteLater();
-        row.mirror = nullptr;
-        emit mirrorsChanged();
-    }
+    const QString name = row.name();
+    const bool listed = row.listed;
     detachCaptureTouch(row);
     if (row.capture->feed != nullptr) {
         row.capture->feed->stop();
     }
     row.capture->cropEditing = false;
-    row.session = {session::SessionPhase::Stopped, std::nullopt};
-    row.stats.clear();
-    row.thumbnail = {};
+    setSession(serial, {session::SessionPhase::Stopped, std::nullopt});
     updateStatsTimer();
     const int index = indexOf(serial);
-    if (!row.listed && index >= 0) {
+    if (index < 0) {
+        emit countsChanged();
+        return;
+    }
+    if (!listed) {
         removeRow(index);
         emit countsChanged();
         return;
     }
-    qInfo("capture card %s: stopped", qUtf8Printable(row.name()));
+    qInfo("capture card %s: stopped", qUtf8Printable(name));
     rowChanged(index);
 }
 
@@ -10044,9 +10031,9 @@ void DeviceManager::captureEvent(const QString& serial, CaptureEvent event)
     switch (event) {
     case CaptureEvent::Opened:
         state.formats = state.feed->formats();
-        if (row.session.phase == session::SessionPhase::Connecting ||
-            row.session.phase == session::SessionPhase::Reconnecting) {
-            row.session = {session::SessionPhase::Streaming, std::nullopt};
+        if (row.session().phase == session::SessionPhase::Connecting ||
+            row.session().phase == session::SessionPhase::Reconnecting) {
+            setSession(serial, {session::SessionPhase::Streaming, std::nullopt});
             restartMeasures(row);
             if (row.mirror == nullptr) {
                 openMirror(row);
@@ -10066,7 +10053,7 @@ void DeviceManager::captureEvent(const QString& serial, CaptureEvent event)
         break;
     case CaptureEvent::Thumbnailed:
         if (std::optional<media::Thumbnail> made = state.feed->takeThumbnail();
-            made && made->width > 0 && made->height > 0 && row.session.phase == session::SessionPhase::Streaming) {
+            made && made->width > 0 && made->height > 0 && row.session().phase == session::SessionPhase::Streaming) {
             row.thumbnail = thumbnailImage(*made);
             const QModelIndex changed = this->index(index);
             emit dataChanged(changed, changed, {ThumbnailRole});
@@ -10074,19 +10061,19 @@ void DeviceManager::captureEvent(const QString& serial, CaptureEvent event)
         return;
     case CaptureEvent::Failed: {
         const QString problem = state.feed->problem();
-        if (row.session.phase == session::SessionPhase::Streaming) {
+        if (row.session().phase == session::SessionPhase::Streaming) {
             stopRecording(row, true);
             state.feed->stop();
             detachCaptureTouch(row);
-            row.session = {session::SessionPhase::Reconnecting, std::nullopt};
+            setSession(serial, {session::SessionPhase::Reconnecting, std::nullopt});
             if (row.mirror != nullptr && !state.goneShown) {
                 row.mirror->showToast(tr("The capture card was disconnected"), QStringLiteral("unlink"));
                 state.goneShown = true;
             }
-        } else if (active(row.session.phase)) {
+        } else if (active(row.session().phase)) {
             state.feed->stop();
             detachCaptureTouch(row);
-            row.session = captureFailure(problem);
+            setSession(serial, captureFailure(problem));
         }
         updateStatsTimer();
         break;
@@ -10385,15 +10372,15 @@ void DeviceManager::restartCaptureFeed(Row& row)
         }
         return;
     }
-    if (!active(row.session.phase)) {
+    if (!active(row.session().phase)) {
         return;
     }
     const QString serial = row.serial;
     state.feed->stop();
-    row.session = {session::SessionPhase::Connecting, std::nullopt};
+    setSession(serial, {session::SessionPhase::Connecting, std::nullopt});
     if (!state.feed->start(captureOptionsOf(m_settings.device(row.deviceId.toStdString()).capture))) {
         detachCaptureTouch(row);
-        row.session = captureFailure(state.feed->problem());
+        setSession(serial, captureFailure(state.feed->problem()));
     }
     rowChanged(indexOf(serial));
 }
@@ -10485,14 +10472,14 @@ std::optional<Advice> DeviceManager::captureAdviceOf(const Row& row) const
     if (row.capture == nullptr) {
         return std::nullopt;
     }
-    if (row.session.phase == session::SessionPhase::Failed) {
+    if (row.session().phase == session::SessionPhase::Failed) {
         const CaptureFeed* feed = row.capture->feed.get();
         const QString detail = feed != nullptr ? feed->problem() : QString();
         const ProblemText::Message message =
             detail.isEmpty() ? ProblemText::of("capture.card-not-opened") : ProblemText::forCapture(detail);
         return Advice{message.summary, captureRecovery(row)};
     }
-    if (row.session.phase == session::SessionPhase::Reconnecting) {
+    if (row.session().phase == session::SessionPhase::Reconnecting) {
         return Advice{tr("The capture card was disconnected"),
                       tr("Plug it in again; the picture comes back by itself")};
     }
@@ -10575,7 +10562,7 @@ void DeviceManager::hideCaptureCard(const QString& serial)
     if (const int index = indexOf(serial); index >= 0) {
         Row& row = m_rows[static_cast<std::size_t>(index)];
         stopRecording(row, false);
-        if (active(row.session.phase) || row.mirror != nullptr) {
+        if (active(row.session().phase) || row.mirror != nullptr) {
             stopCapture(row);
         }
         if (const int at = indexOf(serial); at >= 0) {
@@ -10637,7 +10624,7 @@ void DeviceManager::hideCaptureDevice(const QString& serial)
     if (const int at = indexOf(serial); at >= 0) {
         Row& row = m_rows[static_cast<std::size_t>(at)];
         stopRecording(row, false);
-        if (active(row.session.phase) || row.mirror != nullptr) {
+        if (active(row.session().phase) || row.mirror != nullptr) {
             stopCapture(row);
         }
     }
@@ -10989,7 +10976,7 @@ bool DeviceManager::borrowCapture(Row& phone, Row& card)
     if (state.feed == nullptr || !card.listed || (!state.drivenBy.isEmpty() && state.drivenBy != phone.serial)) {
         return false;
     }
-    if (active(card.session.phase) || card.mirror != nullptr) {
+    if (active(card.session().phase) || card.mirror != nullptr) {
         qInfo("capture card %s stops showing on its own: %s shows its picture now", qUtf8Printable(card.name()),
               qUtf8Printable(phone.name()));
         stopRecording(card, false);
@@ -11071,8 +11058,8 @@ void DeviceManager::lentCaptureEvent(Row& card, CaptureEvent event)
               qUtf8Printable(m_rows[static_cast<std::size_t>(at)].name()), qUtf8Printable(state.feed->formatText()));
         m_rows[static_cast<std::size_t>(at)].picture = settings::PictureSource::Capture;
         if (const Row& starting = m_rows[static_cast<std::size_t>(at)];
-            starting.aoaOnly && (starting.session.phase == session::SessionPhase::Connecting ||
-                                 starting.session.phase == session::SessionPhase::Reconnecting)) {
+            starting.aoaOnly && (starting.session().phase == session::SessionPhase::Connecting ||
+                                 starting.session().phase == session::SessionPhase::Reconnecting)) {
             restartMeasures(m_rows[static_cast<std::size_t>(at)]);
             sessionChanged(serial, {session::SessionPhase::Streaming, std::nullopt});
         }
@@ -11097,7 +11084,7 @@ void DeviceManager::lentCaptureEvent(Row& card, CaptureEvent event)
     case CaptureEvent::Thumbnailed: {
         Row& phone = m_rows[static_cast<std::size_t>(at)];
         if (std::optional<media::Thumbnail> made = state.feed->takeThumbnail();
-            made && made->width > 0 && made->height > 0 && phone.session.phase == session::SessionPhase::Streaming) {
+            made && made->width > 0 && made->height > 0 && phone.session().phase == session::SessionPhase::Streaming) {
             phone.thumbnail = croppedTo(thumbnailImage(*made), state.feed->crop());
             const QModelIndex changed = this->index(at);
             emit dataChanged(changed, changed, {ThumbnailRole});
@@ -11135,8 +11122,7 @@ void DeviceManager::lentCaptureLeft(Row& card)
               qUtf8Printable(phone.name()));
         phone.pictureNotice = tr("The capture card was disconnected, so the picture comes from the phone");
         phone.skippedCards.insert(card.serial);
-        phone.reconnectWhenStopped = true;
-        phone.controller->stop();
+        connectDevice(serial);
         return;
     }
     if (phone.demo != nullptr) {
@@ -11156,8 +11142,17 @@ void DeviceManager::lentCaptureLeft(Row& card)
     qInfo("%s goes on without a picture: its capture card is gone", qUtf8Printable(phone.name()));
     phone.pictureNotice = tr("The capture card was disconnected, so there is no picture");
     phone.skippedCards.insert(card.serial);
-    phone.reconnectWhenStopped = true;
-    sessionChanged(serial, {session::SessionPhase::Stopped, std::nullopt});
+    if (phone.aoa != nullptr) {
+        phone.aoa->stop();
+        connectDevice(serial);
+        return;
+    }
+    if (phone.touchBox != nullptr) {
+        phone.touchBox->stop();
+        connectDevice(serial);
+        return;
+    }
+    setSession(serial, {session::SessionPhase::Stopped, std::nullopt});
 }
 
 void DeviceManager::lentCaptureBack(Row& card)
@@ -11528,7 +11523,7 @@ void DeviceManager::finishProbe(const QString& captureSerial, bool compare)
         m_rows[static_cast<std::size_t>(index)].capture->feed != nullptr) {
         Row& card = m_rows[static_cast<std::size_t>(index)];
         asked = compare && settled && compareCapture(ticket, card) != 0;
-        if (!active(card.session.phase) && card.mirror == nullptr && card.capture->drivenBy.isEmpty()) {
+        if (!active(card.session().phase) && card.mirror == nullptr && card.capture->drivenBy.isEmpty()) {
             card.capture->feed->stop();
             qInfo("capture card %s is closed again after comparing its picture", qUtf8Printable(card.name()));
         }
@@ -11620,7 +11615,7 @@ void DeviceManager::syncProvided()
         }
         row.listed = false;
         row.reach = DeviceReach::Offline;
-        if (!active(row.session.phase)) {
+        if (!active(row.session().phase)) {
             removeRow(i);
         } else {
             rowChanged(i);
@@ -11691,7 +11686,7 @@ void DeviceManager::syncSources()
             row.capture->goneShown = false;
             if (!was && !row.capture->drivenBy.isEmpty()) {
                 lentCaptureBack(row);
-            } else if (!was && row.session.phase == session::SessionPhase::Reconnecting) {
+            } else if (!was && row.session().phase == session::SessionPhase::Reconnecting) {
                 startCapture(row);
             }
             continue;
@@ -11701,10 +11696,12 @@ void DeviceManager::syncSources()
                 qInfo("the picture source %s is gone while a phone showed it", qUtf8Printable(row.name()));
                 lentCaptureLeft(row);
             }
-            rowChanged(indexOfRow(*it));
+            if (const int at = indexOfRow(*it); at >= 0) {
+                rowChanged(at);
+            }
             continue;
         }
-        if (!active(row.session.phase) && row.mirror == nullptr) {
+        if (!active(row.session().phase) && row.mirror == nullptr) {
             qInfo("%s no longer offers the picture %s", qUtf8Printable(row.capture->sourceExtensionName),
                   qUtf8Printable(row.name()));
             removeRow(i);
@@ -11720,9 +11717,11 @@ void DeviceManager::syncSources()
                 row.capture->feed->stop();
             }
             detachCaptureTouch(row);
-            row.session = {session::SessionPhase::Reconnecting, std::nullopt};
+            setSession(row.serial, {session::SessionPhase::Reconnecting, std::nullopt});
         }
-        rowChanged(indexOfRow(*it));
+        if (const int at = indexOfRow(*it); at >= 0) {
+            rowChanged(at);
+        }
     }
     updateStatsTimer();
     usbChanged();
@@ -11804,7 +11803,7 @@ bool DeviceManager::setAudioTap(const QString& serial,
 
 void DeviceManager::connectProvided(Row& row)
 {
-    if (active(row.session.phase) || !row.provided || row.provided->touchMethod.empty()) {
+    if (active(row.session().phase) || !row.provided || row.provided->touchMethod.empty()) {
         return;
     }
     const QString serial = row.serial;
@@ -11987,10 +11986,10 @@ QVariantMap DeviceManager::providedState(const Row& row) const
 
 std::optional<Advice> DeviceManager::providedAdviceOf(const Row& row) const
 {
-    if (!row.provided || row.session.phase != session::SessionPhase::Failed || !row.session.failure) {
+    if (!row.provided || row.session().phase != session::SessionPhase::Failed || !row.session().failure) {
         return std::nullopt;
     }
-    const bool lost = row.session.failure->kind == session::FailureKind::ConnectionLost;
+    const bool lost = row.session().failure->kind == session::FailureKind::ConnectionLost;
     return Advice{lost ? tr("%1 stopped answering").arg(row.provided->name) : tr("%1 did not open").arg(row.provided->name),
                   tr("Check that %1 is on and the device is connected, then choose Control again")
                       .arg(row.provided->extensionName)};
@@ -11998,15 +11997,15 @@ std::optional<Advice> DeviceManager::providedAdviceOf(const Row& row) const
 
 DevicePresentation DeviceManager::providedPresentation(const Row& row) const
 {
-    const session::SessionPhase phase = row.session.phase;
+    const session::SessionPhase phase = row.session().phase;
     if (phase == session::SessionPhase::Streaming && noPictureOf(row)) {
         return {tr("Controlling"), DevicePresentation::Tone::Live, -1, false, 0};
     }
     if (phase != session::SessionPhase::Idle && phase != session::SessionPhase::Stopped) {
-        return DevicePresentation::of(phase, row.session.failure, row.reach, adb::DeviceState::Device);
+        return DevicePresentation::of(phase, row.session().failure, row.reach, adb::DeviceState::Device);
     }
     if (row.reach != DeviceReach::Online) {
-        return DevicePresentation::of(phase, row.session.failure, row.reach, adb::DeviceState::Unknown);
+        return DevicePresentation::of(phase, row.session().failure, row.reach, adb::DeviceState::Unknown);
     }
     if (const QString holder = claimedBy(*row.provided); !holder.isEmpty()) {
         return {tr("In use by %1").arg(holder), DevicePresentation::Tone::Warn, -1, false, 2};
@@ -12018,7 +12017,7 @@ DevicePresentation DeviceManager::providedPresentation(const Row& row) const
         return {row.provided->stateText.isEmpty() ? tr("Needs attention") : row.provided->stateText,
                 DevicePresentation::Tone::Warn, -1, false, 2};
     }
-    return DevicePresentation::of(phase, row.session.failure, row.reach, adb::DeviceState::Device);
+    return DevicePresentation::of(phase, row.session().failure, row.reach, adb::DeviceState::Device);
 }
 
 void DeviceManager::syncTransportPhones()
@@ -12062,7 +12061,7 @@ void DeviceManager::syncTransportPhones()
         }
         row.listed = false;
         row.reach = DeviceReach::Offline;
-        if (!active(row.session.phase)) {
+        if (!active(row.session().phase)) {
             removeRow(i);
         } else {
             rowChanged(i);
@@ -12105,17 +12104,17 @@ QVariantMap DeviceManager::transportedState(const Row& row)
 
 std::optional<Advice> DeviceManager::transportedAdviceOf(const Row& row)
 {
-    if (!row.transported || !row.session.failure) {
+    if (!row.transported || !row.session().failure) {
         return std::nullopt;
     }
     const TransportPhone& phone = *row.transported;
-    const session::SessionFailure& failure = *row.session.failure;
-    if (row.session.phase == session::SessionPhase::Reconnecting) {
+    const session::SessionFailure& failure = *row.session().failure;
+    if (row.session().phase == session::SessionPhase::Reconnecting) {
         return Advice{FailureAdvice::forReconnecting(failure).problem,
                       tr("GameScrcpy connects again by itself as soon as %1 reaches the phone again")
                           .arg(phone.transportTitle)};
     }
-    if (row.session.phase != session::SessionPhase::Failed) {
+    if (row.session().phase != session::SessionPhase::Failed) {
         return std::nullopt;
     }
     return Advice{FailureAdvice::forFailure(failure).problem,

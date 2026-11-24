@@ -1,5 +1,6 @@
 #include "gs/base/Reaper.h"
 
+#include <atomic>
 #include <utility>
 
 namespace gs::base {
@@ -91,10 +92,28 @@ std::size_t Reaper::pending() const
     return m_queue.size() + m_running;
 }
 
+namespace {
+
+std::atomic<Reaper*>& hostPointer()
+{
+    static std::atomic<Reaper*> host{nullptr};
+    return host;
+}
+
+}
+
 Reaper& Reaper::shared()
 {
-    static Reaper reaper;
-    return reaper;
+    if (Reaper* const host = hostPointer().load(std::memory_order_acquire); host != nullptr) {
+        return *host;
+    }
+    static Reaper fallback;
+    return fallback;
+}
+
+void Reaper::installHost(Reaper* reaper) noexcept
+{
+    hostPointer().store(reaper, std::memory_order_release);
 }
 
 void Reaper::run(const std::stop_token& stop)

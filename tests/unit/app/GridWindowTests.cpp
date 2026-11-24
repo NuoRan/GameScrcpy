@@ -11,6 +11,7 @@
 #include <QRectF>
 #include <QString>
 #include <QStringList>
+#include <QTest>
 
 #include <memory>
 #include <vector>
@@ -111,4 +112,24 @@ TEST_CASE("ADR-0107: the x on the grid toolbar lets go of the keys and mouse and
     CHECK(chosen.size() == 1);
     grid.setTarget(u"phone"_s);
     CHECK(grid.target() == u"phone"_s);
+}
+
+TEST_CASE("R11: a double click on a grid cell picks the phone and opens its own window, the way the window system "
+          "reports the second press")
+{
+    const auto graphics = GraphicsDevice::create();
+    REQUIRE(graphics);
+    GridWindow grid(*graphics);
+    REQUIRE(grid.addCell(u"phone"_s, u"Phone"_s, 0.45));
+    grid.setFrames(u"phone"_s, std::make_shared<FrameSlot>());
+    QStringList chosen;
+    QStringList own;
+    QObject::connect(&grid, &GridWindow::targetChosen, [&chosen](const QString& serial) { chosen.append(serial); });
+    QObject::connect(&grid, &GridWindow::ownWindowWanted, [&own](const QString& serial) { own.append(serial); });
+    grid.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&grid));
+
+    QTest::mouseDClick(&grid, Qt::LeftButton, {}, QPoint(grid.width() / 2, grid.height() / 2));
+    CHECK(chosen == QStringList{u"phone"_s});
+    CHECK(own == QStringList{u"phone"_s});
 }

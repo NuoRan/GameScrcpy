@@ -26,10 +26,12 @@ const QString kD = QStringLiteral("D");
 struct Recorder {
     std::vector<std::pair<QString, QString>> tasks;
     std::vector<QStringList> launches;
-    std::vector<std::pair<QStringList, QString>> installs;
-    std::vector<std::pair<QStringList, QStringList>> pushes;
+    std::vector<std::pair<QString, QString>> installs;
+    std::vector<std::pair<QString, QString>> pushes;
     std::vector<QString> shots;
     QStringList refusing;
+    qint64 nextId = 100;
+    qint64 lastId = 0;
 
     DeviceBatch::Actions actions()
     {
@@ -44,10 +46,14 @@ struct Recorder {
                         launches.push_back({serial, package, label});
                     },
                 .installApk =
-                    [this](const QStringList& serials, const QString& path) { installs.emplace_back(serials, path); },
-                .pushFiles =
-                    [this](const QStringList& serials, const QStringList& paths) {
-                        pushes.emplace_back(serials, paths);
+                    [this](const QString& serial, const QString& path) {
+                        installs.emplace_back(serial, path);
+                        return lastId = ++nextId;
+                    },
+                .pushFile =
+                    [this](const QString& serial, const QString& path) {
+                        pushes.emplace_back(serial, path);
+                        return lastId = ++nextId;
                     },
                 .screenshot =
                     [this](const QString& serial, std::function<void(bool, const QString&)> done) {
@@ -224,7 +230,7 @@ TEST_CASE("a batch launch starts the app where it can, and a phone without the a
     CHECK(text(batch, 0, "state") == QStringLiteral("failed"));
 }
 
-TEST_CASE("installs and sends go to the phones on adb, and each row follows the job reported for it (ADR-0096)")
+TEST_CASE("installs and sends go to the phones on adb, and each row follows the job it started (ADR-0096)")
 {
     Recorder recorder;
     DeviceBatch batch(recorder.actions());
@@ -237,9 +243,11 @@ TEST_CASE("installs and sends go to the phones on adb, and each row follows the 
 
     const QString apk = QStringLiteral("C:/Downloads/game.apk");
     batch.installApk(QUrl::fromLocalFile(apk));
-    REQUIRE(recorder.installs.size() == 1);
-    CHECK(recorder.installs[0].first == QStringList{kA, kB});
-    CHECK(recorder.installs[0].second == apk);
+    REQUIRE(recorder.installs.size() == 2);
+    CHECK(recorder.installs[0] == std::pair<QString, QString>{kA, apk});
+    CHECK(recorder.installs[1] == std::pair<QString, QString>{kB, apk});
+    const qint64 firstInstall = recorder.lastId - 1;
+    const qint64 secondInstall = recorder.lastId;
     REQUIRE(batch.jobs().size() == 3);
     CHECK(text(batch, 0, "kind") == QStringLiteral("apk"));
     CHECK(text(batch, 0, "name") == QStringLiteral("game.apk"));
@@ -248,7 +256,7 @@ TEST_CASE("installs and sends go to the phones on adb, and each row follows the 
     CHECK(text(batch, 2, "status") == QStringLiteral("Not connected over adb"));
     CHECK(batch.running() == 2);
 
-    batch.installUpdated({{QStringLiteral("id"), 41},
+    batch.installUpdated({{QStringLiteral("id"), secondInstall},
                           {QStringLiteral("serial"), kB},
                           {QStringLiteral("name"), QStringLiteral("game.apk")},
                           {QStringLiteral("state"), QStringLiteral("copying")},
@@ -257,16 +265,17 @@ TEST_CASE("installs and sends go to the phones on adb, and each row follows the 
     CHECK(text(batch, 1, "status") == QStringLiteral("Copying 25%"));
     CHECK(field(batch, 1, "progress").toDouble() == doctest::Approx(0.25));
     CHECK(field(batch, 0, "progress").toDouble() < 0.0);
-    batch.installUpdated({{QStringLiteral("id"), 42},
+    batch.installUpdated({{QStringLiteral("id"), 9999},
                           {QStringLiteral("serial"), QStringLiteral("Z")},
                           {QStringLiteral("name"), QStringLiteral("game.apk")},
                           {QStringLiteral("state"), QStringLiteral("copying")}});
     CHECK(batch.jobs().size() == 3);
-    batch.installUpdated({{QStringLiteral("id"), 41}, {QStringLiteral("state"), QStringLiteral("installing")}});
+    CHECK(text(batch, 0, "state") == QStringLiteral("queued"));
+    batch.installUpdated({{QStringLiteral("id"), secondInstall}, {QStringLiteral("state"), QStringLiteral("installing")}});
     CHECK(text(batch, 1, "status") == QStringLiteral("Installing…"));
-    batch.installUpdated({{QStringLiteral("id"), 41}, {QStringLiteral("state"), QStringLiteral("done")}});
+    batch.installUpdated({{QStringLiteral("id"), secondInstall}, {QStringLiteral("state"), QStringLiteral("done")}});
     CHECK(text(batch, 1, "status") == QStringLiteral("Installed"));
-    batch.installUpdated({{QStringLiteral("id"), 40},
+    batch.installUpdated({{QStringLiteral("id"), firstInstall},
                           {QStringLiteral("serial"), kA},
                           {QStringLiteral("name"), QStringLiteral("game.apk")},
                           {QStringLiteral("state"), QStringLiteral("failed")},
@@ -278,9 +287,11 @@ TEST_CASE("installs and sends go to the phones on adb, and each row follows the 
     CHECK(batch.jobs().isEmpty());
     batch.pushFiles({QUrl::fromLocalFile(QStringLiteral("C:/a.png")), QUrl::fromLocalFile(QStringLiteral("C:/b.txt")),
                      QUrl()});
-    REQUIRE(recorder.pushes.size() == 1);
-    CHECK(recorder.pushes[0].first == QStringList{kA, kB});
-    CHECK(recorder.pushes[0].second == QStringList{QStringLiteral("C:/a.png"), QStringLiteral("C:/b.txt")});
+    REQUIRE(recorder.pushes.size() == 4);
+    CHECK(recorder.pushes[0] == std::pair<QString, QString>{kA, QStringLiteral("C:/a.png")});
+    CHECK(recorder.pushes[1] == std::pair<QString, QString>{kA, QStringLiteral("C:/b.txt")});
+    const qint64 matePng = recorder.lastId - 3;
+    const qint64 mateTxt = recorder.lastId - 2;
     REQUIRE(batch.jobs().size() == 5);
     CHECK(text(batch, 0, "kind") == QStringLiteral("file"));
     CHECK(text(batch, 3, "phone") == QStringLiteral("Mate"));
@@ -288,13 +299,13 @@ TEST_CASE("installs and sends go to the phones on adb, and each row follows the 
     CHECK(text(batch, 4, "name") == QStringLiteral("2 file(s)"));
     CHECK(text(batch, 4, "status") == QStringLiteral("Not connected over adb"));
 
-    batch.transferUpdated({{QStringLiteral("id"), 7},
+    batch.transferUpdated({{QStringLiteral("id"), mateTxt},
                            {QStringLiteral("serial"), kB},
                            {QStringLiteral("direction"), QStringLiteral("pull")},
                            {QStringLiteral("name"), QStringLiteral("b.txt")},
                            {QStringLiteral("state"), QStringLiteral("running")}});
     CHECK(text(batch, 3, "state") == QStringLiteral("queued"));
-    batch.transferUpdated({{QStringLiteral("id"), 7},
+    batch.transferUpdated({{QStringLiteral("id"), mateTxt},
                            {QStringLiteral("serial"), kB},
                            {QStringLiteral("direction"), QStringLiteral("push")},
                            {QStringLiteral("name"), QStringLiteral("b.txt")},
@@ -302,17 +313,64 @@ TEST_CASE("installs and sends go to the phones on adb, and each row follows the 
                            {QStringLiteral("done"), 1.0},
                            {QStringLiteral("total"), 4.0}});
     CHECK(text(batch, 3, "status") == QStringLiteral("Sending 25%"));
-    batch.transferUpdated({{QStringLiteral("id"), 7},
+    batch.transferUpdated({{QStringLiteral("id"), mateTxt},
                            {QStringLiteral("direction"), QStringLiteral("push")},
                            {QStringLiteral("state"), QStringLiteral("done")}});
     CHECK(text(batch, 3, "status") == QStringLiteral("In Download"));
-    batch.transferUpdated({{QStringLiteral("id"), 8},
+    batch.transferUpdated({{QStringLiteral("id"), matePng},
                            {QStringLiteral("serial"), kA},
                            {QStringLiteral("direction"), QStringLiteral("push")},
                            {QStringLiteral("name"), QStringLiteral("a.png")},
                            {QStringLiteral("state"), QStringLiteral("cancelled")}});
     CHECK(text(batch, 0, "status") == QStringLiteral("Cancelled"));
     CHECK(batch.running() == 2);
+}
+
+TEST_CASE("R11: two files with the same name reach their own row, because a batch row follows the job it started and "
+          "not a name it guesses")
+{
+    Recorder recorder;
+    DeviceBatch batch(recorder.actions());
+    batch.setPhones({{.serial = kA, .name = QStringLiteral("Pixel"), .online = true}});
+    batch.setSelected(kA, true);
+    batch.pushFiles({QUrl::fromLocalFile(QStringLiteral("D:/one/notes.txt")),
+                     QUrl::fromLocalFile(QStringLiteral("D:/two/notes.txt"))});
+    REQUIRE(recorder.pushes.size() == 2);
+    const qint64 first = recorder.lastId - 1;
+    const qint64 second = recorder.lastId;
+    REQUIRE(batch.jobs().size() == 2);
+
+    batch.transferUpdated({{QStringLiteral("id"), second},
+                           {QStringLiteral("direction"), QStringLiteral("push")},
+                           {QStringLiteral("state"), QStringLiteral("running")},
+                           {QStringLiteral("done"), 4.0},
+                           {QStringLiteral("total"), 8.0}});
+    CHECK(text(batch, 1, "status") == QStringLiteral("Sending 50%"));
+    CHECK(text(batch, 0, "status") == QStringLiteral("Waiting"));
+
+    batch.transferUpdated({{QStringLiteral("id"), first},
+                           {QStringLiteral("direction"), QStringLiteral("push")},
+                           {QStringLiteral("state"), QStringLiteral("done")}});
+    CHECK(text(batch, 0, "status") == QStringLiteral("In Download"));
+    CHECK(text(batch, 1, "status") == QStringLiteral("Sending 50%"));
+}
+
+TEST_CASE("R11: a job the phone never took is reported, rather than waiting forever")
+{
+    DeviceBatch batch({.installApk = [](const QString&, const QString&) { return qint64{0}; },
+                       .pushFile = [](const QString&, const QString&) { return qint64{0}; }});
+    batch.setPhones({{.serial = kA, .name = QStringLiteral("Pixel"), .online = true}});
+    batch.setSelected(kA, true);
+    batch.installApk(QUrl::fromLocalFile(QStringLiteral("C:/Downloads/game.apk")));
+    REQUIRE(batch.jobs().size() == 1);
+    CHECK(text(batch, 0, "state") == QStringLiteral("failed"));
+    CHECK(text(batch, 0, "status") == QStringLiteral("The install did not start"));
+    batch.clear();
+    batch.setSelected(kA, true);
+    batch.pushFiles({QUrl::fromLocalFile(QStringLiteral("C:/a.png"))});
+    REQUIRE(batch.jobs().size() == 2);
+    CHECK(text(batch, 1, "state") == QStringLiteral("failed"));
+    CHECK(text(batch, 1, "status") == QStringLiteral("The transfer did not start"));
 }
 
 TEST_CASE("R10: a batch screenshot saves one picture for each selected phone that can take one")
