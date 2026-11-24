@@ -503,6 +503,17 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
             m_rows[static_cast<std::size_t>(index)].mirror->showToast(text, QStringLiteral("gamepad-2"));
         }
     });
+    connect(m_input, &InputController::inputProblem, this, [this](const QString& serial, const QString& text) {
+        const int index = indexOf(serial);
+        if (index < 0) {
+            return;
+        }
+        Row& row = m_rows[static_cast<std::size_t>(index)];
+        qWarning("input on %s: %s", qUtf8Printable(serial), qUtf8Printable(text));
+        if (row.mirror != nullptr) {
+            row.mirror->showToast(text, QStringLiteral("triangle-alert"));
+        }
+    });
     m_keyHints = m_settings.effective({}).keymap.hints;
     m_recordings = new Recordings(m_settings, this);
     connect(m_recordings, &Recordings::failed, this, [this](const QString& serial, const QString& problem) {
@@ -1909,6 +1920,17 @@ void DeviceManager::connectDevice(const QString& serial)
         row.controller->setTouchMethods(m_extensions != nullptr ? m_extensions->touchSource() : nullptr);
         connect(row.controller, &SessionController::touchUnavailable, this,
                 [this, serial] { warnTouchUnavailable(serial); });
+        connect(row.controller, &SessionController::inputRefused, this, [this, serial](const QString& problem) {
+            const int at = indexOf(serial);
+            if (at < 0) {
+                return;
+            }
+            Row& row = m_rows[static_cast<std::size_t>(at)];
+            qWarning("input on %s: %s", qUtf8Printable(serial), qUtf8Printable(problem));
+            if (row.mirror != nullptr) {
+                row.mirror->showToast(problem, QStringLiteral("triangle-alert"));
+            }
+        });
         connect(row.controller, &SessionController::padLinkChanged, this,
                 [this, channel = row.controller->channel()] { m_input->padLinkChanged(channel); });
         connect(row.controller, &SessionController::uhidOutput, this,

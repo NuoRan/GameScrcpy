@@ -3,6 +3,7 @@
 #include <gs/input/DeviceEvents.h>
 
 #include <QCoreApplication>
+#include <QString>
 #include <QtLogging>
 
 #include <algorithm>
@@ -46,6 +47,21 @@ QString familyName(input::PadFamily family)
 const char* routeName(PadRoute route) noexcept
 {
     return route == PadRoute::Aoa ? "AOA" : "UHID";
+}
+
+std::string_view stepName(PadSendStep step) noexcept
+{
+    switch (step) {
+    case PadSendStep::Feature:
+        return "feature report";
+    case PadSendStep::Create:
+        return "device";
+    case PadSendStep::Input:
+        return "input report";
+    case PadSendStep::Destroy:
+        return "release";
+    }
+    return "report";
 }
 
 }
@@ -143,6 +159,29 @@ QString padNoticeText(PadNotice notice, input::PadFamily family)
                                        "The gamepad cannot go to the game over this connection yet");
 }
 
+QString padProblemText(PadSendStep step, input::PadFamily family)
+{
+    const QString name = familyName(family);
+    switch (step) {
+    case PadSendStep::Feature:
+        return QCoreApplication::translate("GamepadPassthrough",
+                                           "The phone did not take the extra settings of %1, so the gamepad is not on "
+                                           "the phone")
+            .arg(name);
+    case PadSendStep::Create:
+        return QCoreApplication::translate("GamepadPassthrough",
+                                           "The phone did not make %1, so the gamepad is not on the phone")
+            .arg(name);
+    case PadSendStep::Input:
+        return QCoreApplication::translate("GamepadPassthrough",
+                                           "Reports of %1 are not reaching the phone any more")
+            .arg(name);
+    case PadSendStep::Destroy:
+        break;
+    }
+    return QCoreApplication::translate("GamepadPassthrough", "%1 did not leave the phone cleanly").arg(name);
+}
+
 GamepadPassthrough::GamepadPassthrough(Callbacks callbacks)
     : m_callbacks(std::move(callbacks))
 {
@@ -161,6 +200,7 @@ void GamepadPassthrough::setTarget(const std::shared_ptr<ControlChannel>& channe
         m_channel = channel;
         m_warned.reset();
         m_announced.reset();
+        m_refusedSend.reset();
     }
     m_passthrough = passthrough;
     update(now);
@@ -262,6 +302,7 @@ void GamepadPassthrough::forget(const ControlChannel* channel)
     m_channel.reset();
     m_warned.reset();
     m_announced.reset();
+    m_refusedSend.reset();
 }
 
 void GamepadPassthrough::wake(Microseconds now)
@@ -315,10 +356,19 @@ void GamepadPassthrough::update(Microseconds now)
     case PadRoute::Aoa:
         break;
     }
+    if (!ready(link)) {
+        return;
+    }
     if (!m_device && !open(link)) {
         return;
     }
     send(now);
+}
+
+bool GamepadPassthrough::ready(const PadLink& link) const noexcept
+{
+    return !m_refusedSend || *m_refusedSend != std::pair<const ControlChannel*, std::uint32_t>{m_channel.get(),
+                                                                                                link.epoch};
 }
 
 bool GamepadPassthrough::open(const PadLink& link)
@@ -334,6 +384,7 @@ bool GamepadPassthrough::open(const PadLink& link)
             message.reportNumber = feature.reportNumber;
             message.data.assign(feature.data.begin(), feature.data.end());
             if (!m_channel->padFeature(message)) {
+                refuseSend(PadSendStep::Feature, link, family);
                 return false;
             }
         }
@@ -346,6 +397,7 @@ bool GamepadPassthrough::open(const PadLink& link)
     create.reportDescriptor.assign(model.descriptor.begin(), model.descriptor.end());
     create.bus = model.bus;
     if (!m_channel->padCreate(create)) {
+        refuseSend(PadSendStep::Create, link, family);
         return false;
     }
     m_device = Device{.id = id,
@@ -353,6 +405,7 @@ bool GamepadPassthrough::open(const PadLink& link)
                       .route = link.route,
                       .epoch = link.epoch,
                       .confirmed = link.route != PadRoute::Uhid || !link.reports};
+    m_refusedSend.reset();
     qInfo("gamepad %u: %s on the phone over %s", static_cast<unsigned>(id), create.name.c_str(), routeName(link.route));
     if (m_device->confirmed) {
         announce(family);
@@ -400,6 +453,7 @@ void GamepadPassthrough::send(Microseconds now)
     message.id = m_device->id;
     message.report = input::padInputReport(m_device->family, wanted);
     if (!m_channel->padInput(message)) {
+        refuseSend(PadSendStep::Input, m_channel->padLink(), m_device->family);
         return;
     }
     m_device->sent = wanted;
@@ -445,6 +499,21 @@ void GamepadPassthrough::warn(PadNotice notice, const PadLink& link)
     }
     m_warned = key;
     tell(notice, m_pcFamily);
+}
+
+void GamepadPassthrough::refuseSend(PadSendStep step, const PadLink& link, input::PadFamily family)
+{
+    const std::pair<const ControlChannel*, std::uint32_t> key{m_channel.get(), link.epoch};
+    if (m_refusedSend == key) {
+        return;
+    }
+    m_refusedSend = key;
+    qWarning("gamepad on %s: the %s of the %s did not go out", routeName(link.route),
+             std::string(stepName(step)).c_str(), std::string(input::padModel(family).name).c_str());
+    tell(PadNotice::Unavailable, family);
+    if (m_callbacks.problem) {
+        m_callbacks.problem(m_channel.get(), padProblemText(step, family).toStdString());
+    }
 }
 
 void GamepadPassthrough::announce(input::PadFamily family)

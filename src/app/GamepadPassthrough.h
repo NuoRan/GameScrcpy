@@ -20,6 +20,8 @@ namespace gs::app {
 
 enum class PadNotice : std::uint8_t { Handed, FellBack, NeedsUhid, Unavailable, Lost };
 
+enum class PadSendStep : std::uint8_t { Feature, Create, Input, Destroy };
+
 enum class PhonePadState : std::uint8_t { Unknown = 0, Recognized = 1, Refused = 2, Failed = 3 };
 
 inline constexpr std::uint16_t kPadIdFirst = 0x0100;
@@ -30,6 +32,7 @@ inline constexpr std::uint32_t kPadRumbleMs = 0xFFFF;
 [[nodiscard]] input::PadFamily padFamilyOf(platform::PadKind kind) noexcept;
 [[nodiscard]] input::PadPassState padPassStateOf(const platform::PadState& state) noexcept;
 [[nodiscard]] QString padNoticeText(PadNotice notice, input::PadFamily family);
+[[nodiscard]] QString padProblemText(PadSendStep step, input::PadFamily family);
 
 class GamepadPassthrough
 {
@@ -37,6 +40,7 @@ public:
     struct Callbacks {
         std::function<void(const input::PadRumble& rumble)> rumble;
         std::function<void(const ControlChannel* channel, PadNotice notice, input::PadFamily family)> notice;
+        std::function<void(const ControlChannel* channel, std::string_view problem)> problem;
     };
 
     explicit GamepadPassthrough(Callbacks callbacks = {});
@@ -76,6 +80,8 @@ private:
     void warn(PadNotice notice, const PadLink& link);
     void announce(input::PadFamily family);
     void tell(PadNotice notice, input::PadFamily family);
+    void refuseSend(PadSendStep step, const PadLink& link, input::PadFamily family);
+    [[nodiscard]] bool ready(const PadLink& link) const noexcept;
     [[nodiscard]] bool refused(input::PadFamily family) const noexcept;
     [[nodiscard]] bool due(Microseconds now);
     [[nodiscard]] input::PadPassState shown() const noexcept;
@@ -95,6 +101,7 @@ private:
     std::optional<Microseconds> m_due;
     std::uint16_t m_nextId = kPadIdFirst;
     std::optional<std::pair<const ControlChannel*, std::uint32_t>> m_warned;
+    std::optional<std::pair<const ControlChannel*, std::uint32_t>> m_refusedSend;
     std::optional<std::pair<const ControlChannel*, input::PadFamily>> m_announced;
     std::vector<std::pair<const ControlChannel*, input::PadFamily>> m_refused;
 };

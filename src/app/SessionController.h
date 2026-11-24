@@ -138,6 +138,7 @@ signals:
     void screenshotArrived(std::uint32_t requestId, const QImage& image);
     void bulkRequestFailed(std::uint32_t requestId, gs::protocol::ErrorCode code, const QString& message);
     void touchUnavailable();
+    void inputRefused(const QString& problem);
     void phoneClipboardRead(bool ok, const QString& text);
     void deviceStatusArrived(const gs::protocol::DeviceStatus& status);
     void screenStateChanged();
