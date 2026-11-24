@@ -61,7 +61,7 @@ Replayed replayIn(const ScriptFolder& folder, std::vector<SessionEvent> events, 
                   std::vector<StateInfo> states = {}, std::uint64_t seed = 1, double frameRate = 60.0)
 {
     ManualClock clock;
-    RecordingServices services(clock, DeviceInfo{"Pixel", 15, 1080, 2400, 0}, std::move(controls), std::move(states));
+    RecordingServices services(clock, DeviceInfo{.model = "Pixel", .android = 15, .width = 1080, .height = 2400, .rotation = 0}, std::move(controls), std::move(states));
     const ScriptHost::Sink sink = [&services](const Report& report) {
         if (report.kind == ReportKind::Log) {
             services.note("log " + report.message);
@@ -451,7 +451,7 @@ TEST_CASE("sessions: the format, events in time order, and problems named by the
     REQUIRE(session.has_value());
     CHECK(session->startedAtMs == 1'793'534'400'500);
     CHECK(session->frameRate == 30.0);
-    CHECK(session->device.width == 1080);
+    CHECK(session->device.width.value_or(0) == 1080);
     REQUIRE(session->events.size() == 3);
     CHECK(session->events[0] == SessionEvent{Microseconds{5500}, SessionEventKind::State, "s", true});
     CHECK(session->events[1].kind == SessionEventKind::Run);
@@ -614,7 +614,7 @@ export async function fail() {
                             "    await device.pressKey(\"back\").until(() => false, { timeoutMs: 1 });\n"
                             "}\n");
     ManualClock clock;
-    RecordingServices services(clock, DeviceInfo{"Pixel", 15, 1080, 2400, 0}, {}, {});
+    RecordingServices services(clock, DeviceInfo{.model = "Pixel", .android = 15, .width = 1080, .height = 2400, .rotation = 0}, {}, {});
     std::vector<Report> failures;
     const ScriptHost::Sink sink = [&failures](const Report& report) {
         if (report.kind == ReportKind::TaskFailed) {
@@ -1001,7 +1001,7 @@ export async function play() {
 }
 )js");
     ManualClock clock;
-    RecordingServices services(clock, DeviceInfo{"Pixel", 15, 1080, 2400, 0}, {}, {});
+    RecordingServices services(clock, DeviceInfo{.model = "Pixel", .android = 15, .width = 1080, .height = 2400, .rotation = 0}, {}, {});
     const ScriptHost::Sink sink = [](const Report&) {};
     ReplayOptions options;
     options.source = folder.source();

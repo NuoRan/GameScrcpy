@@ -403,7 +403,7 @@ TEST_CASE("recording: the recorder appends the video packets it gets byte for by
     CHECK(opened->session.videoStartPtsUs == firstFrame->header.ptsUs);
     CHECK(opened->session.durationMs == 1500);
     CHECK(opened->session.startedAtMs == 1'793'534'400'000);
-    CHECK(opened->session.device == script::DeviceInfo{"Emulator", 15, 288, 640, 0});
+    CHECK(opened->session.device == script::DeviceInfo{.model = "Emulator", .android = 15, .width = 288, .height = 640, .rotation = 0});
     CHECK(opened->video == opened->folder / "video.media");
 
     const auto keyAt = std::ranges::find_if(packets, [](const MediaPacket& packet) {
@@ -1110,7 +1110,7 @@ controls.other.onPress(async () => {{
 )js",
                                              regionX, regionY, regionWidth, regionHeight));
     ManualClock clock;
-    script::RecordingServices services(clock, script::DeviceInfo{"Emulator", 15, 288, 640, 0},
+    script::RecordingServices services(clock, script::DeviceInfo{.model = "Emulator", .android = 15, .width = 288, .height = 640, .rotation = 0},
                                        {{"probe", "probe", "tap", true}, {"other", "other", "tap", true}}, {});
     record::RecordedVision replayed(logic, recording / "video.media", start);
     services.setVision(&replayed);

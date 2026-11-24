@@ -5702,7 +5702,11 @@ script::DeviceInfo DeviceManager::deviceInfoOf(const Row& row)
     script::DeviceInfo info;
     info.model = (row.model.isEmpty() ? row.name() : row.model).toStdString();
     const QString release = row.androidRelease.section(u'.', 0, 0);
-    info.android = release.toInt();
+    bool whole = false;
+    const int android = release.toInt(&whole);
+    if (whole && android >= 1 && android <= 99) {
+        info.android = android;
+    }
     QSize size = row.screen;
     if (size.isEmpty()) {
         if (const std::shared_ptr<ControlChannel> channel = channelOf(row)) {
@@ -5711,8 +5715,10 @@ script::DeviceInfo DeviceManager::deviceInfoOf(const Row& row)
             }
         }
     }
-    info.width = size.width();
-    info.height = size.height();
+    if (size.width() > 0 && size.height() > 0) {
+        info.width = size.width();
+        info.height = size.height();
+    }
     info.rotation = row.rotation;
     return info;
 }

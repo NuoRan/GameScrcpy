@@ -32,7 +32,7 @@ type ParamOptions = { label?: string; min?: number; max?: number };
 type AndroidKey = "back" | "home" | "appSwitch" | "menu" | "power" | "volumeUp" | "volumeDown" | "volumeMute" | "enter" | "delete" | "tab" | "space" | "escape" | "up" | "down" | "left" | "right" | "pageUp" | "pageDown" | "search" | "camera" | "mediaPlayPause" | "notifications" | "settings";
 
 /** The phone: model name, Android version, screen size in pixels and rotation in quarter turns. */
-type DeviceInfo = { readonly model: string; readonly android: number; readonly width: number; readonly height: number; readonly rotation: 0 | 1 | 2 | 3 };
+type DeviceInfo = { readonly model: string; readonly android: number | null; readonly width: number | null; readonly height: number | null; readonly rotation: 0 | 1 | 2 | 3 };
 
 /** The 13 kinds of component. */
 type ComponentType = "tap" | "hold" | "longPress" | "turbo" | "swipe" | "pinch" | "wasd" | "rightWalk" | "padStick" | "camera" | "padCamera" | "freeLook" | "skill";

@@ -338,7 +338,7 @@ export async function look() {
 }
 )js");
     ManualClock clock;
-    RecordingServices services(clock, DeviceInfo{"Pixel", 15, 1080, 2400, 0}, {}, {});
+    RecordingServices services(clock, DeviceInfo{.model = "Pixel", .android = 15, .width = 1080, .height = 2400, .rotation = 0}, {}, {});
     const ScriptHost::Sink sink = [&services](const Report& report) {
         if (report.kind == ReportKind::Log) {
             services.note("log " + report.message);

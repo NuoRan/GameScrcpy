@@ -200,8 +200,8 @@ QString recordingTitle(const QString& recording)
 
 std::optional<QString> taskCodeFor(const script::Session& session, const input::Profile* profile)
 {
-    const double width = static_cast<double>(std::max(session.device.width, 1));
-    const double height = static_cast<double>(std::max(session.device.height, 1));
+    const double width = static_cast<double>(std::max(session.device.width.value_or(1), 1));
+    const double height = static_cast<double>(std::max(session.device.height.value_or(1), 1));
     const double swipePixels = kSwipeShare * std::min(width, height);
     const double nearPixels = kNearShare * std::min(width, height);
     const auto distance = [width, height](double x, double y, input::Vec2 to) {

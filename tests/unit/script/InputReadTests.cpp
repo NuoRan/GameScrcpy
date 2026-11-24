@@ -179,7 +179,7 @@ TEST_CASE("SCR-019: once the host lets the logic read input, input.cursor and in
 TEST_CASE("SCR-019: replays read input without asking anyone, as before")
 {
     gs::ManualClock clock;
-    gs::script::RecordingServices services(clock, DeviceInfo{"Pixel", 15, 1080, 2400, 0}, {}, {});
+    gs::script::RecordingServices services(clock, DeviceInfo{.model = "Pixel", .android = 15, .width = 1080, .height = 2400, .rotation = 0}, {}, {});
     CHECK(services.readsInput());
     CHECK_FALSE(services.cursor().has_value());
     CHECK_FALSE(services.keyDown("KeyW"));
