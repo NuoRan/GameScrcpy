@@ -2757,6 +2757,9 @@ bool ProfileEditor::saveAsDefault(const QString& id)
     if (stored && defaults->lastSaveBusy()) {
         emit defaultsBusy();
     }
+    if (!stored) {
+        tellDefaultsProblem(*defaults);
+    }
     return stored;
 }
 
@@ -2771,13 +2774,43 @@ bool ProfileEditor::restoreFactoryDefault(const QString& id)
 {
     ComponentDefaults* defaults = ComponentDefaults::instance();
     const QString component = componentOf(id);
-    if (defaults == nullptr || component.isEmpty() || !defaults->forget(component.toStdString())) {
+    if (defaults == nullptr || component.isEmpty()) {
+        return false;
+    }
+    if (!defaults->forget(component.toStdString())) {
+        tellDefaultsProblem(*defaults);
         return false;
     }
     if (defaults->lastSaveBusy()) {
         emit defaultsBusy();
     }
     return true;
+}
+
+QString ProfileEditor::defaultsProblemText(const ComponentDefaults& defaults)
+{
+    switch (defaults.problem()) {
+    case DefaultsProblem::TooLarge:
+        return tr("The saved defaults cannot be changed because their file is too large or cannot be read");
+    case DefaultsProblem::TooDeep:
+        return tr("The saved defaults cannot be changed because their file is nested too deeply to be read");
+    case DefaultsProblem::FromAnother:
+        return tr("The saved defaults cannot be changed because their file comes from another version of "
+                  "GameScrcpy");
+    case DefaultsProblem::Failed:
+        return tr("The saved defaults could not be written: %1").arg(QString::fromStdString(defaults.problemDetail()));
+    case DefaultsProblem::None:
+        break;
+    }
+    return {};
+}
+
+void ProfileEditor::tellDefaultsProblem(const ComponentDefaults& defaults)
+{
+    const QString text = defaultsProblemText(defaults);
+    if (!text.isEmpty()) {
+        emit defaultsProblem(text);
+    }
 }
 
 void ProfileEditor::undo()

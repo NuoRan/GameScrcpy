@@ -365,6 +365,25 @@ TEST_CASE("vision workbench: a broken res/resources.json is reported and never w
     CHECK(rig.read(QStringLiteral("res/resources.json")) == QByteArrayLiteral("{\"format\": \"gamescrcpy.resources\""));
 }
 
+TEST_CASE("R11: a workbench with changes it could not save asks before it is closed by another window, and stays")
+{
+    const Application app;
+    Bench rig;
+    rig.write(QStringLiteral("res/resources.json"), QByteArrayLiteral("{\"format\": \"gamescrcpy.resources\""));
+    rig.reopen();
+    VisionWorkbench& bench = *rig.bench;
+    REQUIRE(bench.dirty());
+    CHECK_FALSE(bench.requestClose());
+    CHECK(bench.closeWanted());
+    bench.keepOpen();
+    CHECK_FALSE(bench.closeWanted());
+    CHECK(bench.dirty());
+    bench.discardChanges();
+    CHECK_FALSE(bench.dirty());
+    CHECK(bench.requestClose());
+    CHECK_FALSE(bench.closeWanted());
+}
+
 TEST_CASE("vision workbench: what others write to res/resources.json while it is open is kept, shown and undone around (VIS-004)")
 {
     const Application app;

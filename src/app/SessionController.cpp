@@ -773,6 +773,11 @@ bool SessionController::clipboardOpen() const noexcept
     return m_session && m_clipboardShared && m_phase == session::SessionPhase::Streaming;
 }
 
+void SessionController::clipboardCut(qsizetype kept, qsizetype whole)
+{
+    emit clipboardCutShort(kept, whole);
+}
+
 bool SessionController::shareClipboard(const QString& text)
 {
     QByteArray utf8 = text.toUtf8();
@@ -783,6 +788,7 @@ bool SessionController::shareClipboard(const QString& text)
         }
         qWarning("the clipboard of %lld bytes is cut to %lld for %s", static_cast<long long>(utf8.size()),
                  static_cast<long long>(end), qUtf8Printable(m_serial));
+        clipboardCut(end, utf8.size());
         utf8.truncate(end);
     }
     m_sharedClipboard = text;

@@ -880,7 +880,8 @@ bool ComponentLibrary::exportPackage(const QString& ref, const QString& fileOrUr
 void ComponentLibrary::reload()
 {
     std::vector<ComponentEntry> entries;
-    scan(m_examplesDirectory, true, entries);
+    std::error_code error;
+    scan(m_examplesDirectory, true, entries, error);
     for (const ExtensionComponent& contributed : m_extensionComponents) {
         if (std::optional<ComponentEntry> entry = readComponent(contributed.folder, contributed.ref, true, false)) {
             entry->extensionId = contributed.extensionId;
@@ -888,8 +889,13 @@ void ComponentLibrary::reload()
             entries.push_back(std::move(*entry));
         }
     }
-    scan(m_mineDirectory, false, entries);
+    scan(m_mineDirectory, false, entries, error);
     resolveBases(entries);
+    if (error) {
+        setScanProblem(tr("The folder of components cannot be read: %1").arg(QString::fromStdString(error.message())));
+        return;
+    }
+    setScanProblem({});
     m_entries = std::move(entries);
     std::map<QString, QByteArray> stamps;
     for (const ComponentEntry& entry : m_entries) {
@@ -915,12 +921,13 @@ void ComponentLibrary::reload()
     }
 }
 
-void ComponentLibrary::scan(const std::filesystem::path& directory, bool example, std::vector<ComponentEntry>& into) const
+void ComponentLibrary::scan(const std::filesystem::path& directory, bool example, std::vector<ComponentEntry>& into,
+                            std::error_code& error) const
 {
-    std::error_code error;
     std::vector<std::filesystem::path> folders;
     for (std::filesystem::directory_iterator it(directory, error), end; !error && it != end; it.increment(error)) {
-        if (it->is_directory(error)) {
+        std::error_code kind;
+        if (it->is_directory(kind)) {
             folders.push_back(it->path());
         }
     }
@@ -932,6 +939,15 @@ void ComponentLibrary::scan(const std::filesystem::path& directory, bool example
             into.push_back(std::move(*entry));
         }
     }
+}
+
+void ComponentLibrary::setScanProblem(QString text)
+{
+    if (m_scanProblem == text) {
+        return;
+    }
+    m_scanProblem = std::move(text);
+    emit scanProblemChanged();
 }
 
 bool ComponentLibrary::writeInfo(const std::filesystem::path& folder, const ComponentEntry& entry) const

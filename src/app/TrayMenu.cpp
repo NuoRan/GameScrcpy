@@ -37,6 +37,24 @@ QString closeChoiceName(settings::CloseMainWindow choice)
     return QString::fromLatin1(name.data(), static_cast<qsizetype>(name.size()));
 }
 
+QuitStage quitStageAfter(QuitStage stage, bool windowsLeft) noexcept
+{
+    if (!windowsLeft) {
+        return QuitStage::Running;
+    }
+    return stage == QuitStage::Closing ? QuitStage::WaitingForWindows : stage;
+}
+
+QuitStage quitStageWhenWindowShown(QuitStage stage) noexcept
+{
+    return stage == QuitStage::WaitingForWindows ? QuitStage::Running : stage;
+}
+
+bool quitsWhenLastWindowCloses(QuitStage stage) noexcept
+{
+    return stage == QuitStage::WaitingForWindows;
+}
+
 std::optional<settings::CloseMainWindow> closeChoiceFromName(std::string_view name) noexcept
 {
     for (std::size_t index = 0; index < settings::kCloseMainWindowNames.size(); ++index) {

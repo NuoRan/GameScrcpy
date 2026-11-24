@@ -145,6 +145,7 @@ signals:
     void touchUnavailable();
     void inputRefused(const QString& problem);
     void phoneClipboardRead(bool ok, const QString& text);
+    void clipboardCutShort(qsizetype kept, qsizetype whole);
     void deviceStatusArrived(const gs::protocol::DeviceStatus& status);
     void screenStateChanged();
     void screenAsleepRefused();
@@ -174,6 +175,7 @@ private:
     void deviceClipboardChanged(const QString& text);
     [[nodiscard]] bool clipboardOpen() const noexcept;
     bool shareClipboard(const QString& text);
+    void clipboardCut(qsizetype kept, qsizetype whole);
     void endClipboardReads();
     void applyScreen();
     void applyOrientation();

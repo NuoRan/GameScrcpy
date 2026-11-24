@@ -1578,6 +1578,7 @@ Item {
             if (index >= 0)
                 view.bench.closeDocument(index)
         }
+        onRejected: DeviceManager.cancelPendingQuit()
         onClosed: view.closing = -1
     }
 

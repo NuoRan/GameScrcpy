@@ -86,6 +86,11 @@ ProfileLibrary::Discard deleting(QStringList& discarded)
     };
 }
 
+std::filesystem::path pathOf(const QTemporaryDir& dir)
+{
+    return {dir.path().toStdWString()};
+}
+
 ProfileLibrary::Discard deletingFolders(QStringList& discarded)
 {
     return [&discarded](const QString& path) {
@@ -305,6 +310,27 @@ TEST_CASE("reloading notices a profile whose file changed")
     library.reload();
     CHECK(changed == QStringList{QStringLiteral("shooter")});
     CHECK(library.find(QStringLiteral("shooter"))->name == QStringLiteral("Driving"));
+}
+
+TEST_CASE("R11: a profile folder that cannot be listed keeps the profiles it had, and says why")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const std::filesystem::path folder = pathOf(dir);
+    write(dir.filePath(QStringLiteral("shooter.json")), kShooter);
+    QStringList discarded;
+    ProfileLibrary library(folder, deleting(discarded));
+    REQUIRE(library.entries().size() == 1);
+    CHECK(library.scanProblem().isEmpty());
+
+    std::filesystem::remove_all(folder);
+    write(QString::fromStdWString(folder.wstring()), "not a folder");
+    library.reload();
+    CHECK(library.entries().size() == 1);
+    CHECK(library.find(QStringLiteral("shooter")) != nullptr);
+    CHECK(library.scanProblem().contains(QStringLiteral("cannot be read")));
+    REQUIRE(library.profile(QStringLiteral("shooter")) != nullptr);
 }
 
 TEST_CASE("saving writes the edited profile over its file and announces the change")

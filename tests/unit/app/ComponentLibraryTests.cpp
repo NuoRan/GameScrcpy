@@ -292,6 +292,34 @@ TEST_CASE("ADR-0091: a bundled component is reused when its code is the same and
     CHECK(saved == QStringList{mine});
 }
 
+TEST_CASE("R11: a components folder that cannot be listed keeps the components it had, and says why")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const std::filesystem::path base = pathOf(root);
+    const std::filesystem::path mine = base / "mine";
+    std::filesystem::create_directories(mine);
+    ComponentLibrary library(base / "examples", mine);
+    const QString made = library.add(QStringLiteral("Combo"));
+    REQUIRE_FALSE(made.isEmpty());
+    const qsizetype before = library.mine().size();
+    CHECK(before > 0);
+    CHECK(library.scanProblem().isEmpty());
+
+    std::filesystem::remove_all(mine);
+    std::ofstream(mine) << "not a folder";
+    library.reload();
+    CHECK(library.scanProblem().contains(QStringLiteral("cannot be read")));
+    CHECK(library.mine().size() == before);
+    CHECK(library.find(made) != nullptr);
+
+    std::filesystem::remove(mine);
+    std::filesystem::create_directories(mine);
+    library.reload();
+    CHECK(library.scanProblem().isEmpty());
+    CHECK(library.mine().isEmpty());
+}
+
 TEST_CASE("ADR-0091: a component's base, inherited properties and children are read without running the code")
 {
     QTemporaryDir root;

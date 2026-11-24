@@ -2059,6 +2059,7 @@ Item {
             overlay.closeChosen = true
             overlay.closeWindow()
         }
+        onRejected: DeviceManager.cancelPendingQuit()
     }
 
     Dialog {

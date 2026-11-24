@@ -308,6 +308,11 @@ Window {
                 Qt.callLater(renameDialog.ask)
         }
 
+        function onCloseWantedChanged() {
+            if (root.bench.closeWanted)
+                unsaved.open()
+        }
+
         function onResourcesChanged() {
             if (undoToast.opened && root.bench.revision !== undoToast.removedAt)
                 undoToast.close()
@@ -2065,12 +2070,18 @@ Window {
         onAccepted: {
             if (!root.bench.save())
                 return
+            root.bench.keepOpen()
             root.leaving = true
             root.close()
         }
         onAlternativeChosen: {
+            root.bench.discardChanges()
             root.leaving = true
             root.close()
+        }
+        onRejected: {
+            root.bench.keepOpen()
+            DeviceManager.cancelPendingQuit()
         }
 
         Text {

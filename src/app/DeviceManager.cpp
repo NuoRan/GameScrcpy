@@ -407,6 +407,8 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
                 Qt::QueuedConnection);
         });
     describeRendering();
+    connect(qApp, &QGuiApplication::lastWindowClosed, this, &DeviceManager::lastWindowGone, Qt::UniqueConnection);
+    connect(this, &DeviceManager::mainWindowWanted, this, [this] { cancelPendingQuit(); });
     m_statsTimer.setInterval(500); // source-rule-allow R9: device CPU and memory are read every half second; adb has no subscription
     connect(&m_statsTimer, &QTimer::timeout, this, &DeviceManager::refreshStats);
     m_offlineGrace.setSingleShot(true); // source-rule-allow R9: a wireless phone that drops off adb for a moment is not disconnected at once; the 3 s window is the behaviour and its expiry only settles the rows it holds
@@ -1280,6 +1282,8 @@ void DeviceManager::setEditing(const QString& serial, bool on)
     connect(editor, &ProfileEditor::changed, this, [this, serial] { followTrial(serial, false); });
     connect(editor, &ProfileEditor::defaultsBusy, row.mirror,
             [this, mirror = row.mirror] { mirror->showToast(busyText(), QStringLiteral("triangle-alert")); });
+    connect(editor, &ProfileEditor::defaultsProblem, row.mirror,
+            [mirror = row.mirror](const QString& text) { mirror->showToast(text, QStringLiteral("triangle-alert")); });
     foregroundChanged();
     rowChanged(index);
     emit mirrorsChanged();
@@ -1518,6 +1522,8 @@ bool DeviceManager::openDraftPreviewAt(const QString& target, const QString& ser
             [mirror = row.mirror](const QString& text) { mirror->showToast(text, QStringLiteral("triangle-alert")); });
     connect(editor, &ProfileEditor::defaultsBusy, row.mirror,
             [this, mirror = row.mirror] { mirror->showToast(busyText(), QStringLiteral("triangle-alert")); });
+    connect(editor, &ProfileEditor::defaultsProblem, row.mirror,
+            [mirror = row.mirror](const QString& text) { mirror->showToast(text, QStringLiteral("triangle-alert")); });
     foregroundChanged();
     rowChanged(index);
     emit mirrorsChanged();
@@ -2156,6 +2162,23 @@ void DeviceManager::connectDevice(const QString& serial)
         connect(row.controller, &SessionController::phoneClipboardRead, this,
                 [this, controller = row.controller](bool ok, const QString& text) {
                     phoneClipboardRead(controller, ok, text);
+                });
+        connect(row.controller, &SessionController::clipboardCutShort, this,
+                [this, serial](qsizetype kept, qsizetype whole) {
+                    const int at = indexOf(serial);
+                    if (at < 0) {
+                        return;
+                    }
+                    Row& cut = m_rows[static_cast<std::size_t>(at)];
+                    if (cut.mirror == nullptr) {
+                        return;
+                    }
+                    cut.mirror->showToast(
+                        tr("The clipboard is %1 bytes, more than the %2 the phone takes, so only its beginning was "
+                           "shared")
+                            .arg(whole)
+                            .arg(kept),
+                        QStringLiteral("triangle-alert"));
                 });
         row.controller->setAudioMuted(row.muted);
         row.controller->setAudioVolume(static_cast<float>(row.volume));
@@ -4446,8 +4469,24 @@ void DeviceManager::setProfileLibrary(ProfileLibrary* library)
         connect(m_library, &ProfileLibrary::entriesChanged, this, [this] { refreshProfiles({}); });
         connect(m_library, &ProfileLibrary::profileChanged, this, &DeviceManager::refreshProfiles);
         connect(m_library, &ProfileLibrary::profileRemoved, this, &DeviceManager::forgetProfile);
+        connect(m_library, &ProfileLibrary::scanProblemChanged, this,
+                [this] { libraryProblem(tr("The profiles could not be read"), m_library->scanProblem()); });
     }
     refreshProfiles({});
+}
+
+void DeviceManager::libraryProblem(const QString& title, const QString& text)
+{
+    QString& known = m_libraryProblems[title];
+    if (known == text) {
+        return;
+    }
+    const bool had = !known.isEmpty();
+    known = text;
+    if (text.isEmpty() || had) {
+        return;
+    }
+    notifyMain(title, text);
 }
 
 QVariantList DeviceManager::mirrors() const
@@ -4553,6 +4592,15 @@ QString DeviceManager::showVisionWorkbench(const QString& serial, const QString&
         m_visionWindow->raise();
         m_visionWindow->requestActivate();
         return {};
+    }
+    if (m_vision != nullptr && m_visionWindow != nullptr && !m_vision->requestClose()) {
+        if (m_visionWindow->visibility() == QWindow::Minimized) {
+            m_visionWindow->showNormal();
+        }
+        m_visionWindow->raise();
+        m_visionWindow->requestActivate();
+        return tr("The changes to %1 are not saved yet, so it stays open until they are saved or left out")
+            .arg(m_vision->profileName());
     }
     closeVisionWorkbench(false);
     QQmlEngine* engine = m_engine.data();
@@ -5079,7 +5127,6 @@ void DeviceManager::applyProfile(Row& row)
     } else {
         row.mirror->setProfile(effectiveProfile(row), defaultLockKey(), row.profileId, profileName(row.profileId));
     }
-    m_moduleTroubles.clear();
     showModuleNotice(row);
     syncLogic(row);
     const auto [appliedId, appliedName] = profileInfoOf(row);
@@ -5543,9 +5590,10 @@ bool DeviceManager::keepRunningInTray()
 
 void DeviceManager::quitFromMainWindow()
 {
-    if (m_quitting) {
+    if (m_quitStage == QuitStage::Closing) {
         return;
     }
+    m_quitStage = QuitStage::Closing;
     m_quitting = true;
     emit quittingChanged();
     const bool quitOnLastWindow = QGuiApplication::quitOnLastWindowClosed();
@@ -5559,6 +5607,7 @@ void DeviceManager::quitFromMainWindow()
     QCoreApplication::quit();
     const bool waits = std::ranges::any_of(QGuiApplication::topLevelWindows(),
                                            [](const QWindow* window) { return window->isVisible(); });
+    m_quitStage = quitStageAfter(m_quitStage, waits);
     if (!waits) {
         return;
     }
@@ -5571,6 +5620,26 @@ void DeviceManager::quitFromMainWindow()
             row.mirror->setClosingForQuit(false);
         }
     }
+}
+
+void DeviceManager::lastWindowGone()
+{
+    if (!quitsWhenLastWindowCloses(m_quitStage)) {
+        return;
+    }
+    m_quitStage = QuitStage::Running;
+    qInfo("the windows that asked about their changes are gone: quitting");
+    quitFromMainWindow();
+}
+
+void DeviceManager::cancelPendingQuit()
+{
+    const QuitStage next = quitStageWhenWindowShown(m_quitStage);
+    if (next == m_quitStage) {
+        return;
+    }
+    m_quitStage = next;
+    qInfo("quitting is off again: the window that asked about its changes was kept");
 }
 
 bool DeviceManager::rememberCloseChoice(const QString& choice)
@@ -6173,6 +6242,8 @@ void DeviceManager::setComponentLibrary(ComponentLibrary* components)
     if (m_components == nullptr) {
         return;
     }
+    connect(m_components, &ComponentLibrary::scanProblemChanged, this,
+            [this] { libraryProblem(tr("The components could not be read"), m_components->scanProblem()); });
     connect(m_components, &ComponentLibrary::componentSaved, this, [this](const QString& ref) {
         for (Row& row : m_rows) {
             if (row.logic == nullptr || row.logic->source().profile == nullptr) {
@@ -6192,6 +6263,8 @@ void DeviceManager::setTaskLibrary(TaskLibrary* tasks)
 {
     m_tasks = tasks;
     if (m_tasks != nullptr) {
+        connect(m_tasks, &TaskLibrary::scanProblemChanged, this,
+                [this] { libraryProblem(tr("The tasks could not be read"), m_tasks->scanProblem()); });
         m_taskHistory = m_tasks->history();
         while (m_taskHistory.size() > kMostTaskHistory) {
             m_taskHistory.removeLast();
@@ -7593,12 +7666,14 @@ void DeviceManager::refreshProfiles(const QString& changed)
     for (std::size_t i = 0; i < m_rows.size(); ++i) {
         Row& row = m_rows[i];
         if (!row.profileId.isEmpty() && m_library != nullptr && (changed.isEmpty() || row.profileId == changed)) {
-            std::shared_ptr<const input::Profile> profile = m_library->profile(row.profileId);
-            if (profile != row.profile) {
-                if (profile == nullptr) {
-                    row.profileId.clear();
-                }
-                row.profile = std::move(profile);
+            const ProfileEntry* entry = m_library->find(row.profileId);
+            if (entry == nullptr) {
+                row.profileId.clear();
+                row.profile.reset();
+                applyProfile(row);
+            } else if (const std::shared_ptr<const input::Profile> profile = m_library->profile(row.profileId);
+                       profile != nullptr && profile != row.profile) {
+                row.profile = profile;
                 applyProfile(row);
             }
         }
@@ -8755,7 +8830,7 @@ void DeviceManager::setExtensionLogic(ExtensionLogic* logic)
                     const QString text = tr("Script %1 crashed and has been restarted: %2").arg(script, reason);
                     bool shown = false;
                     for (Row& row : m_rows) {
-                        if (row.mirror != nullptr) {
+                        if (row.mirror != nullptr && rowUsesExtension(row, id)) {
                             row.mirror->showToast(text, QStringLiteral("triangle-alert"));
                             shown = true;
                         }
@@ -8821,6 +8896,18 @@ void DeviceManager::setExtensionLogic(ExtensionLogic* logic)
                     entry = m_logicStopped.erase(entry);
                 } else {
                     ++entry;
+                }
+            }
+            for (auto entry = m_moduleTroubles.begin(); entry != m_moduleTroubles.end();) {
+                const std::string& id = entry->first;
+                const bool on = std::ranges::any_of(
+                    m_extensions->extensions(), [&id](const ExtensionHost::Extension& extension) {
+                        return extension.active && extension.manifest && extension.manifest->id == id;
+                    });
+                if (on) {
+                    ++entry;
+                } else {
+                    entry = m_moduleTroubles.erase(entry);
                 }
             }
             for (Row& row : m_rows) {
@@ -8923,7 +9010,6 @@ void DeviceManager::applyModules()
     if (m_input != nullptr) {
         m_input->post([modules](InputHost& host, Microseconds now) { host.setModules(modules, now); });
     }
-    m_moduleTroubles.clear();
     showModuleNotices();
 }
 
@@ -8941,18 +9027,49 @@ void DeviceManager::showModuleNotice(Row& row)
     }
 }
 
+bool DeviceManager::rowUsesExtension(const Row& row, const QString& extension) const
+{
+    const std::shared_ptr<const input::Profile> profile = effectiveProfile(row);
+    if (profile == nullptr) {
+        return false;
+    }
+    const std::string id = extension.toStdString();
+    const NativeExtensions* native = m_extensions != nullptr ? m_extensions->native() : nullptr;
+    const std::shared_ptr<ExtensionModules> modules = native != nullptr ? native->moduleFactory() : nullptr;
+    if (modules != nullptr &&
+        std::ranges::any_of(modules->globals(), [&id](const input::GlobalAttachment& each) {
+            return input::moduleExtension(each.module) == id;
+        })) {
+        return true;
+    }
+    return usesExtension(*profile, id);
+}
+
 QString DeviceManager::moduleNotice(const Row& row) const
 {
-    if (!m_logicStopped.empty()) {
-        QStringList stopped;
-        for (const auto& entry : m_logicStopped) {
-            stopped.append(entry.second);
-        }
-        return stopped.join(QStringLiteral(" "));
-    }
     const NativeExtensions* native = m_extensions != nullptr ? m_extensions->native() : nullptr;
     const std::shared_ptr<const input::Profile> profile = effectiveProfile(row);
-    if (native == nullptr || profile == nullptr) {
+    if (profile == nullptr) {
+        return {};
+    }
+    const std::shared_ptr<ExtensionModules> modules = native != nullptr ? native->moduleFactory() : nullptr;
+    const auto global = [&modules](const std::string& extension) {
+        return modules != nullptr &&
+               std::ranges::any_of(modules->globals(), [&extension](const input::GlobalAttachment& each) {
+                   return input::moduleExtension(each.module) == extension;
+               });
+    };
+    QStringList stopped;
+    for (const auto& [id, text] : m_logicStopped) {
+        const std::string extension = id.toStdString();
+        if (global(extension) || usesExtension(*profile, extension)) {
+            stopped.append(text);
+        }
+    }
+    if (!stopped.isEmpty()) {
+        return stopped.join(QStringLiteral(" "));
+    }
+    if (native == nullptr) {
         return {};
     }
     const std::vector<std::string> missing = input::missingExtensions(*profile, native->moduleCatalog());
@@ -8972,12 +9089,7 @@ QString DeviceManager::moduleNotice(const Row& row) const
         return tr("Extension missing or off: %1").arg(names.join(QStringLiteral(", ")));
     }
     for (const auto& [extension, text] : m_moduleTroubles) {
-        const std::shared_ptr<ExtensionModules> modules = native->moduleFactory();
-        const bool global = modules != nullptr &&
-                            std::ranges::any_of(modules->globals(), [&extension](const input::GlobalAttachment& each) {
-                                return input::moduleExtension(each.module) == extension;
-                            });
-        if (global || usesExtension(*profile, extension)) {
+        if (global(extension) || usesExtension(*profile, extension)) {
             return text;
         }
     }

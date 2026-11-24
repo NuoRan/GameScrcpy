@@ -1078,6 +1078,26 @@ TEST_CASE("ADR-0112: profile editor: component defaults nested more than 64 leve
     std::filesystem::remove(file, ignored);
 }
 
+TEST_CASE("R11: profile editor: saving a default into a file from another version says why it was not saved")
+{
+    const std::filesystem::path file = freshFile("gs-component-defaults-newer.json");
+    writeText(file, R"({"format": "gamescrcpy.componentDefaults", "version": 99, "components": {}})");
+    gs::app::ComponentDefaults defaults(file);
+    REQUIRE(defaults.readOnly());
+    ProfileEditor editor(Profile{}, kScreen);
+    QStringList told;
+    QObject::connect(&editor, &ProfileEditor::defaultsProblem, [&told](const QString& text) { told.append(text); });
+    const QString fire = editor.addComponent(QStringLiteral("turbo"), 0.8, 0.8).value(QStringLiteral("id")).toString();
+
+    CHECK_FALSE(editor.saveAsDefault(fire));
+    CHECK(defaults.problem() == gs::app::DefaultsProblem::FromAnother);
+    REQUIRE(told.size() == 1);
+    CHECK(told.front().contains(QStringLiteral("another version")));
+    CHECK(readText(file).find("\"version\": 99") != std::string::npos);
+    std::error_code ignored;
+    std::filesystem::remove(file, ignored);
+}
+
 TEST_CASE("profile editor: a saved default's key goes on a new key when it is free, so no key press is asked for")
 {
     const std::filesystem::path file = freshFile("gs-component-defaults-free.json");

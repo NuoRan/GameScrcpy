@@ -58,13 +58,19 @@ QString pathText(const std::filesystem::path& path)
     return QDir::fromNativeSeparators(QString::fromStdWString(path.wstring()));
 }
 
-QString readText(const std::filesystem::path& path)
+struct TaskText {
+    QString text;
+    bool readable = true;
+};
+
+TaskText readText(const std::filesystem::path& path)
 {
     std::string contents;
-    if (platform::readFile(path, kMostTaskBytes, contents)) {
-        return {};
+    const std::error_code error = platform::readFile(path, kMostTaskBytes, contents);
+    if (error) {
+        return TaskText{.text = {}, .readable = platform::fileMissing(error)};
     }
-    return QString::fromUtf8(contents);
+    return TaskText{.text = QString::fromUtf8(contents), .readable = true};
 }
 
 QString idFor(const QString& name)
@@ -206,19 +212,20 @@ QString freeNameIn(const std::vector<TaskEntry>& entries, const QString& wanted)
 
 std::optional<TaskExample> exampleIn(const std::filesystem::path& folder)
 {
-    const QString code = readText(folder / "task.ts");
-    const QString blueprint = readText(folder / "task.gsbp");
-    if (code.isEmpty() && blueprint.isEmpty()) {
+    const TaskText code = readText(folder / "task.ts");
+    const TaskText blueprint = readText(folder / "task.gsbp");
+    if (code.text.isEmpty() && blueprint.text.isEmpty()) {
         return std::nullopt;
     }
     const QString name = pathText(folder.filename());
-    const QJsonObject object = QJsonDocument::fromJson(readText(folder / "task.json").toUtf8()).object();
+    const QJsonObject object =
+        QJsonDocument::fromJson(readText(folder / "task.json").text.toUtf8()).object();
     const QJsonObject schedule = object.value(QStringLiteral("schedule")).toObject();
     TaskExample example{.id = QStringLiteral("examples/") + name,
                         .name = object.value(QStringLiteral("name")).toString(name),
                         .folder = pathText(folder),
-                        .params = blueprint.isEmpty() ? taskParamsIn(code)
-                                                      : blueprintParamsIn(blueprint.toStdString())};
+                        .params = blueprint.text.isEmpty() ? taskParamsIn(code.text)
+                                                           : blueprintParamsIn(blueprint.text.toStdString())};
     if (const QString mode = schedule.value(QStringLiteral("mode")).toString(); knownMode(mode)) {
         example.schedule = mode;
     }
@@ -488,7 +495,8 @@ QStringList TaskLibrary::entriesIn(const QString& folder)
 
 QString TaskLibrary::namedEntry(const QString& folder)
 {
-    const QJsonObject object = QJsonDocument::fromJson(readText(toPath(folder) / "task.json").toUtf8()).object();
+    const QJsonObject object =
+        QJsonDocument::fromJson(readText(toPath(folder) / "task.json").text.toUtf8()).object();
     const QString named = object.value(QStringLiteral("entry")).toString();
     if (named != entryName() && named != blueprintEntryName()) {
         return {};
@@ -680,12 +688,12 @@ bool TaskLibrary::setEntry(const QString& id, const QString& name)
     }
     if (entry->entry != name) {
         const std::filesystem::path folder = toPath(entry->folder);
-        const QString code = readText(folder / toPath(entryName()));
-        const QString blueprint = readText(folder / toPath(blueprintEntryName()));
+        const TaskText code = readText(folder / toPath(entryName()));
+        const TaskText blueprint = readText(folder / toPath(blueprintEntryName()));
         entry->entry = name;
         entry->entryClash = false;
         entry->blueprint = name == blueprintEntryName();
-        entry->params = entry->blueprint ? blueprintParamsIn(blueprint.toStdString()) : taskParamsIn(code);
+        entry->params = entry->blueprint ? blueprintParamsIn(blueprint.text.toStdString()) : taskParamsIn(code.text);
     } else {
         return true;
     }
@@ -733,7 +741,7 @@ bool TaskLibrary::setOption(const QString& id, const QString& key, const QVarian
 
 QVariantList TaskLibrary::history() const
 {
-    return QJsonDocument::fromJson(readText(m_directory.parent_path() / "task-history.json").toUtf8())
+    return QJsonDocument::fromJson(readText(m_directory.parent_path() / "task-history.json").text.toUtf8())
         .array()
         .toVariantList();
 }
@@ -862,6 +870,7 @@ bool TaskLibrary::write(const TaskEntry& entry)
 void TaskLibrary::reload()
 {
     std::vector<TaskEntry> entries;
+    QString unreadable;
     std::error_code error;
     for (std::filesystem::directory_iterator it(m_directory, error);
          !error && it != std::filesystem::directory_iterator(); it.increment(error)) {
@@ -870,14 +879,20 @@ void TaskLibrary::reload()
             continue;
         }
         const std::filesystem::path folder = it->path();
-        const QString code = readText(folder / "task.ts");
-        const QString blueprint = readText(folder / "task.gsbp");
-        if (code.isEmpty() && blueprint.isEmpty() && !std::filesystem::exists(folder / "task.json", kind)) {
+        const TaskText code = readText(folder / "task.ts");
+        const TaskText blueprint = readText(folder / "task.gsbp");
+        if (code.text.isEmpty() && blueprint.text.isEmpty() &&
+            !std::filesystem::exists(folder / "task.json", kind)) {
             continue;
         }
         TaskEntry entry{.id = QString::fromStdWString(folder.filename().wstring()), .folder = pathText(folder)};
-        const QJsonObject object = QJsonDocument::fromJson(readText(folder / "task.json").toUtf8()).object();
+        const TaskText taskJson = readText(folder / "task.json");
+        const QJsonObject object = QJsonDocument::fromJson(taskJson.text.toUtf8()).object();
         entry.name = object.value(QStringLiteral("name")).toString(entry.id);
+        if ((!code.readable || !blueprint.readable || !taskJson.readable) && unreadable.isEmpty()) {
+            unreadable = tr("The files of %1 cannot be read, so the task may not run what it shows")
+                             .arg(entry.name);
+        }
         for (const QJsonValue phone : object.value(QStringLiteral("phones")).toArray()) {
             entry.phones.append(phone.toString());
         }
@@ -900,8 +915,9 @@ void TaskLibrary::reload()
         entry.entries = entriesIn(entry.folder);
         entry.entry = entryIn(entry.folder);
         entry.entryClash = entry.entries.size() > 1 && entry.entry.isEmpty();
-        entry.blueprint = entry.entry.isEmpty() ? !blueprint.isEmpty() : entry.entry == blueprintEntryName();
-        entry.params = entry.blueprint ? blueprintParamsIn(blueprint.toStdString()) : taskParamsIn(code);
+        entry.blueprint =
+            entry.entry.isEmpty() ? !blueprint.text.isEmpty() : entry.entry == blueprintEntryName();
+        entry.params = entry.blueprint ? blueprintParamsIn(blueprint.text.toStdString()) : taskParamsIn(code.text);
         entries.push_back(std::move(entry));
     }
     std::ranges::sort(entries, [](const TaskEntry& left, const TaskEntry& right) {
@@ -909,12 +925,13 @@ void TaskLibrary::reload()
     });
     std::vector<TaskEntry> contributed;
     for (const ExtensionTask& task : m_extensionTasks) {
-        const QString code = readText(task.folder / "task.ts");
-        const QString blueprint = readText(task.folder / "task.gsbp");
-        if (code.isEmpty() && blueprint.isEmpty()) {
+        const TaskText code = readText(task.folder / "task.ts");
+        const TaskText blueprint = readText(task.folder / "task.gsbp");
+        if (code.text.isEmpty() && blueprint.text.isEmpty()) {
             continue;
         }
-        const QJsonObject object = QJsonDocument::fromJson(readText(task.folder / "task.json").toUtf8()).object();
+        const QJsonObject object =
+            QJsonDocument::fromJson(readText(task.folder / "task.json").text.toUtf8()).object();
         TaskEntry entry{.id = task.id,
                         .name = object.value(QStringLiteral("name")).toString(task.name),
                         .folder = pathText(task.folder)};
@@ -925,8 +942,9 @@ void TaskLibrary::reload()
         entry.entries = entriesIn(entry.folder);
         entry.entry = entryIn(entry.folder);
         entry.entryClash = entry.entries.size() > 1 && entry.entry.isEmpty();
-        entry.blueprint = entry.entry.isEmpty() ? !blueprint.isEmpty() : entry.entry == blueprintEntryName();
-        entry.params = entry.blueprint ? blueprintParamsIn(blueprint.toStdString()) : taskParamsIn(code);
+        entry.blueprint =
+            entry.entry.isEmpty() ? !blueprint.text.isEmpty() : entry.entry == blueprintEntryName();
+        entry.params = entry.blueprint ? blueprintParamsIn(blueprint.text.toStdString()) : taskParamsIn(code.text);
         entry.readOnly = true;
         entry.extensionId = task.extensionId;
         entry.extensionName = task.extensionName;
@@ -936,9 +954,23 @@ void TaskLibrary::reload()
         return QString::localeAwareCompare(left.name, right.name) < 0;
     });
     std::ranges::move(contributed, std::back_inserter(entries));
+    if (error) {
+        setScanProblem(tr("The folder of tasks cannot be read: %1").arg(QString::fromStdString(error.message())));
+        return;
+    }
+    setScanProblem(unreadable);
     m_entries = std::move(entries);
     refreshList();
     watch();
+}
+
+void TaskLibrary::setScanProblem(QString text)
+{
+    if (m_scanProblem == text) {
+        return;
+    }
+    m_scanProblem = std::move(text);
+    emit scanProblemChanged();
 }
 
 void TaskLibrary::refreshList()
