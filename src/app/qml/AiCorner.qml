@@ -26,7 +26,7 @@ Item {
                                                       { window: corner.window, editorUnsaved: corner.editorUnsaved })
 
     function show() {
-        if (AiChats.windowOpen) {
+        if (AiChats.windowOpen || AppSettings.values["assistant.separateWindow"] === true) {
             corner.noteNow()
             AiChats.openWindow()
             return
@@ -35,7 +35,7 @@ Item {
     }
 
     function toggle() {
-        if (AiChats.windowOpen) {
+        if (AiChats.windowOpen || AppSettings.values["assistant.separateWindow"] === true) {
             corner.noteNow()
             AiChats.openWindow()
             return

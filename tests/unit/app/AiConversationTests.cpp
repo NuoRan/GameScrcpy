@@ -112,6 +112,10 @@ public:
             reply(McpOutcome{.content = content});
             return 0;
         }
+        if (name == u"read_logs") {
+            reply(McpOutcome{.content = text(u"2026-11-24 10:00:00.000 [session] connected to Pixel")});
+            return 0;
+        }
         reply(McpOutcome{.content = text(u"done: "_s + name)});
         return 0;
     }
@@ -187,6 +191,7 @@ struct Setup {
         conversation.setPhone(u"Pixel"_s);
         conversation.setProfile(u"shooter"_s);
         conversation.setProfileName(u"Shooter"_s);
+        conversation.setSeesLogs(false);
     }
 
     [[nodiscard]] QString kind(int row) const
@@ -953,6 +958,61 @@ TEST_CASE("R11: turning the read-only tools off leaves the model without them")
         CHECK(gs::app::mcpToolKindOf(value.toObject()) != gs::app::McpToolKind::Read);
     }
     CHECK(setup.tools.calls.empty());
+}
+
+TEST_CASE("R11: what the user switches off in what the assistant can see is not sent to the model")
+{
+    Setup setup;
+    setup.script->always = replyWith(answer(u"Seen."_s));
+    REQUIRE(setup.conversation.send(u"First"_s));
+    CHECK(setup.script->requests.front().system.contains(u"Shooter"));
+    CHECK_FALSE(setup.script->requests.front().system.contains(u"the latest lines", Qt::CaseInsensitive));
+
+    setup.conversation.setSeesLogs(true);
+    setup.conversation.setSeesProfile(false);
+    setup.conversation.setSeesDevice(false);
+    const std::size_t before = setup.tools.calls.size();
+    REQUIRE(setup.conversation.send(u"Second"_s));
+    REQUIRE(setup.tools.calls.size() > before);
+    CHECK(setup.tools.calls[before].tool == u"read_logs");
+    const QString system = setup.script->requests.back().system;
+    CHECK_FALSE(system.contains(u"Shooter"));
+    CHECK_FALSE(system.contains(u"serial R58"));
+    CHECK_FALSE(system.contains(u"Pixel"));
+    CHECK(system.contains(u"the latest lines", Qt::CaseInsensitive));
+    CHECK(system.contains(u"No profile or phone is open here"));
+}
+
+TEST_CASE("R11: a blueprint open in the logic editor reaches the model when the user leaves it switched on")
+{
+    Setup setup;
+    gs::app::AiContext context = setup.conversation.context();
+    context.blueprint = u"keys/F fire.gsbp"_s;
+    setup.conversation.setContext(context);
+    setup.script->always = replyWith(answer(u"Noted."_s));
+    REQUIRE(setup.conversation.send(u"Look at it"_s));
+    CHECK(setup.script->requests.back().system.contains(u"keys/F fire.gsbp"));
+
+    setup.conversation.setSeesBlueprint(false);
+    REQUIRE(setup.conversation.send(u"Again"_s));
+    CHECK_FALSE(setup.script->requests.back().system.contains(u"keys/F fire.gsbp"));
+}
+
+TEST_CASE("R11: the scope of a conversation follows the phone and profile it is opened on")
+{
+    Setup setup;
+    gs::app::AiContext context = setup.conversation.context();
+    context.serial = u"OTHER"_s;
+    context.profile = u"racing"_s;
+    setup.conversation.setContext(context);
+    CHECK(setup.conversation.context().serial == u"OTHER");
+    CHECK(setup.conversation.context().profile == u"racing");
+
+    setup.script->always = replyWith(answer(u"Fine."_s));
+    REQUIRE(setup.conversation.send(u"Read the profile"_s));
+    REQUIRE(setup.tools.calls.size() == 1);
+    CHECK(setup.tools.calls.front().tool == u"read_profile");
+    CHECK(setup.tools.calls.front().arguments.value(u"profile"_s).toString() == u"racing");
 }
 
 TEST_CASE("R11: a question reaches a decision on each change, and stop while it waits ends the question")

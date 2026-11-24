@@ -227,6 +227,7 @@ QtObject {
     final readonly property int aiCardWidth: 400
     final readonly property int aiCardHeight: 560
     final readonly property int aiWindowSidebar: 240
+    final readonly property int aiSightRail: 280
     final readonly property int aiModelPicker: 296
     final readonly property int aiModelChip: 168
     final readonly property int aiModelList: 224

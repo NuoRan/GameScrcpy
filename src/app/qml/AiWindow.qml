@@ -52,10 +52,10 @@ Window {
     }
 
     objectName: "aiWindow"
-    width: 960
-    height: 720
-    minimumWidth: 640
-    minimumHeight: 480
+    width: 1180
+    height: 760
+    minimumWidth: 860
+    minimumHeight: 520
     visible: false
     title: qsTr("AI assistant — GameScrcpy")
     color: Theme.colors.bgBase
@@ -163,71 +163,104 @@ Window {
 
             T.ScrollBar.vertical: ScrollBar {}
 
-            delegate: Rectangle {
-                id: recentRow
+            readonly property var today: AiChats.recent.filter(entry => entry.today === true)
+            readonly property var older: AiChats.recent.filter(entry => entry.today !== true)
+
+            model: [
+                { heading: qsTr("Today"), entries: recentList.today },
+                { heading: qsTr("Earlier"), entries: recentList.older }
+            ]
+
+            delegate: Column {
+                id: group
 
                 required property var modelData
-                readonly property bool chosen: recentRow.modelData.id === AiChats.current
 
-                objectName: "aiWindowRecentRow"
-                width: ListView.view.width
-                height: Theme.size.listItem + Theme.space.sm
-                radius: Theme.radius.md
-                color: recentRow.chosen ? Theme.colors.stateSelected
-                                        : rowHover.hovered ? Theme.colors.stateHover : "transparent"
-
-                Accessible.role: Accessible.ListItem
-                Accessible.name: recentTitle.text
-                Accessible.onPressAction: AiChats.open(recentRow.modelData.id)
+                width: ListView.view ? ListView.view.width : 0
 
                 Text {
-                    id: recentTitle
-
-                    anchors.left: parent.left
-                    anchors.leftMargin: Theme.space.sm
-                    anchors.right: removeButton.left
-                    anchors.rightMargin: Theme.space.xs
-                    y: Theme.space.xs
+                    objectName: "aiWindowGroupTitle"
+                    width: parent.width
+                    x: Theme.space.sm
+                    height: modelData.entries.length > 0 ? implicitHeight + Theme.space.xs : 0
+                    visible: modelData.entries.length > 0
                     textFormat: Text.PlainText
-                    text: recentRow.modelData.title !== "" ? recentRow.modelData.title
-                                                           : qsTr("Untitled conversation")
-                    elide: Text.ElideRight
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                }
-
-                Text {
-                    anchors.left: recentTitle.left
-                    anchors.right: recentTitle.right
-                    anchors.top: recentTitle.bottom
-                    textFormat: Text.PlainText
-                    text: Qt.formatDateTime(recentRow.modelData.updated, "yyyy-MM-dd hh:mm")
-                    elide: Text.ElideRight
+                    text: group.modelData.heading
                     color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
+                    font.pixelSize: Theme.type.micro.size
+                    font.weight: Theme.type.micro.weight
                 }
 
-                HoverHandler {
-                    id: rowHover
+                Repeater {
+                    model: group.modelData.entries
 
-                    cursorShape: Qt.PointingHandCursor
-                }
+                    delegate: Rectangle {
+                        id: recentRow
 
-                TapHandler {
-                    onTapped: AiChats.open(recentRow.modelData.id)
-                }
+                        required property var modelData
+                        readonly property bool chosen: recentRow.modelData.id === AiChats.current
 
-                ToolbarButton {
-                    id: removeButton
+                        objectName: "aiWindowRecentRow"
+                        width: group.width
+                        height: Theme.size.listItem + Theme.space.sm
+                        radius: Theme.radius.md
+                        color: recentRow.chosen ? Theme.colors.stateSelected
+                                                : rowHover.hovered ? Theme.colors.stateHover : "transparent"
 
-                    objectName: "aiWindowRemove"
-                    anchors.right: parent.right
-                    anchors.rightMargin: Theme.space.xxs
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: rowHover.hovered || recentRow.chosen
-                    iconName: "trash-2"
-                    text: qsTr("Delete this conversation")
-                    onClicked: AiChats.remove(recentRow.modelData.id)
+                        Accessible.role: Accessible.ListItem
+                        Accessible.name: recentTitle.text
+                        Accessible.onPressAction: AiChats.open(recentRow.modelData.id)
+
+                        Text {
+                            id: recentTitle
+
+                            anchors.left: parent.left
+                            anchors.leftMargin: Theme.space.sm
+                            anchors.right: removeButton.left
+                            anchors.rightMargin: Theme.space.xs
+                            y: Theme.space.xs
+                            textFormat: Text.PlainText
+                            text: recentRow.modelData.title !== "" ? recentRow.modelData.title
+                                                                   : qsTr("Untitled conversation")
+                            elide: Text.ElideRight
+                            color: Theme.colors.textPrimary
+                            font.pixelSize: Theme.type.label.size
+                        }
+
+                        Text {
+                            anchors.left: recentTitle.left
+                            anchors.right: recentTitle.right
+                            anchors.top: recentTitle.bottom
+                            textFormat: Text.PlainText
+                            text: Qt.formatDateTime(recentRow.modelData.updated, "yyyy-MM-dd hh:mm")
+                            elide: Text.ElideRight
+                            color: Theme.colors.textTertiary
+                            font.pixelSize: Theme.type.caption.size
+                        }
+
+                        HoverHandler {
+                            id: rowHover
+
+                            cursorShape: Qt.PointingHandCursor
+                        }
+
+                        TapHandler {
+                            onTapped: AiChats.open(recentRow.modelData.id)
+                        }
+
+                        ToolbarButton {
+                            id: removeButton
+
+                            objectName: "aiWindowRemove"
+                            anchors.right: parent.right
+                            anchors.rightMargin: Theme.space.xxs
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: rowHover.hovered || recentRow.chosen
+                            iconName: "trash-2"
+                            text: qsTr("Delete this conversation")
+                            onClicked: AiChats.remove(recentRow.modelData.id)
+                        }
+                    }
                 }
             }
         }
@@ -262,14 +295,41 @@ Window {
                 objectName: "aiWindowWhere"
                 anchors.left: headerIcon.right
                 anchors.leftMargin: Theme.space.sm
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.space.lg
+                anchors.right: headerActions.left
+                anchors.rightMargin: Theme.space.sm
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
                 text: root.whereText
                 elide: Text.ElideRight
                 color: Theme.colors.textSecondary
                 font.pixelSize: Theme.type.label.size
+            }
+
+            Row {
+                id: headerActions
+
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.space.sm
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.space.xxs
+
+                ToolbarButton {
+                    objectName: "aiWindowPin"
+                    iconName: "pin"
+                    text: qsTr("Keep on top")
+                    selected: AiAssistant.windowOnTop
+                    onClicked: AiAssistant.setWindowOnTop(!AiAssistant.windowOnTop)
+                }
+
+                ToolbarButton {
+                    objectName: "aiWindowBack"
+                    iconName: "arrow-left"
+                    text: qsTr("Back to the main window")
+                    onClicked: {
+                        AiChats.windowOpen = false
+                        root.close()
+                    }
+                }
             }
 
             Rectangle {
@@ -283,7 +343,7 @@ Window {
         AiPanel {
             objectName: "aiWindowPanel"
             anchors.left: parent.left
-            anchors.right: parent.right
+            anchors.right: sightRail.left
             anchors.top: header.bottom
             anchors.bottom: parent.bottom
             color: "transparent"
@@ -291,13 +351,62 @@ Window {
             shown: root.active
             editorUnsaved: root.context.editorUnsaved === true
         }
+
+        Rectangle {
+            id: sightRail
+
+            objectName: "aiWindowSightRail"
+            anchors.right: parent.right
+            anchors.top: header.bottom
+            anchors.bottom: parent.bottom
+            width: Theme.size.aiSightRail
+            color: Theme.colors.bgRaised
+
+            Rectangle {
+                anchors.left: parent.left
+                width: Theme.size.stroke
+                height: parent.height
+                color: Theme.colors.strokeSubtle
+            }
+
+            Flickable {
+                id: sightScroll
+
+                objectName: "aiWindowSightScroll"
+                anchors.fill: parent
+                anchors.margins: Theme.space.lg
+                contentWidth: width
+                contentHeight: sightColumn.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+
+                T.ScrollBar.vertical: ScrollBar {}
+
+                AiSightPanel {
+                    id: sightColumn
+
+                    objectName: "aiWindowSight"
+                    width: sightScroll.width
+                    context: root.context
+                }
+            }
+        }
     }
 
     Component.onCompleted: {
+        flags = AiAssistant.windowOnTop ? Qt.Window | Qt.WindowStaysOnTopHint : Qt.Window
         chrome.attach()
         if (AppSettings.placeWindow(root, "assistant"))
             root.showMaximized()
         else
             root.show()
+    }
+
+    Connections {
+        target: AiAssistant
+
+        function onSetupChanged() {
+            root.flags = AiAssistant.windowOnTop ? Qt.Window | Qt.WindowStaysOnTopHint : Qt.Window
+        }
     }
 }

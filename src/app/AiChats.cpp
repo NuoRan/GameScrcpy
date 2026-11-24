@@ -782,10 +782,13 @@ AiChats* AiChats::create(QQmlEngine*, QJSEngine*)
 QVariantList AiChats::recent() const
 {
     QVariantList list;
+    const QDateTime today = QDateTime::currentDateTime().date().startOfDay();
     for (const Entry& entry : m_entries) {
+        const QDateTime updated = QDateTime::fromMSecsSinceEpoch(entry.updated);
         list.append(QVariantMap{{u"id"_s, entry.id},
                                 {u"title"_s, entry.title},
-                                {u"updated"_s, QDateTime::fromMSecsSinceEpoch(entry.updated)}});
+                                {u"updated"_s, updated},
+                                {u"today"_s, updated >= today}});
     }
     return list;
 }

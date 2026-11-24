@@ -242,6 +242,36 @@ SettingCard {
         path: "assistant.mirrorBubble"
     }
 
+    SwitchSetting {
+        objectName: "aiReadTools"
+        path: "assistant.readTools"
+    }
+
+    SwitchSetting {
+        objectName: "aiAskBeforeChanges"
+        path: "assistant.askBeforeChanges"
+    }
+
+    SwitchSetting {
+        objectName: "aiPhoneTools"
+        path: "assistant.phoneTools"
+    }
+
+    SwitchSetting {
+        id: separateWindowRow
+
+        objectName: "aiSeparateWindow"
+        path: "assistant.separateWindow"
+    }
+
+    SwitchSetting {
+        objectName: "aiWindowOnTop"
+        path: "assistant.windowOnTop"
+        visible: separateWindowRow.value === true
+        nested: true
+        divider: false
+    }
+
     SettingsRow {
         objectName: "aiHistory"
         width: parent ? parent.width : implicitWidth

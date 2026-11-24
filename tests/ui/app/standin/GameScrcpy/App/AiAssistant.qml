@@ -19,9 +19,25 @@ QtObject {
     property string testMessage: ""
     property bool ready: false
     property var calls: []
+    property bool windowOnTop: false
+    property bool separateWindow: false
+    property bool readTools: true
+    property bool askBeforeChanges: true
+    property bool phoneTools: false
+    property var defaultChoice: ({ model: "", think: false, effort: "", longContext: false })
+    property string providerId: ""
+    property var models: []
+    property string modelsState: ""
+    property string modelsProblem: ""
 
     function traits(model) {
         return ({})
+    }
+
+    function setWindowOnTop(on) {
+        windowOnTop = on
+        calls = calls.concat([{ call: "windowOnTop", on: on }])
+        return true
     }
 
     function saveKey(key) {
