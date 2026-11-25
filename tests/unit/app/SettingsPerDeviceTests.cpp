@@ -262,9 +262,43 @@ TEST_CASE("R12: the live facts of a phone are given only while it is connected, 
     CHECK(changed == 2);
     CHECK_FALSE(facts.connected());
     CHECK(facts.codecs().isEmpty());
+    CHECK(facts.factFor(QStringLiteral("video.maxSize")).isEmpty());
 
     facts.setDeviceId(QStringLiteral("aid:2"));
     CHECK(facts.deviceId() == QStringLiteral("aid:2"));
+}
+
+TEST_CASE("R12: the live facts say what the phone sends, how fast it runs and which codecs it offers")
+{
+    DeviceSettingFacts facts(QStringLiteral("aid:1"));
+    CHECK(facts.factFor(QStringLiteral("video.maxSize")).isEmpty());
+    CHECK(facts.factFor(QStringLiteral("video.maxFps")).isEmpty());
+    CHECK(facts.factFor(QStringLiteral("video.codec")).isEmpty());
+
+    DeviceSettingFacts::Values values;
+    values.connected = true;
+    values.screen = QSize(2400, 1080);
+    values.video = QSize(1920, 864);
+    values.refreshHz = 120.0;
+    values.codecs = {QStringLiteral("H.264"), QStringLiteral("H.265"), QStringLiteral("AV1")};
+    facts.setValues(values);
+
+    CHECK(facts.factFor(QStringLiteral("video.maxSize")) == QStringLiteral("Phone 2400 × 1080 → sends 1920 × 864"));
+    CHECK(facts.factFor(QStringLiteral("video.maxFps")) == QStringLiteral("Now 120 Hz"));
+    CHECK(facts.factFor(QStringLiteral("video.codec")) == QStringLiteral("Supports H.264 · H.265 · AV1"));
+    CHECK(facts.factFor(QStringLiteral("display.sharpness")).isEmpty());
+}
+
+TEST_CASE("R12: a phone that is connected but has no picture gives no live facts")
+{
+    DeviceSettingFacts facts(QStringLiteral("aid:1"));
+    DeviceSettingFacts::Values values;
+    values.connected = true;
+    values.refreshHz = 60.0;
+    facts.setValues(values);
+    CHECK(facts.factFor(QStringLiteral("video.maxSize")).isEmpty());
+    CHECK(facts.factFor(QStringLiteral("video.maxFps")) == QStringLiteral("Now 60 Hz"));
+    CHECK(facts.factFor(QStringLiteral("video.codec")).isEmpty());
 }
 
 TEST_CASE("R12: the screenshot location and copying afterwards are saved, and the defaults stay out of the file")

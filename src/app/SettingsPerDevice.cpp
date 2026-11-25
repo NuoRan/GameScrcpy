@@ -272,4 +272,35 @@ void DeviceSettingFacts::setValues(const Values& values)
     emit changed();
 }
 
+QString DeviceSettingFacts::factFor(const QString& path) const
+{
+    if (!m_values.connected) {
+        return {};
+    }
+    if (path == u"video.maxSize") {
+        if (m_values.screen.isEmpty() || m_values.video.isEmpty()) {
+            return {};
+        }
+        return QCoreApplication::translate("Settings", "Phone %1 × %2 → sends %3 × %4")
+            .arg(m_values.screen.width())
+            .arg(m_values.screen.height())
+            .arg(m_values.video.width())
+            .arg(m_values.video.height());
+    }
+    if (path == u"video.maxFps") {
+        if (m_values.refreshHz <= 0.0) {
+            return {};
+        }
+        return QCoreApplication::translate("Settings", "Now %1 Hz")
+            .arg(QString::number(m_values.refreshHz, 'g', 4));
+    }
+    if (path == u"video.codec") {
+        if (m_values.codecs.isEmpty()) {
+            return {};
+        }
+        return QCoreApplication::translate("Settings", "Supports %1").arg(m_values.codecs.join(u" · "));
+    }
+    return {};
+}
+
 }

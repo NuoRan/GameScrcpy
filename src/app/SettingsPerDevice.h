@@ -131,6 +131,7 @@ public:
 
     void setDeviceId(const QString& deviceId);
     void setValues(const Values& values);
+    [[nodiscard]] Q_INVOKABLE QString factFor(const QString& path) const;
 
 signals:
     void deviceIdChanged();
