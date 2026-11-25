@@ -730,7 +730,7 @@ void UsageIndex::composeNode(std::string_view file, const Asset& asset, const Co
         if (kind.empty() || name.empty() || !m_resources.has(kind, name)) {
             return;
         }
-        addPlace(uses, resourceUseKey(kind, name), place(label("type:" + std::string(kind), std::string(kind))));
+        addPlace(uses, resourceUseKey(kind, name), place(label("ref:resource" + std::string(kind), "Resource")));
     };
     for (const PinSpec& pin : spec.inputs) {
         const std::string kind = pinResourceKind(pin.type);
