@@ -5,7 +5,6 @@
 #include <QString>
 #include <QStringList>
 
-#include <string>
 #include <vector>
 
 using gs::app::autoConnectTarget;
@@ -69,8 +68,9 @@ TEST_CASE("R12: the undo of a forgotten phone gives a new token each time and ke
     ForgottenPhones forgotten;
     QStringList tokens;
     for (std::size_t i = 0; i < ForgottenPhones::kMaxKept + 2; ++i) {
-        ForgottenPhone phone{.deviceId = QStringLiteral("id-%1").arg(i)};
-        phone.keys = {QStringLiteral("key-%1").arg(i)};
+        const int number = static_cast<int>(i);
+        ForgottenPhone phone{.deviceId = QStringLiteral("id-%1").arg(number)};
+        phone.keys = {QStringLiteral("key-%1").arg(number)};
         tokens.append(forgotten.add(phone));
     }
     CHECK(forgotten.size() == ForgottenPhones::kMaxKept);

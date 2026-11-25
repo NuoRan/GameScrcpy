@@ -5,6 +5,7 @@
 #include <QString>
 #include <QStringList>
 
+using gs::app::SyncActions;
 using gs::app::SyncGroups;
 
 namespace {

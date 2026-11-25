@@ -609,6 +609,7 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
     connect(this, &QAbstractItemModel::rowsRemoved, this, &DeviceManager::bumpLinks);
     connect(&m_settings, &AppSettings::valuesChanged, this, &DeviceManager::bumpLinks);
     connect(&m_settings, &AppSettings::devicesChanged, this, &DeviceManager::bumpLinks);
+    connect(&m_settings, &AppSettings::devicesChanged, this, &DeviceManager::rememberedProfilesChanged);
     prepareTray();
 }
 
@@ -3664,6 +3665,7 @@ void DeviceManager::setSession(const QString& serial, const session::SessionStat
     if (state.phase == session::SessionPhase::Streaming && !wasStreaming) {
         row.inputDropped.clear();
         row.inputMergedTold = false;
+        m_autoConnectDone = true;
         if (row.demo == nullptr && row.capture == nullptr && !isBoxRow(row)) {
             const QString identity = identityOf(row);
             m_settings.setLastPhone(identity.isEmpty() ? row.serial : identity);
@@ -5314,6 +5316,9 @@ QString DeviceManager::forgetPhone(const QString& serial)
     }
     if (!recentAddress.isEmpty()) {
         m_settings.forgetConnection(recentAddress);
+    }
+    if (!identity.isEmpty() && m_settings.lastPhone() == identity) {
+        m_settings.setLastPhone({});
     }
     qInfo("forgot %s (%s): its own settings are gone", qUtf8Printable(row.name()), qUtf8Printable(serial));
     rowChanged(index);
