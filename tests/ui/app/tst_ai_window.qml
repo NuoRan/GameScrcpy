@@ -33,6 +33,14 @@ Item {
         }
     }
 
+    Component {
+        id: settingsMaker
+
+        Source.AiSettings {
+            width: root.width
+        }
+    }
+
     TestCase {
         id: test
 
@@ -49,6 +57,8 @@ Item {
             AiChats.current = ""
             AiChats.windowOpen = false
             AiChats.lastContext = ({})
+            AiChats.removeProblem = ""
+            AiChats.clearProblem = ""
             AiAssistant.service = "openai"
             AiAssistant.ready = false
             AiAssistant.windowOnTop = false
@@ -229,6 +239,72 @@ Item {
             const card = findChild(panel, "aiPermission")
             verify(card !== null)
             compare(card.visible, true)
+        }
+
+        function test_R12_deletingAConversationThatFailsShowsTheReason() {
+            AiChats.recent = [{ id: "a", title: "Kept", updated: new Date(), today: true }]
+            AiChats.current = "a"
+            AiChats.removeProblem = "The conversation file could not be deleted"
+            const window = makeWindow()
+            const remove = findChild(window.contentItem, "aiWindowRemove")
+            verify(remove !== null)
+            verify(remove.visible)
+            mouseClick(remove)
+            compare(AiChats.calls.filter(call => call.call === "remove").length, 1)
+            const notice = findChild(window, "aiWindowNotice")
+            verify(notice !== null)
+            tryVerify(() => notice.opened)
+            compare(findChild(notice.contentItem, "message").text,
+                    "The conversation file could not be deleted")
+        }
+
+        function test_R12_deletingAConversationThatWorksShowsNothing() {
+            AiChats.recent = [{ id: "a", title: "Kept", updated: new Date(), today: true }]
+            AiChats.current = "a"
+            const window = makeWindow()
+            const remove = findChild(window.contentItem, "aiWindowRemove")
+            verify(remove !== null)
+            verify(remove.visible)
+            mouseClick(remove)
+            compare(AiChats.calls.filter(call => call.call === "remove").length, 1)
+            const notice = findChild(window, "aiWindowNotice")
+            verify(notice !== null)
+            verify(!notice.opened)
+        }
+
+        function test_R12_deletingAllThatFailsInTheSettingsCardShowsTheReason() {
+            AiChats.recent = [{ id: "a", title: "Kept", updated: new Date(), today: true }]
+            AiChats.clearProblem = "The archive of the conversation could not be deleted"
+            const settings = settingsMaker.createObject(root)
+            verify(settings !== null)
+            test.panel = settings
+            waitForItemPolished(settings)
+            const clear = findChild(settings, "aiHistoryClear")
+            verify(clear !== null)
+            verify(clear.enabled)
+            clear.clicked()
+            compare(AiChats.calls.filter(call => call.call === "clearAll").length, 1)
+            const notice = findChild(settings, "aiHistoryNotice")
+            verify(notice !== null)
+            tryVerify(() => notice.opened)
+            compare(findChild(notice.contentItem, "message").text,
+                    "The archive of the conversation could not be deleted")
+        }
+
+        function test_R12_deletingAllThatWorksInTheSettingsCardShowsNothing() {
+            AiChats.recent = [{ id: "a", title: "Kept", updated: new Date(), today: true }]
+            const settings = settingsMaker.createObject(root)
+            verify(settings !== null)
+            test.panel = settings
+            waitForItemPolished(settings)
+            const clear = findChild(settings, "aiHistoryClear")
+            verify(clear !== null)
+            verify(clear.enabled)
+            clear.clicked()
+            compare(AiChats.calls.filter(call => call.call === "clearAll").length, 1)
+            const notice = findChild(settings, "aiHistoryNotice")
+            verify(notice !== null)
+            verify(!notice.opened)
         }
     }
 }

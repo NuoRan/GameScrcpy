@@ -257,7 +257,11 @@ Window {
                             visible: rowHover.hovered || recentRow.chosen
                             iconName: "trash-2"
                             text: qsTr("Delete this conversation")
-                            onClicked: AiChats.remove(recentRow.modelData.id)
+                            onClicked: {
+                                const problem = AiChats.remove(recentRow.modelData.id)
+                                if (problem !== "")
+                                    notice.show(problem, "bad")
+                            }
                         }
                     }
                 }
@@ -404,5 +408,11 @@ Window {
         function onSetupChanged() {
             root.flags = AiAssistant.windowOnTop ? Qt.Window | Qt.WindowStaysOnTopHint : Qt.Window
         }
+    }
+
+    Toast {
+        id: notice
+
+        objectName: "aiWindowNotice"
     }
 }

@@ -8,6 +8,8 @@ QtObject {
     property string current: ""
     property bool windowOpen: false
     property string problem: ""
+    property string removeProblem: ""
+    property string clearProblem: ""
     property var lastContext: ({})
     property int menuShown: 20
     readonly property var conversation: AiConversation
@@ -30,11 +32,12 @@ QtObject {
 
     function remove(id) {
         calls = calls.concat([{ call: "remove", id: id }])
-        return ""
+        return removeProblem
     }
 
     function clearAll() {
         calls = calls.concat([{ call: "clearAll" }])
+        return clearProblem
     }
 
     function send(text, context) {
