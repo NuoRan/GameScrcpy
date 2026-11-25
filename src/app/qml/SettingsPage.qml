@@ -19,7 +19,7 @@ Item {
     readonly property int phoneAndroid: phone.android ?? 0
     readonly property bool audioPhoneSoundPossible: phoneAndroid === 0 || phoneAndroid >= 13
     readonly property string audioPhoneSoundFact: phoneAndroid > 0 && phoneAndroid < 13
-                                                   ? qsTr("Keeping the phone's sound needs Android 13 or later.") : ""
+                                                   ? qsTr("Playing the sound on the phone too needs Android 13 or later.") : ""
     readonly property var ownGrants: HardwareAccess.grants["mine"] ?? []
     readonly property var ownFolders: FileAccess.folders["mine"] ?? []
     readonly property var settingsPanels: ExtensionPanels.panels.filter(entry => entry.where === "settings")

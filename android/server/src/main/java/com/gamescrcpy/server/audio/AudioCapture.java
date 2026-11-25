@@ -21,7 +21,6 @@ final class AudioCapture implements AutoCloseable {
     private final AudioTimestamp timestamp = new AudioTimestamp();
     private long framesRead;
 
-    @SuppressLint({"MissingPermission", "WrongConstant"})
     AudioCapture(boolean microphone, boolean duplicate) throws AudioException {
         final AudioFormat format = new AudioFormat.Builder()
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
@@ -62,6 +61,7 @@ final class AudioCapture implements AutoCloseable {
         }
     }
 
+    @SuppressLint({"MissingPermission", "WrongConstant"})
     private static AudioRecord openRecord(boolean microphone, AudioFormat format) throws AudioException {
         final AudioRecord.Builder builder = new AudioRecord.Builder()
                 .setAudioSource(microphone ? MediaRecorder.AudioSource.MIC : MediaRecorder.AudioSource.REMOTE_SUBMIX)

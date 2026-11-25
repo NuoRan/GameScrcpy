@@ -331,14 +331,14 @@ struct Audio {
                    .scope = Scope::Device});
         v.choice("source", m.source, kSoundSourceNames,
                  {.title = GS_TRANSLATE_NOOP("Settings", "Sound source"),
-                  .description = GS_TRANSLATE_NOOP("Settings", "The microphone takes the phone's voice instead of "
-                                                               "the sound it plays."),
+                  .description = GS_TRANSLATE_NOOP("Settings", "The microphone records the sound around the phone, "
+                                                               "such as your voice, instead of what the phone plays."),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "microphone mic record voice audio source sound narrate"),
                   .scope = Scope::Device});
         v.boolean("phoneSound", m.phoneSound,
-                  {.title = GS_TRANSLATE_NOOP("Settings", "The phone keeps playing"),
-                   .description = GS_TRANSLATE_NOOP("Settings", "Android 13 and later. Some apps do not allow "
-                                                                "their sound to be taken, and stay silent here."),
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Play the sound on the phone too"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Android 13 and later. Apps that do not allow their "
+                                                                "sound to be captured stay silent on this computer."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "phone speaker keep playing duplicate audio dup "
                                                              "device sound"),
                    .scope = Scope::Device});

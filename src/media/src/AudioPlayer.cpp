@@ -127,6 +127,7 @@ struct AudioPlayer::State {
         }
         pcmRaw = true;
         return {};
+    }
 
     Expected<void, std::string> playRaw(std::span<const std::uint8_t> bytes, std::int64_t ptsUs)
     {
@@ -202,6 +203,10 @@ struct AudioPlayer::State {
             return makeUnexpected(ffmpegFailure("allocating the decoder", AVERROR(ENOMEM)));
         }
         decoder->pkt_timebase = AVRational{1, 1'000'000};
+        if (described) {
+            decoder->sample_rate = static_cast<int>(described->sampleRate);
+            av_channel_layout_default(&decoder->ch_layout, described->channels);
+        }
         decoder->extradata =
             static_cast<std::uint8_t*>(av_mallocz(configuration.size() + AV_INPUT_BUFFER_PADDING_SIZE));
         if (decoder->extradata == nullptr) {

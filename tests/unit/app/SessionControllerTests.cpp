@@ -330,6 +330,7 @@ TEST_CASE("R12: the sound source and the phone's own speaker go out in the sound
     Rig rig;
     Settings settings = wantedSettings();
     settings.audio.source = gs::app::settings::SoundSource::Microphone;
+    settings.audio.phoneSound = true;
     rig.controller().start(session::TransportChoice::AdbTunnel, settings);
 
     REQUIRE(rig.device().waitForReceived<protocol::ConfigureAudio>(1, 20s));
