@@ -106,6 +106,20 @@ public final class VideoStreamer implements Runnable {
         }
     }
 
+    public void restart(String reason) {
+        final boolean opened;
+        synchronized (lock) {
+            opened = !stopped && current != null;
+            if (opened) {
+                interruptLocked();
+            }
+        }
+        Log.i(opened ? "the computer asks for the encoder to be rebuilt (" + reason
+                              + "); the display and the settings stay, the encoder is created again"
+                     : "the computer asks for the encoder to be rebuilt (" + reason
+                              + "); no encoder is open, so its next first frame is a key frame anyway");
+    }
+
     private void requestKeyFrameLocked() {
         if (current == null) {
             return;
@@ -187,11 +201,16 @@ public final class VideoStreamer implements Runnable {
                 final EncoderLadder.Attempt attempt = ladder.current(display.width(), display.height());
                 if (attempt == null) {
                     final String skipped = ladder.skippedSizes();
+                    final String why = ladder.namesMissingEncoder()
+                            ? "the encoder the video settings name is not on this phone"
+                            : "no video encoder works on this device";
                     listener.notice(NoticeLevel.ERROR, ErrorCode.ENCODER_FAILURE,
-                            "no video encoder works on this device" + (lastFailure.isEmpty() ? ""
-                                    : "; last failure: " + lastFailure)
+                            why + (lastFailure.isEmpty() ? "" : "; last failure: " + lastFailure)
                                     + (skipped.isEmpty() ? "" : "; " + skipped));
                     return;
+                }
+                if (ladder.namesOneEncoder()) {
+                    Log.i("the video settings name the encoder " + attempt.encoder() + ", so no other one is tried");
                 }
                 stream(attempt, display, wanted);
             }
@@ -210,7 +229,7 @@ public final class VideoStreamer implements Runnable {
         if (wanted.sameEncoding(ladderSettings)) {
             return;
         }
-        ladder = new EncoderLadder(wanted.codec(), encoders, wanted.maxSize(), sizeSupport);
+        ladder = new EncoderLadder(wanted.codec(), encoders, wanted.maxSize(), sizeSupport, wanted.encoder());
         ladderSettings = wanted;
         forgetEncoderFailures();
     }
