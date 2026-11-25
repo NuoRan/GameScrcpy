@@ -83,7 +83,7 @@ TEST_CASE("ffmpeg: the shipped libraries are the LGPL 2.1 build BUILDINFO.md and
 
 TEST_CASE("ffmpeg: the decoders the client uses (ADR-0046)")
 {
-    for (const char* name : {"h264", "hevc", "av1", "libdav1d", "opus", "aac"}) {
+    for (const char* name : {"h264", "hevc", "av1", "libdav1d", "opus", "aac", "flac"}) {
         CAPTURE(name);
         CHECK(avcodec_find_decoder_by_name(name) != nullptr);
     }
