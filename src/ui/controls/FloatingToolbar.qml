@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import GameScrcpy.Theme
 
 Item {
@@ -82,25 +81,14 @@ Item {
             y: (toolbar.opacity - 1) * (Theme.space.xs + Theme.space.xxs)
         }
 
-        RectangularShadow {
-            anchors.fill: face
-            visible: !toolbar.flat
-            radius: face.radius
-            offset.y: Theme.shadow.keyOffset
-            blur: Theme.shadow.keyBlur
-            color: Theme.shadow.key
-        }
-
-        Rectangle {
+        GlassPanel {
             id: face
 
             objectName: "face"
             anchors.fill: parent
             visible: !toolbar.flat
+            level: GlassPanel.Thick
             radius: height / 2
-            color: Theme.reducedTransparency ? Theme.colors.bgElevated : Theme.colors.bgFrosted
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.strokeStrong
         }
 
         Row {

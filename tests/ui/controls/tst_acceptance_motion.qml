@@ -46,11 +46,12 @@ Item {
 
         function test_reduceTransparencyDrawsTheCapsuleSolid() {
             verify(capsule.visible)
-            verify(Qt.colorEqual(capsule.color, Theme.colors.bgFrosted))
+            const pill = findChild(capsule, "lockMark").parent.parent
+            verify(pill.color.a < 1)
             Theme.reducedTransparency = true
-            verify(Qt.colorEqual(capsule.color, Theme.colors.bgElevated))
+            compare(pill.color.a, 1)
             Theme.reducedTransparency = false
-            verify(Qt.colorEqual(capsule.color, Theme.colors.bgFrosted))
+            verify(pill.color.a < 1)
         }
     }
 }

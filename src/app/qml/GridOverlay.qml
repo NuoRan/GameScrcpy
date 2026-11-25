@@ -93,7 +93,7 @@ Item {
     Binding {
         target: overlay.Window.window
         property: "color"
-        value: Theme.colors.bgBase
+        value: Theme.glass.frame
         when: overlay.Window.window !== null
     }
 
@@ -450,9 +450,9 @@ Item {
                 objectName: "gridFrame"
                 anchors.fill: parent
                 radius: Theme.radius.lg
-                color: Theme.colors.bgRaised
-                border.width: cell.chosen ? Theme.size.focusRing : Theme.size.stroke
-                border.color: cell.chosen ? Theme.colors.accent : Theme.colors.strokeSubtle
+                color: Theme.glass.island
+                border.width: cell.chosen ? Theme.size.focusRing : 0
+                border.color: Theme.colors.accent
             }
 
             Rectangle {
@@ -463,21 +463,13 @@ Item {
                 height: Math.max(0, parent.height - overlay.headerHeight - overlay.inset)
                 bottomLeftRadius: Math.max(0, Theme.radius.lg - overlay.inset)
                 bottomRightRadius: Math.max(0, Theme.radius.lg - overlay.inset)
-                color: Theme.colors.bgSunken
+                color: Theme.glass.well
             }
 
             Item {
                 objectName: "gridHeader"
                 width: parent.width
                 height: overlay.headerHeight
-
-                Rectangle {
-                    x: overlay.inset
-                    anchors.bottom: parent.bottom
-                    width: Math.max(0, parent.width - 2 * overlay.inset)
-                    height: Theme.size.stroke
-                    color: Theme.colors.strokeSubtle
-                }
 
                 Rectangle {
                     id: dot

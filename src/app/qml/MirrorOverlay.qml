@@ -531,9 +531,7 @@ Item {
         y: overlay.pictureRect.y
         width: overlay.pictureRect.width
         height: overlay.pictureRect.height
-        color: Theme.colors.bgSunken
-        border.width: Theme.size.stroke
-        border.color: Theme.colors.strokeSubtle
+        color: Theme.glass.well
 
         Column {
             id: noPictureBody
@@ -602,10 +600,18 @@ Item {
         width: Math.min(Theme.size.toastMaxWidth + Theme.space.x3l, overlay.width - 2 * Theme.space.xl)
         height: content.implicitHeight + 2 * Theme.space.lg
         radius: Theme.radius.xl
-        color: Theme.reducedTransparency ? Theme.colors.bgElevated : Theme.colors.bgFrosted
-        border.width: Theme.size.stroke
-        border.color: Theme.colors.strokeStrong
+        color: Theme.glass.thick
         Accessible.role: Accessible.AlertMessage
+
+        SoftShadow {
+            z: -1
+            anchors.fill: parent
+            radius: desktopHintCard.radius
+            color: Theme.glass.floatFar.color
+            blur: Theme.glass.floatFar.blur
+            spread: Theme.glass.floatFar.spread
+            offset: Theme.glass.floatFar.offset
+        }
 
         Column {
             id: content
@@ -752,9 +758,7 @@ Item {
         implicitWidth: phoneStatusText.implicitWidth + 2 * Theme.space.sm
         implicitHeight: Theme.size.pill
         radius: height / 2
-        color: Theme.reducedTransparency ? Theme.colors.bgElevated : Theme.colors.bgFrosted
-        border.width: Theme.size.stroke
-        border.color: Theme.colors.strokeStrong
+        color: Theme.glass.thick
 
         Accessible.role: Accessible.StaticText
         Accessible.name: phoneStatusLine.text
@@ -797,15 +801,7 @@ Item {
         anchors.top: parent.top
         height: overlay.pinnedBarHeight
         visible: overlay.toolbarPinned && !overlay.mini && !overlay.editing
-        color: Theme.colors.bgBase
-
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: Theme.size.stroke
-            color: Theme.colors.strokeSubtle
-        }
+        color: Theme.glass.thick
     }
 
     Item {
@@ -837,17 +833,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             visible: !overlay.toolbarPinned || overlay.editing
-            color: overlay.editing || titleBarItem.fixedRow ? Theme.colors.bgBase
-                 : Theme.reducedTransparency ? Theme.colors.bgElevated : Theme.colors.bgFrosted
-
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                height: Theme.size.stroke
-                visible: titleBarItem.fixedRow
-                color: Theme.colors.strokeSubtle
-            }
+            color: Theme.glass.thick
         }
 
         Text {
@@ -2340,7 +2326,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             visible: fileDrop.containsDrag
-            color: Theme.colors.bgFrosted
+            color: Theme.glass.thick
             border.width: Theme.size.focusRing
             border.color: Theme.colors.accentLine
 
