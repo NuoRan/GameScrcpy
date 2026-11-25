@@ -366,6 +366,8 @@ qt_add_qml_module(GameScrcpy
         LogicReferences.h
         LogicServices.cpp
         LogicServices.h
+        LogicUsage.cpp
+        LogicUsage.h
         LogicUploads.cpp
         LogicUploads.h
         McpBlueprint.cpp

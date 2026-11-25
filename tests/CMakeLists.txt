@@ -601,6 +601,7 @@ if(GS_BUILD_APP)
             unit/app/LocalServersTests.cpp
             unit/app/LogFileTests.cpp
             unit/app/LogicReferencesTests.cpp
+            unit/app/LogicUsageTests.cpp
             unit/app/McpRelayTests.cpp
             unit/app/McpServerTests.cpp
             unit/app/McpTestSupport.h
@@ -1446,6 +1447,7 @@ gs_add_unit_test(gs_bp_tests
         unit/bp/TaskCompileTests.cpp
         unit/bp/SampleComponentTests.cpp
         unit/bp/TypeTests.cpp
+        unit/bp/UsageTests.cpp
         unit/bp/ViewTests.cpp
     LIBRARIES
         gs::bp
