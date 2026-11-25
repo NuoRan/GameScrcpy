@@ -5,6 +5,7 @@
 #include "Engine.h"
 
 #include <gs/bp/Compile.h>
+#include <gs/bp/Starter.h>
 
 #include <doctest/doctest.h>
 
@@ -39,7 +40,11 @@ public:
     void swipe(std::uint64_t, Point, Point, double) override {}
     void key(std::string_view, bool) override {}
     std::vector<ControlInfo> controls() override { return listed; }
-    bool pressControl(std::string_view, bool) override { return false; }
+    bool pressControl(std::string_view id, bool down) override
+    {
+        presses.emplace_back(std::string(id), down);
+        return true;
+    }
     bool enableControl(std::string_view, bool) override { return true; }
     std::vector<StateInfo> states() override { return {}; }
     std::optional<VarValue> stateValue(std::string_view) override { return std::nullopt; }
@@ -65,6 +70,7 @@ public:
     [[nodiscard]] const std::vector<std::string>& toasts() const noexcept { return m_toasts; }
 
     std::vector<ControlInfo> listed;
+    std::vector<std::pair<std::string, bool>> presses;
 
 private:
     std::vector<std::string> m_toasts;
@@ -162,6 +168,18 @@ public:
         m_engine.event("key", std::string(name), down ? "true" : "false");
     }
 
+    void component(std::string_view id, bool down)
+    {
+        m_engine.event("control", std::string(id), down ? "true" : "false");
+        m_engine.frame();
+    }
+
+    void status(std::string_view id, std::string_view json)
+    {
+        m_engine.event("status", std::string(id), std::string(json));
+        m_engine.frame();
+    }
+
     [[nodiscard]] std::optional<std::uint64_t> takeFind() { return m_services->takeFind(); }
 
     void runTimers()
@@ -188,6 +206,8 @@ public:
     }
 
     [[nodiscard]] std::vector<std::string> toasts() const { return m_services->toasts(); }
+
+    [[nodiscard]] std::vector<std::pair<std::string, bool>> presses() const { return m_services->presses; }
 
     [[nodiscard]] bool failed() const
     {
@@ -2044,4 +2064,97 @@ TEST_CASE("R11: a position left empty in a key file is the place of its componen
     INFO((here.diagnostics.empty() ? std::string() : here.diagnostics.front().text));
     REQUIRE(here.ok);
     CHECK(here.javascript.find("globalThis.controls[\"holdF\"].position") != std::string::npos);
+}
+
+namespace {
+
+std::string compileStarterOf(std::string_view module, std::string* problem)
+{
+    std::shared_ptr<gs::bp::Context> context = bp_test::context(std::string(module));
+    const gs::bp::Asset starter = gs::bp::controlStarter(*context, context->ownControl);
+    const gs::bp::CompileResult result =
+        gs::bp::compile(starter, *context, gs::bp::CompileOptions{.module = std::string(module)});
+    if (!result.ok) {
+        for (const gs::bp::Diagnostic& diagnostic : result.diagnostics) {
+            *problem += diagnostic.code + ": " + diagnostic.text + "; ";
+        }
+    }
+    return result.javascript;
+}
+
+}
+
+TEST_CASE("R12: the default logic of a key file listens to its component and presses nothing itself")
+{
+    const std::pair<std::string_view, std::string_view> shapes[] = {
+        {"controls/tapG.gsbp", "Tap"},
+        {"controls/holdF.gsbp", "Hold"},
+        {"controls/turboMouseLeft.gsbp", "Turbo"},
+        {"controls/moveWASD.gsbp", "Wasd"},
+        {"controls/camera.gsbp", "Camera"},
+    };
+    for (const auto& [module, shape] : shapes) {
+        std::string problem;
+        const std::string javascript = compileStarterOf(module, &problem);
+        INFO((std::string(module) + " " + shape + " " + problem));
+        REQUIRE(problem.empty());
+        CHECK(javascript.find("consume: false") != std::string::npos);
+        CHECK(javascript.find("consume: true") == std::string::npos);
+        CHECK(javascript.find(".press(") == std::string::npos);
+        CHECK(javascript.find(".release(") == std::string::npos);
+        CHECK(javascript.find(".trigger(") == std::string::npos);
+        CHECK(javascript.find("touch.") == std::string::npos);
+    }
+}
+
+TEST_CASE("R12: a default key file never presses its component, so the touch the engine makes stays the only one")
+{
+    std::string problem;
+    const std::string javascript = compileStarterOf("controls/holdF.gsbp", &problem);
+    REQUIRE(problem.empty());
+    Harness harness;
+    harness.setControls({{.id = "holdF", .name = "Fire", .type = "Hold", .enabled = true, .props = "{}"}});
+    harness.load(javascript);
+    harness.runTimers();
+    REQUIRE_FALSE(harness.failed());
+    CHECK(harness.presses().empty());
+
+    harness.component("holdF", true);
+    harness.runTimers();
+    harness.component("holdF", false);
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(harness.presses().empty());
+}
+
+TEST_CASE("R12: a default key file of a stick and a camera listens to the status the engine reports")
+{
+    std::string problem;
+    const std::string stick = compileStarterOf("controls/moveWASD.gsbp", &problem);
+    REQUIRE(problem.empty());
+    Harness harness;
+    harness.setControls({{.id = "moveWASD", .name = "Move", .type = "Wasd", .enabled = true, .props = "{}"}});
+    harness.load(stick);
+    harness.runTimers();
+    REQUIRE_FALSE(harness.failed());
+    harness.status("moveWASD", R"({"touching":true,"stick":{"x":1,"y":0},"aiming":false,"walking":false,
+                                   "cancelled":false,"cell":-1})");
+    harness.status("moveWASD", R"({"touching":false,"stick":{"x":0,"y":0},"aiming":false,"walking":false,
+                                   "cancelled":false,"cell":-1})");
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(harness.presses().empty());
+
+    std::string lookProblem;
+    const std::string camera = compileStarterOf("controls/camera.gsbp", &lookProblem);
+    REQUIRE(lookProblem.empty());
+    Harness cam;
+    cam.setControls({{.id = "camera", .name = "Look", .type = "Camera", .enabled = true, .props = "{}"}});
+    cam.load(camera);
+    cam.runTimers();
+    cam.component("camera", true);
+    cam.component("camera", false);
+    cam.runTimers();
+    CHECK_FALSE(cam.failed());
+    CHECK(cam.presses().empty());
 }
