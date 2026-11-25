@@ -2076,10 +2076,13 @@ QVariantMap BlueprintModel::pinHint(const QString& node, const QString& pin) con
     made.insert(QStringLiteral("type"),
                 entry->exec ? label(m_labels, "type:exec", "Exec")
                             : qs(bp::typeTitle(m_bp->asset(), *m_context, entry->type)));
-    made.insert(QStringLiteral("required"), !entry->exec && !entry->optional);
+    made.insert(QStringLiteral("required"),
+                !entry->exec && !entry->optional && !bp::typeHasDefault(m_bp->asset(), entry->type, m_context.get()));
     if (!entry->exec && !entry->optional) {
         const std::string fallback = bp::literalText(*m_context, entry->type, entry->defaultValue, entry->choices);
-        made.insert(QStringLiteral("fallback"), qs(fallback));
+        if (!fallback.empty()) {
+            made.insert(QStringLiteral("fallback"), qs(fallback));
+        }
     }
     QString documentation = ScriptApi::installed().documentationOf(qs(spec.apiMember));
     if (!documentation.isEmpty()) {
