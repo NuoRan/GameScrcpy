@@ -876,10 +876,10 @@ TEST_CASE("R12: a recording that is still running keeps only the header in its s
         return count;
     };
     const auto until = std::chrono::steady_clock::now() + 5s;
-    while (std::chrono::steady_clock::now() < until && entries() < 4) {
+    while (std::chrono::steady_clock::now() < until && entries() < std::size_t{4}) {
         std::this_thread::sleep_for(1ms);
     }
-    CHECK(entries() == 4);
+    CHECK(entries() == std::size_t{4});
 
     const std::vector<std::uint8_t> sessionBytes = readBytes(sessionFile);
     const std::string headText(sessionBytes.begin(), sessionBytes.end());
@@ -969,19 +969,19 @@ TEST_CASE("R12: appending ten operations to a recording of a hundred thousand gr
         recorder->operation(script::SessionText{index % 97});
         clock->advance(Microseconds{100});
     }
-    while (std::chrono::steady_clock::now() < deadline && entries() < 100'000) {
+    while (std::chrono::steady_clock::now() < deadline && entries() < std::size_t{100'000}) {
         std::this_thread::sleep_for(1ms);
     }
-    REQUIRE(entries() == 100'000);
+    REQUIRE(entries() == std::size_t{100'000});
     const std::uintmax_t before = fs::file_size(journalFile);
     for (std::size_t index = 0; index < 10; ++index) {
         recorder->operation(script::SessionText{index});
         clock->advance(Microseconds{100});
     }
-    while (std::chrono::steady_clock::now() < deadline && entries() < 100'010) {
+    while (std::chrono::steady_clock::now() < deadline && entries() < std::size_t{100'010}) {
         std::this_thread::sleep_for(1ms);
     }
-    REQUIRE(entries() == 100'010);
+    REQUIRE(entries() == std::size_t{100'010});
     const std::uintmax_t wrote = fs::file_size(journalFile) - before;
     CHECK(wrote > 0);
     CHECK(wrote < 4096);
