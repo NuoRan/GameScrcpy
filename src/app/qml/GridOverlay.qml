@@ -93,7 +93,7 @@ Item {
     Binding {
         target: overlay.Window.window
         property: "color"
-        value: Theme.glass.frame
+        value: Theme.glass.base
         when: overlay.Window.window !== null
     }
 

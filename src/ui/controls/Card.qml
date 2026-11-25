@@ -41,8 +41,8 @@ T.Pane {
             anchors.fill: parent
             radius: glass.radius
             color: "transparent"
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.accentLine
+            border.width: Theme.size.selectStroke
+            border.color: Theme.colors.accentSelect
             opacity: control.active ? 1 : 0
 
             Behavior on opacity {

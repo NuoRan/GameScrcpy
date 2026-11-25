@@ -15,27 +15,28 @@ QtObject {
     final readonly property color bgCode: overrides.bgCode ?? (dark ? bgSunken : bgOverlay)
     final readonly property color bgEditor: overrides.bgEditor ?? (dark ? bgBase : bgOverlay)
 
-    final readonly property color strokeSubtle: overrides.strokeSubtle ?? (dark ? "#0FFFFFFF" : "#17000000")
-    final readonly property color strokeDefault: overrides.strokeDefault ?? (dark ? "#1AFFFFFF" : "#1F000000")
-    final readonly property color strokeStrong: overrides.strokeStrong ?? (dark ? "#29FFFFFF" : "#29000000")
+    final readonly property color strokeSubtle: overrides.strokeSubtle ?? (dark ? "#0FFFFFFF" : "#14141E32")
+    final readonly property color strokeDefault: overrides.strokeDefault ?? (dark ? "#1AFFFFFF" : "#1F141E32")
+    final readonly property color strokeStrong: overrides.strokeStrong ?? (dark ? "#29FFFFFF" : "#2E141E32")
 
-    final readonly property color stateHover: overrides.stateHover ?? (dark ? "#0AFFFFFF" : "#09000000")
-    final readonly property color statePress: overrides.statePress ?? (dark ? "#14FFFFFF" : "#12000000")
-    final readonly property color stateSelected: overrides.stateSelected ?? (dark ? "#12FFFFFF" : "#0F000000")
+    final readonly property color stateHover: overrides.stateHover ?? (dark ? "#0BFFFFFF" : "#0A141E32")
+    final readonly property color statePress: overrides.statePress ?? (dark ? "#14FFFFFF" : "#12141E32")
+    final readonly property color stateSelected: overrides.stateSelected ?? (dark ? "#13FFFFFF" : "#0F141E32")
     final readonly property color highlight: overrides.highlight ?? (dark ? "#0BFFFFFF" : "#E6FFFFFF")
     final readonly property color knob: overrides.knob ?? (dark ? "#EDEFF3" : "#FFFFFF")
 
     final readonly property color textPrimary: overrides.textPrimary ?? (dark ? "#EDEFF3" : "#111318")
-    final readonly property color textSecondary: overrides.textSecondary ?? (dark ? "#A3A9B6" : "#474E5C")
-    final readonly property color textTertiary: overrides.textTertiary ?? (dark ? "#7F8693" : "#5E6572")
-    final readonly property color textDisabled: overrides.textDisabled ?? (dark ? "#4A505A" : "#B4BAC4")
-    final readonly property color textOnAccent: overrides.textOnAccent ?? "#0B0C0F"
+    final readonly property color textSecondary: overrides.textSecondary ?? (dark ? "#B0B6C2" : "#39404E")
+    final readonly property color textTertiary: overrides.textTertiary ?? (dark ? "#9EA4B0" : "#4C5361")
+    final readonly property color textDisabled: overrides.textDisabled ?? (dark ? "#5F6570" : "#9AA1AD")
+    final readonly property color textOnAccent: overrides.textOnAccent ?? (dark ? "#0B0C0F" : "#FFFFFF")
 
     final readonly property color accentSubtle: overrides.accentSubtle ?? Qt.rgba(accent.r, accent.g, accent.b, 0.14)
     final readonly property color accentLine: overrides.accentLine ?? Qt.rgba(accent.r, accent.g, accent.b, 0.45)
-    final readonly property color accentText: overrides.accentText ?? (dark ? accent : accentTextOnLight)
+    final readonly property color accentText: overrides.accentText
+                                              ?? (dark ? Qt.tint(accent, "#1AFFFFFF") : accentTextOnLight)
     final readonly property color accentGlow: overrides.accentGlow ?? Qt.rgba(accent.r, accent.g, accent.b, 0.07)
-    final readonly property color scrim: overrides.scrim ?? (dark ? "#99000000" : "#59000000")
+    final readonly property color scrim: overrides.scrim ?? (dark ? "#7A040508" : "#381C2030")
     final readonly property color canvasDim: overrides.canvasDim ?? "#80000000"
     final readonly property color videoBackdrop: overrides.videoBackdrop ?? "#000000"
 
@@ -45,8 +46,8 @@ QtObject {
     final readonly property color info: overrides.info ?? "#4C8DFF"
     final readonly property color successText: overrides.successText ?? (dark ? success : "#12805C")
     final readonly property color warningText: overrides.warningText ?? (dark ? warning : "#A15C00")
-    final readonly property color dangerText: overrides.dangerText ?? (dark ? danger : "#C8323A")
-    final readonly property color infoText: overrides.infoText ?? (dark ? info : "#2F6BD9")
+    final readonly property color dangerText: overrides.dangerText ?? (dark ? "#FF6B70" : "#C8323A")
+    final readonly property color infoText: overrides.infoText ?? (dark ? "#6EA3FF" : "#2F6BD9")
     final readonly property color successSubtle: overrides.successSubtle ?? Qt.rgba(success.r, success.g, success.b, 0.12)
     final readonly property color warningSubtle: overrides.warningSubtle ?? Qt.rgba(warning.r, warning.g, warning.b, 0.13)
     final readonly property color dangerSubtle: overrides.dangerSubtle ?? Qt.rgba(danger.r, danger.g, danger.b, 0.12)
@@ -55,6 +56,7 @@ QtObject {
     final readonly property color warningLine: overrides.warningLine ?? Qt.rgba(warning.r, warning.g, warning.b, 0.6)
     final readonly property color accentRing: overrides.accentRing ?? Qt.rgba(accent.r, accent.g, accent.b, 0.25)
     final readonly property color accentEdge: overrides.accentEdge ?? Qt.rgba(accent.r, accent.g, accent.b, 0.55)
+    final readonly property color accentSelect: overrides.accentSelect ?? Qt.rgba(accent.r, accent.g, accent.b, 0.75)
     final readonly property color accentHalo: overrides.accentHalo ?? Qt.rgba(accent.r, accent.g, accent.b, 0.18)
     final readonly property color accentClear: overrides.accentClear ?? Qt.rgba(accent.r, accent.g, accent.b, 0)
     final readonly property color keyHintFill: overrides.keyHintFill ?? "#A80B0C0F"
@@ -64,9 +66,9 @@ QtObject {
     final readonly property color keyHintRingFill: overrides.keyHintRingFill ?? "#240B0C0F"
     final readonly property color grip: overrides.grip ?? "#80FFFFFF"
 
-    final readonly property color bpCanvas: overrides.bpCanvas ?? (dark ? "#0C0E11" : "#ECEEF2")
-    final readonly property color bpGrid: overrides.bpGrid ?? (dark ? "#13FFFFFF" : "#24000000")
-    final readonly property color bpNode: overrides.bpNode ?? (dark ? "#F71B1F25" : "#FFFFFF")
+    final readonly property color bpCanvas: overrides.bpCanvas ?? (dark ? "#0D0F13" : "#EEF0F4")
+    final readonly property color bpGrid: overrides.bpGrid ?? (dark ? "#0EFFFFFF" : "#14141E32")
+    final readonly property color bpNode: overrides.bpNode ?? (dark ? "#F0191C24" : "#F5FFFFFF")
     final readonly property color bpNodeStroke: overrides.bpNodeStroke ?? (dark ? "#29FFFFFF" : "#29000000")
     final readonly property color bpChip: overrides.bpChip ?? (dark ? "#59000000" : "#0A000000")
     final readonly property color bpEventTint: overrides.bpEventTint ?? (dark ? "#33FF5A5F" : "#26FF5A5F")

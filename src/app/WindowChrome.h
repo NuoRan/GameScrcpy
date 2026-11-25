@@ -1,13 +1,10 @@
 #pragma once
 
-#include <QAbstractNativeEventFilter>
 #include <QObject>
 #include <QPointer>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QtQml/qqmlregistration.h>
-
-#include <cstdint>
 
 namespace QWK {
 class QuickWindowAgent;
@@ -15,7 +12,7 @@ class QuickWindowAgent;
 
 namespace gs::app {
 
-class WindowChrome : public QObject, private QAbstractNativeEventFilter
+class WindowChrome : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
@@ -28,9 +25,6 @@ class WindowChrome : public QObject, private QAbstractNativeEventFilter
     Q_PROPERTY(QQuickItem* closeButton READ closeButton WRITE setCloseButton NOTIFY
                    closeButtonChanged FINAL)
     Q_PROPERTY(bool darkMode READ darkMode WRITE setDarkMode NOTIFY darkModeChanged FINAL)
-    Q_PROPERTY(bool translucent READ translucent WRITE setTranslucent NOTIFY translucentChanged FINAL)
-    Q_PROPERTY(QString backdrop READ backdrop WRITE setBackdrop NOTIFY backdropChanged FINAL)
-    Q_PROPERTY(bool backdropActive READ backdropActive NOTIFY backdropActiveChanged FINAL)
 
 public:
     explicit WindowChrome(QObject* parent = nullptr);
@@ -58,16 +52,6 @@ public:
     [[nodiscard]] bool darkMode() const { return m_darkMode; }
     void setDarkMode(bool dark);
 
-    [[nodiscard]] bool translucent() const { return m_translucent; }
-    void setTranslucent(bool translucent);
-
-    [[nodiscard]] QString backdrop() const { return m_backdrop; }
-    void setBackdrop(const QString& backdrop);
-
-    [[nodiscard]] bool backdropActive() const { return m_backdropActive; }
-
-    bool eventFilter(QObject* watched, QEvent* event) override;
-
 signals:
     void windowChanged();
     void titleBarChanged();
@@ -75,17 +59,11 @@ signals:
     void maximizeButtonChanged();
     void closeButtonChanged();
     void darkModeChanged();
-    void translucentChanged();
-    void backdropChanged();
-    void backdropActiveChanged();
 
 private:
-    bool nativeEventFilter(const QByteArray& eventType, void* message, qintptr* result) override;
     void applyTitleBar();
     void applySystemButtons();
     void applyDarkMode();
-    void applyBackdrop();
-    void refreshBackdropActive();
 
     QPointer<QQuickWindow> m_window;
     QPointer<QQuickItem> m_titleBar;
@@ -93,11 +71,6 @@ private:
     QPointer<QQuickItem> m_maximizeButton;
     QPointer<QQuickItem> m_closeButton;
     bool m_darkMode = true;
-    bool m_translucent = false;
-    bool m_backdropActive = false;
-    std::uintptr_t m_handle = 0;
-    QString m_backdrop;
-    QString m_appliedBackdrop;
     QWK::QuickWindowAgent* m_agent = nullptr;
 };
 

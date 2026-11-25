@@ -10,8 +10,8 @@ Item {
 
     signal clicked()
 
-    implicitWidth: 46
-    implicitHeight: 40
+    implicitWidth: Theme.size.captionButton
+    implicitHeight: Theme.size.titleBar
 
     Accessible.role: Accessible.Button
     Accessible.name: button.description
@@ -23,8 +23,8 @@ Item {
             if (!mouse.containsMouse)
                 return "transparent"
             if (button.destructive)
-                return mouse.pressed ? Qt.darker(Theme.colors.danger, 1.15) : Theme.colors.danger
-            return mouse.pressed ? Theme.colors.strokeStrong : Theme.colors.strokeDefault
+                return mouse.pressed ? Theme.colors.dangerText : Theme.colors.danger
+            return mouse.pressed ? Theme.colors.statePress : Theme.colors.stateHover
         }
 
         Behavior on color {
@@ -41,8 +41,8 @@ Item {
         textFormat: Text.PlainText
         text: button.glyph
         font.family: Theme.type.iconFamily
-        font.pixelSize: 10
-        color: button.destructive && mouse.containsMouse ? "#FFFFFF" : Theme.colors.textSecondary
+        font.pixelSize: Theme.type.captionGlyph.size
+        color: button.destructive && mouse.containsMouse ? Theme.colors.knob : Theme.colors.textSecondary
     }
 
     MouseArea {

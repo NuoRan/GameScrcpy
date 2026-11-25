@@ -15,17 +15,16 @@ T.Button {
     property string joined
     property string toolTip
     property string shortcut
+    readonly property bool raised: tone === "primary" || tone === "secondary" || tone === "danger"
 
     readonly property color foreground: {
-        if (!enabled)
-            return Theme.colors.textDisabled
         switch (tone) {
         case "primary":
             return Theme.colors.accentText
         case "danger":
             return Theme.colors.dangerText
         case "ghost":
-            return hovered ? Theme.colors.textPrimary : Theme.colors.textSecondary
+            return hovered && enabled ? Theme.colors.textPrimary : Theme.colors.textSecondary
         default:
             return Theme.colors.textPrimary
         }
@@ -33,10 +32,11 @@ T.Button {
 
     implicitHeight: small ? Theme.size.controlSmall : Theme.size.control
     implicitWidth: text === "" ? implicitHeight : implicitContentWidth + leftPadding + rightPadding
-    horizontalPadding: text === "" ? 0 : small ? Theme.space.md : Theme.space.lg
+    horizontalPadding: text === "" ? 0 : small ? Theme.space.md - Theme.space.xxs : Theme.space.md + Theme.space.xxs
     verticalPadding: 0
     spacing: small ? Theme.space.xs + Theme.space.xxs : Theme.space.sm
     hoverEnabled: true
+    opacity: enabled ? 1 : Theme.disabledOpacity
     font.pixelSize: small ? Theme.type.caption.size : Theme.type.label.size
     font.weight: tone === "primary" ? Font.DemiBold : Font.Medium
     scale: down ? Theme.motion.pressScale : 1
@@ -98,22 +98,17 @@ T.Button {
         topRightRadius: control.joined === "start" ? 0 : radius
         bottomRightRadius: control.joined === "start" ? 0 : radius
         color: {
-            if (control.tone === "ghost")
-                return "transparent"
-            if (!control.enabled)
-                return Theme.colors.statePress
             switch (control.tone) {
+            case "ghost":
+                return "transparent"
             case "primary":
-                return control.hovered ? Theme.glass.primaryHover : Theme.glass.primary
-            case "danger":
-                return Theme.colors.dangerSubtle
+                return control.hovered && control.enabled ? Theme.glass.primaryHover : Theme.glass.primary
             default:
-                return control.hovered ? Theme.glass.controlHover : Theme.glass.control
+                return control.hovered && control.enabled ? Theme.glass.controlHover : Theme.glass.control
             }
         }
-        border.width: control.enabled && (control.tone === "secondary" || control.tone === "danger")
-                      ? Theme.size.stroke : 0
-        border.color: control.tone === "danger" ? Theme.colors.dangerLine : Theme.glass.controlEdge
+        border.width: control.raised && Theme.glass.controlEdge.a > 0 ? Theme.size.stroke : 0
+        border.color: Theme.glass.controlEdge
 
         Behavior on color {
             ColorAnimation {
@@ -126,7 +121,7 @@ T.Button {
         Loader {
             z: -1
             anchors.fill: parent
-            active: control.enabled && control.tone === "primary" && Theme.glass.primaryFar.color.a > 0
+            active: control.enabled && control.tone === "primary"
             sourceComponent: SoftShadow {
                 radius: face.radius
                 color: Theme.glass.primaryFar.color
@@ -137,24 +132,20 @@ T.Button {
         }
 
         Loader {
-            id: nearLoader
-
-            readonly property ShadowSpec spec: control.tone === "primary" ? Theme.glass.primaryNear : Theme.glass.controlNear
-
             z: -1
             anchors.fill: parent
-            active: control.enabled && (control.tone === "primary" || control.tone === "secondary") && spec.color.a > 0
+            active: control.raised && Theme.glass.controlNear.color.a > 0
             sourceComponent: SoftShadow {
                 radius: face.radius
-                color: nearLoader.spec.color
-                blur: nearLoader.spec.blur
-                offset: nearLoader.spec.offset
+                color: Theme.glass.controlNear.color
+                blur: Theme.glass.controlNear.blur
+                offset: Theme.glass.controlNear.offset
             }
         }
 
         Loader {
             anchors.fill: parent
-            active: control.enabled && control.tone === "primary" && Theme.glass.glintControl.a > 0
+            active: control.raised && Theme.glass.glintControl.a > 0
             sourceComponent: Glint {
                 radius: face.topLeftRadius
                 reach: Theme.size.glintControlReach
@@ -170,7 +161,7 @@ T.Button {
             bottomLeftRadius: face.bottomLeftRadius
             topRightRadius: face.topRightRadius
             bottomRightRadius: face.bottomRightRadius
-            hovered: control.hovered && (control.tone === "ghost" || control.tone === "danger")
+            hovered: control.hovered && control.tone === "ghost"
             pressed: control.down
         }
 

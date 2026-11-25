@@ -107,9 +107,28 @@ Item {
         width: Theme.size.aiBubble
         height: Theme.size.aiBubble
         radius: width / 2
-        color: Theme.colors.accent
+        color: Theme.glass.thick
         border.width: Theme.size.stroke
-        border.color: Theme.colors.accentEdge
+        border.color: Theme.colors.strokeDefault
+
+        SoftShadow {
+            z: -1
+            anchors.fill: parent
+            radius: bubble.radius
+            color: Theme.glass.floatFar.color
+            blur: Theme.glass.floatFar.blur
+            spread: Theme.glass.floatFar.spread
+            offset: Theme.glass.floatFar.offset
+        }
+
+        SoftShadow {
+            z: -1
+            anchors.fill: parent
+            radius: bubble.radius
+            color: Theme.colors.accentLine
+            blur: Theme.space.xxl
+            spread: -Theme.space.sm + Theme.space.xxs
+        }
 
         Behavior on opacity {
             NumberAnimation {
@@ -135,7 +154,7 @@ Item {
             anchors.centerIn: parent
             name: "sparkles"
             size: Theme.size.iconLarge
-            color: Theme.colors.textOnAccent
+            color: Theme.colors.accentText
         }
 
         StateLayer {

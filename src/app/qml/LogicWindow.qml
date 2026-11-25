@@ -22,7 +22,7 @@ Window {
     title: (root.bench.dirtyCount > 0 ? "*" : "")
            + (root.bench.component !== "" ? qsTr("%1 — Component").arg(root.bench.name)
                                           : qsTr("%1 — Logic").arg(root.bench.name))
-    color: chrome.backdropActive ? "transparent" : Theme.glass.frame
+    color: Theme.glass.base
 
     onClosing: close => {
         if (root.leaving || root.bench.dirtyCount === 0)
@@ -63,10 +63,9 @@ Window {
         onRecordingChosen: file => root.bench.runOnRecording(file)
     }
 
-    WindowBackdrop {
+    AmbientBackdrop {
         z: -1
         anchors.fill: parent
-        systemBackdrop: chrome.backdropActive
     }
 
     WindowChrome {
@@ -78,8 +77,6 @@ Window {
         maximizeButton: titleBarItem.maximizeButton
         closeButton: titleBarItem.closeButton
         darkMode: Theme.dark
-        translucent: true
-        backdrop: Theme.glass.backdrop
     }
 
     TitleBar {

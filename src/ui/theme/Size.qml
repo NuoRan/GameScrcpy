@@ -2,10 +2,10 @@ import QtQuick
 
 QtObject {
     final readonly property int control: 32
-    final readonly property int controlSmall: 26
-    final readonly property int segment: 26
-    final readonly property int switchWidth: 40
-    final readonly property int switchHeight: 22
+    final readonly property int controlSmall: 28
+    final readonly property int segment: 28
+    final readonly property int switchWidth: 36
+    final readonly property int switchHeight: 20
     final readonly property int switchKnob: 14
     final readonly property int checkbox: 18
     final readonly property int pill: 20
@@ -34,7 +34,7 @@ QtObject {
     final readonly property int menuItem: 32
     final readonly property int menuMinWidth: 200
     final readonly property int navRail: 76
-    final readonly property int navItemWidth: 60
+    final readonly property int navItemWidth: 62
     final readonly property int navItemHeight: 56
     final readonly property int navIndicatorWidth: 3
     final readonly property int navIndicatorHeight: 20
@@ -246,6 +246,22 @@ QtObject {
     final readonly property int glintControlReach: 56
     final readonly property int glintControlDepth: 30
     final readonly property int pageGap: 12
+    final readonly property int ambientSample: 160
+    final readonly property int ambientBlur: 20
+    final readonly property real ambientBleed: 0.12
+    final readonly property int titleBar: 44
+    final readonly property int titleSearch: 30
+    final readonly property int titleSearchWidth: 440
+    final readonly property int titleSearchMin: 260
+    final readonly property int searchPopup: 560
+    final readonly property real selectStroke: 1.5
+    final readonly property int searchRow: 32
+    final readonly property int logo: 18
+    final readonly property int captionButton: 46
+    final readonly property int navRailCompact: 58
+    final readonly property int navItemCompact: 44
+    final readonly property int navBadgeDot: 7
+    final readonly property int narrowWindow: 980
     final readonly property int pageSection: 28
     final readonly property int readingWidth: 760
     final readonly property int formWidth: 880

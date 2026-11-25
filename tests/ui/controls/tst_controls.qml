@@ -780,7 +780,6 @@ Item {
             const pages = rail.model
             rail.currentIndex = 1
             rail.model = pages.map(page => ({ text: page.text + " page", icon: page.icon }))
-            const indicator = findChild(rail, "navRailIndicator")
             const pill = findChild(rail, "navRailPill")
             let second = null
             tryVerify(() => {
@@ -788,13 +787,30 @@ Item {
                 return second !== null && second.text === "Two page"
             })
             const top = second.parent
-            tryVerify(() => indicator.visible)
+            tryVerify(() => pill.visible)
             tryVerify(() => second.height > 0)
-            const expected = top.y + second.y + (second.height - indicator.height) / 2
-            tryVerify(() => Math.abs(indicator.y - expected) < 0.5)
             tryVerify(() => Math.abs(pill.y - (top.y + second.y)) < 0.5)
+            compare(pill.height, second.height)
             rail.model = pages
             rail.currentIndex = 0
+        }
+
+        function test_v4_aBottomPageSitsBelowTheFooterAndKeepsItsIndex() {
+            const bar = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nNavRail { x: 0; y: 0; height: 400; currentIndex: 2\n'
+                + '  model: [{ text: "A", icon: "house" }, { text: "B", icon: "monitor" },'
+                + ' { text: "S", icon: "settings-2", bottom: true }]\n'
+                + '  NavItem { objectName: "railHelp"; text: "Help"; iconName: "circle-help" } }', root)
+            waitForItemPolished(bar)
+            const settings = findChild(bar, "navItem2")
+            const help = findChild(bar, "railHelp")
+            verify(settings !== null && help !== null)
+            compare(bar.currentItem, settings)
+            verify(settings.mapToItem(bar, 0, 0).y > help.mapToItem(bar, 0, 0).y)
+            verify(settings.mapToItem(bar, 0, 0).y > findChild(bar, "navItem1").mapToItem(bar, 0, 0).y)
+            const pill = findChild(bar, "navRailPill")
+            tryVerify(() => Math.abs(pill.mapToItem(bar, 0, 0).y - settings.mapToItem(bar, 0, 0).y) < 0.5)
+            bar.destroy()
         }
 
         function test_settingsRowResetsWhileOverridden() {

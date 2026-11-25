@@ -14,17 +14,22 @@ Window {
     minimumHeight: 560
     visible: false
     title: qsTr("GameScrcpy")
-    color: chrome.backdropActive ? "transparent" : Theme.glass.frame
+    color: Theme.glass.base
 
-    WindowBackdrop {
+    AmbientBackdrop {
+        id: ambience
+
+        objectName: "mainAmbience"
         z: -1
         anchors.fill: parent
-        systemBackdrop: chrome.backdropActive
     }
 
     property bool wasMaximized: false
     property bool extensionsNoticeWanted: false
     property AiWindow assistantWindow: null
+    readonly property bool narrow: root.width < Theme.size.narrowWindow
+    readonly property int updateCount: Object.values(ExtensionUpdates.states)
+                                             .filter(state => (state?.version ?? "") !== "").length
     readonly property var pageNames: ["devices", "profiles", "tasks", "extensions", "settings"]
     readonly property var extensionPages: ExtensionPanels.panels.filter(entry => entry.where === "page")
 
@@ -800,8 +805,6 @@ Window {
         maximizeButton: titleBarItem.maximizeButton
         closeButton: titleBarItem.closeButton
         darkMode: Theme.dark
-        translucent: true
-        backdrop: Theme.glass.backdrop
     }
 
     TitleBar {
@@ -810,6 +813,17 @@ Window {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
+
+        GlobalSearchField {
+            id: searchField
+
+            anchors.centerIn: parent
+            compact: root.narrow
+            width: compact ? implicitWidth : Math.max(Math.min(Theme.size.titleSearchWidth, parent.width),
+                                                      Math.min(Theme.size.titleSearchMin, parent.width))
+            onClicked: commandPalette.open()
+            Component.onCompleted: chrome.setHitTestVisible(searchField, true)
+        }
     }
 
     NavRail {
@@ -818,15 +832,15 @@ Window {
         anchors.left: parent.left
         anchors.top: titleBarItem.bottom
         anchors.bottom: parent.bottom
-        anchors.leftMargin: Theme.glass.islandGap
         anchors.bottomMargin: Theme.glass.islandGap
         width: implicitWidth
+        compact: root.narrow
         model: [
             { text: qsTr("Devices"), icon: "smartphone" },
-            { text: qsTr("Profiles"), icon: "keyboard" },
-            { text: qsTr("Tasks"), icon: "bot" },
-            { text: qsTr("Extensions"), icon: "puzzle" },
-            { text: qsTr("Settings"), icon: "settings-2" }
+            { text: qsTr("Profiles"), icon: "layers" },
+            { text: qsTr("Tasks"), icon: "bot", dot: DeviceManager.taskRuns.length > 0 },
+            { text: qsTr("Extensions"), icon: "puzzle", badge: root.updateCount > 0 ? String(root.updateCount) : "" },
+            { text: qsTr("Settings"), icon: "settings-2", bottom: true }
         ]
         onActivated: index => {
             rail.currentIndex = index
@@ -850,6 +864,7 @@ Window {
 
             text: qsTr("Help")
             iconName: "circle-help"
+            compact: root.narrow
             current: pageHost.current === helpPage
             onClicked: helpMenu.open()
 
@@ -908,7 +923,6 @@ Window {
         anchors.top: titleBarItem.bottom
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.leftMargin: Theme.glass.islandGap
         anchors.rightMargin: Theme.glass.islandGap
         anchors.bottomMargin: Theme.glass.islandGap
 
@@ -1093,7 +1107,15 @@ Window {
     CommandPalette {
         id: commandPalette
 
-        backdrop: panel
+        onSettingWanted: (page, title) => {
+            SettingsCatalog.enterGlobal()
+            rail.currentIndex = 4
+            settingsPage.whenReady(item => (item as SettingsPage).showSetting(page, title))
+        }
+        onProfileWanted: id => {
+            rail.currentIndex = 1
+            profilesPage.whenReady(item => (item as ProfilesPage).showProfile(id))
+        }
     }
 
     Dialog {

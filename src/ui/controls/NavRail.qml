@@ -9,12 +9,19 @@ T.Control {
 
     property var model: []
     property int currentIndex: 0
-    default property alias footer: bottomItems.data
+    property bool compact: false
+    default property alias footer: footerItems.data
+    readonly property var topEntries: control.model.map((entry, page) => ({ entry: entry, page: page }))
+                                                   .filter(item => !(item.entry.bottom ?? false))
+    readonly property var bottomEntries: control.model.map((entry, page) => ({ entry: entry, page: page }))
+                                                      .filter(item => item.entry.bottom ?? false)
     readonly property Item currentItem: {
-        const items = topItems.children
-        for (let index = 0; index < items.length; ++index) {
-            if (items[index].index === control.currentIndex)
-                return items[index]
+        for (const column of [topItems, bottomPages]) {
+            const items = column.children
+            for (let index = 0; index < items.length; ++index) {
+                if (items[index].page === control.currentIndex)
+                    return items[index]
+            }
         }
         return null
     }
@@ -22,15 +29,15 @@ T.Control {
     signal activated(int index)
 
     function select(index: int) {
-        const page = Math.max(0, Math.min(index, pages.count - 1))
+        const page = Math.max(0, Math.min(index, control.model.length - 1))
         if (page === currentIndex)
             return
         activated(page)
     }
 
-    implicitWidth: Theme.size.navRail
-    implicitHeight: topItems.implicitHeight + bottomItems.implicitHeight + topPadding + bottomPadding
-    topPadding: Theme.space.sm
+    implicitWidth: compact ? Theme.size.navRailCompact : Theme.size.navRail
+    implicitHeight: topItems.implicitHeight + bottomColumn.implicitHeight + topPadding + bottomPadding
+    topPadding: Theme.space.xs + Theme.space.xxs
     bottomPadding: Theme.space.md
     focusPolicy: Qt.StrongFocus
 
@@ -38,6 +45,22 @@ T.Control {
 
     Keys.onUpPressed: select(currentIndex - 1)
     Keys.onDownPressed: select(currentIndex + 1)
+
+    component Entry: NavItem {
+        required property var modelData
+        readonly property int page: modelData.page
+        readonly property var entry: modelData.entry
+
+        objectName: "navItem" + page
+        text: entry.text ?? ""
+        iconName: entry.icon ?? ""
+        badge: entry.badge ?? ""
+        dot: entry.dot ?? false
+        compact: control.compact
+        current: page === control.currentIndex
+        focusShown: current && control.visualFocus
+        onClicked: control.select(page)
+    }
 
     contentItem: Item {
         SoftShadow {
@@ -54,14 +77,24 @@ T.Control {
 
             objectName: "navRailPill"
             readonly property Item target: control.currentItem
+            readonly property bool low: target !== null && target.parent === bottomPages
 
             visible: target !== null
-            x: target ? topItems.x + target.x : 0
-            y: target ? topItems.y + target.y : 0
+            x: target === null ? 0 : low ? bottomColumn.x + bottomPages.x + target.x : topItems.x + target.x
+            y: target === null ? 0 : low ? bottomColumn.y + bottomPages.y + target.y : topItems.y + target.y
             width: target ? target.width : 0
             height: target ? target.height : 0
             radius: Theme.radius.lg
             color: Theme.glass.navPill
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: pill.radius
+                anchors.rightMargin: pill.radius
+                height: Theme.size.stroke
+                color: Theme.glass.glintSoft
+            }
 
             Behavior on y {
                 enabled: !Theme.reducedMotion
@@ -80,54 +113,38 @@ T.Control {
             spacing: Theme.space.xs
 
             Repeater {
-                id: pages
+                model: control.topEntries
 
-                model: control.model
-
-                delegate: NavItem {
-                    required property var modelData
-                    required property int index
-
-                    objectName: "navItem" + index
-                    text: modelData.text ?? ""
-                    iconName: modelData.icon ?? ""
-                    current: index === control.currentIndex
-                    focusShown: current && control.visualFocus
-                    onClicked: control.select(index)
-                }
-            }
-        }
-
-        Rectangle {
-            id: indicator
-
-            objectName: "navRailIndicator"
-            readonly property Item target: control.currentItem
-
-            visible: target !== null
-            x: -control.leftPadding
-            y: target ? topItems.y + target.y + (target.height - height) / 2 : 0
-            width: Theme.size.navIndicatorWidth
-            height: Theme.size.navIndicatorHeight
-            radius: width / 2
-            color: Theme.colors.accentText
-
-            Behavior on y {
-                enabled: !Theme.reducedMotion
-
-                SpringAnimation {
-                    spring: Theme.motion.springStrength
-                    damping: Theme.motion.springDamping
-                }
+                delegate: Entry {}
             }
         }
 
         Column {
-            id: bottomItems
+            id: bottomColumn
 
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             spacing: Theme.space.xs
+
+            Column {
+                id: footerItems
+
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: Theme.space.xs
+            }
+
+            Column {
+                id: bottomPages
+
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: Theme.space.xs
+
+                Repeater {
+                    model: control.bottomEntries
+
+                    delegate: Entry {}
+                }
+            }
         }
     }
 }

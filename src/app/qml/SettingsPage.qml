@@ -77,6 +77,11 @@ Item {
         content.contentY = 0
     }
 
+    function showSetting(name: string, title: string) {
+        page.open(name)
+        search.text = title
+    }
+
     function pagesOf(name: string): var {
         return name === "ai" ? ["ai", "assistant"] : [name]
     }

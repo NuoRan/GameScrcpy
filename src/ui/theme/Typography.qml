@@ -13,6 +13,13 @@ QtObject {
     final readonly property TextStyle micro: TextStyle { size: 11; lineHeight: 14; weight: Font.DemiBold }
     final readonly property TextStyle mono: TextStyle { size: 13; lineHeight: 18 }
     final readonly property TextStyle code: TextStyle { size: 13; lineHeight: 21 }
+    final readonly property TextStyle captionGlyph: TextStyle { size: 10; lineHeight: 10 }
+    final readonly property TextStyle navLabel: TextStyle { size: 11; lineHeight: 14; weight: Font.Medium }
+    final readonly property TextStyle badge: TextStyle { size: 10; lineHeight: 16; weight: Font.Bold }
+    final readonly property TextStyle stat: TextStyle { size: 20; lineHeight: 24; weight: Font.DemiBold }
+    final readonly property TextStyle dialogTitle: TextStyle { size: 17; lineHeight: 22; weight: Font.DemiBold }
+    final readonly property TextStyle groupTitle: TextStyle { size: 14; lineHeight: 20; weight: Font.DemiBold }
+    final readonly property TextStyle rowTitle: TextStyle { size: 13; lineHeight: 19; weight: Font.Medium }
 
     final readonly property var installedFamilies: Qt.fontFamilies()
 

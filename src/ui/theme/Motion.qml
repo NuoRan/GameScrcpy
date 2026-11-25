@@ -8,6 +8,7 @@ QtObject {
     readonly property int medium: reduced ? 0 : 280
     readonly property int slow: reduced ? 0 : 400
     readonly property int fade: 160
+    readonly property int ambientFade: reduced ? 0 : 600
 
     readonly property int pulse: 1000
     readonly property real pulseLow: 0.35

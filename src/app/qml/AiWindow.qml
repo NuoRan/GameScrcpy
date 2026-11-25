@@ -58,7 +58,7 @@ Window {
     minimumHeight: 520
     visible: false
     title: qsTr("AI assistant — GameScrcpy")
-    color: chrome.backdropActive ? "transparent" : Theme.glass.frame
+    color: Theme.glass.base
 
     onClosing: AiChats.windowOpen = false
     onVisibleChanged: {
@@ -66,10 +66,9 @@ Window {
             Qt.callLater(root.destroy)
     }
 
-    WindowBackdrop {
+    AmbientBackdrop {
         z: -1
         anchors.fill: parent
-        systemBackdrop: chrome.backdropActive
     }
 
     WindowChrome {
@@ -81,8 +80,6 @@ Window {
         maximizeButton: titleBarItem.maximizeButton
         closeButton: titleBarItem.closeButton
         darkMode: Theme.dark
-        translucent: true
-        backdrop: Theme.glass.backdrop
     }
 
     TitleBar {

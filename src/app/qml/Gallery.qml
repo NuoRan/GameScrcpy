@@ -16,7 +16,12 @@ Window {
     height: 820
     visible: true
     title: "GameScrcpy component gallery"
-    color: Theme.glass.frame
+    color: Theme.glass.base
+
+    AmbientBackdrop {
+        z: -1
+        anchors.fill: parent
+    }
 
     component Section: Item {
         id: section

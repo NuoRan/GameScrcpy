@@ -15,6 +15,8 @@ qt_add_qml_module(gs_ui_controls
         SelectModel.cpp
         SelectModel.h
     QML_FILES
+        AmbientBackdrop.qml
+        Ambience.js
         Button.qml
         Card.qml
         Checkbox.qml
@@ -34,6 +36,7 @@ qt_add_qml_module(gs_ui_controls
         Keycap.qml
         KeyCaptureField.qml
         KeyHint.qml
+        Logo.qml
         MappingPreview.qml
         Menu.qml
         MenuItem.qml
@@ -70,7 +73,6 @@ qt_add_qml_module(gs_ui_controls
         ToolbarRevealArea.qml
         ToolbarSeparator.qml
         Tooltip.qml
-        WindowBackdrop.qml
         Workbench.qml
 )
 
