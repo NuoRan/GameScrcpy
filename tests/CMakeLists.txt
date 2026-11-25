@@ -861,6 +861,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/LogicReferences.h"
             "${PROJECT_SOURCE_DIR}/src/app/LogicServices.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/LogicServices.h"
+            "${PROJECT_SOURCE_DIR}/src/app/LogicUsage.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/LogicUsage.h"
             "${PROJECT_SOURCE_DIR}/src/app/LogicUploads.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/LogicUploads.h"
             "${PROJECT_SOURCE_DIR}/src/app/McpBlueprint.cpp"

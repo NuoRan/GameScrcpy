@@ -46,9 +46,9 @@ QVariant UsageRowsModel::data(const QModelIndex& index, int role) const
     const bp::UsagePlace& place = m_places[static_cast<std::size_t>(index.row())];
     switch (role) {
     case FileRole:
-        return place.file;
+        return qs(place.file);
     case FileNameRole:
-        return place.file.section(u'/');
+        return qs(place.file).section(u'/', -1);
     case PageRole:
         return qs(place.page);
     case PageTitleRole:
