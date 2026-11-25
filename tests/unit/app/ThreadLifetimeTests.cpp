@@ -70,6 +70,7 @@ TEST_CASE("R12: a thread slot hands the thread it replaces to the reaper instead
     HostedReaper hosted;
     auto entered = std::make_shared<Latch>();
     auto held = std::make_shared<Latch>();
+    auto replaced = std::make_shared<Latch>();
     std::atomic<bool> replacedEnded{false};
     std::atomic<bool> replacementEnded{false};
 
@@ -82,18 +83,22 @@ TEST_CASE("R12: a thread slot hands the thread it replaces to the reaper instead
     REQUIRE(entered->awaitFor(10s));
 
     const auto before = std::chrono::steady_clock::now();
-    slot.restart([&replacementEnded](const std::stop_token&) { replacementEnded.store(true); });
+    slot.restart([&replacementEnded, replaced](const std::stop_token&) {
+        replacementEnded.store(true);
+        replaced->open();
+    });
     const auto spent = std::chrono::steady_clock::now() - before;
 
     CHECK(spent < 500ms);
-    CHECK(hosted.reaper.pending() >= 1);
+    CHECK(hosted.reaper.pending() >= std::size_t{1});
     CHECK_FALSE(replacedEnded.load());
+    REQUIRE(replaced->awaitFor(10s));
 
     held->open();
     CHECK_FALSE(hosted.reaper.drain(10s).has_value());
     CHECK(replacedEnded.load());
     CHECK(replacementEnded.load());
-    CHECK(hosted.reaper.pending() == 0);
+    CHECK(hosted.reaper.pending() == std::size_t{0});
 }
 
 TEST_CASE("R12: the device identifier is destroyed on the reaper's thread")
@@ -118,7 +123,7 @@ TEST_CASE("R12: the device identifier is destroyed on the reaper's thread")
 
     CHECK(spent < 500ms);
     CHECK_FALSE(hosted.reaper.drain(10s).has_value());
-    CHECK(hosted.reaper.pending() == 0);
+    CHECK(hosted.reaper.pending() == std::size_t{0});
 }
 
 TEST_CASE("R12: a closed callback gate drops what a worker would post")

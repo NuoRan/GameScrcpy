@@ -609,9 +609,6 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
 DeviceManager::~DeviceManager()
 {
     m_gate->close();
-    for (auto& call : m_wirelessCalls) {
-        call.second.retire();
-    }
     m_wirelessCalls.clear();
     m_starter.retire();
     m_rebootTask.retire();
@@ -2562,22 +2559,22 @@ void DeviceManager::reboot(const QString& serial, int mode)
         const adb::AdbResult<void> restarted = client.reboot(serial.toStdString(), chosen);
         const QString problem = restarted ? QString() : QString::fromStdString(restarted.error().message);
         gate->post([this, serial, mode, problem] {
-                m_rebooting.store(false);
-                const int at = indexOf(serial);
-                if (at < 0 || m_rows[static_cast<std::size_t>(at)].mirror == nullptr) {
-                    return;
-                }
-                MirrorWindow* mirror = m_rows[static_cast<std::size_t>(at)].mirror;
-                if (!problem.isEmpty()) {
-                    mirror->showToast(tr("Could not restart the phone: %1").arg(problem),
-                                      QStringLiteral("triangle-alert"));
-                    return;
-                }
-                mirror->showToast(mode == 0   ? tr("Restarting the phone")
-                                  : mode == 1 ? tr("Restarting into recovery")
-                                              : tr("Restarting into the bootloader"),
-                                  QStringLiteral("refresh-cw"));
-            });
+            m_rebooting.store(false);
+            const int at = indexOf(serial);
+            if (at < 0 || m_rows[static_cast<std::size_t>(at)].mirror == nullptr) {
+                return;
+            }
+            MirrorWindow* mirror = m_rows[static_cast<std::size_t>(at)].mirror;
+            if (!problem.isEmpty()) {
+                mirror->showToast(tr("Could not restart the phone: %1").arg(problem),
+                                  QStringLiteral("triangle-alert"));
+                return;
+            }
+            mirror->showToast(mode == 0   ? tr("Restarting the phone")
+                              : mode == 1 ? tr("Restarting into recovery")
+                                          : tr("Restarting into the bootloader"),
+                              QStringLiteral("refresh-cw"));
+        });
     });
 }
 
@@ -3105,9 +3102,10 @@ void DeviceManager::serverReady(bool ready, const QString& detail)
     if (ready) {
         setAdbFailure(std::nullopt);
         if (!m_tracker) {
-            m_tracker = std::make_unique<adb::DeviceTracker>(m_adb.port(), [this, gate = m_gate](const adb::TrackerUpdate& update) {
-                gate->post([this, update] { devicesChanged(update); });
-            });
+            m_tracker = std::make_unique<adb::DeviceTracker>(
+                m_adb.port(), [gate = m_gate](const adb::TrackerUpdate& update) {
+                    gate->post([this, update] { devicesChanged(update); });
+                });
         }
         const QStringList again = std::exchange(m_wirelessBeforeOutage, {});
         for (const QString& address : again) {
@@ -6908,7 +6906,8 @@ void DeviceManager::connectWireless(const QString& address, bool afterRestart)
     if (m_wirelessCalls.contains(address)) {
         return;
     }
-    ThreadSlot& call = m_wirelessCalls.try_emplace(address, "connecting to a phone over the network").first->second;
+    ThreadSlot& call =
+        m_wirelessCalls.try_emplace(address, "connecting to a phone over the network").first->second;
     call.restart([address, afterRestart, client = m_adb, gate = m_gate](const std::stop_token& stop) {
         const adb::AdbResult<std::string> serial = client.connect(address.toStdString(), stop);
         if (stop.stop_requested()) {
