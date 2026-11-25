@@ -5525,26 +5525,26 @@ void DeviceManager::syncLogic(Row& row)
     });
     connect(row.logic.get(), &ScriptRuntime::prompt, this, [this, serial](quint64 request, const QVariantMap& shown) {
         if (MirrorWindow* mirror = mirrorOf(serial)) {
-            const quint64 id = showShown(ShownKind::LogicPrompt, 0, serial, request);
+            const quint64 id = m_shown.known(ShownKind::LogicPrompt, serial, request);
             mirror->showPrompt(id, shown);
         }
     });
     connect(row.logic.get(), &ScriptRuntime::promptWithdrawn, this, [this, serial](quint64 request) {
         if (MirrorWindow* mirror = mirrorOf(serial)) {
-            if (const std::optional<quint64> id = m_shown.shownFor(ShownKind::LogicPrompt, 0, request); id) {
+            if (const std::optional<quint64> id = m_shown.shownOn(ShownKind::LogicPrompt, serial, request); id) {
                 withdrawShown(*id);
                 mirror->withdrawPrompt(*id);
             }
         }
     });
     connect(row.logic.get(), &ScriptRuntime::drawn, this, [this, serial](quint64 id, const QVariantMap& drawing) {
-        const quint64 shown = shownFor(ShownKind::LogicDrawing, 0, id);
+        const quint64 shown = m_shown.known(ShownKind::LogicDrawing, serial, id);
         if (MirrorWindow* mirror = mirrorOf(serial)) {
             mirror->draw(shown, drawing);
         }
     });
     connect(row.logic.get(), &ScriptRuntime::erased, this, [this, serial](quint64 id) {
-        if (const std::optional<quint64> shown = m_shown.shownFor(ShownKind::LogicDrawing, 0, id); shown) {
+        if (const std::optional<quint64> shown = m_shown.shownOn(ShownKind::LogicDrawing, serial, id); shown) {
             if (MirrorWindow* mirror = mirrorOf(serial)) {
                 mirror->erase(*shown);
             }
@@ -5552,8 +5552,7 @@ void DeviceManager::syncLogic(Row& row)
         }
     });
     connect(row.logic.get(), &ScriptRuntime::drawingsCleared, this, [this, serial] {
-        dropShown(ShownKind::LogicDrawing, 0);
-        dropShown(ShownKind::TaskDrawing, 0);
+        static_cast<void>(m_shown.dropOn(ShownKind::LogicDrawing, serial));
         if (MirrorWindow* mirror = mirrorOf(serial)) {
             mirror->clearDrawings();
             mirror->clearHintChanges();
@@ -5566,7 +5565,7 @@ void DeviceManager::syncLogic(Row& row)
         if (MirrorWindow* mirror = mirrorOf(serial)) {
             mirror->clearScriptProgress(QStringLiteral("logic"));
         }
-        dropShown(ShownKind::LogicPrompt, 0);
+        static_cast<void>(m_shown.dropOn(ShownKind::LogicPrompt, serial));
         if (const int index = indexOf(serial); index >= 0) {
             Row& gone = m_rows[static_cast<std::size_t>(index)];
             if (gone.pendingSave) {
@@ -6036,8 +6035,14 @@ void DeviceManager::answerPrompt(const QString& serial, quint64 shown, const QSt
         case ShownKind::LogicPrompt: {
             static_cast<void>(m_shown.take(shown));
             const int index = indexOf(entry->serial.isEmpty() ? serial : entry->serial);
-            if (index >= 0 && m_rows[static_cast<std::size_t>(index)].logic != nullptr) {
-                m_rows[static_cast<std::size_t>(index)].logic->answer(entry->request, json);
+            if (index >= 0) {
+                Row& row = m_rows[static_cast<std::size_t>(index)];
+                if (row.recordingTap != nullptr) {
+                    row.recordingTap->answered(json);
+                }
+                if (row.logic != nullptr) {
+                    row.logic->answer(entry->request, json);
+                }
             }
             return;
         }
@@ -6056,42 +6061,21 @@ void DeviceManager::answerPrompt(const QString& serial, quint64 shown, const QSt
             return;
         case ShownKind::LogicDrawing:
         case ShownKind::TaskDrawing:
-            break;
+        case ShownKind::ExtensionDrawing:
+            return;
         case ShownKind::ExtensionPrompt:
             static_cast<void>(m_shown.take(shown));
             if (m_extensionLogic != nullptr) {
                 static_cast<void>(m_extensionLogic->answerPrompt(entry->request, json));
             }
             return;
-        case ShownKind::ExtensionDrawing:
-            break;
         }
     }
-    const int index = indexOf(serial);
-    if (index >= 0 && m_rows[static_cast<std::size_t>(index)].logic != nullptr) {
-        Row& row = m_rows[static_cast<std::size_t>(index)];
-        if (row.pendingSave && row.pendingShown == shown) {
-            finishSave(row, json == u"true");
-            return;
-        }
-        if (row.recordingTap != nullptr) {
-            row.recordingTap->answered(json);
-        }
-        row.logic->answer(shown, json);
-    }
-}
+    qWarning("a prompt of %s was answered that is no longer waiting", qUtf8Printable(serial));
 
 quint64 DeviceManager::showShown(ShownKind kind, quint64 owner, const QString& serial, quint64 request)
 {
     return m_shown.add(ShownEntry{.kind = kind, .owner = owner, .serial = serial, .request = request});
-}
-
-quint64 DeviceManager::shownFor(ShownKind kind, quint64 owner, quint64 request)
-{
-    if (const std::optional<quint64> kept = m_shown.shownFor(kind, owner, request); kept) {
-        return *kept;
-    }
-    return showShown(kind, owner, {}, request);
 }
 
 void DeviceManager::withdrawShown(quint64 shown)
@@ -6118,7 +6102,7 @@ void DeviceManager::askToSave(const QString& serial, ScriptRuntime& runtime, qui
         return;
     }
     row->pendingSave = Row::PendingSave{.request = request, .profile = std::move(profile)};
-    const quint64 shown = showShown(ShownKind::LogicSave, 0, serial, request);
+    const quint64 shown = m_shown.known(ShownKind::LogicSave, serial, request);
     row->pendingShown = shown;
     row->mirror->showPrompt(shown, {{QStringLiteral("kind"), QStringLiteral("save")},
                                     {QStringLiteral("profile"), profileName(row->profileId)},
@@ -6804,7 +6788,7 @@ void DeviceManager::wireTask(TaskRun& run)
     });
     connect(runtime, &ScriptRuntime::drawn, this,
             [this, serial, number](quint64 id, const QVariantMap& drawing) {
-                const quint64 shown = shownFor(ShownKind::TaskDrawing, number, id);
+                const quint64 shown = m_shown.knownOn(ShownKind::TaskDrawing, number, id);
                 if (MirrorWindow* mirror = mirrorOf(serial)) {
                     mirror->draw(shown, drawing);
                 }
@@ -9316,7 +9300,7 @@ void DeviceManager::setExtensionLogic(ExtensionLogic* logic)
     connect(logic, &ExtensionLogic::prompted, this,
             [this, logic](const QString& serial, quint64 id, const QVariantMap& shown) {
                 if (MirrorWindow* mirror = mirrorOf(serial)) {
-                    const quint64 at = showShown(ShownKind::ExtensionPrompt, 0, serial, id);
+                    const quint64 at = m_shown.known(ShownKind::ExtensionPrompt, serial, id);
                     mirror->showPrompt(at, shown);
                 } else {
                     logic->cancelPrompt(id);
@@ -9324,7 +9308,7 @@ void DeviceManager::setExtensionLogic(ExtensionLogic* logic)
             });
     connect(logic, &ExtensionLogic::promptWithdrawn, this, [this](const QString& serial, quint64 id) {
         if (MirrorWindow* mirror = mirrorOf(serial)) {
-            if (const std::optional<quint64> at = m_shown.shownFor(ShownKind::ExtensionPrompt, 0, id); at) {
+            if (const std::optional<quint64> at = m_shown.shownOn(ShownKind::ExtensionPrompt, serial, id); at) {
                 withdrawShown(*at);
                 mirror->withdrawPrompt(*at);
             }
@@ -9342,17 +9326,17 @@ void DeviceManager::setExtensionLogic(ExtensionLogic* logic)
                 }
                 QVariantMap card = shown;
                 card.insert(QStringLiteral("profile"), profileName(row->profileId));
-                const quint64 at = showShown(ShownKind::ExtensionPrompt, 0, serial, id);
+                const quint64 at = m_shown.known(ShownKind::ExtensionPrompt, serial, id);
                 row->mirror->showPrompt(at, card);
             });
     connect(logic, &ExtensionLogic::drawn, this, [this](const QString& serial, quint64 id, const QVariantMap& drawing) {
         if (MirrorWindow* mirror = mirrorOf(serial)) {
-            const quint64 at = shownFor(ShownKind::ExtensionDrawing, 0, id);
+            const quint64 at = m_shown.known(ShownKind::ExtensionDrawing, serial, id);
             mirror->draw(at, drawing);
         }
     });
     connect(logic, &ExtensionLogic::erased, this, [this](const QString& serial, quint64 id) {
-        if (const std::optional<quint64> at = m_shown.shownFor(ShownKind::ExtensionDrawing, 0, id); at) {
+        if (const std::optional<quint64> at = m_shown.shownOn(ShownKind::ExtensionDrawing, serial, id); at) {
             if (MirrorWindow* mirror = mirrorOf(serial)) {
                 mirror->erase(*at);
             }

@@ -45,11 +45,51 @@ std::optional<quint64> ShownIds::shownFor(ShownKind kind, quint64 owner, quint64
     return std::nullopt;
 }
 
+std::optional<quint64> ShownIds::shownOn(ShownKind kind, const QString& serial, quint64 request) const
+{
+    for (const auto& [shown, kept] : m_shown) {
+        if (kept.kind == kind && kept.serial == serial && kept.request == request) {
+            return shown;
+        }
+    }
+    return std::nullopt;
+}
+
+quint64 ShownIds::known(ShownKind kind, const QString& serial, quint64 request)
+{
+    if (const std::optional<quint64> kept = shownOn(kind, serial, request); kept) {
+        return *kept;
+    }
+    return add(ShownEntry{.kind = kind, .owner = 0, .serial = serial, .request = request});
+}
+
+quint64 ShownIds::knownOn(ShownKind kind, quint64 owner, quint64 request)
+{
+    if (const std::optional<quint64> kept = shownFor(kind, owner, request); kept) {
+        return *kept;
+    }
+    return add(ShownEntry{.kind = kind, .owner = owner, .request = request});
+}
+
 std::vector<quint64> ShownIds::drop(ShownKind kind, quint64 owner)
 {
     std::vector<quint64> dropped;
     for (auto it = m_shown.begin(); it != m_shown.end();) {
         if (it->second.kind == kind && it->second.owner == owner) {
+            dropped.push_back(it->first);
+            it = m_shown.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    return dropped;
+}
+
+std::vector<quint64> ShownIds::dropOn(ShownKind kind, const QString& serial)
+{
+    std::vector<quint64> dropped;
+    for (auto it = m_shown.begin(); it != m_shown.end();) {
+        if (it->second.kind == kind && it->second.serial == serial) {
             dropped.push_back(it->first);
             it = m_shown.erase(it);
         } else {

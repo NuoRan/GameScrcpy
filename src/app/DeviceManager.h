@@ -698,7 +698,6 @@ private:
     [[nodiscard]] bool answerRead(quint64 shown, const QString& json);
     void dropReadAsk(const ScriptRuntime* runtime);
     [[nodiscard]] quint64 showShown(ShownKind kind, quint64 owner, const QString& serial, quint64 request);
-    [[nodiscard]] quint64 shownFor(ShownKind kind, quint64 owner, quint64 request);
     void withdrawShown(quint64 shown);
     void dropShown(ShownKind kind, quint64 owner);
     void writeClipboardFor(const QString& serial, ScriptRuntime& runtime, quint64 request, const QString& text);

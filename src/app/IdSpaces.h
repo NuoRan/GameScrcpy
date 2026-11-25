@@ -38,7 +38,11 @@ public:
     [[nodiscard]] std::optional<ShownEntry> take(quint64 shown);
     [[nodiscard]] std::optional<ShownEntry> find(quint64 shown) const;
     [[nodiscard]] std::optional<quint64> shownFor(ShownKind kind, quint64 owner, quint64 request) const;
+    [[nodiscard]] std::optional<quint64> shownOn(ShownKind kind, const QString& serial, quint64 request) const;
+    [[nodiscard]] quint64 known(ShownKind kind, const QString& serial, quint64 request);
+    [[nodiscard]] quint64 knownOn(ShownKind kind, quint64 owner, quint64 request);
     [[nodiscard]] std::vector<quint64> drop(ShownKind kind, quint64 owner);
+    [[nodiscard]] std::vector<quint64> dropOn(ShownKind kind, const QString& serial);
     void clear();
     [[nodiscard]] std::size_t size() const noexcept { return m_shown.size(); }
 
