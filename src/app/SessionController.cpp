@@ -149,14 +149,20 @@ public:
         }
         keep(packet, protocol::MediaChannel::Video, m_videoHead, m_videoPrimed);
         if (const auto* info = std::get_if<protocol::VideoSessionInfo>(&packet.session)) {
+            const TouchCrop crop{.displayWidth = info->displayWidth,
+                                 .displayHeight = info->displayHeight,
+                                 .x = info->cropX,
+                                 .y = info->cropY,
+                                 .width = info->cropWidth,
+                                 .height = info->cropHeight};
             if (UhidTouchSink* uhid = m_controller.m_uhidSink.get()) {
-                uhid->setVideo(packet.header.session, info->rotation);
+                uhid->setVideo(packet.header.session, info->rotation, crop);
             }
             if (AoaTouchSink* aoa = m_controller.m_aoaSink.get()) {
-                aoa->setVideo(packet.header.session, info->rotation);
+                aoa->setVideo(packet.header.session, info->rotation, crop);
             }
             if (ExtensionTouch* extension = m_controller.m_extensionTouch.get()) {
-                extension->setVideo(packet.header.session, info->rotation);
+                extension->setVideo(packet.header.session, info->rotation, crop);
             }
             m_controller.m_channel->setVideo(packet.header.session, info->frameWidth, info->frameHeight);
             const int displayLong = std::max(info->displayWidth, info->displayHeight);
@@ -383,6 +389,15 @@ public:
             m_densityDpi.store(welcome.displays.front().densityDpi, std::memory_order_relaxed);
             describe(welcome.displays.front());
         }
+        QVariantList displays;
+        for (const protocol::Display& display : welcome.displays) {
+            displays.append(QVariantMap{{QStringLiteral("id"), display.displayId},
+                                        {QStringLiteral("width"), display.width},
+                                        {QStringLiteral("height"), display.height},
+                                        {QStringLiteral("rotation"), display.rotation},
+                                        {QStringLiteral("densityDpi"), display.densityDpi},
+                                        {QStringLiteral("refreshHz"), display.refreshMilliHz / 1000.0}});
+        }
         QStringList codecs;
         QVariantList encoders;
         for (const protocol::VideoCodec codec : {protocol::VideoCodec::H264, protocol::VideoCodec::H265,
@@ -402,7 +417,7 @@ public:
                                                   manufacturer = QString::fromStdString(welcome.manufacturer),
                                                   model = QString::fromStdString(welcome.model),
                                                   audio = welcome.audioStatus, capabilities = welcome.capabilities,
-                                                  resumed = welcome.resumed, codecs, encoders,
+                                                  resumed = welcome.resumed, codecs, encoders, displays,
                                                   generation = generation()] {
             if (controller->m_bridge->generation() != generation) {
                 return;
@@ -418,6 +433,7 @@ public:
             emit controller->welcomed(manufacturer, model);
             emit controller->codecsDescribed(codecs);
             emit controller->encodersDescribed(encoders);
+            emit controller->displaysDescribed(displays);
             if (audio != protocol::AudioStatus::Available) {
                 emit controller->audioUnavailable(audio);
             }
@@ -1245,6 +1261,13 @@ void SessionController::start(session::TransportChoice transport, const settings
     video.maxSize = controlOnly ? kControlOnlyMaxSize : static_cast<std::uint16_t>(settings.video.maxSize);
     video.maxFps = controlOnly ? kControlOnlyMaxFps : static_cast<std::uint16_t>(settings.video.maxFps);
     video.bitrate = controlOnly ? kControlOnlyBitrate : static_cast<std::uint32_t>(settings.video.bitrateKbps) * 1000U;
+    if (!showsAppDisplay()) {
+        video.displayId = static_cast<std::uint32_t>(std::max(settings.video.displayId, 0));
+        video.cropX = static_cast<std::uint16_t>(std::max(settings.video.cropX, 0));
+        video.cropY = static_cast<std::uint16_t>(std::max(settings.video.cropY, 0));
+        video.cropWidth = static_cast<std::uint16_t>(std::max(settings.video.cropWidth, 0));
+        video.cropHeight = static_cast<std::uint16_t>(std::max(settings.video.cropHeight, 0));
+    }
     if (showsAppDisplay()) {
         video.source = protocol::VideoSource::VirtualDisplay;
         const QSize screen = primaryScreenPixels();

@@ -2113,6 +2113,14 @@ void DeviceManager::connectDevice(const QString& serial)
                         emit detailsChanged();
                     }
                 });
+        connect(row.controller, &SessionController::displaysDescribed, this,
+                [this, serial](const QVariantList& displays) {
+                    const int at = indexOf(serial);
+                    if (at >= 0) {
+                        m_rows[static_cast<std::size_t>(at)].displays = displays;
+                        emit detailsChanged();
+                    }
+                });
         connect(row.controller, &SessionController::refused, this,
                 [this, serial](protocol::NoticeTopic topic, protocol::ErrorCode code, const QString&) {
                     const int at = indexOf(serial);
@@ -2153,8 +2161,11 @@ void DeviceManager::connectDevice(const QString& serial)
                         }
                         return;
                     }
-                    if (const auto video = topic == protocol::NoticeTopic::Video ? FailureAdvice::forVideoRefusal(code)
-                                                                                 : std::nullopt;
+                    if (const auto video = topic == protocol::NoticeTopic::Video
+                                       ? FailureAdvice::forVideoRefusal(
+                                             code, m_settings.effective(refused.deviceId.toStdString())
+                                                           .video.displayId != 0)
+                                       : std::nullopt;
                         video) {
                         refused.refusalProblem = video->problem;
                         refused.refusalAction = video->action;
@@ -3078,7 +3089,9 @@ void DeviceManager::retranslate()
                 row.refusalCode,
                 m_settings.effective(row.deviceId.toStdString()).audio.source == settings::SoundSource::Microphone);
         } else if (const auto video = row.refusalTopic == protocol::NoticeTopic::Video
-                                          ? FailureAdvice::forVideoRefusal(row.refusalCode)
+                                          ? FailureAdvice::forVideoRefusal(
+                                                row.refusalCode,
+                                                m_settings.effective(row.deviceId.toStdString()).video.displayId != 0)
                                           : std::nullopt;
                    video) {
             advice = video;
@@ -4628,11 +4641,12 @@ QVariantMap DeviceManager::phoneDetails(const QString& deviceId) const
     }
     for (const Row& row : m_rows) {
         if (identityOf(row) != deviceId ||
-            (row.screen.isEmpty() && row.codecs.isEmpty() && row.androidRelease.isEmpty())) {
+            (row.screen.isEmpty() && row.codecs.isEmpty() && row.androidRelease.isEmpty() && row.displays.isEmpty())) {
             continue;
         }
         QVariantMap details{{QStringLiteral("codecs"), row.codecs},
-                            {QStringLiteral("encoders"), row.encoders}};
+                            {QStringLiteral("encoders"), row.encoders},
+                            {QStringLiteral("displays"), row.displays}};
         if (!row.androidRelease.isEmpty()) {
             const QString release = row.androidRelease.section(u'.', 0, 0);
             bool whole = false;
@@ -4649,6 +4663,20 @@ QVariantMap DeviceManager::phoneDetails(const QString& deviceId) const
             details.insert(QStringLiteral("refreshHz"), row.refreshHz);
         }
         return details;
+    }
+    return {};
+}
+
+QString DeviceManager::videoProblem(const QString& deviceId) const
+{
+    for (const Row& row : m_rows) {
+        if (identityOf(row) != deviceId || row.refusalTopic != protocol::NoticeTopic::Video) {
+            continue;
+        }
+        if (row.refusalCode == protocol::ErrorCode::NotFound || row.refusalCode == protocol::ErrorCode::InvalidParameter ||
+            row.refusalCode == protocol::ErrorCode::UnsupportedAndroid) {
+            return row.refusalProblem;
+        }
     }
     return {};
 }
