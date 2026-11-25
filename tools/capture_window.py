@@ -41,7 +41,9 @@ does for a real double click; two "click" steps in a row are not taken as a doub
 and foreground window are not involved. In a native dialog (a file or folder picker) they go to its
 focused control, such as the file name box. A window that was never activated has no focused item, so a
 click on a text field does not give it the keyboard; "focus" posts WM_SETFOCUS, after which Qt treats
-the window as focused (Windows' own keyboard focus and foreground window stay where they are). Qt
+the window as focused (Windows' own keyboard focus and foreground window stay where they are).
+"activelook" also sends WM_NCACTIVATE, so the desktop window manager draws the frame and the system
+backdrop (Mica, Acrylic) as for the active window, while the foreground window stays where it is. Qt
 takes the next character message in the queue as the text of each key press, so a "key" step eats
 the characters of a "type" step queued right after it: put a "wait" between them. A plain posted key holds no modifier
 (the thread's key state stays as it is); "key:Ctrl+V" or "key:Ctrl+Shift+Z" attaches to the window's thread
@@ -75,6 +77,8 @@ user32.ClientToScreen.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
 user32.ScreenToClient.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
 user32.GetCursorPos.argtypes = [ctypes.POINTER(wintypes.POINT)]
 user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+user32.SendMessageW.restype = wintypes.LPARAM
 user32.MapVirtualKeyW.argtypes = [wintypes.UINT, wintypes.UINT]
 user32.MapVirtualKeyW.restype = wintypes.UINT
 user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
@@ -116,6 +120,7 @@ DIB_RGB_COLORS = 0
 BI_RGB = 0
 WM_SETFOCUS = 0x0007
 WM_CLOSE = 0x0010
+WM_NCACTIVATE = 0x0086
 WM_KEYDOWN = 0x0100
 WM_KEYUP = 0x0101
 WM_CHAR = 0x0102
@@ -154,7 +159,7 @@ VIRTUAL_KEYS = {"Backspace": 0x08, "Tab": 0x09, "Return": 0x0D, "Escape": 0x1B, 
                 **{str(digit): 0x30 + digit for digit in range(10)}}
 MODIFIER_KEYS = {"Ctrl": (0x11, 0xA2), "Shift": (0x10, 0xA0)}
 EXTENDED_KEYS = {0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2E}
-PLAIN_STEPS = {"leave", "lower", "rect", "close", "windows", "type", "focus"}
+PLAIN_STEPS = {"leave", "lower", "rect", "close", "windows", "type", "focus", "activelook"}
 
 
 class StepError(Exception):
@@ -587,6 +592,10 @@ def perform(step: str, targets: Targets, args: argparse.Namespace) -> None:
     elif kind == "focus":
         user32.PostMessageW(hwnd, WM_SETFOCUS, 0, 0)
         print("posted WM_SETFOCUS")
+    elif kind == "activelook":
+        user32.SendMessageW(hwnd, WM_NCACTIVATE, 1, 0)
+        user32.PostMessageW(hwnd, WM_SETFOCUS, 0, 0)
+        print("sent WM_NCACTIVATE and posted WM_SETFOCUS")
 
 
 def run(steps: list[str], targets: Targets, args: argparse.Namespace) -> int:
@@ -642,7 +651,8 @@ def build_parser() -> argparse.ArgumentParser:
                                         'hover:<x>,<y> (mouse moves without buttons), '
                                         'leave (WM_MOUSELEAVE), type:<text> (into the focused item), '
                                         f'key:<{"|".join(VIRTUAL_KEYS)}> (pressed and released), focus (Qt treats '
-                                        'the window as focused; Windows focus unchanged), lower, close, '
+                                        'the window as focused; Windows focus unchanged), activelook (focus, and the '
+                                       'window manager draws the frame and system backdrop as active), lower, close, '
                                         'rect (print the window rectangles), move:<x>,<y>,<width>,<height> '
                                         '(the window rectangle, physical pixels; does not activate it), '
                                         'window:<title text> or window:main (the target of the steps after it), '
