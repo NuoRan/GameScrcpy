@@ -127,14 +127,32 @@ constexpr int kMostListed = 100;
 
 void writeRecordingInfo(const QString& folder, const RecordingStart& start)
 {
-    const QJsonObject info{{QStringLiteral("serial"), start.serial},
-                           {QStringLiteral("phone"), start.phone},
-                           {QStringLiteral("profileId"), start.profileId},
-                           {QStringLiteral("profileName"), start.profileName}};
+    const QJsonObject info{
+        {QStringLiteral("serial"), start.serial},
+        {QStringLiteral("phone"), start.phone},
+        {QStringLiteral("profileId"), start.profileId},
+        {QStringLiteral("profileName"), start.profileName},
+        {QStringLiteral("container"),
+         QString::fromLatin1(record::containerExtension(start.container, false).data(),
+                             static_cast<qsizetype>(record::containerExtension(start.container, false).size()))},
+        {QStringLiteral("soundOnly"), start.soundOnly}};
     QSaveFile file(QDir(folder).filePath(QString::fromLatin1(kInfoFile)));
     if (!file.open(QIODevice::WriteOnly) || file.write(QJsonDocument(info).toJson()) < 0 || !file.commit()) {
         qWarning("could not write %s in %s", kInfoFile, qUtf8Printable(QDir::toNativeSeparators(folder)));
     }
+}
+
+record::Container containerOf(const QJsonObject& recorded, const settings::Settings& settings)
+{
+    const QString named = recorded.value(QStringLiteral("container")).toString();
+    if (named == u"matroska" || named == u"mkv") {
+        return record::Container::Mkv;
+    }
+    if (named == u"mp4") {
+        return record::Container::Mp4;
+    }
+    return settings.capture.container == settings::RecordingContainer::Mkv ? record::Container::Mkv
+                                                                          : record::Container::Mp4;
 }
 
 QJsonObject readRecordingInfo(const QString& folder)
@@ -773,16 +791,17 @@ void Recordings::tick()
 void Recordings::exportVideo(const QString& folder, const QString& serial)
 {
     record::ExportOptions options;
-    options.container = m_settings.effective({}).capture.container == settings::RecordingContainer::Mkv
-                            ? record::Container::Mkv
-                            : record::Container::Mp4;
+    const QJsonObject recorded = readRecordingInfo(QDir::cleanPath(QDir::fromNativeSeparators(folder)));
+    options.container = containerOf(recorded, m_settings.effective({}));
+    options.audioOnly = recorded.value(QStringLiteral("soundOnly")).toBool();
     exportAs(folder, serial, options);
 }
 
 void Recordings::exportSound(const QString& folder, const QString& serial)
 {
     record::ExportOptions options;
-    options.container = record::Container::Mkv;
+    options.container = containerOf(readRecordingInfo(QDir::cleanPath(QDir::fromNativeSeparators(folder))),
+                                    m_settings.effective({}));
     options.audioOnly = true;
     exportAs(folder, serial, options);
 }

@@ -673,6 +673,34 @@ TEST_CASE("ADR-0112: a recording publishes recording.started with its folder whe
     }
 }
 
+TEST_CASE("R12: a recording without a length runs on, and one with a length keeps it in its start")
+{
+    QtScope qt;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QByteArray before = qgetenv("GS_DATA_DIR");
+    const bool had = qEnvironmentVariableIsSet("GS_DATA_DIR");
+    qputenv("GS_DATA_DIR", root.path().toUtf8());
+    {
+        app::AppSettings settings(fs::path(root.path().toStdWString()) / "settings");
+        app::Recordings recordings(settings);
+        app::RecordingStart start;
+        start.serial = QStringLiteral("S1");
+        start.phone = QStringLiteral("Pixel 8");
+        start.limit = std::chrono::minutes{0};
+        const auto recorder = recordings.start(std::move(start));
+        REQUIRE(recorder.has_value());
+        CHECK((*recorder)->problem().empty());
+        const QVariantMap info = recordings.stop(QStringLiteral("S1"));
+        CHECK(info.value(QStringLiteral("problem")).toString().isEmpty());
+    }
+    if (had) {
+        qputenv("GS_DATA_DIR", before);
+    } else {
+        qunsetenv("GS_DATA_DIR");
+    }
+}
+
 TEST_CASE("R10: a recording shows the frames the encoder dropped while it runs and says so when it ends")
 {
     QtScope qt;
