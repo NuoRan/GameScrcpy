@@ -268,6 +268,20 @@ Item {
         return "api"
     }
 
+    function helpTopicOf(api: string): string {
+        if (api === "")
+            return ""
+        const topic = view.helpTopic(api)
+        return HelpLibrary.contains(topic) ? topic : ""
+    }
+
+    function openHelpFor(api: string) {
+        const topic = view.helpTopic(api)
+        if (topic === "")
+            return
+        Commands.trigger("app.help", topic)
+    }
+
     function selectMember(section: string, key: string) {
         if (key === "")
             return
@@ -1352,6 +1366,10 @@ Item {
             referenceTargets: node => blueprintModel.referenceTargets(node)
             definitionOf: node => blueprintModel.definition(node)
             describePin: (node, pin) => blueprintModel.pinHint(node, pin)
+            describeEntry: id => blueprintModel.entryHint(id)
+            describeNode: node => blueprintModel.nodeHint(node)
+            helpTopicOf: api => view.helpTopicOf(api)
+            onHelpRequested: topic => Commands.trigger("app.help", topic)
             favorites: blueprintModel.favoriteBlocks
             watchedPins: blueprintModel.watchedPins
             onMoved: (keys, dx, dy) => view.report(blueprintModel.move(keys, dx, dy))

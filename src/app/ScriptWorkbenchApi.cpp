@@ -279,6 +279,12 @@ QString ScriptApi::documentationOf(QStringView label) const
     return entry != nullptr ? shownDocumentation(entry->documentation) : QString();
 }
 
+QString ScriptApi::exampleOf(QStringView label) const
+{
+    const ApiEntry* entry = label.isEmpty() ? nullptr : find(label);
+    return entry != nullptr ? entry->example : QString();
+}
+
 bool ScriptApi::isNamespace(QStringView name) const
 {
     return std::ranges::any_of(m_entries,

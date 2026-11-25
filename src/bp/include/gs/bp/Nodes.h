@@ -63,7 +63,9 @@ struct HintPin {
     std::string name;
     std::string type;
     std::string typeName;
+    std::string fallback;
     bool exec = false;
+    bool required = false;
 };
 
 struct NodeHint {
@@ -72,11 +74,17 @@ struct NodeHint {
     std::string tone;
     std::string api;
     std::string description;
+    std::string example;
     std::vector<HintPin> inputs;
     std::vector<HintPin> outputs;
 };
 
-using DocLookup = std::function<std::string(std::string_view)>;
+struct DocText {
+    std::string description;
+    std::string example;
+};
+
+using DocLookup = std::function<DocText(std::string_view)>;
 
 struct CatalogEntry {
     std::string id;
@@ -101,6 +109,8 @@ struct CatalogEntry {
                                 const DocLookup& doc = {});
 [[nodiscard]] NodeHint catalogHint(const Asset& asset, const Graph& graph, const Context& context, std::string_view id,
                                    const DocLookup& doc = {});
+[[nodiscard]] std::vector<HintPin> hintPins(const Asset& asset, const Context& context, const NodeSpec& spec,
+                                            bool inputs);
 
 [[nodiscard]] NodeSpec specOf(const Asset& asset, const Graph& graph, const Node& node, const Context& context);
 [[nodiscard]] const PinSpec* inputPin(const NodeSpec& spec, std::string_view pin) noexcept;
@@ -118,6 +128,8 @@ struct CatalogEntry {
 [[nodiscard]] std::string toneName(Tone tone);
 [[nodiscard]] std::string nodeKindOf(const NodeSpec& spec, std::string_view type);
 [[nodiscard]] std::string typeTitle(const Asset& asset, const Context& context, std::string_view type);
+[[nodiscard]] std::string literalText(const Context& context, std::string_view type, const nlohmann::json& raw,
+                                      const std::vector<Choice>& choices);
 
 namespace detail {
 

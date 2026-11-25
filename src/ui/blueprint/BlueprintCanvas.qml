@@ -28,6 +28,9 @@ FocusScope {
     property string pendingFocus: ""
     property var referenceTargets: null
     property var describePin: null
+    property var describeEntry: null
+    property var describeNode: null
+    property var helpTopicOf: null
     property var definitionOf: null
     property var favorites: []
     property var watchedPins: []
@@ -90,6 +93,7 @@ FocusScope {
     signal findReferencesRequested(var whats)
     signal bookmarkSetRequested(int number)
     signal bookmarkJumpRequested(int number)
+    signal helpRequested(string topic)
 
     function pulse(node: string, wire: string) {
         const item = internal.itemOf(node)
@@ -1833,6 +1837,7 @@ FocusScope {
                     targets: internal.targets === null ? null : internal.targets[block.key] ?? ({})
                     keyName: canvas.keyName
                     hintOf: canvas.describePin
+                    cardOf: canvas.describeNode
                     acceptPin: (node, pin, output, scene) => internal.acceptPin(node, pin, output, scene)
                     pinNear: (node, scene) => internal.pinWithin(node, scene)
                     revealOptional: internal.link !== null && internal.hover !== null && internal.hover.node === block.key
@@ -2248,9 +2253,12 @@ FocusScope {
         id: picker
 
         catalog: canvas.catalog
+        describeEntry: canvas.describeEntry
+        helpTopic: canvas.helpTopicOf
         favorites: canvas.favorites
         onChosen: (id, x, y, node, pin) => canvas.addChosen(id, x, y, node, pin)
         onFavoriteToggled: id => canvas.favoriteToggled(id)
+        onHelpRequested: topic => canvas.helpRequested(topic)
         onClosed: internal.restoreFocus()
     }
 

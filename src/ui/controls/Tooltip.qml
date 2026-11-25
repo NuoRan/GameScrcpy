@@ -61,6 +61,7 @@ Item {
     property string detail
     property Component body: null
     property real radius: Theme.radius.sm
+    property bool takesClicks: false
     property bool wanted: false
     property int delay: Theme.motion.tooltipDelay
     property bool shown: false

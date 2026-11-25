@@ -26,6 +26,8 @@ Item {
     property var targets: null
     property var keyName: null
     property var hintOf: null
+    property var cardOf: null
+    property var helpTopicOf: null
     property bool showOptional: false
     property bool revealOptional: false
     property var acceptPin: null
@@ -65,6 +67,42 @@ Item {
     signal choicesRequested(string pin, point scene)
     signal fixReplaceRequested()
     signal fixDeleteRequested()
+
+    component NodeCard: InfoCard {
+        id: face
+
+        readonly property var cardData: {
+            const ask = node.cardOf
+            if (typeof ask !== "function")
+                return ({})
+            const asked = ask(node.key)
+            return asked !== null && asked !== undefined ? asked : ({})
+        }
+
+        readonly property var pinsRows: {
+            const made = { inputs: [], outputs: [] }
+            for (const side of ["inputs", "outputs"]) {
+                for (const pin of face.cardData[side] ?? []) {
+                    made[side].push({ name: pin.name ?? "", typeName: pin.typeName ?? "",
+                                      exec: pin.exec === true, color: BlueprintLook.pin(pin.type ?? "") })
+                }
+            }
+            return made
+        }
+
+        objectName: "bpNodeCardFace"
+        title: String(cardData.title ?? "")
+        kind: BlueprintLook.kindName(String(cardData.kind ?? ""))
+        kindColor: BlueprintLook.ink(String(cardData.tone ?? ""))
+        description: String(cardData.description ?? "")
+        inputs: pinsRows.inputs
+        outputs: pinsRows.outputs
+        example: String(cardData.example ?? "")
+    }
+
+    property Component nodeCardFace: Component {
+        NodeCard {}
+    }
 
     function apply(next: var) {
         const copy = {}
@@ -434,6 +472,34 @@ Item {
             color: Theme.colors.textPrimary
             font.pixelSize: node.pure ? Theme.type.caption.size : Theme.type.label.size
             font.weight: Font.DemiBold
+        }
+
+        MouseArea {
+            id: titleArea
+
+            x: titleText.x
+            width: titleText.width
+            height: parent.height
+            hoverEnabled: true
+            cursorShape: Qt.WhatsThisCursor
+            acceptedButtons: Qt.NoButton
+        }
+
+        Loader {
+            id: cardLoader
+
+            active: titleArea.containsMouse && node.cardOf !== null
+
+            sourceComponent: Tooltip {
+                objectName: "bpNodeCard_" + node.key
+                parent: titleArea
+                x: 0
+                y: titleArea.height + Theme.space.xs
+                delay: Theme.motion.tooltipDelay
+                radius: Theme.radius.md
+                wanted: true
+                body: nodeCardFace
+            }
         }
 
         Row {

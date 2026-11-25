@@ -10,6 +10,8 @@ T.Popup {
     id: picker
 
     property var catalog: null
+    property var describeEntry: null
+    property var helpTopic: null
     property string fromNode: ""
     property string fromPin: ""
     property string fromLabel: ""
@@ -21,10 +23,28 @@ T.Popup {
     readonly property bool folding: search.text === "" && items.some(item => (item.control ?? "") !== "")
                                     && new Set(items.map(item => item.control ?? "").filter(control => control !== "")).size > 1
     property int current: -1
+    property Item hoverRow: null
+    property bool cardShown: false
+    property string cardTitle
+    property string cardKind
+    property color cardKindColor: Theme.colors.accentText
+    property string cardDescription
+    property var cardInputs: []
+    property var cardOutputs: []
+    property string cardExample
+    property string cardHint
+    property string cardHelp
+    readonly property Item cardRow: hoverRow !== null ? hoverRow : keyRow
+    readonly property Item keyRow: {
+        if (current < 0 || current >= picker.rows.length || picker.rows[current].kind !== "item")
+            return null
+        return list.itemAtIndex(current)
+    }
     readonly property var rows: picker.buildRows()
 
     signal chosen(string id, real x, real y, string fromNode, string fromPin)
     signal favoriteToggled(string id)
+    signal helpRequested(string topic)
 
     onOpenFolderChanged: picker.resetCurrent()
 
@@ -224,7 +244,55 @@ T.Popup {
         tip.detail = detail
     }
 
-    onClosed: picker.hover(null, "", "")
+    function describe(id: string): var {
+        const ask = picker.describeEntry
+        if (id === "" || typeof ask !== "function")
+            return ({})
+        const asked = ask(id)
+        return asked !== null && asked !== undefined ? asked : ({})
+    }
+
+    function pinRows(list: var): var {
+        const made = []
+        for (const pin of list ?? []) {
+            made.push({ name: pin.name ?? "", typeName: pin.typeName ?? "",
+                        exec: pin.exec === true, color: BlueprintLook.pin(pin.type ?? "") })
+        }
+        return made
+    }
+
+    function fillCard() {
+        const row = picker.cardRow
+        const id = row !== null && row.kind === "item" ? String(row.item.id ?? "") : ""
+        const entry = picker.describe(id)
+        cardTitle = String(entry.title ?? "")
+        cardKind = BlueprintLook.kindName(String(entry.kind ?? ""))
+        cardKindColor = BlueprintLook.ink(String(entry.tone ?? ""))
+        cardDescription = String(entry.description ?? "")
+        cardInputs = picker.pinRows(entry.inputs)
+        cardOutputs = picker.pinRows(entry.outputs)
+        cardExample = String(entry.example ?? "")
+        cardHint = row !== null ? String(row.item.subtitle ?? "") : ""
+        cardHelp = picker.helpTopicFor(String(entry.api ?? ""))
+        cardShown = Object.keys(entry).length > 0
+    }
+
+    function helpTopicFor(api: string): string {
+        const ask = picker.helpTopic
+        if (api === "" || typeof ask !== "function")
+            return ""
+        return String(ask(api) ?? "")
+    }
+
+    onCurrentChanged: picker.fillCard()
+    onOpened: picker.fillCard()
+    onItemsChanged: picker.fillCard()
+
+    onClosed: {
+        picker.hover(null, "", "")
+        picker.hoverRow = null
+        picker.cardShown = false
+    }
 
     objectName: "bpPicker"
     width: Theme.size.bpPicker
@@ -565,10 +633,16 @@ T.Popup {
                     hoverEnabled: true
                     onClicked: picker.choose(row.index)
                     onContainsMouseChanged: {
-                        if (area.containsMouse)
+                        if (area.containsMouse) {
+                            if (row.kind === "item")
+                                picker.hoverRow = row
                             picker.hover(row, row.title, row.description)
-                        else if (tip.row === row)
+                            picker.fillCard()
+                        } else if (picker.hoverRow === row) {
+                            picker.hoverRow = null
                             picker.hover(null, "", "")
+                            picker.fillCard()
+                        }
                     }
                 }
 
@@ -649,6 +723,37 @@ T.Popup {
             x: tip.row !== null ? tip.row.width + Theme.space.sm : 0
             y: 0
             wanted: tip.row !== null && tip.detail !== ""
+        }
+    }
+
+    Tooltip {
+        id: card
+
+        objectName: "bpPickerCard"
+        parent: picker.cardRow
+        x: picker.cardRow !== null ? picker.cardRow.width + Theme.space.sm : 0
+        y: 0
+        delay: 0
+        radius: Theme.radius.md
+        body: infoCard
+        wanted: picker.cardShown && picker.cardRow !== null
+    }
+
+    Component {
+        id: infoCard
+
+        InfoCard {
+            objectName: "bpEntryCard"
+            title: picker.cardTitle
+            kind: picker.cardKind
+            kindColor: picker.cardKindColor
+            description: picker.cardDescription
+            inputs: picker.cardInputs
+            outputs: picker.cardOutputs
+            example: picker.cardExample
+            hint: picker.cardHint
+            helpLabel: picker.cardHelp !== "" ? qsTr("Help") : ""
+            onLinkActivated: picker.helpRequested(picker.cardHelp)
         }
     }
 }

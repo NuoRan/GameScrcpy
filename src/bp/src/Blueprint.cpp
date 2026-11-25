@@ -474,7 +474,7 @@ Definition Blueprint::definition(std::string_view node) const
     return found;
 }
 
-NodeHint Blueprint::hintOf(std::string_view node) const
+NodeHint Blueprint::hintOf(std::string_view node, const DocLookup& doc) const
 {
     NodeHint made;
     const Node* block = findNode(*m_asset, node);
@@ -486,10 +486,10 @@ NodeHint Blueprint::hintOf(std::string_view node) const
     if (owner == nullptr) {
         return made;
     }
-    return nodeHint(*m_asset, *owner, *block, *m_context);
+    return nodeHint(*m_asset, *owner, *block, *m_context, doc);
 }
 
-NodeHint Blueprint::hintOfEntry(std::string_view id) const
+NodeHint Blueprint::hintOfEntry(std::string_view id, const DocLookup& doc) const
 {
     const Graph* owner = nullptr;
     for (const Graph& graph : m_asset->graphs) {
@@ -502,7 +502,7 @@ NodeHint Blueprint::hintOfEntry(std::string_view id) const
     if (owner == nullptr) {
         return {};
     }
-    return catalogHint(*m_asset, *owner, *m_context, id);
+    return catalogHint(*m_asset, *owner, *m_context, id, doc);
 }
 
 std::string Blueprint::open(std::string_view node) const

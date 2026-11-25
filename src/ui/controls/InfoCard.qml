@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
 import GameScrcpy.Theme
+import GameScrcpy.Icons
 
 Column {
     id: card
@@ -10,16 +11,15 @@ Column {
     property string title
     property string kind
     property color kindColor: Theme.colors.accentText
+    property color kindDot: "transparent"
     property string description
     property var inputs: []
     property var outputs: []
     property var facts: []
     property string example
     property string hint
-    property bool helpShown: false
+    property string helpLabel
     property Component demo: null
-
-    signal helpRequested()
 
     readonly property bool hasIn: inputs.length > 0
     readonly property bool hasOut: outputs.length > 0
@@ -27,6 +27,8 @@ Column {
     readonly property int dot: Theme.size.infoDot
     readonly property real room: Theme.size.infoCard - 2 * (Theme.space.sm + Theme.space.xxs)
     readonly property real columnRoom: (room - Theme.space.md) / 2
+
+    signal linkActivated()
 
     width: room
     spacing: Theme.space.sm
@@ -47,6 +49,17 @@ Column {
         width: card.room
         spacing: Theme.space.sm
 
+        Rectangle {
+            id: kindDot
+
+            anchors.baseline: titleText.baseline
+            visible: card.kindDot.a > 0
+            width: card.dot
+            height: width
+            radius: width / 2
+            color: card.kindDot
+        }
+
         Text {
             id: kindText
 
@@ -63,6 +76,7 @@ Column {
             id: titleText
 
             width: head.width - (kindText.visible ? kindText.width + head.spacing : 0)
+                   - (kindDot.visible ? kindDot.width + head.spacing : 0)
             textFormat: Text.PlainText
             text: card.title
             wrapMode: Text.Wrap
@@ -199,47 +213,59 @@ Column {
         font.pixelSize: Theme.type.caption.size
     }
 
-    Item {
+    Rectangle {
+        width: card.room
+        height: Theme.size.stroke
+        visible: foot.visible
+        color: Theme.colors.strokeSubtle
+    }
+
+    Row {
         id: foot
 
         width: card.room
-        height: footRow.height
-        visible: card.hint !== "" || card.helpShown
+        visible: card.hint !== "" || card.helpLabel !== ""
+        spacing: Theme.space.sm
 
-        Rectangle {
-            anchors.top: parent.top
-            width: parent.width
-            height: Theme.size.stroke
-            color: Theme.colors.strokeSubtle
+        Text {
+            id: hintText
+
+            width: foot.width - (help.visible ? help.width + foot.spacing : 0)
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: card.hint
+            elide: Text.ElideRight
+            color: Theme.colors.textTertiary
+            font.pixelSize: Theme.type.caption.size
         }
 
         Row {
-            id: footRow
+            id: help
 
-            y: Theme.space.sm
-            width: parent.width
-            spacing: Theme.space.sm
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.space.xxs
 
             Text {
-                width: foot.helpShown ? parent.width - helpButton.width - parent.spacing : parent.width
                 anchors.verticalCenter: parent.verticalCenter
+                visible: card.helpLabel !== ""
                 textFormat: Text.PlainText
-                text: card.hint
-                elide: Text.ElideRight
-                color: Theme.colors.textTertiary
+                text: card.helpLabel
+                color: Theme.colors.accentText
                 font.pixelSize: Theme.type.caption.size
             }
 
-            Button {
-                id: helpButton
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: card.helpLabel !== ""
+                name: "chevron-right"
+                size: Theme.size.iconSmall - Theme.space.xs
+                color: Theme.colors.accentText
+                rotation: -45
+            }
 
-                objectName: "infoCardHelp"
-                visible: card.helpShown
-                small: true
-                tone: "ghost"
-                iconName: "circle-help"
-                text: qsTr("Help")
-                onClicked: card.helpRequested()
+            TapHandler {
+                enabled: card.helpLabel !== ""
+                onTapped: card.linkActivated()
             }
         }
     }
@@ -249,7 +275,7 @@ Column {
 
         required property var modelData
 
-        readonly property bool exec: (modelData.exec ?? false) === true
+        readonly property bool exec: String(line.modelData.type ?? "") === "exec"
 
         width: card.columnRoom
         spacing: Theme.space.xs + Theme.space.xxs

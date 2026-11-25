@@ -1267,10 +1267,24 @@ QVariantList BlueprintModel::catalog(const QString& fromNode, const QString& fro
     if (m_bp == nullptr) {
         return {};
     }
-    const bp::DocLookup doc = [](std::string_view label) {
-        return ScriptApi::installed().documentationOf(toQString(label)).toStdString();
+    return variantOf(m_bp->catalog(utf8(m_page), utf8(fromNode), utf8(fromPin), utf8(query), docLookup())).toList();
+}
+
+bp::DocLookup BlueprintModel::docLookup()
+{
+    return [](std::string_view label) {
+        const ScriptApi& api = ScriptApi::installed();
+        const QString shown = toQString(label);
+        QString sentence = api.documentationOf(shown);
+        if (!sentence.isEmpty()) {
+            const qsizetype stop = sentence.indexOf(QRegularExpression(QStringLiteral("[.、。!?\\n]")));
+            if (stop >= 0 && stop + 1 < sentence.size()) {
+                sentence = sentence.left(stop + 1);
+            }
+        }
+        return bp::DocText{.description = sentence.toStdString(),
+                           .example = api.exampleOf(shown).toStdString()};
     };
-    return variantOf(m_bp->catalog(utf8(m_page), utf8(fromNode), utf8(fromPin), utf8(query), doc)).toList();
 }
 
 QVariantMap BlueprintModel::add(const QString& id, double x, double y, const QString& fromNode, const QString& fromPin)
@@ -2004,7 +2018,7 @@ QVariantMap BlueprintModel::nodeHint(const QString& node) const
     if (m_bp == nullptr || m_context == nullptr || node.isEmpty()) {
         return {};
     }
-    return hintMap(m_bp->hintOf(utf8(node)));
+    return hintMap(m_bp->hintOf(utf8(node), docLookup()));
 }
 
 QVariantMap BlueprintModel::entryHint(const QString& id) const
@@ -2012,7 +2026,7 @@ QVariantMap BlueprintModel::entryHint(const QString& id) const
     if (m_bp == nullptr || m_context == nullptr || id.isEmpty()) {
         return {};
     }
-    return hintMap(m_bp->hintOfEntry(utf8(id)));
+    return hintMap(m_bp->hintOfEntry(utf8(id), docLookup()));
 }
 
 QVariantMap BlueprintModel::hintMap(const bp::NodeHint& hint) const
@@ -2035,6 +2049,7 @@ QVariantMap BlueprintModel::hintMap(const bp::NodeHint& hint) const
                        {QStringLiteral("tone"), qs(hint.tone)},
                        {QStringLiteral("api"), qs(hint.api)},
                        {QStringLiteral("description"), qs(hint.description)},
+                       {QStringLiteral("example"), qs(hint.example)},
                        {QStringLiteral("inputs"), pins(hint.inputs)},
                        {QStringLiteral("outputs"), pins(hint.outputs)}};
 }
@@ -2061,6 +2076,11 @@ QVariantMap BlueprintModel::pinHint(const QString& node, const QString& pin) con
     made.insert(QStringLiteral("type"),
                 entry->exec ? label(m_labels, "type:exec", "Exec")
                             : qs(bp::typeTitle(m_bp->asset(), *m_context, entry->type)));
+    made.insert(QStringLiteral("required"), !entry->exec && !entry->optional);
+    if (!entry->exec && !entry->optional) {
+        const std::string fallback = bp::literalText(*m_context, entry->type, entry->defaultValue, entry->choices);
+        made.insert(QStringLiteral("fallback"), qs(fallback));
+    }
     QString documentation = ScriptApi::installed().documentationOf(qs(spec.apiMember));
     if (!documentation.isEmpty()) {
         const qsizetype stop = documentation.indexOf(QRegularExpression(QStringLiteral("[.、。!?\\n]")));

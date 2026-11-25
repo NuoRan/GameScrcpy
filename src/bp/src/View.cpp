@@ -240,8 +240,8 @@ std::string regionText(double x, double y, double width, double height)
         + percentText(height);
 }
 
-std::string literalText(const Context& context, std::string_view type, const nlohmann::json& raw,
-                        const std::vector<Choice>& choices)
+std::string literalShown(const Context& context, std::string_view type, const nlohmann::json& raw,
+                         const std::vector<Choice>& choices)
 {
     if (raw.is_null()) {
         return {};
@@ -500,6 +500,12 @@ std::optional<PinRef> wireTo(std::string_view key)
         return std::nullopt;
     }
     return parsePinRef(key.substr(arrow + 1));
+}
+
+std::string literalText(const Context& context, std::string_view type, const nlohmann::json& raw,
+                        const std::vector<Choice>& choices)
+{
+    return literalShown(context, type, raw, choices);
 }
 
 Ordered Blueprint::pages() const

@@ -215,6 +215,7 @@ public:
     Q_INVOKABLE QVariantMap pinHint(const QString& node, const QString& pin) const;
     Q_INVOKABLE QVariantMap nodeHint(const QString& node) const;
     Q_INVOKABLE QVariantMap entryHint(const QString& id) const;
+    [[nodiscard]] static gs::bp::DocLookup docLookup();
     Q_INVOKABLE void findReferences(const QString& what, bool profile);
     Q_INVOKABLE QVariantMap findInProfile(const QString& query);
     Q_INVOKABLE void showReferences();

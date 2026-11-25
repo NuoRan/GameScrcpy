@@ -918,8 +918,8 @@ std::size_t matchRank(std::string_view needle, const std::string& title, const s
 
 namespace {
 
-[[nodiscard]] std::vector<HintPin> hintPins(const Asset& asset, const Context& context, const NodeSpec& spec,
-                                            bool inputs)
+[[nodiscard]] std::vector<HintPin> hintPinsImpl(const Asset& asset, const Context& context, const NodeSpec& spec,
+                                                bool inputs)
 {
     std::vector<HintPin> made;
     for (const PinSpec& pin : inputs ? spec.inputs : spec.outputs) {
@@ -935,6 +935,11 @@ namespace {
 
 }
 
+std::vector<HintPin> hintPins(const Asset& asset, const Context& context, const NodeSpec& spec, bool inputs)
+{
+    return hintPinsImpl(asset, context, spec, inputs);
+}
+
 NodeHint nodeHint(const Asset& asset, const Graph& graph, const Node& node, const Context& context,
                   const DocLookup& doc)
 {
@@ -945,7 +950,9 @@ NodeHint nodeHint(const Asset& asset, const Graph& graph, const Node& node, cons
     made.tone = toneName(spec.tone);
     made.api = spec.apiMember;
     if (doc && !spec.apiMember.empty()) {
-        made.description = doc(spec.apiMember);
+        const DocText found = doc(spec.apiMember);
+        made.description = found.description;
+        made.example = found.example;
     }
     made.inputs = hintPins(asset, context, spec, true);
     made.outputs = hintPins(asset, context, spec, false);
@@ -964,8 +971,12 @@ NodeHint catalogHint(const Asset& asset, const Graph& graph, const Context& cont
     made.tone = toneName(entry->tone);
     made.api = entry->api;
     made.description = entry->description;
-    if (doc && made.description.empty() && !entry->api.empty()) {
-        made.description = doc(entry->api);
+    if (doc && !entry->api.empty()) {
+        const DocText found = doc(entry->api);
+        if (made.description.empty()) {
+            made.description = found.description;
+        }
+        made.example = found.example;
     }
     const NodeSpec spec = specOf(asset, graph, entry->node, context);
     made.kind = nodeKindOf(spec, entry->node.type);
@@ -995,8 +1006,12 @@ std::vector<CatalogEntry> catalog(const Asset& asset, const Graph& graph, const 
     std::vector<Row> rows;
     for (const Item& item : builder.items) {
         CatalogEntry entry = item.entry;
-        if (entry.description.empty() && doc && !entry.api.empty()) {
-            entry.description = doc(entry.api);
+        if (doc && !entry.api.empty()) {
+            const DocText found = doc(entry.api);
+            if (entry.description.empty()) {
+                entry.description = found.description;
+            }
+            entry.example = found.example;
         }
         if (output != nullptr) {
             const PinSpec* wanted = output->exec ? firstInput(item.spec.inputs, true)

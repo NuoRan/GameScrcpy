@@ -97,8 +97,8 @@ public:
     [[nodiscard]] nlohmann::ordered_json results() const;
     [[nodiscard]] nlohmann::ordered_json find(std::string_view query) const;
     [[nodiscard]] Definition definition(std::string_view node) const;
-    [[nodiscard]] NodeHint hintOf(std::string_view node) const;
-    [[nodiscard]] NodeHint hintOfEntry(std::string_view id) const;
+    [[nodiscard]] NodeHint hintOf(std::string_view node, const DocLookup& doc = {}) const;
+    [[nodiscard]] NodeHint hintOfEntry(std::string_view id, const DocLookup& doc = {}) const;
     [[nodiscard]] std::string open(std::string_view node) const;
     [[nodiscard]] std::string copy(const std::vector<std::string>& keys) const;
 

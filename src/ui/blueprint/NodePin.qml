@@ -46,6 +46,42 @@ Item {
                    + (valueLoader.active ? gap + valueLoader.width : 0)
     implicitHeight: Theme.size.bpPinRow
 
+    component PinCard: InfoCard {
+        id: pinFace
+
+        readonly property var hint: {
+            const ask = side.describe
+            if (typeof ask !== "function")
+                return ({})
+            const asked = ask(side.nodeKey, side.pin.name ?? "")
+            return asked !== null && asked !== undefined ? asked : ({})
+        }
+
+        readonly property var facts: {
+            const made = []
+            made.push({ label: qsTr("Required"), value: hint.required === true ? qsTr("Yes") : qsTr("No") })
+            if (String(hint.fallback ?? "") !== "")
+                made.push({ label: qsTr("Left empty"), value: String(hint.fallback) })
+            return made
+        }
+
+        objectName: "bpPinCardFace"
+        title: side.title
+        kind: String(hint.type ?? "")
+        kindColor: side.tone
+        kindDot: side.tone
+        description: String(hint.description ?? "")
+        inputs: []
+        outputs: []
+        facts: pinFace.facts
+    }
+
+    Component {
+        id: pinCardFace
+
+        PinCard {}
+    }
+
     Component {
         id: execGlyph
 
@@ -158,14 +194,8 @@ Item {
                 objectName: "bpPinTip_" + side.nodeKey + "_" + (side.pin.name ?? "")
                 parent: handle
                 wanted: true
-                text: side.title
-                detail: {
-                    const kind = String(hint.type ?? "")
-                    const note = String(hint.description ?? "")
-                    if (kind === "")
-                        return note
-                    return note === "" ? kind : kind + "\n" + note
-                }
+                radius: Theme.radius.md
+                body: pinCardFace
             }
         }
     }
