@@ -7,6 +7,7 @@
 #include "PictureZoom.h"
 #include "ProfileEditor.h"
 #include "ScriptWorkbench.h"
+#include "SettingsPerDevice.h"
 #include "WindowFit.h"
 #include "WindowShape.h"
 
@@ -1102,7 +1103,7 @@ void MirrorWindow::setToolbarPinned(bool pinned)
 void MirrorWindow::setToolbarMode(settings::ToolbarMode mode)
 {
     m_toolbarMode = mode;
-    setToolbarPinned(mode == settings::ToolbarMode::Pinned);
+    setToolbarPinned(toolbarPinsItself(mode));
 }
 
 void MirrorWindow::setTitleBarFixed(bool fixed)
@@ -1476,7 +1477,7 @@ bool MirrorWindow::event(QEvent* event)
             return true;
         }
     } else if (type == QEvent::NonClientAreaMouseMove && m_overlay != nullptr && !m_locked && !m_mini &&
-               m_toolbarMode != settings::ToolbarMode::Shortcut) {
+               toolbarShowsOnHover(m_toolbarMode)) {
         QMetaObject::invokeMethod(m_overlay.data(), "revealToolbar");
     } else if (type == QEvent::Move) {
         applyPointer();

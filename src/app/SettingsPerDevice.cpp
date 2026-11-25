@@ -59,6 +59,16 @@ QSize mirrorVideoSize(QSize shownScreen, int rotation, const settings::Video& vi
     return fittedVideoSize(picture, video.maxSize);
 }
 
+bool toolbarShowsOnHover(settings::ToolbarMode mode) noexcept
+{
+    return mode != settings::ToolbarMode::Shortcut;
+}
+
+bool toolbarPinsItself(settings::ToolbarMode mode) noexcept
+{
+    return mode == settings::ToolbarMode::Pinned;
+}
+
 QVariantMap overrideIndex(const settings::DeviceMap& devices,
                           const std::function<QString(const std::string&)>& nameOfDevice)
 {

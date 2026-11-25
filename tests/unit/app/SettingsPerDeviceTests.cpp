@@ -23,6 +23,8 @@ using gs::app::DeviceSettingRows;
 using gs::app::fittedVideoSize;
 using gs::app::mirrorVideoSize;
 using gs::app::overrideIndex;
+using gs::app::toolbarPinsItself;
+using gs::app::toolbarShowsOnHover;
 using namespace gs::ext::test;
 namespace fs = std::filesystem;
 
@@ -86,6 +88,16 @@ TEST_CASE("R12: a cropped picture is sent at its own size, turned with the phone
     video.cropHeight = 0;
     CHECK(mirrorVideoSize(QSize(1080, 2400), 0, video) == QSize(1080, 2400));
     CHECK(mirrorVideoSize(QSize(), 0, video).isEmpty());
+}
+
+TEST_CASE("R12: the shortcut-only toolbar mode neither pins nor answers to the pointer")
+{
+    CHECK(toolbarPinsItself(gs::app::settings::ToolbarMode::Pinned));
+    CHECK_FALSE(toolbarPinsItself(gs::app::settings::ToolbarMode::Dwell));
+    CHECK_FALSE(toolbarPinsItself(gs::app::settings::ToolbarMode::Shortcut));
+    CHECK(toolbarShowsOnHover(gs::app::settings::ToolbarMode::Pinned));
+    CHECK(toolbarShowsOnHover(gs::app::settings::ToolbarMode::Dwell));
+    CHECK_FALSE(toolbarShowsOnHover(gs::app::settings::ToolbarMode::Shortcut));
 }
 
 TEST_CASE("R12: the overrides say which phones set a key on their own, with the name of each")

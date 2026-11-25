@@ -26,6 +26,8 @@ inline constexpr int kVideoSizeAlignment = 8;
 
 [[nodiscard]] QSize fittedVideoSize(QSize picture, int maxSize);
 [[nodiscard]] QSize mirrorVideoSize(QSize shownScreen, int rotation, const settings::Video& video);
+[[nodiscard]] bool toolbarShowsOnHover(settings::ToolbarMode mode) noexcept;
+[[nodiscard]] bool toolbarPinsItself(settings::ToolbarMode mode) noexcept;
 [[nodiscard]] QVariantMap overrideIndex(const settings::DeviceMap& devices,
                                         const std::function<QString(const std::string&)>& nameOfDevice);
 
