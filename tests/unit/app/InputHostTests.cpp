@@ -1639,10 +1639,10 @@ TEST_CASE("R12: a sync can carry only touches or only keys, and the follower get
     CHECK(sinkB.frames.empty());
     CHECK(sinkC.frames.size() == 2);
 
-    host.mouse({.buttonFlags = input::rawmouse::kX1Down}, 3000us);
+    host.mouse({.buttonFlags = input::rawmouse::kLeftDown}, 3000us);
     REQUIRE(sinkB.frames.size() == 1);
     CHECK(sinkC.frames.size() == 2);
-    host.mouse({.buttonFlags = input::rawmouse::kX1Up}, 3500us);
+    host.mouse({.buttonFlags = input::rawmouse::kLeftUp}, 3500us);
     REQUIRE(sinkB.frames.size() == 2);
     CHECK(sinkC.frames.size() == 2);
 
@@ -1672,9 +1672,9 @@ TEST_CASE("R12: changing what a sync carries reaches the follower with the next 
     REQUIRE(host.setFollowers(a, {{.channel = b, .profile = profile, .actions = {.touches = true, .keys = false}}},
                               2000us) == 1);
     CHECK(host.leaderOf(b.get()) == a.get());
-    host.mouse({.buttonFlags = input::rawmouse::kX1Down}, 3000us);
+    host.mouse({.buttonFlags = input::rawmouse::kLeftDown}, 3000us);
     REQUIRE(sinkB.frames.back().points[0].action == protocol::TouchAction::Down);
-    host.mouse({.buttonFlags = input::rawmouse::kX1Up}, 3500us);
+    host.mouse({.buttonFlags = input::rawmouse::kLeftUp}, 3500us);
     const std::size_t after = sinkB.frames.size();
     host.key(kSpace, 4000us);
     CHECK(sinkB.frames.size() == after);
