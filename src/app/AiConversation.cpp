@@ -1391,6 +1391,7 @@ void AiConversation::allow(int row, bool always)
     item.decided = always ? QCoreApplication::translate("AiConversation", "Allowed, and for the rest of this question")
                           : QCoreApplication::translate("AiConversation", "Allowed");
     changed(row, {DecidedRole, AwaitingRole});
+    captureChange(m_queue[static_cast<std::size_t>(m_next)]);
     execute(row);
 }
 
