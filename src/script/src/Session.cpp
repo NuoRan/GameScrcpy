@@ -478,6 +478,7 @@ std::optional<std::string> replayJournal(const std::filesystem::path& file, Sess
         return at(kSessionJournalFile, "cannot be read");
     }
     std::size_t lineNumber = 0;
+    bool headerSeen = false;
     for (std::size_t from = 0; from < text.size();) {
         const std::size_t stop = text.find('\n', from);
         const bool cutShort = stop == std::string::npos;
@@ -493,6 +494,12 @@ std::optional<std::string> replayJournal(const std::filesystem::path& file, Sess
         if (line.empty()) {
             return at(place, "is empty");
         }
+        if (!headerSeen) {
+            const Json first = Json::parse(line.begin(), line.end(), nullptr, false);
+            if (first.is_discarded() || !first.is_object() || field(first, "format") == nullptr) {
+                return at(place, "does not start with the recording's header");
+            }
+        }
         const Json item = Json::parse(line.begin(), line.end(), nullptr, false);
         if (item.is_discarded() || !item.is_object()) {
             if (last) {
@@ -506,6 +513,7 @@ std::optional<std::string> replayJournal(const std::filesystem::path& file, Sess
             if (!stated) {
                 return at(place, stated.error());
             }
+            headerSeen = true;
             if (!stated->video.empty()) {
                 session.video = stated->video;
             }

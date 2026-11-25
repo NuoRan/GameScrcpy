@@ -173,7 +173,7 @@ struct Recorder::State {
         std::size_t journaledEvents = 0;
         std::size_t journaledOperations = 0;
         std::string journalShape;
-        Steady::time_point due = Steady::now();
+        Steady::time_point due = Steady::now() + options.journalEvery;
         for (;;) {
             std::deque<Pending> batch;
             bool finishing = false;
@@ -184,7 +184,6 @@ struct Recorder::State {
                     const Microseconds left = *limitAt - now();
                     if (left <= Microseconds{0}) {
                         endForLimit();
-                        wakeAt = std::min(wakeAt, Steady::now());
                     } else {
                         wakeAt = std::min(wakeAt, Steady::now() + std::chrono::duration_cast<Steady::duration>(left));
                     }
@@ -228,25 +227,28 @@ struct Recorder::State {
                 const Microseconds at = endedAt.value_or(now());
                 eventsUpTo = events.size();
                 operationsUpTo = operations.size();
+                std::string entries;
+                for (std::size_t index = journaledEvents; index < eventsUpTo; ++index) {
+                    entries += script::journalEventLine(events[index]);
+                    entries += '\n';
+                }
+                for (std::size_t index = journaledOperations; index < operationsUpTo; ++index) {
+                    entries += script::journalOperationLine(operations[index]);
+                    entries += '\n';
+                }
                 script::Session step;
                 header(step, at);
                 script::Session shape = step;
                 shape.durationMs = 0;
                 const std::string shapeLine = script::journalHeaderLine(shape);
-                if (shapeLine != journalShape || Steady::now() >= due) {
+                const bool changed = shapeLine != journalShape;
+                if (changed || (!entries.empty() && Steady::now() >= due)) {
                     lines += script::journalHeaderLine(step);
                     lines += '\n';
                     journalShape = shapeLine;
                     due = Steady::now() + options.journalEvery;
                 }
-                for (std::size_t index = journaledEvents; index < eventsUpTo; ++index) {
-                    lines += script::journalEventLine(events[index]);
-                    lines += '\n';
-                }
-                for (std::size_t index = journaledOperations; index < operationsUpTo; ++index) {
-                    lines += script::journalOperationLine(operations[index]);
-                    lines += '\n';
-                }
+                lines += entries;
                 if (finishing) {
                     header(whole, at);
                     whole.events = events;
@@ -285,6 +287,9 @@ struct Recorder::State {
                                                            platform::WhenBusy::Wait));
                 }
                 return;
+            }
+            if (Steady::now() >= due) {
+                due = Steady::now() + options.journalEvery;
             }
         }
     }

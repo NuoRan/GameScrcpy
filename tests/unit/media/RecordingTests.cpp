@@ -872,8 +872,8 @@ TEST_CASE("R12: a recording that is still running keeps only the header in its s
     CHECK(journaledLines >= 5);
 
     const std::vector<std::uint8_t> sessionBytes = readBytes(sessionFile);
-    const std::string sessionText(sessionBytes.begin(), sessionBytes.end());
-    const auto only = script::parseSession(sessionText);
+    const std::string headText(sessionBytes.begin(), sessionBytes.end());
+    const auto only = script::parseSession(headText);
     REQUIRE(only);
     CHECK(only->events.empty());
     CHECK(only->operations.empty());
@@ -932,43 +932,49 @@ TEST_CASE("R12: appending ten operations to a recording of a hundred thousand gr
     const Folder root;
     const auto clock = std::make_shared<ManualClock>();
     auto started = record::Recorder::start(record::RecorderOptions{.folder = root.path() / "many.gsrec",
-                                                                   .journalEvery = std::chrono::milliseconds(10),
+                                                                   .journalEvery = std::chrono::milliseconds(5),
                                                                    .mostOperations = 200'000,
                                                                    .clock = clock});
     REQUIRE(started);
     const std::shared_ptr<record::Recorder> recorder = *started;
     const fs::path journalFile = root.path() / "many.gsrec" / "session.journal";
-    const auto until = std::chrono::steady_clock::now() + 30s;
+    const auto entries = [&journalFile] {
+        const std::vector<std::uint8_t> bytes = readBytes(journalFile);
+        const std::string text(bytes.begin(), bytes.end());
+        std::size_t count = 0;
+        for (std::size_t from = 0; from < text.size();) {
+            const std::size_t stop = text.find('\n', from);
+            if (stop == std::string::npos) {
+                break;
+            }
+            if (text.compare(from, 10, "{\"format\":") != 0) {
+                ++count;
+            }
+            from = stop + 1;
+        }
+        return count;
+    };
+    const auto deadline = std::chrono::steady_clock::now() + 60s;
     for (std::size_t index = 0; index < 100'000; ++index) {
         recorder->operation(script::SessionText{index % 97});
         clock->advance(Microseconds{100});
     }
-    std::uintmax_t lines = 0;
-    while (std::chrono::steady_clock::now() < until) {
-        const std::vector<std::uint8_t> bytes = readBytes(journalFile);
-        lines = static_cast<std::size_t>(std::ranges::count(bytes, static_cast<std::uint8_t>('\n')));
-        if (lines >= 100'000) {
-            break;
-        }
+    while (std::chrono::steady_clock::now() < deadline && entries() < 100'000) {
         std::this_thread::sleep_for(1ms);
     }
-    REQUIRE(lines >= 100'000);
+    REQUIRE(entries() == 100'000);
     const std::uintmax_t before = fs::file_size(journalFile);
     for (std::size_t index = 0; index < 10; ++index) {
         recorder->operation(script::SessionText{index});
         clock->advance(Microseconds{100});
     }
-    const std::size_t wanted = static_cast<std::size_t>(lines) + 10;
-    while (std::chrono::steady_clock::now() < until) {
-        const std::vector<std::uint8_t> bytes = readBytes(journalFile);
-        if (static_cast<std::size_t>(std::ranges::count(bytes, static_cast<std::uint8_t>('\n'))) >= wanted) {
-            break;
-        }
+    while (std::chrono::steady_clock::now() < deadline && entries() < 100'010) {
         std::this_thread::sleep_for(1ms);
     }
-    const std::uintmax_t grew = fs::file_size(journalFile) - before;
-    CHECK(grew > 0);
-    CHECK(grew < 4096);
+    REQUIRE(entries() == 100'010);
+    const std::uintmax_t wrote = fs::file_size(journalFile) - before;
+    CHECK(wrote > 0);
+    CHECK(wrote < 4096);
 
     static_cast<void>(recorder->stop());
 } 

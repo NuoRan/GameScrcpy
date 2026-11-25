@@ -348,12 +348,13 @@ TEST_CASE("R12: a session journal that holds a broken line in the middle is refu
     CHECK(session.error() == "session.journal line 3: is not a JSON object");
 }
 
-TEST_CASE("R12: a session with a journal reads back as the same session once the journal is applied")
+TEST_CASE("R12: a session file with no journal beside it reads back unchanged")
 {
     const Folder root;
     const Session session = recorded();
     writeText(root.path() / "session.json", writeSession(session));
-    const auto plain = gs::script::loadSession(root.path() / "session.json");
+    const auto plain = loadSession(root.path() / "session.json");
     REQUIRE(plain.has_value());
     checkSame(*plain, session);
+    CHECK(plain->journalEntriesLost == 0);
 }
