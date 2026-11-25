@@ -318,81 +318,81 @@ Window {
                 }
             }
 
-        Item {
-            id: inputRow
-
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.margins: Theme.space.lg
-            height: Theme.size.control
-
-            Text {
-                id: prompt
+            Item {
+                id: inputRow
 
                 anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: "$"
-                color: Theme.colors.textTertiary
-                font.family: Theme.type.monoFamily
-                font.pixelSize: Theme.type.mono.size
-            }
-
-            TextField {
-                id: input
-
-                objectName: "adbConsoleInput"
-                anchors.left: prompt.right
-                anchors.leftMargin: Theme.space.sm
-                anchors.right: runButton.left
-                anchors.rightMargin: Theme.space.sm
-                anchors.verticalCenter: parent.verticalCenter
-                mono: true
-                enabled: root.adb.online
-                placeholderText: root.adb.online ? qsTr("Command") : qsTr("The phone is disconnected")
-                Accessible.name: qsTr("Command")
-                onAccepted: root.runCommand(input.text)
-                Keys.onUpPressed: event => {
-                    if (root.history.length === 0)
-                        return
-                    root.historyAt = Math.max(0, root.historyAt - 1)
-                    input.text = root.history[root.historyAt]
-                    event.accepted = true
-                }
-                Keys.onDownPressed: event => {
-                    if (root.history.length === 0)
-                        return
-                    root.historyAt = Math.min(root.history.length, root.historyAt + 1)
-                    input.text = root.historyAt < root.history.length ? root.history[root.historyAt] : ""
-                    event.accepted = true
-                }
-            }
-
-            Button {
-                id: runButton
-
-                objectName: "adbConsoleRun"
                 anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                visible: !root.adb.running
-                tone: "primary"
-                text: qsTr("Run")
-                enabled: root.adb.online && input.text.trim() !== ""
-                onClicked: root.runCommand(input.text)
-            }
+                anchors.bottom: parent.bottom
+                anchors.margins: Theme.space.lg
+                height: Theme.size.control
 
-            Button {
-                objectName: "adbConsoleStopButton"
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                visible: root.adb.running
-                tone: "danger"
-                iconName: "square"
-                text: qsTr("Stop")
-                onClicked: root.adb.stop()
+                Text {
+                    id: prompt
+
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: "$"
+                    color: Theme.colors.textTertiary
+                    font.family: Theme.type.monoFamily
+                    font.pixelSize: Theme.type.mono.size
+                }
+
+                TextField {
+                    id: input
+
+                    objectName: "adbConsoleInput"
+                    anchors.left: prompt.right
+                    anchors.leftMargin: Theme.space.sm
+                    anchors.right: runButton.left
+                    anchors.rightMargin: Theme.space.sm
+                    anchors.verticalCenter: parent.verticalCenter
+                    mono: true
+                    enabled: root.adb.online
+                    placeholderText: root.adb.online ? qsTr("Command") : qsTr("The phone is disconnected")
+                    Accessible.name: qsTr("Command")
+                    onAccepted: root.runCommand(input.text)
+                    Keys.onUpPressed: event => {
+                        if (root.history.length === 0)
+                            return
+                        root.historyAt = Math.max(0, root.historyAt - 1)
+                        input.text = root.history[root.historyAt]
+                        event.accepted = true
+                    }
+                    Keys.onDownPressed: event => {
+                        if (root.history.length === 0)
+                            return
+                        root.historyAt = Math.min(root.history.length, root.historyAt + 1)
+                        input.text = root.historyAt < root.history.length ? root.history[root.historyAt] : ""
+                        event.accepted = true
+                    }
+                }
+
+                Button {
+                    id: runButton
+
+                    objectName: "adbConsoleRun"
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !root.adb.running
+                    tone: "primary"
+                    text: qsTr("Run")
+                    enabled: root.adb.online && input.text.trim() !== ""
+                    onClicked: root.runCommand(input.text)
+                }
+
+                Button {
+                    objectName: "adbConsoleStopButton"
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: root.adb.running
+                    tone: "danger"
+                    iconName: "square"
+                    text: qsTr("Stop")
+                    onClicked: root.adb.stop()
+                }
             }
-        }
         }
     }
 
