@@ -547,12 +547,15 @@ class RobustnessTest {
         assertEquals(Direction.TO_SERVER, MessageType.COMPANION_SETTINGS.direction());
         assertEquals(Direction.TO_CLIENT, MessageType.COMPANION_SETTING_CHANGE.direction());
         assertEquals(4, Constants.COMPANION_VERSION);
-        assertEquals(3, new Messages.CompanionHello().version);
+        assertEquals(4, new Messages.CompanionHello().version);
 
         final Messages.CompanionSettings longest = new Messages.CompanionSettings();
         longest.name = "n".repeat(Constants.MAX_COMPUTER_NAME);
         longest.accent = Constants.ACCENT_MASK;
         longest.applied = 0xFFFF_FFFFL;
+        longest.cursorSize = Enums.CursorSize.LARGE;
+        longest.cursorStyle = Enums.CursorStyle.DOT;
+        longest.hintBar = Enums.HintBar.TOP;
         final byte[] wire = Codec.encodeFrame(longest);
         final Messages.CompanionSettings decoded = (Messages.CompanionSettings) Codec.decodeFrame(
                 FrameContext.COMPANION, Direction.TO_SERVER, wire, 0, wire.length);
@@ -560,6 +563,14 @@ class RobustnessTest {
         assertEquals(Constants.ACCENT_MASK, decoded.accent);
         assertEquals(Constants.DEFAULT_PHONE_HINT_OPACITY, decoded.hintOpacity);
         assertTrue(decoded.ime && decoded.autoConnect && !decoded.cursor && !decoded.hints);
+        assertEquals(Enums.CursorSize.LARGE, decoded.cursorSize);
+        assertEquals(Enums.CursorStyle.DOT, decoded.cursorStyle);
+        assertEquals(Enums.HintBar.TOP, decoded.hintBar);
+
+        final Messages.CompanionSettings defaults = new Messages.CompanionSettings();
+        assertEquals(Enums.CursorSize.MEDIUM, defaults.cursorSize);
+        assertEquals(Enums.CursorStyle.ARROW, defaults.cursorStyle);
+        assertEquals(Enums.HintBar.BOTTOM, defaults.hintBar);
 
         final Messages.CompanionSettings named = new Messages.CompanionSettings();
         named.name = "n".repeat(Constants.MAX_COMPUTER_NAME + 1);
@@ -578,10 +589,14 @@ class RobustnessTest {
 
         assertTrue(Codec.encodeFrame(change(1, Enums.CompanionItem.CURSOR, 1)).length > 0);
         assertTrue(Codec.encodeFrame(change(1, Enums.CompanionItem.HINT_OPACITY, 10)).length > 0);
+        assertTrue(Codec.encodeFrame(change(1, Enums.CompanionItem.CURSOR_SIZE, 2)).length > 0);
+        assertTrue(Codec.encodeFrame(change(1, Enums.CompanionItem.CURSOR_STYLE, 1)).length > 0);
+        assertTrue(Codec.encodeFrame(change(1, Enums.CompanionItem.HINT_BAR, 1)).length > 0);
         for (Messages.CompanionSettingChange wrong : List.of(change(0, Enums.CompanionItem.CURSOR, 1),
                 change(1, Enums.CompanionItem.IME, 2), change(1, Enums.CompanionItem.AUTO_CONNECT, 60),
                 change(1, Enums.CompanionItem.HINT_OPACITY, 9), change(1, Enums.CompanionItem.HINT_OPACITY, 101),
-                change(1, null, 1))) {
+                change(1, Enums.CompanionItem.CURSOR_SIZE, 3), change(1, Enums.CompanionItem.CURSOR_STYLE, 2),
+                change(1, Enums.CompanionItem.HINT_BAR, 2), change(1, null, 1))) {
             assertEncodeError(EncodeError.VALUE_OUT_OF_RANGE, () -> Codec.encodeFrame(wrong));
         }
     }
