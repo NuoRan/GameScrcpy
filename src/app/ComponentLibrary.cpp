@@ -798,7 +798,11 @@ bool ComponentLibrary::remove(const QString& ref)
         return false;
     }
     const QString folder = entry->folder;
-    if (!QFile::moveToTrash(folder)) {
+    if (m_keep) {
+        if (!m_keep(folder, entry->name, QString()).isEmpty()) {
+            return false;
+        }
+    } else if (!QFile::moveToTrash(folder)) {
         std::error_code error;
         std::filesystem::remove_all(toPath(folder), error);
         if (error) {
@@ -807,6 +811,11 @@ bool ComponentLibrary::remove(const QString& ref)
     }
     reload();
     return true;
+}
+
+void ComponentLibrary::setKeep(std::function<QString(const QString& path, const QString& name, const QString& owner)> keep)
+{
+    m_keep = std::move(keep);
 }
 
 void ComponentLibrary::reveal(const QString& ref) const

@@ -728,6 +728,9 @@ int main(int argc, char* argv[])
     tasks.setKeep([&trash](const QString& path, const QString& name, const QString& owner) {
         return trash.keep(path, QStringLiteral("task"), name, owner).problem;
     });
+    components.setKeep([&trash](const QString& path, const QString& name, const QString& owner) {
+        return trash.keep(path, QStringLiteral("component"), name, owner).problem;
+    });
     QObject::connect(&settings, &gs::app::AppSettings::valuesChanged, &trash,
                      [&settings, &trash] { trash.setKeepDays(settings.trashKeepDays()); });
     devices.setScriptStore(data / "script-store");
