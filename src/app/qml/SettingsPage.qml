@@ -191,6 +191,40 @@ Item {
         return hertz > 0 ? qsTr("The phone is at %1 Hz now").arg(Math.round(hertz)) : ""
     }
 
+    function cropValue(path: string): real {
+        if (SettingsCatalog.scoped) {
+            const own = (AppSettings.overrides[SettingsCatalog.device] ?? {})[path]
+            if (own !== undefined)
+                return Number(own)
+        }
+        return Number(AppSettings.values[path] ?? 0)
+    }
+
+    function cropProblem(): string {
+        const fromPhone = SettingsCatalog.scoped ? DeviceManager.videoProblem(SettingsCatalog.device) : ""
+        if (fromPhone !== "")
+            return fromPhone
+        const displays = phone.displays ?? []
+        const chosen = cropValue("video.displayId")
+        const display = displays.find(entry => Number(entry.id) === chosen) ?? (displays.length > 0 ? displays[0] : null)
+        if (display === null)
+            return ""
+        const turned = (Number(display.rotation) & 1) !== 0
+        const naturalWidth = turned ? Number(display.height) : Number(display.width)
+        const naturalHeight = turned ? Number(display.width) : Number(display.height)
+        const left = cropValue("video.cropX")
+        const top = cropValue("video.cropY")
+        const width = cropValue("video.cropWidth")
+        const height = cropValue("video.cropHeight")
+        if ((width > 0) !== (height > 0))
+            return qsTr("Set both the width and the height, or both to 0 to show the whole screen.")
+        if (width <= 0)
+            return ""
+        if (left + width > naturalWidth || top + height > naturalHeight)
+            return qsTr("The crop is larger than the %1 × %2 display.").arg(naturalWidth).arg(naturalHeight)
+        return ""
+    }
+
     function touchRateText(rate: int): string {
         if (rate > 0)
             return qsTr("A move every %1 ms").arg((1000 / Math.max(rate, 60)).toFixed(1))
@@ -475,6 +509,31 @@ Item {
                     VideoEncoderSetting {
                         objectName: "videoEncoder"
                         path: "video.encoder"
+                    }
+                    VideoDisplaySetting {
+                        objectName: "videoDisplay"
+                        path: "video.displayId"
+                    }
+                    NumberSetting {
+                        objectName: "videoCropX"
+                        path: "video.cropX"
+                        unit: "px"
+                    }
+                    NumberSetting {
+                        objectName: "videoCropY"
+                        path: "video.cropY"
+                        unit: "px"
+                    }
+                    NumberSetting {
+                        objectName: "videoCropWidth"
+                        path: "video.cropWidth"
+                        unit: "px"
+                    }
+                    NumberSetting {
+                        objectName: "videoCropHeight"
+                        path: "video.cropHeight"
+                        unit: "px"
+                        fact: SettingsCatalog.scoped ? page.cropProblem() : ""
                     }
                     SelectSetting {
                         path: "video.priority"

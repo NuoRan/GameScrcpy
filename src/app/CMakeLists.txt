@@ -152,6 +152,7 @@ qt_add_qml_module(GameScrcpy
         qml/TourArt.qml
         qml/TourScript.qml
         qml/TouchMethodSetting.qml
+        qml/VideoDisplaySetting.qml
         qml/VideoEncoderSetting.qml
         qml/VisionWorkbenchWindow.qml
         qml/WirelessSection.qml
