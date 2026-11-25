@@ -247,6 +247,54 @@ TEST_CASE("R12: the usage index reads a blueprint that is open but not saved")
     CHECK(answer.places[0].node == "n9");
 }
 
+TEST_CASE("R12: one resource can be used by two blocks of the same page and each block is listed once")
+{
+    const bp_test::Scratch temp;
+    const std::filesystem::path& folder = temp.path();
+    writeFile(folder / "res" / "resources.json", R"json({
+  "format": "gamescrcpy.resources",
+  "version": 1,
+  "regions": [ { "name": "bag", "x": 0, "y": 0, "width": 1, "height": 1 } ]
+})json");
+    writeFile(folder / "logic.gsbp", R"json({
+  "format": "gamescrcpy.blueprint",
+  "version": 2,
+  "kind": "profile",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "call.api", "x": 40, "y": 40, "data": { "member": "vision.capture" },
+          "values": { "region": "bag" } },
+        { "id": "n2", "type": "call.api", "x": 240, "y": 40, "data": { "member": "vision.capture" },
+          "values": { "region": "bag" } }
+    ], "wires": [] }
+  ]
+})json");
+
+    UsageIndex index(bp_test::api(), &bp_test::labels());
+    REQUIRE(index.scan(folder, {}).opened);
+    const UsageAnswer answer = index.usesOf(resourceUseKey(kResourceRegion, "bag"));
+    CHECK(answer.files == 1);
+    CHECK(answer.places.size() == 2);
+}
+
+TEST_CASE("R12: a code export list reads its names, and a resource name of another kind is not counted")
+{
+    const bp_test::Scratch temp;
+    const std::filesystem::path& folder = temp.path();
+    writeFile(folder / "res" / "resources.json", R"json({
+  "format": "gamescrcpy.resources",
+  "version": 1,
+  "points": [ { "name": "door", "x": 0.5, "y": 0.5 } ]
+})json");
+    writeFile(folder / "logic.gsbp", profileJson());
+    writeFile(folder / "controls" / "fire.gsbp", controlJson());
+
+    UsageIndex index(bp_test::api(), &bp_test::labels());
+    REQUIRE(index.scan(folder, {}).opened);
+    CHECK(index.usesOf(resourceUseKey(kResourcePoint, "door")).places.empty());
+    CHECK(index.usesOf(resourceUseKey(kResourceTemplate, "door")).places.empty());
+}
+
 TEST_CASE("R12: code exports of a file leave out functions inside other functions")
 {
     const std::vector<CodeExport> exports = codeExportsOf(R"ts(

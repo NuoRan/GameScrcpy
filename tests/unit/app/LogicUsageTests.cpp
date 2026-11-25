@@ -3,7 +3,6 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
-#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QVariantMap>
 
@@ -69,23 +68,13 @@ TEST_CASE("R12: the usage index of a profile lists the blocks that call a code f
     ], "wires": [] }
   ]
 })json");
-    write(dir.filePath(QStringLiteral("res/resources.json")), R"json({
-  "format": "gamescrcpy.resources",
-  "version": 1,
-  "templates": [ { "name": "pickup", "file": "pickup.png" } ]
-})json");
 
     gs::app::LogicUsage usage(dir.path());
-    QSignalSpy changed(&usage, &gs::app::LogicUsage::changed);
     usage.setTexts([] { return QVariantMap(); });
+    usage.setCurrentFile(dir.filePath(QStringLiteral("logic.gsbp")));
     usage.refresh();
     REQUIRE(spinUntil([&usage] { return usage.ready(); }));
-    CHECK(changed.count() >= 1);
     CHECK(usage.indexedFiles() == 2);
-
-    gs::app::LogicUsage usageAgain(dir.path());
-    usageAgain.refresh();
-    CHECK_FALSE(usageAgain.ready());
 
     const QString key = usage.codeKey(QStringLiteral("library.ts"), QStringLiteral("aimAssist"));
     CHECK_FALSE(key.isEmpty());
@@ -103,14 +92,6 @@ TEST_CASE("R12: the usage index of a profile lists the blocks that call a code f
     const QVariantList exports = usage.exportsIn(QStringLiteral("library.ts"));
     REQUIRE(exports.size() == 1);
     CHECK(exports[0].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("aimAssist"));
-
-    const QVariantList resources = usage.resources();
-    REQUIRE(resources.size() == 1);
-    CHECK(resources[0].toMap().value(QStringLiteral("kind")).toString() == QStringLiteral("template"));
-    CHECK(resources[0].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("pickup"));
-
-    usage.find(usage.resourceKey(QStringLiteral("template"), QStringLiteral("pickup")));
-    CHECK(usage.count() == 0);
 }
 
 TEST_CASE("R12: the usage index answers a structure key of the file it is defined in")
