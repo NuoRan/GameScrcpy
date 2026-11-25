@@ -945,6 +945,8 @@ std::optional<std::vector<Wire>> spliceWires(const Asset& asset, const Graph& ca
     return made;
 }
 
+}
+
 Outcome Blueprint::insertOnWire(std::string_view wire, std::string_view node) const
 {
     if (context().readOnly) {

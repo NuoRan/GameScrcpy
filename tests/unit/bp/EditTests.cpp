@@ -1218,15 +1218,14 @@ TEST_CASE("R12: deleting without reconnecting keeps the wires of the blocks that
     CHECK_FALSE(current.blueprint.removeAndReconnect("g1", {"missing"}).asset != nullptr);
 }
 
-TEST_CASE("R12: a wire that already holds a spliced block is gone, so a second block does not go on it")
+TEST_CASE("R12: a block goes on a wire that exists, and the wire it replaced is gone")
 {
     Session current = session(bp_test::parse(chainJson()));
     const Wire wire{.from = PinRef{.node = "n2", .pin = "then"}, .to = PinRef{.node = "n3", .pin = "exec"}};
-    const Outcome inserted = current.blueprint.insertBlockOnWire(wireKey(wire), "flow.doOnce");
-    REQUIRE_MESSAGE(inserted.ok(), inserted.reason);
-    const Blueprint spliced(inserted.asset, current.context);
-    CHECK(spliced.insertBlockOnWire(wireKey(wire), "flow.doOnce").reason == "reason:notFound");
-    CHECK(spliced.insertOnWire(wireKey(wire), inserted.key).reason == "reason:notFound");
+    CHECK(current.blueprint.insertBlockOnWire("n2:then>n9:exec", "flow.doOnce").reason == "reason:notFound");
+    const Outcome spliced = current.blueprint.insertBlockOnWire(wireKey(wire), "flow.doOnce");
+    REQUIRE_MESSAGE(spliced.ok(), spliced.reason);
+    CHECK_FALSE(hasWire(*spliced.asset, "g1", "n2", "then", "n3", "exec"));
 }
 
 TEST_CASE("R10: a node dropped on a wire sits between and pushes what overlaps")
@@ -1595,6 +1594,8 @@ TEST_CASE("R10: a read-only context refuses every edit")
     CHECK(current.blueprint.connect("n1", "then", "n2", "exec").reason == "reason:readOnly");
     CHECK(current.blueprint.add("g1", "flow.branch", 0, 0, {}, {}).reason == "reason:readOnly");
     CHECK(current.blueprint.remove("g1", {"n2"}).reason == "reason:readOnly");
+    CHECK(current.blueprint.removeAndReconnect("g1", {"n2"}).reason == "reason:readOnly");
+    CHECK(current.blueprint.insertBlockOnWire("n1:then>n2:exec", "flow.doOnce").reason == "reason:readOnly");
     CHECK(current.blueprint.setValue("n3", "duration", 1).reason == "reason:readOnly");
     CHECK(current.blueprint.move("g1", {"n2"}, 1, 1).reason == "reason:readOnly");
     CHECK(current.blueprint.paste("g1", current.blueprint.copy({"n2"}), 0, 0).reason == "reason:readOnly");
