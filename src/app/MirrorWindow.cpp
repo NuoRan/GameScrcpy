@@ -275,8 +275,7 @@ void MirrorWindow::titleRested()
 {
     m_restingOnTitle = false;
     if (m_overlay != nullptr && handle() != nullptr && m_titleFixed && !m_fullScreen && !m_mini &&
-        m_editor == nullptr && !m_locked && m_toolbarMode != settings::ToolbarMode::Shortcut &&
-        platform::pointerOnCaption(static_cast<std::uintptr_t>(winId()))) {
+        m_editor == nullptr && !m_locked && platform::pointerOnCaption(static_cast<std::uintptr_t>(winId()))) {
         QMetaObject::invokeMethod(m_overlay.data(), "revealFromTitle");
     }
 }

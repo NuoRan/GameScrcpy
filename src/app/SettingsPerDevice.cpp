@@ -46,13 +46,16 @@ QSize fittedVideoSize(QSize picture, int maxSize)
     return {align(picture.width() * scale), align(picture.height() * scale)};
 }
 
-QSize mirrorVideoSize(QSize shownScreen, const settings::Video& video)
+QSize mirrorVideoSize(QSize shownScreen, int rotation, const settings::Video& video)
 {
     if (shownScreen.width() <= 0 || shownScreen.height() <= 0) {
         return {};
     }
-    const QSize picture = video.cropWidth > 0 && video.cropHeight > 0 ? QSize(video.cropWidth, video.cropHeight)
-                                                                     : shownScreen;
+    QSize picture = shownScreen;
+    if (video.cropWidth > 0 && video.cropHeight > 0) {
+        picture = (rotation & 1) != 0 ? QSize(video.cropHeight, video.cropWidth)
+                                      : QSize(video.cropWidth, video.cropHeight);
+    }
     return fittedVideoSize(picture, video.maxSize);
 }
 

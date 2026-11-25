@@ -64,26 +64,28 @@ TEST_CASE("R12: the size the phone sends is the picture limited on its long side
     CHECK(fittedVideoSize(QSize(), 1920).isEmpty());
 }
 
-TEST_CASE("R12: a cropped picture is sent at its own size")
+TEST_CASE("R12: a cropped picture is sent at its own size, turned with the phone")
 {
     gs::app::settings::Video video;
     video.maxSize = 1920;
-    CHECK(mirrorVideoSize(QSize(1080, 2400), video) == QSize(864, 1920));
+    CHECK(mirrorVideoSize(QSize(1080, 2400), 0, video) == QSize(864, 1920));
+    CHECK(mirrorVideoSize(QSize(2400, 1080), 0, video) == QSize(1920, 864));
 
     video.cropX = 0;
     video.cropY = 0;
     video.cropWidth = 1080;
     video.cropHeight = 1600;
-    CHECK(mirrorVideoSize(QSize(1080, 2400), video) == QSize(1080, 1600));
+    CHECK(mirrorVideoSize(QSize(1080, 2400), 0, video) == QSize(1080, 1600));
+    CHECK(mirrorVideoSize(QSize(1080, 2400), 1, video) == QSize(1600, 1080));
 
     video.maxSize = 800;
-    CHECK(mirrorVideoSize(QSize(1080, 2400), video) == QSize(536, 800));
+    CHECK(mirrorVideoSize(QSize(1080, 2400), 0, video) == QSize(544, 800));
 
     video.maxSize = 0;
     video.cropWidth = 0;
     video.cropHeight = 0;
-    CHECK(mirrorVideoSize(QSize(1080, 2400), video) == QSize(1080, 2400));
-    CHECK(mirrorVideoSize(QSize(), video).isEmpty());
+    CHECK(mirrorVideoSize(QSize(1080, 2400), 0, video) == QSize(1080, 2400));
+    CHECK(mirrorVideoSize(QSize(), 0, video).isEmpty());
 }
 
 TEST_CASE("R12: the overrides say which phones set a key on their own, with the name of each")
