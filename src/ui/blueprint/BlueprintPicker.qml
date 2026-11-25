@@ -267,6 +267,9 @@ T.Popup {
         const entry = picker.describe(id)
         cardTitle = String(entry.title ?? "")
         cardKind = BlueprintLook.kindName(String(entry.kind ?? ""))
+        const api = String(entry.api ?? "")
+        if (api !== "" && cardKind !== "")
+            cardKind += " · " + api
         cardKindColor = BlueprintLook.ink(String(entry.tone ?? ""))
         cardDescription = String(entry.description ?? "")
         cardInputs = picker.pinRows(entry.inputs)
@@ -274,6 +277,8 @@ T.Popup {
         cardExample = String(entry.example ?? "")
         cardHint = row !== null ? String(row.item.subtitle ?? "") : ""
         cardHelp = picker.helpTopicFor(String(entry.api ?? ""))
+        if (cardHint === "" && cardHelp !== "")
+            cardHint = qsTr("Open the help topic")
         cardShown = Object.keys(entry).length > 0
     }
 
@@ -507,38 +512,6 @@ T.Popup {
                         font.pixelSize: Theme.type.label.size
                     }
 
-                    Loader {
-                        id: deprecatedMark
-
-                        objectName: row.kind === "item" ? "bpPickerDeprecated_" + (row.item.id ?? "") : ""
-                        anchors.verticalCenter: parent.verticalCenter
-                        active: row.kind === "item" && row.item.deprecated === true
-                        visible: active
-
-                        sourceComponent: Text {
-                            textFormat: Text.PlainText
-                            text: qsTr("Deprecated")
-                            color: Theme.colors.warningText
-                            font.pixelSize: Theme.type.micro.size
-                            font.weight: Font.Medium
-                        }
-                    }
-
-                    Text {
-                        id: subtitle
-
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Math.max(0, parent.width - titleText.x - titleText.width - parent.spacing)
-                        visible: text !== "" && row.index === picker.current
-                        horizontalAlignment: Text.AlignRight
-                        textFormat: Text.PlainText
-                        text: row.item.subtitle ?? ""
-                        elide: Text.ElideRight
-                        color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
-                    }
-                }
-
                 Row {
                     id: folderRow
 
@@ -572,6 +545,23 @@ T.Popup {
                         elide: Text.ElideRight
                         color: row.current ? Theme.colors.textPrimary : Theme.colors.textSecondary
                         font.pixelSize: Theme.type.label.size
+                    }
+
+                    Loader {
+                        id: deprecatedMark
+
+                        objectName: row.kind === "item" ? "bpPickerDeprecated_" + (row.item.id ?? "") : ""
+                        anchors.verticalCenter: parent.verticalCenter
+                        active: row.kind === "item" && row.item.deprecated === true
+                        visible: active
+
+                        sourceComponent: Text {
+                            textFormat: Text.PlainText
+                            text: qsTr("Deprecated")
+                            color: Theme.colors.warningText
+                            font.pixelSize: Theme.type.micro.size
+                            font.weight: Font.Medium
+                        }
                     }
                 }
 
