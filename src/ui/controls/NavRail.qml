@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Templates as T
 import GameScrcpy.Theme
 
@@ -40,6 +41,30 @@ T.Control {
     Keys.onDownPressed: select(currentIndex + 1)
 
     contentItem: Item {
+        Rectangle {
+            objectName: "navRailPill"
+            readonly property Item target: control.currentItem
+
+            visible: target !== null
+            x: target ? topItems.x + target.x : 0
+            y: target ? topItems.y + target.y : 0
+            width: target ? target.width : 0
+            height: target ? target.height : 0
+            radius: Theme.radius.lg
+            color: Theme.colors.stateSelected
+            border.width: Theme.size.stroke
+            border.color: Theme.glass.edge
+
+            Behavior on y {
+                enabled: !Theme.reducedMotion
+
+                SpringAnimation {
+                    spring: Theme.motion.springStrength
+                    damping: Theme.motion.springDamping
+                }
+            }
+        }
+
         Column {
             id: topItems
 
@@ -65,7 +90,17 @@ T.Control {
             }
         }
 
+        RectangularShadow {
+            visible: indicator.visible
+            anchors.fill: indicator
+            radius: indicator.radius
+            blur: Theme.shadow.keyBlur
+            color: Theme.glass.accentGlow
+        }
+
         Rectangle {
+            id: indicator
+
             objectName: "navRailIndicator"
             readonly property Item target: control.currentItem
 
@@ -78,10 +113,11 @@ T.Control {
             color: Theme.colors.accent
 
             Behavior on y {
-                NumberAnimation {
-                    duration: Theme.motion.base
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.motion.emphasized
+                enabled: !Theme.reducedMotion
+
+                SpringAnimation {
+                    spring: Theme.motion.springStrength
+                    damping: Theme.motion.springDamping
                 }
             }
         }

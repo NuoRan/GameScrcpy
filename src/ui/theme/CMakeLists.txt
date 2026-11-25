@@ -11,6 +11,7 @@ qt_add_qml_module(gs_ui_theme
     QML_FILES
         Theme.qml
         ColorTokens.qml
+        Glass.qml
         Motion.qml
         Radius.qml
         Shadow.qml

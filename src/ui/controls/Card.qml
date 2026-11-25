@@ -17,10 +17,10 @@ T.Pane {
     background: Rectangle {
         id: face
 
-        radius: Theme.radius.xl
-        color: Theme.colors.bgOverlay
+        radius: Theme.radius.lg
+        color: Theme.glass.card
         border.width: Theme.size.stroke
-        border.color: control.active ? Theme.colors.accentLine : Theme.colors.strokeSubtle
+        border.color: control.active ? Theme.colors.accentLine : Theme.glass.edge
 
         Behavior on border.color {
             ColorAnimation {
@@ -61,7 +61,22 @@ T.Pane {
             y: Theme.size.stroke
             width: face.width - 2 * face.radius
             height: Theme.size.stroke
-            color: Theme.colors.highlight
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+
+                GradientStop {
+                    position: 0
+                    color: Theme.glass.sheenFade
+                }
+                GradientStop {
+                    position: 0.5
+                    color: Theme.glass.sheen
+                }
+                GradientStop {
+                    position: 1
+                    color: Theme.glass.sheenFade
+                }
+            }
         }
     }
 }

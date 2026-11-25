@@ -14,7 +14,12 @@ Window {
     minimumHeight: 560
     visible: false
     title: qsTr("GameScrcpy")
-    color: Theme.colors.bgBase
+    color: Theme.glass.base
+
+    AmbientBackdrop {
+        z: -1
+        anchors.fill: parent
+    }
 
     property bool wasMaximized: false
     property bool extensionsNoticeWanted: false
@@ -798,12 +803,23 @@ Window {
         anchors.top: parent.top
     }
 
-    NavRail {
-        id: rail
+    GlassPanel {
+        id: railIsland
 
         anchors.left: parent.left
         anchors.top: titleBarItem.bottom
         anchors.bottom: parent.bottom
+        anchors.leftMargin: Theme.glass.islandGap
+        anchors.bottomMargin: Theme.glass.islandGap
+        width: rail.implicitWidth
+        level: GlassPanel.Nav
+        radius: Theme.radius.xl
+    }
+
+    NavRail {
+        id: rail
+
+        anchors.fill: railIsland
         model: [
             { text: qsTr("Devices"), icon: "smartphone" },
             { text: qsTr("Profiles"), icon: "keyboard" },
@@ -887,10 +903,13 @@ Window {
     ContentPanel {
         id: panel
 
-        anchors.left: rail.right
+        anchors.left: railIsland.right
         anchors.top: titleBarItem.bottom
         anchors.right: parent.right
         anchors.bottom: parent.bottom
+        anchors.leftMargin: Theme.glass.islandGap
+        anchors.rightMargin: Theme.glass.islandGap
+        anchors.bottomMargin: Theme.glass.islandGap
 
         SettingsSaveBar {
             id: settingsSaveBar

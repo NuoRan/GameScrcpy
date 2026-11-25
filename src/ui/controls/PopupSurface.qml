@@ -9,29 +9,20 @@ Item {
     property bool deep: true
 
     RectangularShadow {
-        visible: surface.deep
-        anchors.fill: face
-        radius: face.radius
-        offset.y: Theme.shadow.ambientOffset
-        blur: Theme.shadow.ambientBlur
-        color: Theme.shadow.ambient
-    }
-
-    RectangularShadow {
-        anchors.fill: face
-        radius: face.radius
+        visible: !surface.deep
+        anchors.fill: glass
+        radius: glass.radius
         offset.y: Theme.shadow.keyOffset
         blur: Theme.shadow.keyBlur
         color: Theme.shadow.key
     }
 
-    Rectangle {
-        id: face
+    GlassPanel {
+        id: glass
 
         anchors.fill: parent
+        level: GlassPanel.Thick
         radius: surface.radius
-        color: Theme.colors.bgElevated
-        border.width: Theme.size.stroke
-        border.color: Theme.colors.strokeStrong
+        shadowed: surface.deep
     }
 }

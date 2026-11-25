@@ -780,18 +780,19 @@ Item {
             const pages = rail.model
             rail.currentIndex = 1
             rail.model = pages.map(page => ({ text: page.text + " page", icon: page.icon }))
-            const top = rail.contentItem.children[0]
-            const indicator = rail.contentItem.children[1]
+            const indicator = findChild(rail, "navRailIndicator")
+            const pill = findChild(rail, "navRailPill")
             let second = null
-            for (let i = 0; i < top.children.length; ++i) {
-                if (top.children[i].text === "Two page")
-                    second = top.children[i]
-            }
-            verify(second !== null)
+            tryVerify(() => {
+                second = findChild(rail, "navItem1")
+                return second !== null && second.text === "Two page"
+            })
+            const top = second.parent
             tryVerify(() => indicator.visible)
             tryVerify(() => second.height > 0)
             const expected = top.y + second.y + (second.height - indicator.height) / 2
             tryVerify(() => Math.abs(indicator.y - expected) < 0.5)
+            tryVerify(() => Math.abs(pill.y - (top.y + second.y)) < 0.5)
             rail.model = pages
             rail.currentIndex = 0
         }
@@ -1935,7 +1936,7 @@ Item {
         function test_contentPanelBuildsInEitherTheme() {
             const panel = createTemporaryQmlObject(
                 "import QtQuick\nimport GameScrcpy.Controls\nContentPanel { width: 300; height: 200; Item {} }", root)
-            verify(panel.topLeftRadius > 0)
+            verify(panel.radius > 0)
             Theme.dark = false
             Theme.dark = true
         }

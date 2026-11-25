@@ -30,7 +30,26 @@ QtObject {
     readonly property real popScale: 0.6
     readonly property real hoverScale: 1.06
 
+    readonly property int snappy: reduced ? 0 : 240
+    readonly property int smooth: reduced ? 0 : 340
+    readonly property int bouncy: reduced ? 0 : 420
+    readonly property real overshoot: 1.25
+    readonly property real springStrength: 4.5
+    readonly property real springDamping: 0.32
+    readonly property real springSnapStrength: 6.0
+    readonly property real springSnapDamping: 0.62
+    readonly property int stagger: reduced ? 0 : 30
+    readonly property int staggerCap: 6
+    readonly property int riseDistance: reduced ? 0 : 8
+    readonly property int lift: reduced ? 0 : 2
+    readonly property real pressScale: reduced ? 1 : 0.97
+    readonly property real dialogScale: reduced ? 1 : 0.95
+    readonly property int breathe: 2400
+    readonly property int drift: 46000
+    readonly property int ambientFade: 600
+
     readonly property list<real> standard: [0.2, 0.0, 0.0, 1.0, 1.0, 1.0]
     readonly property list<real> emphasized: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
     readonly property list<real> exit: [0.3, 0.0, 1.0, 1.0, 1.0, 1.0]
+    readonly property list<real> snappyCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
 }

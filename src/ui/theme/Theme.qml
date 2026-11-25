@@ -51,6 +51,10 @@ QtObject {
         return hue === undefined ? colors.textSecondary : Qt.color(hue)
     }
 
+    function clearOf(base: color): color {
+        return Qt.rgba(base.r, base.g, base.b, 0)
+    }
+
     final readonly property ColorTokens colors: ColorTokens {
         dark: theme.dark
         accent: theme.accentChoices[theme.accentName] ?? theme.accentChoices.ember
@@ -68,5 +72,10 @@ QtObject {
     }
     final readonly property Motion motion: Motion {
         reduced: theme.reducedMotion
+    }
+    final readonly property Glass glass: Glass {
+        dark: theme.dark
+        solid: theme.reducedTransparency
+        accent: theme.colors.accent
     }
 }

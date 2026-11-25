@@ -33,8 +33,7 @@ T.AbstractButton {
                 name: control.iconName
                 customPath: control.iconPath
                 size: Theme.size.iconLarge
-                color: control.current ? Theme.colors.accentText
-                     : control.hovered ? Theme.colors.textPrimary : Theme.colors.textSecondary
+                color: control.current || control.hovered ? Theme.colors.textPrimary : Theme.colors.textSecondary
             }
 
             Text {
@@ -51,7 +50,7 @@ T.AbstractButton {
         id: face
 
         radius: Theme.radius.lg
-        color: control.current ? Theme.colors.stateHover : "transparent"
+        color: "transparent"
 
         StateLayer {
             anchors.fill: parent

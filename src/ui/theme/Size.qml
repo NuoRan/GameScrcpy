@@ -241,4 +241,6 @@ QtObject {
     final readonly property int tourDot: 6
     final readonly property int tourDotActive: 16
     final readonly property int tourProgress: 3
+    final readonly property int spotlight: 260
+    final readonly property int ambientMinimum: 640
 }

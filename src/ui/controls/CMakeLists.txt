@@ -13,6 +13,7 @@ qt_add_qml_module(gs_ui_controls
         SelectModel.cpp
         SelectModel.h
     QML_FILES
+        AmbientBackdrop.qml
         Button.qml
         Card.qml
         Checkbox.qml
@@ -25,6 +26,7 @@ qt_add_qml_module(gs_ui_controls
         FilterChip.qml
         FloatingToolbar.qml
         FocusRing.qml
+        GlassPanel.qml
         InfoButton.qml
         InlineAlert.qml
         Keycap.qml
