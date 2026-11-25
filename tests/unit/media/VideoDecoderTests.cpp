@@ -12,6 +12,7 @@ extern "C" {
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <deque>
 #include <filesystem>
