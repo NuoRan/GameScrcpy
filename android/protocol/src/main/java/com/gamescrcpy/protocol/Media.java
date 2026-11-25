@@ -138,9 +138,25 @@ public final class Media {
         }
         Struct session = null;
         if (header.kind == MediaKind.SESSION) {
-            session = channel == MediaChannel.VIDEO ? new VideoSessionInfo() : new AudioSessionInfo();
-            Codec.decodeStruct(session, buffer, payloadOffset, header.size);
+            if (channel == MediaChannel.VIDEO) {
+                session = decodeVideoSession(buffer, payloadOffset, header.size);
+            } else {
+                session = new AudioSessionInfo();
+                Codec.decodeStruct(session, buffer, payloadOffset, header.size);
+            }
         }
         return new Packet(header, session, payloadOffset);
+    }
+
+    private static VideoSessionInfo decodeVideoSession(byte[] buffer, int offset, int size) {
+        final VideoSessionInfo info = new VideoSessionInfo();
+        if (size == Constants.UNCROPPED_VIDEO_SESSION_SIZE) {
+            final byte[] whole = new byte[Constants.VIDEO_SESSION_SIZE];
+            System.arraycopy(buffer, offset, whole, 0, size);
+            Codec.decodeStruct(info, whole, 0, whole.length);
+        } else {
+            Codec.decodeStruct(info, buffer, offset, size);
+        }
+        return info;
     }
 }

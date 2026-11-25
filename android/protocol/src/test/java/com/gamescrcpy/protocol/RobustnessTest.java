@@ -399,6 +399,54 @@ class RobustnessTest {
     }
 
     @Test
+    void r12AVideoSessionWrittenBeforeTheCropFieldsReadsAsAnUncroppedPictureAsRecordingsHoldIt() {
+        final Messages.VideoSessionInfo info = new Messages.VideoSessionInfo();
+        info.frameWidth = 1080;
+        info.frameHeight = 2400;
+        info.displayId = 2;
+        info.displayWidth = 1080;
+        info.displayHeight = 2400;
+        info.rotation = 1;
+        info.cropX = 7;
+        info.cropY = 9;
+        info.cropWidth = 100;
+        info.cropHeight = 200;
+        final byte[] encoded = Media.encodeVideoSession(3, info);
+        assertEquals(Constants.MEDIA_HEADER_SIZE + Constants.VIDEO_SESSION_SIZE, encoded.length);
+
+        final byte[] old = withSessionPayload(encoded, Constants.UNCROPPED_VIDEO_SESSION_SIZE);
+        final Media.Packet read = Media.decodePacket(MediaChannel.VIDEO, old, 0, old.length);
+        final Messages.VideoSessionInfo readSession = (Messages.VideoSessionInfo) read.session;
+        assertEquals(1080, readSession.frameWidth);
+        assertEquals(2400, readSession.frameHeight);
+        assertEquals(2, (int) readSession.displayId);
+        assertEquals(1, readSession.rotation);
+        assertEquals(0, readSession.cropX);
+        assertEquals(0, readSession.cropY);
+        assertEquals(0, readSession.cropWidth);
+        assertEquals(0, readSession.cropHeight);
+
+        final byte[] partial = withSessionPayload(encoded, Constants.UNCROPPED_VIDEO_SESSION_SIZE + 4);
+        final DecodeException cut = assertThrows(DecodeException.class,
+                () -> Media.decodePacket(MediaChannel.VIDEO, partial, 0, partial.length));
+        assertEquals(DecodeError.TRUNCATED, cut.error());
+        final byte[] longer = withSessionPayload(encoded, Constants.VIDEO_SESSION_SIZE + 1);
+        final DecodeException trailing = assertThrows(DecodeException.class,
+                () -> Media.decodePacket(MediaChannel.VIDEO, longer, 0, longer.length));
+        assertEquals(DecodeError.TRAILING_BYTES, trailing.error());
+    }
+
+    private static byte[] withSessionPayload(byte[] packet, int length) {
+        final byte[] changed = new byte[Constants.MEDIA_HEADER_SIZE + length];
+        System.arraycopy(packet, 0, changed, 0, Math.min(packet.length, changed.length));
+        changed[16] = (byte) (length >>> 24);
+        changed[17] = (byte) (length >>> 16);
+        changed[18] = (byte) (length >>> 8);
+        changed[19] = (byte) length;
+        return changed;
+    }
+
+    @Test
     void theCompanionContextAdmitsItsOwnMessagesAndTheKeepAliveMessagesOnly() {
         assertTrue(FrameContext.COMPANION.allows(MessageType.COMPANION_HELLO));
         assertTrue(FrameContext.COMPANION.allows(MessageType.OVERLAY_CHANGED));

@@ -10,6 +10,8 @@ inline constexpr std::uint32_t kMagic = 0x47534350;
 
 inline constexpr std::size_t kFrameHeaderSize = 6;
 inline constexpr std::size_t kMediaHeaderSize = 20;
+inline constexpr std::size_t kVideoSessionSize = 22;
+inline constexpr std::size_t kUncroppedVideoSessionSize = 14;
 
 inline constexpr std::uint32_t kHandshakePayloadLimit = 16U * 1024U;
 inline constexpr std::uint32_t kControlPayloadLimit = 256U * 1024U;

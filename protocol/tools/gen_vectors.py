@@ -1379,7 +1379,7 @@ def malformed_vectors() -> list[dict]:
     welcome_reserved = (b"\x00" * 4 + struct.pack(">H", 28) + b"\x00" + b"\x00" + b"\x00"
                         + b"\x00" + struct.pack(">I", 1 << 15))
     app_entry_reserved = struct.pack(">IHB", 1, 1, 0) + struct.pack(">BQB", 0, 1, 0x08)
-    video_session = struct.pack(">BHHIHHB", 1, 1080, 2400, 0, 1080, 2400, 0)
+    video_session = struct.pack(">BHHIHHBHHHH", 1, 1080, 2400, 0, 1080, 2400, 0, 0, 0, 0, 0)
     return [
         bad("frame-header-truncated", "control", "toServer", "Truncated",
             bytes.fromhex("0101000000")),
@@ -1721,7 +1721,12 @@ def malformed_vectors() -> list[dict]:
         bad("video-session-truncated", "video", "toClient", "Truncated",
             media_header(0, 0, 1, 0, len(video_session) - 1) + video_session[:-1]),
         bad("video-session-rotation", "video", "toClient", "OutOfRange",
-            media_header(0, 0, 1, 0, len(video_session)) + video_session[:-1] + b"\x04"),
+            media_header(0, 0, 1, 0, len(video_session))
+            + struct.pack(">BHHIHHBHHHH", 1, 1080, 2400, 0, 1080, 2400, 4, 0, 0, 0, 0)),
+        bad("video-session-partial-crop", "video", "toClient", "Truncated",
+            media_header(0, 0, 1, 0, len(video_session) - 4) + video_session[:-4]),
+        bad("video-session-uncropped-rotation", "video", "toClient", "OutOfRange",
+            media_header(0, 0, 1, 0, 14) + struct.pack(">BHHIHHB", 1, 1080, 2400, 0, 1080, 2400, 4)),
         bad("audio-session-invalid-codec", "audio", "toClient", "InvalidEnum",
             media_header(0, 0, 1, 0, 6) + struct.pack(">BIB", 5, 48000, 2)),
     ]

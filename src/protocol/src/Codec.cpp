@@ -1,8 +1,21 @@
 #include "gs/protocol/Codec.h"
 
+#include <algorithm>
+#include <array>
+
 namespace gs::protocol {
 
 namespace {
+
+Expected<VideoSessionInfo, DecodeError> decodeVideoSessionPayload(std::span<const std::uint8_t> payload)
+{
+    if (payload.size() != kUncroppedVideoSessionSize) {
+        return decodePayload<VideoSessionInfo>(payload);
+    }
+    std::array<std::uint8_t, kVideoSessionSize> whole{};
+    std::ranges::copy(payload, whole.begin());
+    return decodePayload<VideoSessionInfo>(whole);
+}
 
 template <typename Variant>
 struct VariantCodec;
@@ -207,7 +220,7 @@ Expected<MediaPacket, DecodeError> decodeMediaPacket(MediaChannel channel,
                        .payload = rest.first(header->size)};
     if (header->kind == MediaKind::Session) {
         if (channel == MediaChannel::Video) {
-            auto info = decodePayload<VideoSessionInfo>(result.payload);
+            auto info = decodeVideoSessionPayload(result.payload);
             if (!info) {
                 return makeUnexpected(info.error());
             }

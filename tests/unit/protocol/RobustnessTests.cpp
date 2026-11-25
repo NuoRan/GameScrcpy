@@ -779,3 +779,49 @@ TEST_CASE("R12: a video session says which part of the display the picture cover
     const Bytes shortSession(encoded->begin(), encoded->end() - 2);
     CHECK_FALSE(decodeMediaPacket(MediaChannel::Video, shortSession).has_value());
 }
+
+TEST_CASE("R12: a video session written before the crop fields reads as an uncropped picture, as recordings hold it")
+{
+    VideoSessionInfo info;
+    info.frameWidth = 1080;
+    info.frameHeight = 2400;
+    info.displayId = 2;
+    info.displayWidth = 1080;
+    info.displayHeight = 2400;
+    info.rotation = 1;
+    info.cropX = 7;
+    info.cropY = 9;
+    info.cropWidth = 100;
+    info.cropHeight = 200;
+    const auto encoded = encodeVideoSession(3, info);
+    REQUIRE(encoded.has_value());
+    REQUIRE(encoded->size() == kMediaHeaderSize + kVideoSessionSize);
+    const auto withPayload = [&encoded](std::size_t length) {
+        Bytes packet(encoded->begin(), encoded->begin() + static_cast<std::ptrdiff_t>(kMediaHeaderSize));
+        for (std::size_t index = 0; index < 4; ++index) {
+            packet[16 + index] = static_cast<std::uint8_t>((length >> (24U - 8U * index)) & 0xFFU);
+        }
+        for (std::size_t at = 0; at < length; ++at) {
+            packet.push_back(at < kVideoSessionSize ? (*encoded)[kMediaHeaderSize + at] : std::uint8_t{0});
+        }
+        return packet;
+    };
+
+    const auto old = decodeMediaPacket(MediaChannel::Video, withPayload(kUncroppedVideoSessionSize));
+    REQUIRE(old.has_value());
+    const auto* read = std::get_if<VideoSessionInfo>(&old->session);
+    REQUIRE(read != nullptr);
+    VideoSessionInfo uncropped = info;
+    uncropped.cropX = 0;
+    uncropped.cropY = 0;
+    uncropped.cropWidth = 0;
+    uncropped.cropHeight = 0;
+    CHECK(*read == uncropped);
+
+    const auto partial = decodeMediaPacket(MediaChannel::Video, withPayload(kUncroppedVideoSessionSize + 4));
+    REQUIRE_FALSE(partial.has_value());
+    CHECK(partial.error() == DecodeError::Truncated);
+    const auto longer = decodeMediaPacket(MediaChannel::Video, withPayload(kVideoSessionSize + 1));
+    REQUIRE_FALSE(longer.has_value());
+    CHECK(longer.error() == DecodeError::TrailingBytes);
+}

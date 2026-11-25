@@ -7,6 +7,8 @@ public final class Constants {
 
     public static final int FRAME_HEADER_SIZE = 6;
     public static final int MEDIA_HEADER_SIZE = 20;
+    public static final int VIDEO_SESSION_SIZE = 22;
+    public static final int UNCROPPED_VIDEO_SESSION_SIZE = 14;
 
     public static final int HANDSHAKE_PAYLOAD_LIMIT = 16 * 1024;
     public static final int CONTROL_PAYLOAD_LIMIT = 256 * 1024;
