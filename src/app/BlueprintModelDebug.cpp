@@ -180,6 +180,38 @@ const gs::bp::Graph* onlyMachineOf(const gs::bp::Asset& asset)
     return only;
 }
 
+std::string stateIdIn(const gs::bp::Asset& asset, const gs::bp::Graph& machine, const std::string& stateName)
+{
+    for (const gs::bp::Node& node : machine.nodes) {
+        if (node.type != "machine.state" || !node.data.is_object()) {
+            continue;
+        }
+        const gs::bp::Graph* state = gs::bp::findGraph(asset, node.data.value("state", std::string()));
+        if (state != nullptr && state->name == stateName) {
+            return node.id;
+        }
+    }
+    return {};
+}
+
+const gs::bp::Graph* machineWithState(const gs::bp::Asset& asset, const std::string& stateName)
+{
+    if (stateName.empty()) {
+        return nullptr;
+    }
+    const gs::bp::Graph* found = nullptr;
+    for (const gs::bp::Graph& machine : asset.graphs) {
+        if (machine.kind != gs::bp::GraphKind::Machine || stateIdIn(asset, machine, stateName).empty()) {
+            continue;
+        }
+        if (found != nullptr) {
+            return nullptr;
+        }
+        found = &machine;
+    }
+    return found;
+}
+
 const gs::bp::Graph* machineGraphOf(const gs::bp::Asset& asset, const QString& key)
 {
     if (key.isEmpty()) {
@@ -523,6 +555,9 @@ void BlueprintModel::applyMachineState(const QString& machineId, const QString& 
     }
     const gs::bp::Asset& asset = current->asset();
     const gs::bp::Graph* machine = machineGraphOf(asset, machineId);
+    if (machine == nullptr) {
+        machine = machineWithState(asset, state.toStdString());
+    }
     if (machine == nullptr) {
         return;
     }
