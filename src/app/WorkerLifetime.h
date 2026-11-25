@@ -21,7 +21,9 @@ public:
 
     ThreadSlot(const ThreadSlot&) = delete;
     ThreadSlot& operator=(const ThreadSlot&) = delete;
-    ThreadSlot(ThreadSlot&& other) noexcept : m_name(std::move(other.m_name)), m_thread(std::move(other.m_thread)) {}
+    ThreadSlot(ThreadSlot&& other) noexcept : m_name(std::move(other.m_name)), m_thread(std::move(other.m_thread))
+    {
+    }
 
     ThreadSlot& operator=(ThreadSlot&& other) noexcept
     {
@@ -62,8 +64,7 @@ public:
         if (!m_open) {
             return false;
         }
-        QMetaObject::invokeMethod(m_owner, std::forward<Work>(work), Qt::QueuedConnection);
-        return true;
+        return QMetaObject::invokeMethod(m_owner, std::forward<Work>(work), Qt::QueuedConnection);
     }
 
     void close()

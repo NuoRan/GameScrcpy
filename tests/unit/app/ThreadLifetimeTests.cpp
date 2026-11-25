@@ -90,7 +90,7 @@ TEST_CASE("R12: a thread slot hands the thread it replaces to the reaper instead
     const auto spent = std::chrono::steady_clock::now() - before;
 
     CHECK(spent < 500ms);
-    CHECK(hosted.reaper.pending() >= std::size_t{1});
+    CHECK(hosted.reaper.pending() != 0);
     CHECK_FALSE(replacedEnded.load());
     REQUIRE(replaced->awaitFor(10s));
 
@@ -98,7 +98,7 @@ TEST_CASE("R12: a thread slot hands the thread it replaces to the reaper instead
     CHECK_FALSE(hosted.reaper.drain(10s).has_value());
     CHECK(replacedEnded.load());
     CHECK(replacementEnded.load());
-    CHECK(hosted.reaper.pending() == std::size_t{0});
+    CHECK(hosted.reaper.pending() == 0);
 }
 
 TEST_CASE("R12: the device identifier is destroyed on the reaper's thread")
@@ -123,7 +123,7 @@ TEST_CASE("R12: the device identifier is destroyed on the reaper's thread")
 
     CHECK(spent < 500ms);
     CHECK_FALSE(hosted.reaper.drain(10s).has_value());
-    CHECK(hosted.reaper.pending() == std::size_t{0});
+    CHECK(hosted.reaper.pending() == 0);
 }
 
 TEST_CASE("R12: a closed callback gate drops what a worker would post")
