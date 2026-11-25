@@ -382,6 +382,8 @@ class RobustnessTest {
         assertFalse(FrameContext.COMPANION.allows(MessageType.DEVICE_STATUS));
         assertEquals(Constants.CAPABILITY_DEVICE_STATUS, Constants.CAPABILITY_MASK & Constants.CAPABILITY_DEVICE_STATUS);
         assertEquals(Constants.CAPABILITY_SCREEN_STATE, Constants.CAPABILITY_MASK & Constants.CAPABILITY_SCREEN_STATE);
+        assertEquals(Constants.CAPABILITY_INPUT, Constants.CAPABILITY_MASK & Constants.CAPABILITY_INPUT);
+        assertEquals(1L << 14, Constants.CAPABILITY_INPUT);
         assertTrue(FrameContext.CONTROL.allows(MessageType.SCREEN_STATE));
         assertFalse(FrameContext.BULK.allows(MessageType.SCREEN_STATE));
     }

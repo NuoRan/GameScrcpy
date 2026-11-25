@@ -463,7 +463,7 @@
       "channel": "handshake",
       "direction": "toClient",
       "error": "ReservedBitsSet",
-      "hex": "80030000000e00000000001c0000000000004000"
+      "hex": "80030000000e00000000001c0000000000008000"
     },
     {
       "name": "welcome-invalid-resumed",

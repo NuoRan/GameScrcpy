@@ -202,7 +202,7 @@ struct ClientHello {
 struct Welcome {
     static constexpr MessageType kType = MessageType::Welcome;
     static constexpr std::string_view kName = "Welcome";
-    static constexpr std::uint32_t kCapabilityMask = 0x3FFF;
+    static constexpr std::uint32_t kCapabilityMask = 0x7FFF;
     static constexpr std::uint32_t kClipboard = 1u << 0;
     static constexpr std::uint32_t kText = 1u << 1;
     static constexpr std::uint32_t kUhid = 1u << 2;
@@ -217,6 +217,7 @@ struct Welcome {
     static constexpr std::uint32_t kDeviceStatus = 1u << 11;
     static constexpr std::uint32_t kUhidGamepad = 1u << 12;
     static constexpr std::uint32_t kScreenState = 1u << 13;
+    static constexpr std::uint32_t kInput = 1u << 14;
 
     std::string serverVersion;
     std::string manufacturer;
