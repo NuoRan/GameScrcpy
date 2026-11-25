@@ -261,6 +261,7 @@ TEST_CASE("R12: the model options a model offers come from the service's list fi
 {
     Setup setup;
     AiAssistant assistant(setup.settings, setup.prefix);
+    REQUIRE(setup.settings.setValue(u"assistant.service"_s, u"anthropic"_s));
     const QVariantMap claude = assistant.options(u"claude-sonnet-4-5-20250929"_s);
     CHECK(claude.value(u"model"_s).toString() == u"claude-sonnet-4-5-20250929");
     CHECK(claude.value(u"think"_s).toBool());

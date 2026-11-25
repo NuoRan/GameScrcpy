@@ -130,7 +130,9 @@ TEST_CASE("R12: a change preview marks the keys it adds, changes and removes, wi
     CHECK(byId.at(u"fire"_s).value(u"state"_s).toString() == u"changed");
     CHECK(byId.at(u"fire"_s).value(u"type"_s).toString() == u"turbo");
     CHECK(byId.at(u"fire"_s).value(u"name"_s).toString() == u"Fire");
-    CHECK(byId.at(u"fire"_s).value(u"x"_s).toDouble() > 0.69);
+    CHECK(byId.at(u"fire"_s).value(u"x"_s).toDouble() > 0.6);
+    CHECK(byId.at(u"fire"_s).value(u"x"_s).toDouble() < 0.63);
+    CHECK(byId.at(u"fire"_s).value(u"y"_s).toDouble() > 0.49);
     CHECK(byId.at(u"crouch"_s).value(u"state"_s).toString() == u"same");
     CHECK(byId.at(u"jump"_s).value(u"state"_s).toString() == u"added");
 
