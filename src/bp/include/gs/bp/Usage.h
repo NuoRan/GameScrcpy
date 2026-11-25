@@ -80,6 +80,7 @@ inline constexpr std::string_view kResourceColor = "color";
 [[nodiscard]] std::string structUseKey(std::string_view file, std::string_view id);
 [[nodiscard]] std::string enumUseKey(std::string_view file, std::string_view id);
 [[nodiscard]] std::string resourceUseKey(std::string_view kind, std::string_view name);
+[[nodiscard]] std::string componentUseKey(std::string_view ref);
 
 class UsageIndex
 {

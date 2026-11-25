@@ -1077,6 +1077,8 @@ constexpr Entry kEntries[] = {
     {"ref:structMake", QT_TRANSLATE_NOOP("Blueprint", "Make")},
     {"ref:structBreak", QT_TRANSLATE_NOOP("Blueprint", "Split")},
     {"ref:structSet", QT_TRANSLATE_NOOP("Blueprint", "Set members")},
+    {"ref:pin", QT_TRANSLATE_NOOP("Blueprint", "Pin")},
+    {"ref:componentBase", QT_TRANSLATE_NOOP("Blueprint", "Base component")},
     {"bookmark:default", QT_TRANSLATE_NOOP("Blueprint", "Bookmark %1")},
     {"bookmark:gone", QT_TRANSLATE_NOOP("Blueprint", "This page no longer exists")},
 

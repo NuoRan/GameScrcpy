@@ -389,6 +389,11 @@ std::string resourceUseKey(std::string_view kind, std::string_view name)
     return "res:" + std::string(kind) + ":" + std::string(name);
 }
 
+std::string componentUseKey(std::string_view ref)
+{
+    return "component:" + std::string(ref);
+}
+
 UsageIndex::UsageIndex(std::shared_ptr<const Api> api, const Labels* labels)
     : m_api(std::move(api)), m_labels(labels)
 {
@@ -609,6 +614,18 @@ void UsageIndex::composeBlueprint(std::string_view file, const Asset& asset, con
     composeTypes(file, asset, nullptr, uses);
     for (const Graph& graph : asset.graphs) {
         composeGraph(file, asset, context, graph, uses);
+    }
+    if (asset.kind == AssetKind::Component && !asset.component.base.empty()) {
+        constexpr std::string_view kComponentRef = "component:";
+        if (std::string_view(asset.component.base).starts_with(kComponentRef)) {
+            const std::string base = asset.component.base.substr(kComponentRef.size());
+            if (!base.empty()) {
+                addPlace(uses, componentUseKey(base),
+                         UsagePlace{.file = std::string(file),
+                                    .title = asset.component.name,
+                                    .detail = label("ref:componentBase", "Base component")});
+            }
+        }
     }
 }
 
