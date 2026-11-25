@@ -4673,8 +4673,10 @@ QString DeviceManager::videoProblem(const QString& deviceId) const
         if (identityOf(row) != deviceId || row.refusalTopic != protocol::NoticeTopic::Video) {
             continue;
         }
-        if (row.refusalCode == protocol::ErrorCode::NotFound || row.refusalCode == protocol::ErrorCode::InvalidParameter ||
-            row.refusalCode == protocol::ErrorCode::UnsupportedAndroid) {
+        const bool aboutVideoSetup = row.refusalCode == protocol::ErrorCode::NotFound ||
+                                     row.refusalCode == protocol::ErrorCode::InvalidParameter ||
+                                     row.refusalCode == protocol::ErrorCode::UnsupportedAndroid;
+        if (aboutVideoSetup) {
             return row.refusalProblem;
         }
     }
