@@ -522,7 +522,7 @@ TEST_CASE("R12: an audio session says which of the four codecs it carries")
         const auto* described = std::get_if<AudioSessionInfo>(&decoded->session);
         REQUIRE(described != nullptr);
         CHECK(described->codec == codec);
-        CHECK(enumName(*described->codec) == name);
+        CHECK(enumName(described->codec) == name);
     }
 
     const auto unknown = static_cast<AudioCodec>(5);
