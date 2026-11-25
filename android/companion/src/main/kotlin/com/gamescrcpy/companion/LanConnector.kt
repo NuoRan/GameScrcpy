@@ -73,18 +73,22 @@ class LanConnector(
     private var running = true
     private var nudged = false
     private var pending: QrLink? = null
+    private var focused: String? = null
     private var worker: Thread? = null
 
     @Volatile
     private var current: LanConnection? = null
 
-    fun start(link: QrLink?) {
+    fun start(link: QrLink?, prefer: String? = null) {
         lock.withLock {
             if (!running) {
                 return
             }
             if (link != null) {
                 pending = link
+            }
+            if (!prefer.isNullOrEmpty()) {
+                focused = prefer
             }
             nudged = true
             changed.signalAll()
@@ -95,7 +99,7 @@ class LanConnector(
                 }
             }
         }
-        if (link != null) {
+        if (link != null || !prefer.isNullOrEmpty()) {
             current?.close()
         }
     }
@@ -128,6 +132,7 @@ class LanConnector(
             }
             if (connection != null) {
                 lastProblem = null
+                lock.withLock { focused = null }
                 if (hasPending()) {
                     connection.close()
                     continue
@@ -206,7 +211,7 @@ class LanConnector(
     }
 
     private fun reconnect(): LanConnection? {
-        val known = pairings.all()
+        val known = focusOf(pairings.all())
         if (known.isEmpty()) {
             return null
         }
@@ -281,6 +286,11 @@ class LanConnector(
     }
 
     private fun isRunning(): Boolean = lock.withLock { running }
+
+    private fun focusOf(all: List<Pairing>): List<Pairing> {
+        val wanted = lock.withLock { focused } ?: return all
+        return all.filter { it.pc == wanted }
+    }
 
     private fun hasPending(): Boolean = lock.withLock { pending != null }
 

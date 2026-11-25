@@ -107,6 +107,11 @@ class CompanionService : Service(), ProjectionHost {
                 startLan(null)
                 return START_NOT_STICKY
             }
+            ACTION_CONNECT_TO -> {
+                goForeground()
+                startLan(null, intent?.getStringExtra(EXTRA_PC))
+                return START_NOT_STICKY
+            }
         }
         goForeground()
         val token = Tokens.parse(intent?.getStringExtra(EXTRA_TOKEN))
@@ -183,9 +188,10 @@ class CompanionService : Service(), ProjectionHost {
         return created
     }
 
-    private fun startLan(link: QrLink?) {
+    private fun startLan(link: QrLink?, prefer: String? = null) {
         val pairings = PairingStore(this)
-        if (link == null && pairings.all().isEmpty()) {
+        val wanted = link != null || pairings.all().any { prefer.isNullOrEmpty() || it.pc == prefer }
+        if (!wanted) {
             CompanionState.updateLan(LanState.IDLE, connected = false)
             stopIfIdle()
             return
@@ -217,7 +223,7 @@ class CompanionService : Service(), ProjectionHost {
             watchNetwork()
             refreshOverlay()
         }
-        connector?.start(link)
+        connector?.start(link, prefer)
     }
 
     private fun syncChanged() {
@@ -532,8 +538,10 @@ class CompanionService : Service(), ProjectionHost {
 
         const val EXTRA_TOKEN = "token"
         const val EXTRA_LINK = "link"
+        const val EXTRA_PC = "pc"
         const val ACTION_PAIR = "com.gamescrcpy.companion.action.PAIR"
         const val ACTION_CONNECT = "com.gamescrcpy.companion.action.CONNECT"
+        const val ACTION_CONNECT_TO = "com.gamescrcpy.companion.action.CONNECT_TO"
         const val ACTION_STOP = "com.gamescrcpy.companion.action.STOP"
         private const val SOCKET = "gamescrcpy-companion"
         private const val CHANNEL = "companion"
