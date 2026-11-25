@@ -179,6 +179,8 @@ qt_add_qml_module(GameScrcpy
         AdbConsole.h
         AiAssistant.cpp
         AiAssistant.h
+        AiChange.cpp
+        AiChange.h
         AiChats.cpp
         AiChats.h
         AiConversation.cpp
@@ -187,6 +189,8 @@ qt_add_qml_module(GameScrcpy
         AiDrafts.h
         AiNetwork.cpp
         AiNetwork.h
+        AiOptions.cpp
+        AiOptions.h
         AiProviders.cpp
         AiProviders.h
         AiScripts.cpp
