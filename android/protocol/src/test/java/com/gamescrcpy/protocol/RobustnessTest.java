@@ -181,6 +181,44 @@ class RobustnessTest {
                 Media.FLAG_DISCARDABLE, 1, 0, 0, 0));
         assertEncodeError(EncodeError.VALUE_OUT_OF_RANGE, () -> Media.writeHeader(
                 new byte[Constants.MEDIA_HEADER_SIZE], 0, MediaChannel.VIDEO, MediaKind.CONFIG, 0, 1, 0, 7, 0));
+        assertEncodeError(EncodeError.VALUE_OUT_OF_RANGE, () -> Media.encodeFrame(MediaChannel.VIDEO, 1,
+                Media.FLAG_DISCARDABLE | Media.FLAG_REPEATED, 100, 0, new byte[] {1}));
+        assertEncodeError(EncodeError.VALUE_OUT_OF_RANGE, () -> Media.encodeFrame(MediaChannel.VIDEO, 1,
+                Media.FLAG_KEY_FRAME | Media.FLAG_DISCARDABLE | Media.FLAG_REPEATED, 100, 0, new byte[0]));
+        assertEncodeError(EncodeError.VALUE_OUT_OF_RANGE,
+                () -> Media.encodeFrame(MediaChannel.VIDEO, 1, Media.FLAG_REPEATED, 100, 0, new byte[0]));
+        assertEncodeError(EncodeError.VALUE_OUT_OF_RANGE, () -> Media.encodeFrame(MediaChannel.VIDEO, 1,
+                Media.FLAG_DISCARDABLE | Media.FLAG_REPEATED, 100, 7, new byte[0]));
+    }
+
+    @Test
+    void r12ARepeatedFrameCarriesNoPayloadAndIsAlwaysDiscardable() {
+        final byte[] packet = Media.encodeFrame(MediaChannel.VIDEO, 3,
+                Media.FLAG_DISCARDABLE | Media.FLAG_REPEATED, 100_000, 0, new byte[0]);
+        final Media.Packet decoded = Media.decodePacket(MediaChannel.VIDEO, packet, 0, packet.length);
+        assertEquals(MediaKind.FRAME, decoded.header.kind);
+        assertTrue(decoded.header.repeated);
+        assertFalse(decoded.header.keyFrame);
+        assertTrue(decoded.header.discardable);
+        assertEquals(100_000L, decoded.header.ptsUs);
+        assertEquals(0, decoded.header.size);
+
+        for (int flags : new int[] {0x05, 0x07, 0x04}) {
+            final byte[] header = new byte[Constants.MEDIA_HEADER_SIZE];
+            header[0] = (byte) MediaKind.FRAME.wireValue();
+            header[1] = (byte) flags;
+            header[3] = 1;
+            final DecodeException refused = assertThrows(DecodeException.class,
+                    () -> Media.decodeHeader(MediaChannel.VIDEO, header, 0, header.length));
+            assertEquals(DecodeError.OUT_OF_RANGE, refused.error());
+        }
+        final byte[] onConfig = new byte[Constants.MEDIA_HEADER_SIZE];
+        onConfig[0] = (byte) MediaKind.CONFIG.wireValue();
+        onConfig[1] = 0x04;
+        onConfig[3] = 1;
+        final DecodeException wrongKind = assertThrows(DecodeException.class,
+                () -> Media.decodeHeader(MediaChannel.VIDEO, onConfig, 0, onConfig.length));
+        assertEquals(DecodeError.RESERVED_BITS_SET, wrongKind.error());
     }
 
     @Test

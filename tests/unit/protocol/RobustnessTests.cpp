@@ -177,6 +177,71 @@ TEST_CASE("the encoder refuses to produce frames the decoder would reject")
         REQUIRE_FALSE(result.has_value());
         CHECK(result.error() == EncodeError::ValueOutOfRange);
     }
+    SUBCASE("a repeated frame carries no payload")
+    {
+        const Bytes payload{0x00, 0x00, 0x00, 0x01, 0x41};
+        const auto result = encodeMediaFrame(MediaChannel::Video, 1, {.discardable = true, .repeated = true}, 100,
+                                             0, payload);
+        REQUIRE_FALSE(result.has_value());
+        CHECK(result.error() == EncodeError::ValueOutOfRange);
+    }
+    SUBCASE("a repeated frame is never a key frame")
+    {
+        const auto result = encodeMediaFrame(MediaChannel::Video, 1,
+                                             {.keyFrame = true, .discardable = true, .repeated = true}, 100, 0, {});
+        REQUIRE_FALSE(result.has_value());
+        CHECK(result.error() == EncodeError::ValueOutOfRange);
+    }
+    SUBCASE("a repeated frame is always discardable")
+    {
+        const auto result = encodeMediaFrame(MediaChannel::Video, 1, {.repeated = true}, 100, 0, {});
+        REQUIRE_FALSE(result.has_value());
+        CHECK(result.error() == EncodeError::ValueOutOfRange);
+    }
+    SUBCASE("a repeated frame has no encoding delay")
+    {
+        const auto result = encodeMediaFrame(MediaChannel::Video, 1, {.discardable = true, .repeated = true}, 100,
+                                             7, {});
+        REQUIRE_FALSE(result.has_value());
+        CHECK(result.error() == EncodeError::ValueOutOfRange);
+    }
+}
+
+TEST_CASE("R12: a repeated frame round-trips as the fourth bit of the flags, and nothing else changes")
+{
+    const Bytes payload{};
+    const auto encoded =
+        encodeMediaFrame(MediaChannel::Video, 3, {.discardable = true, .repeated = true}, 100'000, 0, payload);
+    REQUIRE(encoded.has_value());
+    CHECK((*encoded)[0] == static_cast<std::uint8_t>(MediaKind::Frame));
+    CHECK((*encoded)[1] == 0x06U);
+    const auto decoded = decodeMediaPacket(MediaChannel::Video, *encoded);
+    REQUIRE(decoded.has_value());
+    CHECK(decoded->header.kind == MediaKind::Frame);
+    CHECK(decoded->header.repeated);
+    CHECK_FALSE(decoded->header.keyFrame);
+    CHECK(decoded->header.discardable);
+    CHECK(decoded->header.ptsUs == 100'000);
+    CHECK(decoded->header.size == 0);
+    CHECK(decoded->payload.empty());
+
+    for (const std::uint8_t flags : {std::uint8_t{0x05}, std::uint8_t{0x07}, std::uint8_t{0x04}}) {
+        CAPTURE(static_cast<int>(flags));
+        std::array<std::uint8_t, kMediaHeaderSize> header{};
+        header[0] = static_cast<std::uint8_t>(MediaKind::Frame);
+        header[1] = flags;
+        header[3] = 1;
+        const auto refused = decodeMediaHeader(MediaChannel::Video, header);
+        REQUIRE_FALSE(refused.has_value());
+        CHECK(refused.error() == DecodeError::OutOfRange);
+    }
+    std::array<std::uint8_t, kMediaHeaderSize> onConfig{};
+    onConfig[0] = static_cast<std::uint8_t>(MediaKind::Config);
+    onConfig[1] = 0x04;
+    onConfig[3] = 1;
+    const auto wrongKind = decodeMediaHeader(MediaChannel::Video, onConfig);
+    REQUIRE_FALSE(wrongKind.has_value());
+    CHECK(wrongKind.error() == DecodeError::ReservedBitsSet);
 }
 
 TEST_CASE("frame headers can be validated before the payload arrives")

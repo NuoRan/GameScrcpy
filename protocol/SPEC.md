@@ -328,7 +328,7 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
   - CPU 占用是两次采样之间全部 CPU 的占用：取 `/proc/stat` 第一行（`cpu` 合计）的 user、nice、system、idle、iowait、irq、softirq、steal（老内核缺的项不计），总时间为它们之和，空闲为 idle + iowait，`cpuPermille` = (Δ总 − Δ空闲) / Δ总，以千分之一四舍五入。订阅后的第一条没有上一次采样，以及读不到 `/proc/stat`、Δ总不为正或空闲时间倒退时报未知。
   - 不用 `dumpsys`（R5）。
 - **接收端反馈与码率控制**（ADR-0051；adb 隧道与 WiFi 直连相同）：视频通道打开期间，客户端每 200 ms 发送一条 `ReceiverReport`，期间没有收到数据帧也照发；每条视频连接在收到第一个会话描述之前不发送（会话号 0 保留）。
-  - `videoSession` 为统计所属的编码会话，会话变化时先发出上一会话的报告再重新累计；`intervalUs` 为本报告覆盖的客户端时长；`frames`、`bytes` 为期间收到的数据帧数与视频通道字节数（含包头）。
+  - `videoSession` 为统计所属的编码会话，会话变化时先发出上一会话的报告再重新累计；`intervalUs` 为本报告覆盖的客户端时长；`frames`、`bytes` 为期间收到的数据帧数与视频通道字节数（含包头）。重复帧（3.2 节）不计入 `frames`、也不参与下面三项延迟统计（它没有编码负载，发送时刻即采集时刻，计入会把最小延迟拉低而过报排队），但计入 `bytes`。
   - `delayMinUs` / `delayMeanUs` / `delayMaxUs` 为期间每个数据帧"收齐时刻（客户端单调时钟）−（`ptsUs` + `encodeDelayUs`）"的最小 / 平均 / 最大值。两端时钟差未知，只有差值有意义；期间没有数据帧时三者为 0。
   - `roundTripUs` 为最近一次 `Ping` / `Pong` 的往返时间（尚未测得为 0）；`lostPackets` / `recoveredPackets` 为 WiFi 直连期间丢失 / 经 FEC 恢复的包数（第 10 章），adb 隧道上为 0。
   - 服务端据此调整编码码率：`ConfigureVideo` / `SetVideoBitrate` 给出的码率是上限，实际码率可低于它。拥塞时服务端先丢弃可丢弃帧；积压超过上限时丢弃到下一个关键帧为止，所以客户端看到的帧序列可能出现间断，下一帧必为关键帧，不需要特别处理。

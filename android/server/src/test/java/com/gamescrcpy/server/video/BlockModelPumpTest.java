@@ -228,11 +228,12 @@ class BlockModelPumpTest {
     void adr0117AnIdleScreenSendsItsLastFrameEveryHundredMilliseconds() throws EncoderException {
         final BlockModelPump pump = pump(0);
         pump.slotAvailable(0);
-        final FakeImage image = new FakeImage(FRAME_NANOS);
-        pump.frame(image);
+        pump.frame(new FakeImage(FRAME_NANOS));
         assertEquals(1, slots.size());
         assertEquals(1, timer.pending());
         assertEquals(BlockModelPump.REPEAT_NANOS, timer.nextDelay());
+        assertTrue(pump.output(EncodingSession.Kind.FRAME, ByteBuffer.allocate(4), 1_000_000, 1_000, true, 0, null,
+                false));
         final EncodingSession.Output real = pump.next(EncodingSession.NO_DEADLINE);
         assertFalse(real.repeated);
         pump.release(real);
@@ -258,13 +259,14 @@ class BlockModelPumpTest {
         pump.slotAvailable(0);
         pump.frame(new FakeImage(FRAME_NANOS));
         assertEquals(1, slots.size());
-        assertTrue(pump.output(EncodingSession.Kind.FRAME, ByteBuffer.allocate(4), 1_000_000, 1_000, false, 1, null,
+        assertTrue(pump.output(EncodingSession.Kind.FRAME, ByteBuffer.allocate(4), 1_000_000, 1_000, true, 0, null,
                 false));
+        pump.release(pump.next(EncodingSession.NO_DEADLINE));
+        assertEquals(0, pump.framesAwaitingOutput());
 
         clock.advance(100_000_000L);
         timer.fireNext();
         assertEquals(1, slots.size(), "the idle heartbeat went to the encoder instead of out as a repeated frame");
-        assertEquals(0, pump.framesAwaitingOutput());
 
         final EncodingSession.Output repeated = pump.next(EncodingSession.NO_DEADLINE);
         assertEquals(EncodingSession.Kind.FRAME, repeated.kind);
@@ -281,7 +283,7 @@ class BlockModelPumpTest {
         assertEquals(1_200_000L, next.ptsUs);
         pump.release(next);
         assertEquals(1, slots.size());
-        assertEquals(1, pump.framesAwaitingOutput());
+        assertEquals(0, pump.framesAwaitingOutput());
     }
 
     @Test
@@ -289,10 +291,13 @@ class BlockModelPumpTest {
         final BlockModelPump pump = pump(0);
         pump.slotAvailable(0);
         pump.frame(new FakeImage(FRAME_NANOS));
+        assertTrue(pump.output(EncodingSession.Kind.FRAME, ByteBuffer.allocate(4), 1_000_000, 1_000, true, 0, null,
+                false));
         final EncodingSession.Output real = pump.next(EncodingSession.NO_DEADLINE);
         assertEquals(1_000_000L, real.ptsUs);
         assertFalse(real.repeated);
         pump.release(real);
+        pump.slotAvailable(0);
 
         clock.advance(100_000_000L);
         timer.fireNext();
@@ -302,9 +307,11 @@ class BlockModelPumpTest {
         pump.release(repeated);
 
         pump.requestKeyFrame();
+        assertEquals(2, slots.size(), "a key frame request must still go through the encoder");
+        assertTrue(pump.output(EncodingSession.Kind.FRAME, ByteBuffer.allocate(4), 1_100_001, 1_100_001, true, 0, null,
+                false));
         final EncodingSession.Output asked = pump.next(EncodingSession.NO_DEADLINE);
-        assertFalse(asked.repeated, "a key frame request must still go through the encoder");
-        assertEquals(1, slots.size());
+        assertFalse(asked.repeated);
         assertTrue(asked.ptsUs > repeated.ptsUs);
         pump.release(asked);
     }
