@@ -592,7 +592,6 @@ Item {
                 title: tile.modelData.text
                 kind: qsTr("Component")
                 description: (tile.modelData.tip ?? "") !== "" ? tile.modelData.tip : (tile.modelData.hint ?? "")
-                example: (tile.modelData.fit ?? "")
                 demo: tile.modelData.kind !== "new" ? componentDemo : null
 
                 Component {
