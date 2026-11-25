@@ -242,7 +242,7 @@ public:
     Q_INVOKABLE void pausedAt(const QString& position, const QVariantMap& values);
     Q_INVOKABLE void resumed();
     Q_INVOKABLE void machineState(const QString& machineKey, const QString& state, const QString& reason,
-                                  double since, double at);
+                                  double since, double at = -1);
     Q_INVOKABLE void replayMachines(const QVariantList& states);
     Q_INVOKABLE void resetMachines();
     Q_INVOKABLE QVariantList breakpointPositions() const;
