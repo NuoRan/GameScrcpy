@@ -156,7 +156,7 @@ public:
 
     [[nodiscard]] std::optional<AiDraftSnapshot> snapshot(const QString& target) const override
     {
-        if (m_drafts == nullptr) {
+        if (m_drafts == nullptr || !m_drafts->has(QString(kAiClient), target)) {
             return std::nullopt;
         }
         AiDraftSnapshot found{.target = target, .name = m_drafts->nameOf(target)};
@@ -178,8 +178,10 @@ public:
     bool restore(const AiDraftSnapshot& snapshot, QString& problem) override
     {
         problem.clear();
-        if (snapshot.target.section(u':', 0, 0) != u"profile" || snapshot.beforeProfile.isEmpty()) {
-            problem = QCoreApplication::translate("AiAssistant", "Only a change to a profile can be undone.");
+        if (snapshot.target.section(u':', 0, 0) != u"profile" || snapshot.beforeProfile.isEmpty() ||
+            snapshot.afterProfile.isEmpty()) {
+            problem = QCoreApplication::translate("AiAssistant",
+                                                  "This change kept no copy of the profile, so it cannot be undone.");
             return false;
         }
         const QString id = snapshot.target.section(u':', 1);
