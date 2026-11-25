@@ -317,6 +317,7 @@ Item {
                               : [problem.modelData.detail, problem.modelData.place]
                 return parts.map(part => String(part ?? "")).filter(part => part !== "").join(" \u00B7 ")
             }
+            readonly property string original: problem.codeRow ? String(problem.modelData.detail ?? "") : ""
             readonly property bool reachable: {
                 if (!problem.codeRow) {
                     return String(problem.modelData.node ?? "") !== ""
@@ -341,6 +342,12 @@ Item {
                 id: problemHover
 
                 cursorShape: problem.reachable ? Qt.PointingHandCursor : Qt.ArrowCursor
+            }
+
+            Tooltip {
+                text: problem.label
+                detail: problem.original
+                wanted: problem.original !== "" && problemHover.hovered
             }
 
             TapHandler {
