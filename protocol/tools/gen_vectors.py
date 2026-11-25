@@ -68,6 +68,7 @@ ERROR_CODE = [
     "frameTooLarge", "unknownType", "wrongDirection", "unexpectedMessage", "channelUnavailable",
     "resourceBusy", "encoderFailure", "permissionDenied", "notFound", "timeout", "internalError",
     "injectionDenied", "clipboardDenied", "audioCaptureFailed", "videoReduced", "videoRestored",
+    "invalidParameter",
 ]
 
 
