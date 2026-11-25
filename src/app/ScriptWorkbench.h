@@ -43,6 +43,7 @@ class QTextDocument;
 namespace gs::app {
 
 class DeviceManager;
+class RecordingListModel;
 class ScriptWorkbench;
 
 class ScriptDocument final : public QObject, public BlueprintText
@@ -253,6 +254,7 @@ class ScriptWorkbench final : public QObject
     Q_PROPERTY(QUrl lastRecording READ lastRecording NOTIFY recordingChanged FINAL)
     Q_PROPERTY(QString lastRecordingNote READ lastRecordingNote NOTIFY recordingChanged FINAL)
     Q_PROPERTY(QUrl recordingStill READ recordingStill NOTIFY recordingStillChanged FINAL)
+    Q_PROPERTY(gs::app::RecordingListModel* recordings READ recordings NOTIFY recordListChanged FINAL)
     Q_PROPERTY(bool debugging READ debugging NOTIFY debugChanged FINAL)
     Q_PROPERTY(QString debugProblem READ debugProblem NOTIFY debugChanged FINAL)
     Q_PROPERTY(gs::app::DebugRecord* debugRecord READ debugRecord CONSTANT FINAL)
@@ -320,6 +322,9 @@ public:
     [[nodiscard]] QUrl lastRecording() const { return m_lastRecording; }
     [[nodiscard]] QString lastRecordingNote() const { return m_lastRecordingNote; }
     [[nodiscard]] QUrl recordingStill() const { return m_recordingStill; }
+    [[nodiscard]] RecordingListModel* recordings() const;
+    Q_INVOKABLE void refreshRecordings();
+    Q_INVOKABLE void runOnLatestRecording();
     [[nodiscard]] QString replayNote() const { return m_replayNote; }
     Q_INVOKABLE void setWatching(bool on);
     [[nodiscard]] const ProfileNames& profileNames() const noexcept { return m_names; }
@@ -409,6 +414,7 @@ signals:
     void replayChanged();
     void recordingChanged();
     void recordingStillChanged();
+    void recordListChanged();
     void notify(const QString& message, const QString& tone);
     void picked(const QString& node, const QString& pin, const QString& kind, const QString& name);
     void replayMachines(const QVariantList& states);
@@ -492,6 +498,7 @@ private:
     QUrl m_recordingStill;
     QString m_recordElapsed;
     bool m_recordWasOn = false;
+    mutable QPointer<RecordingListModel> m_recordList;
     LogicTests m_tests;
     QTimer m_checkDelay;
     QTimer m_settle;

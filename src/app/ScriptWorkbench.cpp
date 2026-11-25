@@ -10,6 +10,7 @@
 #include "ProfileEditor.h"
 #include "ProfileLibrary.h"
 #include "QtConversions.h"
+#include "RecordingList.h"
 #include "Recordings.h"
 
 #include <gs/bp/Blueprint.h>
@@ -2316,6 +2317,30 @@ void ScriptWorkbench::refreshRecordingStill()
     emit recordingStillChanged();
 }
 
+RecordingListModel* ScriptWorkbench::recordings() const
+{
+    if (m_recordList.isNull()) {
+        m_recordList = m_devices.recordingsOf(m_phone);
+    }
+    return m_recordList.data();
+}
+
+void ScriptWorkbench::refreshRecordings()
+{
+    if (RecordingListModel* list = recordings(); list != nullptr) {
+        list->refresh();
+    }
+}
+
+void ScriptWorkbench::runOnLatestRecording()
+{
+    if (m_lastRecording.isEmpty()) {
+        emit notify(tr("There is no recording of this phone yet; record one first"), QStringLiteral("warn"));
+        return;
+    }
+    runOnRecording(m_lastRecording);
+}
+
 void ScriptWorkbench::sawRecordingDone(const QVariantMap& info)
 {
     const QString serial = info.value(QStringLiteral("serial")).toString();
@@ -2332,6 +2357,10 @@ void ScriptWorkbench::sawRecordingDone(const QVariantMap& info)
     addConsoleLine(tr("Recorded %1; run the logic on it with Run on a recording").arg(m_lastRecordingNote),
                    log::Level::Info);
     emit recordingChanged();
+    followRecording();
+    if (RecordingListModel* list = recordings(); list != nullptr) {
+        list->refresh();
+    }
 }
 
 void ScriptWorkbench::sawRecordingFailed(const QString& text, const QString& tone)
@@ -2947,6 +2976,8 @@ void ScriptWorkbench::setPhone(const QString& serial)
     refreshRun();
     refreshThumbnail();
     refreshConsole();
+    m_recordList = nullptr;
+    emit recordListChanged();
     followRecording();
 }
 

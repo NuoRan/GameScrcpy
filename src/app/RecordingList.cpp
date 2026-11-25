@@ -10,7 +10,9 @@ namespace gs::app {
 RecordingListModel::RecordingListModel(AppSettings* settings, QObject* parent)
     : QAbstractListModel(parent), m_settings(settings)
 {
-    if (Recordings* recordings = Recordings::instance()) {
+    Recordings* recordings = Recordings::instance();
+    Q_ASSERT(recordings != nullptr);
+    if (recordings != nullptr) {
         connect(recordings, &Recordings::recordingsListed, this, &RecordingListModel::adopt);
     }
     if (m_settings != nullptr) {
