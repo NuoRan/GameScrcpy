@@ -359,7 +359,7 @@ QString AppCatalog::problem() const
     }
     if (!m_availability.connected) {
         return m_availability.online
-                   ? tr("Start mirroring to see the app list. Installing APKs works without it.")
+                   ? tr("Connect without mirroring to see the app list. Installing APKs works without it.")
                    : tr("Connect this phone with USB debugging or wireless debugging to see its apps");
     }
     if (!m_availability.apps) {

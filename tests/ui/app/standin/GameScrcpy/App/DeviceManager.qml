@@ -132,6 +132,10 @@ QtObject {
         calls = calls.concat([{ call: "connectDevice", serial: serial }])
     }
 
+    function connectWithoutWindow(serial) {
+        calls = calls.concat([{ call: "connectWithoutWindow", serial: serial }])
+    }
+
     function chooseLink(serial) {
         calls = calls.concat([{ call: "chooseLink", serial: serial }])
     }
