@@ -815,7 +815,8 @@ TEST_CASE("R12: the picture step closes only once the first frame is in, and a n
     CHECK(pictured);
 
     rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
-    REQUIRE(settle([&rig] { return rig.controller().phase() == session::SessionPhase::Streaming; }, 20s));
+    REQUIRE(rig.device().waitForHandshakes(2, 20s));
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
     CHECK_FALSE(rig.controller().picturePresent());
 
     CHECK(rig.stop());

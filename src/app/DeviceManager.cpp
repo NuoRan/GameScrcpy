@@ -9849,7 +9849,7 @@ QVariantList DeviceManager::fixesOf(const Row& row) const
 
 std::vector<FixAction> DeviceManager::fixActionsOf(const Row& row) const
 {
-    if (row.capture != nullptr || row.provided || row.transported || isBoxRow(row)) {
+    if (row.capture != nullptr || row.provided || row.transported || isBoxRow(row) || !row.host.isEmpty()) {
         return {};
     }
     if (row.aoaOnly) {
