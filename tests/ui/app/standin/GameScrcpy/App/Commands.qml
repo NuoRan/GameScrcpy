@@ -23,10 +23,6 @@ QtObject {
         return []
     }
 
-    function shortcutOf(command) {
-        return shortcuts[command] ?? ""
-    }
-
     function trigger(id, target) {
         calls = calls.concat([[id, target]])
     }

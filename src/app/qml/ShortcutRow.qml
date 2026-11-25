@@ -31,56 +31,19 @@ Item {
                                       : removed !== "" ? removed
                                       : !capturing && conflicted ? qsTr("Not in effect: another command uses these keys.")
                                                                  : ""
-    readonly property bool globalEligible: GlobalHotkeys.allowed(commandId)
-    property bool globalOn: false
-    property string globalProblem: ""
-    readonly property string globalMessage: globalProblem !== "" ? globalProblem
-                                        : globalOn && !capturing ? qsTr("Works even when GameScrcpy is not in front.")
-                                                                 : ""
-    readonly property string shownMessage: message !== "" ? message : globalMessage
+    readonly property bool globalEligible: GlobalHotkeys.eligible.indexOf(commandId) >= 0
+    readonly property bool globalOn: globalEligible && GlobalHotkeys.globals.indexOf(commandId) >= 0
+    readonly property string globalProblem: globalEligible ? (GlobalHotkeys.problems[commandId] ?? "") : ""
     readonly property string spokenTitle: shown.length > 0 ? qsTr("%1 · %2").arg(title).arg(shown.join(" "))
                                                           : qsTr("%1 · Not set").arg(title)
 
     Accessible.role: Accessible.Grouping
     Accessible.name: spokenTitle
-    Accessible.description: shownMessage
+    Accessible.description: message !== "" ? message : globalProblem
 
     function begin() {
         capturing = true
         capture.forceActiveFocus(Qt.OtherFocusReason)
-    }
-
-    function syncGlobal() {
-        if (!globalEligible) {
-            globalOn = false
-            globalProblem = ""
-            return
-        }
-        globalOn = GlobalHotkeys.keyOf(commandId) !== ""
-        globalProblem = GlobalHotkeys.problemOf(commandId)
-    }
-
-    function followShortcut() {
-        if (globalOn)
-            GlobalHotkeys.setKey(commandId, Commands.shortcutOf(commandId))
-    }
-
-    Component.onCompleted: syncGlobal()
-
-    Connections {
-        target: GlobalHotkeys
-
-        function onChanged() {
-            row.syncGlobal()
-        }
-    }
-
-    Connections {
-        target: Commands
-
-        function onShortcutsChanged() {
-            row.followShortcut()
-        }
     }
 
     function finish() {
@@ -181,13 +144,13 @@ Item {
         }
 
         Text {
-            readonly property string message: row.shownMessage
+            readonly property string message: row.message !== "" ? row.message : row.globalProblem
 
             visible: message !== ""
             width: parent.width
             textFormat: Text.PlainText
             text: message
-            color: row.globalProblem !== "" ? Theme.colors.warningText : Theme.colors.textTertiary
+            color: Theme.colors.warningText
             font.pixelSize: Theme.type.caption.size
             wrapMode: Text.Wrap
         }
@@ -206,14 +169,8 @@ Item {
             visible: row.globalEligible && !row.capturing && row.keys.length > 0
             checkState: row.globalOn ? Qt.Checked : Qt.Unchecked
             text: qsTr("Global")
-            Accessible.description: row.title
-            onToggled: checked => {
-                if (checked)
-                    GlobalHotkeys.setKey(row.commandId, Commands.shortcutOf(row.commandId))
-                else
-                    GlobalHotkeys.clearKey(row.commandId)
-                row.syncGlobal()
-            }
+            Accessible.description: row.title + " · " + qsTr("Works even when GameScrcpy is not in front.")
+            onToggled: checked => GlobalHotkeys.setGlobal(row.commandId, checked)
         }
 
         Row {

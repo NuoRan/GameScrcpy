@@ -3,37 +3,23 @@ pragma Singleton
 import QtQuick
 
 QtObject {
-    property bool active: true
-    property var keys: ({})
+    property var globals: []
     property var problems: ({})
-    property var presses: []
+    property var eligible: ["mirror.record", "device.keymap", "device.profile.next", "app.mainWindow"]
 
-    function allowed(command) {
-        return ["mirror.record", "device.keymap", "device.profile.next", "app.mainWindow"].indexOf(command) >= 0
-    }
-
-    function keyOf(command) {
-        return keys[command] ?? ""
+    function isGlobal(command) {
+        return globals.indexOf(command) >= 0
     }
 
     function problemOf(command) {
         return problems[command] ?? ""
     }
 
-    function keyCapsOf(command) {
-        return []
-    }
-
-    function setKey(command, combination) {
-        const next = Object.assign({}, keys)
-        next[command] = combination
-        keys = next
-    }
-
-    function clearKey(command) {
-        const next = Object.assign({}, keys)
-        delete next[command]
-        keys = next
+    function setGlobal(command, on) {
+        const next = globals.filter(entry => entry !== command)
+        if (on)
+            next.push(command)
+        globals = next
     }
 
     function registeredCount() {
@@ -41,5 +27,4 @@ QtObject {
     }
 
     signal changed()
-    signal pressed(string command)
 }
