@@ -26,6 +26,7 @@ qt_add_qml_module(gs_ui_controls
         FloatingToolbar.qml
         FocusRing.qml
         InfoButton.qml
+        InfoCard.qml
         InlineAlert.qml
         Keycap.qml
         KeyCaptureField.qml

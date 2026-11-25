@@ -59,6 +59,8 @@ Item {
     property string text
     property string shortcut
     property string detail
+    property Component body: null
+    property real radius: Theme.radius.sm
     property bool wanted: false
     property int delay: Theme.motion.tooltipDelay
     property bool shown: false
@@ -66,11 +68,12 @@ Item {
     readonly property alias contentItem: surface
     readonly property Item overlayItem: T.Overlay.overlay
     readonly property real padding: Theme.space.sm + Theme.space.xxs
-    readonly property Body body: bodyLoader.item as Body
-    readonly property real lineWidth: body !== null ? body.lineWidth : 0
-    readonly property real lineHeight: body !== null ? body.lineHeight : 0
-    readonly property real detailWidth: body !== null ? body.detailWidth : 0
-    readonly property real detailHeight: body !== null ? body.detailHeight : 0
+    readonly property Body bodyItem: body === null ? bodyLoader.item as Body : null
+    readonly property Item richItem: body !== null && richLoader.item !== null ? richLoader.item : null
+    readonly property real lineWidth: bodyItem !== null ? bodyItem.lineWidth : 0
+    readonly property real lineHeight: bodyItem !== null ? bodyItem.lineHeight : 0
+    readonly property real detailWidth: bodyItem !== null ? bodyItem.detailWidth : 0
+    readonly property real detailHeight: bodyItem !== null ? bodyItem.detailHeight : 0
 
     function place() {
         const host = surface.parent
@@ -107,13 +110,18 @@ Item {
 
     x: parent ? (parent.width - width) / 2 : 0
     y: -height - Theme.space.xs
-    implicitWidth: control.detail === ""
-                   ? control.lineWidth + 2 * control.padding
-                   : Math.min(Theme.size.tooltipWide, Math.max(control.lineWidth, control.detailWidth)
-                                                      + 2 * control.padding)
-    implicitHeight: control.detail === ""
-                    ? Theme.size.tooltip
-                    : control.lineHeight + Theme.space.xxs + control.detailHeight + 2 * Theme.space.sm
+    implicitWidth: control.body !== null
+                   ? (control.richItem !== null ? Math.min(Theme.size.infoCard, control.richItem.implicitWidth)
+                                                  + 2 * control.padding : 0)
+                   : control.detail === ""
+                     ? control.lineWidth + 2 * control.padding
+                     : Math.min(Theme.size.tooltipWide, Math.max(control.lineWidth, control.detailWidth)
+                                                        + 2 * control.padding)
+    implicitHeight: control.body !== null
+                    ? (control.richItem !== null ? control.richItem.implicitHeight + 2 * control.padding : 0)
+                    : control.detail === ""
+                      ? Theme.size.tooltip
+                      : control.lineHeight + Theme.space.xxs + control.detailHeight + 2 * Theme.space.sm
     visible: opacity > 0
     opacity: shown ? 1 : 0
     enabled: false
@@ -142,7 +150,7 @@ Item {
         opacity: control.opacity
         enabled: false
         z: 1
-        radius: Theme.radius.sm
+        radius: control.radius
         deep: false
         onParentChanged: control.place()
 
@@ -154,13 +162,26 @@ Item {
             anchors.leftMargin: control.padding
             anchors.rightMargin: control.padding
             anchors.verticalCenter: parent.verticalCenter
-            active: control.visible
+            active: control.visible && control.body === null
 
             sourceComponent: Body {
                 text: control.text
                 shortcut: control.shortcut
                 detail: control.detail
             }
+        }
+
+        Loader {
+            id: richLoader
+
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: control.padding
+            anchors.rightMargin: control.padding
+            anchors.verticalCenter: parent.verticalCenter
+            active: control.body !== null && control.visible
+
+            sourceComponent: control.body
         }
     }
 }

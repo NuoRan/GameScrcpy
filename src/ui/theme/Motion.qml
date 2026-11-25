@@ -16,6 +16,11 @@ QtObject {
     readonly property int tourNudge: 320
 
     readonly property int tooltipDelay: 500
+    readonly property int demoPress: 140
+    readonly property int demoHold: 420
+    readonly property int demoTravel: 900
+    readonly property int demoWait: 360
+    readonly property int demoBurst: 180
     readonly property int toastStay: 3000
     readonly property int toolbarHideDelay: 2000
     readonly property int toolbarDwell: 400

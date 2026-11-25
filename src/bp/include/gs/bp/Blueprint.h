@@ -2,6 +2,7 @@
 
 #include "gs/bp/Asset.h"
 #include "gs/bp/Context.h"
+#include "gs/bp/Nodes.h"
 #include "gs/bp/Rules.h"
 
 #include <nlohmann/json.hpp>
@@ -96,6 +97,8 @@ public:
     [[nodiscard]] nlohmann::ordered_json results() const;
     [[nodiscard]] nlohmann::ordered_json find(std::string_view query) const;
     [[nodiscard]] Definition definition(std::string_view node) const;
+    [[nodiscard]] NodeHint hintOf(std::string_view node) const;
+    [[nodiscard]] NodeHint hintOfEntry(std::string_view id) const;
     [[nodiscard]] std::string open(std::string_view node) const;
     [[nodiscard]] std::string copy(const std::vector<std::string>& keys) const;
 

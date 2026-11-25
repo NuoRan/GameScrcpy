@@ -55,6 +55,9 @@ QtObject {
     final readonly property int infoButton: 18
     final readonly property int infoIcon: 14
     final readonly property int infoBubble: 300
+    final readonly property int infoCard: 320
+    final readonly property int infoDot: 8
+    final readonly property int infoDemo: 72
     final readonly property int settingsRow: 52
     final readonly property int themePreview: 92
     final readonly property int chip: 28

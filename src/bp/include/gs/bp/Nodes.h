@@ -6,6 +6,7 @@
 #include <nlohmann/json.hpp>
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -58,12 +59,24 @@ struct NodeSpec {
     std::string problem;
 };
 
-[[nodiscard]] NodeSpec specOf(const Asset& asset, const Graph& graph, const Node& node, const Context& context);
-[[nodiscard]] const PinSpec* inputPin(const NodeSpec& spec, std::string_view pin) noexcept;
-[[nodiscard]] const PinSpec* outputPin(const NodeSpec& spec, std::string_view pin) noexcept;
-[[nodiscard]] bool isLatentFunction(const Asset& asset, const Graph& function, const Context& context);
-[[nodiscard]] std::string resolvedType(const Asset& asset, const Graph& graph, const Node& node, std::string_view pin,
-                                       const Context& context);
+struct HintPin {
+    std::string name;
+    std::string type;
+    std::string typeName;
+    bool exec = false;
+};
+
+struct NodeHint {
+    std::string title;
+    std::string kind;
+    std::string tone;
+    std::string api;
+    std::string description;
+    std::vector<HintPin> inputs;
+    std::vector<HintPin> outputs;
+};
+
+using DocLookup = std::function<std::string(std::string_view)>;
 
 struct CatalogEntry {
     std::string id;
@@ -79,7 +92,21 @@ struct CatalogEntry {
     Node node;
     std::string pin;
     std::string description;
+    std::vector<HintPin> inputs;
+    std::vector<HintPin> outputs;
 };
+
+[[nodiscard]] NodeHint nodeHint(const Asset& asset, const Graph& graph, const Node& node, const Context& context,
+                                const DocLookup& doc = {});
+[[nodiscard]] NodeHint catalogHint(const Asset& asset, const Graph& graph, const Context& context, std::string_view id,
+                                   const DocLookup& doc = {});
+
+[[nodiscard]] NodeSpec specOf(const Asset& asset, const Graph& graph, const Node& node, const Context& context);
+[[nodiscard]] const PinSpec* inputPin(const NodeSpec& spec, std::string_view pin) noexcept;
+[[nodiscard]] const PinSpec* outputPin(const NodeSpec& spec, std::string_view pin) noexcept;
+[[nodiscard]] bool isLatentFunction(const Asset& asset, const Graph& function, const Context& context);
+[[nodiscard]] std::string resolvedType(const Asset& asset, const Graph& graph, const Node& node, std::string_view pin,
+                                       const Context& context);
 
 [[nodiscard]] std::vector<CatalogEntry> catalog(const Asset& asset, const Graph& graph, const Context& context,
                                                 std::string_view fromNode, std::string_view fromPin,
@@ -88,6 +115,7 @@ struct CatalogEntry {
                                                        std::string_view id);
 
 [[nodiscard]] std::string toneName(Tone tone);
+[[nodiscard]] std::string nodeKindOf(const NodeSpec& spec, std::string_view type);
 [[nodiscard]] std::string typeTitle(const Asset& asset, const Context& context, std::string_view type);
 
 namespace detail {
