@@ -2,6 +2,8 @@
 
 #include "PhoneVendors.h"
 
+#include <algorithm>
+
 namespace gs::app {
 
 QString FailureAdvice::phase(session::SessionPhase phase)
@@ -302,6 +304,222 @@ Advice FailureAdvice::forPairing(const adb::AdbError& error, bool byQrCode)
         break;
     }
     return {tr("Could not pair"), tr("Open the pairing dialog on the phone again, then retry.")};
+}
+
+bool isPartTopic(protocol::NoticeTopic topic) noexcept
+{
+    return topic >= protocol::NoticeTopic::PartClipboard && topic <= protocol::NoticeTopic::PartSystemPanel;
+}
+
+namespace {
+
+QString partFeature(protocol::NoticeTopic topic)
+{
+    switch (topic) {
+    case protocol::NoticeTopic::PartClipboard:
+        return FailureAdvice::tr("The clipboard is not shared");
+    case protocol::NoticeTopic::PartScreenPower:
+        return FailureAdvice::tr("The screen cannot be turned off or on from the computer");
+    case protocol::NoticeTopic::PartScreenState:
+        return FailureAdvice::tr("Whether the phone's screen is on cannot be followed");
+    case protocol::NoticeTopic::PartOrientationLock:
+        return FailureAdvice::tr("The screen's orientation cannot be locked from the computer");
+    case protocol::NoticeTopic::PartSettings:
+        return FailureAdvice::tr("The phone's settings cannot be read or written");
+    case protocol::NoticeTopic::PartShowTouches:
+        return FailureAdvice::tr("Touches cannot be shown on the phone");
+    case protocol::NoticeTopic::PartStayAwake:
+        return FailureAdvice::tr("The phone cannot be kept awake while it is plugged in");
+    case protocol::NoticeTopic::PartForegroundApp:
+        return FailureAdvice::tr("The app on the phone's screen cannot be told");
+    case protocol::NoticeTopic::PartApps:
+        return FailureAdvice::tr("Apps cannot be listed or started from the computer");
+    case protocol::NoticeTopic::PartScreenshots:
+        return FailureAdvice::tr("Lossless screenshots cannot be taken");
+    case protocol::NoticeTopic::PartBattery:
+        return FailureAdvice::tr("The battery level and temperature cannot be read");
+    case protocol::NoticeTopic::PartDisplay:
+        return FailureAdvice::tr("The picture's size and turn cannot follow the phone's displays");
+    case protocol::NoticeTopic::PartSystemPanel:
+        return FailureAdvice::tr("The notification shade cannot be opened or closed from the computer");
+    default:
+        return {};
+    }
+}
+
+QString partReason(protocol::ErrorCode code)
+{
+    switch (code) {
+    case protocol::ErrorCode::PermissionDenied:
+    case protocol::ErrorCode::ClipboardDenied:
+        return FailureAdvice::tr("permission denied");
+    case protocol::ErrorCode::UnsupportedAndroid:
+        return FailureAdvice::tr("this Android version does not support it");
+    default:
+        return {};
+    }
+}
+
+}
+
+QString partSentence(protocol::NoticeTopic topic, protocol::ErrorCode code)
+{
+    const QString feature = partFeature(topic);
+    const QString reason = partReason(code);
+    if (feature.isEmpty() || reason.isEmpty()) {
+        return feature;
+    }
+    return FailureAdvice::tr("%1 (%2)").arg(feature, reason);
+}
+
+bool UnavailableParts::note(protocol::NoticeTopic topic, protocol::ErrorCode code)
+{
+    if (!isPartTopic(topic)) {
+        return false;
+    }
+    const auto known = std::ranges::find(m_parts, topic, &UnavailablePart::topic);
+    if (known != m_parts.end()) {
+        return false;
+    }
+    m_parts.push_back(UnavailablePart{.topic = topic, .code = code});
+    return true;
+}
+
+QStringList UnavailableParts::sentences() const
+{
+    QStringList lines;
+    lines.reserve(static_cast<qsizetype>(m_parts.size()));
+    for (const UnavailablePart& part : m_parts) {
+        lines.append(partSentence(part.topic, part.code));
+    }
+    return lines;
+}
+
+std::optional<Advice> unavailablePartsAdvice(const UnavailableParts& parts)
+{
+    if (parts.empty()) {
+        return std::nullopt;
+    }
+    return Advice{FailureAdvice::tr("%n feature(s) are unavailable on this phone", "", parts.count()),
+                  FailureAdvice::tr("Point at this line to see which and why")};
+}
+
+NoticeOutcome Refusals::receive(protocol::NoticeTopic topic, protocol::ErrorCode code, const RefusalContext& context)
+{
+    NoticeOutcome outcome;
+    if (isPartTopic(topic)) {
+        outcome.changed = m_parts.note(topic, code);
+        return outcome;
+    }
+    if (code == protocol::ErrorCode::VideoRestored) {
+        if (m_code == protocol::ErrorCode::VideoReduced) {
+            forgetRefusal();
+            outcome.changed = true;
+        }
+        return outcome;
+    }
+    if (code == protocol::ErrorCode::InternalError) {
+        switch (topic) {
+        case protocol::NoticeTopic::Injection:
+            outcome.toast = FailureAdvice::tr("The phone could not type the text");
+            break;
+        case protocol::NoticeTopic::ScreenPower:
+            outcome.toast = FailureAdvice::tr("The phone could not turn its screen on or off");
+            break;
+        case protocol::NoticeTopic::Orientation:
+            outcome.toast = FailureAdvice::tr("The phone could not change the way its screen turns");
+            break;
+        case protocol::NoticeTopic::None:
+            outcome.toast = FailureAdvice::tr(
+                "Some parts of the phone's system cannot be used, so some features will not work");
+            break;
+        default:
+            break;
+        }
+        return outcome;
+    }
+    std::optional<Advice> advice;
+    if (topic == protocol::NoticeTopic::Video) {
+        advice = FailureAdvice::forVideoRefusal(code, context.displayChosen);
+        if (!advice) {
+            advice = FailureAdvice::forRefusal(code, context.manufacturer.toStdString());
+        }
+    } else if (topic == protocol::NoticeTopic::Audio) {
+        advice = FailureAdvice::forAudioRefusal(code, context.microphone);
+    } else {
+        advice = FailureAdvice::forRefusal(code, context.manufacturer.toStdString());
+    }
+    if (!advice) {
+        return outcome;
+    }
+    const bool fresh = m_code != code;
+    show(*advice);
+    m_code = code;
+    m_topic = topic;
+    outcome.changed = true;
+    outcome.warnInput = fresh && code == protocol::ErrorCode::InjectionDenied;
+    return outcome;
+}
+
+void Refusals::show(const Advice& advice)
+{
+    m_problem = advice.problem;
+    m_action = advice.action;
+    m_code = protocol::ErrorCode::None;
+    m_topic = protocol::NoticeTopic::None;
+}
+
+void Refusals::retranslate(const RefusalContext& context)
+{
+    if (m_problem.isEmpty()) {
+        return;
+    }
+    std::optional<Advice> advice;
+    if (m_topic == protocol::NoticeTopic::Audio) {
+        advice = FailureAdvice::forAudioRefusal(m_code, context.microphone);
+    } else if (m_topic == protocol::NoticeTopic::Video) {
+        advice = FailureAdvice::forVideoRefusal(m_code, context.displayChosen);
+        if (!advice && m_code != protocol::ErrorCode::None) {
+            advice = FailureAdvice::forRefusal(m_code, context.manufacturer.toStdString());
+        }
+    } else if (m_code != protocol::ErrorCode::None) {
+        advice = FailureAdvice::forRefusal(m_code, context.manufacturer.toStdString());
+    } else if (context.silenceStatus) {
+        advice = FailureAdvice::forAudioStatus(*context.silenceStatus);
+    }
+    if (advice) {
+        show(*advice);
+    }
+}
+
+void Refusals::forgetRefusal()
+{
+    m_problem.clear();
+    m_action.clear();
+    m_code = protocol::ErrorCode::None;
+    m_topic = protocol::NoticeTopic::None;
+}
+
+void Refusals::clear()
+{
+    forgetRefusal();
+    m_parts.clear();
+}
+
+std::optional<Advice> Refusals::refusal() const
+{
+    if (m_problem.isEmpty()) {
+        return std::nullopt;
+    }
+    return Advice{m_problem, m_action};
+}
+
+std::optional<Advice> Refusals::partsAdvice(session::SessionPhase phase) const
+{
+    if (phase != session::SessionPhase::Streaming) {
+        return std::nullopt;
+    }
+    return unavailablePartsAdvice(m_parts);
 }
 
 }
