@@ -552,6 +552,7 @@ if(GS_BUILD_APP)
             unit/app/FileAccessTests.cpp
             unit/app/FilterBudgetTests.cpp
             unit/app/GamepadPassthroughTests.cpp
+            unit/app/GlobalHotkeysTests.cpp
             unit/app/GridTests.cpp
             unit/app/ExtensionHealthTests.cpp
             unit/app/HardwareAccessTests.cpp

@@ -730,6 +730,21 @@ void AppSettings::setShortcuts(const std::map<std::string, std::string, std::les
     m_file.update(next);
 }
 
+const std::map<std::string, std::string, std::less<>>& AppSettings::globalShortcuts() const
+{
+    return m_file.document().globalShortcuts;
+}
+
+void AppSettings::setGlobalShortcuts(const std::map<std::string, std::string, std::less<>>& shortcuts)
+{
+    if (shortcuts == m_file.document().globalShortcuts) {
+        return;
+    }
+    settings::Settings next = m_file.document();
+    next.globalShortcuts = shortcuts;
+    m_file.update(next);
+}
+
 QUrl AppSettings::dialogFolder(const QString& purpose) const
 {
     const auto& folders = m_file.document().folders;

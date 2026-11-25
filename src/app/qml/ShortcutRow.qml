@@ -31,16 +31,56 @@ Item {
                                       : removed !== "" ? removed
                                       : !capturing && conflicted ? qsTr("Not in effect: another command uses these keys.")
                                                                  : ""
+    readonly property bool globalEligible: GlobalHotkeys.allowed(commandId)
+    property bool globalOn: false
+    property string globalProblem: ""
+    readonly property string globalMessage: globalProblem !== "" ? globalProblem
+                                        : globalOn && !capturing ? qsTr("Works even when GameScrcpy is not in front.")
+                                                                 : ""
+    readonly property string shownMessage: message !== "" ? message : globalMessage
     readonly property string spokenTitle: shown.length > 0 ? qsTr("%1 · %2").arg(title).arg(shown.join(" "))
                                                           : qsTr("%1 · Not set").arg(title)
 
     Accessible.role: Accessible.Grouping
     Accessible.name: spokenTitle
-    Accessible.description: message
+    Accessible.description: shownMessage
 
     function begin() {
         capturing = true
         capture.forceActiveFocus(Qt.OtherFocusReason)
+    }
+
+    function syncGlobal() {
+        if (!globalEligible) {
+            globalOn = false
+            globalProblem = ""
+            return
+        }
+        globalOn = GlobalHotkeys.keyOf(commandId) !== ""
+        globalProblem = GlobalHotkeys.problemOf(commandId)
+    }
+
+    function followShortcut() {
+        if (globalOn)
+            GlobalHotkeys.setKey(commandId, Commands.shortcutOf(commandId))
+    }
+
+    Component.onCompleted: syncGlobal()
+
+    Connections {
+        target: GlobalHotkeys
+
+        function onChanged() {
+            row.syncGlobal()
+        }
+    }
+
+    Connections {
+        target: Commands
+
+        function onShortcutsChanged() {
+            row.followShortcut()
+        }
     }
 
     function finish() {
@@ -141,13 +181,13 @@ Item {
         }
 
         Text {
-            readonly property string message: row.message
+            readonly property string message: row.shownMessage
 
             visible: message !== ""
             width: parent.width
             textFormat: Text.PlainText
             text: message
-            color: Theme.colors.warningText
+            color: row.globalProblem !== "" ? Theme.colors.warningText : Theme.colors.textTertiary
             font.pixelSize: Theme.type.caption.size
             wrapMode: Text.Wrap
         }
@@ -160,6 +200,21 @@ Item {
         anchors.rightMargin: row.inset
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.space.sm
+
+        Checkbox {
+            objectName: "globalShortcut"
+            visible: row.globalEligible && !row.capturing && row.keys.length > 0
+            checkState: row.globalOn ? Qt.Checked : Qt.Unchecked
+            text: qsTr("Global")
+            Accessible.description: row.title
+            onToggled: checked => {
+                if (checked)
+                    GlobalHotkeys.setKey(row.commandId, Commands.shortcutOf(row.commandId))
+                else
+                    GlobalHotkeys.clearKey(row.commandId)
+                row.syncGlobal()
+            }
+        }
 
         Row {
             visible: row.shown.length > 0 && (!row.capturing || row.pending !== "")
