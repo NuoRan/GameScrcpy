@@ -472,6 +472,54 @@ TEST_CASE("R11: a recording reports a picture only after a frame really reached 
     CHECK(summary.problem == "the encoder refused a picture: 0x80004005");
 }
 
+TEST_CASE("R12: a recording skips a repeated frame, so a still picture leaves no whole frame written twice")
+{
+    const std::vector<std::uint8_t> original = readBytes(media("emulator_h264.media"));
+    const std::vector<MediaPacket> packets = packetsOf(original);
+    const auto described = std::ranges::find_if(
+        packets, [](const MediaPacket& packet) { return packet.header.kind == MediaKind::Session; });
+    REQUIRE(described != packets.end());
+    const auto configured = std::find_if(described, packets.end(), [](const MediaPacket& packet) {
+        return packet.header.kind == MediaKind::Config;
+    });
+    REQUIRE(configured != packets.end());
+    const auto framed = std::find_if(configured, packets.end(), [](const MediaPacket& packet) {
+        return packet.header.kind == MediaKind::Frame && packet.header.keyFrame;
+    });
+    REQUIRE(framed != packets.end());
+
+    const Folder root;
+    auto started = record::Recorder::start(record::RecorderOptions{.folder = root.path() / "still.gsrec"});
+    REQUIRE(started);
+    const std::shared_ptr<record::Recorder> recorder = *started;
+    recorder->video(*described);
+    recorder->video(*configured);
+    recorder->video(*framed);
+
+    MediaPacket repeated = *framed;
+    repeated.header.keyFrame = false;
+    repeated.header.discardable = true;
+    repeated.header.repeated = true;
+    repeated.header.size = 0;
+    repeated.header.encodeDelayUs = 0;
+    repeated.header.ptsUs = framed->header.ptsUs + 100'000;
+    repeated.payload = {};
+    recorder->video(repeated);
+    CHECK_FALSE(recorder->takeKeyFrameRequest());
+
+    MediaPacket later = *framed;
+    later.header.ptsUs = framed->header.ptsUs + 200'000;
+    recorder->video(later);
+
+    const record::RecorderSummary summary = recorder->stop();
+    CHECK(summary.problem.empty());
+    const std::vector<std::uint8_t> written = readBytes(root.path() / "still.gsrec" / "video.media");
+    const std::vector<MediaPacket> kept = packetsOf(written);
+    CHECK(std::ranges::none_of(kept, [](const MediaPacket& packet) { return packet.header.repeated; }));
+    CHECK(kept.size() == 4);
+    CHECK(record::endsAtPacketBoundary(root.path() / "still.gsrec" / "video.media", MediaChannel::Video));
+}
+
 TEST_CASE("ADR-0114: a recording asks for a key frame every ten seconds of video and again while one is late")
 {
     const std::vector<std::uint8_t> original = readBytes(media("emulator_h264.media"));

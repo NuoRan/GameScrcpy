@@ -165,6 +165,41 @@ Outcome decodeRecording(std::string_view name, ID3D11Device* device, VideoDecode
 
 }
 
+TEST_CASE("R12: a repeated frame is not put through the decoder and is not an error")
+{
+    const auto recording = readRecording("emulator_h264.media");
+    const auto packets = packetsOf(recording);
+    REQUIRE(packets.size() > 3);
+    const auto framed = std::ranges::find_if(
+        packets, [](const protocol::MediaPacket& packet) {
+            return packet.header.kind == protocol::MediaKind::Frame && packet.header.keyFrame;
+        });
+    REQUIRE(framed != packets.end());
+
+    VideoDecoder decoder;
+    Recorder recorder;
+    for (auto it = packets.begin(); it != framed; ++it) {
+        REQUIRE(decoder.push(*it, recorder));
+    }
+    const std::size_t before = recorder.pictures.size();
+
+    protocol::MediaPacket repeated = *framed;
+    repeated.header.keyFrame = false;
+    repeated.header.discardable = true;
+    repeated.header.repeated = true;
+    repeated.header.size = 0;
+    repeated.header.encodeDelayUs = 0;
+    repeated.payload = {};
+    CHECK(decoder.push(repeated, recorder).has_value());
+    CHECK(recorder.pictures.size() == before);
+    CHECK(decoder.heldFrames() == 0);
+
+    for (auto it = framed; it != packets.end(); ++it) {
+        CHECK(decoder.push(*it, recorder).has_value());
+    }
+    CHECK(recorder.pictures.size() > before);
+}
+
 TEST_CASE("video decoder: software decodes every frame, at the size of its session")
 {
     for (std::string_view name : {"emulator_h264.media", "emulator_h265.media", "emulator_av1.media"}) {

@@ -61,6 +61,11 @@ void SessionMetrics::videoFrame(std::uint32_t bytes, std::int64_t ptsUs, std::ui
     m_capturedPts.add(ptsUs);
 }
 
+void SessionMetrics::videoRepeated() noexcept
+{
+    m_repeated.fetch_add(1, std::memory_order_relaxed);
+}
+
 void SessionMetrics::decoderHolds(int frames) noexcept
 {
     int most = m_heldFrames.load(std::memory_order_relaxed);
@@ -151,6 +156,7 @@ SessionMetrics::Sample SessionMetrics::sample(std::chrono::microseconds elapsed)
 {
     Sample result;
     const std::uint64_t frames = m_frames.exchange(0, std::memory_order_relaxed);
+    const std::uint64_t repeated = m_repeated.exchange(0, std::memory_order_relaxed);
     const std::uint64_t bytes = m_bytes.exchange(0, std::memory_order_relaxed);
     const std::int64_t decodeUs = m_decodeUs.exchange(0, std::memory_order_relaxed);
     const std::int64_t encodeUs = m_encodeUs.exchange(0, std::memory_order_relaxed);
@@ -161,6 +167,7 @@ SessionMetrics::Sample SessionMetrics::sample(std::chrono::microseconds elapsed)
     const double seconds = std::chrono::duration<double>(elapsed).count();
     if (seconds > 0) {
         result.framesPerSecond = static_cast<double>(frames) / seconds;
+        result.repeatedPerSecond = static_cast<double>(repeated) / seconds;
         result.megabitsPerSecond = static_cast<double>(bytes) * 8 / 1e6 / seconds;
     }
     if (frames > 0) {

@@ -147,6 +147,12 @@ public:
         if (!m_attached) {
             return;
         }
+        if (packet.header.repeated) {
+            m_controller.m_metrics.videoRepeated();
+            m_controller.m_snapshots->offerUnchanged(packet.header.ptsUs, packet.header.session);
+            m_controller.m_snapshots->poll();
+            return;
+        }
         keep(packet, protocol::MediaChannel::Video, m_videoHead, m_videoPrimed);
         if (const auto* info = std::get_if<protocol::VideoSessionInfo>(&packet.session)) {
             if (UhidTouchSink* uhid = m_controller.m_uhidSink.get()) {

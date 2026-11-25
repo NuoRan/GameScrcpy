@@ -1518,6 +1518,77 @@ TEST_CASE("R11: two scripts seeing one phone both get the frame that comes after
     CHECK(two.failures.isEmpty());
 }
 
+TEST_CASE("R12: two scripts seeing one phone both get an answer while the picture stands still, from repeated frames")
+{
+    const Application app;
+    const Store store;
+    const LogicFolder folder(kVisionLogic);
+    const FramePtr picture = noisyPicture(240, 160);
+    QImage patch(32, 24, QImage::Format_Grayscale8);
+    for (int y = 0; y < patch.height(); ++y) {
+        for (int x = 0; x < patch.width(); ++x) {
+            patch.scanLine(y)[x] = picture->data[0][(60 + y) * picture->linesize[0] + 100 + x];
+        }
+    }
+    folder.put(QStringLiteral("res/patch.png"), patch);
+
+    const auto snapshots = std::make_shared<media::FrameSnapshots>();
+    Setup setup;
+    Rig& rig = setup.rig;
+    const QString first = QStringLiteral("still-one");
+    const QString second = QStringLiteral("still-two");
+    Logic one(rig, setup.phone, folder, setup.profile, first, store, QStringLiteral("test-phone"), snapshots);
+    Logic two(rig, setup.phone, folder, setup.profile, second, store, QStringLiteral("test-phone"), snapshots);
+    REQUIRE(rig.until([&] { return one.loads == 1 && two.loads == 1; }));
+
+    std::int64_t pts = 1000;
+    snapshots->offer(*picture, pts, 1);
+    rig.press(kSpace);
+    REQUIRE(rig.until([&] {
+        pts += 100'000;
+        snapshots->offerUnchanged(pts, 1);
+        return setup.lines.has(first, QStringLiteral("still 0.4833 0.4500 0.1333 0.1500 sure")) &&
+               setup.lines.has(second, QStringLiteral("still 0.4833 0.4500 0.1333 0.1500 sure"));
+    }));
+    CHECK_FALSE(setup.lines.has(first, QStringLiteral("still none")));
+    CHECK_FALSE(setup.lines.has(second, QStringLiteral("still none")));
+    CHECK(one.failures.isEmpty());
+    CHECK(two.failures.isEmpty());
+}
+
+TEST_CASE("R12: a vision query is answered by a repeated frame, so it does not time out while the picture stands still")
+{
+    const Application app;
+    const Store store;
+    const LogicFolder folder(kViewLogic);
+    const FramePtr picture = noisyPicture(240, 160);
+    QImage patch(32, 24, QImage::Format_Grayscale8);
+    for (int y = 0; y < patch.height(); ++y) {
+        for (int x = 0; x < patch.width(); ++x) {
+            patch.scanLine(y)[x] = picture->data[0][(60 + y) * picture->linesize[0] + 100 + x];
+        }
+    }
+    folder.put(QStringLiteral("res/patch.png"), patch);
+
+    const auto snapshots = std::make_shared<media::FrameSnapshots>();
+    Setup setup;
+    Rig& rig = setup.rig;
+    const QString id = QStringLiteral("still-looking");
+    Logic logic(rig, setup.phone, folder, setup.profile, id, store, QStringLiteral("test-phone"), snapshots);
+    REQUIRE(rig.until([&] { return logic.loads == 1; }));
+    snapshots->offer(*picture, 1000, 1);
+
+    std::int64_t pts = 1000;
+    rig.press(kSpace);
+    REQUIRE(rig.until([&] {
+        pts += 100'000;
+        snapshots->offerUnchanged(pts, 1);
+        return setup.lines.has(id, QStringLiteral("look found"));
+    }));
+    CHECK_FALSE(setup.lines.has(id, QStringLiteral("look GS-API-021")));
+    CHECK(logic.failures.isEmpty());
+}
+
 TEST_CASE("R11: vision.changed keeps the newest regions and forgets only the one looked at longest ago")
 {
     const Application app;
