@@ -1273,18 +1273,24 @@ QVariantList BlueprintModel::catalog(const QString& fromNode, const QString& fro
     if (m_bp == nullptr) {
         return {};
     }
-    QVariantList list =
-        variantOf(m_bp->catalog(utf8(m_page), utf8(fromNode), utf8(fromPin), utf8(query))).toList();
-    const ScriptApi& api = ScriptApi::installed();
-    for (QVariant& value : list) {
-        QVariantMap item = value.toMap();
-        const QString description = api.documentationOf(item.value(QStringLiteral("api")).toString());
-        if (!description.isEmpty()) {
-            item.insert(QStringLiteral("description"), description);
-            value = item;
+    return variantOf(m_bp->catalog(utf8(m_page), utf8(fromNode), utf8(fromPin), utf8(query), docLookup())).toList();
+}
+
+bp::DocLookup BlueprintModel::docLookup()
+{
+    return [](std::string_view label) {
+        const ScriptApi& api = ScriptApi::installed();
+        const QString shown = toQString(label);
+        QString sentence = api.documentationOf(shown);
+        if (!sentence.isEmpty()) {
+            const qsizetype stop = sentence.indexOf(QRegularExpression(QStringLiteral("[.、。!?\\n]")));
+            if (stop >= 0 && stop + 1 < sentence.size()) {
+                sentence = sentence.left(stop + 1);
+            }
         }
-    }
-    return list;
+        return bp::DocText{.description = sentence.toStdString(),
+                           .example = api.exampleOf(shown).toStdString()};
+    };
 }
 
 QVariantMap BlueprintModel::add(const QString& id, double x, double y, const QString& fromNode, const QString& fromPin)
@@ -2013,6 +2019,47 @@ QStringList BlueprintModel::referenceTargets(const QString& node) const
     return list;
 }
 
+QVariantMap BlueprintModel::nodeHint(const QString& node) const
+{
+    if (m_bp == nullptr || m_context == nullptr || node.isEmpty()) {
+        return {};
+    }
+    return hintMap(m_bp->hintOf(utf8(node), docLookup()));
+}
+
+QVariantMap BlueprintModel::entryHint(const QString& id) const
+{
+    if (m_bp == nullptr || m_context == nullptr || id.isEmpty()) {
+        return {};
+    }
+    return hintMap(m_bp->hintOfEntry(utf8(id), docLookup()));
+}
+
+QVariantMap BlueprintModel::hintMap(const bp::NodeHint& hint) const
+{
+    if (hint.title.empty()) {
+        return {};
+    }
+    const auto pins = [this](const std::vector<bp::HintPin>& list) {
+        QVariantList rows;
+        for (const bp::HintPin& pin : list) {
+            rows.push_back(QVariantMap{{QStringLiteral("name"), qs(pin.name)},
+                                       {QStringLiteral("type"), qs(pin.type)},
+                                       {QStringLiteral("typeName"), qs(pin.typeName)},
+                                       {QStringLiteral("exec"), pin.exec}});
+        }
+        return rows;
+    };
+    return QVariantMap{{QStringLiteral("title"), qs(hint.title)},
+                       {QStringLiteral("kind"), qs(hint.kind)},
+                       {QStringLiteral("tone"), qs(hint.tone)},
+                       {QStringLiteral("api"), qs(hint.api)},
+                       {QStringLiteral("description"), qs(hint.description)},
+                       {QStringLiteral("example"), qs(hint.example)},
+                       {QStringLiteral("inputs"), pins(hint.inputs)},
+                       {QStringLiteral("outputs"), pins(hint.outputs)}};
+}
+
 QVariantMap BlueprintModel::pinHint(const QString& node, const QString& pin) const
 {
     QVariantMap made;
@@ -2035,6 +2082,14 @@ QVariantMap BlueprintModel::pinHint(const QString& node, const QString& pin) con
     made.insert(QStringLiteral("type"),
                 entry->exec ? label(m_labels, "type:exec", "Exec")
                             : qs(bp::typeTitle(m_bp->asset(), *m_context, entry->type)));
+    made.insert(QStringLiteral("required"),
+                !entry->exec && !entry->optional && !bp::typeHasDefault(m_bp->asset(), entry->type, m_context.get()));
+    if (!entry->exec && !entry->optional) {
+        const std::string fallback = bp::literalText(*m_context, entry->type, entry->defaultValue, entry->choices);
+        if (!fallback.empty()) {
+            made.insert(QStringLiteral("fallback"), qs(fallback));
+        }
+    }
     QString documentation = ScriptApi::installed().documentationOf(qs(spec.apiMember));
     if (!documentation.isEmpty()) {
         const qsizetype stop = documentation.indexOf(QRegularExpression(QStringLiteral("[.、。!?\\n]")));

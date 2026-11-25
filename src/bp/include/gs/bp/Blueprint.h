@@ -2,6 +2,7 @@
 
 #include "gs/bp/Asset.h"
 #include "gs/bp/Context.h"
+#include "gs/bp/Nodes.h"
 #include "gs/bp/Rules.h"
 
 #include <nlohmann/json.hpp>
@@ -89,13 +90,15 @@ public:
     [[nodiscard]] nlohmann::ordered_json sidebar(std::string_view page) const;
     [[nodiscard]] nlohmann::ordered_json details(std::string_view page, std::string_view key) const;
     [[nodiscard]] nlohmann::ordered_json catalog(std::string_view page, std::string_view node, std::string_view pin,
-                                                 std::string_view query) const;
+                                                 std::string_view query, const DocLookup& doc = {}) const;
     [[nodiscard]] nlohmann::ordered_json variable(std::string_view page, std::string_view key) const;
     [[nodiscard]] nlohmann::ordered_json newVariable(std::string_view page) const;
     [[nodiscard]] nlohmann::ordered_json typeInfo(std::string_view name) const;
     [[nodiscard]] nlohmann::ordered_json results() const;
     [[nodiscard]] nlohmann::ordered_json find(std::string_view query) const;
     [[nodiscard]] Definition definition(std::string_view node) const;
+    [[nodiscard]] NodeHint hintOf(std::string_view node, const DocLookup& doc = {}) const;
+    [[nodiscard]] NodeHint hintOfEntry(std::string_view id, const DocLookup& doc = {}) const;
     [[nodiscard]] std::string open(std::string_view node) const;
     [[nodiscard]] std::string copy(const std::vector<std::string>& keys) const;
 

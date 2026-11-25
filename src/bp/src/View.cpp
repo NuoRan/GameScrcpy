@@ -240,8 +240,8 @@ std::string regionText(double x, double y, double width, double height)
         + percentText(height);
 }
 
-std::string literalText(const Context& context, std::string_view type, const nlohmann::json& raw,
-                        const std::vector<Choice>& choices)
+std::string literalShown(const Context& context, std::string_view type, const nlohmann::json& raw,
+                         const std::vector<Choice>& choices)
 {
     if (raw.is_null()) {
         return {};
@@ -316,45 +316,6 @@ std::string previewOf(const Context& context, const nlohmann::json& raw)
         }
     }
     return {};
-}
-
-std::string nodeKindOf(const NodeSpec& spec, std::string_view type)
-{
-    if (type == "reroute") {
-        return "reroute";
-    }
-    if (type == "function.entry" || type == "state.entry" || type == "macro.entry" || type == "tunnel.entry") {
-        return "entry";
-    }
-    if (type == "function.return" || type == "state.goto" || type == "state.finish" || type == "macro.exit"
-        || type == "tunnel.exit") {
-        return "return";
-    }
-    if (type == "graph.collapsed") {
-        return "collapsed";
-    }
-    if (type == "call.macro") {
-        return "macro";
-    }
-    if (type == "machine.state") {
-        return "state";
-    }
-    if (type == "flow.machine") {
-        return "machine";
-    }
-    if (type == "default.action") {
-        return "action";
-    }
-    if (spec.pure) {
-        return "pure";
-    }
-    if (spec.event || type.starts_with("event.")) {
-        return "event";
-    }
-    if (spec.tone == Tone::Flow || spec.tone == Tone::Wait) {
-        return "flow";
-    }
-    return "action";
 }
 
 std::string pageKindOf(GraphKind kind)
@@ -539,6 +500,12 @@ std::optional<PinRef> wireTo(std::string_view key)
         return std::nullopt;
     }
     return parsePinRef(key.substr(arrow + 1));
+}
+
+std::string literalText(const Context& context, std::string_view type, const nlohmann::json& raw,
+                        const std::vector<Choice>& choices)
+{
+    return literalShown(context, type, raw, choices);
 }
 
 Ordered Blueprint::pages() const
@@ -1190,7 +1157,7 @@ Ordered Blueprint::sidebar(std::string_view page) const
 }
 
 Ordered Blueprint::catalog(std::string_view page, std::string_view node, std::string_view pin,
-                           std::string_view query) const
+                           std::string_view query, const DocLookup& doc) const
 {
     Ordered list = Ordered::array();
     const Graph* found = findGraph(*m_asset, page);
@@ -1199,7 +1166,7 @@ Ordered Blueprint::catalog(std::string_view page, std::string_view node, std::st
     }
     const Asset& asset = *m_asset;
     const Context& context = *m_context;
-    for (const CatalogEntry& item : gs::bp::catalog(asset, *found, context, node, pin, query)) {
+    for (const CatalogEntry& item : gs::bp::catalog(asset, *found, context, node, pin, query, doc)) {
         if (asset.kind == AssetKind::Interface && item.node.type != "function.return") {
             continue;
         }
@@ -1207,6 +1174,16 @@ Ordered Blueprint::catalog(std::string_view page, std::string_view node, std::st
         if (group.empty()) {
             const std::string known = knownLabel(context, "group:" + item.group);
             group = known.empty() ? item.group : known;
+        }
+        Ordered inputs = Ordered::array();
+        for (const HintPin& pin : item.inputs) {
+            inputs.push_back({{"name", pin.name}, {"type", pin.type}, {"typeName", pin.typeName},
+                              {"exec", pin.exec}});
+        }
+        Ordered outputs = Ordered::array();
+        for (const HintPin& pin : item.outputs) {
+            outputs.push_back({{"name", pin.name}, {"type", pin.type}, {"typeName", pin.typeName},
+                               {"exec", pin.exec}});
         }
         list.push_back({{"id", item.id},
                         {"title", item.title},
@@ -1223,7 +1200,10 @@ Ordered Blueprint::catalog(std::string_view page, std::string_view node, std::st
                         {"latent", item.latent},
                         {"deprecated", item.deprecated},
                         {"pin", item.pin},
-                        {"description", item.description}});
+                        {"description", item.description},
+                        {"kind", item.kind},
+                        {"inputs", std::move(inputs)},
+                        {"outputs", std::move(outputs)}});
     }
     return list;
 }

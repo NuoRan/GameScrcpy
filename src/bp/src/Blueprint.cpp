@@ -498,6 +498,37 @@ Definition Blueprint::definition(std::string_view node) const
     return found;
 }
 
+NodeHint Blueprint::hintOf(std::string_view node, const DocLookup& doc) const
+{
+    NodeHint made;
+    const Node* block = findNode(*m_asset, node);
+    if (block == nullptr) {
+        return made;
+    }
+    const Graph* owner = nullptr;
+    findNode(*m_asset, node, &owner);
+    if (owner == nullptr) {
+        return made;
+    }
+    return nodeHint(*m_asset, *owner, *block, *m_context, doc);
+}
+
+NodeHint Blueprint::hintOfEntry(std::string_view id, const DocLookup& doc) const
+{
+    const Graph* owner = nullptr;
+    for (const Graph& graph : m_asset->graphs) {
+        if (graph.kind == GraphKind::State || graph.kind == GraphKind::Collapsed) {
+            continue;
+        }
+        owner = &graph;
+        break;
+    }
+    if (owner == nullptr) {
+        return {};
+    }
+    return catalogHint(*m_asset, *owner, *m_context, id, doc);
+}
+
 std::string Blueprint::open(std::string_view node) const
 {
     const Definition found = definition(node);

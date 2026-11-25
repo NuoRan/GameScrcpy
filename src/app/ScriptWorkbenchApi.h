@@ -33,6 +33,7 @@ public:
     [[nodiscard]] const std::vector<ApiEntry>& entries() const noexcept { return m_entries; }
     [[nodiscard]] const ApiEntry* find(QStringView label) const;
     [[nodiscard]] QString documentationOf(QStringView label) const;
+    [[nodiscard]] QString exampleOf(QStringView label) const;
     [[nodiscard]] bool isNamespace(QStringView name) const;
     [[nodiscard]] QVariantList list() const;
 
