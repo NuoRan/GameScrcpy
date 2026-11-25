@@ -900,6 +900,25 @@ QString ProfileEditor::profileName() const
     return QString::fromStdString(profile().meta.name);
 }
 
+QVariantMap ProfileEditor::unsavedSummary() const
+{
+    QVariantMap summary{{QStringLiteral("dirty"), dirty()}};
+    int keys = 0;
+    const input::Profile& now = profile();
+    const std::size_t shared = std::min(now.controls.size(), m_saved.controls.size());
+    for (std::size_t index = 0; index < shared; ++index) {
+        if (!(now.controls[index] == m_saved.controls[index])) {
+            ++keys;
+        }
+    }
+    keys += static_cast<int>(now.controls.size() - shared);
+    keys += static_cast<int>(m_saved.controls.size() - shared);
+    const QStringList unsaved = unsavedLogicFiles();
+    summary.insert(QStringLiteral("keys"), keys);
+    summary.insert(QStringLiteral("logicFiles"), static_cast<int>(unsaved.size()));
+    return summary;
+}
+
 bool ProfileEditor::dirty() const
 {
     return !(profile() == m_saved);

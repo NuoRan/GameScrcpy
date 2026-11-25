@@ -407,3 +407,19 @@ TEST_CASE("R12: the capture card's sound and scan failures say a summary and kee
     CHECK_FALSE(provider.summary.contains(QStringLiteral("the provider said no")));
     CHECK(provider.detail.contains(QStringLiteral("the provider said no")));
 }
+
+TEST_CASE("R12: every profile problem the library words has a code of its own and a summary")
+{
+    const Application application;
+    for (const char* code : {"profile.too-large", "profile.unreadable", "profile.not-json", "profile.not-json-line",
+                             "profile.not-a-profile", "profile.wrong-version", "profile.invalid", "profile.unusable"}) {
+        CAPTURE(code);
+        const ProblemText::Message message = ProblemText::of(code, {QStringLiteral("value")});
+        CHECK(message.code == QString::fromUtf8(code));
+        CHECK_FALSE(message.summary.isEmpty());
+        CHECK(message.summary != ProblemText::unknownSummary());
+        CHECK_FALSE(message.summary.contains(QStringLiteral("%1")));
+    }
+    const ProblemText::Message line = ProblemText::of("profile.not-json-line", {QStringLiteral("12")});
+    CHECK(line.summary.contains(QStringLiteral("12")));
+}

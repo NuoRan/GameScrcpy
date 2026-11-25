@@ -3217,6 +3217,23 @@ void ExtensionHost::composeProfiles()
     const auto described = [](const input::Diagnostic& diagnostic) {
         return diagnostic.detail.empty() ? diagnostic.path : diagnostic.path + ": " + diagnostic.detail;
     };
+    const auto editsOfPatch = [](const input::PatchOutcome& outcome, std::string_view patch) {
+        const nlohmann::json document = nlohmann::json::parse(patch, nullptr, false);
+        int edits = static_cast<int>(outcome.touched.size());
+        if (!document.is_object()) {
+            return edits;
+        }
+        for (const char* merged : {"meta", "screen"}) {
+            const auto found = document.find(merged);
+            if (found != document.end() && found->is_object() && !found->empty()) {
+                ++edits;
+            }
+        }
+        if (document.contains("gamepad")) {
+            ++edits;
+        }
+        return edits;
+    };
     std::set<std::string, std::less<>> offered;
     for (const ProfileSource& source : m_profileSources) {
         offered.insert(source.id);
@@ -3235,6 +3252,7 @@ void ExtensionHost::composeProfiles()
                                  .version = toQString(source.version),
                                  .json = QByteArray::fromStdString(source.text),
                                  .patchedBy = {},
+                                 .patchCounts = {},
                                  .conflicts = {},
                                  .folder = source.folder};
         const input::LoadResult base = input::loadProfile(source.text);
@@ -3247,11 +3265,12 @@ void ExtensionHost::composeProfiles()
         }
         std::string current = source.text;
         std::vector<std::pair<std::string, std::vector<std::string>>> touchedBy;
+        std::vector<std::pair<QString, int>> patchEdits;
         for (const PatchSource& patch : m_patchSources) {
             if (patch.target != source.id) {
                 continue;
             }
-            input::PatchOutcome outcome = input::applyPatch(current, patch.text);
+            const input::PatchOutcome outcome = input::applyPatch(current, patch.text);
             for (const input::Diagnostic& diagnostic : outcome.diagnostics) {
                 const bool missing = diagnostic.code == input::DiagnosticCode::UnknownReference;
                 m_problems.push_back({missing ? ext::Severity::Notice : ext::Severity::Warning,
@@ -3261,11 +3280,12 @@ void ExtensionHost::composeProfiles()
             if (!outcome.applied) {
                 continue;
             }
-            current = std::move(outcome.profile);
+            current = outcome.profile;
             const QString name = nameOf(patch.extensionId);
             if (!profile.patchedBy.contains(name)) {
                 profile.patchedBy.append(name);
             }
+            patchEdits.emplace_back(name, editsOfPatch(outcome, patch.text));
             for (const std::string& element : outcome.touched) {
                 auto entry = std::ranges::find(touchedBy, element, &std::pair<std::string, std::vector<std::string>>::first);
                 if (entry == touchedBy.end()) {
@@ -3277,7 +3297,7 @@ void ExtensionHost::composeProfiles()
             }
         }
         profile.json = QByteArray::fromStdString(current);
-        for (const auto& [element, by] : touchedBy) {
+        for (const auto& [patchId, by] : touchedBy) {
             if (by.size() < 2) {
                 continue;
             }
@@ -3285,8 +3305,11 @@ void ExtensionHost::composeProfiles()
             for (const std::string& id : by) {
                 names.append(nameOf(id));
             }
-            profile.conflicts.append(QVariantMap{{QStringLiteral("id"), toQString(element.substr(element.find('/') + 1))},
+            profile.conflicts.append(QVariantMap{{QStringLiteral("id"), toQString(patchId.substr(patchId.find('/') + 1))},
                                                  {QStringLiteral("by"), names}});
+        }
+        for (const auto& [name, edits] : patchEdits) {
+            profile.patchCounts.append(QVariantMap{{QStringLiteral("name"), name}, {QStringLiteral("edits"), edits}});
         }
         composed.push_back(std::move(profile));
     }

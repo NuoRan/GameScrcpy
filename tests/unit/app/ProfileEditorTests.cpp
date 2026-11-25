@@ -2248,3 +2248,26 @@ TEST_CASE("R10: the key list is a property and handing controls to logic counts 
     CHECK(changes == 2);
     CHECK(editor.revision() == before + 2);
 }
+
+TEST_CASE("R12: the unsaved summary of an editor counts the keys it changed and the logic files it left unwritten")
+{
+    constexpr const char* kTwoControls = R"({"format":"gamescrcpy.profile","version":3,"controls":[
+        {"id":"fire","type":"tap","inputs":{"press":"KeyQ"}},
+        {"id":"jump","type":"tap","inputs":{"press":"Space"}}]})";
+    ProfileEditor editor(loaded(kTwoControls), kScreen);
+    CHECK_FALSE(editor.unsavedSummary().value(QStringLiteral("dirty")).toBool());
+    CHECK(editor.unsavedSummary().value(QStringLiteral("keys")).toInt() == 0);
+    CHECK(editor.unsavedSummary().value(QStringLiteral("logicFiles")).toInt() == 0);
+
+    REQUIRE(editor.setKey(QStringLiteral("fire"), QStringLiteral("inputs.press"), QStringLiteral("KeyR")));
+    CHECK(editor.dirty());
+    CHECK(editor.unsavedSummary().value(QStringLiteral("dirty")).toBool());
+    CHECK(editor.unsavedSummary().value(QStringLiteral("keys")).toInt() == 1);
+
+    REQUIRE(editor.rename(QStringLiteral("jump"), QStringLiteral("Jump again")));
+    CHECK(editor.unsavedSummary().value(QStringLiteral("keys")).toInt() == 2);
+
+    editor.markSaved();
+    CHECK_FALSE(editor.unsavedSummary().value(QStringLiteral("dirty")).toBool());
+    CHECK(editor.unsavedSummary().value(QStringLiteral("keys")).toInt() == 0);
+}

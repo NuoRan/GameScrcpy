@@ -16,6 +16,7 @@ struct ExtensionProfile {
     QString version;
     QByteArray json;
     QStringList patchedBy;
+    QVariantList patchCounts;
     QVariantList conflicts;
     std::filesystem::path folder;
 

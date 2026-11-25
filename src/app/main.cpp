@@ -50,6 +50,7 @@
 #include "Recordings.h"
 #include "OfflineNetwork.h"
 #include "ProfileLibrary.h"
+#include "ProfileExport.h"
 #include "TaskLibrary.h"
 #include "QtConversions.h"
 #include "SettingsCatalog.h"
@@ -713,6 +714,7 @@ int main(int argc, char* argv[])
     extensionServices.offerServices();
     gs::app::Converters converters(nullptr);
     converters.follow(extensions);
+    gs::app::ProfileExport profileExport(profiles, converters);
 
     graphicsWatch.join();
     const std::unique_ptr<gs::render::GraphicsDevice> graphics = std::move(graphicsMade);

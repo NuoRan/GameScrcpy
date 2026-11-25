@@ -3,6 +3,8 @@
 #include "ComponentLibrary.h"
 #include "ExtensionExport.h"
 #include "InputHost.h"
+#include "ProblemText.h"
+#include "ProfileStats.h"
 #include "TranslateNoop.h"
 
 #include <gs/bp/Asset.h>
@@ -15,6 +17,8 @@
 #include <gs/platform/AtomicFile.h>
 #include <gs/script/LogicHost.h>
 
+#include <nlohmann/json.hpp>
+
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
@@ -24,8 +28,10 @@
 #include <QJSEngine>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPointer>
 #include <QProcess>
 #include <QTemporaryDir>
+#include <QThreadPool>
 
 #include <algorithm>
 #include <array>
@@ -356,6 +362,61 @@ int editsIn(const input::PatchOutcome& outcome, const QByteArray& patch)
     return edits;
 }
 
+struct BrokenJson {
+    qsizetype line = 0;
+    QString message;
+};
+
+BrokenJson brokenJson(const QByteArray& contents)
+{
+    BrokenJson broken;
+    if (contents.isEmpty()) {
+        return broken;
+    }
+    try {
+        static_cast<void>(nlohmann::json::parse(contents.constData(), contents.constData() + contents.size()));
+    } catch (const nlohmann::json::parse_error& error) {
+        const auto at = static_cast<qsizetype>(error.byte);
+        qsizetype line = 1;
+        for (qsizetype index = 0; index < at && index < contents.size(); ++index) {
+            if (contents.at(index) == '\n') {
+                ++line;
+            }
+        }
+        broken.line = line;
+        broken.message = QString::fromStdString(error.what());
+    } catch (const nlohmann::json::exception& error) {
+        broken.message = QString::fromStdString(error.what());
+    }
+    return broken;
+}
+
+ProblemText::Message problemOf(const input::LoadResult& loaded, const QByteArray& contents)
+{
+    const auto error = std::ranges::find_if(
+        loaded.diagnostics, [](const input::Diagnostic& d) { return d.severity == input::Severity::Error; });
+    if (error == loaded.diagnostics.end()) {
+        return ProblemText::of("profile.unusable");
+    }
+    switch (error->code) {
+    case input::DiagnosticCode::TooLarge:
+        return ProblemText::of("profile.too-large");
+    case input::DiagnosticCode::MalformedJson: {
+        const BrokenJson broken = brokenJson(contents);
+        return broken.line > 0
+                   ? ProblemText::of("profile.not-json-line", {QString::number(broken.line)}, broken.message)
+                   : ProblemText::of("profile.not-json", {}, broken.message);
+    }
+    case input::DiagnosticCode::WrongFormat:
+        return ProblemText::of("profile.not-a-profile");
+    case input::DiagnosticCode::WrongVersion:
+        return ProblemText::of("profile.wrong-version");
+    default:
+        break;
+    }
+    return ProblemText::of("profile.invalid", {toQString(error->path)});
+}
+
 }
 
 ProfileLibrary::ProfileLibrary(std::filesystem::path directory, Discard discard, QObject* parent)
@@ -450,6 +511,34 @@ const ProfileEntry* ProfileLibrary::linkedTo(const QString& package) const
     const auto found = std::ranges::find_if(
         m_entries, [&](const ProfileEntry& entry) { return entry.profile != nullptr && entry.app == package; });
     return found != m_entries.end() ? &*found : nullptr;
+}
+
+QVariantList ProfileLibrary::profilesForGame(const QString& package) const
+{
+    QVariantList menu;
+    if (package.isEmpty()) {
+        return menu;
+    }
+    const auto add = [&menu](const ProfileEntry& entry, bool ownGame) {
+        menu.append(QVariantMap{{QStringLiteral("id"), entry.id},
+                                {QStringLiteral("name"), entry.name},
+                                {QStringLiteral("displayName"), entry.displayName},
+                                {QStringLiteral("app"), entry.app},
+                                {QStringLiteral("controls"), entry.controls},
+                                {QStringLiteral("readOnly"), entry.readOnly()},
+                                {QStringLiteral("thisGame"), ownGame}});
+    };
+    for (const ProfileEntry& entry : m_entries) {
+        if (entry.profile != nullptr && entry.app == package) {
+            add(entry, true);
+        }
+    }
+    for (const ProfileEntry& entry : m_entries) {
+        if (entry.profile != nullptr && entry.app != package) {
+            add(entry, false);
+        }
+    }
+    return menu;
 }
 
 int ProfileLibrary::usableCount() const
@@ -680,6 +769,27 @@ QString ProfileLibrary::importConverted(const QString& file, const QByteArray& b
     return id;
 }
 
+QString ProfileLibrary::applyAfterCreate(const QString& serial, const QString& id)
+{
+    if (m_applier == nullptr || serial.isEmpty() || find(id) == nullptr) {
+        return {};
+    }
+    const ProfileApplyResult result = m_applier(serial, id);
+    return result.ok ? result.previous : QString();
+}
+
+bool ProfileLibrary::undoApply(const QString& serial, const QString& applied, const QString& previous)
+{
+    if (m_applier == nullptr || serial.isEmpty() || applied.isEmpty()) {
+        return false;
+    }
+    const ProfileEntry* current = find(applied);
+    if (current == nullptr || current->profile == nullptr) {
+        return false;
+    }
+    return m_applier(serial, previous).ok;
+}
+
 QVariantList ProfileLibrary::templates() const
 {
     QVariantList list;
@@ -724,6 +834,21 @@ QString ProfileLibrary::createFromTemplate(const QString& templateId, const QStr
     profile->meta.app = app.toStdString();
     profile->meta.orientation = portrait ? input::Orientation::Portrait : input::Orientation::Landscape;
     return add(*profile);
+}
+
+QVariantMap ProfileLibrary::createAndApply(const QString& templateId, const QString& name, const QString& app,
+                                           bool portrait, const QString& serial)
+{
+    QVariantMap made{{QStringLiteral("id"), QString()}, {QStringLiteral("applied"), false}};
+    const QString id = createFromTemplate(templateId, name, app, portrait);
+    made.insert(QStringLiteral("id"), id);
+    if (id.isEmpty() || serial.isEmpty() || m_applier == nullptr) {
+        return made;
+    }
+    const ProfileApplyResult result = m_applier(serial, id);
+    made.insert(QStringLiteral("applied"), result.ok);
+    made.insert(QStringLiteral("previous"), result.previous);
+    return made;
 }
 
 QString ProfileLibrary::copyName(const QString& name) const
@@ -992,6 +1117,134 @@ bool ProfileLibrary::exportPackage(const QString& id, const QString& fileOrUrl) 
     const ExportedProfile exported{
         .id = entry->id, .name = entry->name, .folder = entry->folder, .profile = *entry->profile};
     return exportProfilePackage(exported, carriedChain(entry->profile.get()), *target);
+}
+
+QVariantList ProfileLibrary::exportChoices(const QString& id) const
+{
+    const ProfileEntry* entry = find(id);
+    if (entry == nullptr || entry->profile == nullptr) {
+        return {};
+    }
+    return {QVariantMap{{QStringLiteral("format"), QStringLiteral("profile")},
+                        {QStringLiteral("kind"), QStringLiteral("profile")},
+                        {QStringLiteral("title"), tr("GameScrcpy profile")},
+                        {QStringLiteral("detail"), QStringLiteral(".gsprofile")},
+                        {QStringLiteral("suffix"), QStringLiteral("gsprofile")}},
+            QVariantMap{{QStringLiteral("format"), QStringLiteral("extension")},
+                        {QStringLiteral("kind"), QStringLiteral("extension")},
+                        {QStringLiteral("title"), tr("Extension package")},
+                        {QStringLiteral("detail"), QStringLiteral(".gsext")},
+                        {QStringLiteral("suffix"), QStringLiteral("gsext")}}};
+}
+
+QVariantMap ProfileLibrary::exportWith(const QString& id, const QString& format, const QUrl& target, bool withLogic,
+                                       bool withVision)
+{
+    m_busy = false;
+    QVariantMap outcome{{QStringLiteral("ok"), false}};
+    const ProfileEntry* entry = find(id);
+    if (entry == nullptr || entry->profile == nullptr) {
+        outcome.insert(QStringLiteral("problem"), tr("This profile is no longer there."));
+        return outcome;
+    }
+    const std::optional<std::filesystem::path> path = target.isLocalFile() ? exportTarget(target.toLocalFile())
+                                                                          : std::nullopt;
+    if (!path) {
+        outcome.insert(QStringLiteral("problem"), tr("Choose a file on this computer to export to."));
+        return outcome;
+    }
+    if (format == u"extension") {
+        if (entry->readOnly()) {
+            outcome.insert(QStringLiteral("problem"),
+                           tr("A profile from an extension cannot be packed again; copy it to your profiles first."));
+            return outcome;
+        }
+        const QTemporaryDir temporary;
+        if (!temporary.isValid()) {
+            return outcome;
+        }
+        bool ok = false;
+        const std::filesystem::path staging = stagingFor(*entry, temporary, withLogic, withVision, ok);
+        if (!ok) {
+            return outcome;
+        }
+        ExportedProfile exported{.id = entry->id, .name = entry->name, .folder = staging, .profile = *entry->profile};
+        outcome.insert(QStringLiteral("ok"),
+                       exportProfilePackage(exported, carriedChain(entry->profile.get()), *path));
+        return outcome;
+    }
+    if (format != u"profile") {
+        outcome.insert(QStringLiteral("problem"), tr("This format is no longer offered."));
+        return outcome;
+    }
+    if (hasSuffix(pathText(*path), u".json")) {
+        const auto contents = m_contents.find(id);
+        outcome.insert(QStringLiteral("ok"),
+                       contents != m_contents.end() && write(*path, bytesOf(contents->second)));
+        return outcome;
+    }
+    const QTemporaryDir temporary;
+    if (!temporary.isValid()) {
+        return outcome;
+    }
+    bool ok = false;
+    const std::filesystem::path staging = stagingFor(*entry, temporary, withLogic, withVision, ok);
+    if (!ok || !ext::packDirectory(staging, *path, {}, unpacked()).empty()) {
+        return outcome;
+    }
+    outcome.insert(QStringLiteral("ok"), true);
+    return outcome;
+}
+
+std::filesystem::path ProfileLibrary::stagingFor(const ProfileEntry& entry, const QTemporaryDir& temporary,
+                                                 bool withLogic, bool withVision, bool& ok) const
+{
+    ok = false;
+    const std::filesystem::path staging = toPath(temporary.path()) / "profile";
+    std::error_code error;
+    std::filesystem::create_directories(staging, error);
+    const auto contents = m_contents.find(entry.id);
+    if (error || contents == m_contents.end() ||
+        platform::writeFileAtomically(staging / profileFile(), bytesOf(contents->second))) {
+        return staging;
+    }
+    if (entry.folder.empty()) {
+        ok = true;
+        return staging;
+    }
+    const ext::ArchiveListing listing = ext::inspectDirectory(entry.folder, {}, unpacked());
+    if (!listing.ok()) {
+        return staging;
+    }
+    for (const ext::ArchiveEntry& file : listing.files) {
+        const bool logic = file.path.starts_with("logic.") || file.path.starts_with(std::string(bp::kGlobalFolder) + "/") ||
+                           file.path.starts_with(std::string(bp::kKeyFolder) + "/") ||
+                           file.path.starts_with(std::string(bp::kLibraryFolder) + "/") ||
+                           file.path.starts_with("components/") || file.path.starts_with("controls/");
+        if (file.path == "profile.json" || (!withLogic && logic) || (!withVision && file.path.starts_with("res/"))) {
+            continue;
+        }
+        const std::filesystem::path relative = toPath(QString::fromStdString(file.path));
+        std::filesystem::create_directories((staging / relative).parent_path(), error);
+        if (!error) {
+            std::filesystem::copy_file(entry.folder / relative, staging / relative, error);
+        }
+        if (error) {
+            return staging;
+        }
+    }
+    for (const std::filesystem::path& folder : carriedComponents(entry.profile.get())) {
+        std::filesystem::create_directories(staging / "components", error);
+        if (!error) {
+            std::filesystem::copy(folder, staging / "components" / folder.filename(),
+                                  std::filesystem::copy_options::recursive, error);
+        }
+        if (error) {
+            return staging;
+        }
+    }
+    ok = true;
+    return staging;
 }
 
 QVariantList ProfileLibrary::usersOf(const QString& ref) const
@@ -1270,6 +1523,7 @@ void ProfileLibrary::reload()
         entry.extensionName = source.extensionName;
         entry.version = source.version;
         entry.patchedBy = source.patchedBy;
+        entry.patchCounts = source.patchCounts;
         entry.conflicts = source.conflicts;
         entry.extensionFolder = source.folder;
         entry.logic = !source.folder.empty() && !logicEntryOf(source.folder).empty();
@@ -1286,6 +1540,7 @@ void ProfileLibrary::reload()
     std::ranges::sort(entries, byName);
     std::ranges::sort(contributed, byName);
     std::ranges::move(contributed, std::back_inserter(entries));
+    assignDisplayNames(entries);
 
     QStringList changed;
     for (const auto& [id, bytes] : contents) {
@@ -1302,17 +1557,20 @@ void ProfileLibrary::reload()
         listed.append(entry.id);
         next.append(QVariantMap{{QStringLiteral("id"), entry.id},
                                 {QStringLiteral("name"), entry.name},
+                                {QStringLiteral("displayName"), entry.displayName},
                                 {QStringLiteral("app"), entry.app},
                                 {QStringLiteral("portrait"), entry.portrait},
                                 {QStringLiteral("controls"), entry.controls},
                                 {QStringLiteral("warnings"), entry.warnings},
                                 {QStringLiteral("error"), entry.error},
+                                {QStringLiteral("errorDetail"), entry.errorDetail},
                                 {QStringLiteral("markers"), entry.markers},
                                 {QStringLiteral("modified"), entry.modified},
                                 {QStringLiteral("readOnly"), entry.readOnly()},
                                 {QStringLiteral("extensionName"), entry.extensionName},
                                 {QStringLiteral("version"), entry.version},
                                 {QStringLiteral("patchedBy"), entry.patchedBy},
+                                {QStringLiteral("patchCounts"), entry.patchCounts},
                                 {QStringLiteral("conflicts"), entry.conflicts},
                                 {QStringLiteral("userPatch"), entry.userPatch},
                                 {QStringLiteral("userEdits"), entry.userEdits},
@@ -1377,6 +1635,7 @@ void ProfileLibrary::reload()
     for (const QString& id : rewritten) {
         emit profileChanged(id);
     }
+    requestStats();
 }
 
 void ProfileLibrary::setScanProblem(QString text)
@@ -1386,6 +1645,71 @@ void ProfileLibrary::setScanProblem(QString text)
     }
     m_scanProblem = std::move(text);
     emit scanProblemChanged();
+}
+
+void ProfileLibrary::assignDisplayNames(std::vector<ProfileEntry>& entries) const
+{
+    std::map<QString, int> taken;
+    for (ProfileEntry& entry : entries) {
+        entry.displayName = entry.name;
+        const QString key = entry.name.toCaseFolded();
+        int& count = taken[key];
+        ++count;
+        if (count > 1) {
+            entry.displayName = QStringLiteral("%1 (%2)").arg(entry.name).arg(count);
+        }
+    }
+}
+
+void ProfileLibrary::requestStats()
+{
+    if (m_statsBusy) {
+        m_statsPending = true;
+        return;
+    }
+    if (QCoreApplication::instance() == nullptr) {
+        return;
+    }
+    std::vector<ProfileStatJob> jobs;
+    jobs.reserve(m_entries.size());
+    for (const ProfileEntry& entry : m_entries) {
+        jobs.push_back({.id = entry.id,
+                        .folder = entry.folder.empty() ? entry.extensionFolder : entry.folder,
+                        .profile = entry.profile,
+                        .patchEdits = entry.userEdits,
+                        .controls = entry.controls,
+                        .conflicts = 0});
+    }
+    m_statsBusy = true;
+    const quint64 generation = ++m_statsGeneration;
+    const QPointer<ProfileLibrary> self(this);
+    QThreadPool::globalInstance()->start([self, jobs = std::move(jobs), generation] {
+        QVariantMap made;
+        for (const ProfileStatJob& job : jobs) {
+            made.insert(job.id, statsMap(profileStatsOf(job)));
+        }
+        QMetaObject::invokeMethod(
+            QCoreApplication::instance(),
+            [self, generation, made = std::move(made)] {
+                if (self != nullptr) {
+                    self->statsReady(generation, made);
+                }
+            },
+            Qt::QueuedConnection);
+    });
+}
+
+void ProfileLibrary::statsReady(quint64 generation, const QVariantMap& made)
+{
+    m_statsBusy = false;
+    if (generation == m_statsGeneration && m_stats != made) {
+        m_stats = made;
+        emit statsChanged();
+    }
+    if (m_statsPending) {
+        m_statsPending = false;
+        requestStats();
+    }
 }
 
 ProfileEntry ProfileLibrary::read(const std::filesystem::path& path, const QString& id, QByteArray& contents) const
@@ -1398,8 +1722,9 @@ ProfileEntry ProfileLibrary::read(const std::filesystem::path& path, const QStri
     const std::error_code error = platform::readFile(path, static_cast<std::size_t>(kMostProfileBytes + 1), bytes,
                                                      platform::WhenBusy::GiveUp);
     if (error) {
-        entry.error = error == std::errc::file_too_large ? tr("The file is too large for a profile.")
-                                                         : tr("The file cannot be read.");
+        const ProblemText::Message message =
+            ProblemText::of(error == std::errc::file_too_large ? "profile.too-large" : "profile.unreadable");
+        entry.error = message.summary;
         return entry;
     }
     contents = QByteArray(bytes.data(), static_cast<qsizetype>(bytes.size()));
@@ -1419,7 +1744,9 @@ void ProfileLibrary::describe(ProfileEntry& entry, const QByteArray& contents) c
     entry.warnings = static_cast<int>(std::ranges::count_if(
         loaded.diagnostics, [](const input::Diagnostic& d) { return d.severity == input::Severity::Warning; }));
     if (!loaded.ok()) {
-        entry.error = problemText(loaded);
+        const ProblemText::Message message = problemOf(loaded, contents);
+        entry.error = message.summary;
+        entry.errorDetail = message.detail;
         return;
     }
     entry.profile = std::make_shared<const input::Profile>(loaded.profile);
@@ -1623,24 +1950,7 @@ bool offersStart(const ProfileLibrary& library, const std::map<std::string, std:
 
 QString ProfileLibrary::problemText(const input::LoadResult& loaded) const
 {
-    const auto error = std::ranges::find_if(
-        loaded.diagnostics, [](const input::Diagnostic& d) { return d.severity == input::Severity::Error; });
-    if (error == loaded.diagnostics.end()) {
-        return tr("The profile cannot be used.");
-    }
-    switch (error->code) {
-    case input::DiagnosticCode::TooLarge:
-        return tr("The file is too large for a profile.");
-    case input::DiagnosticCode::MalformedJson:
-        return tr("The file is not valid JSON.");
-    case input::DiagnosticCode::WrongFormat:
-        return tr("This is not a GameScrcpy key mapping profile.");
-    case input::DiagnosticCode::WrongVersion:
-        return tr("The profile was made for another version of the format.");
-    default:
-        break;
-    }
-    return tr("Something at %1 is not valid.").arg(toQString(error->path));
+    return problemOf(loaded, {}).summary;
 }
 
 }

@@ -5164,6 +5164,7 @@ void DeviceManager::setProfileLibrary(ProfileLibrary* library)
         connect(m_library, &ProfileLibrary::profileRemoved, this, &DeviceManager::forgetProfile);
         connect(m_library, &ProfileLibrary::scanProblemChanged, this,
                 [this] { libraryProblem(tr("The profiles could not be read"), m_library->scanProblem()); });
+        m_library->setApplier([this](const QString& serial, const QString& id) { return applyProfileById(serial, id); });
     }
     refreshRows({}, true);
 }
@@ -5211,6 +5212,20 @@ void DeviceManager::useProfile(const QString& serial, const QString& id)
     if (index >= 0) {
         selectProfile(m_rows[static_cast<std::size_t>(index)], id, true);
     }
+}
+
+ProfileApplyResult DeviceManager::applyProfileById(const QString& serial, const QString& id)
+{
+    ProfileApplyResult result;
+    const int index = indexOf(serial);
+    if (index < 0 || m_library == nullptr || (!id.isEmpty() && m_library->profile(id) == nullptr)) {
+        return result;
+    }
+    Row& row = m_rows[static_cast<std::size_t>(index)];
+    result.previous = row.profileId;
+    selectProfile(row, id, true);
+    result.ok = row.profileId == id;
+    return result;
 }
 
 QVariantMap DeviceManager::phoneDetails(const QString& deviceId) const
