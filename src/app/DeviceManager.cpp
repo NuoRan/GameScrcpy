@@ -2846,7 +2846,8 @@ void DeviceManager::switchTransport(const QString& serial, int transport)
     if (static_cast<int>(row.transport) == transport && !active(row.session().phase)) {
         return;
     }
-    if (active(row.session().phase)) {
+    const bool restart = active(row.session().phase) && row.controller != nullptr;
+    if (restart) {
         row.switchingTransport = true;
         qInfo("%s switches its connection to %d while it is %s; the window stays open", qUtf8Printable(row.name()),
               transport, qUtf8Printable(FailureAdvice::phase(row.session().phase)));
