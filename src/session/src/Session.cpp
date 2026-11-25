@@ -437,7 +437,7 @@ public:
         case SendKeep::Kind::Text:
             return coalesceTextLocked(keep, frame);
         case SendKeep::Kind::Touch:
-            return coalesceTouchLocked(keep, frame);
+            return coalesceTouchLocked(frame);
         case SendKeep::Kind::Uhid:
             return coalesceUhidLocked(keep, frame);
         case SendKeep::Kind::None:
@@ -534,7 +534,7 @@ public:
         return true;
     }
 
-    bool coalesceTouchLocked(const SendKeep& keep, std::span<const std::uint8_t> frame)
+    bool coalesceTouchLocked(std::span<const std::uint8_t> frame)
     {
         const auto incoming = decodeTouchLocked(frame);
         if (!incoming || !onlyMoves(*incoming)) {
@@ -631,12 +631,11 @@ public:
         }
     }
 
-    void noteSentLocked(const Queued& queued)
+    void noteSentLocked(const SendKeep& keep)
     {
-        if (queued.keep.kind != SendKeep::Kind::Key) {
+        if (keep.kind != SendKeep::Kind::Key) {
             return;
         }
-        const SendKeep& keep = queued.keep;
         std::erase_if(m_phoneDown, [&keep](const PhoneKey& key) {
             return key.keycode == keep.keycode && key.metaState == keep.metaState;
         });
@@ -1327,7 +1326,7 @@ private:
                 batch.reserve(m_outgoingBytes);
                 for (const Queued& queued : m_outgoing) {
                     batch.insert(batch.end(), queued.frame.begin(), queued.frame.end());
-                    noteSentLocked(queued);
+                    noteSentLocked(queued.keep);
                 }
                 m_outgoing.clear();
                 m_outgoingBytes = 0;

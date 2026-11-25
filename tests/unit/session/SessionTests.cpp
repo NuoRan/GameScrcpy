@@ -14,6 +14,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -338,6 +339,12 @@ public:
     {
         std::unique_lock lock(m_mutex);
         return m_enteredChanged.wait_for(lock, timeout, [this, count] { return m_entered >= count; });
+    }
+
+    [[nodiscard]] int entered()
+    {
+        const std::lock_guard lock(m_mutex);
+        return m_entered;
     }
 
 private:
@@ -1417,6 +1424,7 @@ TEST_CASE("ADR-0115: a stalled control queue refuses touch frames that waited to
     Gate gate;
     SessionOptions options = fastOptions();
     options.pingInterval = 60s;
+    options.controlQueueLimit = std::numeric_limits<std::size_t>::max();
     Session session(std::make_unique<GatedHost>(server, gate), options, listener);
     session.setTouchWaitLimit(5ms);
     session.start();
@@ -1692,7 +1700,7 @@ TEST_CASE("R12: a touch the phone already holds is lifted after the queue merges
     Gate gate;
     SessionOptions options = fastOptions();
     options.pingInterval = 60s;
-    options.controlQueueLimit = 32;
+    options.controlQueueLimit = 1;
     Session session(std::make_unique<GatedHost>(server, gate), options, listener);
     session.setTouchWaitLimit(std::chrono::seconds(60));
     session.start();
@@ -1703,6 +1711,11 @@ TEST_CASE("R12: a touch the phone already holds is lifted after the queue merges
     gate.open();
     REQUIRE(server.waitForReceived<protocol::TouchFrame>(1));
     gate.close();
+    const int entered = gate.entered();
+    protocol::Text text;
+    text.text = "hold";
+    CHECK(session.send(text));
+    REQUIRE(gate.waitForEntered(entered + 1));
 
     CHECK(session.send(touchFrame(protocol::TouchAction::Move, 60, 40)));
     CHECK(session.send(touchFrame(protocol::TouchAction::Move, 80, 40)));

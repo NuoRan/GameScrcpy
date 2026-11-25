@@ -32,6 +32,7 @@ inline protocol::Welcome fakeWelcome()
     welcome.androidRelease = "15";
     welcome.sdkInt = 35;
     welcome.serialNo = "FAKE0001";
+    welcome.capabilities = protocol::Welcome::kInput | protocol::Welcome::kText;
     protocol::Display display;
     display.width = 1080;
     display.height = 2400;
