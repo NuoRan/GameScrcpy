@@ -641,6 +641,8 @@ if(GS_BUILD_APP)
             unit/app/SystemPanelServiceTests.cpp
             unit/app/TaskExamplesTests.cpp
             unit/app/TaskLibraryTests.cpp
+            unit/app/AppUpdatesTests.cpp
+            unit/app/NotificationsTests.cpp
             unit/app/ThreadLifetimeTests.cpp
             unit/app/TouchBoxSessionTests.cpp
             unit/app/TouchSinkContractTests.cpp
@@ -950,6 +952,10 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/TrayMenu.h"
             "${PROJECT_SOURCE_DIR}/src/app/TrayNotices.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/TrayNotices.h"
+            "${PROJECT_SOURCE_DIR}/src/app/Notifications.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/Notifications.h"
+            "${PROJECT_SOURCE_DIR}/src/app/AppUpdates.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/AppUpdates.h"
             "${PROJECT_SOURCE_DIR}/src/app/UhidTouchSink.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/UhidTouchSink.h"
             "${PROJECT_SOURCE_DIR}/src/app/UsbPhones.cpp"

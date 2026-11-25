@@ -1,0 +1,312 @@
+#include "Notifications.h"
+
+#include "AppSettings.h"
+#include "AppUpdates.h"
+#include "McpServer.h"
+
+#include <utility>
+
+namespace gs::app {
+
+namespace {
+
+constexpr QLatin1StringView kMcp("mcp");
+constexpr QLatin1StringView kRecording("recording");
+constexpr QLatin1StringView kLogic("logic");
+constexpr QLatin1StringView kUpdate("update");
+constexpr QLatin1StringView kTray("tray");
+
+QString tagOf(NoticeKind kind)
+{
+    switch (kind) {
+    case NoticeKind::Mcp:
+        return QString(kMcp);
+    case NoticeKind::Recording:
+        return QString(kRecording);
+    case NoticeKind::Logic:
+        return QString(kLogic);
+    case NoticeKind::Update:
+        return QString(kUpdate);
+    case NoticeKind::Tray:
+        break;
+    }
+    return QString(kTray);
+}
+
+QString payloadOf(const QString& action)
+{
+    const qsizetype at = action.indexOf(u':');
+    if (at < 0) {
+        return {};
+    }
+    const qsizetype next = action.indexOf(u':', at + 1);
+    return next < 0 ? QString() : action.mid(next + 1);
+}
+
+}
+
+bool noticeAllowed(const settings::NoticeSwitches& switches, NoticeKind kind) noexcept
+{
+    switch (kind) {
+    case NoticeKind::Mcp:
+        return switches.mcp;
+    case NoticeKind::Recording:
+        return switches.clip;
+    case NoticeKind::Logic:
+        return switches.logic;
+    case NoticeKind::Update:
+        return switches.update;
+    case NoticeKind::Tray:
+        break;
+    }
+    return true;
+}
+
+Notifications::Notifications(AppSettings& settings, QObject* parent) : QObject(parent), m_settings(settings)
+{
+    Q_ASSERT(s_instance == nullptr);
+    s_instance = this;
+}
+
+Notifications::~Notifications()
+{
+    if (s_instance == this) {
+        s_instance = nullptr;
+    }
+}
+
+Notifications* Notifications::create(QQmlEngine*, QJSEngine*)
+{
+    Q_ASSERT(s_instance != nullptr);
+    QJSEngine::setObjectOwnership(s_instance, QJSEngine::CppOwnership);
+    return s_instance;
+}
+
+void Notifications::useSystem(bool available, Transport transport)
+{
+    const bool was = m_available;
+    m_available = available;
+    m_transport = std::move(transport);
+    if (was != m_available) {
+        emit availableChanged();
+    }
+}
+
+void Notifications::useTray(Tray tray)
+{
+    m_tray = std::move(tray);
+}
+
+void Notifications::useOpener(Opener opener)
+{
+    m_opener = std::move(opener);
+}
+
+void Notifications::useMirrorCount(MirrorCount count)
+{
+    m_mirrors = std::move(count);
+}
+
+void Notifications::attachMcp(McpServer& mcp)
+{
+    m_mcp = &mcp;
+    connect(&mcp, &McpServer::approvalChanged, this, [this] {
+        if (m_mcp != nullptr) {
+            announceMcp(m_mcp->approval());
+        }
+    });
+}
+
+void Notifications::attachUpdates(AppUpdates& updates)
+{
+    m_updates = &updates;
+    connect(&updates, &AppUpdates::found, this, [this](const QString& version, const QString& note,
+                                                       const QString& url) { offerUpdate(version, note, url); });
+}
+
+settings::NoticeSwitches Notifications::switches() const
+{
+    return m_settings.effective({}).noticeSwitches;
+}
+
+bool Notifications::allowed(NoticeKind kind) const
+{
+    return noticeAllowed(switches(), kind);
+}
+
+bool Notifications::mirrorsOn() const
+{
+    return m_mirrors && m_mirrors() > 0;
+}
+
+NoticeResult Notifications::announceMcp(const QString& client)
+{
+    if (client.isEmpty() || client == m_mcpClient) {
+        return NoticeResult::Suppressed;
+    }
+    Notice notice;
+    notice.kind = NoticeKind::Mcp;
+    notice.title = tr("%1 wants to use GameScrcpy").arg(client);
+    notice.body = tr("It connects through MCP, and an approval lasts until GameScrcpy quits");
+    notice.tag = tagOf(NoticeKind::Mcp);
+    notice.launch = QStringLiteral("mcp:open");
+    notice.buttons = {{tr("Take a look"), QStringLiteral("mcp:open")}, {tr("Refuse"), QStringLiteral("mcp:refuse")}};
+    const NoticeResult result = send(notice);
+    if (result == NoticeResult::Shown) {
+        m_mcpClient = client;
+    }
+    return result;
+}
+
+void Notifications::refuseMcp()
+{
+    if (m_mcp != nullptr && !m_mcpClient.isEmpty()) {
+        m_mcp->approve(m_mcpClient, false, false);
+    }
+    m_mcpClient.clear();
+}
+
+NoticeResult Notifications::send(const Notice& notice)
+{
+    if (!allowed(notice.kind)) {
+        return NoticeResult::Suppressed;
+    }
+    if (m_available && m_transport) {
+        if (m_transport(notice, [this](const QString& action) { handleAction(action); })) {
+            return NoticeResult::Shown;
+        }
+    }
+    if (m_tray && m_tray(notice.title, notice.body, notice.target)) {
+        return NoticeResult::Shown;
+    }
+    return NoticeResult::Unavailable;
+}
+
+NoticeResult Notifications::sendNotice(NoticeKind kind, const QString& title, const QString& body,
+                                       const NoticeTarget& target, const QString& action)
+{
+    Notice notice;
+    notice.kind = kind;
+    notice.title = title;
+    notice.body = body;
+    notice.tag = tagOf(kind);
+    notice.target = target;
+    notice.launch = action;
+    return send(notice);
+}
+
+NoticeResult Notifications::sendRecording(const QVariantMap& info)
+{
+    const QString folder = info.value(QStringLiteral("folder")).toString();
+    if (folder.isEmpty()) {
+        return NoticeResult::Unavailable;
+    }
+    Notice notice;
+    notice.kind = NoticeKind::Recording;
+    notice.title = tr("Recording saved · %1").arg(info.value(QStringLiteral("duration")).toString());
+    notice.body = tr("%1 · %2").arg(info.value(QStringLiteral("phone")).toString(),
+                                    info.value(QStringLiteral("size")).toString());
+    notice.tag = tagOf(NoticeKind::Recording);
+    notice.launch = QStringLiteral("recording:open:") + folder;
+    notice.buttons = {{tr("Open"), QStringLiteral("recording:open:") + folder},
+                      {tr("Show in folder"), QStringLiteral("recording:reveal:") + folder}};
+    return send(notice);
+}
+
+NoticeResult Notifications::offerUpdate(const QString& version, const QString& note, const QString& url)
+{
+    if (version.isEmpty() || url.isEmpty()) {
+        return NoticeResult::Unavailable;
+    }
+    Notice notice;
+    notice.kind = NoticeKind::Update;
+    notice.title = tr("GameScrcpy %1 is available").arg(version);
+    notice.body = note;
+    notice.tag = tagOf(NoticeKind::Update);
+    notice.launch = QStringLiteral("update:download:") + url;
+    notice.buttons = {{tr("Download"), QStringLiteral("update:download:") + url}};
+    const NoticeResult result = send(notice);
+    if (result == NoticeResult::Suppressed) {
+        return result;
+    }
+    if (!mirrorsOn()) {
+        m_pendingUpdate = {{QStringLiteral("version"), version},
+                           {QStringLiteral("note"), note},
+                           {QStringLiteral("url"), url}};
+        emit pendingUpdateChanged();
+    }
+    return result;
+}
+
+NoticeResult Notifications::sendStillInTray()
+{
+    if (m_settings.stillRunningNoticeShown()) {
+        return NoticeResult::Suppressed;
+    }
+    Notice notice;
+    notice.kind = NoticeKind::Tray;
+    notice.title = tr("GameScrcpy is still running in the notification area");
+    notice.body = tr("Mirror windows and tasks keep going; click the notification area icon to come back");
+    notice.tag = tagOf(NoticeKind::Tray);
+    notice.launch = QStringLiteral("tray:show");
+    const NoticeResult result = send(notice);
+    if (result == NoticeResult::Shown) {
+        m_settings.markStillRunningNoticeShown();
+    }
+    return result;
+}
+
+void Notifications::handleAction(const QString& action)
+{
+    const QString kind = action.section(u':', 0, 0);
+    const QString verb = action.section(u':', 1, 1);
+    if (kind == kMcp) {
+        if (verb == u"open") {
+            emit mcpApprovalWanted();
+        } else if (verb == u"refuse") {
+            refuseMcp();
+        }
+        return;
+    }
+    if (kind == kRecording) {
+        const QString folder = payloadOf(action);
+        if (folder.isEmpty()) {
+            return;
+        }
+        if (verb == u"open" || verb == u"reveal") {
+            emit recordingWanted(folder, verb == u"reveal");
+        }
+        return;
+    }
+    if (kind == kLogic) {
+        NoticeTarget target{.kind = NoticeTarget::Kind::Phone, .serial = verb};
+        if (verb.isEmpty()) {
+            target = NoticeTarget{};
+        }
+        if (m_opener) {
+            m_opener(target);
+        }
+        return;
+    }
+    if (kind == kUpdate && m_updates != nullptr) {
+        const QString url = payloadOf(action);
+        if (!url.isEmpty()) {
+            m_updates->download(url);
+        }
+        return;
+    }
+    if (kind == kTray) {
+        emit stillInTrayWanted();
+    }
+}
+
+void Notifications::dismissUpdate()
+{
+    if (m_pendingUpdate.isEmpty()) {
+        return;
+    }
+    m_pendingUpdate.clear();
+    emit pendingUpdateChanged();
+}
+
+}

@@ -243,6 +243,9 @@ public:
     [[nodiscard]] int deviceCount() const;
     [[nodiscard]] int mirroringCount() const;
     [[nodiscard]] QStringList onlineSerials() const;
+    void openNoticeTarget(NoticeTarget target);
+    bool showTrayNotice(const QString& title, const QString& text, NoticeTarget target);
+    void requestMainWindow() { emit mainWindowWanted(); }
     [[nodiscard]] QVariantMap leadDevice() const;
     [[nodiscard]] QVariantList mirrors() const;
     [[nodiscard]] std::vector<DeviceFacts> facts() const;

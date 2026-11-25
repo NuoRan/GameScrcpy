@@ -1,0 +1,234 @@
+#include "AppSettings.h"
+#include "Notifications.h"
+#include "Settings.h"
+
+#include <doctest/doctest.h>
+
+#include <QCoreApplication>
+#include <QString>
+#include <QStringList>
+#include <QTemporaryDir>
+#include <QVariantList>
+#include <QVariantMap>
+
+#include <array>
+#include <memory>
+#include <string>
+#include <vector>
+
+using gs::app::AppSettings;
+using gs::app::Notice;
+using gs::app::NoticeKind;
+using gs::app::NoticeResult;
+using gs::app::Notifications;
+using namespace Qt::StringLiterals;
+
+namespace {
+
+class ApplicationScope
+{
+public:
+    ApplicationScope()
+    {
+        if (QCoreApplication::instance() == nullptr) {
+            m_application = std::make_unique<QCoreApplication>(m_argc, m_argv.data());
+        }
+    }
+    ApplicationScope(const ApplicationScope&) = delete;
+    ApplicationScope& operator=(const ApplicationScope&) = delete;
+
+private:
+    int m_argc = 1;
+    std::string m_name = "gs_app_tests";
+    std::array<char*, 2> m_argv{m_name.data(), nullptr};
+    std::unique_ptr<QCoreApplication> m_application;
+};
+
+struct Sent {
+    Notice notice;
+    QString action;
+};
+
+}
+
+TEST_CASE("R12: a switch that is off keeps its kind of notification from being sent")
+{
+    const ApplicationScope application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    AppSettings settings(std::filesystem::path(directory.path().toStdWString()));
+    Notifications notifications(settings);
+    std::vector<Sent> sent;
+    notifications.useSystem(true, [&sent](const Notice& notice, std::function<void(const QString&)> chosen) {
+        sent.push_back({notice, {}});
+        static_cast<void>(chosen);
+        return true;
+    });
+
+    CHECK(notifications.allowed(NoticeKind::Mcp));
+    CHECK(notifications.sendNotice(NoticeKind::Mcp, u"Claude Desktop"_s, u"wants in"_s, {}) ==
+          NoticeResult::Shown);
+
+    REQUIRE(settings.setValue(QStringLiteral("notifications.mcp"), false));
+    CHECK_FALSE(notifications.allowed(NoticeKind::Mcp));
+    CHECK(notifications.sendNotice(NoticeKind::Mcp, u"Claude Desktop"_s, u"wants in"_s, {}) ==
+          NoticeResult::Suppressed);
+    CHECK(sent.size() == 1);
+
+    CHECK(notifications.sendNotice(NoticeKind::Logic, u"Done"_s, u"20 rounds"_s, {}) == NoticeResult::Shown);
+    CHECK(sent.size() == 2);
+}
+
+TEST_CASE("R12: every notice switch is on until it is turned off")
+{
+    const settings::NoticeSwitches defaults;
+    CHECK(defaults.mcp);
+    CHECK(defaults.clip);
+    CHECK(defaults.logic);
+    CHECK(defaults.update);
+    for (const gs::app::NoticeKind kind :
+         {NoticeKind::Mcp, NoticeKind::Recording, NoticeKind::Logic, NoticeKind::Update, NoticeKind::Tray}) {
+        CHECK(gs::app::noticeAllowed(defaults, kind));
+    }
+}
+
+TEST_CASE("R12: a saved recording is announced with its phone, length and size, and opening it asks for the folder")
+{
+    const ApplicationScope application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    AppSettings settings(std::filesystem::path(directory.path().toStdWString()));
+    Notifications notifications(settings);
+    std::vector<Sent> sent;
+    notifications.useSystem(true, [&sent](const Notice& notice, std::function<void(const QString&)> chosen) {
+        sent.push_back({notice, {}});
+        static_cast<void>(chosen);
+        return true;
+    });
+    QStringList opened;
+    QList<bool> revealFlags;
+    QObject::connect(&notifications, &Notifications::recordingWanted, &notifications,
+                     [&opened, &revealFlags](const QString& folder, bool reveal) {
+                         opened.append(folder);
+                         revealFlags.append(reveal);
+                     });
+
+    const QVariantMap info{{QStringLiteral("folder"), QStringLiteral("C:/Videos/GameScrcpy/Pixel 8 Pro 1")},
+                           {QStringLiteral("phone"), QStringLiteral("Pixel 8 Pro")},
+                           {QStringLiteral("duration"), QStringLiteral("00:42")},
+                           {QStringLiteral("size"), QStringLiteral("38 MB")}};
+    CHECK(notifications.sendRecording(info) == NoticeResult::Shown);
+    REQUIRE(sent.size() == 1);
+    CHECK(sent.front().notice.title.contains(u"00:42"_s));
+    CHECK(sent.front().notice.body.contains(u"Pixel 8 Pro"_s));
+    CHECK(sent.front().notice.body.contains(u"38 MB"_s));
+    REQUIRE(sent.front().notice.buttons.size() == 2);
+
+    notifications.handleAction(sent.front().notice.buttons.at(0).action);
+    notifications.handleAction(sent.front().notice.buttons.at(1).action);
+    CHECK(opened == QStringList{QStringLiteral("C:/Videos/GameScrcpy/Pixel 8 Pro 1"),
+                                QStringLiteral("C:/Videos/GameScrcpy/Pixel 8 Pro 1")});
+    CHECK(revealFlags == QList<bool>{false, true});
+}
+
+TEST_CASE("R12: a new version is only notified while a phone is mirrored, and asked about when it is not")
+{
+    const ApplicationScope application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    AppSettings settings(std::filesystem::path(directory.path().toStdWString()));
+    Notifications notifications(settings);
+    int mirrors = 1;
+    std::vector<Sent> sent;
+    notifications.useMirrorCount([&mirrors] { return mirrors; });
+    notifications.useSystem(true, [&sent](const Notice& notice, std::function<void(const QString&)> chosen) {
+        sent.push_back({notice, {}});
+        static_cast<void>(chosen);
+        return true;
+    });
+
+    CHECK(notifications.offerUpdate(u"2.3.0"_s, u"Mirroring got faster"_s, u"https://github.com/NuoRan/GameScrcpy/releases/tag/v2.3.0"_s) ==
+          NoticeResult::Shown);
+    CHECK(notifications.pendingUpdate().isEmpty());
+    REQUIRE(sent.size() == 1);
+    CHECK(sent.front().notice.title.contains(u"2.3.0"_s));
+    CHECK(sent.front().notice.body == u"Mirroring got faster"_s);
+    REQUIRE(sent.front().notice.buttons.size() == 1);
+
+    mirrors = 0;
+    CHECK(notifications.offerUpdate(u"2.4.0"_s, u"Measured in seconds"_s, u"https://github.com/NuoRan/GameScrcpy/releases/tag/v2.4.0"_s) ==
+          NoticeResult::Shown);
+    CHECK(notifications.pendingUpdate().value(QStringLiteral("version")).toString() == u"2.4.0"_s);
+    notifications.dismissUpdate();
+    CHECK(notifications.pendingUpdate().isEmpty());
+}
+
+TEST_CASE("R12: the first time the main window stays in the notification area it says so, and never again")
+{
+    const ApplicationScope application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    AppSettings settings(std::filesystem::path(directory.path().toStdWString()));
+    Notifications notifications(settings);
+    std::vector<Sent> sent;
+    notifications.useSystem(true, [&sent](const Notice& notice, std::function<void(const QString&)> chosen) {
+        sent.push_back({notice, {}});
+        static_cast<void>(chosen);
+        return true;
+    });
+
+    CHECK(notifications.sendStillInTray() == NoticeResult::Shown);
+    REQUIRE(sent.size() == 1);
+    CHECK(sent.front().notice.kind == NoticeKind::Tray);
+    CHECK(settings.stillRunningNoticeShown());
+
+    CHECK(notifications.sendStillInTray() == NoticeResult::Suppressed);
+    CHECK(sent.size() == 1);
+}
+
+TEST_CASE("R12: a refusal from the notification turns the connection down in one step")
+{
+    const ApplicationScope application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    AppSettings settings(std::filesystem::path(directory.path().toStdWString()));
+    REQUIRE(settings.setValue(QStringLiteral("mcp.enabled"), true));
+    Notifications notifications(settings);
+    std::vector<Sent> sent;
+    notifications.useSystem(true, [&sent](const Notice& notice, std::function<void(const QString&)> chosen) {
+        sent.push_back({notice, {}});
+        static_cast<void>(chosen);
+        return true;
+    });
+
+    CHECK(notifications.announceMcp(u"Claude Desktop"_s) == NoticeResult::Shown);
+    CHECK(notifications.announceMcp(u"Claude Desktop"_s) == NoticeResult::Suppressed);
+    REQUIRE(sent.size() == 1);
+    CHECK(sent.front().notice.title.contains(u"Claude Desktop"_s));
+    REQUIRE(sent.front().notice.buttons.size() == 2);
+    CHECK(sent.front().notice.buttons.at(0).action == u"mcp:open"_s);
+
+    bool asked = false;
+    QObject::connect(&notifications, &Notifications::mcpApprovalWanted, &notifications, [&asked] { asked = true; });
+    notifications.handleAction(u"mcp:open"_s);
+    CHECK(asked);
+    notifications.handleAction(u"mcp:refuse"_s);
+    CHECK(settings.mcpClients().empty());
+}
+
+TEST_CASE("R12: a notification falls back to a tray balloon when the system keeps none")
+{
+    const ApplicationScope application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    AppSettings settings(std::filesystem::path(directory.path().toStdWString()));
+    Notifications notifications(settings);
+    QStringList balloons;
+    notifications.useSystem(false, {});
+    notifications.useTray([&balloons](const QString& title, const QString& body, const gs::app::NoticeTarget&) {
+        balloons.append(title + u" | "_s + body);
+        return true;
+    });
+    CHECK(notifications.sendNotice(NoticeKind::Logic, u"Boss"_s, u"The boss is here"_s, {}) == NoticeResult::Shown);
+    CHECK(balloons == QStringList{u"Boss | The boss is here"_s});
+}

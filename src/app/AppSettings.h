@@ -120,6 +120,8 @@ public:
 
     [[nodiscard]] bool mirrorToolbarHintShown() const;
     Q_INVOKABLE void markMirrorToolbarHintShown();
+    [[nodiscard]] bool stillRunningNoticeShown() const;
+    Q_INVOKABLE void markStillRunningNoticeShown();
     [[nodiscard]] bool setupGuideShown() const;
     Q_INVOKABLE void markSetupGuideShown();
     [[nodiscard]] bool disclaimerShown() const;
@@ -147,6 +149,8 @@ public:
     Q_INVOKABLE void markSponsorAsked(int milestone);
     [[nodiscard]] QString lastVersion() const;
     void setLastVersion(const QString& version);
+    [[nodiscard]] QString lastUpdateCheck() const;
+    void setLastUpdateCheck(const QString& when);
     [[nodiscard]] bool settingsFileExisted() const noexcept { return m_settingsExisted; }
     [[nodiscard]] QString saveProblem() const;
     Q_INVOKABLE void retrySave();

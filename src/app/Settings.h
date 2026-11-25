@@ -38,6 +38,7 @@ struct General {
 
     std::string language = std::string(kLanguageNames.front());
     std::string lastVersion;
+    std::string lastUpdateCheck;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -47,6 +48,7 @@ struct General {
                     .keywords = GS_TRANSLATE_NOOP("Settings", "language chinese english locale"),
                     .live = true});
         v.text("lastVersion", m.lastVersion, kMaxVersionLength);
+        v.text("lastUpdateCheck", m.lastUpdateCheck, kMaxVersionLength);
     }
 
     friend bool operator==(const General&, const General&) = default;
@@ -57,6 +59,7 @@ inline constexpr std::array<std::string_view, 3> kCloseMainWindowNames{"ask", "k
 
 struct Tray {
     CloseMainWindow closeMainWindow = CloseMainWindow::Ask;
+    bool stillRunningNoticeShown = false;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -66,9 +69,40 @@ struct Tray {
                   .keywords = GS_TRANSLATE_NOOP("Settings", "tray notification area background keep running close "
                                                             "exit quit mirror window minimize"),
                   .live = true});
+        v.boolean("stillRunningNoticeShown", m.stillRunningNoticeShown);
     }
 
     friend bool operator==(const Tray&, const Tray&) = default;
+};
+
+struct NoticeSwitches {
+    bool mcp = true;
+    bool clip = true;
+    bool logic = true;
+    bool update = true;
+
+    template <typename V, typename Self>
+    static void visit(V& v, Self& m)
+    {
+        v.boolean("mcp", m.mcp,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "AI connects through MCP"),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "notification mcp ai claude cursor connect approve toast"),
+                   .live = true});
+        v.boolean("clip", m.clip,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "A recording is saved"),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "notification recording saved video clip toast"),
+                   .live = true});
+        v.boolean("logic", m.logic,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Logic sends a notification"),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "notification logic script notify toast"),
+                   .live = true});
+        v.boolean("update", m.update,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "A new version is available"),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "notification update new version release toast"),
+                   .live = true});
+    }
+
+    friend bool operator==(const NoticeSwitches&, const NoticeSwitches&) = default;
 };
 
 struct Connections {
@@ -89,6 +123,7 @@ struct Connections {
 
 struct Updates {
     bool extensions = false;
+    bool app = true;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -96,6 +131,12 @@ struct Updates {
         v.boolean("extensions", m.extensions,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Check extensions for updates"),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "update upgrade new version check extension index "
+                                                             "online download"),
+                   .live = true});
+        v.boolean("app", m.app,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Check for a new GameScrcpy"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Once a day, from the release page on GitHub."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "update upgrade new version release github check "
                                                              "online download"),
                    .live = true});
     }
@@ -1144,6 +1185,7 @@ struct Settings {
     ExtensionStates extensions;
     Mcp mcp;
     Assistant assistant;
+    NoticeSwitches noticeSwitches;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -1181,6 +1223,7 @@ struct Settings {
         v.map("extensions", m.extensions, kMaxExtensionIdLength);
         v.object("mcp", m.mcp, Page::Ai);
         v.object("assistant", m.assistant, Page::Assistant);
+        v.object("notifications", m.noticeSwitches, Page::General);
     }
 
     friend bool operator==(const Settings&, const Settings&) = default;
