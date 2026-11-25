@@ -16,6 +16,7 @@
 namespace gs::bp {
 
 struct UsagePlace {
+    std::string file;
     std::string page;
     std::string pageTitle;
     std::string node;

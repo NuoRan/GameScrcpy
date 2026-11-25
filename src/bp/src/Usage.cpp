@@ -561,13 +561,24 @@ void UsageIndex::addPlace(UsageFile& uses, std::string key, UsagePlace place) co
     if (key.empty()) {
         return;
     }
-    const auto knownPlace = std::ranges::find_if(uses.places, [&place](const UsagePlace& each) {
-        return each.page == place.page && each.node == place.node && each.title == place.title;
-    });
-    if (knownPlace != uses.places.end()) {
+    std::vector<std::size_t>& rows = uses.at[key];
+    const auto same = [&place](const UsagePlace& each) {
+        return each.file == place.file && each.page == place.page && each.node == place.node &&
+               each.title == place.title && each.detail == place.detail;
+    };
+    for (const std::size_t row : rows) {
+        if (same(uses.places[row])) {
+            return;
+        }
+    }
+    for (std::size_t index = 0; index < uses.places.size(); ++index) {
+        if (!same(uses.places[index])) {
+            continue;
+        }
+        rows.push_back(index);
         return;
     }
-    uses.at[key].push_back(uses.places.size());
+    rows.push_back(uses.places.size());
     uses.places.push_back(std::move(place));
 }
 
@@ -603,30 +614,30 @@ void UsageIndex::composeTypes(std::string_view file, const Asset& asset, const G
 {
     const std::string main = mainPageOf(asset);
     const std::string mainTitle = pageTitleOf(asset, *m_context, main);
+    const std::string fileName(file);
+    const auto place = [&](std::string page, std::string pageTitle, std::string title, std::string detail) {
+        return UsagePlace{.file = fileName,
+                          .page = std::move(page),
+                          .pageTitle = std::move(pageTitle),
+                          .title = std::move(title),
+                          .detail = std::move(detail)};
+    };
     if (graph == nullptr) {
         for (const Variable& variable : asset.variables) {
             addPlaceForTypes(uses, file, asset, variable.type,
-                             {.page = main,
-                              .pageTitle = mainTitle,
-                              .title = variable.name,
-                              .detail = label("ref:variable", "Variable")});
+                             place(main, mainTitle, variable.name, label("ref:variable", "Variable")));
         }
         for (const StructDef& shape : asset.structs) {
             for (const Param& field : shape.fields) {
                 addPlaceForTypes(uses, file, asset, field.type,
-                                 {.page = main,
-                                  .pageTitle = mainTitle,
-                                  .title = shape.name + "." + field.name,
-                                  .detail = label("ref:field", "Field")});
+                                 place(main, mainTitle, shape.name + "." + field.name, label("ref:field", "Field")));
             }
         }
         for (const Dispatcher& dispatcher : asset.dispatchers) {
             for (const Param& param : dispatcher.params) {
                 addPlaceForTypes(uses, file, asset, param.type,
-                                 {.page = main,
-                                  .pageTitle = mainTitle,
-                                  .title = dispatcher.name + "." + param.name,
-                                  .detail = label("ref:parameter", "Parameter")});
+                                 place(main, mainTitle, dispatcher.name + "." + param.name,
+                                       label("ref:parameter", "Parameter")));
             }
         }
         return;
@@ -634,24 +645,15 @@ void UsageIndex::composeTypes(std::string_view file, const Asset& asset, const G
     const std::string title = pageTitleOf(asset, *m_context, graph->id);
     for (const Variable& variable : graph->locals) {
         addPlaceForTypes(uses, file, asset, variable.type,
-                         {.page = graph->id,
-                          .pageTitle = title,
-                          .title = variable.name,
-                          .detail = label("ref:variable", "Variable")});
+                         place(graph->id, title, variable.name, label("ref:variable", "Variable")));
     }
     for (const Param& param : graph->inputs) {
         addPlaceForTypes(uses, file, asset, param.type,
-                         {.page = graph->id,
-                          .pageTitle = title,
-                          .title = param.name,
-                          .detail = label("ref:parameter", "Parameter")});
+                         place(graph->id, title, param.name, label("ref:parameter", "Parameter")));
     }
     for (const Param& param : graph->outputs) {
         addPlaceForTypes(uses, file, asset, param.type,
-                         {.page = graph->id,
-                          .pageTitle = title,
-                          .title = param.name,
-                          .detail = label("ref:parameter", "Parameter")});
+                         place(graph->id, title, param.name, label("ref:parameter", "Parameter")));
     }
 }
 
@@ -673,7 +675,8 @@ void UsageIndex::composeNode(std::string_view file, const Asset& asset, const Co
 {
     const NodeSpec spec = specOf(asset, graph, node, context);
     const auto place = [&](std::string detail) {
-        return UsagePlace{.page = graph.id,
+        return UsagePlace{.file = std::string(file),
+                          .page = graph.id,
                           .pageTitle = std::string(pageTitle),
                           .node = node.id,
                           .title = spec.title,
