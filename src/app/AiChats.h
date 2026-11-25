@@ -111,6 +111,12 @@ public:
     Q_INVOKABLE bool open(const QString& id);
     Q_INVOKABLE QString remove(const QString& id);
     Q_INVOKABLE QString clearAll();
+    Q_INVOKABLE QVariantMap clearAllWithUndo();
+    Q_INVOKABLE QString undoClearAll(const QString& undoId);
+    Q_INVOKABLE QVariantList search(const QString& query) const;
+    Q_INVOKABLE bool setConversationChoice(const QVariantMap& choice);
+    Q_INVOKABLE void useDefaultChoice();
+    Q_INVOKABLE bool makeConversationDefault();
     Q_INVOKABLE void toggle();
     Q_INVOKABLE void openWindow();
     Q_INVOKABLE void noteContext(const QVariantMap& context);
@@ -141,9 +147,13 @@ private:
     [[nodiscard]] std::filesystem::path fileOf(const QString& id) const;
     [[nodiscard]] std::filesystem::path archiveOf(const QString& id) const;
     [[nodiscard]] std::filesystem::path archiveLinesOf(const QString& id) const;
+    [[nodiscard]] std::filesystem::path trashFolderOf(const QString& undoId) const;
     [[nodiscard]] bool hasArchive(const QString& id) const;
     [[nodiscard]] QString spillArchive(const QString& id, const AiChatSpill& spill, qsizetype fromItem,
                                        qsizetype fromTurn);
+    QString clearInto(const std::filesystem::path& folder, QStringList& kept);
+    [[nodiscard]] QString moveToTrash(std::size_t index, const std::filesystem::path& folder, const QString& slot);
+    [[nodiscard]] QString bringBack(const std::filesystem::path& folder);
 
     static inline AiChats* s_instance = nullptr;
 
@@ -156,6 +166,7 @@ private:
     QString m_problem;
     bool m_windowOpen = false;
     bool m_archived = false;
+    int m_trashNumber = 0;
 };
 
 }

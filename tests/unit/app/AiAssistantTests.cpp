@@ -1,4 +1,5 @@
 #include "AiAssistant.h"
+#include "AiChats.h"
 #include "AppSettings.h"
 #include "McpTestSupport.h"
 
@@ -13,11 +14,13 @@
 #include <QString>
 #include <QTcpServer>
 #include <QTcpSocket>
+#include <QTemporaryDir>
 #include <QVariant>
 
 #include <array>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -252,6 +255,47 @@ TEST_CASE("ADR-0099 2026-11-10: a conversation uses its own model on the same se
     CHECK(setup.settings.values().value(u"assistant.openai.effort"_s).toString() == u"medium");
     CHECK_FALSE(setup.settings.values().value(u"assistant.openai.thinking"_s).toBool());
     CHECK(assistant.defaults().model == u"o3");
+}
+
+TEST_CASE("R12: the model options a model offers come from the service's list first, then from its name")
+{
+    Setup setup;
+    AiAssistant assistant(setup.settings, setup.prefix);
+    REQUIRE(setup.settings.setValue(u"assistant.service"_s, u"anthropic"_s));
+    const QVariantMap claude = assistant.options(u"claude-sonnet-4-5-20250929"_s);
+    CHECK(claude.value(u"model"_s).toString() == u"claude-sonnet-4-5-20250929");
+    CHECK(claude.value(u"think"_s).toBool());
+    CHECK(claude.value(u"efforts"_s).toStringList().contains(u"high"_s));
+    CHECK(claude.value(u"contexts"_s).toStringList() == QStringList{u"128K"_s, u"1M"_s});
+
+    const QVariantMap unknown = assistant.options(u"a-model-nobody-knows"_s);
+    CHECK(unknown.size() == 1);
+    CHECK_FALSE(unknown.contains(u"contexts"_s));
+    CHECK_FALSE(unknown.contains(u"efforts"_s));
+}
+
+TEST_CASE("R12: a conversation's model becomes the settings' default, and the conversation goes back to it")
+{
+    Setup setup;
+    AiAssistant assistant(setup.settings, setup.prefix);
+    REQUIRE(setup.settings.setValue(u"assistant.openai.model"_s, u"gpt-5"_s));
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    gs::app::AiChats chats(
+        [](const gs::app::AiChoice&) -> std::unique_ptr<gs::app::AiProvider> { return nullptr; }, nullptr, nullptr,
+        folder.path().toStdWString());
+
+    CHECK_FALSE(chats.makeConversationDefault());
+    REQUIRE(chats.setConversationChoice(QVariantMap{{u"model"_s, u"o3"_s}, {u"effort"_s, u"low"_s}}));
+    CHECK(chats.makeConversationDefault());
+    CHECK(setup.settings.values().value(u"assistant.openai.model"_s).toString() == u"o3");
+    CHECK(setup.settings.values().value(u"assistant.openai.effort"_s).toString() == u"low");
+    CHECK(chats.conversation()->choice().isEmpty());
+    CHECK(assistant.defaults().model == u"o3");
+
+    CHECK(chats.setConversationChoice(QVariantMap{{u"model"_s, u"o3"_s}}));
+    chats.useDefaultChoice();
+    CHECK(chats.conversation()->choice().isEmpty());
 }
 
 TEST_CASE("testing the connection without a model says what is missing, and the settings can be asked for")

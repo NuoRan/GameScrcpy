@@ -109,6 +109,7 @@ public:
     Q_INVOKABLE void acknowledgeExplanation(bool remember);
     Q_INVOKABLE void openSettings();
     Q_INVOKABLE QVariantMap traits(const QString& model) const;
+    Q_INVOKABLE QVariantMap options(const QString& model) const;
     Q_INVOKABLE void makeDefault(const QVariantMap& choice);
     Q_INVOKABLE bool chooseProvider(const QString& id);
 
@@ -136,6 +137,7 @@ private:
     [[nodiscard]] AiKind kind() const;
     [[nodiscard]] const AiProviderInfo* chosenProvider() const;
     [[nodiscard]] AiModelTraits providerTraits(const QString& model) const;
+    [[nodiscard]] AiModelTraits traitsOf(const QString& model) const;
     [[nodiscard]] std::unique_ptr<AiProvider> makeProvider(const AiConnection& target);
 
     static inline AiAssistant* s_instance = nullptr;
@@ -159,6 +161,7 @@ private:
     QPointer<QNetworkReply> m_modelsReply;
     QPointer<AiProviders> m_providers;
     std::map<QString, AiModelTraits> m_providerTraits;
+    std::map<QString, AiModelTraits> m_listedTraits;
     QVariantMap m_modelNames;
     bool m_hasKey = false;
     bool m_explain = true;

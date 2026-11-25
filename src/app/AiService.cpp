@@ -1037,6 +1037,81 @@ QStringList aiModelsOf(const QByteArray& body)
     return models;
 }
 
+namespace {
+
+bool listedThinking(const QJsonObject& entry)
+{
+    const QJsonObject capabilities = entry.value(u"capabilities"_s).toObject();
+    if (capabilities.value(u"thinking"_s).toBool() || capabilities.value(u"reasoning"_s).toBool()) {
+        return true;
+    }
+    return entry.value(u"supports_reasoning"_s).toBool() ||
+           entry.value(u"reasoning"_s).toBool();
+}
+
+QStringList listedEfforts(const QJsonObject& entry)
+{
+    QStringList efforts;
+    const QJsonArray levels = entry.value(u"reasoning_efforts"_s).toArray();
+    for (const QJsonValue& level : levels) {
+        const QString name = level.isObject() ? level.toObject().value(u"effort"_s).toString()
+                                              : level.toString();
+        if (!name.isEmpty() && !efforts.contains(name)) {
+            efforts.append(name);
+        }
+    }
+    return efforts;
+}
+
+bool listedLongContext(const QJsonObject& entry)
+{
+    const QJsonValue context = entry.value(u"context_window"_s);
+    const double tokens = context.isDouble() ? context.toDouble() : context.toObject().value(u"tokens"_s).toDouble();
+    return tokens > 200'000.0;
+}
+
+}
+
+std::vector<AiListedModel> aiModelListOf(AiKind kind, const QByteArray& body)
+{
+    std::vector<AiListedModel> listed;
+    const QJsonDocument document = QJsonDocument::fromJson(body);
+    if (!document.isObject()) {
+        return listed;
+    }
+    const QJsonObject root = document.object();
+    const QJsonArray entries =
+        root.contains(u"data"_s) ? root.value(u"data"_s).toArray() : root.value(u"models"_s).toArray();
+    for (const QJsonValue& value : entries) {
+        const QJsonObject entry = value.toObject();
+        QString id = entry.value(u"id"_s).toString();
+        if (id.isEmpty()) {
+            id = entry.value(u"name"_s).toString();
+        }
+        if (id.isEmpty()) {
+            continue;
+        }
+        if (std::ranges::any_of(listed, [&id](const AiListedModel& model) { return model.id == id; })) {
+            continue;
+        }
+        AiModelTraits traits = aiModelTraits(kind, id);
+        if (listedThinking(entry)) {
+            traits.think = true;
+        }
+        const QStringList efforts = listedEfforts(entry);
+        if (!efforts.isEmpty()) {
+            traits.efforts = efforts;
+        }
+        if (listedLongContext(entry)) {
+            traits.longContext = true;
+        }
+        const QString name = entry.value(u"display_name"_s).toString();
+        listed.push_back(AiListedModel{.id = id, .name = name.isEmpty() ? id : name, .traits = traits});
+    }
+    std::ranges::sort(listed, {}, &AiListedModel::id);
+    return listed;
+}
+
 AiModelTraits aiModelTraits(AiKind kind, const QString& model)
 {
     const QString name = bareModel(model);

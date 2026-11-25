@@ -1,5 +1,6 @@
 #include "AiChats.h"
 
+#include "AiAssistant.h"
 #include "AppSettings.h"
 #include "BlueprintApi.h"
 #include "BlueprintLabels.h"
@@ -114,6 +115,26 @@ bool mentions(const QString& query, std::initializer_list<QStringView> texts)
 QString cut(const QString& text, qsizetype most)
 {
     return text.size() > most ? text.left(most) + u"\u2026"_s : text;
+}
+
+QString sentenceAround(const QString& text, const QString& word)
+{
+    const QString flattened = text.simplified();
+    const qsizetype at = flattened.indexOf(word, 0, Qt::CaseInsensitive);
+    if (at < 0) {
+        return cut(flattened, AiChats::kMostTitleChars * 3);
+    }
+    constexpr qsizetype kAround = 60;
+    const qsizetype from = std::max<qsizetype>(0, at - kAround);
+    const qsizetype to = std::min<qsizetype>(flattened.size(), at + word.size() + kAround);
+    QString line = flattened.mid(from, to - from);
+    if (from > 0) {
+        line.prepend(u"\u2026"_s);
+    }
+    if (to < flattened.size()) {
+        line.append(u"\u2026"_s);
+    }
+    return line;
 }
 
 class EnglishLabels final : public bp::Labels
@@ -868,20 +889,242 @@ QString AiChats::remove(const QString& id)
     return problem;
 }
 
-QString AiChats::clearAll()
+QString AiChats::moveToTrash(std::size_t index, const std::filesystem::path& folder, const QString& slot)
+{
+    const Entry entry = m_entries[index];
+    std::error_code error;
+    std::filesystem::create_directories(folder, error);
+    if (error) {
+        log::warning(kCategory, "the folder for deleted conversations could not be made: {}", error.message());
+        return tr("Deleted conversations cannot be kept for undo");
+    }
+    const auto move = [&folder, &error, &slot](const std::filesystem::path& from, const QString& name) {
+        const bool exists = std::filesystem::is_regular_file(from, error);
+        error.clear();
+        if (!exists) {
+            return true;
+        }
+        const std::filesystem::path kept = folder / std::filesystem::path(slot.toStdWString() + name.toStdWString());
+        std::error_code renamed;
+        std::filesystem::rename(from, kept, renamed);
+        if (!renamed) {
+            return true;
+        }
+        std::error_code copied;
+        std::filesystem::copy_file(from, kept, copied);
+        if (copied) {
+            return false;
+        }
+        return !platform::removeFile(from);
+    };
+    if (!move(fileOf(entry.id), u".json"_s) || !move(archiveLinesOf(entry.id), u".archive.jsonl"_s) ||
+        !move(archiveOf(entry.id), u".archive.json"_s)) {
+        log::warning(kCategory, "the conversation {} could not be kept for undo", entry.id.toStdString());
+        return tr("The conversation could not be deleted");
+    }
+    const QJsonObject note{{u"id"_s, entry.id},
+                           {u"title"_s, entry.title},
+                           {u"updated"_s, static_cast<double>(entry.updated)}};
+    const std::error_code written = platform::writeFileAtomically(
+        folder / std::filesystem::path(slot.toStdWString() + L".deleted.json"),
+        QJsonDocument(note).toJson(QJsonDocument::Compact).toStdString());
+    if (written) {
+        log::warning(kCategory, "the record of a deleted conversation could not be written: {}", written.message());
+        return tr("Deleted conversations cannot be kept for undo");
+    }
+    m_entries.erase(m_entries.begin() + static_cast<std::ptrdiff_t>(index));
+    return {};
+}
+
+QVariantMap AiChats::clearAllWithUndo()
+{
+    if (m_entries.empty()) {
+        return {};
+    }
+    const QString undoId = QStringLiteral("chats-") + QString::number(++m_trashNumber);
+    QStringList restored;
+    const QString problem = clearInto(trashFolderOf(undoId), restored);
+    if (!problem.isEmpty()) {
+        setProblem(problem);
+        return {};
+    }
+    setProblem({});
+    return QVariantMap{{u"undo"_s, undoId}, {u"count"_s, restored.size()}, {u"ids"_s, restored}};
+}
+
+QString AiChats::clearInto(const std::filesystem::path& folder, QStringList& kept)
 {
     m_conversation->clear();
     QString problem;
     while (!m_entries.empty()) {
-        const QString failed = forget(m_entries.size() - 1);
-        if (problem.isEmpty()) {
+        const QString id = m_entries.back().id;
+        const QString failed = moveToTrash(m_entries.size() - 1, folder, id);
+        if (!failed.isEmpty()) {
             problem = failed;
+            break;
         }
+        kept.append(id);
     }
     writeIndex();
     m_archived = false;
     setCurrent({});
     emit recentChanged();
+    return problem;
+}
+
+QString AiChats::undoClearAll(const QString& undoId)
+{
+    const QString problem = bringBack(trashFolderOf(undoId));
+    if (!problem.isEmpty()) {
+        return problem;
+    }
+    return {};
+}
+
+QString AiChats::bringBack(const std::filesystem::path& folder)
+{
+    std::error_code listed;
+    std::vector<std::filesystem::path> notes;
+    for (std::filesystem::directory_iterator it(folder, listed), end; !listed && it != end; it.increment(listed)) {
+        if (it->path().filename().wstring().ends_with(L".deleted.json")) {
+            notes.push_back(it->path());
+        }
+    }
+    if (notes.empty()) {
+        return tr("There is nothing to bring back under this name");
+    }
+    std::filesystem::create_directories(m_folder, listed);
+    QString problem;
+    for (const std::filesystem::path& note : notes) {
+        std::string bytes;
+        if (platform::readFile(note, 4096, bytes)) {
+            continue;
+        }
+        const QJsonObject record = QJsonDocument::fromJson(QByteArray::fromStdString(bytes)).object();
+        const QString id = record.value(u"id"_s).toString();
+        if (id.isEmpty()) {
+            continue;
+        }
+        const QString slot = QString::fromStdWString(note.filename().wstring()).chopped(int(u".deleted.json"_s.size()));
+        std::error_code moved;
+        std::filesystem::rename(folder / std::filesystem::path(slot.toStdWString() + L".json"), fileOf(id), moved);
+        if (moved) {
+            if (problem.isEmpty()) {
+                problem = tr("Some conversations could not be brought back");
+            }
+            continue;
+        }
+        for (const auto& [name, suffix] : {std::pair{u".archive.jsonl"_s, kArchiveLinesSuffix},
+                                           std::pair{u".archive.json"_s, kArchiveSuffix}}) {
+            const std::filesystem::path kept = folder / std::filesystem::path(slot.toStdWString() + name.toStdWString());
+            std::error_code there;
+            if (std::filesystem::is_regular_file(kept, there)) {
+                std::filesystem::rename(kept, m_folder / std::filesystem::path(id.toStdWString() + std::wstring(suffix)),
+                                        there);
+            }
+        }
+        m_entries.push_back(Entry{.id = id,
+                                  .title = record.value(u"title"_s).toString(),
+                                  .updated = static_cast<qint64>(record.value(u"updated"_s).toDouble())});
+        static_cast<void>(platform::removeFile(note));
+    }
+    std::ranges::sort(m_entries, std::ranges::greater{}, &Entry::updated);
+    writeIndex();
+    std::error_code ignored;
+    std::filesystem::remove_all(folder, ignored);
+    emit recentChanged();
+    return problem;
+}
+
+QVariantList AiChats::search(const QString& query) const
+{
+    const QStringList words = query.simplified().split(u' ', Qt::SkipEmptyParts);
+    QVariantList found;
+    if (words.isEmpty()) {
+        return found;
+    }
+    for (const Entry& entry : m_entries) {
+        bool titleHit = true;
+        for (const QString& word : words) {
+            titleHit = titleHit && entry.title.contains(word, Qt::CaseInsensitive);
+        }
+        QString said;
+        int hits = 0;
+        std::string bytes;
+        if (const std::error_code read = platform::readFile(fileOf(entry.id), kMostFileBytes, bytes)) {
+            log::warning(kCategory, "the conversation {} could not be searched: {}", entry.id.toStdString(),
+                         read.message());
+        } else {
+            const QJsonObject document = QJsonDocument::fromJson(QByteArray::fromStdString(bytes)).object();
+            for (const QStringView field : {u"items"_s, u"history"_s}) {
+                for (const QJsonValue& value : document.value(field.toString()).toArray()) {
+                    const QString text = value.toObject().value(u"text"_s).toString();
+                    if (text.isEmpty()) {
+                        continue;
+                    }
+                    const bool hit = std::ranges::all_of(words, [&text](const QString& word) {
+                        return text.contains(word, Qt::CaseInsensitive);
+                    });
+                    if (!hit) {
+                        continue;
+                    }
+                    ++hits;
+                    if (said.isEmpty()) {
+                        said = sentenceAround(text, words.front());
+                    }
+                }
+            }
+        }
+        if (!titleHit && hits == 0) {
+            continue;
+        }
+        found.append(QVariantMap{{u"id"_s, entry.id},
+                                 {u"title"_s, entry.title},
+                                 {u"updated"_s, QDateTime::fromMSecsSinceEpoch(entry.updated)},
+                                 {u"titleHit"_s, titleHit},
+                                 {u"hits"_s, hits},
+                                 {u"line"_s, said}});
+    }
+    return found;
+}
+
+bool AiChats::setConversationChoice(const QVariantMap& choice)
+{
+    if (aiChoiceOf(choice).model.isEmpty()) {
+        return false;
+    }
+    m_conversation->setChoice(choice);
+    return true;
+}
+
+void AiChats::useDefaultChoice()
+{
+    m_conversation->setChoice({});
+}
+
+bool AiChats::makeConversationDefault()
+{
+    const AiChoice chosen = m_conversation->chosen();
+    if (chosen.model.isEmpty()) {
+        return false;
+    }
+    AiAssistant* assistant = AiAssistant::instance();
+    if (assistant == nullptr) {
+        return false;
+    }
+    assistant->makeDefault(aiChoiceMap(chosen));
+    m_conversation->setChoice({});
+    return true;
+}
+
+QString AiChats::clearAll()
+{
+    if (m_entries.empty()) {
+        return {};
+    }
+    QStringList kept;
+    const QString problem = clearInto(trashFolderOf(QStringLiteral("chats-") + QString::number(++m_trashNumber)), kept);
+    setProblem(problem);
     return problem;
 }
 
@@ -1112,6 +1355,11 @@ std::filesystem::path AiChats::archiveOf(const QString& id) const
 std::filesystem::path AiChats::archiveLinesOf(const QString& id) const
 {
     return m_folder / std::filesystem::path(id.toStdWString() + std::wstring(kArchiveLinesSuffix));
+}
+
+std::filesystem::path AiChats::trashFolderOf(const QString& undoId) const
+{
+    return m_folder / L"deleted" / std::filesystem::path(undoId.toStdWString());
 }
 
 bool AiChats::hasArchive(const QString& id) const
