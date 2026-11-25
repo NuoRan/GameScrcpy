@@ -15,9 +15,12 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace gs::app {
 
@@ -25,6 +28,9 @@ namespace {
 
 constexpr qsizetype kMostNameBytes = 255;
 constexpr auto kStaleDragFolders = std::chrono::hours(24);
+constexpr std::uint32_t kTypeMask = 0170000;
+constexpr std::uint32_t kDirectoryType = 0040000;
+constexpr std::uint32_t kLinkType = 0120000;
 
 PhoneEntry entryOf(const adb::RemoteEntry& remote)
 {
@@ -32,6 +38,20 @@ PhoneEntry entryOf(const adb::RemoteEntry& remote)
                       .directory = remote.directory,
                       .size = remote.size,
                       .modified = remote.modifiedSeconds};
+}
+
+adb::AdbResult<std::vector<adb::RemoteEntry>> listIfFolder(const adb::AdbClient& adb, const std::string& serial,
+                                                           const std::string& folder)
+{
+    adb::AdbResult<std::optional<adb::RemoteFileStat>> found = adb.stat(serial, folder);
+    if (!found) {
+        return makeUnexpected(std::move(found.error()));
+    }
+    const std::uint32_t type = found->has_value() ? (**found).mode & kTypeMask : 0;
+    if (type != kDirectoryType && type != kLinkType) {
+        return makeUnexpected(adb::AdbError{adb::AdbErrorKind::Rejected, "the folder is gone"});
+    }
+    return adb.list(serial, folder);
 }
 
 }
@@ -814,8 +834,11 @@ void PhoneFiles::list(bool force)
     const quint64 generation = ++m_generation;
     const std::string serial = m_serial.toStdString();
     const std::string folder = m_folder.toStdString();
-    post([this, generation, serial, folder] {
-        adb::AdbResult<std::vector<adb::RemoteEntry>> result = m_adb.list(serial, folder);
+    const bool remembered =
+        !m_rememberedTried && !m_startFolder.isEmpty() && m_folder == m_startFolder && m_folder != filesRoot();
+    post([this, generation, serial, folder, remembered] {
+        adb::AdbResult<std::vector<adb::RemoteEntry>> result =
+            remembered ? listIfFolder(m_adb, serial, folder) : m_adb.list(serial, folder);
         QMetaObject::invokeMethod(
             this, [this, generation, result = std::move(result)]() mutable { listed(generation, std::move(result)); },
             Qt::QueuedConnection);
