@@ -706,7 +706,7 @@ void AppSettings::setLastPhone(const QString& identity)
     }
     settings::Settings next = m_file.document();
     next.connections.lastPhone = std::move(text);
-    change(next);
+    m_file.update(next);
 }
 
 bool AppSettings::wirelessCollapsed() const
