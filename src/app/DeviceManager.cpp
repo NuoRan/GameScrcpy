@@ -972,10 +972,7 @@ std::optional<Advice> DeviceManager::adviceOf(const Row& row)
         return Advice{tr("GameScrcpy could not read this phone's identity (%1)").arg(row.identifyProblem),
                       tr("Its own settings are not in use until it can; choose Mirror to try again")};
     }
-    if (phase == session::SessionPhase::Streaming) {
-        return row.refusals.partsAdvice(phase);
-    }
-    return std::nullopt;
+    return row.refusals.partsAdvice(phase);
 }
 
 QString DeviceManager::vendorOf(const Row& row)

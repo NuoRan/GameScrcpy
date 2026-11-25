@@ -599,16 +599,22 @@ class RobustnessTest {
                 Enums.NoticeTopic.PART_FOREGROUND_APP, Enums.NoticeTopic.PART_APPS,
                 Enums.NoticeTopic.PART_SCREENSHOTS, Enums.NoticeTopic.PART_BATTERY,
                 Enums.NoticeTopic.PART_DISPLAY, Enums.NoticeTopic.PART_SYSTEM_PANEL);
+        final List<String> names = List.of("partClipboard", "partScreenPower", "partScreenState",
+                "partOrientationLock", "partSettings", "partShowTouches", "partStayAwake", "partForegroundApp",
+                "partApps", "partScreenshots", "partBattery", "partDisplay", "partSystemPanel");
+        assertEquals(parts.size(), names.size());
         assertEquals(12, parts.get(0).wireValue());
         assertEquals(24, parts.get(parts.size() - 1).wireValue());
-        for (Enums.NoticeTopic part : parts) {
+        for (int i = 0; i < parts.size(); ++i) {
+            final Enums.NoticeTopic part = parts.get(i);
+            assertEquals(names.get(i), part.specName());
+            assertEquals(part, Enums.NoticeTopic.CODEC.fromWire(12 + i));
             final Messages.Notice sent = new Messages.Notice();
             sent.level = Enums.NoticeLevel.WARNING;
             sent.code = ErrorCode.PERMISSION_DENIED;
             sent.topic = part;
             sent.message = "the part cannot be used";
             final byte[] frame = Codec.encodeFrame(sent);
-            assertEquals(part.specName(), Enums.NoticeTopic.CODEC.fromWire(part.wireValue()).specName());
             final Messages.Notice decoded = assertInstanceOf(Messages.Notice.class,
                     Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_CLIENT, frame, 0, frame.length));
             assertEquals(part, decoded.topic);
