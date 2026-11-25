@@ -5339,18 +5339,13 @@ QString DeviceManager::forgetPhone(const QString& serial)
         return {};
     }
     const QString recentAddress = record.recentAddress;
+    const QStringList stored = record.keys;
     if (!identity.isEmpty() && m_settings.lastPhone() == identity) {
         record.wasLastPhone = identity;
     }
     const QString token = m_forgotten.add(std::move(record));
-    for (const QString& key : candidates) {
-        if (key.isEmpty()) {
-            continue;
-        }
-        const std::string id = key.toStdString();
-        if (m_settings.device(id) != settings::DeviceSettings{}) {
-            m_settings.setDevice(id, settings::DeviceSettings{});
-        }
+    for (const QString& key : stored) {
+        m_settings.setDevice(key.toStdString(), settings::DeviceSettings{});
     }
     if (!recentAddress.isEmpty()) {
         m_settings.forgetConnection(recentAddress);
