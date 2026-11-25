@@ -571,6 +571,34 @@
       "hex": "85010000000e0000000100010000000000000000"
     },
     {
+      "name": "storage-the-same-volume-twice",
+      "channel": "bulk",
+      "direction": "toClient",
+      "error": "OutOfRange",
+      "hex": "850500000027000000010200000000000000000100000000000000000000000000000000020000000000000001"
+    },
+    {
+      "name": "storage-too-many-volumes",
+      "channel": "bulk",
+      "direction": "toClient",
+      "error": "LengthExceeded",
+      "hex": "8505000000050000000103"
+    },
+    {
+      "name": "storage-invalid-kind",
+      "channel": "bulk",
+      "direction": "toClient",
+      "error": "InvalidEnum",
+      "hex": "85050000001600000001010200000000000000010000000000000000"
+    },
+    {
+      "name": "storage-truncated",
+      "channel": "bulk",
+      "direction": "toClient",
+      "error": "Truncated",
+      "hex": "85050000000e0000000101000000000000000001"
+    },
+    {
       "name": "cursor-state-reserved-flags",
       "channel": "companion",
       "direction": "toServer",
