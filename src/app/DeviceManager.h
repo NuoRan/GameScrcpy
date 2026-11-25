@@ -985,9 +985,9 @@ private:
     int m_publishedMirroring = -1;
     QStringList m_publishedOnline;
     std::uint32_t m_lastShot = 0;
+    std::shared_ptr<CallbackGate> m_gate = std::make_shared<CallbackGate>(this);
     ThreadSlot m_starter{"starting the adb server"};
     ThreadSlot m_rebootTask{"restarting a phone"};
-    std::shared_ptr<CallbackGate> m_gate = std::make_shared<CallbackGate>(this);
     std::atomic<bool> m_rebooting{false};
     std::unique_ptr<FileTransfers> m_transfers;
     std::unique_ptr<PhoneFiles> m_files;
