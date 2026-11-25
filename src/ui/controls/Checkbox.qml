@@ -26,6 +26,7 @@ T.Control {
     font.pixelSize: Theme.type.label.size
 
     Accessible.role: Accessible.CheckBox
+    Accessible.name: control.text
     Accessible.checkable: true
     Accessible.checked: control.checked
     Accessible.checkStateMixed: control.checkState === Qt.PartiallyChecked

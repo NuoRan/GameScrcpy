@@ -60,6 +60,11 @@ Item {
 
             const accept = findChild(dialog.footer, "accept")
             verify(accept !== null)
+            verify(!accept.enabled)
+            const agree = findChild(dialog.contentItem, "disclaimerAgree")
+            verify(agree !== null)
+            mouseClick(agree)
+            verify(accept.enabled)
             mouseClick(accept)
             compare(store.marks, 1)
             compare(store.disclaimerShown, true)
@@ -68,6 +73,27 @@ Item {
             dialog.maybeOpen()
             wait(0)
             verify(!dialog.visible)
+        }
+
+        function test_N82_agreeingTakesTheTickAndEachShowingStartsUnticked() {
+            const dialog = loader.item
+            dialog.maybeOpen()
+            tryVerify(() => dialog.opened)
+            const accept = findChild(dialog.footer, "accept")
+            const agree = findChild(dialog.contentItem, "disclaimerAgree")
+            verify(!accept.enabled)
+            mouseClick(accept)
+            compare(store.marks, 0)
+            verify(dialog.opened)
+            mouseClick(agree)
+            verify(agree.checked)
+            dialog.close()
+            tryVerify(() => !dialog.visible)
+            dialog.maybeOpen()
+            tryVerify(() => dialog.opened)
+            verify(!agree.checked)
+            verify(!accept.enabled)
+            dialog.close()
         }
 
         function test_r10QuitDoesNotRememberTheAgreement() {

@@ -23,6 +23,7 @@ T.Control {
     font.pixelSize: Theme.type.label.size
 
     Accessible.role: Accessible.RadioButton
+    Accessible.name: control.text
     Accessible.checkable: true
     Accessible.checked: control.checked
 

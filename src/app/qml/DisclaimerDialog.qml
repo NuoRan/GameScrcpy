@@ -13,14 +13,19 @@ Dialog {
     signal quitRequested()
 
     objectName: "disclaimerDialog"
+    iconName: "shield"
+    tone: "orange"
     title: qsTr("Before you use GameScrcpy")
     acceptText: qsTr("Agree and continue")
+    acceptEnabled: agree.checked
     rejectText: qsTr("Quit")
     closePolicy: T.Popup.NoAutoClose
 
     function maybeOpen() {
-        if (dialog.store !== null && dialog.store.disclaimerShown !== true)
+        if (dialog.store !== null && dialog.store.disclaimerShown !== true) {
+            agree.checkState = Qt.Unchecked
             dialog.open()
+        }
     }
 
     onAccepted: {
@@ -78,6 +83,14 @@ Dialog {
                     font.pixelSize: Theme.type.body.size
                 }
             }
+        }
+
+        Checkbox {
+            id: agree
+
+            objectName: "disclaimerAgree"
+            text: qsTr("I have read and agree")
+            onToggled: on => checkState = on ? Qt.Checked : Qt.Unchecked
         }
     }
 }

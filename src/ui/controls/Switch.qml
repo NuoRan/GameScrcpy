@@ -26,6 +26,7 @@ T.Control {
     readonly property real gap: Theme.space.md
 
     Accessible.role: Accessible.CheckBox
+    Accessible.name: control.text
     Accessible.checkable: true
     Accessible.checked: control.checked
 

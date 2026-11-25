@@ -26,7 +26,6 @@ Item {
     readonly property var ownGrants: HardwareAccess.grants["mine"] ?? []
     readonly property var ownFolders: FileAccess.folders["mine"] ?? []
     readonly property var settingsPanels: ExtensionPanels.panels.filter(entry => entry.where === "settings")
-    readonly property bool extensionsShown: SettingsCatalog.extensionGroups.length > 0 || page.settingsPanels.length > 0
 
     readonly property var navGroups: {
         if (!SettingsCatalog.scoped)
@@ -39,7 +38,7 @@ Item {
                 heading = entry
                 continue
             }
-            if (pages.indexOf(entry.name) < 0)
+            if (!page.pagesOf(entry.name).some(name => pages.indexOf(name) >= 0))
                 continue
             if (heading !== null) {
                 list.push(heading)
@@ -51,29 +50,35 @@ Item {
     }
 
     readonly property var groups: [
-        { name: "video", text: qsTr("Mirroring & quality"), icon: "monitor" },
+        { name: "video", text: qsTr("Mirrored picture"), icon: "monitor" },
+        { name: "window", text: qsTr("Mirror window"), icon: "monitor-play" },
         { name: "audio", text: qsTr("Audio"), icon: "volume-2" },
-        { label: qsTr("Control") },
-        { name: "input", text: qsTr("Input & key mapping"), icon: "gamepad-2" },
+        { name: "input", text: qsTr("Keys and controls"), icon: "gamepad-2" },
         { name: "shortcuts", text: qsTr("Keyboard shortcuts"), icon: "keyboard" },
-        { label: qsTr("System") },
-        { name: "general", text: qsTr("General"), icon: "sliders-horizontal" },
+        { name: "phone", text: qsTr("Phone and connection"), icon: "smartphone" },
+        { name: "recording", text: qsTr("Recording and screenshots"), icon: "camera" },
+        { name: "ai", text: qsTr("AI assistant"), icon: "sparkles" },
+        { name: "mcp", text: qsTr("MCP"), icon: "plug" },
         { name: "appearance", text: qsTr("Appearance"), icon: "palette" },
+        { name: "startup", text: qsTr("Startup and tray"), icon: "power" },
         { name: "extensions", text: qsTr("Extensions"), icon: "puzzle" },
-        { name: "ai", text: qsTr("AI"), icon: "sparkles" },
         { name: "about", text: qsTr("About"), icon: "info" }
-    ].filter(group => group.name !== "extensions" || page.extensionsShown)
+    ]
+    readonly property var catalogPages: ({
+        video: ["video"], window: ["video"], audio: ["audio"], input: ["input"], shortcuts: ["shortcuts"],
+        phone: ["general"], recording: ["video"], ai: ["ai", "assistant"], mcp: ["ai"], appearance: ["appearance"],
+        startup: ["general"], extensions: ["extensions", "general"], about: ["about"]
+    })
+    readonly property var ownedPages: ({
+        video: "video", audio: "audio", input: "input", shortcuts: "shortcuts", phone: "general", ai: "ai",
+        appearance: "appearance", extensions: "extensions", about: "about"
+    })
 
     signal diagnosticsRequested()
 
-    onExtensionsShownChanged: {
-        if (!page.extensionsShown && page.current === "extensions")
-            page.current = "video"
-    }
-
     function open(name: string) {
         search.clear()
-        current = name === "assistant" ? "ai" : name
+        current = name === "assistant" ? "ai" : name === "general" ? "phone" : name
         content.contentY = 0
     }
 
@@ -83,7 +88,7 @@ Item {
     }
 
     function pagesOf(name: string): var {
-        return name === "ai" ? ["ai", "assistant"] : [name]
+        return page.catalogPages[name] ?? [name]
     }
 
     function focusSearch() {
@@ -117,9 +122,8 @@ Item {
             {
                 target: nav,
                 title: qsTr("Groups"),
-                text: qsTr("The settings are grouped: mirroring and quality, audio, input and keys, shortcuts, "
-                           + "general, appearance, extensions and AI. A number next to a group counts the settings a "
-                           + "phone has changed for itself.")
+                text: qsTr("The settings are grouped by what they change. A number next to a group counts the "
+                           + "settings a phone has changed for itself.")
             },
             {
                 target: content,
@@ -144,8 +148,9 @@ Item {
 
     function openDevicePage() {
         const pages = SettingsCatalog.perDevicePages
-        const first = page.groups.find(group => pages.indexOf(group.name) >= 0)
-        page.open(pages.indexOf(page.current) >= 0 || first === undefined ? page.current : first.name)
+        const fits = name => page.pagesOf(name).some(part => pages.indexOf(part) >= 0)
+        const first = page.groups.find(group => fits(group.name))
+        page.open(fits(page.current) || first === undefined ? page.current : first.name)
     }
 
     function shows(name: string, searchable: bool): bool {
@@ -288,11 +293,6 @@ Item {
             content.contentY = 0
         }
 
-        function onEntriesChanged() {
-            if (page.current === "extensions" && !page.extensionsShown)
-                page.current = "video"
-        }
-
         function onScopeChanged() {
             page.refreshPhone()
         }
@@ -427,7 +427,7 @@ Item {
                         width: parent.width
                         text: entry.modelData.text ?? ""
                         iconName: entry.modelData.icon ?? ""
-                        count: (SettingsCatalog.pageOverrides[entry.modelData.name] ?? []).length
+                        count: (SettingsCatalog.pageOverrides[page.ownedPages[entry.modelData.name] ?? ""] ?? []).length
                         current: !SettingsCatalog.searching && page.current === entry.modelData.name
                         onClicked: page.open(entry.modelData.name)
                     }
@@ -496,7 +496,7 @@ Item {
 
             Section {
                 name: "video"
-                title: qsTr("Mirroring & quality")
+                title: qsTr("Mirrored picture")
                 titleReserve: page.titleReserve
                 shown: page.shows(name, true)
 
@@ -657,20 +657,20 @@ Item {
                         })
                     }
                 }
+            }
+
+            Section {
+                name: "window"
+                title: qsTr("Mirror window")
+                titleReserve: page.titleReserve
+                shown: page.shows(name, true)
 
                 SettingCard {
-                    title: qsTr("Display")
-                    iconName: "gauge"
+                    objectName: "mirrorWindowCard"
+                    title: qsTr("Window")
+                    iconName: "monitor-play"
                     tone: "azure"
 
-                    SwitchSetting {
-                        path: "display.lowLatency"
-                    }
-                    SliderSetting {
-                        path: "display.sharpness"
-                        unit: "%"
-                        step: 5
-                    }
                     SelectSetting {
                         path: "display.titleBar"
                         labels: ({ fixed: qsTr("Fixed above the picture"), auto: qsTr("Shown with the toolbar") })
@@ -684,26 +684,6 @@ Item {
                         path: "display.statusCapsule"
                         labels: ({ auto: qsTr("Automatic"), always: qsTr("Always shown"), hidden: qsTr("Hidden") })
                     }
-                    SwitchSetting {
-                        objectName: "phoneStatusSwitch"
-                        path: "display.phoneStatus"
-                    }
-                    SwitchSetting {
-                        objectName: "cameraGlowSwitch"
-                        path: "display.cameraGlow"
-                    }
-                    SwitchSetting {
-                        objectName: "screenOffWhileMirroringSwitch"
-                        path: "display.screenOffWhileMirroring"
-                    }
-                    SwitchSetting {
-                        objectName: "stayAwakeSwitch"
-                        path: "display.stayAwake"
-                    }
-                    SwitchSetting {
-                        objectName: "showTouchesSwitch"
-                        path: "display.showTouches"
-                    }
                     SelectSetting {
                         objectName: "closeWhileEditing"
                         path: "display.closeWhileEditing"
@@ -713,48 +693,60 @@ Item {
                 }
 
                 SettingCard {
-                    title: qsTr("Recording")
-                    iconName: "camera"
-                    tone: "rose"
+                    objectName: "onPictureCard"
+                    title: qsTr("On the picture")
+                    iconName: "image"
+                    tone: "amber"
 
-                    FolderSetting {
-                        objectName: "recordingLocation"
-                        path: "capture.folder"
+                    SwitchSetting {
+                        path: "display.lowLatency"
                     }
-                    SelectSetting {
-                        objectName: "recordingContainer"
-                        path: "capture.container"
-                        labels: ({ mp4: qsTr("MP4"), mkv: qsTr("MKV") })
+                    SliderSetting {
+                        path: "display.sharpness"
+                        unit: "%"
+                        step: 5
                     }
                     SwitchSetting {
-                        objectName: "recordingSoundOnly"
-                        path: "capture.soundOnly"
+                        objectName: "phoneStatusSwitch"
+                        path: "display.phoneStatus"
                     }
-                    SelectSetting {
-                        id: recordingLimit
-
-                        objectName: "recordingLimit"
-                        path: "capture.limit"
-                        labels: ({ off: qsTr("Off"), "5": qsTr("5 minutes"), "10": qsTr("10 minutes"),
-                                   "30": qsTr("30 minutes"), "60": qsTr("1 hour"), custom: qsTr("Custom…") })
-                    }
-                    NumberSetting {
-                        objectName: "recordingLimitMinutes"
-                        path: "capture.limitMinutes"
-                        unit: qsTr("min")
-                        shown: recordingLimit.value === "custom"
+                    SwitchSetting {
+                        objectName: "cameraGlowSwitch"
+                        path: "display.cameraGlow"
                     }
                 }
 
                 SettingCard {
-                    title: qsTr("Screenshots")
-                    iconName: "image"
-                    tone: "amber"
+                    title: qsTr("Key hints")
+                    iconName: "keyboard"
+                    tone: "teal"
 
-                    FolderSetting {
-                        objectName: "screenshotLocation"
-                        path: "screenshots.folder"
-                        folderSource: ScreenshotFiles
+                    SwitchSetting {
+                        id: hints
+
+                        path: "keymap.hints"
+                        keys: hintsCommand.shortcut === "" ? [] : Commands.shortcutCaps(hintsCommand.command)
+                    }
+                    SliderSetting {
+                        path: "keymap.hintOpacity"
+                        unit: "%"
+                        step: 5
+                        enabled: hints.value === true
+                    }
+                    SwitchSetting {
+                        id: intro
+
+                        path: "keymap.hintIntro"
+                        enabled: hints.value === true
+                    }
+                    SliderSetting {
+                        path: "keymap.hintIntroMs"
+                        unit: qsTr("s")
+                        factor: 1000
+                        step: 0.5
+                        decimals: 1
+                        nested: true
+                        enabled: hints.value === true && intro.value === true
                     }
                 }
             }
@@ -808,43 +800,9 @@ Item {
 
             Section {
                 name: "input"
-                title: qsTr("Input & key mapping")
+                title: qsTr("Keys and controls")
                 titleReserve: page.titleReserve
                 shown: page.shows(name, true)
-
-                SettingCard {
-                    title: qsTr("Key hints")
-                    iconName: "keyboard"
-                    tone: "teal"
-
-                    SwitchSetting {
-                        id: hints
-
-                        path: "keymap.hints"
-                        keys: hintsCommand.shortcut === "" ? [] : Commands.shortcutCaps(hintsCommand.command)
-                    }
-                    SliderSetting {
-                        path: "keymap.hintOpacity"
-                        unit: "%"
-                        step: 5
-                        enabled: hints.value === true
-                    }
-                    SwitchSetting {
-                        id: intro
-
-                        path: "keymap.hintIntro"
-                        enabled: hints.value === true
-                    }
-                    SliderSetting {
-                        path: "keymap.hintIntroMs"
-                        unit: qsTr("s")
-                        factor: 1000
-                        step: 0.5
-                        decimals: 1
-                        nested: true
-                        enabled: hints.value === true && intro.value === true
-                    }
-                }
 
                 SettingCard {
                     title: qsTr("Profiles")
@@ -1108,8 +1066,8 @@ Item {
             }
 
             Section {
-                name: "general"
-                title: qsTr("General")
+                name: "phone"
+                title: qsTr("Phone and connection")
                 titleReserve: page.titleReserve
                 shown: page.shows(name, true)
 
@@ -1126,40 +1084,22 @@ Item {
                 }
 
                 SettingCard {
-                    objectName: "closingCard"
-                    title: qsTr("Closing the window")
-                    iconName: "monitor"
+                    objectName: "phoneScreenCard"
+                    title: qsTr("Screen")
+                    iconName: "smartphone"
                     tone: "teal"
 
-                    SelectSetting {
-                        objectName: "closeMainWindow"
-                        path: "tray.closeMainWindow"
-                        labels: ({ ask: qsTr("Ask each time"), keepRunning: qsTr("Minimize to the tray"),
-                                   quit: qsTr("Quit GameScrcpy") })
-                    }
-                }
-
-                SettingCard {
-                    objectName: "updatesCard"
-                    title: qsTr("Updates")
-                    iconName: "refresh-cw"
-                    tone: "azure"
-
                     SwitchSetting {
-                        objectName: "extensionUpdatesSwitch"
-                        path: "updates.extensions"
+                        objectName: "screenOffWhileMirroringSwitch"
+                        path: "display.screenOffWhileMirroring"
                     }
-                }
-
-                SettingCard {
-                    objectName: "ownDevices"
-                    title: qsTr("Devices your own logic may use")
-                    iconName: "usb"
-                    tone: "amber"
-                    visible: !SettingsCatalog.searching && SettingsCatalog.device === "" && page.ownGrants.length > 0
-
-                    AllowedDevices {
-                        owner: "mine"
+                    SwitchSetting {
+                        objectName: "stayAwakeSwitch"
+                        path: "display.stayAwake"
+                    }
+                    SwitchSetting {
+                        objectName: "showTouchesSwitch"
+                        path: "display.showTouches"
                     }
                 }
 
@@ -1195,51 +1135,90 @@ Item {
                         }
                     }
                 }
+            }
+
+            Section {
+                name: "recording"
+                title: qsTr("Recording and screenshots")
+                titleReserve: page.titleReserve
+                shown: page.shows(name, true)
 
                 SettingCard {
-                    objectName: "linksCard"
-                    title: qsTr("Extension links")
-                    iconName: "link"
-                    tone: "azure"
-                    visible: ExtensionLinks.portable && !SettingsCatalog.searching && SettingsCatalog.device === ""
+                    title: qsTr("Recording")
+                    iconName: "camera"
+                    tone: "rose"
 
-                    SettingsRow {
-                        objectName: "linksRow"
-                        width: parent ? parent.width : implicitWidth
-                        title: qsTr("Open gamescrcpy:// links with this copy")
-                        note: ExtensionLinks.registration === "this"
-                              ? qsTr("Links on web pages that install or show extensions open in this copy.")
-                              : ExtensionLinks.registration === "other"
-                                ? qsTr("Another copy of GameScrcpy opens these links now.")
-                                : qsTr("Web pages can offer extensions through gamescrcpy:// links. This portable copy "
-                                       + "opens them once you register it.")
+                    FolderSetting {
+                        objectName: "recordingLocation"
+                        path: "capture.folder"
+                    }
+                    SelectSetting {
+                        objectName: "recordingContainer"
+                        path: "capture.container"
+                        labels: ({ mp4: qsTr("MP4"), mkv: qsTr("MKV") })
+                    }
+                    SwitchSetting {
+                        objectName: "recordingSoundOnly"
+                        path: "capture.soundOnly"
+                    }
+                    SelectSetting {
+                        id: recordingLimit
 
-                        Button {
-                            objectName: "registerLinks"
-                            small: true
-                            iconName: "link"
-                            text: ExtensionLinks.registration === "this" ? qsTr("Remove gamescrcpy:// links")
-                                                                         : qsTr("Register gamescrcpy:// links")
-                            onClicked: {
-                                if (ExtensionLinks.registration === "this")
-                                    ExtensionLinks.unregisterLinks()
-                                else
-                                    ExtensionLinks.registerLinks()
-                            }
-                        }
+                        objectName: "recordingLimit"
+                        path: "capture.limit"
+                        labels: ({ off: qsTr("Off"), "5": qsTr("5 minutes"), "10": qsTr("10 minutes"),
+                                   "30": qsTr("30 minutes"), "60": qsTr("1 hour"), custom: qsTr("Custom…") })
+                    }
+                    NumberSetting {
+                        objectName: "recordingLimitMinutes"
+                        path: "capture.limitMinutes"
+                        unit: qsTr("min")
+                        shown: recordingLimit.value === "custom"
                     }
                 }
 
                 SettingCard {
-                    objectName: "ownFolders"
-                    title: qsTr("Folders your own logic may use")
-                    iconName: "folder-open"
+                    title: qsTr("Screenshots")
+                    iconName: "image"
                     tone: "amber"
-                    visible: !SettingsCatalog.searching && SettingsCatalog.device === "" && page.ownFolders.length > 0
 
-                    AllowedFolders {
-                        owner: "mine"
+                    FolderSetting {
+                        objectName: "screenshotLocation"
+                        path: "screenshots.folder"
+                        folderSource: ScreenshotFiles
                     }
+                }
+            }
+
+            Section {
+                name: "ai"
+                title: qsTr("AI assistant")
+                info: qsTr("The assistant in the key editor answers questions and changes the keys, the logic and the "
+                         + "blueprint of the profile you edit. Only when you send a message, it sends what you wrote, "
+                         + "the profile with its logic and, when it needs one, a picture of the phone's screen, to "
+                         + "the model service you choose here. Its changes wait in a draft until you apply them.")
+                titleReserve: page.titleReserve
+                shown: page.shows(name, true)
+
+                AiSettings {
+                    objectName: "aiSettings"
+                    title: qsTr("AI model")
+                }
+            }
+
+            Section {
+                name: "mcp"
+                title: qsTr("MCP")
+                info: qsTr("AI clients on this computer can use GameScrcpy through MCP: look up the script API, try "
+                         + "logic on recordings, see a phone's picture, read the log, change profiles and run "
+                         + "scripts. They connect through a named pipe that only your Windows account can open; no "
+                         + "network port is opened.")
+                titleReserve: page.titleReserve
+                shown: page.shows(name, true)
+
+                McpSettings {
+                    objectName: "mcpSettings"
+                    title: qsTr("Let other AI apps connect (MCP)")
                 }
             }
 
@@ -1311,6 +1290,39 @@ Item {
 
                     LanguageSetting {
                         labels: ({ system: qsTr("Follow Windows"), zh_CN: "简体中文", en: "English" })
+                    }
+                }
+            }
+
+            Section {
+                name: "startup"
+                title: qsTr("Startup and tray")
+                titleReserve: page.titleReserve
+                shown: page.shows(name, true)
+
+                SettingCard {
+                    objectName: "closingCard"
+                    title: qsTr("Closing the window")
+                    iconName: "monitor"
+                    tone: "teal"
+
+                    SelectSetting {
+                        objectName: "closeMainWindow"
+                        path: "tray.closeMainWindow"
+                        labels: ({ ask: qsTr("Ask each time"), keepRunning: qsTr("Minimize to the tray"),
+                                   quit: qsTr("Quit GameScrcpy") })
+                    }
+                }
+
+                SettingCard {
+                    objectName: "updatesCard"
+                    title: qsTr("Updates")
+                    iconName: "refresh-cw"
+                    tone: "azure"
+
+                    SwitchSetting {
+                        objectName: "extensionUpdatesSwitch"
+                        path: "updates.extensions"
                     }
                 }
             }
@@ -1430,32 +1442,63 @@ Item {
                         }
                     }
                 }
-            }
 
-            Section {
-                name: "ai"
-                title: qsTr("AI")
-                info: [
-                    qsTr("The assistant in the key editor answers questions and changes the keys, the logic and the "
-                         + "blueprint of the profile you edit. Only when you send a message, it sends what you wrote, "
-                         + "the profile with its logic and, when it needs one, a picture of the phone's screen, to "
-                         + "the model service you choose here. Its changes wait in a draft until you apply them."),
-                    qsTr("AI clients on this computer can use GameScrcpy through MCP: look up the script API, try "
-                         + "logic on recordings, see a phone's picture, read the log, change profiles and run "
-                         + "scripts. They connect through a named pipe that only your Windows account can open; no "
-                         + "network port is opened.")
-                ].join("\n\n")
-                titleReserve: page.titleReserve
-                shown: page.shows(name, true)
+                SettingCard {
+                    objectName: "ownDevices"
+                    title: qsTr("Devices your own logic may use")
+                    iconName: "usb"
+                    tone: "amber"
+                    visible: !SettingsCatalog.searching && SettingsCatalog.device === "" && page.ownGrants.length > 0
 
-                AiSettings {
-                    objectName: "aiSettings"
-                    title: qsTr("AI model")
+                    AllowedDevices {
+                        owner: "mine"
+                    }
                 }
 
-                McpSettings {
-                    objectName: "mcpSettings"
-                    title: qsTr("Let other AI apps connect (MCP)")
+                SettingCard {
+                    objectName: "ownFolders"
+                    title: qsTr("Folders your own logic may use")
+                    iconName: "folder-open"
+                    tone: "amber"
+                    visible: !SettingsCatalog.searching && SettingsCatalog.device === "" && page.ownFolders.length > 0
+
+                    AllowedFolders {
+                        owner: "mine"
+                    }
+                }
+
+                SettingCard {
+                    objectName: "linksCard"
+                    title: qsTr("Extension links")
+                    iconName: "link"
+                    tone: "azure"
+                    visible: ExtensionLinks.portable && !SettingsCatalog.searching && SettingsCatalog.device === ""
+
+                    SettingsRow {
+                        objectName: "linksRow"
+                        width: parent ? parent.width : implicitWidth
+                        title: qsTr("Open gamescrcpy:// links with this copy")
+                        note: ExtensionLinks.registration === "this"
+                              ? qsTr("Links on web pages that install or show extensions open in this copy.")
+                              : ExtensionLinks.registration === "other"
+                                ? qsTr("Another copy of GameScrcpy opens these links now.")
+                                : qsTr("Web pages can offer extensions through gamescrcpy:// links. This portable copy "
+                                       + "opens them once you register it.")
+
+                        Button {
+                            objectName: "registerLinks"
+                            small: true
+                            iconName: "link"
+                            text: ExtensionLinks.registration === "this" ? qsTr("Remove gamescrcpy:// links")
+                                                                         : qsTr("Register gamescrcpy:// links")
+                            onClicked: {
+                                if (ExtensionLinks.registration === "this")
+                                    ExtensionLinks.unregisterLinks()
+                                else
+                                    ExtensionLinks.registerLinks()
+                            }
+                        }
+                    }
                 }
             }
 
@@ -1515,10 +1558,11 @@ Item {
         property bool shown: true
         default property alias cards: cardList.data
         property alias tools: toolRow.data
-        readonly property var ownPaths: SettingsCatalog.pageOverrides[name] ?? []
+        readonly property string owned: page.ownedPages[name] ?? ""
+        readonly property var ownPaths: SettingsCatalog.pageOverrides[owned] ?? []
         readonly property var brokenPaths: {
             const rows = SettingsCatalog.invalidOverrides[SettingsCatalog.device] ?? []
-            return rows.filter(row => (SettingsCatalog.entries[row.path] ?? {}).page === name)
+            return rows.filter(row => owned !== "" && (SettingsCatalog.entries[row.path] ?? {}).page === owned)
         }
 
         function forgetAll() {
