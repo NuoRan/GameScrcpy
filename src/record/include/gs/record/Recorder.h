@@ -22,6 +22,10 @@ struct RecorderOptions {
     double frameRate = 60.0;
     std::chrono::milliseconds rewriteEvery{3000};
     std::chrono::milliseconds keyFrameEvery{10'000};
+    std::chrono::microseconds limit{0};
+    std::size_t mostEvents = script::kMostSessionEvents;
+    std::size_t mostOperations = script::kMostSessionOperations;
+    bool soundOnly = false;
     std::shared_ptr<const Clock> clock;
 };
 
@@ -32,7 +36,15 @@ enum class RecordingProblem : std::uint8_t {
     SessionUnwritable,
     DiskSlow,
     WriteFailed,
+    SessionFull,
+    LimitReached,
     Failed,
+};
+
+enum class RecordingNotice : std::uint8_t {
+    None,
+    EventsNearlyFull,
+    OperationsNearlyFull,
 };
 
 struct RecorderSummary {
@@ -83,6 +95,7 @@ public:
     [[nodiscard]] bool hasVideo() const;
     [[nodiscard]] std::string problem() const;
     [[nodiscard]] RecordingProblem problemCode() const;
+    [[nodiscard]] RecordingNotice takeNotice();
     [[nodiscard]] const std::filesystem::path& folder() const noexcept;
     RecorderSummary stop();
 

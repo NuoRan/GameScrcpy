@@ -1,5 +1,7 @@
 #include "gs/record/Recording.h"
 
+#include "gs/record/Mp4Export.h"
+
 #include <algorithm>
 #include <format>
 #include <system_error>
@@ -82,13 +84,19 @@ std::string safeFileName(std::string_view name)
 
 std::filesystem::path exportPath(const std::filesystem::path& recording, std::size_t index)
 {
+    return exportPath(recording, Container::Mp4, false, index);
+}
+
+std::filesystem::path exportPath(const std::filesystem::path& recording, Container container, bool audioOnly,
+                                 std::size_t index)
+{
     const std::filesystem::path folder = folderOf(recording);
     const bool named = lowered(utf8Of(folder.extension())) == kRecordingExtension;
     std::string name = utf8Of(named ? folder.stem() : folder.filename());
     if (index > 0) {
         name += std::format(" ({})", index + 1);
     }
-    return folder.parent_path() / pathOf(name + ".mp4");
+    return folder.parent_path() / pathOf(name + "." + std::string(containerExtension(container, audioOnly)));
 }
 
 }

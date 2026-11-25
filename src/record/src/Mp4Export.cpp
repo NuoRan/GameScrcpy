@@ -18,6 +18,7 @@ extern "C" {
 #include <array>
 #include <cstring>
 #include <format>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -322,26 +323,31 @@ public:
         }
     }
 
-    [[nodiscard]] std::string open(const std::filesystem::path& file, const Segment& segment,
+    [[nodiscard]] std::string open(const std::filesystem::path& file, Container container, const Segment* segment,
                                    const AudioCursor* audio)
     {
+        m_label = container == Container::Mkv ? "the MKV" : "the MP4";
         const std::string name = utf8Of(file);
-        if (const int made = avformat_alloc_output_context2(&m_context, nullptr, "mp4", name.c_str()); made < 0) {
-            return failure("preparing the MP4", made);
+        const std::string format(containerName(container));
+        if (const int made = avformat_alloc_output_context2(&m_context, nullptr, format.c_str(), name.c_str());
+            made < 0) {
+            return failure("preparing " + m_label, made);
         }
-        AVStream* video = avformat_new_stream(m_context, nullptr);
-        if (video == nullptr) {
-            return failure("adding the picture", AVERROR(ENOMEM));
+        if (segment != nullptr) {
+            AVStream* video = avformat_new_stream(m_context, nullptr);
+            if (video == nullptr) {
+                return failure("adding the picture", AVERROR(ENOMEM));
+            }
+            video->time_base = kVideoTimeBase;
+            video->codecpar->codec_type = AVMEDIA_TYPE_VIDEO;
+            video->codecpar->codec_id = codecOf(segment->info.codec);
+            video->codecpar->width = segment->info.frameWidth;
+            video->codecpar->height = segment->info.frameHeight;
+            if (!attach(*video->codecpar, segment->config)) {
+                return failure("adding the picture", AVERROR(ENOMEM));
+            }
+            m_video = video->index;
         }
-        video->time_base = kVideoTimeBase;
-        video->codecpar->codec_type = AVMEDIA_TYPE_VIDEO;
-        video->codecpar->codec_id = codecOf(segment.info.codec);
-        video->codecpar->width = segment.info.frameWidth;
-        video->codecpar->height = segment.info.frameHeight;
-        if (!attach(*video->codecpar, segment.config)) {
-            return failure("adding the picture", AVERROR(ENOMEM));
-        }
-        m_video = video->index;
         if (audio != nullptr) {
             AVStream* sound = avformat_new_stream(m_context, nullptr);
             if (sound == nullptr) {
@@ -359,11 +365,14 @@ public:
             }
             m_audio = sound->index;
         }
+        if (m_video < 0 && m_audio < 0) {
+            return "the recording has neither a picture nor a sound to save";
+        }
         if (const int opened = avio_open(&m_context->pb, name.c_str(), AVIO_FLAG_WRITE); opened < 0) {
             return failure("creating the file", opened);
         }
         if (const int written = avformat_write_header(m_context, nullptr); written < 0) {
-            return failure("writing the MP4 header", written);
+            return failure("writing " + m_label + " header", written);
         }
         return {};
     }
@@ -397,7 +406,7 @@ public:
     [[nodiscard]] std::string finish()
     {
         if (const int written = av_write_trailer(m_context); written < 0) {
-            return failure("finishing the MP4", written);
+            return failure("finishing " + m_label, written);
         }
         if (const int closed = avio_closep(&m_context->pb); closed < 0) {
             return failure("closing the file", closed);
@@ -431,6 +440,7 @@ private:
     std::int64_t m_lastVideo = -1;
     bool m_heldBack = false;
     std::int64_t m_lastAudio = -1;
+    std::string m_label = "the MP4";
 };
 
 struct Owned {
@@ -551,29 +561,40 @@ std::int64_t microsecondsOf(std::int64_t samples, std::int64_t rate) noexcept
     return samples * 1'000'000 / rate;
 }
 
-Expected<ExportedVideo, std::string> exportSegment(const std::filesystem::path& file, const std::filesystem::path& video,
-                                                   const Segment& segment, AudioCursor& audio, std::int64_t until)
+Expected<ExportedVideo, std::string> exportSegment(const std::filesystem::path& file, Container container,
+                                                   const std::filesystem::path& video, const Segment* segment,
+                                                   AudioCursor& audio, std::int64_t from, std::int64_t until)
 {
-    const std::optional<std::int64_t> firstSound = audio.reach(segment.firstPts, until);
-    const bool sound = firstSound && *firstSound - segment.firstPts <= kLongestSoundStartUs;
+    const std::optional<std::int64_t> firstSound = audio.reach(from, until);
+    if (segment == nullptr && !firstSound) {
+        return makeUnexpected(std::string("the recording has no sound"));
+    }
+    const bool sound = firstSound && (segment == nullptr || *firstSound - segment->firstPts <= kLongestSoundStartUs);
+    const std::int64_t soundStart = segment != nullptr && sound ? segment->firstPts : firstSound.value_or(from);
     const std::filesystem::path part = file.parent_path() / (file.filename().wstring() + L".part");
     std::string problem;
     {
         Muxer muxer;
-        problem = muxer.open(part, segment, sound ? &audio : nullptr);
+        problem = muxer.open(part, container, segment, sound ? &audio : nullptr);
         MediaReader frames(video, protocol::MediaChannel::Video);
-        frames.seek(segment.start);
-        std::optional<Owned> picture = problem.empty() ? nextFrame(frames, segment) : std::nullopt;
-        SoundTrack track(audio, audio.info(), segment.firstPts, until);
+        std::optional<Owned> picture;
+        if (problem.empty() && segment != nullptr) {
+            frames.seek(segment->start);
+            picture = nextFrame(frames, *segment);
+        }
+        SoundTrack track(audio, audio.info(), soundStart, until);
         std::optional<SoundClip> clip = problem.empty() && sound ? track.next() : std::nullopt;
         while (problem.empty() && (picture || clip)) {
             const std::int64_t clipUs = clip ? microsecondsOf(clip->ptsSamples, track.rate()) : 0;
-            if (picture && (!clip || picture->ptsUs - segment.firstPts <= clipUs)) {
-                std::optional<Owned> following = nextFrame(frames, segment);
-                const std::int64_t lasts = following ? following->ptsUs - picture->ptsUs : segment.gapUs();
-                problem = muxer.writeVideo(picture->ptsUs - segment.firstPts, lasts, picture->key, picture->data);
+            if (picture && segment != nullptr && (!clip || picture->ptsUs - segment->firstPts <= clipUs)) {
+                std::optional<Owned> following = nextFrame(frames, *segment);
+                const std::int64_t lasts = following ? following->ptsUs - picture->ptsUs : segment->gapUs();
+                problem = muxer.writeVideo(picture->ptsUs - segment->firstPts, lasts, picture->key, picture->data);
                 picture = std::move(following);
                 continue;
+            }
+            if (!clip) {
+                break;
             }
             problem = muxer.writeSound(clip->ptsSamples, clip->samples, clip->data);
             clip = track.next();
@@ -590,12 +611,13 @@ Expected<ExportedVideo, std::string> exportSegment(const std::filesystem::path& 
     if (const std::error_code moved = platform::replaceFile(part, file, platform::WhenBusy::Wait)) {
         std::error_code ignored;
         std::filesystem::remove(part, ignored);
-        return makeUnexpected("the video cannot be saved as " + utf8Of(file) + ": " + moved.message());
+        return makeUnexpected("the recording cannot be saved as " + utf8Of(file) + ": " + moved.message());
     }
     return ExportedVideo{.file = file,
-                         .durationUs = segment.lastPts - segment.firstPts + segment.gapUs(),
-                         .width = segment.info.frameWidth,
-                         .height = segment.info.frameHeight,
+                         .durationUs = segment != nullptr ? segment->lastPts - segment->firstPts + segment->gapUs()
+                                                          : until - soundStart,
+                         .width = segment != nullptr ? segment->info.frameWidth : 0,
+                         .height = segment != nullptr ? segment->info.frameHeight : 0,
                          .audio = sound};
 }
 
@@ -606,14 +628,49 @@ std::vector<std::uint8_t> opusSilencePacket(int channels)
     return {static_cast<std::uint8_t>(channels == 1 ? 0xF8 : 0xFC), 0xFF, 0xFE};
 }
 
-Expected<std::vector<ExportedVideo>, std::string> exportMp4(const std::filesystem::path& recording)
+std::string_view containerExtension(Container container, bool audioOnly) noexcept
+{
+    if (audioOnly) {
+        return container == Container::Mkv ? std::string_view("mka") : std::string_view("m4a");
+    }
+    return container == Container::Mkv ? std::string_view("mkv") : std::string_view("mp4");
+}
+
+std::string_view containerName(Container container) noexcept
+{
+    return container == Container::Mkv ? std::string_view("matroska") : std::string_view("mp4");
+}
+
+Expected<std::vector<ExportedVideo>, std::string> exportMedia(const std::filesystem::path& recording,
+                                                              ExportOptions options)
 {
     const auto opened = openRecording(recording);
     if (!opened) {
         return makeUnexpected(opened.error());
     }
-    if (opened->video.empty()) {
-        return makeUnexpected(std::string("the recording has no picture"));
+    if (opened->video.empty() && opened->audio.empty()) {
+        return makeUnexpected(std::string("the recording has neither a picture nor a sound"));
+    }
+    AudioCursor audio(opened->audio);
+    std::vector<ExportedVideo> exported;
+    if (options.audioOnly || opened->video.empty()) {
+        const std::optional<std::int64_t> first = audio.reach(0, std::numeric_limits<std::int64_t>::max());
+        if (!first) {
+            return makeUnexpected(std::string("the recording has no sound that can be saved"));
+        }
+        std::int64_t until = opened->session.durationMs > 0 ? opened->session.durationMs * 1000
+                                                          : std::numeric_limits<std::int64_t>::max();
+        until = std::max<std::int64_t>(until, *first + 1);
+        auto written = exportSegment(exportPath(opened->folder, options.container, true, 0), options.container,
+                                     opened->video, nullptr, audio, *first, until);
+        if (!written) {
+            return makeUnexpected(written.error());
+        }
+        if (audio.truncated()) {
+            written->truncated = true;
+        }
+        exported.push_back(std::move(*written));
+        return exported;
     }
     MediaReader reader(opened->video, protocol::MediaChannel::Video);
     if (!reader.opened()) {
@@ -623,13 +680,12 @@ Expected<std::vector<ExportedVideo>, std::string> exportMp4(const std::filesyste
     if (segments.empty()) {
         return makeUnexpected(std::string("the recording has no picture that can be shown"));
     }
-    AudioCursor audio(opened->audio);
-    std::vector<ExportedVideo> exported;
     for (std::size_t index = 0; index < segments.size(); ++index) {
         const Segment& segment = segments[index];
         const std::int64_t until =
             index + 1 < segments.size() ? segments[index + 1].firstPts : segment.lastPts + segment.gapUs();
-        auto written = exportSegment(exportPath(opened->folder, index), opened->video, segment, audio, until);
+        auto written = exportSegment(exportPath(opened->folder, options.container, false, index), options.container,
+                                     opened->video, &segment, audio, segment.firstPts, until);
         if (!written) {
             return makeUnexpected(written.error());
         }
@@ -639,6 +695,11 @@ Expected<std::vector<ExportedVideo>, std::string> exportMp4(const std::filesyste
         exported.back().truncated = true;
     }
     return exported;
+}
+
+Expected<std::vector<ExportedVideo>, std::string> exportMp4(const std::filesystem::path& recording)
+{
+    return exportMedia(recording, ExportOptions{});
 }
 
 }

@@ -105,8 +105,8 @@ struct Session {
 inline constexpr std::string_view kSessionFormat = "gamescrcpy.session";
 inline constexpr int kSessionVersion = 2;
 inline constexpr std::int64_t kDefaultSessionStartMs = 1'767'225'600'000;
-inline constexpr std::size_t kMostSessionEvents = 100'000;
-inline constexpr std::size_t kMostSessionOperations = 1'000'000;
+inline constexpr std::size_t kMostSessionEvents = 1'000'000;
+inline constexpr std::size_t kMostSessionOperations = 2'000'000;
 inline constexpr std::int64_t kLongestSessionUs = 24LL * 3600 * 1'000'000;
 
 [[nodiscard]] Expected<Session, std::string> parseSession(std::string_view text);

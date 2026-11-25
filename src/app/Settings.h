@@ -481,10 +481,21 @@ struct Picture {
     friend bool operator==(const Picture&, const Picture&) = default;
 };
 
+enum class RecordingContainer : std::uint8_t { Mp4, Mkv };
+inline constexpr std::array<std::string_view, 2> kRecordingContainerNames{"mp4", "mkv"};
+
+enum class RecordingLimit : std::uint8_t { Off, M5, M10, M30, M60, Custom };
+inline constexpr std::array<std::string_view, 6> kRecordingLimitNames{"off", "5", "10", "30", "60", "custom"};
+
 struct Capture {
     static constexpr std::size_t kMaxFolderLength = 1024;
+    static constexpr std::int64_t kLongestLimitMinutes = 1440;
 
     std::string folder;
+    RecordingContainer container = RecordingContainer::Mp4;
+    RecordingLimit limit = RecordingLimit::Off;
+    std::int32_t limitMinutes = 15;
+    bool soundOnly = false;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -494,10 +505,35 @@ struct Capture {
                 .description = GS_TRANSLATE_NOOP("Settings", "Empty uses GameScrcpy in your Videos folder."),
                 .keywords = GS_TRANSLATE_NOOP("Settings", "recording record video folder location save path mp4"),
                 .live = true});
+        v.choice("container", m.container, kRecordingContainerNames,
+                 {.title = GS_TRANSLATE_NOOP("Settings", "Recording format"),
+                  .description = GS_TRANSLATE_NOOP("Settings", "MKV keeps a recording readable even if the program or "
+                                                               "the computer stops in the middle of it."),
+                  .keywords = GS_TRANSLATE_NOOP("Settings", "recording format container mkv matroska mp4 video file"),
+                  .live = true});
+        v.boolean("soundOnly", m.soundOnly,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Record only the sound"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Leaves the picture out of the recording; needs a "
+                                                                "session with sound."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "recording sound only audio no picture music"),
+                   .live = true});
+        v.choice("limit", m.limit, kRecordingLimitNames,
+                 {.title = GS_TRANSLATE_NOOP("Settings", "Stop the recording by itself"),
+                  .description = GS_TRANSLATE_NOOP("Settings", "A recording that reaches this length stops and says "
+                                                               "why."),
+                  .keywords = GS_TRANSLATE_NOOP("Settings", "recording stop limit minutes duration length time limit"),
+                  .live = true});
+        v.integer("limitMinutes", m.limitMinutes, 1, kLongestLimitMinutes,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Minutes until the recording stops"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Used when the length above is Custom."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "recording limit custom minutes length duration"),
+                   .live = true});
     }
 
     friend bool operator==(const Capture&, const Capture&) = default;
 };
+
+[[nodiscard]] std::int32_t recordingLimitMinutes(const Capture& capture);
 
 struct Screenshots {
     static constexpr std::size_t kMaxFolderLength = 1024;
@@ -1032,6 +1068,7 @@ struct Entry {
 [[nodiscard]] const Entry* findSetting(std::string_view path);
 [[nodiscard]] std::optional<Value> valueOf(const Settings& settings, std::string_view path);
 [[nodiscard]] bool assign(Settings& settings, std::string_view path, const Value& value);
+[[nodiscard]] std::int32_t recordingLimitMinutes(const Capture& capture);
 
 inline constexpr std::string_view kDevicesFormat = "gamescrcpy.devices";
 inline constexpr int kDevicesVersion = 1;

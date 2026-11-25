@@ -41,6 +41,10 @@ Dialog {
         Recordings.exportVideo(dialog.info.folder ?? "", dialog.info.serial ?? "")
     }
 
+    function exportSound() {
+        Recordings.exportSound(dialog.info.folder ?? "", dialog.info.serial ?? "")
+    }
+
     function exportWith(exporter: var) {
         dialog.close()
         exportPicker.exporter = exporter
@@ -180,6 +184,14 @@ Dialog {
                         onTriggered: dialog.chooseTestProfile()
                     }
 
+                    MenuItem {
+                        objectName: "saveSound"
+                        iconName: "volume-2"
+                        text: qsTr("Save the sound only…")
+                        enabled: (dialog.info.sound ?? false) === true
+                        onTriggered: dialog.exportSound()
+                    }
+
                     Instantiator {
                         model: Recordings.exporters
 
@@ -195,7 +207,7 @@ Dialog {
                             onTriggered: dialog.exportWith(exportItem.modelData)
                         }
 
-                        onObjectAdded: (index, object) => moreMenu.insertItem(2 + index, object as Item)
+                        onObjectAdded: (index, object) => moreMenu.insertItem(3 + index, object as Item)
                         onObjectRemoved: (index, object) => moreMenu.removeItem(object as Item)
                     }
 

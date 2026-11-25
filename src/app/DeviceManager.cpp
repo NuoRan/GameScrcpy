@@ -44,6 +44,7 @@
 #include "ScriptWorkbench.h"
 #include "Screenshots.h"
 #include "SessionController.h"
+#include "Settings.h"
 #include "SetupGuide.h"
 #include "SystemPanelService.h"
 #include "TaskLibrary.h"
@@ -545,6 +546,15 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
         }
     });
     connect(m_recordings, &Recordings::exported, this, &DeviceManager::recordingExported);
+    connect(m_recordings, &Recordings::notice, this, [this](const QString& serial, const QString& text) {
+        const int at = indexOf(serial);
+        if (at < 0) {
+            return;
+        }
+        if (Row& row = m_rows[static_cast<std::size_t>(at)]; row.mirror != nullptr) {
+            row.mirror->showToast(text, QStringLiteral("timer"));
+        }
+    });
     m_panels = std::make_unique<SystemPanelService>(
         *this, [this](const QString& serial, protocol::SystemPanelAction action) { showSystemPanel(serial, action); });
     connect(this, &DeviceManager::countsChanged, this, &DeviceManager::syncPanelReach);
@@ -4235,6 +4245,18 @@ ProblemText::Message DeviceManager::startRecording(Row& row)
     }
     start.device = deviceInfoOf(row);
     start.frameRate = row.refreshHz > 0.0 ? row.refreshHz : 60.0;
+    const settings::Settings wanted = m_settings.effective(row.deviceId.toStdString());
+    start.container = wanted.capture.container == settings::RecordingContainer::Mkv ? record::Container::Mkv
+                                                                                   : record::Container::Mp4;
+    if (const std::int32_t minutes = settings::recordingLimitMinutes(wanted.capture); minutes > 0) {
+        start.limit = std::chrono::minutes{minutes};
+    }
+    if (wanted.capture.soundOnly) {
+        if (!start.sound) {
+            return ProblemText::of("record.sound-only-needs-sound");
+        }
+        start.soundOnly = true;
+    }
     start.thumbnail = [this, serial] { return recordingThumbnail(serial); };
     if (feed != nullptr) {
         start.dropped = [feed] { return feed->droppedFrames(); };

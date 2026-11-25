@@ -4,11 +4,14 @@
 #include <gs/script/Session.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <string_view>
 
 namespace gs::record {
+
+enum class Container : std::uint8_t;
 
 inline constexpr std::string_view kSessionFile = "session.json";
 inline constexpr std::string_view kVideoFile = "video.media";
@@ -25,6 +28,8 @@ struct Recording {
 [[nodiscard]] bool isRecordingFolder(const std::filesystem::path& path);
 [[nodiscard]] Expected<Recording, std::string> openRecording(const std::filesystem::path& folder);
 [[nodiscard]] std::string safeFileName(std::string_view name);
+[[nodiscard]] std::filesystem::path exportPath(const std::filesystem::path& recording, Container container,
+                                              bool audioOnly, std::size_t index);
 [[nodiscard]] std::filesystem::path exportPath(const std::filesystem::path& recording, std::size_t index);
 
 }

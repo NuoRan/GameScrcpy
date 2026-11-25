@@ -443,7 +443,7 @@ std::optional<std::string> readRecording(const Json& root, Session& session)
         return std::nullopt;
     }
     if (!operations->is_array() || operations->size() > kMostSessionOperations) {
-        return at("$.operations", "must be a list of at most 1000000 operations");
+        return at("$.operations", "must be a list of at most 2000000 operations");
     }
     session.operations.reserve(operations->size());
     for (std::size_t index = 0; index < operations->size(); ++index) {
@@ -593,7 +593,7 @@ Expected<Session, std::string> parseSession(std::string_view text)
     }
     if (const auto events = root.find("events"); events != root.end()) {
         if (!events->is_array() || events->size() > kMostSessionEvents) {
-            return makeUnexpected(at("$.events", "must be a list of at most 100000 events"));
+            return makeUnexpected(at("$.events", "must be a list of at most 1000000 events"));
         }
         for (std::size_t index = 0; index < events->size(); ++index) {
             SessionEvent event;

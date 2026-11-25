@@ -65,6 +65,9 @@ constexpr Template kTemplates[] = {
     {"record.folder-unwritable", QT_TRANSLATE_NOOP("Problem", "The recording folder cannot be made"), 0},
     {"record.disk-slow", QT_TRANSLATE_NOOP("Problem", "The disk does not keep up with the recording"), 0},
     {"record.write-failed", QT_TRANSLATE_NOOP("Problem", "The recording could not be written to the disk"), 0},
+    {"record.session-full", QT_TRANSLATE_NOOP("Problem", "The recording stopped: one session file holds no more events or operations"), 0},
+    {"record.time-limit", QT_TRANSLATE_NOOP("Problem", "The recording stopped after the length it was set to stop at"), 0},
+    {"record.sound-only-needs-sound", QT_TRANSLATE_NOOP("Problem", "Only the sound cannot be recorded: this session has no sound to record"), 0},
     {"record.session-write-failed", QT_TRANSLATE_NOOP("Problem", "The recording's session file cannot be written"), 0},
     {"record.start-folder-failed", QT_TRANSLATE_NOOP("Problem", "The recording folder %1 cannot be made"), 1},
     {"record.start-failed", QT_TRANSLATE_NOOP("Problem", "The recording could not start"), 0},
@@ -156,6 +159,10 @@ ProblemText::Message ProblemText::forRecording(const record::RecordingProblem pr
         return of("record.disk-slow", {}, english);
     case record::RecordingProblem::WriteFailed:
         return of("record.write-failed", {}, english);
+    case record::RecordingProblem::SessionFull:
+        return of("record.session-full", {}, english);
+    case record::RecordingProblem::LimitReached:
+        return of("record.time-limit", {}, english);
     case record::RecordingProblem::Failed:
         return of("record.failed", {}, english);
     }

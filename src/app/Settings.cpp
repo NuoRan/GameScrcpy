@@ -934,6 +934,25 @@ bool assign(Settings& settings, std::string_view path, const Value& value)
     return setter.assigned;
 }
 
+std::int32_t recordingLimitMinutes(const Capture& capture)
+{
+    switch (capture.limit) {
+    case RecordingLimit::Off:
+        return 0;
+    case RecordingLimit::M5:
+        return 5;
+    case RecordingLimit::M10:
+        return 10;
+    case RecordingLimit::M30:
+        return 30;
+    case RecordingLimit::M60:
+        return 60;
+    case RecordingLimit::Custom:
+        break;
+    }
+    return std::clamp<std::int32_t>(capture.limitMinutes, 1, Capture::kLongestLimitMinutes);
+}
+
 bool languageTag(std::string_view text) noexcept
 {
     const auto lower = [](char c) { return c >= 'a' && c <= 'z'; };
