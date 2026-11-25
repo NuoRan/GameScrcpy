@@ -1,6 +1,7 @@
 #include "FakeAdbServer.h"
 
 #include "gs/adb/AdbClient.h"
+#include "gs/base/Log.h"
 
 #include <doctest/doctest.h>
 
@@ -13,6 +14,7 @@
 #include <fstream>
 #include <future>
 #include <iterator>
+#include <mutex>
 #include <stop_token>
 #include <thread>
 #include <utility>
@@ -471,13 +473,92 @@ TEST_CASE("adb client: shell failures")
     const AdbClient client(server.port());
 
     reply = "OKAY" + shellPacket(1, "partial");
-    CHECK(client.shell("emulator-5556", "x").error().kind == AdbErrorKind::Io);
+    CHECK(client.shell("emulator-5556", "x").error().kind == AdbErrorKind::ShellUnreadable);
     reply = "OKAY" + shellPacket(3, "");
-    CHECK(client.shell("emulator-5556", "x").error().kind == AdbErrorKind::Protocol);
+    CHECK(client.shell("emulator-5556", "x").error().kind == AdbErrorKind::ShellUnreadable);
     reply = "OKAY" + std::string("\x01\xFF\xFF\xFF\x7F", 5);
-    CHECK(client.shell("emulator-5556", "x").error().kind == AdbErrorKind::Protocol);
+    CHECK(client.shell("emulator-5556", "x").error().kind == AdbErrorKind::ShellUnreadable);
     reply = "FAIL" + FakeConnection::prefixed("closed");
     CHECK(client.shell("emulator-5556", "x").error().message == "closed");
+}
+
+TEST_CASE("R12: a shell that does not packet its answer is told apart from a connection that broke")
+{
+    std::string reply;
+    FakeAdbServer server([&](FakeConnection& c) {
+        acceptTransport(c);
+        (void)c.readRequest();
+        c.write(reply);
+    });
+    const AdbClient client(server.port());
+
+    reply = "OKAY" + std::string("\x32\x31\x0a\x03\x01\x00\x00\x00\x00", 9);
+    const auto unpacketed = client.shell("emulator-5556", "getprop ro.build.version.sdk");
+    REQUIRE_FALSE(unpacketed);
+    CHECK(unpacketed.error().kind == AdbErrorKind::ShellUnreadable);
+    CHECK(unpacketed.error().message == "malformed shell packet");
+
+    reply = "OKAY" + shellPacket(1, "21\n") + shellPacket(3, std::string(1, '\0'));
+    const auto packet = client.shell("emulator-5556", "getprop ro.build.version.sdk");
+    REQUIRE(packet);
+    CHECK(packet->out == "21\n");
+    CHECK(packet->exitCode == 0);
+
+    reply = "OKAY" + shellPacket(1, "21\n");
+    const auto ended = client.shell("emulator-5556", "getprop ro.build.version.sdk");
+    REQUIRE_FALSE(ended);
+    CHECK(ended.error().kind == AdbErrorKind::ShellUnreadable);
+    CHECK(ended.error().message == "the shell ended without an exit status");
+}
+
+TEST_CASE("R12: an unreadable shell answer writes its first bytes to the log")
+{
+    FakeAdbServer server([](FakeConnection& c) {
+        acceptTransport(c);
+        CHECK(c.readRequest() == "shell,v2,raw:getprop ro.build.version.sdk");
+        c.write("OKAY" + std::string("\x32\x31\x0a\x03\x01\x00\x00\x00\x00", 9));
+    });
+    struct RecordedLine {
+        gs::log::Level level = gs::log::Level::Info;
+        std::string category;
+        std::string message;
+    };
+    struct RecordingSink final : gs::log::Sink {
+        mutable std::mutex mutex;
+        std::vector<RecordedLine> lines;
+
+        void write(const gs::log::Record& record) noexcept override
+        {
+            const std::lock_guard lock(mutex);
+            lines.push_back({record.level, std::string(record.category), std::string(record.message)});
+        }
+    } sink;
+    struct Scope {
+        explicit Scope(gs::log::Sink* next) : previous(gs::log::sink())
+        {
+            gs::log::setSink(next);
+            gs::log::setMinimumLevel(gs::log::Level::Warning);
+        }
+        ~Scope()
+        {
+            gs::log::setSink(previous);
+            gs::log::setMinimumLevel(gs::log::Level::Info);
+        }
+        Scope(const Scope&) = delete;
+        Scope& operator=(const Scope&) = delete;
+        gs::log::Sink* previous = nullptr;
+    } scope(&sink);
+
+    const auto result = AdbClient(server.port()).shell("emulator-5556", "getprop ro.build.version.sdk");
+    REQUIRE_FALSE(result);
+    const std::lock_guard lock(sink.mutex);
+    const auto found = std::ranges::find_if(sink.lines, [](const RecordedLine& line) {
+        return line.level == gs::log::Level::Warning && line.category == "adb";
+    });
+    REQUIRE(found != sink.lines.end());
+    CHECK(found->message.find("getprop ro.build.version.sdk") != std::string::npos);
+    CHECK(found->message.find("9 bytes arrived") != std::string::npos);
+    CHECK(found->message.find("32310a0301") != std::string::npos);
 }
 
 TEST_CASE("adb client: an unknown device is rejected at the transport switch")

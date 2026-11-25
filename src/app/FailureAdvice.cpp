@@ -101,6 +101,10 @@ Advice FailureAdvice::forFailure(const session::SessionFailure& failure, bool wi
     case FailureKind::DisplaySizeUnknown:
         return {tr("This phone's screen size is not known yet"),
                 tr("Touches and independent displays need it. Mirror the phone's screen once, then try again.")};
+    case FailureKind::ShellUnreadable:
+        return {tr("This phone's adb shell answers in a form GameScrcpy cannot read"),
+                tr("Other adb commands may still work; the phone's shell service behaves differently on this system. "
+                   "Export the diagnostics and report it so it can be looked at.")};
     }
     return {};
 }
