@@ -43,8 +43,8 @@ $ConfigureFlags = @(
     '--disable-programs', '--disable-doc', '--disable-network',
     '--disable-avdevice', '--disable-avfilter', '--disable-swscale',
     '--enable-w32threads', '--enable-d3d11va', '--enable-libdav1d',
-    '--enable-decoder=h264,hevc,av1,libdav1d,opus,aac',
-    '--enable-parser=h264,hevc,av1,opus,aac',
+    '--enable-decoder=h264,hevc,av1,libdav1d,opus,aac,flac',
+    '--enable-parser=h264,hevc,av1,opus,aac,flac',
     '--enable-hwaccel=h264_d3d11va,h264_d3d11va2,hevc_d3d11va,hevc_d3d11va2,av1_d3d11va,av1_d3d11va2',
     '--enable-muxer=mp4', '--enable-protocol=file'
 )

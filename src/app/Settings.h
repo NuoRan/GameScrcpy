@@ -312,8 +312,13 @@ struct Display {
     friend bool operator==(const Display&, const Display&) = default;
 };
 
+enum class SoundSource : std::uint8_t { System, Microphone };
+inline constexpr std::array<std::string_view, 2> kSoundSourceNames{"system", "microphone"};
+
 struct Audio {
     bool enabled = true;
+    SoundSource source = SoundSource::System;
+    bool phoneSound = false;
     std::int32_t bitrateKbps = 128;
 
     template <typename V, typename Self>
@@ -323,6 +328,19 @@ struct Audio {
                   {.title = GS_TRANSLATE_NOOP("Settings", "Sound"),
                    .description = GS_TRANSLATE_NOOP("Settings", "Android 11 and later."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "audio sound volume"),
+                   .scope = Scope::Device});
+        v.choice("source", m.source, kSoundSourceNames,
+                 {.title = GS_TRANSLATE_NOOP("Settings", "Sound source"),
+                  .description = GS_TRANSLATE_NOOP("Settings", "The microphone takes the phone's voice instead of "
+                                                               "the sound it plays."),
+                  .keywords = GS_TRANSLATE_NOOP("Settings", "microphone mic record voice audio source sound narrate"),
+                  .scope = Scope::Device});
+        v.boolean("phoneSound", m.phoneSound,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "The phone keeps playing"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Android 13 and later. Some apps do not allow "
+                                                                "their sound to be taken, and stay silent here."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "phone speaker keep playing duplicate audio dup "
+                                                             "device sound"),
                    .scope = Scope::Device});
         v.integer("bitrateKbps", m.bitrateKbps, 32, 512,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Sound bit rate"),

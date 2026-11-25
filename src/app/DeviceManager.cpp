@@ -4548,10 +4548,19 @@ QVariantMap DeviceManager::phoneDetails(const QString& deviceId) const
         return {};
     }
     for (const Row& row : m_rows) {
-        if (identityOf(row) != deviceId || (row.screen.isEmpty() && row.codecs.isEmpty())) {
+        if (identityOf(row) != deviceId ||
+            (row.screen.isEmpty() && row.codecs.isEmpty() && row.androidRelease.isEmpty())) {
             continue;
         }
         QVariantMap details{{QStringLiteral("codecs"), row.codecs}};
+        if (!row.androidRelease.isEmpty()) {
+            const QString release = row.androidRelease.section(u'.', 0, 0);
+            bool whole = false;
+            const int android = release.toInt(&whole);
+            if (whole) {
+                details.insert(QStringLiteral("android"), android);
+            }
+        }
         if (!row.screen.isEmpty()) {
             details.insert(QStringLiteral("longSide"), std::max(row.screen.width(), row.screen.height()));
             details.insert(QStringLiteral("shortSide"), std::min(row.screen.width(), row.screen.height()));
