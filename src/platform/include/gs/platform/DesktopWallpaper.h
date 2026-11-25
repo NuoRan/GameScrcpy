@@ -23,7 +23,7 @@ struct WallpaperFacts {
     std::uint32_t colour = 0;
     WallpaperArea monitor;
     WallpaperArea desktop;
-    std::string file;
+    std::wstring file;
 
     friend bool operator==(const WallpaperFacts&, const WallpaperFacts&) = default;
 };
