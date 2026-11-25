@@ -1472,8 +1472,6 @@ if(GS_BUILD_APP)
         ui/blueprint/BlueprintTests.cpp
         ui/blueprint/tst_canvas.qml
         ui/blueprint/tst_debug.qml
-        ui/blueprint/tst_files.qml
-        ui/blueprint/tst_keymap.qml
         ui/blueprint/tst_machine.qml
         ui/blueprint/tst_panels.qml
         ui/blueprint/tst_performance.qml
