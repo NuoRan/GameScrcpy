@@ -534,7 +534,6 @@ if(GS_BUILD_APP)
             unit/app/DemoFeedTests.cpp
             unit/app/DeviceBatchTests.cpp
             unit/app/DeviceIdentifierTests.cpp
-            unit/app/ThreadLifetimeTests.cpp
             unit/app/DeviceLinkFactsTests.cpp
             unit/app/DevicePresentationTests.cpp
             unit/app/DiagnosticsBundleTests.cpp
@@ -613,6 +612,7 @@ if(GS_BUILD_APP)
             unit/app/SystemPanelServiceTests.cpp
             unit/app/TaskExamplesTests.cpp
             unit/app/TaskLibraryTests.cpp
+            unit/app/ThreadLifetimeTests.cpp
             unit/app/TouchBoxSessionTests.cpp
             unit/app/TouchSinkContractTests.cpp
             unit/app/TouchSinkFakes.h
