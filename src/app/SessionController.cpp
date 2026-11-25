@@ -337,6 +337,7 @@ public:
                 controller->applyStatus();
                 controller->applyLaunch();
                 controller->applyMouse();
+                controller->applyShowTouches();
             } else {
                 controller->m_mouseReady = false;
                 controller->stopLatencyTest();
@@ -1044,6 +1045,29 @@ std::weak_ptr<record::Recorder> SessionController::recording() const
     return m_recorder;
 }
 
+void SessionController::setShowTouches(bool on)
+{
+    if (on == m_showTouches) {
+        return;
+    }
+    m_showTouches = on;
+    if (meter()) {
+        return;
+    }
+    sendShowTouches(on);
+}
+
+void SessionController::sendShowTouches(bool on)
+{
+    if (m_session == nullptr || m_phase != session::SessionPhase::Streaming ||
+        (m_capabilities & protocol::Welcome::kShowTouches) == 0) {
+        return;
+    }
+    protocol::SetShowTouches show;
+    show.on = on;
+    m_session->send(show);
+}
+
 bool SessionController::startLatencyTest()
 {
     if (meter()) {
@@ -1115,9 +1139,7 @@ void SessionController::endLatencyTest()
     m_channel->setTouchObserver({});
     m_frames->setShownListener({});
     if (m_session && m_phase == session::SessionPhase::Streaming) {
-        protocol::SetShowTouches show;
-        show.on = false;
-        m_session->send(show);
+        sendShowTouches(m_showTouches);
     }
     m_latency = ended->progress();
     if (m_latency->result) {
@@ -1505,6 +1527,13 @@ void SessionController::applyScreen()
 {
     if (m_screenOff) {
         sendScreen();
+    }
+}
+
+void SessionController::applyShowTouches()
+{
+    if (m_showTouches) {
+        sendShowTouches(true);
     }
 }
 

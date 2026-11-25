@@ -122,6 +122,7 @@ public:
     [[nodiscard]] const std::optional<LatencyProgress>& latencyTest() const noexcept { return m_latency; }
     void setRecorder(std::shared_ptr<record::Recorder> recorder);
     [[nodiscard]] std::weak_ptr<record::Recorder> recording() const;
+    void setShowTouches(bool on);
 
 signals:
     void stateChanged(const gs::session::SessionState& state);
@@ -170,6 +171,7 @@ private:
     void pollLatency();
     void endLatencyTest();
     void refuseLatencyTest();
+    void sendShowTouches(bool on);
 
     void computerClipboardChanged();
     void deviceClipboardChanged(const QString& text);
@@ -181,6 +183,7 @@ private:
     void applyOrientation();
     void applyLaunch();
     void applyMouse();
+    void applyShowTouches();
     void sendScreen();
     void sendOrientation();
     void applyStatus();
@@ -226,6 +229,7 @@ private:
     const std::shared_ptr<ControlChannel> m_channel = std::make_shared<ControlChannel>();
     mutable std::mutex m_meterMutex;
     std::shared_ptr<LatencyMeter> m_meter;
+    bool m_showTouches = false;
     mutable std::mutex m_recorderMutex;
     std::shared_ptr<record::Recorder> m_recorder;
     std::optional<LatencyProgress> m_latency;

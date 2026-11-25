@@ -2261,6 +2261,7 @@ void DeviceManager::connectDevice(const QString& serial)
     row.controller->setUsbPhone(row.usb);
     row.controller->setHostFactory(row.transported ? transportHost(*row.transported) : SessionController::HostFactory{});
     const settings::Settings chosen = m_settings.effective(row.deviceId.toStdString());
+    row.controller->setShowTouches(chosen.display.showTouches);
     if (row.controller->active()) {
         qInfo("%s is asked to connect while it is %s; the request waits for the session to stop", qUtf8Printable(row.name()),
               qUtf8Printable(FailureAdvice::phase(row.session().phase)));
@@ -8828,6 +8829,7 @@ void DeviceManager::applyLiveSettingsNow()
         syncTouchRate(row);
         if (row.controller != nullptr) {
             row.controller->setVideoPriority(effective.video.priority);
+            row.controller->setShowTouches(effective.display.showTouches);
         }
         if (row.mirror != nullptr) {
             row.mirror->setSharpness(effective.display.sharpness / 100.0);
@@ -9748,6 +9750,7 @@ void DeviceManager::openAppDisplay(const Row& phone, const QString& package, con
         controller->setHostFactory(transportHost(*phone.transported));
     }
     row.controller = controller;
+    controller->setShowTouches(m_settings.effective(row.deviceId.toStdString()).display.showTouches);
     qInfo("opening %s of %s on an independent display", desktop ? "the desktop" : qUtf8Printable(package),
           qUtf8Printable(row.host));
     const int at = static_cast<int>(m_rows.size());

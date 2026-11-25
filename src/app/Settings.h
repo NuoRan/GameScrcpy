@@ -250,6 +250,7 @@ struct Display {
     bool cameraGlow = true;
     bool screenOffWhileMirroring = false;
     bool stayAwake = false;
+    bool showTouches = false;
     EditingClose closeWhileEditing = EditingClose::Ask;
 
     template <typename V, typename Self>
@@ -301,6 +302,13 @@ struct Display {
                                                                 "and tasks are not frozen by the screen turning off."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "stay awake keep awake screen on sleep long session "
                                                              "charging idle afk"),
+                   .scope = Scope::Device});
+        v.boolean("showTouches", m.showTouches,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Show touches on the phone"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "The phone draws a dot wherever it is touched; the "
+                                                                "phone's own setting comes back when the session ends."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "show touches touch dots circles pointer tap display "
+                                                             "recording tutorial"),
                    .scope = Scope::Device});
         v.choice("closeWhileEditing", m.closeWhileEditing, kEditingCloseNames,
                  {.title = GS_TRANSLATE_NOOP("Settings", "Closing while editing keys"),
