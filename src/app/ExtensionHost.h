@@ -181,6 +181,7 @@ public:
     Q_INVOKABLE bool removeFolder(const QString& folder);
     Q_INVOKABLE bool isLocalFile(const QString& fileOrUrl) const;
     Q_INVOKABLE QVariantMap inspect(const QString& fileOrUrl) const;
+    Q_INVOKABLE QVariantList additionsOf(const QString& id) const;
     Q_INVOKABLE void installPackage(const QString& fileOrUrl);
     Q_INVOKABLE bool exportTo(const QString& id, const QString& version, const QString& fileOrUrl) const;
     Q_INVOKABLE QVariantMap inspectBundle(const QString& fileOrUrl) const;

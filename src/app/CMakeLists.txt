@@ -283,6 +283,8 @@ qt_add_qml_module(GameScrcpy
         DraftDiff.h
         ExtensionBisect.cpp
         ExtensionBisect.h
+        ExtensionAdditions.cpp
+        ExtensionAdditions.h
         ExtensionHealth.cpp
         ExtensionHealth.h
         ExtensionHelp.cpp
