@@ -37,22 +37,26 @@ void dropSuffix(QString& name, const QStringView suffix)
 QString instanceOf(const QString& serviceName)
 {
     QString name = serviceName.trimmed();
-    dropSuffix(name, u".local");
-    dropSuffix(name, u"._tcp");
-    dropSuffix(name, typeText(kConnectType));
-    dropSuffix(name, typeText(kPairingType));
     while (name.endsWith(u'.')) {
         name.chop(1);
     }
+    dropSuffix(name, u".local");
+    dropSuffix(name, typeText(kConnectType));
+    dropSuffix(name, typeText(kPairingType));
+    dropSuffix(name, u"._tcp");
     return name;
 }
 
 QString modelOf(QString serial)
 {
     serial = serial.trimmed();
-    dropSuffix(serial, typeText(kConnectType));
-    dropSuffix(serial, u"._tcp.local");
+    while (serial.endsWith(u'.')) {
+        serial.chop(1);
+    }
     dropSuffix(serial, u".local");
+    dropSuffix(serial, typeText(kConnectType));
+    dropSuffix(serial, typeText(kPairingType));
+    dropSuffix(serial, u"._tcp");
     if (serial.startsWith(u"adb-")) {
         serial = serial.mid(4);
         const qsizetype dash = serial.lastIndexOf(u'-');

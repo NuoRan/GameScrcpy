@@ -4,6 +4,7 @@
 
 #include <QCoreApplication>
 #include <QEventLoop>
+#include <QModelIndex>
 #include <QString>
 #include <QStringList>
 #include <QVariant>

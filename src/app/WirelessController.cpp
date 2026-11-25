@@ -66,7 +66,6 @@ WirelessController::WirelessController(adb::AdbClient adb, AppSettings& settings
     m_nearbyPhones->setConnect([this](const QString& address) { connectTo(address); });
     m_nearbyPhones->setPair([this](const QString& address, const QString& code) { pair(address, code); });
     connect(m_nearbyPhones, &NearbyPhones::phonesChanged, this, &WirelessController::refreshNearby);
-    connect(m_nearbyPhones, &NearbyPhones::discoveringChanged, this, &WirelessController::discoveringChanged);
     m_networkRounds.setInterval(kDeadlineCheck); // source-rule-allow R9: the search watches its own deadline; probe results arrive on the socket signals
     connect(&m_networkRounds, &QTimer::timeout, this, &WirelessController::networkTick);
 }
