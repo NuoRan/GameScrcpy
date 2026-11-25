@@ -252,71 +252,71 @@ Window {
                 border.color: Theme.glass.wellStroke
                 clip: true
 
-            Flickable {
-                id: outputScroll
+                Flickable {
+                    id: outputScroll
 
-                objectName: "adbConsoleOutput"
-                anchors.fill: parent
-                anchors.margins: Theme.space.md
-                contentWidth: width
-                contentHeight: outputText.paintedHeight
-                boundsBehavior: Flickable.StopAtBounds
-                clip: true
+                    objectName: "adbConsoleOutput"
+                    anchors.fill: parent
+                    anchors.margins: Theme.space.md
+                    contentWidth: width
+                    contentHeight: outputText.contentHeight
+                    boundsBehavior: Flickable.StopAtBounds
+                    clip: true
 
-                T.ScrollBar.vertical: ScrollBar {}
+                    T.ScrollBar.vertical: ScrollBar {}
 
-                onContentHeightChanged: {
-                    if (root.following)
-                        contentY = Math.max(0, contentHeight - height)
+                    onContentHeightChanged: {
+                        if (root.following)
+                            contentY = Math.max(0, contentHeight - height)
+                    }
+                    onContentYChanged: {
+                        const atEnd = atYEnd
+                        if (root.following !== atEnd)
+                            root.following = atEnd
+                    }
+
+                    TextEdit {
+                        id: outputText
+
+                        objectName: "adbConsoleOutputText"
+                        width: outputScroll.width
+                        readOnly: true
+                        selectByMouse: true
+                        persistentSelection: true
+                        textFormat: TextEdit.RichText
+                        wrapMode: TextEdit.WrapAnywhere
+                        color: Theme.colors.textPrimary
+                        selectionColor: Theme.colors.accentLine
+                        selectedTextColor: Theme.colors.textPrimary
+                        font.family: Theme.type.monoFamily
+                        font.pixelSize: Theme.type.mono.size
+                    }
                 }
-                onContentYChanged: {
-                    const atEnd = atYEnd
-                    if (root.following !== atEnd)
-                        root.following = atEnd
+
+                Text {
+                    objectName: "adbConsoleEmpty"
+                    anchors.centerIn: parent
+                    visible: outputText.length === 0
+                    textFormat: Text.PlainText
+                    text: qsTr("Commands run on the phone and print here")
+                    color: Theme.colors.textTertiary
+                    font.pixelSize: Theme.type.label.size
                 }
 
-                TextEdit {
-                    id: outputText
-
-                    objectName: "adbConsoleOutputText"
-                    width: outputScroll.width
-                    readOnly: true
-                    selectByMouse: true
-                    persistentSelection: true
-                    textFormat: TextEdit.RichText
-                    wrapMode: TextEdit.WrapAnywhere
-                    color: Theme.colors.textPrimary
-                    selectionColor: Theme.colors.accentLine
-                    selectedTextColor: Theme.colors.textPrimary
-                    font.family: Theme.type.monoFamily
-                    font.pixelSize: Theme.type.mono.size
+                Button {
+                    objectName: "adbConsoleBackToBottom"
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.margins: Theme.space.md
+                    visible: !root.following
+                    small: true
+                    text: qsTr("Back to the bottom")
+                    onClicked: {
+                        root.following = true
+                        outputScroll.contentY = Math.max(0, outputScroll.contentHeight - outputScroll.height)
+                    }
                 }
             }
-
-            Text {
-                objectName: "adbConsoleEmpty"
-                anchors.centerIn: parent
-                visible: outputText.length === 0
-                textFormat: Text.PlainText
-                text: qsTr("Commands run on the phone and print here")
-                color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.label.size
-            }
-
-            Button {
-                objectName: "adbConsoleBackToBottom"
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                anchors.margins: Theme.space.md
-                visible: !root.following
-                small: true
-                text: qsTr("Back to the bottom")
-                onClicked: {
-                    root.following = true
-                    outputScroll.contentY = Math.max(0, outputScroll.contentHeight - outputScroll.height)
-                }
-            }
-        }
 
         Item {
             id: inputRow
