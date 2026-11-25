@@ -9863,7 +9863,7 @@ std::vector<FixAction> DeviceManager::fixActionsOf(const Row& row) const
     }
     if (row.refusals.topic() == protocol::NoticeTopic::Video && row.refusals.code() != protocol::ErrorCode::None &&
         row.session().phase == session::SessionPhase::Streaming) {
-        const settings::Settings effective = m_settings.effective(row.deviceId.toStdString());
+        const settings::Settings effective = m_settings.effective(identityOf(row).toStdString());
         return Fixes::forVideoRefusal(row.refusals.code(), effective.video.displayId != 0);
     }
     return {};
