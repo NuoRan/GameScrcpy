@@ -23,13 +23,52 @@ void AudioRegulator::Average::push(float sample) noexcept
     value = (static_cast<float>(count - 1) * value + sample) / static_cast<float>(count);
 }
 
-AudioRegulator::AudioRegulator(int channels, int sampleRate, std::uint32_t targetFrames)
+AudioRegulator::AudioRegulator(int channels, int sampleRate, std::uint32_t targetFrames,
+                               std::uint32_t mostTargetFrames)
     : m_channels(channels),
       m_sampleRate(sampleRate),
       m_target(targetFrames),
-      m_capacity(targetFrames + static_cast<std::uint32_t>(sampleRate)),
-      m_ring(static_cast<std::size_t>(m_capacity) * static_cast<std::size_t>(channels))
+      m_capacity(std::max(targetFrames, mostTargetFrames) + static_cast<std::uint32_t>(sampleRate)),
+      m_ring(static_cast<std::size_t>(m_capacity) * static_cast<std::size_t>(channels)),
+      m_growTarget(targetFrames),
+      m_trimTarget(targetFrames)
 {
+}
+
+void AudioRegulator::setTarget(std::uint32_t targetFrames) noexcept
+{
+    m_target.store(targetFrames, std::memory_order_relaxed);
+}
+
+void AudioRegulator::growToTarget(std::uint32_t incoming) noexcept
+{
+    const std::uint32_t target = m_target.load(std::memory_order_relaxed);
+    if (target == m_growTarget) {
+        return;
+    }
+    m_growTarget = target;
+    const std::uint32_t level = buffered();
+    if (level + incoming < target) {
+        write(nullptr, target - level - incoming);
+    }
+    m_average.value = static_cast<float>(target);
+    m_average.count = 1;
+    m_sinceResync = 0;
+    m_compensating = false;
+    m_underflow.store(0, std::memory_order_relaxed);
+}
+
+void AudioRegulator::trimToTarget() noexcept
+{
+    const std::uint32_t target = m_target.load(std::memory_order_relaxed);
+    if (target == m_trimTarget) {
+        return;
+    }
+    m_trimTarget = target;
+    const std::uint32_t level = buffered();
+    if (level > target) {
+        skip(level - target);
+    }
 }
 
 std::uint32_t AudioRegulator::frames(std::uint32_t milliseconds) const noexcept
@@ -85,18 +124,29 @@ std::uint32_t AudioRegulator::read(float* data, std::uint32_t count) noexcept
     return count;
 }
 
+std::uint32_t AudioRegulator::skip(std::uint32_t count) noexcept
+{
+    const std::uint64_t tail = m_tail.load(std::memory_order_relaxed);
+    const std::uint64_t head = m_head.load(std::memory_order_acquire);
+    count = std::min(count, static_cast<std::uint32_t>(head - tail));
+    m_tail.store(tail + count, std::memory_order_release);
+    return count;
+}
+
 std::optional<Compensation> AudioRegulator::push(std::span<const float> samples, std::uint32_t inputFrames,
                                                  std::int64_t ptsUs)
 {
     std::optional<Compensation> result;
     const auto count = static_cast<std::uint32_t>(samples.size() / static_cast<std::size_t>(m_channels));
+    growToTarget(count);
+    const std::uint32_t target = m_target.load(std::memory_order_relaxed);
 
     if (m_nextPtsUs != 0 && ptsUs - m_nextPtsUs > kGapUs) {
         const std::uint32_t level = buffered();
-        if (level + count < m_target) {
-            write(nullptr, m_target - level - count);
+        if (level + count < target) {
+            write(nullptr, target - level - count);
         }
-        m_average.value = static_cast<float>(m_target);
+        m_average.value = static_cast<float>(target);
         m_sinceResync = 0;
         m_compensating = false;
         m_underflow.store(0, std::memory_order_relaxed);
@@ -105,7 +155,7 @@ std::optional<Compensation> AudioRegulator::push(std::span<const float> samples,
     m_nextPtsUs = ptsUs + static_cast<std::int64_t>(inputFrames) * 1'000'000 / m_sampleRate;
 
     const bool played = m_played.load(std::memory_order_acquire);
-    const std::uint32_t limit = played ? m_target * 11 / 10 + frames(60) : m_target + frames(10);
+    const std::uint32_t limit = played ? target * 11 / 10 + frames(60) : target + frames(10);
     const std::uint32_t level = buffered();
     const std::uint32_t excess = level + count > limit ? std::min(count, level + count - limit) : 0;
     const std::uint32_t written =
@@ -129,13 +179,13 @@ std::optional<Compensation> AudioRegulator::push(std::span<const float> samples,
     if (m_sinceResync >= static_cast<std::uint32_t>(m_sampleRate)) {
         m_sinceResync = 0;
         const double distance = static_cast<double>(kSpreadSeconds) * m_sampleRate;
-        const double error = static_cast<double>(m_target) - static_cast<double>(m_average.value);
+        const double error = static_cast<double>(target) - static_cast<double>(m_average.value);
         m_drift = std::clamp(m_drift + error / distance / kIntegralSeconds, -kMaxRate, kMaxRate);
         const double threshold = (m_compensating ? 1.0 : 4.0) * m_sampleRate / 1000;
         const double proportional = std::abs(error) < threshold ? 0.0 : error / distance;
         m_compensating = proportional != 0.0;
         double rate = std::clamp(m_drift + proportional, -kMaxRate, kMaxRate);
-        if (rate < 0 && buffered() < m_target) {
+        if (rate < 0 && buffered() < target) {
             rate = 0;
         }
         result = compensation(rate);
@@ -145,8 +195,9 @@ std::optional<Compensation> AudioRegulator::push(std::span<const float> samples,
 
 void AudioRegulator::pull(std::span<float> out) noexcept
 {
+    trimToTarget();
     const auto wanted = static_cast<std::uint32_t>(out.size() / static_cast<std::size_t>(m_channels));
-    if (!m_played.load(std::memory_order_relaxed) && buffered() < m_target) {
+    if (!m_played.load(std::memory_order_relaxed) && buffered() < m_target.load(std::memory_order_relaxed)) {
         std::ranges::fill(out, 0.0f);
         return;
     }

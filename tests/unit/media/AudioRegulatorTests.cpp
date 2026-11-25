@@ -239,3 +239,93 @@ TEST_CASE("a gap in the timestamps refills to the target with silence and resets
     CHECK(*compensation == Compensation{});
     CHECK(regulator.buffered() == kTarget);
 }
+
+TEST_CASE("R12: a delay larger than the plain buffer starts the sound that many frames later, and it stays ahead")
+{
+    const std::uint32_t delay = frames(60);
+    AudioRegulator plain(kChannels, kRate, kTarget, kTarget + frames(200));
+    AudioRegulator delayed(kChannels, kRate, kTarget + delay, kTarget + frames(200));
+    const std::vector<float> block(static_cast<std::size_t>(kBlock) * kChannels, 0.5f);
+    std::vector<float> out(static_cast<std::size_t>(frames(20)) * kChannels, 1.0f);
+
+    int plainFirst = -1;
+    int delayedFirst = -1;
+    std::int64_t pts = 0;
+    for (int i = 0; i < 14; ++i, pts += 20'000) {
+        plain.push(block, kBlock, pts);
+        delayed.push(block, kBlock, pts);
+        std::ranges::fill(out, 0.0f);
+        plain.pull(out);
+        if (plainFirst < 0 && !silent(out)) {
+            plainFirst = i;
+        }
+        std::ranges::fill(out, 0.0f);
+        delayed.pull(out);
+        CAPTURE(i);
+        if (delayedFirst < 0 && !silent(out)) {
+            delayedFirst = i;
+        }
+    }
+    REQUIRE(plainFirst >= 0);
+    REQUIRE(delayedFirst >= 0);
+    CHECK(delayedFirst - plainFirst == static_cast<int>(delay / frames(20)));
+    CHECK(delayed.underflowFrames() == 0);
+    CHECK(delayed.targetFrames() == kTarget + delay);
+}
+
+TEST_CASE("R12: raising the delay while sound plays makes room for it at once, without dropping sound")
+{
+    AudioRegulator regulator(kChannels, kRate, kTarget, kTarget + frames(200));
+    const std::vector<float> block(static_cast<std::size_t>(kBlock) * kChannels, 0.5f);
+    std::vector<float> out(static_cast<std::size_t>(frames(20)) * kChannels, 1.0f);
+    std::int64_t pts = 0;
+    for (int i = 0; i < 10; ++i, pts += 20'000) {
+        regulator.push(block, kBlock, pts);
+        regulator.pull(out);
+    }
+    CHECK_FALSE(silent(out));
+
+    const std::uint32_t delay = frames(60);
+    const std::uint64_t droppedBefore = regulator.droppedFrames();
+    regulator.setTarget(kTarget + delay);
+    CHECK(regulator.targetFrames() == kTarget + delay);
+
+    pts += 20'000;
+    regulator.push(block, kBlock, pts);
+    CHECK(regulator.buffered() >= kTarget + delay);
+    regulator.pull(out);
+    CHECK(regulator.buffered() >= kTarget + delay - frames(20));
+
+    const std::uint64_t underflowBefore = regulator.underflowFrames();
+    for (int i = 0; i < 8; ++i, pts += 20'000) {
+        regulator.push(block, kBlock, pts);
+        regulator.pull(out);
+        CHECK_FALSE(silent(out));
+    }
+    CHECK(regulator.droppedFrames() == droppedBefore);
+    CHECK(regulator.underflowFrames() == underflowBefore);
+}
+
+TEST_CASE("R12: lowering the delay while sound plays drops the extra frames at once and keeps the sound coming")
+{
+    AudioRegulator regulator(kChannels, kRate, kTarget + frames(100), kTarget + frames(200));
+    const std::vector<float> block(static_cast<std::size_t>(kBlock) * kChannels, 0.5f);
+    std::vector<float> out(static_cast<std::size_t>(frames(20)) * kChannels, 1.0f);
+    std::int64_t pts = 0;
+    for (int i = 0; i < 10; ++i, pts += 20'000) {
+        regulator.push(block, kBlock, pts);
+        regulator.pull(out);
+    }
+    CHECK_FALSE(silent(out));
+
+    regulator.setTarget(kTarget);
+    regulator.pull(out);
+    CHECK(regulator.buffered() <= kTarget);
+    const std::uint64_t underflowBefore = regulator.underflowFrames();
+    for (int i = 0; i < 6; ++i, pts += 20'000) {
+        regulator.push(block, kBlock, pts);
+        regulator.pull(out);
+        CHECK_FALSE(silent(out));
+    }
+    CHECK(regulator.underflowFrames() == underflowBefore);
+}

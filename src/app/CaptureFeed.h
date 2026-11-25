@@ -66,6 +66,7 @@ public:
     void setManualCrop(std::optional<capture::CropBox> crop);
     void setMuted(bool muted);
     void setVolume(double volume);
+    void setDelay(std::chrono::milliseconds delay);
     void setBenchFed(bool fed) noexcept { m_benchFed.store(fed, std::memory_order_relaxed); }
 
     [[nodiscard]] bool running() const noexcept { return m_running.load(std::memory_order_acquire); }
@@ -159,6 +160,7 @@ private:
     std::unique_ptr<capture::AudioCapture> m_capture;
     bool m_muted = false;
     double m_volume = 1.0;
+    std::chrono::milliseconds m_delay{0};
     std::function<void(std::span<const float>, int, int, std::int64_t)> m_tap;
 
     mutable std::mutex m_recordMutex;

@@ -2360,6 +2360,8 @@ void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
                 });
         row.controller->setAudioMuted(row.muted);
         row.controller->setAudioVolume(static_cast<float>(row.volume));
+        row.controller->setAudioDelay(std::chrono::milliseconds(
+            m_settings.effective(row.deviceId.toStdString()).audio.delayMs));
         row.controller->setScreenOff(row.screenOff);
         row.controller->setOrientation(orientationMode(row.orientation));
         connectApps(serial, row.controller);
@@ -3069,6 +3071,10 @@ QStringList DeviceManager::describe(const Measures& measures)
         lines << tr("Audio: %1 ms buffered, target %2 ms; %3 ms of silence so far")
                      .arg(ms(static_cast<double>(audio.bufferedFrames)), ms(static_cast<double>(audio.targetFrames)),
                           ms(static_cast<double>(audio.underflowFrames)));
+        if (audio.delayMs > 0) {
+            lines << tr("Sound delay compensation: %1 ms (the buffered sound above includes it)")
+                         .arg(audio.delayMs);
+        }
         if (sample.audioLostPackets > 0) {
             lines << tr("Audio: %1 packets lost").arg(QString::number(sample.audioLostPackets));
         }
@@ -9125,6 +9131,10 @@ void DeviceManager::applyLiveSettingsNow()
         if (row.controller != nullptr) {
             row.controller->setVideoPriority(effective.video.priority);
             row.controller->setShowTouches(effective.display.showTouches);
+            row.controller->setAudioDelay(std::chrono::milliseconds(effective.audio.delayMs));
+        }
+        if (CaptureFeed* feed = pictureFeedOf(row); feed != nullptr) {
+            feed->setDelay(std::chrono::milliseconds(effective.audio.delayMs));
         }
         if (row.mirror != nullptr) {
             row.mirror->setSharpness(effective.display.sharpness / 100.0);
@@ -10483,6 +10493,8 @@ void DeviceManager::startCapture(Row& row)
     });
     state.feed->setMuted(row.muted);
     state.feed->setVolume(row.volume);
+    state.feed->setDelay(std::chrono::milliseconds(
+        m_settings.effective(row.deviceId.toStdString()).audio.delayMs));
     const bool reopening = row.session().phase == session::SessionPhase::Reconnecting;
     setSession(serial, {reopening ? session::SessionPhase::Reconnecting : session::SessionPhase::Connecting,
                         std::nullopt});
@@ -11512,6 +11524,8 @@ bool DeviceManager::borrowCapture(Row& phone, Row& card)
     });
     state.feed->setMuted(phone.muted);
     state.feed->setVolume(phone.volume);
+    state.feed->setDelay(std::chrono::milliseconds(
+        m_settings.effective(phone.deviceId.toStdString()).audio.delayMs));
     if (!state.feed->start(captureOptionsOf(m_settings.device(card.deviceId.toStdString()).capture))) {
         qWarning("capture card %s: %s", qUtf8Printable(card.name()), qUtf8Printable(state.feed->problem()));
         state.drivenBy.clear();

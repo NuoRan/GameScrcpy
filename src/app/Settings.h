@@ -365,6 +365,7 @@ struct Audio {
     SoundSource source = SoundSource::System;
     bool phoneSound = false;
     std::int32_t bitrateKbps = 128;
+    std::int32_t delayMs = 0;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -391,6 +392,13 @@ struct Audio {
                   {.title = GS_TRANSLATE_NOOP("Settings", "Sound bit rate"),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "audio quality opus kbps"),
                    .scope = Scope::Device});
+        v.integer("delayMs", m.delayMs, 0, 500,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Sound delay compensation"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Plays the sound this many milliseconds later, to line "
+                                                               "it up with the picture when it runs ahead."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "audio sound delay sync lip latency alignment compensate"),
+                   .scope = Scope::Device,
+                   .live = true});
     }
 
     friend bool operator==(const Audio&, const Audio&) = default;

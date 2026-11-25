@@ -90,6 +90,7 @@ public:
     void setMouseButtons(int buttons);
     void setAudioMuted(bool muted);
     void setAudioVolume(float volume);
+    void setAudioDelay(std::chrono::milliseconds delay);
     void setAudioTap(media::AudioTap tap);
     void setScreenOff(bool off);
     void wakeScreen();
