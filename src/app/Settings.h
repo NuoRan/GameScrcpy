@@ -787,6 +787,7 @@ struct Palette {
 
 struct Hints {
     static constexpr std::size_t kMaxCrashLength = 64;
+    static constexpr std::size_t kMaxDisclaimerVersionLength = 32;
     static constexpr std::size_t kMaxTours = 64;
     static constexpr std::size_t kMaxTourNameLength = 112;
     static constexpr std::int32_t kMaxLaunches = 1'000'000'000;
@@ -795,6 +796,7 @@ struct Hints {
     bool mirrorToolbar = false;
     bool setupGuide = false;
     std::int32_t disclaimer = 0;
+    std::string disclaimerVersion;
     std::string crashNotice;
     std::vector<std::string> tours;
     std::int32_t launches = 0;
@@ -807,6 +809,7 @@ struct Hints {
         v.boolean("mirrorToolbar", m.mirrorToolbar);
         v.boolean("setupGuide", m.setupGuide);
         v.integer("disclaimer", m.disclaimer, 0, 1);
+        v.text("disclaimerVersion", m.disclaimerVersion, kMaxDisclaimerVersionLength);
         v.text("crashNotice", m.crashNotice, kMaxCrashLength);
         v.textList("tours", m.tours, kMaxTours, kMaxTourNameLength);
         v.integer("launches", m.launches, 0, kMaxLaunches);
