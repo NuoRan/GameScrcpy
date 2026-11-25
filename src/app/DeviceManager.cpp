@@ -2944,6 +2944,10 @@ QStringList DeviceManager::describe(const Measures& measures)
     lines << tr("Video: %1 fps received, %2 drawn, %3 replaced before drawn, %4 dropped by Windows")
                  .arg(number(sample.framesPerSecond, 0), number(shownPerSecond, 0), number(replacedPerSecond, 0),
                       number(measures.discardedPerSecond, 1));
+    if (sample.repeatedPerSecond >= 1.0) {
+        lines << tr("The picture stood still: %1 repeated frames per second, sent instead of encoding it again")
+                     .arg(number(sample.repeatedPerSecond, 0));
+    }
     if (measures.latePerSecond > 0.0) {
         lines << tr("Frames whose screen time could not be matched: %1 per second (the measurement keeps 16)")
                      .arg(number(measures.latePerSecond, 1));

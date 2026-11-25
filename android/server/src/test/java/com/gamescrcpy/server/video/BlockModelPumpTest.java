@@ -3,6 +3,7 @@ package com.gamescrcpy.server.video;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -224,26 +225,95 @@ class BlockModelPumpTest {
     }
 
     @Test
-    void adr0117AnIdleScreenRepeatsItsLastFrameEveryHundredMilliseconds() {
+    void adr0117AnIdleScreenSendsItsLastFrameEveryHundredMilliseconds() throws EncoderException {
         final BlockModelPump pump = pump(0);
         pump.slotAvailable(0);
-        final FakeImage image = new FakeImage(FRAME_NANOS);
-        pump.frame(image);
+        pump.frame(new FakeImage(FRAME_NANOS));
         assertEquals(1, slots.size());
         assertEquals(1, timer.pending());
         assertEquals(BlockModelPump.REPEAT_NANOS, timer.nextDelay());
+        assertTrue(pump.output(EncodingSession.Kind.FRAME, ByteBuffer.allocate(4), 1_000_000, 1_000, true, 0, null,
+                false));
+        final EncodingSession.Output real = pump.next(EncodingSession.NO_DEADLINE);
+        assertFalse(real.repeated);
+        pump.release(real);
 
         clock.advance(50_000_000L);
         timer.fireNext();
         assertEquals(1, slots.size());
         assertEquals(50_000_000L, timer.nextDelay());
 
-        pump.slotAvailable(0);
         clock.advance(50_000_000L);
         timer.fireNext();
-        assertEquals(2, slots.size());
-        assertEquals(List.of(1_000_000L, 1_100_000L), stamps);
+        assertEquals(1, slots.size(), "the idle heartbeat must not reach the encoder");
+        final EncodingSession.Output beat = pump.next(EncodingSession.NO_DEADLINE);
+        assertTrue(beat.repeated);
+        assertEquals(1_100_000L, beat.ptsUs);
+        pump.release(beat);
         assertEquals(1, timer.pending());
+    }
+
+    @Test
+    void r12AnIdleScreenSendsARepeatedFrameInsteadOfEncodingTheLastOneAgain() throws EncoderException {
+        final BlockModelPump pump = pump(0);
+        pump.slotAvailable(0);
+        pump.frame(new FakeImage(FRAME_NANOS));
+        assertEquals(1, slots.size());
+        assertTrue(pump.output(EncodingSession.Kind.FRAME, ByteBuffer.allocate(4), 1_000_000, 1_000, true, 0, null,
+                false));
+        pump.release(pump.next(EncodingSession.NO_DEADLINE));
+        assertEquals(0, pump.framesAwaitingOutput());
+
+        clock.advance(100_000_000L);
+        timer.fireNext();
+        assertEquals(1, slots.size(), "the idle heartbeat went to the encoder instead of out as a repeated frame");
+
+        final EncodingSession.Output repeated = pump.next(EncodingSession.NO_DEADLINE);
+        assertEquals(EncodingSession.Kind.FRAME, repeated.kind);
+        assertTrue(repeated.repeated);
+        assertFalse(repeated.keyFrame);
+        assertNull(repeated.data);
+        assertEquals(1_100_000L, repeated.ptsUs);
+        pump.release(repeated);
+
+        clock.advance(100_000_000L);
+        timer.fireNext();
+        final EncodingSession.Output next = pump.next(EncodingSession.NO_DEADLINE);
+        assertTrue(next.repeated);
+        assertEquals(1_200_000L, next.ptsUs);
+        pump.release(next);
+        assertEquals(1, slots.size());
+        assertEquals(0, pump.framesAwaitingOutput());
+    }
+
+    @Test
+    void r12ARepeatedFrameIsStampedStrictlyAfterTheFrameBeforeIt() throws EncoderException {
+        final BlockModelPump pump = pump(0);
+        pump.slotAvailable(0);
+        pump.frame(new FakeImage(FRAME_NANOS));
+        assertTrue(pump.output(EncodingSession.Kind.FRAME, ByteBuffer.allocate(4), 1_000_000, 1_000, true, 0, null,
+                false));
+        final EncodingSession.Output real = pump.next(EncodingSession.NO_DEADLINE);
+        assertEquals(1_000_000L, real.ptsUs);
+        assertFalse(real.repeated);
+        pump.release(real);
+        pump.slotAvailable(0);
+
+        clock.advance(100_000_000L);
+        timer.fireNext();
+        final EncodingSession.Output repeated = pump.next(EncodingSession.NO_DEADLINE);
+        assertTrue(repeated.repeated);
+        assertTrue(repeated.ptsUs > 1_000_000L);
+        pump.release(repeated);
+
+        pump.requestKeyFrame();
+        assertEquals(2, slots.size(), "a key frame request must still go through the encoder");
+        assertTrue(pump.output(EncodingSession.Kind.FRAME, ByteBuffer.allocate(4), 1_100_001, 1_100_001, true, 0, null,
+                false));
+        final EncodingSession.Output asked = pump.next(EncodingSession.NO_DEADLINE);
+        assertFalse(asked.repeated);
+        assertTrue(asked.ptsUs > repeated.ptsUs);
+        pump.release(asked);
     }
 
     @Test

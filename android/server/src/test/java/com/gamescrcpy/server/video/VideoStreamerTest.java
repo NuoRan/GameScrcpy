@@ -394,6 +394,61 @@ class VideoStreamerTest {
     }
 
     @Test
+    void r12ARepeatedFrameGoesOutWithoutPayloadAndWithoutWaitingForTheEncoder() throws Exception {
+        factory.then(new Script().frame(1_000, true, 0x65));
+        start(VideoCodec.H264);
+
+        expectSession(1);
+        expect(MediaKind.FRAME);
+        final FakeEncoding.Session session = factory.awaitOpened();
+
+        session.queue.add(FakeEncoding.repeated(1_100_000));
+
+        final Media.Packet beat = expect(MediaKind.FRAME);
+        assertTrue(beat.header.repeated);
+        assertFalse(beat.header.keyFrame);
+        assertTrue(beat.header.discardable);
+        assertEquals(0, beat.header.size);
+        assertEquals(1_100_000L, beat.header.ptsUs);
+        assertEquals(0, beat.header.encodeDelayUs);
+    }
+
+    @Test
+    void r12ARepeatedFrameIsNotTheFirstFrameTheFirstFrameDeadlineWaitsFor() throws Exception {
+        factory.then(new Script());
+        start(VideoCodec.H264);
+
+        expectSession(1);
+        final FakeEncoding.Session session = factory.awaitOpened();
+        assertTrue(session.awaitDeadline() != EncodingSession.NO_DEADLINE);
+
+        session.queue.add(FakeEncoding.repeated(1_100_000));
+        expect(MediaKind.FRAME);
+        assertTrue(session.awaitDeadline() != EncodingSession.NO_DEADLINE,
+                "a repeated frame stood in for the first frame, so a silent encoder would never time out");
+    }
+
+    @Test
+    void r12AKeyFrameAskedForWhileThePictureStandsStillIsAFrameFromTheEncoder() throws Exception {
+        factory.then(new Script().frame(1_000, true, 0x65));
+        start(VideoCodec.H264);
+
+        expectSession(1);
+        expect(MediaKind.FRAME);
+        final FakeEncoding.Session session = factory.awaitOpened();
+
+        session.queue.add(FakeEncoding.repeated(1_100_000));
+        expect(MediaKind.FRAME);
+
+        streamer.requestKeyFrame();
+        assertEquals(1, keyFrameCalls(session));
+        session.queue.add(FakeEncoding.frame(1_200_000, true, 0x65));
+        final Media.Packet key = expect(MediaKind.FRAME);
+        assertFalse(key.header.repeated);
+        assertTrue(key.header.keyFrame);
+    }
+
+    @Test
     void r10ARequestGoesOutAgainAfterHalfASecondWithoutAKeyFrame() throws Exception {
         factory.then(new Script().frame(1_000, true, 0x65));
         start(VideoCodec.H264);

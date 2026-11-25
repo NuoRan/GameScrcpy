@@ -338,6 +338,9 @@ void Recorder::video(const protocol::MediaPacket& packet)
         if (!track.configured || packet.header.session != *track.session) {
             return;
         }
+        if (packet.header.repeated) {
+            return;
+        }
         if (track.repeated && !track.frameSeen && state.lastVideoPtsUs &&
             packet.header.ptsUs < *state.lastVideoPtsUs) {
             ++state.videoSessions;

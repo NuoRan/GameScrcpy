@@ -15,6 +15,7 @@ public interface EncodingSession extends AutoCloseable {
         public long ptsUs;
         public long readyUs;
         public boolean keyFrame;
+        public boolean repeated;
         public int index = -1;
         public Object payload;
     }

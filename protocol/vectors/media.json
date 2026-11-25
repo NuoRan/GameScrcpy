@@ -239,6 +239,22 @@
         "payload": ""
       },
       "hex": "0203ffff7fffffffffffffffffffffff00000000"
+    },
+    {
+      "name": "video-frame-repeated",
+      "message": "MediaFrame",
+      "channel": "video",
+      "direction": "toClient",
+      "fields": {
+        "session": 1,
+        "keyFrame": false,
+        "discardable": true,
+        "repeated": true,
+        "ptsUs": "100000",
+        "encodeDelayUs": 0,
+        "payload": ""
+      },
+      "hex": "0206000100000000000186a00000000000000000"
     }
   ]
 }

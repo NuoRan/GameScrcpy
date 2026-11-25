@@ -111,7 +111,8 @@ class GoldenVectorTest {
             case "MediaConfig" -> Media.encodeConfig(channel, session, Json.fromHex(fields.getString("payload")));
             case "MediaFrame" -> Media.encodeFrame(channel, session,
                     (fields.getBoolean("keyFrame") ? Media.FLAG_KEY_FRAME : 0)
-                            | (fields.getBoolean("discardable") ? Media.FLAG_DISCARDABLE : 0),
+                            | (fields.getBoolean("discardable") ? Media.FLAG_DISCARDABLE : 0)
+                            | (fields.optBoolean("repeated") ? Media.FLAG_REPEATED : 0),
                     Long.parseLong(fields.getString("ptsUs")), fields.getLong("encodeDelayUs"),
                     Json.fromHex(fields.getString("payload")));
             default -> throw new AssertionError("unexpected media message " + name);
@@ -129,6 +130,9 @@ class GoldenVectorTest {
             if (packet.header.kind == MediaKind.FRAME) {
                 roundTrip.put("keyFrame", packet.header.keyFrame);
                 roundTrip.put("discardable", packet.header.discardable);
+                if (packet.header.repeated) {
+                    roundTrip.put("repeated", true);
+                }
                 roundTrip.put("ptsUs", Long.toString(packet.header.ptsUs));
                 roundTrip.put("encodeDelayUs", packet.header.encodeDelayUs);
             }

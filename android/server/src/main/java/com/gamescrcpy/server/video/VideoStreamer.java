@@ -365,36 +365,46 @@ public final class VideoStreamer implements Runnable {
                     }
                     case CONFIG -> packets.config(number, output.data);
                     case FRAME -> {
-                        if (!frameSeen) {
+                        final int flags;
+                        final long delayUs;
+                        if (output.repeated) {
+                            flags = Media.FLAG_REPEATED | Media.FLAG_DISCARDABLE;
+                            delayUs = 0;
+                        } else {
                             frameSeen = true;
+                            flags = (output.keyFrame ? Media.FLAG_KEY_FRAME : 0)
+                                    | (NalUnits.discardable(attempt.codec(), output.data) ? Media.FLAG_DISCARDABLE : 0);
+                            delayUs = MediaClock.encodeDelayUs(output.ptsUs, output.readyUs);
                         }
-                        final int flags = (output.keyFrame ? Media.FLAG_KEY_FRAME : 0)
-                                | (NalUnits.discardable(attempt.codec(), output.data) ? Media.FLAG_DISCARDABLE : 0);
-                        final long delayUs = MediaClock.encodeDelayUs(output.ptsUs, output.readyUs);
-                        packets.frame(number, flags, output.ptsUs, delayUs, output.data);
-                        final String delays = encodeDelays.add(output.readyUs, delayUs);
-                        if (delays != null) {
-                            Log.i("video session " + number + ": " + delays);
-                        }
-
-                        final long requests = keyFrameRequests.get();
-                        if (requests != handledRequests) {
-                            handledRequests = requests;
-                            if (!awaitingKeyFrame) {
-                                awaitingKeyFrame = true;
-                                keyFrameWaitStartUs = output.readyUs;
+                        packets.frame(number, flags, output.ptsUs, delayUs,
+                                output.repeated ? null : output.data);
+                        if (!output.repeated) {
+                            final String delays = encodeDelays.add(output.readyUs, delayUs);
+                            if (delays != null) {
+                                Log.i("video session " + number + ": " + delays);
                             }
                         }
-                        if (output.keyFrame) {
-                            awaitingKeyFrame = false;
-                            unresponsiveStrikes = 0;
-                            keyFrameArrived(number);
-                        } else if (awaitingKeyFrame && judgeKeyFrameRequests
-                                && output.readyUs - keyFrameWaitStartUs >= KEY_FRAME_RESPONSE_TIMEOUT_US) {
-                            keyFrameWaitStartUs = output.readyUs;
-                            if (++unresponsiveStrikes >= KEY_FRAME_RESPONSE_STRIKES) {
-                                ignoreKeyFrameRequest(attempt, key);
-                                return;
+
+                        if (!output.repeated) {
+                            final long requests = keyFrameRequests.get();
+                            if (requests != handledRequests) {
+                                handledRequests = requests;
+                                if (!awaitingKeyFrame) {
+                                    awaitingKeyFrame = true;
+                                    keyFrameWaitStartUs = output.readyUs;
+                                }
+                            }
+                            if (output.keyFrame) {
+                                awaitingKeyFrame = false;
+                                unresponsiveStrikes = 0;
+                                keyFrameArrived(number);
+                            } else if (awaitingKeyFrame && judgeKeyFrameRequests
+                                    && output.readyUs - keyFrameWaitStartUs >= KEY_FRAME_RESPONSE_TIMEOUT_US) {
+                                keyFrameWaitStartUs = output.readyUs;
+                                if (++unresponsiveStrikes >= KEY_FRAME_RESPONSE_STRIKES) {
+                                    ignoreKeyFrameRequest(attempt, key);
+                                    return;
+                                }
                             }
                         }
                     }

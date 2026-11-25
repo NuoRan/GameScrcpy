@@ -56,12 +56,14 @@ struct FrameHeader {
 struct MediaFrameFlags {
     bool keyFrame = false;
     bool discardable = false;
+    bool repeated = false;
 };
 
 struct MediaHeader {
     MediaKind kind = MediaKind::Frame;
     bool keyFrame = false;
     bool discardable = false;
+    bool repeated = false;
     std::uint16_t session = 0;
     std::int64_t ptsUs = 0;
     std::uint32_t encodeDelayUs = 0;
