@@ -63,6 +63,11 @@ struct HostedReaper {
     ~HostedReaper() { Reaper::installHost(nullptr); }
 };
 
+struct OpenOnExit {
+    std::shared_ptr<Latch> latch;
+    ~OpenOnExit() { latch->open(); }
+};
+
 }
 
 TEST_CASE("R12: a thread slot hands the thread it replaces to the reaper instead of waiting for it")
@@ -73,6 +78,7 @@ TEST_CASE("R12: a thread slot hands the thread it replaces to the reaper instead
     auto replaced = std::make_shared<Latch>();
     std::atomic<bool> replacedEnded{false};
     std::atomic<bool> replacementEnded{false};
+    const OpenOnExit release{held};
 
     ThreadSlot slot("a phone that ignores its stop token");
     slot.restart([entered, held, &replacedEnded](const std::stop_token&) {
