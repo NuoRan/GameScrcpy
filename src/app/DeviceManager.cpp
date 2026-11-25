@@ -3381,6 +3381,7 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
     usbChanged();
     autoMirrorArrivals();
     autoConnectArrivals();
+    autoConnectDecide();
     advanceScheduledStarts();
     if (!m_rows.empty()) {
         emit dataChanged(index(0), index(static_cast<int>(m_rows.size()) - 1));
@@ -3463,37 +3464,60 @@ void DeviceManager::autoMirrorArrivals()
 
 void DeviceManager::autoConnectArrivals()
 {
-    if (m_autoConnectDone || !m_settings.autoConnectLast() || !m_lastDevices.serverAvailable) {
+    if (m_autoConnectWaiting.has_value() || !m_settings.autoConnectLast()) {
+        return;
+    }
+    if (!m_lastDevices.serverAvailable) {
         return;
     }
     const QString last = m_settings.lastPhone();
+    QStringList startup;
+    for (const Row& row : m_rows) {
+        if (row.listed && row.demo == nullptr && row.capture == nullptr && !row.transported && !row.provided) {
+            startup.append(row.serial);
+        }
+    }
     if (last.isEmpty()) {
-        m_autoConnectDone = true;
+        m_autoConnectWaiting.emplace();
+        return;
+    }
+    if (startup.isEmpty()) {
+        return;
+    }
+    m_autoConnectWaiting.emplace(startup);
+    autoConnectDecide();
+}
+
+void DeviceManager::autoConnectDecide()
+{
+    if (!m_autoConnectWaiting.has_value() || m_autoConnectWaiting->isEmpty()) {
         return;
     }
     std::vector<KnownPhone> phones;
-    phones.reserve(m_rows.size());
-    bool identifying = false;
-    for (const Row& row : m_rows) {
-        if (!row.listed || row.demo != nullptr || row.capture != nullptr || row.transported || row.provided) {
+    phones.reserve(static_cast<std::size_t>(m_autoConnectWaiting->size()));
+    for (const QString& serial : *m_autoConnectWaiting) {
+        const int at = indexOf(serial);
+        if (at < 0) {
             continue;
         }
+        const Row& row = m_rows[static_cast<std::size_t>(at)];
         const bool online = row.reach == DeviceReach::Online && row.state == adb::DeviceState::Device;
         phones.push_back({.serial = row.serial, .deviceId = row.deviceId, .ready = online});
-        identifying = identifying || (online && row.deviceId.isEmpty() && row.identifyProblem.isEmpty());
-    }
-    if (const std::optional<QString> target = autoConnectTarget(last, phones)) {
-        const int index = indexOf(*target);
-        if (index >= 0 && canConnect(m_rows[static_cast<std::size_t>(index)])) {
-            m_autoConnectDone = true;
-            qInfo("auto connect: %s was used last and is online, opening its mirror window", qUtf8Printable(*target));
-            connectDevice(*target);
+        if (online && row.deviceId.isEmpty() && row.identifyProblem.isEmpty()) {
+            return;
         }
+    }
+    const std::optional<QString> target = autoConnectTarget(m_settings.lastPhone(), phones);
+    m_autoConnectWaiting.reset();
+    if (!target) {
         return;
     }
-    if (!phones.isEmpty() && !identifying) {
-        m_autoConnectDone = true;
+    const int index = indexOf(*target);
+    if (index < 0 || !canConnect(m_rows[static_cast<std::size_t>(index)])) {
+        return;
     }
+    qInfo("auto connect: %s was used last and is online, opening its mirror window", qUtf8Printable(*target));
+    connectDevice(*target);
 }
 
 void DeviceManager::nameConnections()
@@ -3591,11 +3615,8 @@ void DeviceManager::identified(const QString& serial, const std::optional<adb::D
     }
     usbChanged();
     autoMirrorArrivals();
-    autoConnectArrivals();
+    autoConnectDecide();
 }
-
-void DeviceManager::identify(Row& row)
-{
     if (row.demo != nullptr || row.reach != DeviceReach::Online || row.state != adb::DeviceState::Device ||
         !row.deviceId.isEmpty() || row.identifying) {
         return;
@@ -3669,7 +3690,7 @@ void DeviceManager::setSession(const QString& serial, const session::SessionStat
     if (state.phase == session::SessionPhase::Streaming && !wasStreaming) {
         row.inputDropped.clear();
         row.inputMergedTold = false;
-        m_autoConnectDone = true;
+        m_autoConnectWaiting.reset();
         if (row.demo == nullptr && row.capture == nullptr && !isBoxRow(row)) {
             const QString identity = identityOf(row);
             m_settings.setLastPhone(identity.isEmpty() ? row.serial : identity);

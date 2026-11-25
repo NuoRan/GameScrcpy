@@ -731,6 +731,7 @@ private:
     void offlineGraceExpired();
     void autoMirrorArrivals();
     void autoConnectArrivals();
+    void autoConnectDecide();
     void sessionChanged(const QString& serial, const session::SessionState& state);
     void setSession(const QString& serial, const session::SessionState& state);
     void identify(Row& row);
@@ -1019,7 +1020,7 @@ private:
     SyncGroups m_sync;
     std::map<QString, PushedSync> m_pushedSync;
     ForgottenPhones m_forgotten;
-    bool m_autoConnectDone = false;
+    std::optional<QStringList> m_autoConnectWaiting;
     std::unique_ptr<CaptureCardWatcher> m_captureWatcher;
     QVariantList m_otherVideoDevices;
     std::unique_ptr<KeymapBackgrounds> m_backgrounds;
