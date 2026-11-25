@@ -39,7 +39,7 @@ enum class DangerKind : std::uint8_t {
     Power,
 };
 
-[[nodiscard]] DangerKind dangerOf(QStringView command) noexcept;
+[[nodiscard]] DangerKind dangerOf(QStringView command);
 [[nodiscard]] std::string_view dangerName(DangerKind kind) noexcept;
 
 enum class LogLevel : std::uint8_t { Verbose, Debug, Info, Warn, Error, Fatal };

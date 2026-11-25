@@ -98,7 +98,7 @@ QString summaryOf(const adb::AdbError& error)
 
 }
 
-DangerKind dangerOf(QStringView command) noexcept
+DangerKind dangerOf(QStringView command)
 {
     const std::vector<QStringView> words = wordsOf(command);
     if (words.empty()) {
