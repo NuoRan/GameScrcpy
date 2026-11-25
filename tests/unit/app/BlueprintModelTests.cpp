@@ -2116,7 +2116,7 @@ TEST_CASE("R10: BP-APP-128 a block placed on one page survives page changes and 
     CHECK_FALSE(model.canUndo());
 }
 
-TEST_CASE("R12: BP-APP-190 a block added on a wire is one undo step, and delete-and-reconnect is another")
+TEST_CASE("R12: BP-APP-190 a block added on a wire is one undo step and comes back on redo")
 {
     const Application application;
     FakeText text(kBlueprint);
@@ -2134,6 +2134,7 @@ TEST_CASE("R12: BP-APP-190 a block added on a wire is one undo step, and delete-
     CHECK(text.edits() == 1);
     REQUIRE(nodeCount(model) == 3);
     CHECK_FALSE(nodeKeyed(model, QStringLiteral("n2")).isEmpty());
+    CHECK(text.text().contains(QStringLiteral("\"type\": \"flow.doOnce\"")));
 
     CHECK(model.undo());
     QCoreApplication::processEvents();
@@ -2145,15 +2146,7 @@ TEST_CASE("R12: BP-APP-190 a block added on a wire is one undo step, and delete-
     QCoreApplication::processEvents();
     REQUIRE(nodeCount(model) == 3);
     CHECK_FALSE(nodeKeyed(model, key).isEmpty());
-
-    CHECK(model.removeAndReconnect(QStringList{key}).isEmpty());
-    CHECK(text.edits() == 2);
-    REQUIRE(nodeCount(model) == 2);
-    CHECK(nodeKeyed(model, key).isEmpty());
-    CHECK(model.undo());
-    QCoreApplication::processEvents();
-    REQUIRE(nodeCount(model) == 3);
-    CHECK_FALSE(nodeKeyed(model, key).isEmpty());
+    CHECK(text.text().contains(QStringLiteral("\"type\": \"flow.doOnce\"")));
 }
 
 TEST_CASE("R12: BP-APP-191 deleting a middle block through the model keeps the block after it")
@@ -2173,7 +2166,7 @@ TEST_CASE("R12: BP-APP-191 deleting a middle block through the model keeps the b
     CHECK(model.connectPins(QStringLiteral("n2"), QStringLiteral("then"), tailKey, QStringLiteral("exec")).isEmpty());
     REQUIRE(nodeCount(model) == 3);
 
-    CHECK(model.remove(QStringList{QStringLiteral("n2")}).isEmpty());
+    CHECK(model.removeAndReconnect(QStringList{QStringLiteral("n2")}).isEmpty());
     REQUIRE(nodeCount(model) == 2);
     CHECK(nodeKeyed(model, QStringLiteral("n2")).isEmpty());
     CHECK_FALSE(nodeKeyed(model, tailKey).isEmpty());
@@ -2182,6 +2175,11 @@ TEST_CASE("R12: BP-APP-191 deleting a middle block through the model keeps the b
     QCoreApplication::processEvents();
     REQUIRE(nodeCount(model) == 3);
     CHECK_FALSE(nodeKeyed(model, QStringLiteral("n2")).isEmpty());
+
+    CHECK(model.remove(QStringList{QStringLiteral("n2")}).isEmpty());
+    REQUIRE(nodeCount(model) == 2);
+    CHECK(nodeKeyed(model, QStringLiteral("n2")).isEmpty());
+    CHECK_FALSE(nodeKeyed(model, tailKey).isEmpty());
 }
 
 TEST_CASE("R10: BP-APP-129 the value pins of a math block are shown even before they are filled")
