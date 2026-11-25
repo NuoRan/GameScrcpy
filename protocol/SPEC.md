@@ -290,7 +290,7 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
 - **时钟**：`ptsUs`（视频与音频）与 `Pong.serverTimeUs` 均为手机单调时钟（`CLOCK_MONOTONIC`）的微秒值，`ptsUs` 取采集时刻；`clientTimeUs` 为客户端单调时钟，服务端原样回传。客户端据 `Ping` / `Pong` 估计时钟差，计算采集 → 上屏的端到端延迟。
 - **视频会话**：服务端在旋转、尺寸变化、`ConfigureVideo`、虚拟显示调整，以及极窄链路下降级或恢复分辨率与帧率（ADR-0054）时重建编码，并以新的会话号发送会话描述。
   - 显示器选择：`ConfigureVideo` 的 `source` 为 0 时，`displayId` 是 `Welcome.displays` 里的一块显示器（编号）。服务端从 `DisplayManagerGlobal.getDisplayInfo` 读这块显示器（`Displays.snapshot`）；这块显示器不在这台手机上时回 `Notice(error, Video, NotFound)`，设置不变、不开始采集、不退回主显示器。要投的不是主显示器、而这台手机低于 Android 10（`InputEvent.setDisplayId` 从 Android 10 起可用）时回 `Notice(error, Video, UnsupportedAndroid)`：那样触控与按键落不到这块屏上，服务端不静默投主显示器、不开始采集。`source` 为 1 时 `displayId` 无用。
-  - 画面裁剪：`ConfigureVideo` 的四个裁剪字段（`cropX`、`cropY`、`cropWidth`、`cropHeight`）是显示器**自然方向**下的设备像素（与 scrcpy 的 `--crop` 相同），宽或高为 0 = 不裁剪。服务端在采集时按当前方向裁：裁剪框放不进这块显示器（`cropX + cropWidth` 超过自然宽度、`cropY + cropHeight` 超过自然高度、只有宽或只有高一项为 0）时回 `Notice(error, Video, InvalidParameter)`，不夹紧、不改设置、不开始采集。`source` 为 1 时忽略这四项。`maxSize` 按裁剪后的画面算（与 scrcpy 的"屏幕镜像先裁剪再缩"一致）。手机转屏时裁剪框跟着转：自然方向下 `(x, y, w, h)` 在旋转为奇数时成为当前方向的 `(y, x, h, w)`。会话描述的 `cropX`/`cropY`/`cropWidth`/`cropHeight` 是当前方向下的框，`displayWidth`/`displayHeight` 是显示器当前逻辑尺寸；触控、滚轮、按键与文字落在 `cropX + x * cropWidth / 65535` 这样的位置，因此归一化坐标在裁剪后仍指向画面上的同一点。
+  - 画面裁剪：`ConfigureVideo` 的四个裁剪字段（`cropX`、`cropY`、`cropWidth`、`cropHeight`）是显示器**自然方向**下的设备像素（与 scrcpy 的 `--crop` 相同），宽或高为 0 = 不裁剪。服务端在采集时按当前方向裁：裁剪框放不进这块显示器（`cropX + cropWidth` 超过自然宽度，或 `cropY + cropHeight` 超过自然高度）时回 `Notice(error, Video, InvalidParameter)`，不夹紧、不改设置、不开始采集。`source` 为 1 时忽略这四项。`maxSize` 按裁剪后的画面算（与 scrcpy 的"屏幕镜像先裁剪再缩"一致）。手机转屏时裁剪框跟着转：自然方向下 `(x, y, w, h)` 在旋转为奇数时成为当前方向的 `(y, x, h, w)`。会话描述的 `cropX`/`cropY`/`cropWidth`/`cropHeight` 是当前方向下的框，`displayWidth`/`displayHeight` 是显示器当前逻辑尺寸；触控、滚轮、按键与文字落在 `cropX + x * cropWidth / 65535` 这样的位置，因此归一化坐标在裁剪后仍指向画面上的同一点。
   - 编码器选择：`ConfigureVideo` 的 `encoder` 为空时服务端按 `Welcome` 里的编码器列表自动挑（先硬编后软编）；非空时只用这一个，不换用别的编码器。点名的编码器不在这台手机能做的编码器里时回 `Notice(error, NotFound)`（只有 `Welcome` 列表里的名字才算存在，格式与本次 `codec` 不同也算不存在）；存在但创建或配置失败时回 `Notice(error, EncoderFailure)`。只有后者会让客户端降一次分辨率（见下一节）。
   - 重建画面（`RestartVideo`）：客户端发出关键帧请求后 2 秒仍没有关键帧，就发 `RestartVideo`（`reason` = 1）。服务端收到后不断开连接，释放当前编码器并按当前配置重新创建（`ConfigureVideo` 的设置不变），重建后的第一帧必为关键帧；重建失败走原有的编码失败上报。一次会话里服务端对每条 `RestartVideo` 都重建；由客户端决定重建几次（第 7 章"等不到关键帧"）。
   - 等不到关键帧：客户端在一个视频会话里第一次等满 2 秒发 `RestartVideo` 并提示"画面卡住了，正在重建手机上的编码器"（一次重建只提示一次）；重建后再等满 2 秒仍没有关键帧，就降一次分辨率并重新发 `ConfigureVideo` 并提示；再失败就进入失败态（`EncoderFailure`），不再显示正在投屏。
@@ -371,7 +371,7 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
 
 按被拒的功能区分错误码，客户端据此结合机型给出可操作的提示（R6、ADR-0045）：16 = 设备拒绝输入注入（`INJECT_EVENTS`，部分厂商需另开开发者选项），17 = 设备拒绝剪贴板访问，18 = 音频采集未能开始或中途停止（例如 Android 11 要求开始采集时手机已解锁）；其他权限问题仍用 12。音频编码器失败用 11。音频的这两种失败以 `Notice` 上报，音频通道保持打开、只是不再有数据；客户端下次发送 `ConfigureAudio`（包括续连后的重发）时服务端重新尝试。
 
-21 用于设置本身不成立的参数：`ConfigureVideo` 的裁剪框放在这块显示器之外（含 `cropX + cropWidth` 超过自然宽度、`cropY + cropHeight` 超过自然高度、只有宽或只有高一项为 0）时回 `Notice(error, Video, InvalidParameter)`，服务端不夹紧、不裁剪、不开始采集，客户端把这句原因写在该手机的裁剪设置行上。
+21 用于设置本身不成立的参数：`ConfigureVideo` 的裁剪框放在这块显示器之外（`cropX + cropWidth` 超过自然宽度，或 `cropY + cropHeight` 超过自然高度）时回 `Notice(error, Video, InvalidParameter)`，服务端不夹紧、不裁剪、不开始采集，客户端把这句原因写在该手机的裁剪设置行上。宽或高为 0 是"不裁剪"，不是错误（见第 7 章"画面裁剪"与 5.2 节）。
 
 "选中的显示器不在这台手机上了"与"点名的编码器不在这台手机上"都用 13 `NotFound`（`topic` 11）：客户端看 `Welcome.displays` 里有没有选中的编号来区分——没有就是显示器没了，有的就是编码器的问题。服务端两种情形都回 `Notice(error, Video, NotFound)`，不静默换回主显示器、不改设置、不开始采集。
 

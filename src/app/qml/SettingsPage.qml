@@ -216,9 +216,7 @@ Item {
         const top = cropValue("video.cropY")
         const width = cropValue("video.cropWidth")
         const height = cropValue("video.cropHeight")
-        if ((width > 0) !== (height > 0))
-            return qsTr("Set both the width and the height, or both to 0 to show the whole screen.")
-        if (width <= 0)
+        if (width <= 0 || height <= 0)
             return ""
         if (left + width > naturalWidth || top + height > naturalHeight)
             return qsTr("The crop is larger than the %1 × %2 display.").arg(naturalWidth).arg(naturalHeight)

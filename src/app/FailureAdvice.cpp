@@ -190,8 +190,8 @@ std::optional<Advice> FailureAdvice::forVideoRefusal(protocol::ErrorCode code, b
                       tr("Choose Automatic in the video encoder setting, or an encoder from its list.")};
     case protocol::ErrorCode::InvalidParameter:
         return Advice{tr("The crop does not fit the display"),
-                      tr("The left and top edges plus the width and height are larger than the display, or only one "
-                         "of the width and the height is set. Change the crop in the video settings.")};
+                      tr("The left and top edges plus the width and height are larger than the display. Change the "
+                         "crop in the video settings.")};
     case protocol::ErrorCode::UnsupportedAndroid:
         return Advice{tr("This phone cannot send touches to another display"),
                       tr("Touches and keys only reach the main display below Android 10. Choose the main display in "
