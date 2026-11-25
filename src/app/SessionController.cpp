@@ -149,8 +149,10 @@ public:
         }
         if (packet.header.repeated) {
             m_controller.m_metrics.videoRepeated();
-            m_controller.m_snapshots->offerUnchanged(packet.header.ptsUs, packet.header.session);
-            m_controller.m_snapshots->poll();
+            if (!m_awaitingKeyFrame) {
+                m_controller.m_snapshots->offerUnchanged(packet.header.ptsUs, packet.header.session);
+                m_controller.m_snapshots->poll();
+            }
             return;
         }
         keep(packet, protocol::MediaChannel::Video, m_videoHead, m_videoPrimed);
