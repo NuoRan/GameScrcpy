@@ -17,7 +17,38 @@ QtObject {
     property var createdFiles: []
     property var deletedFiles: []
     property var notices: []
+    property bool recording: false
+    property bool canRecord: false
+    property string recordWhy: ""
+    property string recordElapsed: ""
+    property url lastRecording: ""
+    property string lastRecordingNote: ""
+    property url recordingStill: ""
+    property var recordings: null
     property ListModel consoleLines: ListModel {}
+
+    function startRecording() {
+        bench.recording = true
+        bench.recordElapsed = "00:00"
+    }
+
+    function stopRecording() {
+        bench.recording = false
+        bench.recordElapsed = ""
+    }
+
+    function toggleRecording() {
+        if (bench.recording)
+            bench.stopRecording()
+        else
+            bench.startRecording()
+    }
+
+    function refreshRecordings() {
+    }
+
+    function runOnLatestRecording() {
+    }
 
     function newFileMenu() {
         return [

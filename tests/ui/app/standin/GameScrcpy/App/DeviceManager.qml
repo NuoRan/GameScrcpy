@@ -128,6 +128,27 @@ QtObject {
         return false
     }
 
+    function editProfileAlone(id) {
+        calls = calls.concat([{ call: "editProfileAlone", id: id }])
+        return null
+    }
+
+    function pictureOfGame(package) {
+        return ""
+    }
+
+    function gamePictureNote(package) {
+        return ""
+    }
+
+    function stillOf(serial) {
+        return ""
+    }
+
+    function recordingsOf(serial) {
+        return null
+    }
+
     function connectDevice(serial) {
         calls = calls.concat([{ call: "connectDevice", serial: serial }])
     }

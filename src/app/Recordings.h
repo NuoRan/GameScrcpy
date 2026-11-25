@@ -154,6 +154,7 @@ public:
 
     [[nodiscard]] Expected<std::shared_ptr<record::Recorder>, ProblemText::Message> start(RecordingStart start);
     [[nodiscard]] bool running(const QString& serial) const;
+    [[nodiscard]] qint64 startedMs(const QString& serial) const;
     [[nodiscard]] QVariantMap state(const QString& serial) const;
     QVariantMap stop(const QString& serial);
     void stopAll();

@@ -689,6 +689,12 @@ bool Recordings::running(const QString& serial) const
     return m_runs.contains(serial);
 }
 
+qint64 Recordings::startedMs(const QString& serial) const
+{
+    const auto found = m_runs.find(serial);
+    return found != m_runs.end() ? found->second->startedMs : 0;
+}
+
 QVariantMap Recordings::state(const QString& serial) const
 {
     const auto found = m_runs.find(serial);

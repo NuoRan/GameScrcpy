@@ -23,6 +23,7 @@
 #include "ExtensionMedia.h"
 #include "ExtensionPanels.h"
 #include "FailureAdvice.h"
+#include "GameStills.h"
 #include "GridLayout.h"
 #include "GridWindow.h"
 #include "HardwareAccess.h"
@@ -41,9 +42,11 @@
 #include "PhoneFiles.h"
 #include "PhoneStatus.h"
 #include "PhoneVendors.h"
+#include "ProfileEditSession.h"
 #include "ProfileEditor.h"
 #include "ProfileLibrary.h"
 #include "QrPicture.h"
+#include "RecordingList.h"
 #include "Recordings.h"
 #include "ScriptRuntime.h"
 #include "ScriptWorkbench.h"
@@ -615,6 +618,14 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
     connect(m_captureWatcher.get(), &CaptureCardWatcher::devicesChanged, this, &DeviceManager::captureDevicesChanged);
     m_captureWatcher->start();
     m_backgrounds = std::make_unique<KeymapBackgrounds>(dataDirectory() / "backgrounds");
+    m_stills = std::make_unique<GameStills>(dataDirectory() / "game-pictures");
+    connect(m_stills.get(), &GameStills::changed, this, [this](const QString& package) {
+        for (std::size_t index = 0; index < m_rows.size(); ++index) {
+            if (m_rows[index].mirror != nullptr && !m_rows[index].editingId.isEmpty()) {
+                refreshEditorStill(static_cast<int>(index), package);
+            }
+        }
+    });
     m_matcher = new CaptureMatcher(m_adb.port(), this);
     connect(m_matcher, &CaptureMatcher::suggested, this, &DeviceManager::matcherSuggested);
     connect(this, &DeviceManager::countsChanged, this, &DeviceManager::bumpLinks);
@@ -1370,6 +1381,8 @@ void DeviceManager::setEditing(const QString& serial, bool on)
                          return folder;
                      });
     editor->setHandedOver(row.logic != nullptr ? row.logic->handedOver() : QStringList());
+    editor->setGamePicture(m_stills != nullptr ? m_stills->urlOf(row.foregroundApp) : QUrl(),
+                           m_stills != nullptr ? m_stills->noteOf(row.foregroundApp) : QString());
     connect(editor, &ProfileEditor::logicWanted, this, [this, serial, profileName, editor](const QString& folder) {
         attachLogic(serial, *editor, folder, profileName);
     });
@@ -1485,6 +1498,69 @@ void DeviceManager::finishEditing(const QString& serial, bool save)
 bool DeviceManager::editProfile(const QString& serial, const QString& id)
 {
     return editProfileIn(serial, id, nullptr);
+}
+
+ProfileEditSession* DeviceManager::editProfileAlone(const QString& id)
+{
+    if (m_library == nullptr || m_library->profile(id) == nullptr) {
+        return nullptr;
+    }
+    const ProfileEntry* entry = m_library->find(id);
+    if (entry == nullptr || entry->profile == nullptr) {
+        return nullptr;
+    }
+    if (const auto found = m_editSessions.find(id); found != m_editSessions.end()) {
+        return found->second;
+    }
+    const input::ScreenGeometry geometry =
+        entry->profile->meta.orientation == input::Orientation::Portrait
+            ? input::ScreenGeometry{.width = 1080, .height = 2400}
+            : input::ScreenGeometry{.width = 2400, .height = 1080};
+    auto* editor = new ProfileEditor(*entry->profile, geometry);
+    editor->setLogic(entry->folder.empty() ? QString() : QString::fromStdWString(entry->folder.wstring()),
+                     entry->readOnly() ? tr("%1 comes with an extension and cannot have its own logic. Copy it to your "
+                                            "profiles first")
+                                            .arg(entry->name)
+                                      : QString(),
+                     [this, id, name = entry->name](QString& problem) -> QString {
+                         const QString folder = m_library != nullptr ? m_library->ensureFolder(id) : QString();
+                         if (folder.isEmpty()) {
+                             problem = m_library != nullptr && m_library->lastWriteBusy()
+                                           ? busyText()
+                                           : tr("The logic of %1 cannot be opened").arg(name);
+                         }
+                         return folder;
+                     });
+    auto* session = new ProfileEditSession(
+        *m_library, editor, id, entry->app,
+        [this](const QString& serial, const QString& profileId, QString& problem) {
+            if (editProfileIn(serial, profileId, &problem)) {
+                return true;
+            }
+            return false;
+        },
+        this);
+    session->setStill(QUrl(), QString());
+    connect(session, &ProfileEditSession::applied, this, [this, id](const QString& serial) {
+        const auto found = m_editSessions.find(id);
+        if (found == m_editSessions.end()) {
+            return;
+        }
+        ProfileEditSession* done = found->second;
+        m_editSessions.erase(found);
+        done->deleteLater();
+        showWindow(serial);
+    });
+    connect(session, &QObject::destroyed, this, [this, id] { m_editSessions.erase(id); });
+    m_editSessions.emplace(id, session);
+    const QString package = QString::fromStdString(entry->app);
+    if (m_stills != nullptr) {
+        session->setStill(m_stills->urlOf(package), m_stills->noteOf(package));
+    }
+    session->setPhones(mirrors());
+    connect(this, &DeviceManager::mirrorsChanged, session, [this, session] { session->setPhones(mirrors()); });
+    qInfo("editing %s without a phone", qUtf8Printable(entry->name));
+    return session;
 }
 
 bool DeviceManager::editProfileIn(const QString& serial, const QString& id, QString* problem)
@@ -2861,6 +2937,7 @@ void DeviceManager::refreshStats()
         } else if (measures.captureCard && measures.captureToRender) {
             stats.insert(QStringLiteral("pictureMs"), *measures.captureToRender);
         }
+        keepStill(row, false);
         row.stats = std::move(stats);
         if (row.mirror != nullptr) {
             if (row.diagnostics) {
@@ -3736,6 +3813,7 @@ void DeviceManager::setSession(const QString& serial, const session::SessionStat
     if ((wasStreaming || wasReconnecting) && !active(state.phase)) {
         publishPhoneEvent(AppTopic::SessionEnded, row.serial, row.name(),
                           {{QStringLiteral("failed"), state.phase == session::SessionPhase::Failed}});
+        keepStill(row, true);
     }
     if (state.phase == session::SessionPhase::Streaming && !wasStreaming && row.controller != nullptr) {
         restartMeasures(row);
@@ -4638,6 +4716,163 @@ int DeviceManager::listRecordings(const QString& serial)
     return m_recordings->listRecordings(serial, phone);
 }
 
+RecordingListModel* DeviceManager::recordingsOf(const QString& serial)
+{
+    if (serial.isEmpty()) {
+        return nullptr;
+    }
+    RecordingListModel*& list = m_recordingLists[serial];
+    if (list == nullptr) {
+        list = new RecordingListModel(&m_settings, this);
+    }
+    const int index = indexOf(serial);
+    list->setPhone(serial, index >= 0 ? m_rows[static_cast<std::size_t>(index)].name() : QString());
+    return list;
+}
+
+QUrl DeviceManager::pictureOfGame(const QString& package) const
+{
+    return m_stills != nullptr ? m_stills->urlOf(package) : QUrl();
+}
+
+QString DeviceManager::gamePictureNote(const QString& package) const
+{
+    return m_stills != nullptr ? m_stills->noteOf(package) : QString();
+}
+
+bool DeviceManager::recordingOf(const QString& serial) const
+{
+    return m_recordings != nullptr && m_recordings->running(serial);
+}
+
+QString DeviceManager::recordWhyOf(const QString& serial) const
+{
+    const int index = indexOf(serial);
+    if (index < 0) {
+        return tr("This phone is not there any more");
+    }
+    const Row& row = m_rows[static_cast<std::size_t>(index)];
+    if (!streaming(row) && !serving(row)) {
+        return tr("Record from the mirror window: nothing is coming from this phone right now");
+    }
+    if (noPictureOf(row)) {
+        return tr("Record from the mirror window: there is no picture to record");
+    }
+    if (m_recordings == nullptr) {
+        return tr("The recorder is not ready");
+    }
+    return {};
+}
+
+QVariantMap DeviceManager::beginRecording(const QString& serial)
+{
+    return setRecordingOf(serial, true);
+}
+
+QVariantMap DeviceManager::stopRecordingOf(const QString& serial)
+{
+    return setRecordingOf(serial, false);
+}
+
+qint64 DeviceManager::recordingStartOf(const QString& serial) const
+{
+    return m_recordings != nullptr ? m_recordings->startedMs(serial) : 0;
+}
+
+QVariantMap DeviceManager::setRecordingOf(const QString& serial, bool on)
+{
+    const int index = indexOf(serial);
+    if (index < 0 || m_recordings == nullptr) {
+        return {{QStringLiteral("ok"), false}, {QStringLiteral("reason"), recordWhyOf(serial)}};
+    }
+    Row& row = m_rows[static_cast<std::size_t>(index)];
+    if (on) {
+        const QString why = recordWhyOf(serial);
+        if (!why.isEmpty()) {
+            return {{QStringLiteral("ok"), false}, {QStringLiteral("reason"), why}};
+        }
+        if (m_recordings->running(serial)) {
+            return {{QStringLiteral("ok"), true}, {QStringLiteral("already"), true}};
+        }
+        if (const ProblemText::Message problem = startRecording(row); !problem.summary.isEmpty()) {
+            qWarning("recording of %s did not start: %s", qUtf8Printable(serial),
+                     qUtf8Printable(problem.hasDetail() ? problem.detail : problem.summary));
+            return {{QStringLiteral("ok"), false},
+                    {QStringLiteral("reason"), problem.summary},
+                    {QStringLiteral("detail"), problem.detail}};
+        }
+        return {{QStringLiteral("ok"), true}, {QStringLiteral("startedMs"), QDateTime::currentMSecsSinceEpoch()}};
+    }
+    const QVariantMap info = stopRecording(row, false);
+    if (info.isEmpty()) {
+        return {{QStringLiteral("ok"), false}, {QStringLiteral("reason"), tr("This phone is not being recorded")}};
+    }
+    return {{QStringLiteral("ok"), true}, {QStringLiteral("info"), info}};
+}
+
+QUrl DeviceManager::stillOf(const QString& serial) const
+{
+    const int index = indexOf(serial);
+    if (index < 0) {
+        return {};
+    }
+    const Row& row = m_rows[static_cast<std::size_t>(index)];
+    return m_stills != nullptr ? m_stills->urlOf(row.foregroundApp) : QUrl();
+}
+
+QImage DeviceManager::stillPictureOf(const Row& row) const
+{
+    if (const CaptureFeed* feed = pictureFeedOf(row); feed != nullptr) {
+        const std::shared_ptr<const media::LumaSnapshot> shot = feed->snapshots()->capture(true);
+        return shot != nullptr ? pictureFromSnapshot(*shot) : QImage();
+    }
+    if (row.controller != nullptr) {
+        const std::shared_ptr<const media::LumaSnapshot> shot = row.controller->snapshots()->capture(true);
+        return shot != nullptr ? pictureFromSnapshot(*shot) : QImage();
+    }
+    if (row.demo != nullptr) {
+        const std::shared_ptr<const media::LumaSnapshot> shot = row.demo->snapshots()->capture(true);
+        return shot != nullptr ? pictureFromSnapshot(*shot) : QImage();
+    }
+    return {};
+}
+
+void DeviceManager::keepStill(Row& row, bool force)
+{
+    if (m_stills == nullptr || row.foregroundApp.isEmpty() || noPictureOf(row)) {
+        return;
+    }
+    const QString package = row.foregroundApp;
+    const QString serial = row.serial;
+    m_stills->offer(
+        package,
+        [this, serial] {
+            const int index = indexOf(serial);
+            return index >= 0 ? stillPictureOf(m_rows[static_cast<std::size_t>(index)]) : QImage();
+        },
+        QDateTime::currentMSecsSinceEpoch(), force);
+}
+
+void DeviceManager::refreshEditorStill(int index, const QString& package)
+{
+    if (index < 0 || index >= static_cast<int>(m_rows.size())) {
+        return;
+    }
+    Row& row = m_rows[static_cast<std::size_t>(index)];
+    ProfileEditor* editor = row.mirror != nullptr ? row.mirror->editor() : nullptr;
+    if (editor == nullptr || gameOfProfile(row.editingId) != package) {
+        return;
+    }
+    editor->setGamePicture(m_stills != nullptr ? m_stills->urlOf(package) : QUrl(),
+                           m_stills != nullptr ? m_stills->noteOf(package) : QString());
+}
+
+QString DeviceManager::gameOfProfile(const QString& id) const
+{
+    const ProfileEntry* entry = m_library != nullptr && !id.isEmpty() ? m_library->find(id) : nullptr;
+    return entry != nullptr ? entry->app : QString();
+}
+
 QString DeviceManager::testOnRecording(const QString& serial, const QString& profileId, const QString& recording)
 {
     ScriptWorkbench* bench = nullptr;
@@ -5432,6 +5667,7 @@ void DeviceManager::foregroundApp(const QString& serial, const QString& package,
     if (row.foregroundApp == package && row.foregroundGame == game) {
         return;
     }
+    keepStill(row, true);
     row.foregroundApp = package;
     row.foregroundGame = game;
     qInfo("foreground app on %s: %s%s", qUtf8Printable(row.name()), qUtf8Printable(package), game ? " (game)" : "");

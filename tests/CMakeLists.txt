@@ -579,6 +579,7 @@ if(GS_BUILD_APP)
             unit/app/FailureAdviceTests.cpp
             unit/app/FileAccessTests.cpp
             unit/app/FilterBudgetTests.cpp
+            unit/app/GameStillsTests.cpp
             unit/app/GamepadPassthroughTests.cpp
             unit/app/GlobalHotkeysTests.cpp
             unit/app/GridTests.cpp
@@ -618,11 +619,13 @@ if(GS_BUILD_APP)
             unit/app/PhoneStatusTests.cpp
             unit/app/ProblemTextTests.cpp
             unit/app/ProfileEditorTests.cpp
+            unit/app/ProfileEditSessionTests.cpp
             unit/app/ProfileFormTests.cpp
             unit/app/ProfileLibraryTests.cpp
             unit/app/ProfileTemplatesTests.cpp
             unit/app/QrPictureTests.cpp
             unit/app/RecordingConvertTests.cpp
+            unit/app/RecordingListModelTests.cpp
             unit/app/RecordingsListTests.cpp
             unit/app/RecordingSourceTests.cpp
             unit/app/ScriptRuntimeTests.cpp
@@ -824,6 +827,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/FileTransfers.h"
             "${PROJECT_SOURCE_DIR}/src/app/FilterBudget.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/FilterBudget.h"
+            "${PROJECT_SOURCE_DIR}/src/app/GameStills.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/GameStills.h"
             "${PROJECT_SOURCE_DIR}/src/app/GamepadPassthrough.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/GamepadPassthrough.h"
             "${PROJECT_SOURCE_DIR}/src/app/GlobalHotkeys.cpp"
@@ -898,6 +903,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/PictureZoom.h"
             "${PROJECT_SOURCE_DIR}/src/app/ProfileEditor.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ProfileEditor.h"
+            "${PROJECT_SOURCE_DIR}/src/app/ProfileEditSession.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/ProfileEditSession.h"
             "${PROJECT_SOURCE_DIR}/src/app/ProfileForm.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ProfileForm.h"
             "${PROJECT_SOURCE_DIR}/src/app/ProfileLibrary.cpp"
@@ -911,6 +918,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/QtConversions.h"
             "${PROJECT_SOURCE_DIR}/src/app/RecordingConvert.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/RecordingConvert.h"
+            "${PROJECT_SOURCE_DIR}/src/app/RecordingList.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/RecordingList.h"
             "${PROJECT_SOURCE_DIR}/src/app/Recordings.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/Recordings.h"
             "${PROJECT_SOURCE_DIR}/src/app/ScriptCheckOutput.cpp"
