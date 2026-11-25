@@ -291,6 +291,7 @@ public:
     std::uint8_t usedPointers = 0;
     std::uint8_t nextPointer = 0;
     Lane* leader = nullptr;
+    SyncActions leaderActions;
 };
 
 InputHost::InputHost(Callbacks callbacks)
@@ -470,6 +471,9 @@ void InputHost::cursor(input::CursorPhase phase, input::Vec2 position, Microseco
         engine->cursor(phase, position, now);
     }
     for (Lane* follower : followersOf(*m_target)) {
+        if (!follower->leaderActions.touches) {
+            continue;
+        }
         if (input::MappingEngine* engine = engineOf(*follower, now)) {
             engine->cursor(phase, position, now);
         }
@@ -985,6 +989,7 @@ std::size_t InputHost::setFollowers(const std::shared_ptr<ControlChannel>& maste
         if (!lane->target()) {
             changeProfile(*lane, each->profile, now);
         }
+        lane->leaderActions = each->actions;
         lane->leader = leader;
         ++accepted;
     }
@@ -1023,6 +1028,7 @@ bool InputHost::leads(const Lane& lane) const
 void InputHost::unfollow(Lane& lane, Microseconds now)
 {
     const Lane* leader = std::exchange(lane.leader, nullptr);
+    lane.leaderActions = {};
     if (leader != nullptr && leader->target() && !lane.target()) {
         leave(lane, now);
     }
@@ -1077,13 +1083,27 @@ void InputHost::deliverAll(const Events& events, Microseconds now)
         }
     }
     for (Lane* follower : followersOf(target)) {
+        if (!follower->leaderActions.touches && !follower->leaderActions.keys) {
+            continue;
+        }
         if (input::MappingEngine* engine = engineOf(*follower, now)) {
             for (const input::DeviceEvent& event : events) {
+                if (!passes(event, follower->leaderActions)) {
+                    continue;
+                }
                 input::deliver(event, *engine, now);
                 tellScript(*follower, event);
             }
         }
     }
+}
+
+bool InputHost::passes(const input::DeviceEvent& event, const SyncActions& actions) noexcept
+{
+    if (event.source.device == input::Device::Mouse) {
+        return actions.touches;
+    }
+    return actions.keys;
 }
 
 void InputHost::key(const platform::RawKey& raw, Microseconds now)

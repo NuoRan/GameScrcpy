@@ -88,6 +88,9 @@ public:
     bool setDevice(const std::string& id, const settings::DeviceSettings& device);
     [[nodiscard]] settings::Settings effective(const std::string& id) const;
     [[nodiscard]] bool autoMirrorOnUsb() const;
+    [[nodiscard]] bool autoConnectLast() const;
+    [[nodiscard]] QString lastPhone() const;
+    void setLastPhone(const QString& identity);
 
     [[nodiscard]] bool wirelessCollapsed() const;
     void setWirelessCollapsed(bool collapsed);

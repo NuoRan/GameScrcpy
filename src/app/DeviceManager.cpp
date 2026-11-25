@@ -16,6 +16,7 @@
 #include "ControlChannel.h"
 #include "DemoFeed.h"
 #include "DeviceIdentifier.h"
+#include "DeviceMemory.h"
 #include "DevicePresentation.h"
 #include "ExtensionHost.h"
 #include "ExtensionLogic.h"
@@ -939,6 +940,12 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
         return row.provided ? QString::fromStdString(row.provided->extension)
                : row.capture != nullptr ? QString::fromStdString(row.capture->sourceExtension)
                                         : QString();
+    case ProfileIdRole:
+        return row.profileId.isEmpty() ? rememberedProfile(row) : row.profileId;
+    case ProfileNameRole: {
+        const QString id = row.profileId.isEmpty() ? rememberedProfile(row) : row.profileId;
+        return id.isEmpty() ? QString() : profileName(id);
+    }
     default:
         return {};
     }
@@ -2045,7 +2052,8 @@ QHash<int, QByteArray> DeviceManager::roleNames() const
             {ProvidedRole, "provided"},         {TransportedRole, "transported"},
             {WatchRole, "watchOnly"},           {UnavailableRole, "unavailableFeatures"},
             {SourceRole, "source"},             {InstanceRole, "instance"},
-            {SourceExtensionRole, "sourceExtension"}};
+            {SourceExtensionRole, "sourceExtension"},
+            {ProfileIdRole, "profileId"},      {ProfileNameRole, "profileName"}};
 }
 
 void DeviceManager::connectDevice(const QString& serial)
@@ -3371,6 +3379,7 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
     nameConnections();
     usbChanged();
     autoMirrorArrivals();
+    autoConnectArrivals();
     advanceScheduledStarts();
     if (!m_rows.empty()) {
         emit dataChanged(index(0), index(static_cast<int>(m_rows.size()) - 1));
@@ -3449,6 +3458,38 @@ void DeviceManager::autoMirrorArrivals()
         qInfo("auto mirror: %s is on USB, opening its mirror window", qUtf8Printable(serial));
         connectDevice(serial);
     }
+}
+
+void DeviceManager::autoConnectArrivals()
+{
+    if (m_autoConnectDone || !m_settings.autoConnectLast() || !m_lastDevices.serverAvailable) {
+        return;
+    }
+    const QString last = m_settings.lastPhone();
+    if (last.isEmpty()) {
+        return;
+    }
+    std::vector<KnownPhone> phones;
+    phones.reserve(m_rows.size());
+    for (const Row& row : m_rows) {
+        if (!row.listed || row.capture != nullptr || row.transported || row.provided) {
+            continue;
+        }
+        phones.push_back({.serial = row.serial,
+                          .deviceId = row.deviceId,
+                          .ready = row.reach == DeviceReach::Online && row.state == adb::DeviceState::Device});
+    }
+    const std::optional<QString> target = autoConnectTarget(last, phones);
+    if (!target) {
+        return;
+    }
+    const int index = indexOf(*target);
+    if (index < 0 || !canConnect(m_rows[static_cast<std::size_t>(index)])) {
+        return;
+    }
+    m_autoConnectDone = true;
+    qInfo("auto connect: %s was used last and is online, opening its mirror window", qUtf8Printable(*target));
+    connectDevice(*target);
 }
 
 void DeviceManager::nameConnections()
@@ -3623,6 +3664,10 @@ void DeviceManager::setSession(const QString& serial, const session::SessionStat
     if (state.phase == session::SessionPhase::Streaming && !wasStreaming) {
         row.inputDropped.clear();
         row.inputMergedTold = false;
+        if (row.demo == nullptr && row.capture == nullptr && !isBoxRow(row)) {
+            const QString identity = identityOf(row);
+            m_settings.setLastPhone(identity.isEmpty() ? row.serial : identity);
+        }
     }
     const bool streaming = state.phase == session::SessionPhase::Streaming;
     const bool reconnecting = state.phase == session::SessionPhase::Reconnecting;
@@ -5183,6 +5228,137 @@ void DeviceManager::selectProfile(Row& row, const QString& id, bool chosenByUser
             id.isEmpty() ? tr("No key mapping profile in use") : tr("Profile: %1").arg(profileName(id));
         row.mirror->showToast(message, QStringLiteral("keyboard"));
     }
+}
+
+QVariantList DeviceManager::applyProfile(const QStringList& serials, const QString& profileId)
+{
+    QVariantList results;
+    for (const QString& serial : serials) {
+        if (serial.isEmpty() ||
+            std::ranges::any_of(results, [&serial](const QVariant& done) {
+                return done.toMap().value(QStringLiteral("serial")).toString() == serial;
+            })) {
+            continue;
+        }
+        const int at = indexOf(serial);
+        QVariantMap result{{QStringLiteral("serial"), serial},
+                           {QStringLiteral("name"), at >= 0 ? m_rows[static_cast<std::size_t>(at)].name() : serial}};
+        QString problem;
+        if (at < 0) {
+            problem = tr("This phone is no longer in the list");
+        } else if (!profileId.isEmpty() && (m_library == nullptr || m_library->profile(profileId) == nullptr)) {
+            problem = tr("This profile is gone");
+        } else {
+            selectProfile(m_rows[static_cast<std::size_t>(at)], profileId, true);
+        }
+        result.insert(QStringLiteral("ok"), problem.isEmpty());
+        result.insert(QStringLiteral("problem"), problem);
+        results.append(result);
+        if (problem.isEmpty()) {
+            qInfo("profile %s applied to %s", qUtf8Printable(profileId), qUtf8Printable(serial));
+        }
+    }
+    return results;
+}
+
+QString DeviceManager::forgetPhone(const QString& serial)
+{
+    const int index = indexOf(serial);
+    if (index < 0) {
+        return {};
+    }
+    const Row& row = m_rows[static_cast<std::size_t>(index)];
+    if (row.demo != nullptr || row.capture != nullptr || row.provided || row.transported) {
+        return {};
+    }
+    const QString identity = identityOf(row);
+    const QString aoaSerial = aoaSerialOf(serial);
+    const QStringList candidates{identity, serial, aoaSerial, row.usbSerial};
+    ForgottenPhone record{.deviceId = identity};
+    for (const auto& [key, device] : m_settings.devices()) {
+        const QString id = QString::fromStdString(key);
+        const QString usb = QString::fromStdString(device.usbSerial);
+        if (!candidates.contains(id) && (usb.isEmpty() || !candidates.contains(usb))) {
+            continue;
+        }
+        record.keys.append(id);
+        record.records.insert_or_assign(id, device);
+    }
+    for (const QVariant& entry : m_settings.recentConnections()) {
+        const QVariantMap fields = entry.toMap();
+        const QString address = fields.value(QStringLiteral("address")).toString();
+        if (address.isEmpty() || !candidates.contains(address)) {
+            continue;
+        }
+        record.recentAddress = address;
+        record.recent = settings::RecentConnection{
+            .name = fields.value(QStringLiteral("name")).toString().toStdString(),
+            .lastUsed = fields.value(QStringLiteral("lastUsed")).toLongLong()};
+        break;
+    }
+    if (record.keys.isEmpty() && !record.recent) {
+        return {};
+    }
+    const QString recentAddress = record.recentAddress;
+    const QString token = m_forgotten.add(std::move(record));
+    for (const QString& key : candidates) {
+        if (key.isEmpty()) {
+            continue;
+        }
+        const std::string id = key.toStdString();
+        if (m_settings.device(id) != settings::DeviceSettings{}) {
+            m_settings.setDevice(id, settings::DeviceSettings{});
+        }
+    }
+    if (!recentAddress.isEmpty()) {
+        m_settings.forgetConnection(recentAddress);
+    }
+    qInfo("forgot %s (%s): its own settings are gone", qUtf8Printable(row.name()), qUtf8Printable(serial));
+    rowChanged(index);
+    return token;
+}
+
+QVariantMap DeviceManager::restoreForgottenPhone(const QString& undo)
+{
+    const std::optional<ForgottenPhone> record = m_forgotten.take(undo);
+    if (!record) {
+        return {{QStringLiteral("ok"), false},
+                {QStringLiteral("problem"), tr("This undo is no longer available")}};
+    }
+    for (const auto& [key, device] : record->records) {
+        if (m_settings.device(key.toStdString()) == settings::DeviceSettings{}) {
+            m_settings.setDevice(key.toStdString(), device);
+        }
+    }
+    if (record->recent && !record->recentAddress.isEmpty()) {
+        m_settings.rememberConnection(record->recentAddress);
+        m_settings.nameConnection(record->recentAddress, QString::fromStdString(record->recent->name));
+    }
+    qInfo("restored %s: %lld record(s) back", qUtf8Printable(record->deviceId),
+          static_cast<long long>(record->records.size()));
+    for (std::size_t i = 0; i < m_rows.size(); ++i) {
+        if (!record->deviceId.isEmpty() && identityOf(m_rows[i]) == record->deviceId) {
+            rowChanged(static_cast<int>(i));
+        }
+    }
+    return {{QStringLiteral("ok"), true},
+            {QStringLiteral("deviceId"), record->deviceId},
+            {QStringLiteral("restored"), static_cast<int>(record->records.size())}};
+}
+
+QVariantMap DeviceManager::rememberedProfiles() const
+{
+    QVariantMap byDevice;
+    for (const auto& [id, device] : m_settings.devices()) {
+        if (device.profile.empty()) {
+            continue;
+        }
+        const QString profileId = QString::fromStdString(device.profile);
+        byDevice.insert(QString::fromStdString(id),
+                        QVariantMap{{QStringLiteral("profileId"), profileId},
+                                    {QStringLiteral("profileName"), profileName(profileId)}});
+    }
+    return byDevice;
 }
 
 void DeviceManager::foregroundApp(const QString& serial, const QString& package, bool game)
@@ -7349,6 +7525,39 @@ void DeviceManager::stopSync(const QString& master)
     refreshSync();
 }
 
+QVariantMap DeviceManager::syncOptions(const QString& master) const
+{
+    const SyncActions actions = m_sync.actionsOf(master);
+    const QStringList followers = m_sync.followersOf(master);
+    QStringList names;
+    for (const QString& serial : followers) {
+        const int at = indexOf(serial);
+        names.append(at >= 0 ? m_rows[static_cast<std::size_t>(at)].name() : serial);
+    }
+    return {{QStringLiteral("syncing"), !followers.isEmpty()},
+            {QStringLiteral("touches"), actions.touches},
+            {QStringLiteral("keys"), actions.keys},
+            {QStringLiteral("followers"), names}};
+}
+
+QString DeviceManager::setSyncActions(const QString& master, bool touches, bool keys)
+{
+    if (!touches && !keys) {
+        return tr("Pick at least one thing to sync");
+    }
+    if (m_sync.followersOf(master).isEmpty()) {
+        return tr("No phone is following this one yet");
+    }
+    const bool changed = m_sync.setActions(master, {.touches = touches, .keys = keys});
+    if (!changed) {
+        return {};
+    }
+    qInfo("sync: %s now syncs %s%s", qUtf8Printable(master), touches ? "touches" : "",
+          keys ? (touches ? " and keys" : "keys") : "");
+    refreshSync();
+    return {};
+}
+
 void DeviceManager::refreshSync()
 {
     if (m_input == nullptr || m_batch == nullptr) {
@@ -7397,8 +7606,10 @@ void DeviceManager::pushFollowers()
                 continue;
             }
             const Row& row = m_rows[static_cast<std::size_t>(follower)];
-            pushed.followers.push_back(
-                {.serial = serial, .channel = channelOf(row), .profile = effectiveProfile(row)});
+            pushed.followers.push_back({.serial = serial,
+                                        .channel = channelOf(row),
+                                        .profile = effectiveProfile(row),
+                                        .actions = group.actions});
         }
         next.emplace(group.master, std::move(pushed));
     }
@@ -7425,7 +7636,8 @@ bool DeviceManager::PushedSync::sameAs(const PushedSync& other) const
     }
     for (const SyncFollower& follower : followers) {
         const auto found = std::ranges::find(other.followers, follower.serial, &SyncFollower::serial);
-        if (found == other.followers.end() || found->channel != follower.channel || found->profile != follower.profile) {
+        if (found == other.followers.end() || found->channel != follower.channel ||
+            found->profile != follower.profile || found->actions != follower.actions) {
             return false;
         }
     }
@@ -7453,6 +7665,9 @@ void DeviceManager::refreshBatchPhones()
 
 void DeviceManager::forwardScroll(const QString& serial, input::Vec2 position, int horizontal, int vertical)
 {
+    if (!m_sync.actionsOf(serial).touches) {
+        return;
+    }
     for (const QString& follower : m_sync.followersOf(serial)) {
         const int at = indexOf(follower);
         const std::shared_ptr<ControlChannel> channel =
