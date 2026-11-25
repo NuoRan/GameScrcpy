@@ -458,6 +458,43 @@ TEST_CASE("R11: a control blueprint made before its component is known fills in 
     CHECK_FALSE(healed.graph("g1", {}).contains("awaitingComponent"));
 }
 
+TEST_CASE("R12: a control blueprint whose component details have not arrived reports bp.controlNotReady")
+{
+    std::shared_ptr<Context> blind = context("controls/camera.gsbp");
+    blind->controls.clear();
+    const Asset empty = Blueprint::starter(AssetKind::Control, *blind);
+    const Blueprint waiting(std::make_shared<const Asset>(empty), blind);
+    std::size_t told = 0;
+    for (const Diagnostic& each : waiting.diagnostics()) {
+        if (each.code != "bp.controlNotReady") {
+            continue;
+        }
+        ++told;
+        CHECK(each.severity == Severity::Warning);
+        CHECK(each.graph == "g1");
+        CHECK(each.text == "diag:controlNotReady");
+    }
+    CHECK(told == 1);
+
+    std::shared_ptr<Context> unlabelled = context("controls/camera.gsbp");
+    unlabelled->controls.clear();
+    unlabelled->labels = nullptr;
+    const Blueprint english(std::make_shared<const Asset>(empty), std::move(unlabelled));
+    bool written = false;
+    for (const Diagnostic& each : english.diagnostics()) {
+        if (each.code == "bp.controlNotReady") {
+            written = each.text.starts_with("The details of this component have not arrived yet");
+        }
+    }
+    CHECK(written);
+
+    std::shared_ptr<Context> ready = context("controls/camera.gsbp");
+    const Blueprint healed(std::make_shared<const Asset>(empty), std::move(ready));
+    for (const Diagnostic& each : healed.diagnostics()) {
+        CHECK(each.code != "bp.controlNotReady");
+    }
+}
+
 TEST_CASE("R10: a wire from a ghost event turns it into a real block")
 {
     Session current = session(parse(ghostCanvasJson()), "controls/camera.gsbp");
