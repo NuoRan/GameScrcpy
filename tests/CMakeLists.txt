@@ -286,40 +286,42 @@ target_compile_definitions(gs_mockhost_tests PRIVATE
 add_dependencies(gs_mockhost_tests gs_test_native gs_test_native_old gs_exthost_program)
 
 add_test(NAME gs_cli_check_renamed_control
-    COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/scripts/profile-renamed")
-set_tests_properties(gs_cli_check_renamed_control PROPERTIES PASS_REGULAR_EXPRESSION
-    "logic[.]ts:1:[0-9]+: error TS(2339|2551) [^\n]*\nlogic[.]ts:3:[0-9]+: error TS(2339|2551) [^\n]*\n2 problems\n")
+    COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" -DEXPECTED=1
+            "-DREGEX=logic[.]ts:1:[0-9]+: error TS(2339|2551) [^\n]*\nlogic[.]ts:3:[0-9]+: error TS(2339|2551) [^\n]*\n2 problems\n"
+            -DARG1=check "-DARG2=${CMAKE_CURRENT_SOURCE_DIR}/data/scripts/profile-renamed"
+            -P "${PROJECT_SOURCE_DIR}/cmake/ExpectExit.cmake")
 add_test(NAME gs_cli_check_renamed_control_exit
-    COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/scripts/profile-renamed" --json)
-set_tests_properties(gs_cli_check_renamed_control_exit PROPERTIES WILL_FAIL TRUE)
+    COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" -DEXPECTED=1 "-DREGEX=\"ok\": false"
+            -DARG1=check "-DARG2=${CMAKE_CURRENT_SOURCE_DIR}/data/scripts/profile-renamed" -DARG3=--json
+            -P "${PROJECT_SOURCE_DIR}/cmake/ExpectExit.cmake")
 
 add_test(NAME gs_cli_check_broken_blueprint
-    COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/bp/engine-broken")
-set_tests_properties(gs_cli_check_broken_blueprint PROPERTIES PASS_REGULAR_EXPRESSION
-    "task[.]gsbp: error [^\n]*n2")
+    COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" -DEXPECTED=1 "-DREGEX=task[.]gsbp: error [^\n]*n2"
+            -DARG1=check "-DARG2=${CMAKE_CURRENT_SOURCE_DIR}/data/bp/engine-broken"
+            -P "${PROJECT_SOURCE_DIR}/cmake/ExpectExit.cmake")
 add_test(NAME gs_cli_check_broken_blueprint_json
     COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" -DEXPECTED=1 "-DREGEX=\"ok\": false"
             -DARG1=check "-DARG2=${CMAKE_CURRENT_SOURCE_DIR}/data/bp/engine-broken" -DARG3=--json
             -P "${PROJECT_SOURCE_DIR}/cmake/ExpectExit.cmake")
-add_test(NAME gs_cli_check_broken_blueprint_exit
-    COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/bp/engine-broken")
-set_tests_properties(gs_cli_check_broken_blueprint_exit PROPERTIES WILL_FAIL TRUE)
 add_test(NAME gs_cli_check_broken_blueprint_once
-    COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/bp/engine-broken")
-set_tests_properties(gs_cli_check_broken_blueprint_once PROPERTIES PASS_REGULAR_EXPRESSION
-    "task[.]gsbp: error bp[.]unknownNode node n2: This version does not know the node [^\n]*no[.]such[.]node[^\n]*\n1 problem\n")
+    COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" -DEXPECTED=1
+            "-DREGEX=task[.]gsbp: error bp[.]unknownNode node n2: This version does not know the node [^\n]*no[.]such[.]node[^\n]*\n1 problem\n"
+            -DARG1=check "-DARG2=${CMAKE_CURRENT_SOURCE_DIR}/data/bp/engine-broken"
+            -P "${PROJECT_SOURCE_DIR}/cmake/ExpectExit.cmake")
 
 add_test(NAME gs_cli_check_blueprint_import
     COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" -DEXPECTED=0 "-DREGEX=no problems"
             -DARG1=check "-DARG2=${CMAKE_CURRENT_SOURCE_DIR}/data/scripts/profile-imports"
             -P "${PROJECT_SOURCE_DIR}/cmake/ExpectExit.cmake")
 add_test(NAME gs_cli_check_blueprint_import_wrong
-    COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/scripts/profile-imports-wrong")
-set_tests_properties(gs_cli_check_blueprint_import_wrong PROPERTIES PASS_REGULAR_EXPRESSION
-    "logic[.]ts:4:[0-9]+: error TS2345")
+    COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" -DEXPECTED=1
+            "-DREGEX=logic[.]ts:4:[0-9]+: error TS2345"
+            -DARG1=check "-DARG2=${CMAKE_CURRENT_SOURCE_DIR}/data/scripts/profile-imports-wrong"
+            -P "${PROJECT_SOURCE_DIR}/cmake/ExpectExit.cmake")
 add_test(NAME gs_cli_check_blueprint_import_wrong_exit
-    COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/scripts/profile-imports-wrong" --json)
-set_tests_properties(gs_cli_check_blueprint_import_wrong_exit PROPERTIES WILL_FAIL TRUE)
+    COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" -DEXPECTED=1 "-DREGEX=\"ok\": false"
+            -DARG1=check "-DARG2=${CMAKE_CURRENT_SOURCE_DIR}/data/scripts/profile-imports-wrong" -DARG3=--json
+            -P "${PROJECT_SOURCE_DIR}/cmake/ExpectExit.cmake")
 
 add_test(NAME gs_cli_test_broken_blueprint_exit
     COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" -DEXPECTED=1 "-DREGEX=\"blueprints\""

@@ -56,25 +56,15 @@ if(GS_BUILD_TESTS)
     set(gs_cli_test_data "${PROJECT_SOURCE_DIR}/tests/data/extensions")
     set(gs_cli_test_package "${CMAKE_CURRENT_BINARY_DIR}/crt-scanlines-test.gsext")
 
-    add_test(NAME gs_cli_validate_broken_shader COMMAND gs_cli validate "${gs_cli_test_data}/broken-shader")
-    set_tests_properties(gs_cli_validate_broken_shader PROPERTIES PASS_REGULAR_EXPRESSION "filter-compile-failed")
-    add_test(NAME gs_cli_validate_broken_shader_json COMMAND gs_cli validate "${gs_cli_test_data}/broken-shader" --json)
-    set_tests_properties(gs_cli_validate_broken_shader_json PROPERTIES PASS_REGULAR_EXPRESSION "\"ok\": false")
-    add_test(NAME gs_cli_validate_broken_shader_exit COMMAND gs_cli validate "${gs_cli_test_data}/broken-shader")
-    set_tests_properties(gs_cli_validate_broken_shader_exit PROPERTIES WILL_FAIL TRUE)
+    gs_cli_test(gs_cli_validate_broken_shader 1 "filter-compile-failed" validate "${gs_cli_test_data}/broken-shader")
+    gs_cli_test(gs_cli_validate_broken_shader_json 1 "\"ok\": false" validate "${gs_cli_test_data}/broken-shader"
+                --json)
 
-    add_test(NAME gs_cli_validate_missing_license COMMAND gs_cli validate "${gs_cli_test_data}/missing-license")
-    set_tests_properties(gs_cli_validate_missing_license PROPERTIES PASS_REGULAR_EXPRESSION
-                                                                   "missing-field at [$][.]license")
-    add_test(NAME gs_cli_validate_missing_license_exit COMMAND gs_cli validate "${gs_cli_test_data}/missing-license")
-    set_tests_properties(gs_cli_validate_missing_license_exit PROPERTIES WILL_FAIL TRUE)
+    gs_cli_test(gs_cli_validate_missing_license 1 "missing-field at [$][.]license" validate
+                "${gs_cli_test_data}/missing-license")
 
-    add_test(NAME gs_cli_validate_plain_http_updates COMMAND gs_cli validate "${gs_cli_test_data}/plain-http-updates")
-    set_tests_properties(gs_cli_validate_plain_http_updates PROPERTIES PASS_REGULAR_EXPRESSION
-                                                                      "url-invalid at [$][.]updates[.]index")
-    add_test(NAME gs_cli_validate_plain_http_updates_exit
-             COMMAND gs_cli validate "${gs_cli_test_data}/plain-http-updates")
-    set_tests_properties(gs_cli_validate_plain_http_updates_exit PROPERTIES WILL_FAIL TRUE)
+    gs_cli_test(gs_cli_validate_plain_http_updates 1 "url-invalid at [$][.]updates[.]index" validate
+                "${gs_cli_test_data}/plain-http-updates")
 
     gs_cli_test(gs_cli_validate_gamescrcpy_missing 0 "warning gamescrcpy-missing at [$][.]gamescrcpy" validate
                 "${gs_cli_test_data}/no-gamescrcpy")
@@ -83,15 +73,11 @@ if(GS_BUILD_TESTS)
     gs_cli_test(gs_cli_validate_gamescrcpy_named 0 "gstest[.]signed-theme 1[.]0[.]0: ok" validate
                 "${gs_cli_test_data}/signed-theme")
 
-    add_test(NAME gs_cli_usage COMMAND gs_cli)
-    set_tests_properties(gs_cli_usage PROPERTIES PASS_REGULAR_EXPRESSION "usage:")
-    add_test(NAME gs_cli_usage_exit COMMAND gs_cli)
-    set_tests_properties(gs_cli_usage_exit PROPERTIES WILL_FAIL TRUE)
+    gs_cli_test(gs_cli_usage 2 "usage:")
 
     gs_cli_test(gs_cli_version 0 "^gs [0-9]" --version)
 
-    add_test(NAME gs_cli_mcp_usage COMMAND gs_cli mcp extra)
-    set_tests_properties(gs_cli_mcp_usage PROPERTIES PASS_REGULAR_EXPRESSION "usage: gs mcp")
+    gs_cli_test(gs_cli_mcp_usage 2 "usage: gs mcp" mcp extra)
 
     add_test(NAME gs_script_api_current COMMAND gs_cli api check "${PROJECT_SOURCE_DIR}/sdk")
 
@@ -104,14 +90,9 @@ if(GS_BUILD_TESTS)
                                                        FIXTURES_SETUP gs_cli_script_project)
     gs_cli_test(gs_cli_check_new_script 0 "no problems" check "${gs_cli_script_project}")
     set_tests_properties(gs_cli_check_new_script PROPERTIES FIXTURES_REQUIRED gs_cli_script_project)
-    add_test(NAME gs_cli_check_broken_script_erase COMMAND gs_cli check "${gs_cli_broken_script}")
-    set_tests_properties(gs_cli_check_broken_script_erase PROPERTIES PASS_REGULAR_EXPRESSION
-                                                                     "src/main[.]ts:1:1: error GS0001 ")
-    add_test(NAME gs_cli_check_broken_script_types COMMAND gs_cli check "${gs_cli_broken_script}")
-    set_tests_properties(gs_cli_check_broken_script_types PROPERTIES PASS_REGULAR_EXPRESSION
-                                                                     "src/main[.]ts:2:7: error TS2322 ")
-    add_test(NAME gs_cli_check_broken_script_exit COMMAND gs_cli check "${gs_cli_broken_script}" --json)
-    set_tests_properties(gs_cli_check_broken_script_exit PROPERTIES WILL_FAIL TRUE)
+    gs_cli_test(gs_cli_check_broken_script_erase 1 "src/main[.]ts:1:1: error GS0001 " check "${gs_cli_broken_script}")
+    gs_cli_test(gs_cli_check_broken_script_types 1 "src/main[.]ts:2:7: error TS2322 " check "${gs_cli_broken_script}")
+    gs_cli_test(gs_cli_check_broken_script_exit 1 "\"ok\": false" check "${gs_cli_broken_script}" --json)
     gs_cli_test(gs_cli_check_busy_loop 0 "src/main[.]ts:3:5: warning GS-CHECK-101 [^\n]*\n1 problem\n" check
                 "${PROJECT_SOURCE_DIR}/tests/data/scripts/busy")
     add_test(NAME gs_cli_check_busy_loop_exit COMMAND gs_cli check "${PROJECT_SOURCE_DIR}/tests/data/scripts/busy")
@@ -159,11 +140,8 @@ if(GS_BUILD_TESTS)
     set(gs_cli_profile_res "${PROJECT_SOURCE_DIR}/tests/data/scripts/profile-res")
     set(gs_cli_profile_res_typo "${PROJECT_SOURCE_DIR}/tests/data/scripts/profile-res-typo")
     gs_cli_test(gs_cli_check_resources 0 "no problems" check "${gs_cli_profile_res}")
-    add_test(NAME gs_cli_check_resources_typo COMMAND gs_cli check "${gs_cli_profile_res_typo}")
-    set_tests_properties(gs_cli_check_resources_typo PROPERTIES PASS_REGULAR_EXPRESSION
-                                                                "logic[.]ts:2:[0-9]+: error TS2345 ")
-    add_test(NAME gs_cli_check_resources_typo_exit COMMAND gs_cli check "${gs_cli_profile_res_typo}" --json)
-    set_tests_properties(gs_cli_check_resources_typo_exit PROPERTIES WILL_FAIL TRUE)
+    gs_cli_test(gs_cli_check_resources_typo 1 "logic[.]ts:2:[0-9]+: error TS2345 " check "${gs_cli_profile_res_typo}")
+    gs_cli_test(gs_cli_check_resources_typo_exit 1 "\"ok\": false" check "${gs_cli_profile_res_typo}" --json)
     gs_cli_test(gs_cli_run_resources_find 0 "100 vision find startButton" run "${gs_cli_profile_res}" --replay
                 "${gs_cli_profile_res}/sessions/basic.json")
     gs_cli_test(gs_cli_run_resources_color 0 "100 vision findColor #F5C542" run "${gs_cli_profile_res}" --replay
@@ -173,10 +151,8 @@ if(GS_BUILD_TESTS)
 
     set(gs_cli_import_api "${PROJECT_SOURCE_DIR}/tests/data/scripts/import-api")
     gs_cli_test(gs_cli_check_import_api 0 "no problems" check "${gs_cli_import_api}")
-    add_test(NAME gs_cli_check_import_api_typo
-             COMMAND gs_cli check "${PROJECT_SOURCE_DIR}/tests/data/scripts/import-api-typo")
-    set_tests_properties(gs_cli_check_import_api_typo PROPERTIES PASS_REGULAR_EXPRESSION
-                                                                 "src/main[.]ts:1:10: error TS2305 ")
+    gs_cli_test(gs_cli_check_import_api_typo 1 "src/main[.]ts:1:10: error TS2305 " check
+                "${PROJECT_SOURCE_DIR}/tests/data/scripts/import-api-typo")
     gs_cli_test(gs_cli_test_import_api 0 "1 passed, 0 failed" test "${gs_cli_import_api}")
     gs_cli_test(gs_cli_run_import_api 0 "160 # log info pixel null false false Toggle" run "${gs_cli_import_api}"
                 --replay "${gs_cli_import_api}/sessions/basic.json")
@@ -218,9 +194,8 @@ if(GS_BUILD_TESTS)
                              FIXTURES_REQUIRED gs_cli_packed_example_${gs_cli_example})
     endforeach()
 
-    add_test(NAME gs_cli_compile_timeout_invalid
-             COMMAND gs_cli validate "${gs_cli_test_data}/broken-shader" --compile-timeout 0)
-    set_tests_properties(gs_cli_compile_timeout_invalid PROPERTIES PASS_REGULAR_EXPRESSION "usage:")
+    gs_cli_test(gs_cli_compile_timeout_invalid 2 "usage:" validate "${gs_cli_test_data}/broken-shader"
+                --compile-timeout 0)
 
     find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
     set(gs_cli_test_bundles "${CMAKE_CURRENT_BINARY_DIR}/bundles")
@@ -232,26 +207,16 @@ if(GS_BUILD_TESTS)
     gs_cli_test(gs_cli_validate_bundle_json 0 "\"builtin\": true,[^\"]+\"checked\": false" validate
                 "${gs_cli_test_bundles}/good.gsbundle" --json --compile-timeout 60)
 
-    add_test(NAME gs_cli_validate_bundle_missing_index
-             COMMAND gs_cli validate "${gs_cli_test_bundles}/missing-index.gsbundle")
-    set_tests_properties(gs_cli_validate_bundle_missing_index PROPERTIES PASS_REGULAR_EXPRESSION
-                                                                        "bundle-index-missing at [$]: bundle[.]json")
-    add_test(NAME gs_cli_validate_bundle_missing_index_exit
-             COMMAND gs_cli validate "${gs_cli_test_bundles}/missing-index.gsbundle")
-    set_tests_properties(gs_cli_validate_bundle_missing_index_exit PROPERTIES WILL_FAIL TRUE)
+    gs_cli_test(gs_cli_validate_bundle_missing_index 1 "bundle-index-missing at [$]: bundle[.]json" validate
+                "${gs_cli_test_bundles}/missing-index.gsbundle")
 
-    add_test(NAME gs_cli_validate_bundle_mismatch COMMAND gs_cli validate "${gs_cli_test_bundles}/mismatch.gsbundle")
-    set_tests_properties(
-        gs_cli_validate_bundle_mismatch
-        PROPERTIES PASS_REGULAR_EXPRESSION
-                   "bundle-package-mismatch at extensions/gstest[.]bundle-tint-1[.]0[.]0[.]gsext: [^ ]+ 1[.]0[.]1")
-    add_test(NAME gs_cli_validate_bundle_mismatch_exit
-             COMMAND gs_cli validate "${gs_cli_test_bundles}/mismatch.gsbundle")
-    set_tests_properties(gs_cli_validate_bundle_mismatch_exit PROPERTIES WILL_FAIL TRUE)
+    gs_cli_test(gs_cli_validate_bundle_mismatch 1
+                "bundle-package-mismatch at extensions/gstest[.]bundle-tint-1[.]0[.]0[.]gsext: [^ ]+ 1[.]0[.]1" validate
+                "${gs_cli_test_bundles}/mismatch.gsbundle")
 
     set_tests_properties(
         gs_cli_validate_bundle gs_cli_validate_bundle_json gs_cli_validate_bundle_missing_index
-        gs_cli_validate_bundle_missing_index_exit gs_cli_validate_bundle_mismatch gs_cli_validate_bundle_mismatch_exit
+        gs_cli_validate_bundle_mismatch
         PROPERTIES FIXTURES_REQUIRED gs_cli_bundles)
 
     set(gs_cli_keys "${CMAKE_CURRENT_BINARY_DIR}/keys")
@@ -260,10 +225,9 @@ if(GS_BUILD_TESTS)
     gs_cli_test(gs_cli_keygen 0 "\"authorKey\": \"RW[A-Za-z0-9+/]+\"" ext keygen "${gs_cli_keys}/author.key")
     set_tests_properties(gs_cli_keygen PROPERTIES FIXTURES_REQUIRED gs_cli_keys_clean
                                                  FIXTURES_SETUP gs_cli_keys)
-    add_test(NAME gs_cli_keygen_kept COMMAND gs_cli ext keygen "${gs_cli_keys}/author.key")
-    set_tests_properties(gs_cli_keygen_kept PROPERTIES WILL_FAIL TRUE FIXTURES_REQUIRED gs_cli_keys)
-    add_test(NAME gs_cli_keygen_usage COMMAND gs_cli ext keygen)
-    set_tests_properties(gs_cli_keygen_usage PROPERTIES PASS_REGULAR_EXPRESSION "usage: gs ext keygen")
+    gs_cli_test(gs_cli_keygen_kept 1 "pass --force to replace it" ext keygen "${gs_cli_keys}/author.key")
+    set_tests_properties(gs_cli_keygen_kept PROPERTIES FIXTURES_REQUIRED gs_cli_keys)
+    gs_cli_test(gs_cli_keygen_usage 2 "usage: gs ext keygen" ext keygen)
     add_test(NAME gs_cli_sign_package
              COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" "-DSOURCE=${gs_cli_test_data}/signed-theme"
                      "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/signed-pack" -P "${PROJECT_SOURCE_DIR}/cmake/SignedPackCheck.cmake")
@@ -298,43 +262,28 @@ if(GS_BUILD_TESTS)
     gs_cli_test(gs_cli_ext_test_hosted_json 0 "\"where\": \"native[.]dll in gs-exthost[.]exe\"" ext test
                 "${gs_cli_ext_mock}" --hosted --json)
     gs_cli_test(gs_cli_ext_test_json 0 "^{\n  \"ok\": true," ext test "${gs_cli_ext_mock}" --json)
-    add_test(NAME gs_cli_ext_test_failing
-             COMMAND gs_cli ext test "${gs_cli_ext_mock}" --test "${gs_cli_ext_data}/failing.json")
-    set_tests_properties(gs_cli_ext_test_failing PROPERTIES PASS_REGULAR_EXPRESSION
-                                                            "FAIL failing [(][^\n]*\n[^\n]*\n  FAIL  #2 ")
-    add_test(NAME gs_cli_ext_test_failing_exit
-             COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" -DEXPECTED=1 -DARG1=ext -DARG2=test
-                     "-DARG3=${gs_cli_ext_mock}" -DARG4=--test "-DARG5=${gs_cli_ext_data}/failing.json"
-                     -P "${gs_cli_ext_expect}")
-    add_test(NAME gs_cli_ext_test_unloadable COMMAND gs_cli ext test "${gs_cli_ext_old}")
-    set_tests_properties(gs_cli_ext_test_unloadable PROPERTIES PASS_REGULAR_EXPRESSION
-                                                               "cannot be loaded: native[.]dll cannot be loaded: the DLL was made for an older GameScrcpy")
-    add_test(NAME gs_cli_ext_test_unloadable_exit
-             COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" -DEXPECTED=2 -DARG1=ext -DARG2=test
-                     "-DARG3=${gs_cli_ext_old}" -P "${gs_cli_ext_expect}")
-    add_test(NAME gs_cli_ext_test_missing COMMAND gs_cli ext test "${gs_cli_ext_root}/nowhere")
-    set_tests_properties(gs_cli_ext_test_missing PROPERTIES PASS_REGULAR_EXPRESSION "does not exist")
+    gs_cli_test(gs_cli_ext_test_failing 1 "FAIL failing [(][^\n]*\n[^\n]*\n  FAIL  #2 " ext test "${gs_cli_ext_mock}"
+                --test "${gs_cli_ext_data}/failing.json")
+    gs_cli_test(gs_cli_ext_test_unloadable 2
+                "cannot be loaded: native[.]dll cannot be loaded: the DLL was made for an older GameScrcpy" ext test
+                "${gs_cli_ext_old}")
+    gs_cli_test(gs_cli_ext_test_missing 2 "does not exist" ext test "${gs_cli_ext_root}/nowhere")
     gs_cli_test(gs_cli_ext_command 0 "\"counted\": 3" ext "${gs_cli_ext_mock}" count --steps 3)
     gs_cli_test(gs_cli_ext_command_json 0 "\"result\": {\n    \"counted\": 2\n  }" ext "${gs_cli_ext_mock}" count
                 --steps=2 --json)
     gs_cli_test(gs_cli_ext_command_hosted 0 "\"counted\": 2" ext "${gs_cli_ext_mock}" count --steps 2 --hosted --json)
     gs_cli_test(gs_cli_ext_command_help 0 "count +Counts to a number[.]\n +--steps <number>" ext
                 "${gs_cli_ext_mock}" --help)
-    add_test(NAME gs_cli_ext_command_unknown_option COMMAND gs_cli ext "${gs_cli_ext_mock}" count --steps 1 --speed 2)
-    set_tests_properties(gs_cli_ext_command_unknown_option PROPERTIES PASS_REGULAR_EXPRESSION "count takes no --speed")
-    add_test(NAME gs_cli_ext_command_needs_option COMMAND gs_cli ext "${gs_cli_ext_mock}" count)
-    set_tests_properties(gs_cli_ext_command_needs_option PROPERTIES PASS_REGULAR_EXPRESSION "count needs --steps")
-    add_test(NAME gs_cli_ext_command_failing COMMAND gs_cli ext "${gs_cli_ext_mock}" count --steps 1 --fail 1)
-    set_tests_properties(gs_cli_ext_command_failing PROPERTIES PASS_REGULAR_EXPRESSION "GS-API-065 asked to fail")
-    add_test(NAME gs_cli_ext_command_failing_exit
-             COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" -DEXPECTED=1 -DARG1=ext "-DARG2=${gs_cli_ext_mock}"
-                     -DARG3=count -DARG4=--steps -DARG5=1 -DARG6=--fail -DARG7=1 -P "${gs_cli_ext_expect}")
+    gs_cli_test(gs_cli_ext_command_unknown_option 2 "count takes no --speed" ext "${gs_cli_ext_mock}" count --steps 1
+                --speed 2)
+    gs_cli_test(gs_cli_ext_command_needs_option 2 "count needs --steps" ext "${gs_cli_ext_mock}" count)
+    gs_cli_test(gs_cli_ext_command_failing 1 "GS-API-065 asked to fail" ext "${gs_cli_ext_mock}" count --steps 1
+                --fail 1)
     set_tests_properties(
         gs_cli_ext_test gs_cli_ext_test_exit gs_cli_ext_test_hosted gs_cli_ext_test_hosted_json gs_cli_ext_test_json
-        gs_cli_ext_test_failing gs_cli_ext_test_failing_exit gs_cli_ext_test_unloadable gs_cli_ext_test_unloadable_exit
+        gs_cli_ext_test_failing gs_cli_ext_test_unloadable
         gs_cli_ext_command gs_cli_ext_command_json gs_cli_ext_command_hosted gs_cli_ext_command_help
         gs_cli_ext_command_unknown_option gs_cli_ext_command_needs_option gs_cli_ext_command_failing
-        gs_cli_ext_command_failing_exit
         PROPERTIES FIXTURES_REQUIRED gs_cli_ext_fixture)
 
     set(gs_cli_ext_init "${CMAKE_CURRENT_BINARY_DIR}/ext-init")
@@ -355,9 +304,8 @@ if(GS_BUILD_TESTS)
     endforeach()
     gs_cli_test(gs_cli_ext_init_script_check 0 "no problems" check "${gs_cli_ext_init}/script")
     set_tests_properties(gs_cli_ext_init_script_check PROPERTIES FIXTURES_REQUIRED gs_cli_ext_init_script)
-    add_test(NAME gs_cli_ext_init_taken COMMAND gs_cli ext init theme "${gs_cli_ext_init}/theme")
-    set_tests_properties(gs_cli_ext_init_taken PROPERTIES PASS_REGULAR_EXPRESSION "is not empty"
-                                                          FIXTURES_REQUIRED gs_cli_ext_init_theme)
+    gs_cli_test(gs_cli_ext_init_taken 2 "is not empty" ext init theme "${gs_cli_ext_init}/theme")
+    set_tests_properties(gs_cli_ext_init_taken PROPERTIES FIXTURES_REQUIRED gs_cli_ext_init_theme)
     set(gs_cli_ext_init_options -G "${CMAKE_GENERATOR}" -DCMAKE_BUILD_TYPE=Release
                                 "-DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}")
     if(CMAKE_MAKE_PROGRAM)
