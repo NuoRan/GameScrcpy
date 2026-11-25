@@ -295,6 +295,27 @@ TEST_CASE("R12: a code export list reads its names, and a resource name of anoth
     CHECK(index.usesOf(resourceUseKey(kResourceTemplate, "door")).places.empty());
 }
 
+TEST_CASE("R12: a component blueprint is listed under the component it derives from")
+{
+    const bp_test::Scratch temp;
+    const std::filesystem::path& folder = temp.path();
+    writeFile(folder / "components" / "hold.gsbp", R"json({
+  "format": "gamescrcpy.blueprint",
+  "version": 2,
+  "kind": "component",
+  "component": { "name": "Hold toggle", "base": "component:mine/base" },
+  "graphs": []
+})json");
+
+    UsageIndex index(bp_test::api(), &bp_test::labels());
+    REQUIRE(index.scan(folder, {}).opened);
+    const UsageAnswer answer = index.usesOf(componentUseKey("mine/base"));
+    REQUIRE(answer.places.size() == 1);
+    CHECK(answer.places[0].file == "components/hold.gsbp");
+    CHECK(answer.places[0].title == "Hold toggle");
+    CHECK(index.usesOf(componentUseKey("mine/other")).places.empty());
+}
+
 TEST_CASE("R12: code exports of a file leave out functions inside other functions")
 {
     const std::vector<CodeExport> exports = codeExportsOf(R"ts(
