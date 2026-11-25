@@ -73,12 +73,17 @@ QString pushFolderFor(const QString& folder)
 
 std::optional<QString> phoneFolder(const QString& path)
 {
-    const QString root = filesRoot();
+    return phoneFolderIn(QStringList{filesRoot()}, path);
+}
+
+std::optional<QString> phoneFolderIn(const QStringList& roots, const QString& path)
+{
     QString folder = path.trimmed();
     while (folder.size() > 1 && folder.endsWith(u'/')) {
         folder.chop(1);
     }
-    if (folder != root && !folder.startsWith(root + u'/')) {
+    const QString root = rootOf(roots, folder);
+    if (root.isEmpty()) {
         return std::nullopt;
     }
     const QStringList parts = folder.mid(root.size()).split(u'/', Qt::SkipEmptyParts);
@@ -90,12 +95,28 @@ std::optional<QString> phoneFolder(const QString& path)
     return parts.isEmpty() ? root : root + u'/' + parts.join(u'/');
 }
 
+QString rootOf(const QStringList& roots, const QString& folder)
+{
+    QString best;
+    for (const QString& root : roots) {
+        if ((folder == root || folder.startsWith(root + u'/')) && root.size() > best.size()) {
+            best = root;
+        }
+    }
+    return best;
+}
+
 QVariantList folderCrumbs(const QString& folder)
 {
-    const QString root = filesRoot();
+    return folderCrumbsIn(QStringList{filesRoot()}, folder);
+}
+
+QVariantList folderCrumbsIn(const QStringList& roots, const QString& folder)
+{
+    const QString root = rootOf(roots, folder);
     QVariantList crumbs;
     crumbs.append(QVariantMap{{QStringLiteral("name"), QString()}, {QStringLiteral("path"), root}});
-    if (!folder.startsWith(root + u'/')) {
+    if (root.isEmpty() || !folder.startsWith(root + u'/')) {
         return crumbs;
     }
     QString path = root;
@@ -123,6 +144,43 @@ QString fileSizeText(quint64 bytes)
         return QStringLiteral("%1 MB").arg(megabytes, 0, 'f', 1);
     }
     return QStringLiteral("%1 GB").arg(megabytes / kUnit, 0, 'f', 1);
+}
+
+std::vector<PlaceGroup> placeGroups(const QString& root, const QString& cardName)
+{
+    std::vector<PlaceGroup> groups;
+    if (!cardName.isEmpty()) {
+        groups.push_back({cardName, {root}});
+        return groups;
+    }
+    groups.push_back({QCoreApplication::translate("PhoneFiles", "Internal storage"), {root}});
+    groups.push_back({QCoreApplication::translate("PhoneFiles", "Downloads"), {root + u"/Download"}});
+    groups.push_back({QCoreApplication::translate("PhoneFiles", "DCIM"), {root + u"/DCIM"}});
+    groups.push_back({QCoreApplication::translate("PhoneFiles", "Screenshots"),
+                      {root + u"/Pictures/Screenshots", root + u"/DCIM/Screenshots"}});
+    groups.push_back({QCoreApplication::translate("PhoneFiles", "Recordings"),
+                      {root + u"/Movies", root + u"/DCIM/Camera", root + u"/Movies/Screenrecords"}});
+    return groups;
+}
+
+QString sdCardRoot(const adb::AdbClient& adb, const std::string& serial)
+{
+    for (const QString& candidate : {QStringLiteral("/storage"), QStringLiteral("/mnt/media_rw")}) {
+        const adb::AdbResult<std::vector<adb::RemoteEntry>> listed = adb.list(serial, candidate.toStdString());
+        if (!listed) {
+            continue;
+        }
+        for (const adb::RemoteEntry& entry : *listed) {
+            if (!entry.directory || entry.name.empty() || entry.name == "emulated" || entry.name == "self") {
+                continue;
+            }
+            if (entry.name.front() == '.' || entry.name == "sdcard0") {
+                continue;
+            }
+            return candidate + u'/' + QString::fromStdString(entry.name);
+        }
+    }
+    return {};
 }
 
 NameProblem checkName(const QString& name, const QStringList& taken, const QString& current)
@@ -446,7 +504,7 @@ PhoneFiles* PhoneFiles::create(QQmlEngine*, QJSEngine*)
 
 bool PhoneFiles::canGoUp() const
 {
-    return !m_serial.isEmpty() && m_folder != filesRoot();
+    return !m_serial.isEmpty() && m_folder != filesRoot() && m_folder != m_sdCardRoot;
 }
 
 QString PhoneFiles::problem() const
@@ -491,12 +549,63 @@ QUrl PhoneFiles::downloadsFolder() const
     return QUrl::fromLocalFile(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
 }
 
+QStringList PhoneFiles::roots() const
+{
+    QStringList found{filesRoot()};
+    if (!m_sdCardRoot.isEmpty() && m_sdCardRoot != filesRoot()) {
+        found.append(m_sdCardRoot);
+    }
+    return found;
+}
+
+QVariantList PhoneFiles::storage() const
+{
+    QVariantList amounts;
+    amounts.reserve(static_cast<qsizetype>(m_storage.size()));
+    for (const StorageAmount& each : m_storage) {
+        amounts.append(QVariantMap{{QStringLiteral("kind"), each.kind},
+                                   {QStringLiteral("totalBytes"), static_cast<double>(each.totalBytes)},
+                                   {QStringLiteral("freeBytes"), static_cast<double>(each.freeBytes)},
+                                   {QStringLiteral("totalText"), fileSizeText(each.totalBytes)},
+                                   {QStringLiteral("freeText"), fileSizeText(each.freeBytes)},
+                                   {QStringLiteral("usedBytes"),
+                                    static_cast<double>(each.totalBytes - each.freeBytes)},
+                                   {QStringLiteral("usedText"), fileSizeText(each.totalBytes - each.freeBytes)}});
+    }
+    return amounts;
+}
+
+QString PhoneFiles::storageText() const
+{
+    const auto found = std::ranges::find(m_storage, 0, &StorageAmount::kind);
+    if (found == m_storage.end()) {
+        return {};
+    }
+    return tr("Used %1 of %2").arg(fileSizeText(found->totalBytes - found->freeBytes),
+                                   fileSizeText(found->totalBytes));
+}
+
+QVariantList PhoneFiles::places() const
+{
+    QVariantList found;
+    found.reserve(static_cast<qsizetype>(m_places.size()));
+    for (const PhoneLocation& place : m_places) {
+        found.append(QVariantMap{{QStringLiteral("name"), place.name}, {QStringLiteral("path"), place.path}});
+    }
+    return found;
+}
+
 void PhoneFiles::open(const QString& serial)
 {
     if (serial != m_serial) {
         cancelDrag();
         m_serial = serial;
         m_rememberedTried = false;
+        m_storageRequest = 0;
+        m_storage.clear();
+        m_places.clear();
+        m_sdCardRoot.clear();
+        m_placesAgain = false;
         const QString remembered = serial.isEmpty() ? QString() : m_source.lastFolder ? m_source.lastFolder() : QString();
         const std::optional<QString> start = remembered.isEmpty() ? std::optional<QString>() : phoneFolder(remembered);
         m_folder = start.value_or(filesRoot());
@@ -510,9 +619,13 @@ void PhoneFiles::open(const QString& serial)
         emit openedChanged();
         emit folderChanged();
         emit transfersChanged();
+        emit storageChanged();
+        emit placesChanged();
     }
     m_availability = serial.isEmpty() || !m_source.availability ? FilesAvailability{} : m_source.availability(serial);
     list(true);
+    askStorage();
+    probePlaces();
     emit stateChanged();
 }
 
@@ -523,7 +636,7 @@ void PhoneFiles::close()
 
 void PhoneFiles::openFolder(const QString& path)
 {
-    const std::optional<QString> folder = phoneFolder(path);
+    const std::optional<QString> folder = phoneFolderIn(roots(), path);
     if (!folder || m_serial.isEmpty()) {
         return;
     }
@@ -553,6 +666,10 @@ void PhoneFiles::up()
 void PhoneFiles::refresh()
 {
     list(true);
+    if (m_storage.empty()) {
+        askStorage();
+    }
+    probePlaces();
 }
 
 void PhoneFiles::select(int row, int modifiers)
@@ -601,16 +718,48 @@ bool PhoneFiles::makeFolder(const QString& name)
         return false;
     }
     const std::string path = remoteChild(m_folder, chosen).toStdString();
-    operate(
-        [path](const adb::AdbClient& client, const std::string& phone) {
-            return client.makeFolders(phone, std::vector<std::string>{path});
-        },
-        tr("Made the folder %1").arg(chosen),
-        [chosen](const QString& detail) {
-            qWarning("phone files: making %s failed: %s", qUtf8Printable(chosen), qUtf8Printable(detail));
-            return ProblemText::of("files.make-folder-failed", {chosen}, detail).summary;
-        });
+    ++m_busy;
+    emit stateChanged();
+    const QString serial = m_serial;
+    post([this, serial, path, chosen] {
+        const adb::AdbResult<adb::MakeFolder> result = m_adb.makeFolder(serial.toStdString(), path);
+        const QString detail = result.has_value() ? QString() : QString::fromStdString(result.error().message);
+        const adb::MakeFolder made = result.has_value() ? *result : adb::MakeFolder::Failed;
+        QString text;
+        bool ok = false;
+        switch (made) {
+        case adb::MakeFolder::Made:
+            ok = true;
+            text = tr("Made the folder %1").arg(chosen);
+            break;
+        case adb::MakeFolder::AlreadyThere:
+            text = ProblemText::of("files.folder-taken", {chosen}).summary;
+            break;
+        case adb::MakeFolder::NotPermitted:
+            text = ProblemText::of("files.folder-not-permitted", {chosen}, detail).summary;
+            break;
+        case adb::MakeFolder::Failed:
+            text = ProblemText::of("files.make-folder-failed", {chosen}, detail).summary;
+            break;
+        }
+        if (!ok) {
+            qWarning("phone files: making %s failed: %s", qUtf8Printable(chosen),
+                     qUtf8Printable(detail.isEmpty() ? text : detail));
+        }
+        QMetaObject::invokeMethod(this, [this, serial, ok, text] { madeFolder(serial, ok, text); },
+                                  Qt::QueuedConnection);
+    });
     return true;
+}
+
+void PhoneFiles::madeFolder(const QString& serial, bool ok, const QString& text)
+{
+    m_busy = std::max(0, m_busy - 1);
+    if (serial == m_serial && !m_serial.isEmpty()) {
+        emit notice(text, ok ? QStringLiteral("ok") : QStringLiteral("bad"));
+        list(false);
+    }
+    emit stateChanged();
 }
 
 bool PhoneFiles::rename(const QString& from, const QString& to)
@@ -781,15 +930,39 @@ void PhoneFiles::refreshAvailability()
         return;
     }
     const FilesAvailability now = m_source.availability(m_serial);
-    if (now.name == m_availability.name && now.online == m_availability.online) {
+    const bool wasReady = m_availability.online && m_availability.storage;
+    const bool isReady = now.online && now.storage;
+    if (now.name == m_availability.name && now.online == m_availability.online &&
+        now.storage == m_availability.storage) {
         return;
     }
     const bool cameOnline = now.online && !m_availability.online;
+    const bool storageBecameReady = isReady && !wasReady;
     m_availability = now;
     if (cameOnline) {
         list(true);
+        if (m_storage.empty()) {
+            askStorage();
+        }
+        probePlaces();
+    } else if (storageBecameReady) {
+        if (m_storage.empty()) {
+            askStorage();
+        }
+        if (m_places.empty()) {
+            probePlaces();
+        }
     } else if (!now.online) {
         m_loading = false;
+        m_storageRequest = 0;
+        if (!m_storage.empty()) {
+            m_storage.clear();
+            emit storageChanged();
+        }
+        if (!m_places.empty()) {
+            m_places.clear();
+            emit placesChanged();
+        }
     }
     emit stateChanged();
 }
@@ -801,6 +974,109 @@ void PhoneFiles::post(std::function<void()> task)
         m_tasks.push_back(std::move(task));
     }
     m_wake.notify_one();
+}
+
+void PhoneFiles::askStorage()
+{
+    if (m_serial.isEmpty() || !online() || !m_availability.storage || m_storageRequest != 0 || !m_source.storage ||
+        !m_source.next) {
+        return;
+    }
+    const std::uint32_t requestId = m_source.next();
+    if (requestId == 0 || !m_source.storage(m_serial, requestId)) {
+        return;
+    }
+    m_storageRequest = requestId;
+}
+
+void PhoneFiles::storageArrived(std::uint32_t requestId, const std::vector<StorageAmount>& amounts)
+{
+    if (requestId == 0 || requestId != m_storageRequest || m_serial.isEmpty()) {
+        return;
+    }
+    m_storageRequest = 0;
+    m_storage = amounts;
+    emit storageChanged();
+}
+
+void PhoneFiles::storageFailed(std::uint32_t requestId)
+{
+    if (requestId == 0 || requestId != m_storageRequest) {
+        return;
+    }
+    m_storageRequest = 0;
+    m_storage.clear();
+    emit storageChanged();
+}
+
+void PhoneFiles::probePlaces()
+{
+    if (m_serial.isEmpty() || !online()) {
+        if (!m_places.empty()) {
+            m_places.clear();
+            emit placesChanged();
+        }
+        return;
+    }
+    if (m_placesBusy) {
+        m_placesAgain = true;
+        return;
+    }
+    m_placesBusy = true;
+    const QString serial = m_serial;
+    post([this, serial] {
+        const QString card = sdCardRoot(m_adb, serial.toStdString());
+        std::vector<PhoneLocation> found;
+        for (const QString& root : {filesRoot(), card}) {
+            if (root.isEmpty()) {
+                continue;
+            }
+            const std::vector<PlaceGroup> groups = placeGroups(root, root != filesRoot() ? tr("SD card") : QString());
+            for (const PlaceGroup& group : groups) {
+                for (const QString& path : group.paths) {
+                    const adb::AdbResult<std::optional<adb::RemoteFileStat>> stat =
+                        m_adb.stat(serial.toStdString(), path.toStdString());
+                    if (!stat) {
+                        QMetaObject::invokeMethod(this, [this, serial] {
+                            m_placesBusy = false;
+                            if (serial == m_serial && !m_places.empty()) {
+                                m_places.clear();
+                                emit placesChanged();
+                            }
+                            probeAgain();
+                        }, Qt::QueuedConnection);
+                        return;
+                    }
+                    if (stat->has_value()) {
+                        found.push_back({group.name, path});
+                        break;
+                    }
+                }
+            }
+        }
+        QMetaObject::invokeMethod(this, [this, serial, found = std::move(found), card] {
+            m_placesBusy = false;
+            if (serial == m_serial) {
+                const bool rootMoved = card != m_sdCardRoot;
+                m_places = found;
+                m_sdCardRoot = card;
+                if (rootMoved) {
+                    emit folderChanged();
+                }
+                emit placesChanged();
+            }
+            probeAgain();
+        }, Qt::QueuedConnection);
+    });
+}
+
+void PhoneFiles::probeAgain()
+{
+    if (!m_placesAgain) {
+        return;
+    }
+    m_placesAgain = false;
+    probePlaces();
 }
 
 void PhoneFiles::work(const std::stop_token& stop)

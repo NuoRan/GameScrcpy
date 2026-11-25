@@ -1,5 +1,6 @@
 #include "FileTransfers.h"
 #include "PhoneFiles.h"
+#include "ProblemText.h"
 
 #include "unit/adb/FakeAdbServer.h"
 
@@ -143,7 +144,7 @@ QVariantMap installJob(qint64 id, const QString& name, const QString& state, dou
 PhoneFiles::Source onlinePhone(const bool& online)
 {
     return {.availability = [&online](const QString&) {
-        return FilesAvailability{.name = QStringLiteral("Pixel 8"), .online = online};
+        return FilesAvailability{.name = QStringLiteral("Pixel 8"), .online = online, .storage = true};
     }};
 }
 
@@ -244,6 +245,48 @@ TEST_CASE("phone files: names are checked before a folder is made or something i
     CHECK(checkName(QStringLiteral("photos"), taken) == NameProblem::Taken);
     CHECK(checkName(QStringLiteral("Photo.jpg"), taken, QStringLiteral("photo.jpg")) == NameProblem::None);
     CHECK(checkName(QStringLiteral("新建 文件夹"), taken) == NameProblem::None);
+}
+
+TEST_CASE("R12: the common places of a phone are the folders people keep their pictures and downloads in")
+{
+    using gs::app::placeGroups;
+    const std::vector<gs::app::PlaceGroup> places = placeGroups(QStringLiteral("/sdcard"), {});
+    REQUIRE(places.size() == 5);
+    CHECK(places[0].name == PhoneFiles::tr("Internal storage"));
+    CHECK(places[0].paths == QStringList{QStringLiteral("/sdcard")});
+    CHECK(places[1].name == PhoneFiles::tr("Downloads"));
+    CHECK(places[1].paths == QStringList{QStringLiteral("/sdcard/Download")});
+    CHECK(places[2].name == PhoneFiles::tr("DCIM"));
+    CHECK(places[3].name == PhoneFiles::tr("Screenshots"));
+    CHECK(places[3].paths.size() == 2);
+    CHECK(places[3].paths[0] == QStringLiteral("/sdcard/Pictures/Screenshots"));
+    CHECK(places[3].paths[1] == QStringLiteral("/sdcard/DCIM/Screenshots"));
+    CHECK(places[4].name == PhoneFiles::tr("Recordings"));
+    CHECK(places[4].paths.front() == QStringLiteral("/sdcard/Movies"));
+
+    const std::vector<gs::app::PlaceGroup> card = placeGroups(QStringLiteral("/storage/1A2B-3C4D"), QStringLiteral("SD"));
+    REQUIRE(card.size() == 1);
+    CHECK(card[0].name == QStringLiteral("SD"));
+    CHECK(card[0].paths == QStringList{QStringLiteral("/storage/1A2B-3C4D")});
+}
+
+TEST_CASE("R12: a phone with an SD card keeps its folders on both volumes, and the card is its own root")
+{
+    using gs::app::folderCrumbsIn;
+    using gs::app::phoneFolderIn;
+    using gs::app::rootOf;
+    const QStringList roots{QStringLiteral("/sdcard"), QStringLiteral("/storage/1A2B-3C4D")};
+    CHECK(phoneFolderIn(roots, QStringLiteral("/storage/1A2B-3C4D/Music/")) ==
+          QStringLiteral("/storage/1A2B-3C4D/Music"));
+    CHECK(phoneFolderIn(roots, QStringLiteral("/storage/1A2B-3C4D/../sdcard")) == std::nullopt);
+    CHECK(phoneFolderIn(roots, QStringLiteral("/storage/other/x")) == std::nullopt);
+    CHECK(rootOf(roots, QStringLiteral("/storage/1A2B-3C4D/Music")) == QStringLiteral("/storage/1A2B-3C4D"));
+    CHECK(rootOf(roots, QStringLiteral("/sdcard/DCIM")) == QStringLiteral("/sdcard"));
+    CHECK(rootOf(roots, QStringLiteral("/data")).isEmpty());
+    const QVariantList crumbs = folderCrumbsIn(roots, QStringLiteral("/storage/1A2B-3C4D/Music"));
+    REQUIRE(crumbs.size() == 2);
+    CHECK(crumbs[0].toMap().value(QStringLiteral("path")).toString() == QStringLiteral("/storage/1A2B-3C4D"));
+    CHECK(crumbs[1].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Music"));
 }
 
 TEST_CASE("file names: copies keep their extension and names unsafe on Windows are made safe")
@@ -413,8 +456,7 @@ TEST_CASE("phone files: a new folder, a rename and a delete go through the phone
     CHECK(files.busy());
     REQUIRE(waitUntil(settled));
     CHECK(storage.exists("/sdcard/新建 文件夹"));
-    CHECK(storage.commands().back() ==
-          AdbClient::makeFoldersCommand(std::vector<std::string>{"/sdcard/新建 文件夹"}));
+    CHECK(storage.commands().back() == AdbClient::makeFolderCommand("/sdcard/新建 文件夹"));
     CHECK(rowOf(files.model(), QStringLiteral("新建 文件夹")) >= 0);
     REQUIRE_FALSE(notices.isEmpty());
     CHECK(notices.back().startsWith(QStringLiteral("ok ")));
@@ -436,6 +478,125 @@ TEST_CASE("phone files: a new folder, a rename and a delete go through the phone
     CHECK_FALSE(storage.exists("/sdcard/新建 文件夹"));
     CHECK(shownNames(files.model()) == QStringList{QStringLiteral("DCIM")});
     CHECK(files.selectedCount() == 0);
+}
+
+TEST_CASE("R12: the files page asks how much room the phone has and lists the places people keep things in")
+{
+    const FilesApplication application;
+    FakeStorage storage;
+    storage.addFolder("/sdcard/DCIM");
+    storage.addFolder("/sdcard/DCIM/Screenshots");
+    storage.addFolder("/sdcard/Movies");
+    storage.addFolder("/sdcard/Download");
+    storage.addFolder("/storage/1A2B-3C4D");
+    FakeAdbServer server([&storage](FakeConnection& c) { storage.serve(c); });
+    FileTransfers transfers{AdbClient(server.port())};
+    const QTemporaryDir temp;
+    bool online = true;
+    std::vector<std::uint32_t> asked;
+    PhoneFiles::Source source = onlinePhone(online);
+    source.next = [] { return 11U; };
+    source.storage = [&asked](const QString&, std::uint32_t requestId) {
+        asked.push_back(requestId);
+        return true;
+    };
+    PhoneFiles files(AdbClient(server.port()), transfers, source, pathOf(temp) / L"drag");
+    files.open(QStringLiteral("emulator-5556"));
+    REQUIRE(waitUntil([&] { return !files.loading(); }));
+    CHECK(asked == std::vector<std::uint32_t>{11U});
+    CHECK(files.storage().isEmpty());
+
+    files.storageArrived(11, {{.kind = 0, .totalBytes = 256ULL * 1024 * 1024 * 1024,
+                               .freeBytes = 116ULL * 1024 * 1024 * 1024}});
+    REQUIRE(files.storage().size() == 1);
+    const QVariantMap internal = files.storage().front().toMap();
+    CHECK(internal.value(QStringLiteral("kind")).toInt() == 0);
+    CHECK(internal.value(QStringLiteral("totalText")).toString() == QStringLiteral("256.0 GB"));
+    CHECK(internal.value(QStringLiteral("freeText")).toString() == QStringLiteral("116.0 GB"));
+    CHECK(internal.value(QStringLiteral("usedText")).toString() == QStringLiteral("140.0 GB"));
+    CHECK(files.storageText() == PhoneFiles::tr("Used %1 of %2").arg(QStringLiteral("140.0 GB"),
+                                                                    QStringLiteral("256.0 GB")));
+
+    REQUIRE(waitUntil([&] { return files.places().size() >= 4; }));
+    QStringList names;
+    QStringList paths;
+    for (const QVariant& place : files.places()) {
+        names.append(place.toMap().value(QStringLiteral("name")).toString());
+        paths.append(place.toMap().value(QStringLiteral("path")).toString());
+    }
+    CHECK(names.contains(PhoneFiles::tr("Downloads")));
+    CHECK(paths.contains(QStringLiteral("/sdcard/Download")));
+    CHECK(names.contains(PhoneFiles::tr("Screenshots")));
+    CHECK(paths.contains(QStringLiteral("/sdcard/DCIM/Screenshots")));
+    CHECK_FALSE(paths.contains(QStringLiteral("/sdcard/Pictures/Screenshots")));
+    CHECK(names.contains(PhoneFiles::tr("Recordings")));
+    CHECK(paths.contains(QStringLiteral("/sdcard/Movies")));
+    CHECK(names.contains(QStringLiteral("SD card")));
+    CHECK(paths.contains(QStringLiteral("/storage/1A2B-3C4D")));
+
+    files.openFolder(QStringLiteral("/storage/1A2B-3C4D"));
+    REQUIRE(waitUntil([&] { return !files.loading(); }));
+    CHECK(files.folder() == QStringLiteral("/storage/1A2B-3C4D"));
+    CHECK_FALSE(files.canGoUp());
+
+    files.storageFailed(11);
+    CHECK(files.storage().isEmpty());
+    CHECK(files.storageText().isEmpty());
+}
+
+TEST_CASE("R12: a new folder is made once, and a name already there is refused before the phone is asked")
+{
+    const FilesApplication application;
+    FakeStorage storage;
+    storage.addFolder("/sdcard/DCIM");
+    FakeAdbServer server([&storage](FakeConnection& c) { storage.serve(c); });
+    FileTransfers transfers{AdbClient(server.port())};
+    const QTemporaryDir temp;
+    const bool online = true;
+    PhoneFiles files(AdbClient(server.port()), transfers, onlinePhone(online), pathOf(temp) / L"drag");
+    QStringList notices;
+    QObject::connect(&files, &PhoneFiles::notice,
+                     [&notices](const QString& text, const QString& tone) { notices.append(tone + u' ' + text); });
+    files.open(QStringLiteral("emulator-5556"));
+    REQUIRE(waitUntil([&] { return !files.loading(); }));
+    const auto settled = [&] { return !files.busy() && !files.loading(); };
+
+    REQUIRE(files.makeFolder(QStringLiteral("Taken")));
+    REQUIRE(waitUntil(settled));
+    CHECK(storage.exists("/sdcard/Taken"));
+    CHECK(notices.back() == QStringLiteral("ok ") + PhoneFiles::tr("Made the folder %1").arg(QStringLiteral("Taken")));
+
+    const std::size_t commands = storage.commands().size();
+    CHECK_FALSE(files.makeFolder(QStringLiteral("Taken")));
+    CHECK(storage.commands().size() == commands);
+    CHECK(files.nameProblem(QStringLiteral("taken")) ==
+          PhoneFiles::tr("Something with this name is already here"));
+}
+
+TEST_CASE("R12: a folder the phone will not make is reported with the reason it gave")
+{
+    const FilesApplication application;
+    FakeStorage storage;
+    storage.addFile("/sdcard/notes.txt", "hello");
+    FakeAdbServer server([&storage](FakeConnection& c) { storage.serve(c); });
+    FileTransfers transfers{AdbClient(server.port())};
+    const QTemporaryDir temp;
+    const bool online = true;
+    PhoneFiles files(AdbClient(server.port()), transfers, onlinePhone(online), pathOf(temp) / L"drag");
+    QStringList notices;
+    QObject::connect(&files, &PhoneFiles::notice,
+                     [&notices](const QString& text, const QString& tone) { notices.append(tone + u' ' + text); });
+    files.open(QStringLiteral("emulator-5556"));
+    REQUIRE(waitUntil([&] { return !files.loading(); }));
+
+    CHECK_FALSE(files.makeFolder(QStringLiteral("notes.txt")));
+
+    storage.setReadOnlyParent(true);
+    REQUIRE(files.makeFolder(QStringLiteral("Locked")));
+    REQUIRE(waitUntil([&] { return !files.busy() && !files.loading(); }));
+    CHECK_FALSE(storage.exists("/sdcard/Locked"));
+    CHECK(notices.back() == QStringLiteral("bad ") +
+                                 gs::app::ProblemText::of("files.folder-not-permitted", {QStringLiteral("Locked")}).summary);
 }
 
 TEST_CASE("file transfers: each transfer reports queued, running and done with its bytes, both ways")

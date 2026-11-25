@@ -26,6 +26,9 @@ namespace gs::app {
 [[nodiscard]] vision::Rect pixelArea(const script::Region& region, int width, int height);
 [[nodiscard]] std::vector<vision::Match> findTemplate(const media::LumaSnapshot& shot, const vision::Template& pattern,
                                                       const vision::Rect& area, double threshold, int most, bool all);
+[[nodiscard]] vision::Matches findTemplateOrClosest(const media::LumaSnapshot& shot,
+                                                    const vision::Template& pattern, const vision::Rect& area,
+                                                    double threshold, int most);
 [[nodiscard]] std::optional<vision::ColorPatch> findColorIn(const media::LumaSnapshot& shot, vision::Rgb color,
                                                             double tolerance, const vision::Rect& area);
 [[nodiscard]] std::optional<vision::Rgb> pixelAt(const media::LumaSnapshot& shot, script::Point at);

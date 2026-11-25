@@ -25,6 +25,8 @@ namespace gs::app {
 
 [[nodiscard]] std::filesystem::path dataDirectory();
 
+inline constexpr std::string_view kDisclaimerVersion = "2026-11-26";
+
 class AppSettings : public QObject
 {
     Q_OBJECT
@@ -46,6 +48,8 @@ class AppSettings : public QObject
     Q_PROPERTY(bool mirrorToolbarHintShown READ mirrorToolbarHintShown NOTIFY hintsChanged FINAL)
     Q_PROPERTY(bool setupGuideShown READ setupGuideShown NOTIFY hintsChanged FINAL)
     Q_PROPERTY(bool disclaimerShown READ disclaimerShown NOTIFY hintsChanged FINAL)
+    Q_PROPERTY(QString disclaimerVersion READ disclaimerVersion NOTIFY hintsChanged FINAL)
+    Q_PROPERTY(QString disclaimerCurrentVersion READ disclaimerCurrentVersion CONSTANT FINAL)
     Q_PROPERTY(bool toursQuiet READ toursQuiet WRITE setToursQuiet NOTIFY toursQuietChanged FINAL)
     Q_PROPERTY(bool toursRunning READ toursRunning NOTIFY toursRunningChanged FINAL)
     Q_PROPERTY(bool wholeTourRunning READ wholeTourRunning NOTIFY toursRunningChanged FINAL)
@@ -116,9 +120,13 @@ public:
 
     [[nodiscard]] bool mirrorToolbarHintShown() const;
     Q_INVOKABLE void markMirrorToolbarHintShown();
+    [[nodiscard]] bool stillRunningNoticeShown() const;
+    Q_INVOKABLE void markStillRunningNoticeShown();
     [[nodiscard]] bool setupGuideShown() const;
     Q_INVOKABLE void markSetupGuideShown();
     [[nodiscard]] bool disclaimerShown() const;
+    [[nodiscard]] QString disclaimerVersion() const;
+    [[nodiscard]] QString disclaimerCurrentVersion() const;
     Q_INVOKABLE void markDisclaimerShown();
     [[nodiscard]] QStringList toursSeen() const;
     Q_INVOKABLE bool tourSeen(const QString& key) const;
@@ -141,6 +149,8 @@ public:
     Q_INVOKABLE void markSponsorAsked(int milestone);
     [[nodiscard]] QString lastVersion() const;
     void setLastVersion(const QString& version);
+    [[nodiscard]] QString lastUpdateCheck() const;
+    void setLastUpdateCheck(const QString& when);
     [[nodiscard]] bool settingsFileExisted() const noexcept { return m_settingsExisted; }
     [[nodiscard]] QString saveProblem() const;
     Q_INVOKABLE void retrySave();

@@ -36,6 +36,7 @@
 #include "MirrorWindow.h"
 #include "NativeExtensions.h"
 #include "NativeJobs.h"
+#include "Notifications.h"
 #include "PhoneFiles.h"
 #include "PhoneStatus.h"
 #include "PhoneVendors.h"
@@ -585,10 +586,19 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
                                        return FilesAvailability{};
                                    }
                                    const Row& row = m_rows[static_cast<std::size_t>(index)];
-                                   return FilesAvailability{.name = row.name(), .online = filesOnline(row)};
+                                   const SessionController* controller = row.controller;
+                                   return FilesAvailability{
+                                       .name = row.name(),
+                                       .online = filesOnline(row),
+                                       .storage = controller != nullptr &&
+                                                  (controller->capabilities() & protocol::Welcome::kStorage) != 0};
                                },
                            .lastFolder = [this] { return m_settings.lastFileFolder(); },
-                           .rememberFolder = [this](const QString& folder) { m_settings.setLastFileFolder(folder); }},
+                           .rememberFolder = [this](const QString& folder) { m_settings.setLastFileFolder(folder); },
+                           .next = [this] { return nextBulkRequest(); },
+                           .storage = [this](const QString& serial, std::uint32_t requestId) {
+                               return requestStorage(serial, requestId);
+                           }},
         std::filesystem::path(QStandardPaths::writableLocation(QStandardPaths::TempLocation).toStdWString()) /
             L"GameScrcpy" / L"files-drag");
     const auto followFiles = [this] { m_files->refreshAvailability(); };
@@ -4477,6 +4487,9 @@ QVariantMap DeviceManager::stopRecording(Row& row, bool inMirror)
         row.mirror->showRecording(info);
     } else {
         emit recordingFinished(info);
+        if (Notifications* notices = Notifications::instance(); notices != nullptr) {
+            static_cast<void>(notices->sendRecording(info));
+        }
     }
     rowChanged(indexOf(row.serial));
     return info;
@@ -5663,18 +5676,33 @@ void DeviceManager::notifyMain(const QString& title, const QString& text)
 
 void DeviceManager::showNotice(const QString& title, const QString& text, NoticeTarget target)
 {
-    const bool shown = m_notices.show(title, text, std::move(target),
-                                      [this](const QString& balloonTitle, const QString& balloonText) {
-                                          return tray().show(balloonTitle.toStdWString(), balloonText.toStdWString());
-                                      });
-    if (!shown) {
-        qWarning("could not show the notification \"%s\"", qUtf8Printable(title));
+    m_notices.remember(target);
+    if (Notifications* notices = Notifications::instance(); notices != nullptr) {
+        if (notices->sendNotice(NoticeKind::Logic, title, text, target,
+                                QStringLiteral("logic:") + target.serial) == NoticeResult::Unavailable) {
+            qWarning("could not show the notification \"%s\"", qUtf8Printable(title));
+        }
+        return;
     }
+    if (tray().show(title.toStdWString(), text.toStdWString())) {
+        return;
+    }
+    qWarning("could not show the notification \"%s\"", qUtf8Printable(title));
+}
+
+bool DeviceManager::showTrayNotice(const QString& title, const QString& text, NoticeTarget target)
+{
+    m_notices.remember(std::move(target));
+    return tray().show(title.toStdWString(), text.toStdWString());
 }
 
 void DeviceManager::openNotice()
 {
-    const NoticeTarget target = m_notices.target();
+    openNoticeTarget(m_notices.target());
+}
+
+void DeviceManager::openNoticeTarget(NoticeTarget target)
+{
     switch (target.kind) {
     case NoticeTarget::Kind::Task:
         emit tasksPageWanted(target.task);
@@ -5831,9 +5859,13 @@ bool DeviceManager::keepRunningInTray()
     QGuiApplication::setQuitOnLastWindowClosed(false);
     refreshTrayTip();
     if (!std::exchange(m_trayNoticeShown, true)) {
-        showNotice(QStringLiteral("GameScrcpy"),
-                   tr("GameScrcpy is still running in the notification area; mirror windows and scheduled tasks go on"),
-                   NoticeTarget{});
+        if (Notifications* notices = Notifications::instance(); notices != nullptr) {
+            static_cast<void>(notices->sendStillInTray());
+        } else {
+            showNotice(QStringLiteral("GameScrcpy"),
+                       tr("GameScrcpy is still running in the notification area; mirror windows and scheduled tasks go on"),
+                       NoticeTarget{});
+        }
     }
     qInfo("main window hidden to the tray");
     return true;
@@ -9782,7 +9814,10 @@ void DeviceManager::setAppCatalog(AppCatalog* catalog)
         m_catalog->setActions(
             {.act = [this](const QString& serial, PackageAction action,
                            const QString& package) { return startAppAction(serial, action, package); },
-             .install = [this](const QString& serial, const QString& apkPath) { return installOn(serial, apkPath); }});
+             .install = [this](const QString& serial, const QString& apkPath) { return installOn(serial, apkPath); },
+             .info = [this](const QString& serial, const QString& package) {
+                 return openAppInfo(serial, package);
+             }});
     }
 }
 
@@ -9828,6 +9863,19 @@ bool DeviceManager::requestAppIcon(const QString& serial, std::uint32_t requestI
                        controller->requestAppIcon(requestId, package, sizePx);
     if (asked) {
         m_bulk.record(requestId, BulkEntry{.kind = BulkKind::AppIcon, .serial = serial});
+    } else {
+        m_bulk.release(requestId);
+    }
+    return asked;
+}
+
+bool DeviceManager::requestStorage(const QString& serial, std::uint32_t requestId)
+{
+    const int index = indexOf(serial);
+    SessionController* controller = index >= 0 ? m_rows[static_cast<std::size_t>(index)].controller : nullptr;
+    const bool asked = controller != nullptr && controller->requestStorage(requestId);
+    if (asked) {
+        m_bulk.record(requestId, BulkEntry{.kind = BulkKind::Storage, .serial = serial});
     } else {
         m_bulk.release(requestId);
     }
@@ -9942,6 +9990,12 @@ AppActions& DeviceManager::appActions()
                         m_catalog->actionFinished(id, serial, package, ok, reason);
                     }
                 });
+        connect(m_appActions, &AppActions::infoOpened, this,
+                [this](quint64 id, const QString& serial, const QString& package, bool ok, const QString& reason) {
+                    if (m_catalog != nullptr) {
+                        m_catalog->infoFinished(id, serial, package, ok, reason);
+                    }
+                });
     }
     return *m_appActions;
 }
@@ -9979,6 +10033,14 @@ quint64 DeviceManager::startAppAction(const QString& serial, PackageAction actio
         return appActions().refuseAction(serial, action, package, refusal);
     }
     return appActions().act(serial, action, package);
+}
+
+quint64 DeviceManager::openAppInfo(const QString& serial, const QString& package)
+{
+    if (const QString refusal = adbRefusal(serial); !refusal.isEmpty()) {
+        return 0;
+    }
+    return appActions().openInfo(serial, package);
 }
 
 void DeviceManager::connectApps(const QString& serial, SessionController* controller)
@@ -10029,12 +10091,33 @@ void DeviceManager::connectApps(const QString& serial, SessionController* contro
                     static_cast<void>(m_screenshots.finish(requestId, {}));
                     return;
                 }
+                if (failed && failed->kind == BulkKind::Storage) {
+                    if (m_files != nullptr) {
+                        m_files->storageFailed(requestId);
+                    }
+                    return;
+                }
                 if (m_catalog != nullptr) {
                     m_catalog->requestFailed(serial, requestId, code, message);
                 }
             });
     connect(controller, &SessionController::screenshotArrived, this,
             [this](std::uint32_t requestId, const QImage& image) { finishScreenshot(requestId, image); });
+    connect(controller, &SessionController::storageArrived, this,
+            [this, serial](std::uint32_t requestId, const std::vector<protocol::StorageVolume>& volumes) {
+                m_bulk.release(requestId);
+                if (m_files != nullptr) {
+                    std::vector<StorageAmount> amounts;
+                    amounts.reserve(volumes.size());
+                    for (const protocol::StorageVolume& volume : volumes) {
+                        amounts.push_back(StorageAmount{
+                            .kind = volume.kind == protocol::StorageKind::Removable ? 1 : 0,
+                            .totalBytes = volume.totalBytes,
+                            .freeBytes = volume.freeBytes});
+                    }
+                    m_files->storageArrived(requestId, amounts);
+                }
+            });
 }
 
 void DeviceManager::openAppDisplay(const Row& phone, const QString& package, const QString& label, bool desktop)

@@ -39,6 +39,7 @@ struct FakePhone {
     bool refuseIcons = false;
     std::vector<std::tuple<quint64, PackageAction, QString>> acts;
     std::vector<std::pair<quint64, QString>> installs;
+    QStringList infos;
     quint64 lastJob = 0;
 
     AppCatalog::Actions actions()
@@ -52,6 +53,11 @@ struct FakePhone {
                     [this](const QString&, const QString& apkPath) {
                         installs.emplace_back(++lastJob, apkPath);
                         return lastJob;
+                    },
+                .info =
+                    [this](const QString&, const QString& package) {
+                        infos.append(package);
+                        return ++lastJob;
                     }};
     }
 
@@ -808,4 +814,64 @@ TEST_CASE("R10: without adb the page asks for a connection and installs nothing"
           AppCatalog::tr("Connect this phone with USB debugging or wireless debugging to see its apps"));
     CHECK(catalog.install({QUrl::fromLocalFile(QStringLiteral("C:/apks/game.apk"))}) == 0);
     CHECK(phone.installs.empty());
+}
+
+TEST_CASE("R12: a system app and a game are named as such, and each one counts in its own tab")
+{
+    QTemporaryDir dir;
+    FakePhone phone;
+    AppCatalog catalog(pathOf(dir), phone.source());
+    catalog.open(QStringLiteral("A"));
+    catalog.listed(QStringLiteral("A"), phone.lists[0],
+                   {entry("com.example.game", "Game", 1, true, false),
+                    entry("com.android.settings", "Settings", 35, false, true),
+                    entry("com.example.app", "App", 2, false, false)});
+    CHECK(catalog.total() == 3);
+    CHECK(catalog.games() == 1);
+    CHECK(catalog.systemApps() == 1);
+    const AppItem* game = catalog.model().find(QStringLiteral("com.example.game"));
+    REQUIRE(game != nullptr);
+    CHECK(game->game);
+    CHECK_FALSE(game->system);
+    const AppItem* settings = catalog.model().find(QStringLiteral("com.android.settings"));
+    REQUIRE(settings != nullptr);
+    CHECK(settings->system);
+    CHECK_FALSE(settings->game);
+    const auto roles = catalog.model().roleNames();
+    CHECK(roles.value(AppListModel::GameRole) == "game");
+    CHECK(roles.value(AppListModel::SystemRole) == "systemApp");
+}
+
+TEST_CASE("R12: the app's own settings page is opened on the phone, and a failure is reported once")
+{
+    QTemporaryDir dir;
+    FakePhone phone;
+    AppCatalog catalog(pathOf(dir), phone.source());
+    QStringList reports;
+    watch(catalog, reports);
+    catalog.setActions(phone.actions());
+    catalog.open(QStringLiteral("A"));
+    catalog.listed(QStringLiteral("A"), phone.lists[0], {entry("com.example.game", "Game", 1)});
+
+    CHECK(catalog.showAppInfo(QStringLiteral("com.example.game")));
+    CHECK(phone.infos == QStringList{QStringLiteral("com.example.game")});
+    CHECK(reports.isEmpty());
+    catalog.infoFinished(phone.lastJob, QStringLiteral("A"), QStringLiteral("com.example.game"), true, {});
+    CHECK(reports.isEmpty());
+
+    catalog.infoFinished(phone.lastJob, QStringLiteral("A"), QStringLiteral("com.example.game"), false,
+                         QStringLiteral("the phone did not answer"));
+    CHECK(reports.size() == 1);
+    const QString expected = QStringLiteral("bad ") + AppCatalog::tr("Could not open the settings of %1: %2")
+                                                          .arg(QStringLiteral("Game"),
+                                                               QStringLiteral("the phone did not answer"));
+    CHECK(reports.front() == expected);
+    catalog.infoFinished(phone.lastJob, QStringLiteral("B"), QStringLiteral("com.example.game"), false,
+                         QStringLiteral("the phone did not answer"));
+    CHECK(reports.size() == 1);
+
+    phone.availability.online = false;
+    CHECK_FALSE(catalog.showAppInfo(QStringLiteral("com.example.game")));
+    CHECK(phone.infos.size() == 1);
+    CHECK_FALSE(catalog.showAppInfo(QString()));
 }

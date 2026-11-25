@@ -6,6 +6,7 @@
 #include "AppCommandHost.h"
 #include "AppEvents.h"
 #include "AppSettings.h"
+#include "AppUpdates.h"
 #include "Commands.h"
 #include "ComponentDefaults.h"
 #include "ComponentLibrary.h"
@@ -42,6 +43,7 @@
 #include "NativeExtensions.h"
 #include "NativeJobs.h"
 #include "NetAccess.h"
+#include "Notifications.h"
 #include "Recordings.h"
 #include "OfflineNetwork.h"
 #include "ProfileLibrary.h"
@@ -69,6 +71,7 @@
 #include <gs/platform/RunningMarker.h>
 #include <gs/platform/Speech.h>
 #include <gs/platform/Thread.h>
+#include <gs/platform/Toast.h>
 #include <gs/render/GraphicsDevice.h>
 
 #include <QCommandLineParser>
@@ -567,6 +570,31 @@ int main(int argc, char* argv[])
     if (!parser.isSet(smokeTest) && !parser.isSet(gallery)) {
         settings.countLaunch();
     }
+    const bool toastIdentity =
+        !parser.isSet(smokeTest) && gs::platform::prepareApplicationIdentity(L"GameScrcpy.GameScrcpy");
+    gs::platform::Toast toast(L"GameScrcpy.GameScrcpy");
+    gs::app::Notifications notifications(settings);
+    {
+        const bool ready = toastIdentity && toast.availability() == gs::platform::ToastAvailability::Ready;
+        notifications.useSystem(ready, [&toast](const gs::app::Notice& notice,
+                                                std::function<void(const QString&)> chosen) {
+            gs::platform::ToastContent content{.title = notice.title.toStdWString(),
+                                               .body = notice.body.toStdWString(),
+                                               .tag = notice.tag.toStdWString(),
+                                               .launch = notice.launch.toStdWString(),
+                                               .buttons = {}};
+            for (const gs::app::NoticeButton& button : notice.buttons) {
+                content.buttons.push_back(
+                    {.label = button.label.toStdWString(), .action = button.action.toStdWString()});
+            }
+            return toast.show(content, [chosen](std::wstring action) {
+                if (chosen) {
+                    chosen(QString::fromStdWString(action));
+                }
+            });
+        });
+    }
+    gs::app::AppUpdates appUpdates(settings);
     gs::app::CrashReport crashes(settings, data / "crashes");
     gs::app::HardwareClaims hardwareClaims;
     gs::app::GlobalHotkeys globalHotkeys;
@@ -689,6 +717,14 @@ int main(int argc, char* argv[])
     gs::app::DeviceManager devices(adb, parser.isSet(smokeTest) ? std::filesystem::path() : findAdb(),
                                    (QCoreApplication::applicationDirPath() + u"/gs-server.apk"_s).toStdWString(),
                                    graphics.get(), settings);
+    notifications.useOpener([&devices](const gs::app::NoticeTarget& target) { devices.openNoticeTarget(target); });
+    notifications.useTray([&devices](const QString& title, const QString& text,
+                                     const gs::app::NoticeTarget& target) {
+        return devices.showTrayNotice(title, text, target);
+    });
+    notifications.useMirrorCount([&devices] { return devices.mirroringCount(); });
+    QObject::connect(&notifications, &gs::app::Notifications::mcpApprovalWanted, &devices,
+                     [&devices] { devices.requestMainWindow(); });
     devices.setCompanionPackage((QCoreApplication::applicationDirPath() + u"/gs-companion.apk"_s).toStdWString(),
                                 (QCoreApplication::applicationDirPath() + u"/gs-companion.json"_s).toStdWString());
     devices.setExtensions(&extensions);
@@ -889,6 +925,16 @@ int main(int argc, char* argv[])
                                mcpClock);
     gs::app::McpServer mcp(settings, mcpTools, mcpDrafts, mcpClock);
     QObject::connect(&mcpTools, &gs::app::McpTools::toolsChanged, &mcp, &gs::app::McpServer::announceTools);
+    notifications.attachMcp(mcp);
+    notifications.attachUpdates(appUpdates);
+    QObject::connect(&notifications, &gs::app::Notifications::recordingWanted, &notifications,
+                     [](const QString& folder, bool) {
+                         if (const gs::app::Recordings* recordings = gs::app::Recordings::instance()) {
+                             recordings->showInFolder(folder);
+                         }
+                     });
+    QObject::connect(&notifications, &gs::app::Notifications::stillInTrayWanted, &devices,
+                     [&devices] { devices.requestMainWindow(); });
     gs::app::AiAssistant assistant(settings, aiKeyPrefix());
     assistant.setProviders(&aiProviders);
     gs::app::AiChats chats(
@@ -949,6 +995,7 @@ int main(int argc, char* argv[])
     }
     if (!parser.isSet(smokeTest) && !parser.isSet(gallery)) {
         extensionUpdates.checkWhenDue();
+        appUpdates.checkWhenDue();
     }
     if (parser.isSet(profile)) {
         loadInputProfile(devices, parser.value(profile));

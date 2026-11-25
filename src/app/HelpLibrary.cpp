@@ -2,6 +2,7 @@
 
 #include "AppSettings.h"
 #include "LanguagePacks.h"
+#include "SettingsCatalog.h"
 
 #include <gs/ext/Archive.h>
 #include <gs/script/ApiFiles.h>
@@ -269,6 +270,7 @@ HelpLibrary::HelpLibrary(const AppSettings& settings, QString root, Translate tr
         s_instance = this;
     }
     connect(&settings, &AppSettings::languageChanged, this, &HelpLibrary::followLanguage);
+    connect(&settings, &AppSettings::toursChanged, this, &HelpLibrary::toursChanged);
 }
 
 HelpLibrary::~HelpLibrary()
@@ -606,6 +608,7 @@ QVariantMap HelpLibrary::article(const QString& slug, const QString& language) c
     }
     result.insert(u"lead"_s, document->lead);
     result.insert(u"minutes"_s, document->minutes);
+    result.insert(u"count"_s, layout == u"reference"_s ? 0 : document->sections.size());
     if (layout == u"reference"_s) {
         QVariantList blocks = helpReference(document->blocks);
         decorate(blocks);
@@ -628,12 +631,14 @@ QVariantMap HelpLibrary::article(const QString& slug, const QString& language) c
         }
         result.insert(u"categories"_s, categories);
         result.insert(u"sections"_s, sectionsOfFaq(categories));
+        result.insert(u"count"_s, questionCount(categories));
         result.insert(u"blocks"_s, QVariantList{});
     } else {
         QVariantList blocks = helpTabs(document->blocks);
         decorate(blocks);
         result.insert(u"blocks"_s, blocks);
         result.insert(u"sections"_s, document->sections);
+        result.insert(u"count"_s, document->sections.size());
     }
     return result;
 }
@@ -645,6 +650,11 @@ void HelpLibrary::decorate(QVariantList& blocks) const
         const QString kind = block.value(u"kind"_s).toString();
         if (kind == u"link"_s) {
             const QString target = block.value(u"target"_s).toString();
+            if (target.startsWith(u"action:settings:"_s)) {
+                block.insert(u"settings"_s, target.mid(16));
+                value = block;
+                continue;
+            }
             if (!target.startsWith(u"help:"_s)) {
                 continue;
             }
@@ -664,6 +674,14 @@ void HelpLibrary::decorate(QVariantList& blocks) const
             }
             block.insert(u"tabs"_s, tabs);
             value = block;
+        } else if (kind == u"callout"_s) {
+            QVariantMap action = block.value(u"action"_s).toMap();
+            const QString target = action.value(u"target"_s).toString();
+            if (target.startsWith(u"action:settings:"_s)) {
+                action.insert(u"settings"_s, target.mid(16));
+                block.insert(u"action"_s, action);
+                value = block;
+            }
         }
     }
 }
@@ -713,6 +731,92 @@ QVariantMap HelpLibrary::home(const QString& language) const
         }
     }
     return {{u"guides"_s, guides}, {u"reference"_s, reference}, {u"popular"_s, popular}};
+}
+
+QString HelpLibrary::articleFor(const QString& context) const
+{
+    ensureLoaded();
+    const QString wanted = context.section(u':', 0, 0).trimmed();
+    const auto found = m_contexts.find(wanted);
+    if (found == m_contexts.end()) {
+        return {};
+    }
+    return contains(found->second) ? found->second : QString();
+}
+
+QVariantMap HelpLibrary::section(const QString& slug, const QString& anchor, const QString& language) const
+{
+    const HelpTopic* topic = find(slug);
+    if (topic == nullptr) {
+        return {};
+    }
+    const HelpDocument* document = pickOf(topic->documents, language.isEmpty() ? m_language : language);
+    if (document == nullptr) {
+        return {};
+    }
+    const auto found = std::ranges::find_if(document->searchable,
+                                            [&anchor](const HelpSection& section) { return section.anchor == anchor; });
+    if (found == document->searchable.end()) {
+        return {};
+    }
+    return {{u"slug"_s, topic->slug}, {u"anchor"_s, anchor}, {u"title"_s, found->title}};
+}
+
+QVariantList HelpLibrary::tourDirectory() const
+{
+    ensureLoaded();
+    const bool whole = m_settings.tourSeen(QStringLiteral("welcome"));
+    QVariantList directory;
+    for (const QVariant& entry : m_tourChapters) {
+        const QVariantMap chapter = entry.toMap();
+        directory.append(QVariantMap{{u"key"_s, chapter.value(u"key"_s)},
+                                     {u"title"_s, pickVariant(chapter.value(u"title"_s), m_language)},
+                                     {u"chapter"_s, true},
+                                     {u"seen"_s, whole}});
+    }
+    for (const QVariant& entry : m_tourPages) {
+        const QVariantMap page = entry.toMap();
+        const QString key = page.value(u"key"_s).toString();
+        directory.append(QVariantMap{{u"key"_s, key},
+                                     {u"title"_s, pickVariant(page.value(u"title"_s), m_language)},
+                                     {u"chapter"_s, false},
+                                     {u"seen"_s, m_settings.tourSeen(key)}});
+    }
+    return directory;
+}
+
+QVariantList HelpLibrary::tourPages() const
+{
+    ensureLoaded();
+    QVariantList pages;
+    for (const QVariant& entry : m_tourPages) {
+        const QVariantMap page = entry.toMap();
+        pages.append(QVariantMap{{u"key"_s, page.value(u"key"_s)},
+                                 {u"title"_s, pickVariant(page.value(u"title"_s), m_language)}});
+    }
+    return pages;
+}
+
+bool HelpLibrary::openSetting(const QString& link)
+{
+    constexpr QStringView kPrefix = u"action:settings:";
+    if (!link.startsWith(kPrefix)) {
+        return false;
+    }
+    const QString rest = link.sliced(kPrefix.size());
+    const QString category = rest.section(u'/', 0, 0).trimmed();
+    const QString path = rest.section(u'/', 1).trimmed();
+    if (category.isEmpty() || path.isEmpty()) {
+        return false;
+    }
+    const std::vector<SettingInfo> infos = settingInfos();
+    const QString full = path.startsWith(category + u'.') ? path : category + u'.' + path;
+    const auto row = std::ranges::find_if(infos, [&full](const SettingInfo& info) { return info.path == full; });
+    if (row == infos.end() || row->section != category) {
+        return false;
+    }
+    emit settingsRequested(category, full);
+    return true;
 }
 
 QVariantMap HelpLibrary::neighbour(const HelpTopic& topic, int step, const QString& language) const
@@ -770,8 +874,34 @@ void HelpLibrary::loadIndex(const QJsonObject& index)
     std::vector<HelpGroup> groups;
     std::vector<HelpTopic> topics;
     QStringList popular;
+    std::map<QString, QString> contexts;
+    QVariantList tourPages;
+    QVariantList tourChapters;
     for (const QJsonValue& entry : index.value(u"popular"_s).toArray()) {
         popular.append(entry.toString());
+    }
+    const QJsonObject contextTable = index.value(u"contexts"_s).toObject();
+    for (auto it = contextTable.begin(); it != contextTable.end(); ++it) {
+        const QString article = it.value().toString();
+        if (!it.key().isEmpty() && !article.isEmpty()) {
+            contexts.emplace(it.key(), article);
+        }
+    }
+    for (const QJsonValue& entry : index.value(u"tours"_s).toObject().value(u"chapters"_s).toArray()) {
+        const QJsonObject chapter = entry.toObject();
+        const QString key = chapter.value(u"key"_s).toString();
+        if (key.isEmpty()) {
+            continue;
+        }
+        tourChapters.append(QVariantMap{{u"key"_s, key}, {u"title"_s, chapter.value(u"title"_s).toVariant()}});
+    }
+    for (const QJsonValue& entry : index.value(u"tours"_s).toObject().value(u"pages"_s).toArray()) {
+        const QJsonObject page = entry.toObject();
+        const QString key = page.value(u"key"_s).toString();
+        if (key.isEmpty()) {
+            continue;
+        }
+        tourPages.append(QVariantMap{{u"key"_s, key}, {u"title"_s, page.value(u"title"_s).toVariant()}});
     }
     for (const QJsonValue& groupValue : index.value(u"groups"_s).toArray()) {
         const QJsonObject group = groupValue.toObject();
@@ -817,6 +947,9 @@ void HelpLibrary::loadIndex(const QJsonObject& index)
     m_groups = std::move(groups);
     m_topics = std::move(topics);
     m_popular = std::move(popular);
+    m_contexts = std::move(contexts);
+    m_tourPages = std::move(tourPages);
+    m_tourChapters = std::move(tourChapters);
     setProblem({});
 }
 

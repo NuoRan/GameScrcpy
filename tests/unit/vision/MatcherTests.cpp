@@ -198,6 +198,27 @@ TEST_CASE("vision matcher: the threshold decides between a match and none")
     CHECK(anything->score >= -1.0);
 }
 
+TEST_CASE("vision matcher: the closest place comes from the same search as the matches")
+{
+    const Image image = scene(200, 150, 41);
+    const Template stranger = templateOf(crop(scene(200, 150, 42), {50, 50, 40, 40}));
+    for (const Simd simd : paths()) {
+        CAPTURE(static_cast<int>(simd));
+        const Matches nothing = findAllOrClosest(image.view(), stranger, {.simd = simd});
+        CHECK(nothing.found.empty());
+        REQUIRE(nothing.closest);
+        CHECK(nothing.closest->score < 0.8);
+        const Matches same = findAllOrClosest(image.view(), stranger, {.threshold = -1.0, .simd = simd});
+        REQUIRE(same.closest);
+        CHECK(same.closest->rect == nothing.closest->rect);
+        CHECK(same.closest->score == doctest::Approx(nothing.closest->score));
+        if (!same.found.empty()) {
+            CHECK(same.found.front().score == doctest::Approx(same.closest->score));
+            CHECK(same.found.front().rect == same.closest->rect);
+        }
+    }
+}
+
 TEST_CASE("vision matcher: repeated icons give one match each, best first")
 {
     Image image = scene(400, 300, 51);

@@ -69,6 +69,7 @@ TEST_CASE("ADR-0112: an update list reads every version of every extension, with
     newest["requires"] = {{"script", "^1.0"}, {"panel", ">=1.0 <2"}};
     newest["released"] = "2026-11-12";
     newest["notes"] = "Smoother aiming.";
+    newest["permissions"] = Json::array({"device.screen", "notify"});
     const Json json = listOf(Json::array({{{"id", "alice.feel"}, {"versions", Json::array({release("1.1.0"), newest})}},
                                           {{"id", "bob.tools"}, {"versions", Json::array({release("0.1.0-beta.2")})}}}));
     const ReadIndex result = read(json);
@@ -91,6 +92,9 @@ TEST_CASE("ADR-0112: an update list reads every version of every extension, with
     CHECK_FALSE(listed.needsUnknown);
     CHECK(listed.released == "2026-11-12");
     CHECK(listed.notes == "Smoother aiming.");
+    REQUIRE(listed.permissions.size() == 2);
+    CHECK(listed.permissions[0] == "device.screen");
+    CHECK(listed.permissions[1] == "notify");
     CHECK_FALSE(feel->releases[0].publisher.has_value());
     CHECK(feel->releases[0].requirements.empty());
 
@@ -185,6 +189,9 @@ TEST_CASE("ADR-0112: a wrong type or value in an update list refuses the list an
     CHECK(refusedAt(withRelease("requires", "^1.0"), at + ".requires"));
     CHECK(refusedAt(withRelease("requires", Json{{"script", "one"}}), at + ".requires[\"script\"]"));
     CHECK(refusedAt(withRelease("requires", Json{{"script", 1}}), at + ".requires[\"script\"]"));
+    CHECK(refusedAt(withRelease("permissions", "device.screen"), at + ".permissions"));
+    CHECK(refusedAt(withRelease("permissions", Json::array({"adb.shell"})), at + ".permissions[0]"));
+    CHECK(refusedAt(withRelease("permissions", Json::array({7})), at + ".permissions[0]"));
     CHECK(refusedAt(withRelease("channel", "beta"), at + "[\"channel\"]"));
     CHECK(refusedAt(single(Json::array({"1.0.0"})), at));
 

@@ -266,18 +266,19 @@ std::vector<Candidate> coarseCandidates(const std::vector<double>& scores, int w
     return found;
 }
 
-std::vector<Match> search(ImageView image, const Template& pattern, const MatchOptions& options, Mode mode)
+Matches search(ImageView image, const Template& pattern, const MatchOptions& options, Mode mode)
 {
+    Matches outcome;
     if (image.empty() || pattern.empty() || pattern.flat()) {
-        return {};
+        return outcome;
     }
     const Rect roi = options.roi.empty() ? image.bounds() : intersect(options.roi, image.bounds());
     if (roi.width < pattern.width() || roi.height < pattern.height()) {
-        return {};
+        return outcome;
     }
     const std::size_t limit = mode == Mode::Best ? 1 : static_cast<std::size_t>(std::max(options.maxResults, 0));
     if (limit == 0) {
-        return {};
+        return outcome;
     }
     const detail::Kernels& kernels = detail::kernels(options.simd);
     const int top = coarsestLevel(roi, pattern, options.maxLevel);
@@ -305,13 +306,21 @@ std::vector<Match> search(ImageView image, const Template& pattern, const MatchO
     }
 
     std::vector<Candidate> candidates;
+    std::optional<Candidate> closest;
     if (top == 0 && mode == Mode::Best) {
         const auto best = std::ranges::max_element(map);
         const auto index = static_cast<std::size_t>(best - map.begin());
         const auto width = static_cast<std::size_t>(columns);
         candidates.push_back({static_cast<int>(index % width), static_cast<int>(index / width), *best});
+        closest = candidates.front();
     } else if (top == 0) {
         candidates = coarseCandidates(map, columns, rows, options.threshold, 0, map.size());
+        if (!map.empty()) {
+            const auto best = std::ranges::max_element(map);
+            const auto index = static_cast<std::size_t>(best - map.begin());
+            const auto width = static_cast<std::size_t>(columns);
+            closest = Candidate{static_cast<int>(index % width), static_cast<int>(index / width), *best};
+        }
     } else {
         const std::size_t most = mode == Mode::Best ? kMaxCandidates : std::max(kMaxCandidates, 4 * limit);
         candidates = coarseCandidates(map, columns, rows, kUnpruned, most, most);
@@ -332,6 +341,9 @@ std::vector<Match> search(ImageView image, const Template& pattern, const MatchO
                     candidates[index] = climb(view, levelPattern, 2 * start.x, 2 * start.y, floor, kernels, bandWork);
                 }
             });
+            if (level == 0 && !candidates.empty()) {
+                closest = *std::ranges::max_element(candidates, {}, &Candidate::score);
+            }
             std::erase_if(candidates, [floor](const Candidate& candidate) { return candidate.score < floor; });
             std::ranges::sort(candidates, ranksBefore);
             const auto repeated = std::ranges::unique(
@@ -357,21 +369,31 @@ std::vector<Match> search(ImageView image, const Template& pattern, const MatchO
             break;
         }
     }
-    return matches;
+    outcome.found = std::move(matches);
+    if (closest) {
+        const Rect rect{roi.x + closest->x, roi.y + closest->y, pattern.width(), pattern.height()};
+        outcome.closest = Match{rect, closest->score, 0};
+    }
+    return outcome;
 }
 
 }
 
 std::optional<Match> findBest(ImageView image, const Template& pattern, const MatchOptions& options)
 {
-    const std::vector<Match> found = search(image, pattern, options, Mode::Best);
-    if (found.empty()) {
+    const Matches found = search(image, pattern, options, Mode::Best);
+    if (found.found.empty()) {
         return std::nullopt;
     }
-    return found.front();
+    return found.found.front();
 }
 
 std::vector<Match> findAll(ImageView image, const Template& pattern, const MatchOptions& options)
+{
+    return search(image, pattern, options, Mode::All).found;
+}
+
+Matches findAllOrClosest(ImageView image, const Template& pattern, const MatchOptions& options)
 {
     return search(image, pattern, options, Mode::All);
 }
@@ -402,29 +424,36 @@ double colorLikeness(ColorView image, const Template& pattern, int x, int y) noe
 
 namespace {
 
-std::vector<Match> colorSearch(ImageView image, ColorView color, const Template& pattern, const MatchOptions& options,
-                               Mode mode)
+Matches colorSearch(ImageView image, ColorView color, const Template& pattern, const MatchOptions& options,
+                    Mode mode)
 {
+    Matches outcome;
     if (color.empty() || !pattern.colored()) {
         return search(image, pattern, options, mode);
     }
     if (color.width() != image.width() || color.height() != image.height()) {
-        return {};
+        return outcome;
     }
     const std::size_t limit = mode == Mode::Best ? 1 : static_cast<std::size_t>(std::max(options.maxResults, 0));
     if (limit == 0) {
-        return {};
+        return outcome;
     }
     MatchOptions wide = options;
     wide.maxResults = static_cast<int>(std::max(kMaxCandidates, 4 * limit));
     wide.maxOverlap = 1.0;
-    std::vector<Match> candidates = search(image, pattern, wide, Mode::All);
+    Matches widened = search(image, pattern, wide, Mode::All);
+    std::vector<Match>& candidates = widened.found;
     for (Match& candidate : candidates) {
         candidate.score =
             std::max(candidate.score, 0.0) * colorLikeness(color, pattern, candidate.rect.x, candidate.rect.y);
     }
     std::erase_if(candidates, [&options](const Match& candidate) { return candidate.score < options.threshold; });
     std::ranges::stable_sort(candidates, [](const Match& a, const Match& b) { return a.score > b.score; });
+    if (widened.closest) {
+        widened.closest->score =
+            std::max(widened.closest->score, 0.0) *
+            colorLikeness(color, pattern, widened.closest->rect.x, widened.closest->rect.y);
+    }
     const double maxOverlap = std::clamp(options.maxOverlap, 0.0, 1.0);
     std::vector<Match> matches;
     for (const Match& candidate : candidates) {
@@ -439,21 +468,28 @@ std::vector<Match> colorSearch(ImageView image, ColorView color, const Template&
             break;
         }
     }
-    return matches;
+    outcome.found = std::move(matches);
+    outcome.closest = widened.closest;
+    return outcome;
 }
 
 }
 
 std::optional<Match> findBest(ImageView image, ColorView color, const Template& pattern, const MatchOptions& options)
 {
-    const std::vector<Match> found = colorSearch(image, color, pattern, options, Mode::Best);
-    if (found.empty()) {
+    const Matches found = colorSearch(image, color, pattern, options, Mode::Best);
+    if (found.found.empty()) {
         return std::nullopt;
     }
-    return found.front();
+    return found.found.front();
 }
 
 std::vector<Match> findAll(ImageView image, ColorView color, const Template& pattern, const MatchOptions& options)
+{
+    return colorSearch(image, color, pattern, options, Mode::All).found;
+}
+
+Matches findAllOrClosest(ImageView image, ColorView color, const Template& pattern, const MatchOptions& options)
 {
     return colorSearch(image, color, pattern, options, Mode::All);
 }

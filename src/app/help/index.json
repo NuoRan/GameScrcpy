@@ -1,5 +1,49 @@
 {
   "popular": ["faq#no-phone", "faq#no-input", "faq#no-sound", "faq#pointer-gone"],
+  "contexts": {
+    "devices": "connecting",
+    "device": "connecting",
+    "mirror": "mirror-window",
+    "mirror-window": "mirror-window",
+    "keymap": "keymap-editor",
+    "keymap-editor": "keymap-editor",
+    "editor": "keymap-editor",
+    "profiles": "profiles",
+    "profile": "profiles",
+    "tasks": "scripts",
+    "task": "scripts",
+    "extensions": "extensions",
+    "extension": "extensions",
+    "settings": "disclaimer",
+    "logic": "scripts",
+    "scripts": "scripts",
+    "vision": "scripts",
+    "ai": "scripts",
+    "help": "connecting",
+    "capture-card": "capture-card",
+    "touch-box": "touch-box",
+    "companion": "companion"
+  },
+  "tours": {
+    "chapters": [
+      { "key": "welcome:0", "title": { "en": "Getting started", "zh_CN": "入门" } },
+      { "key": "welcome:1", "title": { "en": "Keys", "zh_CN": "键位" } },
+      { "key": "welcome:2", "title": { "en": "Logic", "zh_CN": "逻辑" } },
+      { "key": "welcome:3", "title": { "en": "More", "zh_CN": "更多" } },
+      { "key": "welcome:4", "title": { "en": "Done", "zh_CN": "完成" } }
+    ],
+    "pages": [
+      { "key": "devices", "title": { "en": "Devices", "zh_CN": "设备" } },
+      { "key": "mirror", "title": { "en": "The mirror window", "zh_CN": "投屏窗口" } },
+      { "key": "keymap", "title": { "en": "The key mapping editor", "zh_CN": "键位编辑器" } },
+      { "key": "logic", "title": { "en": "The logic view", "zh_CN": "逻辑视图" } },
+      { "key": "profiles", "title": { "en": "Profiles", "zh_CN": "方案" } },
+      { "key": "tasks", "title": { "en": "Tasks", "zh_CN": "任务" } },
+      { "key": "extensions", "title": { "en": "Extensions", "zh_CN": "扩展" } },
+      { "key": "settings", "title": { "en": "Settings", "zh_CN": "设置" } },
+      { "key": "assistant", "title": { "en": "The AI assistant", "zh_CN": "AI 小助手" } }
+    ]
+  },
   "groups": [
     {
       "title": { "en": "Guides", "zh_CN": "使用指南" },

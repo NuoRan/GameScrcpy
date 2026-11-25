@@ -72,6 +72,8 @@ struct InstallGuard {
 [[nodiscard]] QString extensionSettingPath(std::string_view id, std::string_view key);
 [[nodiscard]] QString extensionText(const ext::Manifest& manifest, std::string_view key, std::string_view fallback,
                                     const QString& language);
+[[nodiscard]] QString extensionPermissionTitle(std::string_view name);
+[[nodiscard]] QString extensionPermissionScope(const ext::Permission& permission);
 [[nodiscard]] QVariant extensionVariant(const ext::SettingDeclaration& setting, const ext::SettingValue& value);
 
 class ExtensionHost : public QObject
@@ -181,6 +183,7 @@ public:
     Q_INVOKABLE bool removeFolder(const QString& folder);
     Q_INVOKABLE bool isLocalFile(const QString& fileOrUrl) const;
     Q_INVOKABLE QVariantMap inspect(const QString& fileOrUrl) const;
+    Q_INVOKABLE QVariantList additionsOf(const QString& id) const;
     Q_INVOKABLE void installPackage(const QString& fileOrUrl);
     Q_INVOKABLE bool exportTo(const QString& id, const QString& version, const QString& fileOrUrl) const;
     Q_INVOKABLE QVariantMap inspectBundle(const QString& fileOrUrl) const;

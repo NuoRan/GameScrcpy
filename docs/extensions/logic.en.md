@@ -323,7 +323,7 @@ Articles are written like GameScrcpy's own help:
 - `#` headings, paragraphs, `-` lists, `1.` numbered lists (a **bold** start of an item becomes the title of that step), tables (shown as a shortcut table when the first column holds keys like `<kbd>Ctrl</kbd>`) and code blocks with a language (` ```ts `).
 - Inline: `**bold**`, `` `code` ``, `<kbd>key</kbd>`, “names” in curly quotes, and paths such as `**Settings > Audio**`.
 - Callouts: quote blocks starting with `> [!TIP]`, `> [!NOTE]` or `> [!WARNING]`; when the last line is a single link, it becomes the callout's button.
-- Links: `help:<article>` opens one of GameScrcpy's own articles, `help:ext/<extension id>/<id>` an article of an extension, `action:tour:ext/<extension id>/<tour id>` replays an extension's tour, and `https://` opens the browser.
+- Links: `help:<article>` opens one of GameScrcpy's own articles, `help:ext/<extension id>/<id>` an article of an extension, `action:tour:ext/<extension id>/<tour id>` replays an extension's tour, `action:settings:<category>/<setting key>` opens that row of the settings (a category such as `video` or `input` and a setting key such as `video.cropWidth`, written `action:settings:video/video.cropWidth`; a category or key that does not match does nothing), and `https://` opens the browser.
 - Pictures: `![caption](images/pic.png)` takes only relative paths inside the extension folder; a picture with a `:` or one outside the folder is dropped, so the program's own figures (`figure:`) are not available.
 
 Previous and next only move between the articles of the same extension. A complete example: [tour-and-help](../../examples/extensions/tour-and-help).

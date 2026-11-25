@@ -77,6 +77,8 @@ struct RemoteEntry {
 
 enum class RebootMode : std::uint8_t { Normal, Recovery, Bootloader };
 
+enum class MakeFolder : std::uint8_t { Made, AlreadyThere, NotPermitted, Failed };
+
 [[nodiscard]] std::string_view rebootService(RebootMode mode) noexcept;
 
 class ShellProcess
@@ -168,10 +170,14 @@ public:
                                              std::stop_token stop = {}) const;
     [[nodiscard]] AdbResult<void> makeFolders(std::string_view serial, std::span<const std::string> remoteDirs,
                                               std::stop_token stop = {}) const;
+    [[nodiscard]] AdbResult<MakeFolder> makeFolder(std::string_view serial, std::string_view remoteDir,
+                                                   std::stop_token stop = {}) const;
 
     [[nodiscard]] static std::string removeCommand(std::span<const std::string> remotePaths);
     [[nodiscard]] static std::string renameCommand(std::string_view from, std::string_view to);
     [[nodiscard]] static std::string makeFoldersCommand(std::span<const std::string> remoteDirs);
+    [[nodiscard]] static std::string makeFolderCommand(std::string_view remoteDir);
+    [[nodiscard]] static MakeFolder folderOutcome(int exitCode) noexcept;
 
     [[nodiscard]] AdbResult<std::uint16_t> forward(std::string_view serial, std::string_view remote,
                                                    std::stop_token stop = {}) const;

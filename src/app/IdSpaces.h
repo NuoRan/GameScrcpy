@@ -50,7 +50,7 @@ private:
     std::map<quint64, ShownEntry> m_shown;
 };
 
-enum class BulkKind : std::uint8_t { Reserved, AppList, AppIcon, Screenshot };
+enum class BulkKind : std::uint8_t { Reserved, AppList, AppIcon, Screenshot, Storage };
 
 struct BulkEntry {
     BulkKind kind = BulkKind::Reserved;

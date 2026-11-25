@@ -93,7 +93,8 @@ For an extension whose manifest has `updates.index` (see the [manifest reference
           "publisher": "RWQ…",
           "requires": { "script": "^1.1", "panel": "^1.0" },
           "released": "2026-12-01",
-          "notes": "Laps can be named."
+          "notes": "Laps can be named.",
+          "permissions": ["mapping", "notify"]
         }
       ]
     }
@@ -113,6 +114,7 @@ For an extension whose manifest has `updates.index` (see the [manifest reference
 | `requires` | Optional, written as `requires` in the manifest (up to 32 entries); a version that needs an extension point or version this GameScrcpy does not offer is not offered |
 | `released` | Optional: the release date as `YYYY-MM-DD` |
 | `notes` | Optional: what is new, at most 4096 bytes, shown in the extension's Details |
+| `permissions` | Optional: the permission names this version needs (written as in the manifest's `permissions.name`, at most 32); beside "Update" the extensions page marks the ones the installed version does not have yet |
 
 - A list is at most 1 MiB and 8 levels deep and is read strictly as a whole: an extra field, a repeated field or a wrong value voids the whole list, and the extension's Details show the problem and where it is (such as `$.extensions[0].versions[1].sha256: not 64 hexadecimal digits`).
 - Which version is offered: the highest one that is newer than both the installed version and the version the user skipped and that can run on this computer; prerelease versions (such as `1.3.0-beta.1`) are offered only to users who have a prerelease installed.

@@ -762,3 +762,31 @@ TEST_CASE("ADR-0112: the install dialog for an update lists what it adds and dro
 
     CHECK_FALSE(host.inspect(textOf(fresh)).contains(QStringLiteral("changes")));
 }
+
+TEST_CASE("R12: an offered update says which version it replaces and which permissions it brings that are new")
+{
+    Bench bench;
+    bench.install("ember-1.0.0", themeManifest("alice.ember", "1.0.0",
+                                               R"(, "permissions": [{"name": "device.screen", "reason": "Reads the screen."}])"));
+    bench.open();
+    Json next = listedAt("1.3.0");
+    next["notes"] = "Reads the screen aloud.\nThe panel sits on the right.";
+    next["permissions"] = Json::array({"device.screen", "notify"});
+    bench.serveIndex(Json::array({entryOf("alice.ember", Json::array({next}))}));
+    REQUIRE(bench.check());
+    const QVariantMap ember = bench.updates->states().value(QStringLiteral("alice.ember")).toMap();
+    CHECK(ember.value(QStringLiteral("fromVersion")).toString() == QStringLiteral("1.0.0"));
+    CHECK(ember.value(QStringLiteral("version")).toString() == QStringLiteral("1.3.0"));
+    CHECK(ember.value(QStringLiteral("notes")).toString() == QStringLiteral("Reads the screen aloud.\nThe panel sits on the right."));
+    CHECK(ember.value(QStringLiteral("needsPermissions")).toBool());
+    const QStringList titles = ember.value(QStringLiteral("newPermissions")).toStringList();
+    REQUIRE(titles.size() == 1);
+    CHECK(titles.front() == QStringLiteral("Show system notifications"));
+
+    next["permissions"] = Json::array({"device.screen"});
+    bench.serveIndex(Json::array({entryOf("alice.ember", Json::array({next}))}));
+    REQUIRE(bench.check());
+    const QVariantMap quiet = bench.updates->states().value(QStringLiteral("alice.ember")).toMap();
+    CHECK_FALSE(quiet.value(QStringLiteral("needsPermissions")).toBool());
+    CHECK(quiet.value(QStringLiteral("newPermissions")).toStringList().isEmpty());
+}

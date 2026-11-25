@@ -18,6 +18,7 @@ add_library(gs_platform STATIC
     include/gs/platform/TcpStream.h
     include/gs/platform/TextReader.h
     include/gs/platform/Thread.h
+    include/gs/platform/Toast.h
     include/gs/platform/TrayNotice.h
     include/gs/platform/UdpSocket.h
     include/gs/platform/Usb.h
@@ -37,6 +38,7 @@ add_library(gs_platform STATIC
     src/TcpStream.cpp
     src/TextReader.cpp
     src/Thread.cpp
+    src/Toast.cpp
     src/TrayNotice.cpp
     src/UdpSocket.cpp
     src/Usb.cpp
@@ -47,5 +49,5 @@ target_include_directories(gs_platform PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/inclu
 target_compile_definitions(gs_platform PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(gs_platform PUBLIC gs::base
     PRIVATE SDL3::SDL3 libusb::libusb ws2_32 bcrypt crypt32 advapi32 user32 shell32 dbghelp setupapi cfgmgr32 ole32
-            sapi windowsapp)
+            sapi windowsapp runtimeobject)
 gs_apply_compiler_policy(gs_platform)

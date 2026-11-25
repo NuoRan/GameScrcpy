@@ -287,6 +287,8 @@ qt_add_qml_module(GameScrcpy
         DraftDiff.h
         ExtensionBisect.cpp
         ExtensionBisect.h
+        ExtensionAdditions.cpp
+        ExtensionAdditions.h
         ExtensionHealth.cpp
         ExtensionHealth.h
         ExtensionHelp.cpp
@@ -388,6 +390,8 @@ qt_add_qml_module(GameScrcpy
         McpTools.h
         McpTrace.cpp
         McpTrace.h
+        AppUpdates.cpp
+        AppUpdates.h
         MediaFrames.cpp
         MediaFrames.h
         MediaOffers.h
@@ -493,6 +497,8 @@ qt_add_qml_module(GameScrcpy
         TrayMenu.h
         TrayNotices.cpp
         TrayNotices.h
+        Notifications.cpp
+        Notifications.h
         UhidTouchSink.cpp
         UhidTouchSink.h
         UhidMouse.cpp
