@@ -253,6 +253,9 @@ public:
     void openNoticeTarget(NoticeTarget target);
     bool showTrayNotice(const QString& title, const QString& text, NoticeTarget target);
     void requestMainWindow() { emit mainWindowWanted(); }
+    [[nodiscard]] QString streamingSerial() const;
+    [[nodiscard]] bool isStreaming(const QString& serial) const;
+    [[nodiscard]] QImage thumbnailOfSerial(const QString& serial) const;
     [[nodiscard]] QVariantMap leadDevice() const;
     [[nodiscard]] QVariantList mirrors() const;
     [[nodiscard]] std::vector<DeviceFacts> facts() const;

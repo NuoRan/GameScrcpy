@@ -1258,6 +1258,28 @@ QStringList DeviceManager::onlineSerials() const
     return serials;
 }
 
+QString DeviceManager::streamingSerial() const
+{
+    for (int row = 0; row < m_sorted.rowCount(); ++row) {
+        const QModelIndex shown = m_sorted.index(row, 0);
+        if (streaming(m_rows[static_cast<std::size_t>(m_sorted.mapToSource(shown).row())])) {
+            return shown.data(SerialRole).toString();
+        }
+    }
+    return {};
+}
+
+bool DeviceManager::isStreaming(const QString& serial) const
+{
+    const int index = indexOf(serial);
+    return index >= 0 && streaming(m_rows[static_cast<std::size_t>(index)]);
+}
+
+QImage DeviceManager::thumbnailOfSerial(const QString& serial) const
+{
+    return thumbnailOf(serial);
+}
+
 void DeviceManager::publishCounts()
 {
     const int devices = deviceCount();

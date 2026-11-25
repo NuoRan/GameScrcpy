@@ -1,6 +1,7 @@
 #include "ScriptWorkbench.h"
 
 #include "AppSettings.h"
+#include "Backdrop.h"
 #include "ComponentLibrary.h"
 #include "DeviceManager.h"
 #include "InputReadGrants.h"
@@ -1058,6 +1059,9 @@ QQuickWindow* ScriptWorkbench::openWindow(QQmlEngine& engine)
         return nullptr;
     }
     QJSEngine::setObjectOwnership(window, QJSEngine::CppOwnership);
+    if (Backdrops* backdrops = Backdrops::instance(); backdrops != nullptr) {
+        backdrops->attachWindow(window);
+    }
     setParent(window);
     m_openClock.start();
     qInfo("logic window for %s: component %lld ms, shell %lld ms", qUtf8Printable(m_folder),
