@@ -324,6 +324,41 @@ TEST_CASE("ADR-0108: a phone that sends its own picture asks for the video and s
     CHECK(rig.stop());
 }
 
+TEST_CASE("R12: the sound source and the phone's own speaker go out in the sound message")
+{
+    const Application application;
+    Rig rig;
+    Settings settings = wantedSettings();
+    settings.audio.source = gs::app::settings::SoundSource::Microphone;
+    rig.controller().start(session::TransportChoice::AdbTunnel, settings);
+
+    REQUIRE(rig.device().waitForReceived<protocol::ConfigureAudio>(1, 20s));
+    const std::vector<protocol::ConfigureAudio> sounds = rig.device().received<protocol::ConfigureAudio>();
+    REQUIRE(sounds.size() == 1);
+    CHECK(sounds.front().enabled);
+    CHECK(sounds.front().source == protocol::AudioSource::Microphone);
+    CHECK_FALSE(sounds.front().dup);
+
+    CHECK(rig.stop());
+}
+
+TEST_CASE("R12: keeping the phone's sound goes out only for the phone's own sound")
+{
+    const Application application;
+    Rig rig;
+    Settings settings = wantedSettings();
+    settings.audio.phoneSound = true;
+    rig.controller().start(session::TransportChoice::AdbTunnel, settings);
+
+    REQUIRE(rig.device().waitForReceived<protocol::ConfigureAudio>(1, 20s));
+    const std::vector<protocol::ConfigureAudio> sounds = rig.device().received<protocol::ConfigureAudio>();
+    REQUIRE(sounds.size() == 1);
+    CHECK(sounds.front().source == protocol::AudioSource::System);
+    CHECK(sounds.front().dup);
+
+    CHECK(rig.stop());
+}
+
 TEST_CASE("R10: the picture priority goes out at the start of a session and again when the setting changes")
 {
     const Application application;
