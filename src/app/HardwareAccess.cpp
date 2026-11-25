@@ -1792,14 +1792,19 @@ void HardwareAccess::claimHardware(const LogicCaller& caller, quint64 id, const 
     }
     m_shared->waitingForClaim(caller.logic, resource);
     claims->claimLater(resource, std::move(holder),
-                       [shared = m_shared, logic = caller.logic, id, resource](exthost::ClaimResult result) {
+                       [shared = m_shared, logic = caller.logic, id, resource](exthost::ClaimResult result,
+                                                                             const QString& problem) {
                            const bool claimed = result == exthost::ClaimResult::Claimed;
-                           shared->post([logic, id, resource, claimed](HardwareAccess& self) {
+                           shared->post([logic, id, resource, claimed, problem](HardwareAccess& self) {
                                const bool cancelled = self.m_shared->claimAnswered(logic, resource);
                                if (claimed && (cancelled || self.m_endedLogic.contains(logic))) {
                                    if (HardwareClaims* held = HardwareClaims::instance()) {
                                        held->release(resource, logicHolder(logic));
                                    }
+                                   return;
+                               }
+                               if (!claimed && !problem.isEmpty()) {
+                                   self.refuse(logic, id, problem);
                                    return;
                                }
                                self.answer(logic, id, claimed ? QStringLiteral("true") : QStringLiteral("false"));

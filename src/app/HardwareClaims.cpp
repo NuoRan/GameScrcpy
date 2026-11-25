@@ -22,6 +22,14 @@ std::string keyOf(std::string_view resource)
     return key;
 }
 
+QString timeoutProblem(const QString& holder, const QString& resource)
+{
+    return QString::fromStdString(std::string(HardwareClaims::kTimeoutCode)) + u' ' + holder + u' ' +
+           QStringLiteral("did not let go of %1 within %2 seconds")
+               .arg(resource)
+               .arg(HardwareClaims::kYieldWait.count() / 1000);
+}
+
 }
 
 HardwareClaims::HardwareClaims(QObject* parent)
@@ -53,15 +61,17 @@ HardwareClaims::~HardwareClaims()
     waiters.clear();
 }
 
-exthost::ClaimResult HardwareClaims::claim(std::string_view resource, const ClaimHolder& holder, bool wait)
+exthost::ClaimResult HardwareClaims::claim(std::string_view resource, const ClaimHolder& holder, bool wait,
+                                           QString* problem)
 {
     if (!exthost::validResource(resource) || holder.id.empty()) {
         return exthost::ClaimResult::BadArgument;
     }
     const std::string key = keyOf(resource);
     std::function<bool(const std::string&, const QString&)> ask;
-    std::string asked;
-    std::string current;
+    QString askedResource;
+    QString askedName;
+    std::string askedHolder;
     {
         const std::scoped_lock lock(m_mutex);
         if (m_closing) {
@@ -78,22 +88,29 @@ exthost::ClaimResult HardwareClaims::claim(std::string_view resource, const Clai
                 return exthost::ClaimResult::Busy;
             }
             ask = found->second.wanted;
-            asked = found->second.resource;
-            current = found->second.holder;
+            askedResource = QString::fromStdString(found->second.resource);
+            askedName = found->second.name;
+            askedHolder = found->second.holder;
         } else {
             m_held.emplace(key, Held{std::string(resource), holder.id, holder.name, holder.wanted});
         }
     }
     if (ask) {
-        if (!ask(asked, holder.name)) {
+        if (!ask(askedResource.toStdString(), holder.name)) {
             return exthost::ClaimResult::Busy;
         }
         std::unique_lock lock(m_mutex);
-        m_freed.wait(lock, [this, &key, &current] {
+        const bool freed = m_freed.wait_for(lock, kYieldWait, [this, &key, &askedHolder] {
             const auto found = m_held.find(key);
-            return m_closing || found == m_held.end() || found->second.holder != current;
+            return m_closing || found == m_held.end() || found->second.holder != askedHolder;
         });
-        if (m_closing || m_held.contains(key)) {
+        if (m_closing) {
+            return exthost::ClaimResult::Busy;
+        }
+        if (!freed || m_held.contains(key)) {
+            if (problem != nullptr) {
+                *problem = timeoutProblem(askedName, askedResource);
+            }
             return exthost::ClaimResult::Busy;
         }
         m_held.emplace(key, Held{std::string(resource), holder.id, holder.name, holder.wanted});
@@ -107,7 +124,7 @@ void HardwareClaims::claimLater(std::string resource, ClaimHolder holder, Done d
     const exthost::ClaimResult now = claim(resource, holder, false);
     if (now != exthost::ClaimResult::Busy) {
         if (done) {
-            done(now);
+            done(now, QString());
         }
         return;
     }
@@ -125,9 +142,10 @@ void HardwareClaims::claimLater(std::string resource, ClaimHolder holder, Done d
             auto answered = std::make_shared<std::atomic<bool>>(false);
             std::jthread thread([this, resource = std::move(resource), holder = std::move(holder),
                                  done = std::move(done), finished, answered] {
-                const exthost::ClaimResult result = claim(resource, holder, true);
+                QString problem;
+                const exthost::ClaimResult result = claim(resource, holder, true, &problem);
                 if (done && !answered->exchange(true)) {
-                    done(result);
+                    done(result, problem);
                 }
                 finished->store(true);
             });
@@ -136,7 +154,7 @@ void HardwareClaims::claimLater(std::string resource, ClaimHolder holder, Done d
     }
     if (full) {
         if (done) {
-            done(exthost::ClaimResult::Busy);
+            done(exthost::ClaimResult::Busy, QString());
         }
     }
 }

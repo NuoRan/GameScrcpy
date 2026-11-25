@@ -32,9 +32,11 @@ class HardwareClaims final : public QObject
     Q_OBJECT
 
 public:
-    using Done = std::function<void(exthost::ClaimResult)>;
+    using Done = std::function<void(exthost::ClaimResult, const QString& problem)>;
 
     static constexpr std::size_t kMostWaiters = 8;
+    static constexpr std::chrono::milliseconds kYieldWait{3000};
+    static constexpr std::string_view kTimeoutCode = "GS-API-086";
 
     explicit HardwareClaims(QObject* parent = nullptr);
     ~HardwareClaims() override;
@@ -43,7 +45,8 @@ public:
 
     [[nodiscard]] static HardwareClaims* instance() noexcept { return s_instance; }
 
-    [[nodiscard]] exthost::ClaimResult claim(std::string_view resource, const ClaimHolder& holder, bool wait);
+    [[nodiscard]] exthost::ClaimResult claim(std::string_view resource, const ClaimHolder& holder, bool wait,
+                                             QString* problem = nullptr);
     void claimLater(std::string resource, ClaimHolder holder, Done done);
     void release(std::string_view resource, std::string_view holder);
     void releaseAll(std::string_view holder);

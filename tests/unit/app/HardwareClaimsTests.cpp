@@ -177,13 +177,13 @@ TEST_CASE("ADR-0112: a claim made for later answers at once when it can, and oth
 
     std::optional<exthost::ClaimResult> atOnce;
     claims.claimLater("serial:COM3", holder("logic:1", QStringLiteral("Free")),
-                      [&atOnce](exthost::ClaimResult result) { atOnce = result; });
+                      [&atOnce](exthost::ClaimResult result, const QString&) { atOnce = result; });
     CHECK(atOnce == exthost::ClaimResult::Claimed);
 
     std::promise<exthost::ClaimResult> waited;
     std::future<exthost::ClaimResult> answer = waited.get_future();
     claims.claimLater("serial:COM9", holder("logic:2", QStringLiteral("Waiter")),
-                      [&waited](exthost::ClaimResult result) { waited.set_value(result); });
+                      [&waited](exthost::ClaimResult result, const QString&) { waited.set_value(result); });
     REQUIRE(answer.wait_for(10s) == std::future_status::ready);
     CHECK(answer.get() == exthost::ClaimResult::Claimed);
     CHECK(claims.holderName("serial:COM9") == "Waiter");
@@ -212,18 +212,20 @@ TEST_CASE("ADR-0112: one extension has at most eight claims waiting at a time, a
         claims.claimLater("serial:COM9",
                           holder("native:gstest.loop#" + std::to_string(index + 2), QStringLiteral("Wait"), {},
                                  "gstest.loop"),
-                          [&promises, index](exthost::ClaimResult result) { promises[index].set_value(result); });
+                          [&promises, index](exthost::ClaimResult result, const QString&) {
+                              promises[index].set_value(result);
+                          });
     }
 
     std::optional<exthost::ClaimResult> refused;
     const auto started = std::chrono::steady_clock::now();
     claims.claimLater("serial:COM9", holder("native:gstest.loop#99", QStringLiteral("Wait"), {}, "gstest.loop"),
-                      [&refused](exthost::ClaimResult result) { refused = result; });
+                      [&refused](exthost::ClaimResult result, const QString&) { refused = result; });
     CHECK(std::chrono::steady_clock::now() - started < 1s);
     CHECK(refused == exthost::ClaimResult::Busy);
 
     claims.claimLater("serial:COM7", holder("native:gstest.other#1", QStringLiteral("Other"), {}, "gstest.other"),
-                      [&otherPromise](exthost::ClaimResult result) { otherPromise.set_value(result); });
+                      [&otherPromise](exthost::ClaimResult result, const QString&) { otherPromise.set_value(result); });
     CHECK(other.wait_for(0s) != std::future_status::ready);
 
     claims.release("serial:COM9", "native:gstest.loop#1");
@@ -251,9 +253,93 @@ TEST_CASE("ADR-0112: claims still waiting end at once when GameScrcpy closes, an
             holder("logic:1", QStringLiteral("Keeper"), [](const std::string&, const QString&) { return true; });
         REQUIRE(claims.claim("serial:COM9", keeper, false) == exthost::ClaimResult::Claimed);
         claims.claimLater("serial:COM9", holder("logic:2", QStringLiteral("Waiter")),
-                          [&waited](exthost::ClaimResult result) { waited.set_value(result); });
+                          [&waited](exthost::ClaimResult result, const QString&) { waited.set_value(result); });
     }
     CHECK(std::chrono::steady_clock::now() - started < 2s);
     CHECK(answer.wait_for(0s) != std::future_status::ready);
     CHECK(app::HardwareClaims::instance() == nullptr);
+}
+
+TEST_CASE("R12: a claim that waits fails with a reason when the holder agreed to let go but did not within 3 seconds")
+{
+    app::HardwareClaims claims;
+    const app::ClaimHolder keeper =
+        holder("logic:1", QStringLiteral("Keeper"), [](const std::string&, const QString&) { return true; });
+    REQUIRE(claims.claim("serial:COM9", keeper, false) == exthost::ClaimResult::Claimed);
+    const app::ClaimHolder waiter = holder("logic:2", QStringLiteral("Waiter"));
+
+    QString problem;
+    std::optional<exthost::ClaimResult> result;
+    std::promise<void> answered;
+    std::future<void> answeredFuture = answered.get_future();
+    const auto started = std::chrono::steady_clock::now();
+    claims.claimLater("serial:COM9", waiter, [&](exthost::ClaimResult outcome, const QString& why) {
+        result = outcome;
+        problem = why;
+        answered.set_value();
+    });
+    REQUIRE(answeredFuture.wait_for(10s) == std::future_status::ready);
+    const auto took = std::chrono::steady_clock::now() - started;
+    CHECK(took >= app::HardwareClaims::kYieldWait - 100ms);
+    CHECK(result == exthost::ClaimResult::Busy);
+    CHECK(problem.startsWith(QString::fromStdString(std::string(app::HardwareClaims::kTimeoutCode))));
+    CHECK(problem.contains(QStringLiteral("Keeper")));
+    CHECK(problem.contains(QStringLiteral("3 seconds")));
+    CHECK(claims.holds("serial:COM9", "logic:1"));
+    CHECK_FALSE(claims.holds("serial:COM9", "logic:2"));
+}
+
+TEST_CASE("R12: a holder that does let go within the wait still loses the hardware to the waiter")
+{
+    app::HardwareClaims claims;
+    std::jthread letting;
+    const app::ClaimHolder keeper =
+        holder("logic:1", QStringLiteral("Keeper"), [&claims, &letting](const std::string& resource, const QString&) {
+            letting = std::jthread([&claims, resource] { claims.release(resource, "logic:1"); });
+            return true;
+        });
+    REQUIRE(claims.claim("serial:COM9", keeper, false) == exthost::ClaimResult::Claimed);
+    QString problem = QStringLiteral("untouched");
+    std::optional<exthost::ClaimResult> result;
+    std::promise<void> answered;
+    std::future<void> answeredFuture = answered.get_future();
+    claims.claimLater("serial:COM9", holder("logic:2", QStringLiteral("Waiter")),
+                      [&](exthost::ClaimResult outcome, const QString& why) {
+                          result = outcome;
+                          problem = why;
+                          answered.set_value();
+                      });
+    REQUIRE(answeredFuture.wait_for(10s) == std::future_status::ready);
+    CHECK(result == exthost::ClaimResult::Claimed);
+    CHECK(problem.isEmpty());
+    CHECK(claims.holds("serial:COM9", "logic:2"));
+}
+
+TEST_CASE("R12: a holder that refuses to let go fails the claim at once and asks again only on the next try")
+{
+    app::HardwareClaims claims;
+    int asked = 0;
+    const app::ClaimHolder keeper =
+        holder("logic:1", QStringLiteral("Keeper"), [&asked](const std::string&, const QString&) {
+            ++asked;
+            return false;
+        });
+    REQUIRE(claims.claim("serial:COM9", keeper, false) == exthost::ClaimResult::Claimed);
+    std::optional<exthost::ClaimResult> result;
+    QString problem;
+    std::promise<void> answered;
+    std::future<void> answeredFuture = answered.get_future();
+    const auto started = std::chrono::steady_clock::now();
+    claims.claimLater("serial:COM9", holder("logic:2", QStringLiteral("Waiter")),
+                      [&](exthost::ClaimResult outcome, const QString& why) {
+                          result = outcome;
+                          problem = why;
+                          answered.set_value();
+                      });
+    REQUIRE(answeredFuture.wait_for(2s) == std::future_status::ready);
+    CHECK(std::chrono::steady_clock::now() - started < app::HardwareClaims::kYieldWait);
+    CHECK(result == exthost::ClaimResult::Busy);
+    CHECK(problem.isEmpty());
+    CHECK(asked == 1);
+    CHECK(claims.holds("serial:COM9", "logic:1"));
 }
