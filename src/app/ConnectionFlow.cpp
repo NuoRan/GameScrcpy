@@ -142,7 +142,7 @@ QVariantMap FixAction::toMap() const
 
 QStringList ConnectionStage::stepNames()
 {
-    return {tr("Connected"), tr("Service started"), tr("Handshake"), tr("Picture")};
+    return {tr("Connected"), tr("Start the service"), tr("Handshake"), tr("Picture")};
 }
 
 ConnectionStage ConnectionStage::of(session::SessionPhase phase,
