@@ -5,6 +5,7 @@
 
 #include <gs/base/Clock.h>
 #include <gs/media/FrameSnapshot.h>
+#include <gs/script/Permissions.h>
 #include <gs/script/Services.h>
 
 #include <QByteArray>
@@ -55,7 +56,7 @@ class AiScripts final : public QObject
     Q_OBJECT
 
 public:
-    static constexpr std::string_view kService = "ai.ask";
+    static constexpr std::string_view kService = script::channels::kAi[0].name;
     static constexpr qsizetype kMostQuestionChars = 4000;
     static constexpr std::size_t kMostCallsPerMinute = 10;
     static constexpr std::chrono::seconds kCallWindow{60};

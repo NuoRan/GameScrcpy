@@ -19,6 +19,7 @@
 #include <mutex>
 #include <optional>
 #include <random>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -244,6 +245,31 @@ TEST_CASE("R10: every method the script library gates on a permission has an ent
     CHECK(!seen.empty());
     CHECK(serviceKnown("saveCapture"));
     CHECK_FALSE(serviceKnown("somethingNew"));
+}
+
+TEST_CASE("R12: every channel service the permission table names is declared once, and its rule comes from the one declaration")
+{
+    using namespace gs::script;
+    std::vector<std::string_view> seen;
+    for (const std::span<const ChannelService> table : channels::kAll) {
+        for (const ChannelService& entry : table) {
+            INFO(entry.name);
+            REQUIRE_FALSE(entry.name.empty());
+            CHECK(declaredChannel(entry.name) == &entry);
+            CHECK(std::ranges::find(seen, entry.name) == seen.end());
+            seen.push_back(entry.name);
+            CHECK(channelRule(entry.name).permission == entry.permission);
+            CHECK(channelRule(entry.name).phone == entry.phone);
+            CHECK(servicePermission(entry.name) == entry.limit);
+            CHECK(entry.call || entry.request);
+        }
+    }
+    CHECK(seen.size() >= 60);
+    CHECK(channelRule("ai.ask").permission == "ai");
+    CHECK(channelRule("media.frames").permission == "media.read");
+    CHECK(channelRule("media.frames").phone);
+    CHECK_FALSE(channelRule("ai.ask").phone);
+    CHECK(channelRule("ui.render").permission.empty());
 }
 
 TEST_CASE("R10: a run whose instrumentation fails still runs and says that breakpoints will not stop")

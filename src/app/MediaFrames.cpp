@@ -31,9 +31,9 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
-constexpr std::string_view kFrames = "media.frames";
-constexpr std::string_view kDone = "media.done";
-constexpr std::string_view kClose = "media.close";
+constexpr std::string_view kFrames = script::channels::kMedia[0].name;
+constexpr std::string_view kDone = script::channels::kMedia[1].name;
+constexpr std::string_view kClose = script::channels::kMedia[2].name;
 constexpr std::string_view kCategory = "extensions";
 constexpr double kEdge = 1e-9;
 
@@ -677,15 +677,21 @@ MediaFrames* MediaFrames::create(QQmlEngine*, QJSEngine*)
 void MediaFrames::offerServices()
 {
     LogicServices& services = LogicServices::instance();
-    for (const std::string_view name : {kDone, kClose}) {
-        services.offerCall(std::string(name), [shared = m_shared, name](const LogicCaller& caller, std::string_view json) {
-            return callWith(shared, caller, name, json);
-        });
+    for (const script::ChannelService& entry : script::channels::kMedia) {
+        const std::string name(entry.name);
+        if (entry.call) {
+            services.offerCall(name, [shared = m_shared, name](const LogicCaller& caller, std::string_view json) {
+                return callWith(shared, caller, name, json);
+            });
+        }
+        if (entry.request) {
+            services.offerRequest(
+                name, [this, name](const LogicCaller& caller, quint64 id, const QString& json) {
+                    request(caller, name, id, json);
+                },
+                [this](const LogicCaller& caller, quint64 id) { drop(caller, id); });
+        }
     }
-    services.offerRequest(
-        std::string(kFrames),
-        [this](const LogicCaller& caller, quint64 id, const QString& json) { request(caller, kFrames, id, json); },
-        [this](const LogicCaller& caller, quint64 id) { drop(caller, id); });
     connect(&services, &LogicServices::logicEnded, this, [this](quint64 logic) { endLogic(logic); });
     m_offered = true;
 }

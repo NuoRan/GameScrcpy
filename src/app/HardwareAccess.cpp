@@ -7,6 +7,7 @@
 #include <gs/ext/Manifest.h>
 #include <gs/input/InputSource.h>
 #include <gs/platform/AtomicFile.h>
+#include <gs/script/Permissions.h>
 
 #include <QByteArray>
 #include <QCoreApplication>
@@ -41,11 +42,6 @@ constexpr std::size_t kMostNameLength = 256;
 constexpr qsizetype kMostNamePrefix = 64;
 constexpr qsizetype kMostServices = 16;
 constexpr std::string_view kPermission = "hardware";
-constexpr std::array<std::string_view, 4> kCalls{"hardware.list", "hardware.input", "hardware.release",
-                                                   "hardware.close"};
-constexpr std::array<std::string_view, 7> kRequests{"hardware.request", "hardware.open",   "hardware.write",
-                                                    "hardware.control", "hardware.close",  "hardware.forget",
-                                                    "hardware.claim"};
 
 QString fromView(std::string_view value)
 {
@@ -538,11 +534,8 @@ HardwareAccess::~HardwareAccess()
         m_shared->owner = nullptr;
     }
     if (m_offered) {
-        for (const std::string_view name : kCalls) {
-            LogicServices::instance().withdraw(name);
-        }
-        for (const std::string_view name : kRequests) {
-            LogicServices::instance().withdraw(name);
+        for (const script::ChannelService& entry : script::channels::kHardware) {
+            LogicServices::instance().withdraw(entry.name);
         }
     }
     if (m_backend && m_scanning) {
@@ -570,16 +563,20 @@ HardwareAccess* HardwareAccess::create(QQmlEngine*, QJSEngine*)
 void HardwareAccess::offerServices()
 {
     LogicServices& services = LogicServices::instance();
-    for (const std::string_view name : kCalls) {
-        services.offerCall(std::string(name), [shared = m_shared, name](const LogicCaller& caller, std::string_view json) {
-            return callWith(shared, caller, name, json);
-        });
-    }
-    for (const std::string_view name : kRequests) {
-        services.offerRequest(
-            std::string(name),
-            [this, name](const LogicCaller& caller, quint64 id, const QString& json) { request(caller, name, id, json); },
-            [this](const LogicCaller& caller, quint64 id) { drop(caller, id); });
+    for (const script::ChannelService& entry : script::channels::kHardware) {
+        const std::string name(entry.name);
+        if (entry.call) {
+            services.offerCall(name, [shared = m_shared, name](const LogicCaller& caller, std::string_view json) {
+                return callWith(shared, caller, name, json);
+            });
+        }
+        if (entry.request) {
+            services.offerRequest(
+                name, [this, name](const LogicCaller& caller, quint64 id, const QString& json) {
+                    request(caller, name, id, json);
+                },
+                [this](const LogicCaller& caller, quint64 id) { drop(caller, id); });
+        }
     }
     connect(&services, &LogicServices::logicEnded, this, [this](quint64 logic) { endLogic(logic); });
     m_offered = true;

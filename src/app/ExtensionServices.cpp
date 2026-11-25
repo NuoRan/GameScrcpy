@@ -5,6 +5,7 @@
 
 #include <gs/ext/Manifest.h>
 #include <gs/ext/Schema.h>
+#include <gs/script/Permissions.h>
 
 #include <nlohmann/json.hpp>
 
@@ -23,11 +24,11 @@ namespace {
 
 using Json = nlohmann::json;
 
-constexpr std::string_view kCall = "ext.call";
-constexpr std::string_view kProvide = "ext.provide";
-constexpr std::string_view kWithdraw = "ext.withdraw";
-constexpr std::string_view kAnswer = "ext.answer";
-constexpr std::string_view kFail = "ext.fail";
+constexpr std::string_view kCall = script::channels::kExtensions[0].name;
+constexpr std::string_view kProvide = script::channels::kExtensions[1].name;
+constexpr std::string_view kWithdraw = script::channels::kExtensions[2].name;
+constexpr std::string_view kAnswer = script::channels::kExtensions[3].name;
+constexpr std::string_view kFail = script::channels::kExtensions[4].name;
 constexpr std::string_view kNotProvided = "GS-API-145";
 constexpr std::string_view kMissing = "GS-API-146";
 constexpr std::string_view kNotDependency = "GS-API-147";
@@ -235,15 +236,21 @@ ExtensionServices* ExtensionServices::instance()
 void ExtensionServices::offerServices()
 {
     LogicServices& services = LogicServices::instance();
-    for (const std::string_view name : {kProvide, kWithdraw, kAnswer, kFail}) {
-        services.offerCall(std::string(name), [shared = m_shared, name](const LogicCaller& caller, std::string_view json) {
-            return callWith(shared, caller, name, json);
-        });
+    for (const script::ChannelService& entry : script::channels::kExtensions) {
+        const std::string name(entry.name);
+        if (entry.call) {
+            services.offerCall(name, [shared = m_shared, name](const LogicCaller& caller, std::string_view json) {
+                return callWith(shared, caller, name, json);
+            });
+        }
+        if (entry.request) {
+            services.offerRequest(
+                name, [this, name](const LogicCaller& caller, quint64 id, const QString& json) {
+                    request(caller, name, id, json);
+                },
+                [this](const LogicCaller& caller, quint64 id) { drop(caller, id); });
+        }
     }
-    services.offerRequest(
-        std::string(kCall),
-        [this](const LogicCaller& caller, quint64 id, const QString& json) { request(caller, kCall, id, json); },
-        [this](const LogicCaller& caller, quint64 id) { drop(caller, id); });
     connect(&services, &LogicServices::logicEnded, this, [this](quint64 logic) { endLogic(logic); });
     m_offered = true;
 }

@@ -7,6 +7,7 @@
 #include <gs/ext/Archive.h>
 #include <gs/ext/Manifest.h>
 #include <gs/platform/AtomicFile.h>
+#include <gs/script/Permissions.h>
 
 #include <QByteArray>
 #include <QDateTime>
@@ -41,20 +42,17 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr std::string_view kPick = "files.pick";
-constexpr std::string_view kPickRead = "files.pick.read";
-constexpr std::string_view kPickWrite = "files.pick.write";
-constexpr std::string_view kPickClose = "files.pick.close";
-constexpr std::string_view kFolder = "files.folder";
-constexpr std::string_view kFolderRead = "files.folder.read";
-constexpr std::string_view kFolderWrite = "files.folder.write";
-constexpr std::string_view kFolderList = "files.folder.list";
-constexpr std::string_view kFolderRemove = "files.folder.remove";
-constexpr std::string_view kFolderClose = "files.folder.close";
-constexpr std::string_view kPart = "files.part";
-constexpr std::array<std::string_view, 3> kCalls{kPart, kPickClose, kFolderClose};
-constexpr std::array<std::string_view, 8> kRequests{kPick,        kPickRead,    kPickWrite, kFolder,
-                                                    kFolderRead, kFolderWrite, kFolderList, kFolderRemove};
+constexpr std::string_view kPart = script::channels::kFiles[0].name;
+constexpr std::string_view kPick = script::channels::kFiles[1].name;
+constexpr std::string_view kPickRead = script::channels::kFiles[2].name;
+constexpr std::string_view kPickWrite = script::channels::kFiles[3].name;
+constexpr std::string_view kPickClose = script::channels::kFiles[4].name;
+constexpr std::string_view kFolder = script::channels::kFiles[5].name;
+constexpr std::string_view kFolderRead = script::channels::kFiles[6].name;
+constexpr std::string_view kFolderWrite = script::channels::kFiles[7].name;
+constexpr std::string_view kFolderList = script::channels::kFiles[8].name;
+constexpr std::string_view kFolderRemove = script::channels::kFiles[9].name;
+constexpr std::string_view kFolderClose = script::channels::kFiles[10].name;
 constexpr std::string_view kFoldersFormat = "gamescrcpy.logic-folders";
 constexpr int kFoldersVersion = 1;
 constexpr std::size_t kMostFoldersBytes = 1024 * 1024;
@@ -459,11 +457,8 @@ FileAccess::~FileAccess()
         m_shared->owner = nullptr;
     }
     if (m_offered) {
-        for (const std::string_view name : kCalls) {
-            LogicServices::instance().withdraw(name);
-        }
-        for (const std::string_view name : kRequests) {
-            LogicServices::instance().withdraw(name);
+        for (const script::ChannelService& entry : script::channels::kFiles) {
+            LogicServices::instance().withdraw(entry.name);
         }
     }
     m_pool.clear();
@@ -487,16 +482,20 @@ FileAccess* FileAccess::create(QQmlEngine*, QJSEngine*)
 void FileAccess::offerServices()
 {
     LogicServices& services = LogicServices::instance();
-    for (const std::string_view name : kCalls) {
-        services.offerCall(std::string(name), [shared = m_shared, name](const LogicCaller& caller, std::string_view json) {
-            return callWith(shared, caller, name, json);
-        });
-    }
-    for (const std::string_view name : kRequests) {
-        services.offerRequest(
-            std::string(name),
-            [this, name](const LogicCaller& caller, quint64 id, const QString& json) { request(caller, name, id, json); },
-            [this](const LogicCaller& caller, quint64 id) { drop(caller, id); });
+    for (const script::ChannelService& entry : script::channels::kFiles) {
+        const std::string name(entry.name);
+        if (entry.call) {
+            services.offerCall(name, [shared = m_shared, name](const LogicCaller& caller, std::string_view json) {
+                return callWith(shared, caller, name, json);
+            });
+        }
+        if (entry.request) {
+            services.offerRequest(
+                name, [this, name](const LogicCaller& caller, quint64 id, const QString& json) {
+                    request(caller, name, id, json);
+                },
+                [this](const LogicCaller& caller, quint64 id) { drop(caller, id); });
+        }
     }
     connect(&services, &LogicServices::logicEnded, this, [this](quint64 logic) { endLogic(logic); });
     m_offered = true;

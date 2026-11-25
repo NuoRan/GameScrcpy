@@ -3,6 +3,7 @@
 #include "ExtensionHost.h"
 
 #include <gs/base/Log.h>
+#include <gs/script/Permissions.h>
 
 #include <QHostAddress>
 #include <QJSEngine>
@@ -27,9 +28,9 @@ namespace gs::app {
 
 namespace {
 
-constexpr std::string_view kListen = "net.listen";
-constexpr std::string_view kRespond = "net.respond";
-constexpr std::string_view kClose = "net.close";
+constexpr std::string_view kListen = script::channels::kLocalServers[0].name;
+constexpr std::string_view kRespond = script::channels::kLocalServers[1].name;
+constexpr std::string_view kClose = script::channels::kLocalServers[2].name;
 constexpr int kMostResponseHeaders = 32;
 constexpr qsizetype kMostResponseBytes = qsizetype{8} * 1024 * 1024;
 constexpr qsizetype kMostFieldBytes = 4096;
@@ -275,15 +276,21 @@ LocalServers* LocalServers::create(QQmlEngine*, QJSEngine*)
 void LocalServers::offerServices()
 {
     LogicServices& services = LogicServices::instance();
-    for (const std::string_view name : {kRespond, kClose}) {
-        services.offerCall(std::string(name), [shared = m_shared, name](const LogicCaller& caller, std::string_view json) {
-            return callWith(shared, caller, name, json);
-        });
+    for (const script::ChannelService& entry : script::channels::kLocalServers) {
+        const std::string name(entry.name);
+        if (entry.call) {
+            services.offerCall(name, [shared = m_shared, name](const LogicCaller& caller, std::string_view json) {
+                return callWith(shared, caller, name, json);
+            });
+        }
+        if (entry.request) {
+            services.offerRequest(
+                name, [this, name](const LogicCaller& caller, quint64 id, const QString& json) {
+                    request(caller, name, id, json);
+                },
+                [this](const LogicCaller& caller, quint64 id) { drop(caller, id); });
+        }
     }
-    services.offerRequest(
-        std::string(kListen),
-        [this](const LogicCaller& caller, quint64 id, const QString& json) { request(caller, kListen, id, json); },
-        [this](const LogicCaller& caller, quint64 id) { drop(caller, id); });
     connect(&services, &LogicServices::logicEnded, this, [this](quint64 logic) { endLogic(logic); });
     m_offered = true;
 }

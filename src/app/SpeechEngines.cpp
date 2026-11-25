@@ -5,6 +5,7 @@
 #include "NativeJobs.h"
 
 #include <gs/platform/Speech.h>
+#include <gs/script/Permissions.h>
 
 #include <nlohmann/json.hpp>
 
@@ -26,12 +27,12 @@ namespace gs::app {
 
 namespace {
 
-constexpr std::string_view kSay = "speech.say";
-constexpr std::string_view kStop = "speech.stop";
-constexpr std::string_view kVoices = "speech.voices";
-constexpr std::string_view kEngines = "speech.engines";
-constexpr std::string_view kListen = "speech.listen";
-constexpr std::string_view kClose = "speech.close";
+constexpr std::string_view kSay = script::channels::kSpeech[0].name;
+constexpr std::string_view kStop = script::channels::kSpeech[1].name;
+constexpr std::string_view kVoices = script::channels::kSpeech[2].name;
+constexpr std::string_view kEngines = script::channels::kSpeech[3].name;
+constexpr std::string_view kListen = script::channels::kSpeech[4].name;
+constexpr std::string_view kClose = script::channels::kSpeech[5].name;
 constexpr std::size_t kMostVoices = 256;
 
 QString fromView(std::string_view value)
@@ -490,16 +491,20 @@ SpeechEngines* SpeechEngines::create(QQmlEngine*, QJSEngine*)
 void SpeechEngines::offerServices()
 {
     LogicServices& services = LogicServices::instance();
-    for (const std::string_view name : {kStop, kEngines, kClose}) {
-        services.offerCall(std::string(name), [shared = m_shared, name](const LogicCaller& caller, std::string_view json) {
-            return callWith(shared, caller, name, json);
-        });
-    }
-    for (const std::string_view name : {kSay, kVoices, kListen}) {
-        services.offerRequest(
-            std::string(name),
-            [this, name](const LogicCaller& caller, quint64 id, const QString& json) { request(caller, name, id, json); },
-            [this](const LogicCaller& caller, quint64 id) { dropRequest(caller, id); });
+    for (const script::ChannelService& entry : script::channels::kSpeech) {
+        const std::string name(entry.name);
+        if (entry.call) {
+            services.offerCall(name, [shared = m_shared, name](const LogicCaller& caller, std::string_view json) {
+                return callWith(shared, caller, name, json);
+            });
+        }
+        if (entry.request) {
+            services.offerRequest(
+                name, [this, name](const LogicCaller& caller, quint64 id, const QString& json) {
+                    request(caller, name, id, json);
+                },
+                [this](const LogicCaller& caller, quint64 id) { dropRequest(caller, id); });
+        }
     }
     connect(&services, &LogicServices::logicEnded, this, [this](quint64 logic) { endLogic(logic); });
     m_offered = true;
