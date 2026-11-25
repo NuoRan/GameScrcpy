@@ -6099,13 +6099,6 @@ void DeviceManager::withdrawShown(quint64 shown)
     static_cast<void>(m_shown.take(shown));
 }
 
-void DeviceManager::withdrawShown(ShownKind kind, quint64 owner, quint64 request)
-{
-    if (const std::optional<quint64> kept = m_shown.shownFor(kind, owner, request); kept) {
-        withdrawShown(*kept);
-    }
-}
-
 void DeviceManager::dropShown(ShownKind kind, quint64 owner)
 {
     static_cast<void>(m_shown.drop(kind, owner));

@@ -700,7 +700,6 @@ private:
     [[nodiscard]] quint64 showShown(ShownKind kind, quint64 owner, const QString& serial, quint64 request);
     [[nodiscard]] quint64 shownFor(ShownKind kind, quint64 owner, quint64 request);
     void withdrawShown(quint64 shown);
-    void withdrawShown(ShownKind kind, quint64 owner, quint64 request);
     void dropShown(ShownKind kind, quint64 owner);
     void writeClipboardFor(const QString& serial, ScriptRuntime& runtime, quint64 request, const QString& text);
     void phoneClipboardRead(SessionController* controller, bool ok, const QString& text);
