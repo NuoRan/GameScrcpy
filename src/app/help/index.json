@@ -1,5 +1,42 @@
 {
   "popular": ["faq#no-phone", "faq#no-input", "faq#no-sound", "faq#pointer-gone"],
+  "contexts": {
+    "devices": "connecting",
+    "device": "connecting",
+    "mirror": "mirror-window",
+    "mirror-window": "mirror-window",
+    "keymap": "keymap-editor",
+    "keymap-editor": "keymap-editor",
+    "editor": "keymap-editor",
+    "profiles": "profiles",
+    "profile": "profiles",
+    "tasks": "scripts",
+    "task": "scripts",
+    "extensions": "extensions",
+    "extension": "extensions",
+    "settings": "disclaimer",
+    "logic": "scripts",
+    "scripts": "scripts",
+    "vision": "scripts",
+    "ai": "scripts",
+    "help": "connecting",
+    "capture-card": "capture-card",
+    "touch-box": "touch-box",
+    "companion": "companion"
+  },
+  "tours": {
+    "pages": [
+      { "key": "devices", "title": { "en": "Devices", "zh_CN": "设备" } },
+      { "key": "mirror", "title": { "en": "The mirror window", "zh_CN": "投屏窗口" } },
+      { "key": "keymap", "title": { "en": "The key mapping editor", "zh_CN": "键位编辑器" } },
+      { "key": "logic", "title": { "en": "The logic view", "zh_CN": "逻辑视图" } },
+      { "key": "profiles", "title": { "en": "Profiles", "zh_CN": "方案" } },
+      { "key": "tasks", "title": { "en": "Tasks", "zh_CN": "任务" } },
+      { "key": "extensions", "title": { "en": "Extensions", "zh_CN": "扩展" } },
+      { "key": "settings", "title": { "en": "Settings", "zh_CN": "设置" } },
+      { "key": "assistant", "title": { "en": "The AI assistant", "zh_CN": "AI 小助手" } }
+    ]
+  },
   "groups": [
     {
       "title": { "en": "Guides", "zh_CN": "使用指南" },

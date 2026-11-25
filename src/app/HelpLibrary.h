@@ -80,6 +80,7 @@ class HelpLibrary : public QObject
     Q_PROPERTY(QVariantList contents READ contents NOTIFY contentsChanged FINAL)
     Q_PROPERTY(QString firstArticle READ firstArticle CONSTANT FINAL)
     Q_PROPERTY(QString problem READ problem NOTIFY problemChanged FINAL)
+    Q_PROPERTY(QVariantList tourPages READ tourPages NOTIFY contentsChanged FINAL)
 
 public:
     static constexpr int kMostSectionHits = 5;
@@ -98,6 +99,7 @@ public:
     [[nodiscard]] QVariantList contents() const;
     [[nodiscard]] QString firstArticle() const;
     [[nodiscard]] QString problem() const;
+    [[nodiscard]] QVariantList tourPages() const;
     void ensureLoaded() const;
     [[nodiscard]] bool loaded() const noexcept { return m_loaded; }
     [[nodiscard]] const std::vector<HelpTopic>& topics() const;
@@ -110,12 +112,16 @@ public:
     Q_INVOKABLE bool contains(const QString& slug) const;
     Q_INVOKABLE QVariantMap article(const QString& slug, const QString& language = {}) const;
     Q_INVOKABLE QVariantMap home(const QString& language = {}) const;
+    Q_INVOKABLE QString articleFor(const QString& context) const;
+    Q_INVOKABLE QVariantMap section(const QString& slug, const QString& anchor, const QString& language = {}) const;
+    Q_INVOKABLE bool openSetting(const QString& link);
 
 signals:
     void languageChanged();
     void queryChanged();
     void contentsChanged();
     void problemChanged();
+    void settingsRequested(const QString& page, const QString& key);
 
 private:
     void load();
@@ -150,6 +156,8 @@ private:
     mutable std::vector<HelpGroup> m_groups;
     mutable std::vector<HelpTopic> m_topics;
     mutable QStringList m_popular;
+    mutable std::map<QString, QString> m_contexts;
+    mutable QVariantList m_tourPages;
     mutable QVariantList m_contents;
     mutable std::optional<std::size_t> m_extensionGroup;
     std::vector<HelpLanguage> m_packs;
