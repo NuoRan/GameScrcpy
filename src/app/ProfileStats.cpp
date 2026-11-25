@@ -1,5 +1,7 @@
 #include "ProfileStats.h"
 
+#include "LogicReferences.h"
+
 #include <gs/bp/Api.h>
 #include <gs/bp/Context.h>
 #include <gs/bp/Folder.h>
@@ -7,11 +9,7 @@
 #include <gs/script/ApiFiles.h>
 #include <gs/script/Resources.h>
 
-#include <QDir>
-#include <QFileInfo>
-#include <QFileInfoList>
 #include <QStringList>
-#include <QStringView>
 
 #include <cctype>
 #include <memory>
@@ -21,9 +19,6 @@
 namespace gs::app {
 
 namespace {
-
-constexpr int kMostDepth = 12;
-constexpr qsizetype kMostFiles = 2000;
 
 class RawLabels final : public bp::Labels
 {
@@ -75,48 +70,6 @@ bp::Context contextOf(const input::Profile& profile)
     return context;
 }
 
-bool skippedFolder(const QString& name, int depth)
-{
-    if (name.startsWith(u'.') || name.compare(QStringView(u"node_modules"), Qt::CaseInsensitive) == 0) {
-        return true;
-    }
-    return depth == 0 && (name.compare(QStringView(u"types"), Qt::CaseInsensitive) == 0 ||
-                          name.compare(QStringView(u"tests"), Qt::CaseInsensitive) == 0);
-}
-
-bool logicFile(const QString& name)
-{
-    const auto ends = [&name](QStringView suffix) { return name.endsWith(suffix, Qt::CaseInsensitive); };
-    if (name.startsWith(u'.') || ends(QStringView(u".d.ts")) || ends(QStringView(u".d.mts"))) {
-        return false;
-    }
-    return ends(QStringView(u".ts")) || ends(QStringView(u".mts")) || ends(QStringView(u".js"));
-}
-
-void logicFilesInto(QStringList& files, const QDir& folder, const QString& relative, int depth)
-{
-    if (depth > kMostDepth) {
-        return;
-    }
-    const QDir directory(relative.isEmpty() ? folder.path() : folder.filePath(relative));
-    for (const QFileInfo& info : directory.entryInfoList(QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot |
-                                                            QDir::NoSymLinks,
-                                                        QDir::DirsLast | QDir::Name | QDir::IgnoreCase)) {
-        if (files.size() >= kMostFiles) {
-            return;
-        }
-        const QString name = info.fileName();
-        const QString path = relative.isEmpty() ? name : relative + u'/' + name;
-        if (info.isDir()) {
-            if (!skippedFolder(name, depth)) {
-                logicFilesInto(files, folder, path, depth + 1);
-            }
-        } else if (logicFile(name)) {
-            files.append(path);
-        }
-    }
-}
-
 int resourceCount(const std::filesystem::path& folder)
 {
     const script::LoadedResources loaded = script::loadResources(folder / "res" / "resources.json");
@@ -144,11 +97,10 @@ ProfileStats profileStatsOf(const ProfileStatJob& job)
     if (job.folder.empty()) {
         return stats;
     }
-    QStringList code;
-    logicFilesInto(code, QDir(QString::fromStdWString(job.folder.wstring())), {}, 0);
+    const int code = static_cast<int>(logicFilesIn(job.folder).size());
     const bp::FolderState folder = bp::readFolder(job.folder, job.profile.get());
-    stats.logicFiles = static_cast<int>(code.size() + folder.files.size());
-    stats.logicChanged = static_cast<int>(code.size());
+    stats.logicFiles = code + static_cast<int>(folder.files.size());
+    stats.logicChanged = code;
     if (job.profile != nullptr && !folder.files.empty()) {
         const bp::Context environment = contextOf(*job.profile);
         for (const bp::FolderFile& file : folder.files) {
