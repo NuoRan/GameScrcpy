@@ -59,6 +59,7 @@ public:
 [[nodiscard]] QString nearbyInstanceName(const QString& serviceName);
 [[nodiscard]] QString nearbyDisplayName(const QString& serviceName);
 [[nodiscard]] QString nearbyServiceSerial(const QString& serviceName);
+[[nodiscard]] QString nearbySerialKey(const QString& serial);
 [[nodiscard]] QString nearbyAddressText(const std::array<std::uint8_t, 4>& octets, std::uint16_t port);
 [[nodiscard]] QString nearbyKindName(NearbyKind kind);
 

@@ -47,6 +47,22 @@ QString instanceOf(const QString& serviceName)
     return name;
 }
 
+QString modelOf(QString serial)
+{
+    serial = serial.trimmed();
+    dropSuffix(serial, typeText(kConnectType));
+    dropSuffix(serial, u"._tcp.local");
+    dropSuffix(serial, u".local");
+    if (serial.startsWith(u"adb-")) {
+        serial = serial.mid(4);
+        const qsizetype dash = serial.lastIndexOf(u'-');
+        if (dash > 0) {
+            serial = serial.left(dash);
+        }
+    }
+    return serial;
+}
+
 }
 
 QString nearbyInstanceName(const QString& serviceName)
@@ -64,6 +80,11 @@ QString nearbyDisplayName(const QString& serviceName)
 QString nearbyServiceSerial(const QString& serviceName)
 {
     return serialInMdnsName(instanceOf(serviceName) + typeText(kConnectType));
+}
+
+QString nearbySerialKey(const QString& serial)
+{
+    return modelOf(serial);
 }
 
 QString nearbyAddressText(const std::array<std::uint8_t, 4>& octets, const std::uint16_t port)
@@ -251,7 +272,12 @@ bool NearbyPhones::listedBefore(const NearbyService& service) const
         return false;
     }
     const QString serial = nearbyServiceSerial(service.instance);
-    return !serial.isEmpty() && m_known.contains(serial, Qt::CaseInsensitive);
+    if (serial.isEmpty()) {
+        return false;
+    }
+    return std::ranges::any_of(m_known, [&serial](const QString& known) {
+        return nearbySerialKey(known).compare(serial, Qt::CaseInsensitive) == 0;
+    });
 }
 
 void NearbyPhones::setProblem(const QString& code, const QString& english)

@@ -170,6 +170,21 @@ TEST_CASE("R12: a pairing phone and a connecting phone appear as they are announ
     CHECK(nameAt(phones, 0) == QStringLiteral("FAKE0001"));
 }
 
+TEST_CASE("R12: a phone the device list already holds in its full mDNS serial is not listed again")
+{
+    const Application application;
+    const auto pool = std::make_shared<FakePool>();
+    NearbyPhones phones([pool] { return makeFake(pool); });
+    phones.setKnown({QStringLiteral("adb-FAKE0002-XyZ._adb-tls-connect._tcp")});
+    phones.setDiscovering(true);
+    REQUIRE(newestBrowser(pool) != nullptr);
+
+    newestBrowser(pool)->found(QStringLiteral("adb-FAKE0002-XyZ._adb-tls-connect._tcp.local"),
+                               QStringLiteral("192.168.1.38:41234"), NearbyKind::Connect);
+    QCoreApplication::processEvents();
+    CHECK(phones.count() == 0);
+}
+
 TEST_CASE("R12: a phone that is already in the device list is not listed again next to it")
 {
     const Application application;
@@ -262,6 +277,9 @@ TEST_CASE("R12: a name without a model prefix is listed as it stands, and only t
     CHECK(nearbyServiceSerial(QStringLiteral("adb-FAKE0001-AbCdEf._adb-tls-connect._tcp.local")) ==
           QStringLiteral("FAKE0001"));
     CHECK(nearbyServiceSerial(QStringLiteral("Mi 13._adb-tls-pairing._tcp.local")).isEmpty());
+    CHECK(nearbySerialKey(QStringLiteral("adb-FAKE0002-XyZ._adb-tls-connect._tcp")) == QStringLiteral("FAKE0002"));
+    CHECK(nearbySerialKey(QStringLiteral("FAKE0002")) == QStringLiteral("FAKE0002"));
+    CHECK(nearbySerialKey(QStringLiteral("192.168.1.5:5555")) == QStringLiteral("192.168.1.5:5555"));
     CHECK(nearbyKindName(NearbyKind::Pairing) == QStringLiteral("pairing"));
     CHECK(nearbyKindName(NearbyKind::Connect) == QStringLiteral("connect"));
     CHECK(nearbyAddressText({192, 168, 1, 37}, 37123) == QStringLiteral("192.168.1.37:37123"));
