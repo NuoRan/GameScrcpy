@@ -183,7 +183,7 @@ class ScriptConsoleModel final : public QAbstractListModel
     Q_OBJECT
 
 public:
-    enum Role { TimeRole = Qt::UserRole + 1, TextRole, LevelRole, FileRole, LineRole, ColumnRole, PlaceRole };
+    enum Role { TimeRole = Qt::UserRole + 1, TextRole, LevelRole, FileRole, LineRole, ColumnRole, PlaceRole, DetailRole };
 
     using QAbstractListModel::QAbstractListModel;
 

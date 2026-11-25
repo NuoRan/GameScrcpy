@@ -2009,3 +2009,28 @@ TEST_CASE("list_phones and list_profiles describe what is mirroring and what pro
     CHECK_FALSE(profiles.at(0).toObject().value(QStringLiteral("readOnly")).toBool());
     CHECK_FALSE(profiles.at(0).toObject().contains(QStringLiteral("draft")));
 }
+
+TEST_CASE("R12: a script that fails still tells AI and MCP clients what failed in English, with its code")
+{
+    Setup setup;
+    setup.phone(setup.profileFolder("logic"));
+    setup.confirmer.answer = McpAnswer::Allowed;
+    const std::shared_ptr<Reply> running =
+        setup.start(QStringLiteral("run_script"), {{QStringLiteral("code"), QStringLiteral("log.info(1);")}});
+    REQUIRE(setup.devices.jobs.size() == 1);
+    ScriptJob& job = setup.devices.jobs.back();
+    job.reported(gs::app::LogicReport{.kind = gs::script::ReportKind::TaskFailed,
+                                      .level = gs::log::Level::Error,
+                                      .code = QStringLiteral("GS-API-011"),
+                                      .text = QStringLiteral("GS-API-011 the text must be a string"),
+                                      .summary = QStringLiteral("脚本的参数类型不对"),
+                                      .file = QStringLiteral("main.ts"),
+                                      .line = 2});
+    job.ended(QStringLiteral("failed"),
+              QStringLiteral("Logic error: main.ts line 2: GS-API-011 the text must be a string"));
+    REQUIRE(running->done);
+    CHECK(running->outcome.code == u"GS-MCP-013");
+    const QString told = textOf(running->outcome);
+    CHECK(told.contains(QStringLiteral("GS-API-011 the text must be a string")));
+    CHECK_FALSE(told.contains(QStringLiteral("脚本的参数类型不对")));
+}

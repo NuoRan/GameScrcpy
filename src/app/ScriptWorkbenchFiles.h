@@ -66,6 +66,7 @@ struct ScriptProblem {
     QString severity;
     QString code;
     QString message;
+    QString detail;
     QStringList arguments;
     QString source;
     QString graph;

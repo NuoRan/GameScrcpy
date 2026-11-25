@@ -105,7 +105,12 @@ constexpr Template kTemplates[] = {
 const Template* find(std::string_view code)
 {
     const auto found = std::ranges::find(kTemplates, code, &Template::code);
-    return found == std::end(kTemplates) ? nullptr : &*found;
+    if (found != std::end(kTemplates)) {
+        return &*found;
+    }
+    const std::span<const ProblemText::Template> script = ProblemText::scriptTemplates();
+    const auto inScript = std::ranges::find(script, code, &Template::code);
+    return inScript == script.end() ? nullptr : &*inScript;
 }
 
 }
@@ -124,7 +129,7 @@ ProblemText::Message ProblemText::of(std::string_view code, const QStringList& a
         }
         return message;
     }
-    QString text = QCoreApplication::translate("Problem", known->english.data());
+    QString text = QCoreApplication::translate(known->context, known->english.data());
     switch (arguments.size()) {
     case 0:
         break;

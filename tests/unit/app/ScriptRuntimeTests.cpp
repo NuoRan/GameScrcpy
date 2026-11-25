@@ -26,6 +26,7 @@ extern "C" {
 #include <QObject>
 #include <QStringList>
 #include <QTemporaryDir>
+#include <QTranslator>
 #include <QtLogging>
 
 #include <algorithm>
@@ -69,6 +70,25 @@ private:
     char m_name[5] = "test";
     std::array<char*, 2> m_argv{m_name, nullptr};
     std::unique_ptr<QCoreApplication> m_app;
+};
+
+class MarkingTranslator final : public QTranslator
+{
+public:
+    explicit MarkingTranslator(const char* context) : m_context(context) {}
+
+    [[nodiscard]] bool isEmpty() const override { return false; }
+
+    [[nodiscard]] QString translate(const char* context, const char* sourceText, const char*, int) const override
+    {
+        if (std::string_view(context) != m_context) {
+            return {};
+        }
+        return QStringLiteral("译：") + QString::fromUtf8(sourceText);
+    }
+
+private:
+    std::string_view m_context;
 };
 
 class LogicLines
@@ -2002,6 +2022,29 @@ TEST_CASE("R11: a sandbox that stopped is known by its stop reason, so later wor
     failed.kind = script::ReportKind::ScriptFailed;
     failed.message = scripthost::kStoppedText;
     CHECK(problemTextOf(failed, true) != QStringLiteral("The extension's logic stopped unexpectedly"));
+}
+
+TEST_CASE("R12: a script problem shown to a person is put into the interface language and keeps its file and line, "
+          "while the same problem told to a program stays English")
+{
+    const Application application;
+    MarkingTranslator problem("Problem");
+    QCoreApplication::installTranslator(&problem);
+    script::Report failed;
+    failed.kind = script::ReportKind::TaskFailed;
+    failed.task = 7;
+    failed.message = "GS-API-011 the text must be a string";
+    failed.location = {.module = "logic.ts", .line = 2};
+    failed.stack = "    at tap (logic.ts:2:5)";
+    const QString shown = problemTextOf(failed, false, true);
+    CHECK_FALSE(shown.contains(QStringLiteral("GS-API-011")));
+    CHECK(shown.contains(QStringLiteral("logic.ts")));
+    CHECK(shown.contains(QStringLiteral("2")));
+    const QString told = problemTextOf(failed, false);
+    CHECK(told.contains(QStringLiteral("GS-API-011 the text must be a string")));
+    QCoreApplication::removeTranslator(&problem);
+
+    CHECK(problemTextOf(failed, false, true).contains(QStringLiteral("GS-API-011 the text must be a string")));
 }
 
 TEST_CASE("logic retunes a component on the phone's engine, offers the change to profile.save and puts it back when "

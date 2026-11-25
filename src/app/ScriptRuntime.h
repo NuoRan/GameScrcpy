@@ -39,7 +39,7 @@ namespace gs::app {
 
 class InputController;
 
-[[nodiscard]] QString problemTextOf(const script::Report& report, bool sandboxed);
+[[nodiscard]] QString problemTextOf(const script::Report& report, bool sandboxed, bool localized = false);
 [[nodiscard]] QString problemIdentityOf(const script::Report& report);
 
 class LaneAccess
@@ -156,6 +156,7 @@ public:
     [[nodiscard]] bool running() const noexcept { return m_script != 0; }
     [[nodiscard]] bool halted() const noexcept { return m_halted; }
     [[nodiscard]] const QString& lastError() const noexcept { return m_lastError; }
+    [[nodiscard]] const QString& shownError() const noexcept { return m_shownError; }
     [[nodiscard]] std::filesystem::path storePath() const;
     void setDevice(const script::DeviceInfo& device);
     void setDeviceKey(const QString& key);
@@ -244,6 +245,7 @@ private:
     QStringList m_breakpoints;
     std::map<std::filesystem::path, std::filesystem::file_time_type> m_watchedScripts;
     QString m_lastError;
+    QString m_shownError;
     bool m_sandboxed = false;
 };
 
