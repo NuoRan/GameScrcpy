@@ -81,7 +81,7 @@ TEST_CASE("R12: a switch that is off keeps its kind of notification from being s
 
 TEST_CASE("R12: every notice switch is on until it is turned off")
 {
-    const settings::NoticeSwitches defaults;
+    const gs::app::settings::NoticeSwitches defaults;
     CHECK(defaults.mcp);
     CHECK(defaults.clip);
     CHECK(defaults.logic);

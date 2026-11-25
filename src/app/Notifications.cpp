@@ -4,6 +4,8 @@
 #include "AppUpdates.h"
 #include "McpServer.h"
 
+#include <QJSEngine>
+
 #include <utility>
 
 namespace gs::app {
@@ -112,7 +114,7 @@ void Notifications::attachMcp(McpServer& mcp)
     m_mcp = &mcp;
     connect(&mcp, &McpServer::approvalChanged, this, [this] {
         if (m_mcp != nullptr) {
-            announceMcp(m_mcp->approval());
+            static_cast<void>(announceMcp(m_mcp->approval()));
         }
     });
 }
@@ -121,7 +123,9 @@ void Notifications::attachUpdates(AppUpdates& updates)
 {
     m_updates = &updates;
     connect(&updates, &AppUpdates::found, this, [this](const QString& version, const QString& note,
-                                                       const QString& url) { offerUpdate(version, note, url); });
+                                                       const QString& url) {
+        static_cast<void>(offerUpdate(version, note, url));
+    });
 }
 
 settings::NoticeSwitches Notifications::switches() const

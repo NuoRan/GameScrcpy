@@ -893,7 +893,7 @@ void HelpLibrary::loadIndex(const QJsonObject& index)
         if (key.isEmpty()) {
             continue;
         }
-        tourChapters.append(QVariantMap{{u"key"_s, key}, {u"title"_s, titlesOf(chapter.value(u"title"_s))}});
+        tourChapters.append(QVariantMap{{u"key"_s, key}, {u"title"_s, chapter.value(u"title"_s).toVariant()}});
     }
     for (const QJsonValue& entry : index.value(u"tours"_s).toObject().value(u"pages"_s).toArray()) {
         const QJsonObject page = entry.toObject();
@@ -901,7 +901,7 @@ void HelpLibrary::loadIndex(const QJsonObject& index)
         if (key.isEmpty()) {
             continue;
         }
-        tourPages.append(QVariantMap{{u"key"_s, key}, {u"title"_s, titlesOf(page.value(u"title"_s))}});
+        tourPages.append(QVariantMap{{u"key"_s, key}, {u"title"_s, page.value(u"title"_s).toVariant()}});
     }
     for (const QJsonValue& groupValue : index.value(u"groups"_s).toArray()) {
         const QJsonObject group = groupValue.toObject();

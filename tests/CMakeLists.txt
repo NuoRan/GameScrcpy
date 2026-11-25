@@ -773,6 +773,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/DiagnosticsBundle.h"
             "${PROJECT_SOURCE_DIR}/src/app/DraftDiff.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/DraftDiff.h"
+            "${PROJECT_SOURCE_DIR}/src/app/ExtensionAdditions.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/ExtensionAdditions.h"
             "${PROJECT_SOURCE_DIR}/src/app/ExtensionBisect.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ExtensionBisect.h"
             "${PROJECT_SOURCE_DIR}/src/app/ExtensionHost.cpp"

@@ -1186,16 +1186,6 @@ void PhoneFiles::operated(const QString& serial, bool ok, const QString& text)
     emit stateChanged();
 }
 
-void PhoneFiles::madeFolder(const QString& serial, bool ok, const QString& text)
-{
-    m_busy = std::max(0, m_busy - 1);
-    if (serial == m_serial && !m_serial.isEmpty()) {
-        emit notice(text, ok ? QStringLiteral("ok") : QStringLiteral("bad"));
-        list(false);
-    }
-    emit stateChanged();
-}
-
 void PhoneFiles::transferUpdated(const QVariantMap& update)
 {
     const std::optional<TransferJob> job = m_transfers.job(update.value(QStringLiteral("id")).toLongLong());

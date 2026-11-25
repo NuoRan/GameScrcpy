@@ -8,6 +8,7 @@
 
 #include <QDateTime>
 #include <QDesktopServices>
+#include <QJSEngine>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
@@ -17,11 +18,14 @@
 
 #include <array>
 #include <charconv>
+#include <chrono>
 #include <utility>
 
 namespace gs::app {
 
 namespace {
+
+constexpr std::chrono::hours kCheckEvery{24};
 
 bool secureUrl(const QUrl& url)
 {
@@ -132,13 +136,13 @@ void AppUpdates::finish(QNetworkReply* reply)
         qInfo("updates: the release page gave nothing (%d, %s)", status, qUtf8Printable(problem));
         return;
     }
-    const std::optional<AppRelease> found = readLatest(body, std::string(gs::buildInfo().version));
-    if (!found || (m_offered && *m_offered == *found)) {
+    const std::optional<AppRelease> latest = readLatest(body, std::string(gs::buildInfo().version));
+    if (!latest || (m_offered && *m_offered == *latest)) {
         return;
     }
-    m_offered = found;
+    m_offered = latest;
     emit releaseChanged();
-    emit found(toQString(found->version), toQString(found->note), toQString(found->url));
+    emit found(toQString(latest->version), toQString(latest->note), toQString(latest->url));
 }
 
 std::optional<AppRelease> AppUpdates::readLatest(const QByteArray& body, std::string_view currentVersion)

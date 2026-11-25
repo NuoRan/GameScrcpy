@@ -745,7 +745,7 @@ TEST_CASE("R12: an action:settings link opens the settings row it names and refu
     REQUIRE(data.isValid());
     AppSettings settings(data.path().toStdWString());
     REQUIRE(settings.setValue(kLanguage, kEnglish));
-    const HelpLibrary help(settings);
+    HelpLibrary help(settings);
 
     QStringList opened;
     QObject::connect(&help, &HelpLibrary::settingsRequested, &help, [&opened](const QString& page, const QString& key) {

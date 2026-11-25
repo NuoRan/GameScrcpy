@@ -191,7 +191,6 @@ class PhoneFiles final : public QObject
     Q_PROPERTY(QStringList dragUrls READ dragUrls NOTIFY dragChanged FINAL)
     Q_PROPERTY(QUrl downloadsFolder READ downloadsFolder CONSTANT FINAL)
     Q_PROPERTY(QVariantList storage READ storage NOTIFY storageChanged FINAL)
-    Q_PROPERTY(QVariantList places READ places NOTIFY placesChanged FINAL)
     Q_PROPERTY(QString storageText READ storageText NOTIFY storageChanged FINAL)
 
 public:
