@@ -972,7 +972,15 @@ QString AiChats::clearInto(const std::filesystem::path& folder, QStringList& kep
 
 QString AiChats::undoClearAll(const QString& undoId)
 {
-    const std::filesystem::path folder = trashFolderOf(undoId);
+    const QString problem = bringBack(trashFolderOf(undoId));
+    if (!problem.isEmpty()) {
+        return problem;
+    }
+    return {};
+}
+
+QString AiChats::bringBack(const std::filesystem::path& folder)
+{
     std::error_code listed;
     std::vector<std::filesystem::path> notes;
     for (std::filesystem::directory_iterator it(folder, listed), end; !listed && it != end; it.increment(listed)) {
@@ -997,8 +1005,7 @@ QString AiChats::undoClearAll(const QString& undoId)
         }
         const QString slot = QString::fromStdWString(note.filename().wstring()).chopped(int(u".deleted.json"_s.size()));
         std::error_code moved;
-        std::filesystem::rename(folder / std::filesystem::path(slot.toStdWString() + L".json"),
-                                fileOf(id), moved);
+        std::filesystem::rename(folder / std::filesystem::path(slot.toStdWString() + L".json"), fileOf(id), moved);
         if (moved) {
             if (problem.isEmpty()) {
                 problem = tr("Some conversations could not be brought back");

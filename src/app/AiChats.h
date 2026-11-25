@@ -153,6 +153,7 @@ private:
                                        qsizetype fromTurn);
     QString clearInto(const std::filesystem::path& folder, QStringList& kept);
     [[nodiscard]] QString moveToTrash(std::size_t index, const std::filesystem::path& folder, const QString& slot);
+    [[nodiscard]] QString bringBack(const std::filesystem::path& folder);
 
     static inline AiChats* s_instance = nullptr;
 

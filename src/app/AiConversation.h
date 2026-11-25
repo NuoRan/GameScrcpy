@@ -220,7 +220,7 @@ private:
     void readContext();
     [[nodiscard]] AiContext seenContext() const;
     [[nodiscard]] QString changeTargetOf(const AiToolCall& call) const;
-    [[nodiscard]] QVariantMap changePreviewOf(const AiToolCall& call);
+    [[nodiscard]] QVariantMap changePreviewOf(const AiToolCall& call) const;
     void ask();
     void thought(const QString& delta);
     void endThinking();
