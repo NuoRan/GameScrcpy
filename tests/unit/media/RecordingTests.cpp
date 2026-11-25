@@ -802,7 +802,7 @@ TEST_CASE("R12: a recording of the sound only exports its sound, without a pictu
     writeBytes(recording / record::kAudioFile, audio);
     writeText(recording / "session.json",
               std::format(R"({{"format": "gamescrcpy.session", "version": 2,
-        "device": {{"model": "Emulator", "android": 15, "width": 0, "height": 0}},
+        "device": {{"model": "Emulator", "android": 15}},
         "startedAt": "2026-11-04T12:00:00Z", "frameRate": 30, "audio": "{}", "durationMs": 1000}})",
                          record::kAudioFile));
 
