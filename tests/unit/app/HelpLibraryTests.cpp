@@ -800,17 +800,22 @@ TEST_CASE("R12: the tours page lists the chapters of the walkthrough and each pa
 
     int changed = 0;
     QObject::connect(&help, &HelpLibrary::toursChanged, &help, [&changed] { ++changed; });
-    settings.markTourSeen(QStringLiteral("welcome:1"));
     settings.markTourSeen(QStringLiteral("keymap"));
-    CHECK(changed == 2);
+    CHECK(changed == 1);
     directory = help.tourDirectory();
-    CHECK_FALSE(directory.front().toMap().value(QStringLiteral("seen")).toBool());
-    CHECK(directory.at(1).toMap().value(QStringLiteral("seen")).toBool());
     const auto keymap = std::ranges::find_if(directory, [](const QVariant& entry) {
         return entry.toMap().value(QStringLiteral("key")).toString() == QStringLiteral("keymap");
     });
     REQUIRE(keymap != directory.end());
     CHECK(keymap->toMap().value(QStringLiteral("seen")).toBool());
+    CHECK_FALSE(directory.front().toMap().value(QStringLiteral("seen")).toBool());
+
+    settings.markTourSeen(QStringLiteral("welcome"));
+    directory = help.tourDirectory();
+    for (int index = 0; index < 5; ++index) {
+        CHECK(directory.at(index).toMap().value(QStringLiteral("chapter")).toBool());
+        CHECK(directory.at(index).toMap().value(QStringLiteral("seen")).toBool());
+    }
 }
 
 TEST_CASE("the help search lists the matching sections under each article, at most five (ADR-0090)")

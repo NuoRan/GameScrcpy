@@ -765,14 +765,14 @@ QVariantMap HelpLibrary::section(const QString& slug, const QString& anchor, con
 QVariantList HelpLibrary::tourDirectory() const
 {
     ensureLoaded();
+    const bool whole = m_settings.tourSeen(QStringLiteral("welcome"));
     QVariantList directory;
     for (const QVariant& entry : m_tourChapters) {
         const QVariantMap chapter = entry.toMap();
-        const QString key = chapter.value(u"key"_s).toString();
-        directory.append(QVariantMap{{u"key"_s, key},
+        directory.append(QVariantMap{{u"key"_s, chapter.value(u"key"_s)},
                                      {u"title"_s, pickVariant(chapter.value(u"title"_s), m_language)},
                                      {u"chapter"_s, true},
-                                     {u"seen"_s, m_settings.tourSeen(key)}});
+                                     {u"seen"_s, whole}});
     }
     for (const QVariant& entry : m_tourPages) {
         const QVariantMap page = entry.toMap();
