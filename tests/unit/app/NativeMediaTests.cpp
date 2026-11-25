@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
@@ -881,6 +882,43 @@ TEST_CASE("R12: a window that never has a picture still reaches the extension, s
     REQUIRE(eventually([&] { return report()["frames"].get<int>() > before["frames"].get<int>(); }));
     CHECK(report()["corner"] == nlohmann::json::array({0, 0, 0, 255}));
     CHECK(sinks.sending(QStringLiteral("phone-1"), key));
+}
+
+TEST_CASE("R12: a picture that cannot be taken for a moment repeats the last one instead of going black")
+{
+    ApplicationScope application;
+    Scratch scratch;
+    const fs::path folder = scratch / "gstest.native/1.0.0";
+    fs::create_directories(folder);
+    fs::copy_file(kTestDll, folder / "native.dll");
+    app::NativeExtensions registry({.program = kProgram, .storeRoot = scratch / ".store", .clock = nullptr});
+    app::NativeWanted wanted = mediaWanted(folder);
+    wanted.granted = {"media.output"};
+    registry.apply({wanted});
+    REQUIRE(registry.loaded("gstest.native"));
+    const auto report = [&registry] {
+        return nlohmann::json::parse(registry.call("gstest.native", "sinkReport", {}).value.text);
+    };
+
+    const QVariantList windows{QVariantMap{{QStringLiteral("serial"), QStringLiteral("phone-1")},
+                                           {QStringLiteral("name"), QStringLiteral("Phone")}}};
+    auto pictures = std::make_shared<std::atomic<int>>(2);
+    app::MediaSinks sinks(registry,
+                          {.windows = [&windows] { return windows; },
+                           .camera = [pictures](const QString&) -> app::MediaSinks::Camera {
+                               const std::shared_ptr<const media::LumaSnapshot> shot = snapshot(32, 16);
+                               return [shot, pictures]() -> std::shared_ptr<const media::LumaSnapshot> {
+                                   return pictures->fetch_sub(1) > 0 ? shot : nullptr;
+                               };
+                           },
+                           .listen = [](const QString&, media::AudioTap) { return true; }});
+    REQUIRE(sinks.sinks().size() == 1);
+    const QString key = sinks.sinks()[0].toMap().value(QStringLiteral("key")).toString();
+    const nlohmann::json before = report();
+    REQUIRE(sinks.toggle(QStringLiteral("phone-1"), key).isEmpty());
+    REQUIRE(eventually([&] { return report()["frames"].get<int>() > before["frames"].get<int>() + 4; }));
+    CHECK(pictures->load() < 0);
+    CHECK(report()["centre"] == nlohmann::json::array({16, 16, 16, 255}));
 }
 
 TEST_CASE("ADR-0112: a window is letterboxed into the size a sink asks for, with black bars")

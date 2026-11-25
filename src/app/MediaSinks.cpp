@@ -56,22 +56,16 @@ void sendPictures(const std::stop_token& stop, const std::shared_ptr<exthost::Si
     std::mutex mutex;
     std::condition_variable_any wake;
     auto next = std::chrono::steady_clock::now();
-    bool blank = false;
     while (!stop.stop_requested()) {
         if (const std::optional<std::string> why = port->ended()) {
             ended(*why);
             return;
         }
         if (camera) {
-            const std::shared_ptr<const media::LumaSnapshot> shot = camera();
-            if (shot == nullptr) {
-                if (!blank) {
-                    letterboxBgra(noPicture, width, height, pixels);
-                    blank = true;
-                }
-            } else {
+            if (const std::shared_ptr<const media::LumaSnapshot> shot = camera(); shot != nullptr) {
                 letterboxBgra(*shot, width, height, pixels);
-                blank = false;
+            } else if (pixels.empty()) {
+                letterboxBgra(noPicture, width, height, pixels);
             }
             const exthost::FrameView view{.format = exthost::PixelFormat::Bgra,
                                           .width = width,
