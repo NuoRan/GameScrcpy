@@ -632,6 +632,16 @@ void addHubCommands(CommandTable& table, DeviceCommandHost& host, const UiReques
     if (table.add(std::move(tile)) != CommandTable::Result::Added) {
         table.recordProblem(QStringLiteral("a command is registered twice: devices.tile"));
     }
+    Command fit;
+    fit.id = QStringLiteral("devices.fitGrid");
+    fit.title = GS_TRANSLATE_NOOP("Commands", "Fit the grid to its cells");
+    fit.keywords = GS_TRANSLATE_NOOP("Commands", "grid fit size cells window resize back reset layout");
+    fit.icon = QStringLiteral("expand");
+    fit.enabled = [&host](const QString&) { return host.gridOpen(); };
+    fit.run = [&host](const QString&) { host.fitGrid(); };
+    if (table.add(std::move(fit)) != CommandTable::Result::Added) {
+        table.recordProblem(QStringLiteral("a command is registered twice: devices.fitGrid"));
+    }
 
     Command retry;
     retry.id = QStringLiteral("adb.retry");

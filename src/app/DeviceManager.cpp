@@ -3842,6 +3842,13 @@ void DeviceManager::showGrid()
     foregroundChanged();
 }
 
+void DeviceManager::fitGrid()
+{
+    if (m_grid != nullptr) {
+        m_grid->fitGrid();
+    }
+}
+
 void DeviceManager::tileMirrors()
 {
     std::vector<MirrorWindow*> windows;

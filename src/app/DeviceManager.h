@@ -299,6 +299,8 @@ public:
     Q_INVOKABLE void notifyMain(const QString& title, const QString& text);
     Q_INVOKABLE void showGrid();
     Q_INVOKABLE void tileMirrors();
+    Q_INVOKABLE void fitGrid();
+    [[nodiscard]] bool gridOpen() const noexcept { return m_grid != nullptr; }
     Q_INVOKABLE void dismissLatencyTest(const QString& serial);
     Q_INVOKABLE bool saveEditing(const QString& serial);
     Q_INVOKABLE void finishEditing(const QString& serial, bool save);

@@ -61,6 +61,7 @@ public:
     [[nodiscard]] const QString& target() const noexcept { return m_cells.target(); }
     void setTarget(const QString& serial);
     [[nodiscard]] QRectF pictureShare(const QString& serial) const;
+    void fitGrid();
     void setKeymap(bool on);
     void setCameraLocked(bool locked);
     void setCursorPeek(bool on);

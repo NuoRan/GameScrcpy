@@ -547,6 +547,13 @@ void GridWindow::relayout()
     fitToCells();
 }
 
+void GridWindow::fitGrid()
+{
+    m_userSized = false;
+    m_fitted = Fit{};
+    fitToCells();
+}
+
 GridWindow::Fit GridWindow::fitWanted() const
 {
     return {.cells = m_cells.cells().size(), .known = m_cells.knownAspects()};

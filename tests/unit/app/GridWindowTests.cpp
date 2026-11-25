@@ -6,13 +6,18 @@
 
 #include <doctest/doctest.h>
 
+#include <QCoreApplication>
 #include <QObject>
 #include <QQuickItem>
 #include <QRectF>
+#include <QSize>
 #include <QString>
 #include <QStringList>
 #include <QTest>
 
+#include <windows.h>
+
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -132,4 +137,41 @@ TEST_CASE("R11: a double click on a grid cell picks the phone and opens its own 
     QTest::mouseDClick(&grid, Qt::LeftButton, {}, QPoint(grid.width() / 2, grid.height() / 2));
     CHECK(chosen == QStringList{u"phone"_s});
     CHECK(own == QStringList{u"phone"_s});
+}
+
+TEST_CASE("R12: fitting the grid sizes the window to its cells again after the user sized it, and later cell changes "
+          "fit it by themselves once more")
+{
+    const auto graphics = GraphicsDevice::create();
+    REQUIRE(graphics);
+    GridWindow grid(*graphics);
+    REQUIRE(grid.addCell(u"one"_s, u"One"_s, 0.45));
+    grid.setFrames(u"one"_s, std::make_shared<FrameSlot>());
+    grid.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&grid));
+    const auto hwnd = reinterpret_cast<HWND>(static_cast<std::uintptr_t>(grid.winId()));
+    REQUIRE(hwnd != nullptr);
+
+    SendMessageW(hwnd, WM_ENTERSIZEMOVE, 0, 0);
+    QCoreApplication::processEvents();
+    grid.resize(grid.width() + 400, grid.height() + 200);
+    SendMessageW(hwnd, WM_EXITSIZEMOVE, 0, 0);
+    QCoreApplication::processEvents();
+    const QSize sized = grid.size();
+    REQUIRE(sized.width() > 400);
+
+    REQUIRE(grid.addCell(u"two"_s, u"Two"_s, 0.45));
+    grid.setFrames(u"two"_s, std::make_shared<FrameSlot>());
+    QCoreApplication::processEvents();
+    CHECK(grid.size() == sized);
+
+    grid.fitGrid();
+    QCoreApplication::processEvents();
+    const QSize fitted = grid.size();
+    CHECK(fitted != sized);
+
+    REQUIRE(grid.addCell(u"three"_s, u"Three"_s, 0.45));
+    grid.setFrames(u"three"_s, std::make_shared<FrameSlot>());
+    QCoreApplication::processEvents();
+    CHECK(grid.size() != fitted);
 }
