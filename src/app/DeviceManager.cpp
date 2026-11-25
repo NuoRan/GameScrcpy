@@ -3635,7 +3635,7 @@ void DeviceManager::adoptDeviceIdMapping(const QString& serial, const QString& d
     const std::string& key = deviceId.toStdString();
     settings::DeviceSettings phone = m_settings.device(key);
     bool stored = false;
-    if (phone.usbSerial != serial.toStdString()) {
+    if (!isAoaSerial(serial) && phone.usbSerial != serial.toStdString()) {
         phone.usbSerial = serial.toStdString();
         stored = true;
     }
@@ -6035,7 +6035,7 @@ void DeviceManager::answerPrompt(const QString& serial, quint64 shown, const QSt
             return;
         case ShownKind::LogicPrompt: {
             static_cast<void>(m_shown.take(shown));
-            const int index = indexOf(serial);
+            const int index = indexOf(entry->serial.isEmpty() ? serial : entry->serial);
             if (index >= 0 && m_rows[static_cast<std::size_t>(index)].logic != nullptr) {
                 m_rows[static_cast<std::size_t>(index)].logic->answer(entry->request, json);
             }
