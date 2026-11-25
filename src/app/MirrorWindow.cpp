@@ -35,6 +35,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <utility>
 
 namespace gs::app {
@@ -163,6 +164,12 @@ bool MirrorWindow::nativeEvent(const QByteArray& eventType, void* message, qintp
         const auto* msg = static_cast<const MSG*>(message);
         if (msg->message == WM_ENTERSIZEMOVE || msg->message == WM_EXITSIZEMOVE) {
             m_lastProposal = QRect();
+            if (msg->message == WM_ENTERSIZEMOVE) {
+                m_sizing = true;
+            } else {
+                m_sizing = false;
+                windowSizeSettled();
+            }
         } else if (msg->message == WM_SIZING && shapeSizing(message)) {
             *result = TRUE;
             return true;
@@ -370,6 +377,17 @@ void MirrorWindow::attachOverlay(QQmlEngine& engine)
 void MirrorWindow::setTypingFollowsPhone(bool on)
 {
     m_typingFollowsPhone = on;
+}
+
+void MirrorWindow::setFollowWindowSize(bool on)
+{
+    m_followWindow = on;
+}
+
+QSize MirrorWindow::windowPixels() const
+{
+    const qreal ratio = devicePixelRatio() > 0 ? devicePixelRatio() : 1;
+    return {std::max(1, qRound(width() * ratio)), std::max(1, qRound(height() * ratio))};
 }
 
 void MirrorWindow::setCompanionQr(const QVariantMap& qr)
@@ -1486,6 +1504,26 @@ void MirrorWindow::resizeEvent(QResizeEvent* event)
     layoutContent();
     applyPointer();
     updateHints();
+    if (!m_sizing) {
+        windowSizeSettled();
+    }
+}
+
+void MirrorWindow::windowSizeSettled()
+{
+    if (!m_followWindow || !isVisible() || m_mini || windowStates().testFlag(Qt::WindowMinimized) || m_logicShown) {
+        return;
+    }
+    if (!m_sentWindowPixels.isValid()) {
+        m_sentWindowPixels = windowPixels();
+        return;
+    }
+    const std::optional<QSize> send = windowSizeToSend(m_sizing, windowPixels(), m_sentWindowPixels);
+    if (!send) {
+        return;
+    }
+    m_sentWindowPixels = *send;
+    emit windowSizeFinished(*send);
 }
 
 void MirrorWindow::followWindowState()
@@ -1519,12 +1557,18 @@ void MirrorWindow::followWindowState()
         m_actualSizePending = false;
         applyActualSize();
     }
+    if (m_followWindow && !m_sizing) {
+        windowSizeSettled();
+    }
 }
 
 void MirrorWindow::fitToPicture()
 {
     const QRectF content = m_video->contentRect();
     if (content.isEmpty() || screen() == nullptr || !plain(windowStates()) || m_logicShown) {
+        return;
+    }
+    if (m_followWindow) {
         return;
     }
     if (m_mini) {

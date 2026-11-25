@@ -113,6 +113,7 @@ public:
     void setStartOffer(const QString& package);
     void setDesktopHint(bool shown);
     [[nodiscard]] bool desktopHint() const noexcept { return m_desktopHint; }
+    [[nodiscard]] QSize windowPixels() const;
     void setNoPicture(QSize canvas, int turn);
     [[nodiscard]] bool noPicture() const noexcept { return m_noPicture; }
     void setSync(const QString& role, int tone, int followers, const QString& leader);
@@ -128,6 +129,7 @@ public:
     void setKeptOnClose(bool kept) noexcept { m_keptOnClose = kept; }
     void setClosingForQuit(bool closing) noexcept { m_closingForQuit = closing; }
     void setTypingFollowsPhone(bool on);
+    void setFollowWindowSize(bool on);
     void setCompanionQr(const QVariantMap& qr);
     void setExtensionNotice(const QString& notice);
     [[nodiscard]] const protocol::KeyHintLayout& phoneHints() const noexcept { return m_phoneHints; }
@@ -143,6 +145,7 @@ signals:
     void cursorTouched(gs::input::CursorPhase phase, gs::input::Vec2 position);
     void cursorScrolled(gs::input::Vec2 position, int horizontal, int vertical);
     void cursorKey(int keycode, int metaState, bool down, int repeat);
+    void windowSizeFinished(const QSize& pixels);
     void cursorTyped(const QString& text);
     void mouseMoved(int dx, int dy);
     void mouseRecenter(int x, int y);
@@ -196,6 +199,7 @@ private:
     [[nodiscard]] bool pinCursor(std::uintptr_t window) const;
     void restoreClip();
     void applyClaims();
+    void windowSizeSettled();
     [[nodiscard]] std::vector<input::Chord> liveClaims() const;
     void centerCursor();
     void reportPhoneCursor();
@@ -273,6 +277,9 @@ private:
     bool m_keptOnClose = false;
     bool m_closingForQuit = false;
     bool m_typingFollowsPhone = false;
+    bool m_followWindow = false;
+    bool m_sizing = false;
+    QSize m_sentWindowPixels;
     QVariantMap m_companionQr;
     QVariantList m_hintItems;
     QSizeF m_hintPicture;

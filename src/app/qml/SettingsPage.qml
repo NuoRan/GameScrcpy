@@ -503,10 +503,13 @@ Item {
 
                         path: "independentDisplay.size"
                         labels: ({ same: qsTr("Same as the phone"), screen: qsTr("Match the computer screen"),
-                                   "720p": "720p", "1080p": "1080p", "1440p": "1440p", custom: qsTr("Custom…") })
+                                   "720p": "720p", "1080p": "1080p", "1440p": "1440p", custom: qsTr("Custom…"),
+                                   window: qsTr("Follow the window") })
                         fact: independentSize.value === "screen"
                               ? qsTr("Apps on an independent display get the shape of your computer screen, so full screen fills it without stretching.")
-                              : ""
+                              : independentSize.value === "window"
+                                ? qsTr("The display takes the size of its window once you finish resizing it, maximise or restore it.")
+                                : ""
                     }
                     NumberSetting {
                         objectName: "independentDisplayWidth"

@@ -10,6 +10,7 @@ using gs::app::independentDisplayPlan;
 using gs::app::independentDisplaySize;
 using gs::app::settings::AppDisplayPreset;
 using gs::app::settings::IndependentDisplay;
+using gs::app::windowDisplaySize;
 
 namespace {
 
@@ -154,4 +155,22 @@ TEST_CASE("R10: the density stays the phone's unless it is set, and is kept in r
     custom.height = 1000;
     custom.density = 160;
     CHECK(independentDisplaySize(custom, 0, 0) == AppDisplaySize{1000, 1000, 160});
+}
+
+TEST_CASE("R12: the window preset starts at the phone's own size and is always a usable size")
+{
+    CHECK(independentDisplaySize(preset(AppDisplayPreset::Window), kTallWidth, kTallHeight) == AppDisplaySize{0, 0, 0});
+    CHECK(independentDisplayPlan(preset(AppDisplayPreset::Window), 0, 0).ok());
+    CHECK(independentDisplayPlan(preset(AppDisplayPreset::Window), -1, kTallHeight).ok());
+}
+
+TEST_CASE("R12: a window size becomes pixels aligned to eight and kept in range")
+{
+    CHECK(windowDisplaySize(1600, 900) == AppDisplaySize{1600, 900, 0});
+    CHECK(windowDisplaySize(1601, 903) == AppDisplaySize{1600, 904, 0});
+    CHECK(windowDisplaySize(100, 100) == AppDisplaySize{320, 320, 0});
+    CHECK(windowDisplaySize(10000, 10000) == AppDisplaySize{8192, 8192, 0});
+    CHECK(windowDisplaySize(0, 900).width == 0);
+    CHECK(windowDisplaySize(1600, -1).height == 0);
+    CHECK(windowDisplaySize(0, 0) == AppDisplaySize{0, 0, 0});
 }

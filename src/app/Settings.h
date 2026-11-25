@@ -200,9 +200,9 @@ struct Video {
     friend bool operator==(const Video&, const Video&) = default;
 };
 
-enum class AppDisplayPreset : std::uint8_t { Same, Screen, P720, P1080, P1440, Custom };
-inline constexpr std::array<std::string_view, 6> kAppDisplayPresetNames{"same", "screen", "720p", "1080p",
-                                                                       "1440p", "custom"};
+enum class AppDisplayPreset : std::uint8_t { Same, Screen, P720, P1080, P1440, Custom, Window };
+inline constexpr std::array<std::string_view, 7> kAppDisplayPresetNames{"same", "screen", "720p", "1080p",
+                                                                       "1440p", "custom", "window"};
 
 struct IndependentDisplay {
     AppDisplayPreset size = AppDisplayPreset::Same;
@@ -217,7 +217,7 @@ struct IndependentDisplay {
                  {.title = GS_TRANSLATE_NOOP("Settings", "Independent display resolution"),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "independent display virtual screen resolution size "
                                                             "computer screen aspect ratio full screen fill stretch "
-                                                            "720p 1080p 1440p"),
+                                                            "720p 1080p 1440p window follow resizable"),
                   .scope = Scope::Device});
         v.integer("width", m.width, 320, 8192,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Independent display width"),

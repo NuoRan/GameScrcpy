@@ -43,6 +43,7 @@ int shortSideOf(settings::AppDisplayPreset preset)
         return 1440;
     case settings::AppDisplayPreset::Same:
     case settings::AppDisplayPreset::Screen:
+    case settings::AppDisplayPreset::Window:
     case settings::AppDisplayPreset::Custom:
         break;
     }
@@ -92,6 +93,17 @@ AppDisplaySize independentDisplaySize(const settings::IndependentDisplay& settin
     return size;
 }
 
+AppDisplaySize windowDisplaySize(int windowWidth, int windowHeight)
+{
+    if (windowWidth <= 0 || windowHeight <= 0) {
+        return {};
+    }
+    AppDisplaySize size;
+    size.width = std::clamp(aligned(windowWidth), kMinimumSide, kMaximumSide);
+    size.height = std::clamp(aligned(windowHeight), kMinimumSide, kMaximumSide);
+    return size;
+}
+
 QString appDisplayProblemText(AppDisplayProblem problem)
 {
     switch (problem) {
@@ -115,7 +127,8 @@ AppDisplayPlan independentDisplayPlan(const settings::IndependentDisplay& settin
 {
     AppDisplayPlan plan;
     plan.size = independentDisplaySize(setting, naturalWidth, naturalHeight, screenWidth, screenHeight);
-    if (setting.size == settings::AppDisplayPreset::Same || (plan.size.width > 0 && plan.size.height > 0)) {
+    if (setting.size == settings::AppDisplayPreset::Same || setting.size == settings::AppDisplayPreset::Window ||
+        (plan.size.width > 0 && plan.size.height > 0)) {
         return plan;
     }
     if (naturalWidth <= 0 || naturalHeight <= 0) {
