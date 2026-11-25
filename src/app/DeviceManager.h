@@ -438,6 +438,7 @@ signals:
     void installUpdated(const QVariantMap& job);
     void logicReported(const QString& serial, const gs::app::LogicReport& report);
     void machineStateChanged(const QString& serial, const QString& folder, const QVariantMap& state);
+    void logicProgress(const QString& serial, const QString& folder, const QVariantMap& progress);
     void logicDebugHits(const QString& serial, const QString& folder, const QVariantList& hits);
     void logicPaused(const QString& serial, const QString& folder, const QVariantMap& pause);
     void logicResumed(const QString& serial, const QString& folder, quint64 pause);

@@ -5573,14 +5573,30 @@ void DeviceManager::logicRequest(const QString& serial, const QString& source, c
     const QJsonArray wrapped = QJsonDocument::fromJson(QStringLiteral("[%1]").arg(json).toUtf8()).array();
     const QJsonValue value = wrapped.isEmpty() ? QJsonValue() : wrapped.first();
     if (request == u"progress") {
-        if (row.mirror != nullptr) {
-            if (value.isObject()) {
-                const QJsonObject shown = value.toObject();
-                row.mirror->setScriptProgress(source, shown.value(QStringLiteral("title")).toString(),
-                                              shown.value(QStringLiteral("value")).toDouble());
-            } else {
+        QString folder = row.logic != nullptr ? QString::fromStdWString(row.logic->source().folder.wstring()) : QString();
+        if (source.startsWith(QStringLiteral("task:")) && m_tasks != nullptr) {
+            if (const TaskRun* run = taskRun(source.mid(5).toULongLong()); run != nullptr) {
+                if (const TaskEntry* entry = m_tasks->find(run->task); entry != nullptr) {
+                    folder = entry->folder;
+                }
+            }
+        }
+        if (value.isObject()) {
+            const QJsonObject shown = value.toObject();
+            const QString title = shown.value(QStringLiteral("title")).toString();
+            const double fraction = shown.value(QStringLiteral("value")).toDouble();
+            if (row.mirror != nullptr) {
+                row.mirror->setScriptProgress(source, title, fraction);
+            }
+            emit logicProgress(serial, folder,
+                               {{QStringLiteral("source"), source},
+                                {QStringLiteral("title"), title},
+                                {QStringLiteral("value"), fraction}});
+        } else {
+            if (row.mirror != nullptr) {
                 row.mirror->clearScriptProgress(source);
             }
+            emit logicProgress(serial, folder, {{QStringLiteral("source"), source}});
         }
         return;
     }

@@ -892,6 +892,23 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
                     emit machineState(state);
                 }
             });
+    connect(&m_devices, &DeviceManager::logicProgress, this,
+            [this](const QString& serial, const QString& folder, const QVariantMap& progress) {
+                if (serial != m_phone || !sameFolder(folder, m_folder)) {
+                    return;
+                }
+                if (progress.value(QStringLiteral("title")).toString().isEmpty()) {
+                    if (m_progress.isEmpty()) {
+                        return;
+                    }
+                    m_progress.clear();
+                } else if (m_progress == progress) {
+                    return;
+                } else {
+                    m_progress = progress;
+                }
+                emit progressChanged();
+            });
     connect(&m_devices, &DeviceManager::logicDebugHits, this,
             [this](const QString& serial, const QString& folder, const QVariantList& hits) {
                 if (m_debugging && serial == m_phone && sameFolder(folder, m_folder)) {
@@ -2895,6 +2912,10 @@ void ScriptWorkbench::setPhone(const QString& serial)
     refreshRun();
     refreshThumbnail();
     refreshConsole();
+    if (!m_progress.isEmpty()) {
+        m_progress.clear();
+        emit progressChanged();
+    }
 }
 
 void ScriptWorkbench::setWatching(bool on)

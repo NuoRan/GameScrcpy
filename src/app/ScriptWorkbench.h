@@ -260,6 +260,7 @@ class ScriptWorkbench final : public QObject
     Q_PROPERTY(gs::app::LogicTests* tests READ tests CONSTANT FINAL)
     Q_PROPERTY(bool hasTests READ hasTests NOTIFY filesChanged FINAL)
     Q_PROPERTY(QVariantMap opening READ opening NOTIFY openingChanged FINAL)
+    Q_PROPERTY(QVariantMap progress READ progress NOTIFY progressChanged FINAL)
     Q_PROPERTY(QVariantMap migration READ migration NOTIFY filesChanged FINAL)
 
 public:
@@ -372,6 +373,7 @@ public:
     [[nodiscard]] LogicTests* tests() noexcept { return &m_tests; }
     [[nodiscard]] bool hasTests() const;
     [[nodiscard]] QVariantMap opening() const { return m_opening; }
+    [[nodiscard]] QVariantMap progress() const { return m_progress; }
     Q_INVOKABLE void runTests();
     Q_INVOKABLE void openFolder() const;
     Q_INVOKABLE void openExternal() const;
@@ -404,6 +406,7 @@ signals:
     void revealRequested(const QString& path, int line, int column);
     void machineState(const QVariantMap& state);
     void openingChanged();
+    void progressChanged();
     void debugChanged();
     void debugHits(const QVariantList& hits);
     void debugPaused(const QVariantMap& pause);
@@ -505,6 +508,7 @@ private:
     QVariantList m_liveVars;
     QElapsedTimer m_openClock;
     QVariantMap m_opening;
+    QVariantMap m_progress;
     bool m_readDone = false;
     bool m_openingComplete = false;
     std::array<QColor, kScriptTokenKinds> m_colors;
