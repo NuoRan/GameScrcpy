@@ -1,8 +1,11 @@
 package com.gamescrcpy.companion
 
 import android.app.AppOpsManager
+import android.app.NotificationManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
@@ -23,6 +26,7 @@ object PermissionLedger {
     private var watching: Context? = null
     private val opWatcher = AppOpsManager.OnOpChangedListener { _, _ -> main.post { changed() } }
     private var imeWatcher: ContentObserver? = null
+    private var notificationWatcher: BroadcastReceiver? = null
 
     fun entries(context: Context): List<PermissionEntry> =
         PermissionList.entries(PhonePermissions.overlay(context), phoneInputMethodOn(context),
@@ -67,12 +71,7 @@ object PermissionLedger {
         val app = context.applicationContext
         watching = app
         val ops = app.getSystemService(AppOpsManager::class.java)
-        if (ops != null) {
-            ops.startWatchingMode(AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, app.packageName, opWatcher)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                ops.startWatchingMode(AppOpsManager.OPSTR_POST_NOTIFICATION, app.packageName, opWatcher)
-            }
-        }
+        ops?.startWatchingMode(AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, app.packageName, opWatcher)
         val watcher = object : ContentObserver(main) {
             override fun onChange(selfChange: Boolean, uri: Uri?) {
                 changed()
@@ -82,6 +81,18 @@ object PermissionLedger {
             Settings.Secure.getUriFor(Settings.Secure.DEFAULT_INPUT_METHOD), false, watcher)
         app.contentResolver.registerContentObserver(Settings.Secure.getUriFor(ENABLED_INPUT_METHODS), false, watcher)
         imeWatcher = watcher
+        val posting = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                changed()
+            }
+        }
+        val filter = IntentFilter(NotificationManager.ACTION_APP_BLOCK_STATE_CHANGED)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            app.registerReceiver(posting, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            app.registerReceiver(posting, filter)
+        }
+        notificationWatcher = posting
     }
 
     fun stop() {
@@ -90,6 +101,8 @@ object PermissionLedger {
         app.getSystemService(AppOpsManager::class.java)?.stopWatchingMode(opWatcher)
         imeWatcher?.let(app.contentResolver::unregisterContentObserver)
         imeWatcher = null
+        notificationWatcher?.let { app.unregisterReceiver(it) }
+        notificationWatcher = null
     }
 
     private fun changed() {

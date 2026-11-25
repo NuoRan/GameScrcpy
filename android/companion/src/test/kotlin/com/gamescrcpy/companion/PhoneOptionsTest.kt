@@ -5,6 +5,7 @@ import com.gamescrcpy.protocol.Enums.CursorSize
 import com.gamescrcpy.protocol.Enums.CursorStyle
 import com.gamescrcpy.protocol.Enums.HintBar
 import com.gamescrcpy.protocol.Messages
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 

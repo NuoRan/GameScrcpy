@@ -87,9 +87,7 @@ class LanConnector(
             if (link != null) {
                 pending = link
             }
-            if (!prefer.isNullOrEmpty()) {
-                focused = prefer
-            }
+            focused = prefer?.takeIf { it.isNotEmpty() }
             nudged = true
             changed.signalAll()
             if (worker == null) {
@@ -289,7 +287,8 @@ class LanConnector(
 
     private fun focusOf(all: List<Pairing>): List<Pairing> {
         val wanted = lock.withLock { focused } ?: return all
-        return all.filter { it.pc == wanted }
+        val chosen = all.filter { it.pc == wanted }
+        return chosen.ifEmpty { all }
     }
 
     private fun hasPending(): Boolean = lock.withLock { pending != null }
