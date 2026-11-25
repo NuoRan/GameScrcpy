@@ -74,7 +74,6 @@ struct Recorder::State {
     std::vector<script::SessionOperation> operations;
     std::size_t omittedEvents = 0;
     std::size_t omittedOperations = 0;
-    bool journalDirty = false;
     int width = 0;
     int height = 0;
     std::size_t videoSessions = 0;
@@ -174,7 +173,7 @@ struct Recorder::State {
         std::size_t journaledEvents = 0;
         std::size_t journaledOperations = 0;
         std::string journalShape;
-        Steady::time_point due = Steady::now() + options.journalEvery;
+        Steady::time_point due = Steady::now();
         for (;;) {
             std::deque<Pending> batch;
             bool finishing = false;
@@ -190,11 +189,10 @@ struct Recorder::State {
                         wakeAt = std::min(wakeAt, Steady::now() + std::chrono::duration_cast<Steady::duration>(left));
                     }
                 }
-                wake.wait_until(lock, wakeAt, [this] { return !queue.empty() || stopping || journalDirty; });
+                wake.wait_until(lock, wakeAt, [this] { return !queue.empty() || stopping; });
                 batch.swap(queue);
                 queued = 0;
                 finishing = stopping;
-                journalDirty = false;
             }
             bool broken = false;
             for (const Pending& pending : batch) {
@@ -492,10 +490,6 @@ void Recorder::event(script::SessionEventKind kind, std::string id, bool value)
         return;
     }
     state.events.push_back(script::SessionEvent{.at = state.now(), .kind = kind, .id = std::move(id), .value = value});
-    if (!state.journalDirty) {
-        state.journalDirty = true;
-        state.wake.notify_one();
-    }
     if (state.events.size() == most) {
         state.endForFull(true);
         return;
@@ -525,10 +519,6 @@ void Recorder::operation(script::SessionAction action)
         return;
     }
     state.operations.push_back(script::SessionOperation{.at = state.now(), .action = std::move(action)});
-    if (!state.journalDirty) {
-        state.journalDirty = true;
-        state.wake.notify_one();
-    }
     if (state.operations.size() == most) {
         state.endForFull(false);
         return;

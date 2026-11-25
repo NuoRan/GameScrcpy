@@ -478,8 +478,6 @@ std::optional<std::string> replayJournal(const std::filesystem::path& file, Sess
         return at(kSessionJournalFile, "cannot be read");
     }
     std::size_t lineNumber = 0;
-    std::size_t alreadyEvents = 0;
-    std::size_t alreadyOperations = 0;
     for (std::size_t from = 0; from < text.size();) {
         const std::size_t stop = text.find('\n', from);
         const bool cutShort = stop == std::string::npos;
@@ -526,10 +524,6 @@ std::optional<std::string> replayJournal(const std::filesystem::path& file, Sess
             field(item, "touch") != nullptr || field(item, "key") != nullptr || field(item, "scroll") != nullptr
             || field(item, "text") != nullptr;
         if (operation) {
-            if (alreadyOperations < session.operations.size()) {
-                ++alreadyOperations;
-                continue;
-            }
             if (session.operations.size() >= kMostSessionOperations) {
                 return at(place, "adds more operations than one session file holds");
             }
@@ -539,10 +533,6 @@ std::optional<std::string> replayJournal(const std::filesystem::path& file, Sess
             }
             session.operations.push_back(std::move(entry));
         } else {
-            if (alreadyEvents < session.events.size()) {
-                ++alreadyEvents;
-                continue;
-            }
             if (session.events.size() >= kMostSessionEvents) {
                 return at(place, "adds more events than one session file holds");
             }

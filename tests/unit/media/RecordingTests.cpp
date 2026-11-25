@@ -845,6 +845,7 @@ TEST_CASE("R12: a recording that is still running keeps only the header in its s
                                                                    .device = {"Live", 15, 288, 640, 0},
                                                                    .startedAtMs = 1'793'534'400'000,
                                                                    .frameRate = 30.0,
+                                                                   .journalEvery = std::chrono::milliseconds(20),
                                                                    .clock = clock});
     REQUIRE(started);
     const std::shared_ptr<record::Recorder> recorder = *started;
@@ -931,7 +932,8 @@ TEST_CASE("R12: appending ten operations to a recording of a hundred thousand gr
     const Folder root;
     const auto clock = std::make_shared<ManualClock>();
     auto started = record::Recorder::start(record::RecorderOptions{.folder = root.path() / "many.gsrec",
-                                                                   .mostOperations = 100'010,
+                                                                   .journalEvery = std::chrono::milliseconds(10),
+                                                                   .mostOperations = 200'000,
                                                                    .clock = clock});
     REQUIRE(started);
     const std::shared_ptr<record::Recorder> recorder = *started;
