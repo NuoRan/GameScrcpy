@@ -638,6 +638,7 @@ void AdbConsole::execute(const std::string& serial, const std::string& command)
     QString out;
     QString err;
     int exitCode = -1;
+    bool ended = false;
     for (;;) {
         const std::optional<adb::ShellPacket> packet = process->read();
         if (!packet) {
@@ -653,6 +654,7 @@ void AdbConsole::execute(const std::string& serial, const std::string& command)
             err += text;
         } else if (id == adb::ShellPacketId::Exit) {
             exitCode = packet->data.empty() ? 0 : static_cast<int>(packet->data.front());
+            ended = true;
             break;
         }
     }
@@ -661,14 +663,16 @@ void AdbConsole::execute(const std::string& serial, const std::string& command)
         m_process = nullptr;
     }
     const bool stopped = m_stopRequested.load(std::memory_order_acquire);
-    QMetaObject::invokeMethod(this, [this, out, err, exitCode, stopped] {
+    QMetaObject::invokeMethod(this, [this, out, err, exitCode, stopped, ended] {
         if (!out.isEmpty()) {
             emit outputAdded(QStringLiteral("out"), out);
         }
         if (!err.isEmpty()) {
             emit outputAdded(QStringLiteral("error"), err);
         }
-        if (!stopped && exitCode != 0) {
+        if (!stopped && !ended) {
+            emit outputAdded(QStringLiteral("error"), ProblemText::of("adb.connection-lost").summary);
+        } else if (!stopped && exitCode != 0) {
             emit outputAdded(QStringLiteral("exit"), tr("Exit code %1").arg(exitCode));
         }
         finishCommand();

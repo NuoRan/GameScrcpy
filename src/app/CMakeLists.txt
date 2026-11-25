@@ -21,6 +21,7 @@ qt_add_qml_module(GameScrcpy
     QML_FILES
         qml/AboutPage.qml
         qml/AccentSetting.qml
+        qml/AdbConsoleWindow.qml
         qml/ActionWheelView.qml
         qml/AiCorner.qml
         qml/AiDisclosureDialog.qml
@@ -175,6 +176,8 @@ qt_add_qml_module(GameScrcpy
         qml/ConvertExportDialog.qml
         qml/ConvertMenuItems.qml
     SOURCES
+        AdbConsole.cpp
+        AdbConsole.h
         AiAssistant.cpp
         AiAssistant.h
         AiChats.cpp
