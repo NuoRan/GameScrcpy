@@ -1,5 +1,7 @@
 #include "Families.h"
 
+#include "gs/bp/RuleText.h"
+
 #include <algorithm>
 #include <string>
 #include <string_view>
@@ -28,7 +30,7 @@ bool appendCountOutOfRange(const Node& node)
 
 std::string appendCountRangeText(const Context& context)
 {
-    return fillTemplate(nodeText(context, "diag:countRange", "The count must be from %1 to %2"), "2", "8");
+    return ruleText(context.labels, "bp.countRange", {"2", "8"});
 }
 
 std::string letterAt(int index)
@@ -604,14 +606,9 @@ bool textHidesApi(std::string_view member)
 void textCheck(const Asset&, const Graph& graph, const Node& node, const Context& context,
                std::vector<Diagnostic>& out)
 {
+    static_cast<void>(context);
     if (node.type == "text.append" && appendCountOutOfRange(node)) {
-        Diagnostic range;
-        range.severity = Severity::Error;
-        range.code = "bp.countRange";
-        range.graph = graph.id;
-        range.node = node.id;
-        range.text = appendCountRangeText(context);
-        out.push_back(std::move(range));
+        out.push_back(ruleProblem(Severity::Error, "bp.countRange", graph.id, node.id, {}, {"2", "8"}));
         return;
     }
     if (node.type != "text.print") {
@@ -622,13 +619,7 @@ void textCheck(const Asset&, const Graph& graph, const Node& node, const Context
     if (screenOn || logOn) {
         return;
     }
-    out.push_back(Diagnostic{.severity = Severity::Warning,
-                             .code = "bp.printSilent",
-                             .graph = graph.id,
-                             .node = node.id,
-                             .pin = {},
-                             .text = nodeText(context, "diag:printSilent",
-                                              "This print shows nothing; turn on the screen or the log")});
+    out.push_back(ruleProblem(Severity::Warning, "bp.printSilent", graph.id, node.id, {}, {}));
 }
 
 }

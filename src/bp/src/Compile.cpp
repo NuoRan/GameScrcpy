@@ -2,6 +2,7 @@
 
 #include "MacroShared.h"
 #include "gs/bp/Blueprint.h"
+#include "gs/bp/RuleText.h"
 
 #include <algorithm>
 #include <cctype>
@@ -163,34 +164,20 @@ std::string say(Build& b, std::string_view key, std::string_view english)
     return text.empty() || std::string_view(text) == key ? std::string(english) : text;
 }
 
-std::string_view textKeyOf(std::string_view code)
+void errorAt(Build& b, std::string_view code, std::string_view graph, std::string_view node, std::string_view pin,
+             std::vector<std::string> args)
 {
-    if (code == "bp.missingMember") {
-        return "diag:missingExternal";
-    }
-    if (code == "bp.needControl") {
-        return "diag:noControl";
-    }
-    if (code == "bp.missingDispatcher") {
-        return "diag:missingDispatcher";
-    }
-    if (code == "bp.noCodeDispatcher") {
-        return "diag:noCodeDispatcher";
-    }
-    return code;
+    b.diagnostics.push_back(ruleProblem(Severity::Error, code, graph, node, pin, std::move(args)));
 }
 
-void errorAt(Build& b, std::string_view code, std::string_view graph, std::string_view node, std::string_view pin,
-             std::string_view english, std::string_view first, std::string_view second)
+void errorMissing(Build& b, std::string_view code, std::string_view graph, std::string_view node,
+                  std::string_view pin, const std::string& name)
 {
-    Diagnostic made;
-    made.severity = Severity::Error;
-    made.code = std::string(code);
-    made.graph = std::string(graph);
-    made.node = std::string(node);
-    made.pin = std::string(pin);
-    made.text = fillTemplate(say(b, textKeyOf(code), english), first, second);
-    b.diagnostics.push_back(std::move(made));
+    if (name.empty()) {
+        errorAt(b, "bp.noChoice", graph, node, pin, {});
+    } else {
+        errorAt(b, code, graph, node, pin, {name});
+    }
 }
 
 const Wire* wireFrom(const Graph& graph, std::string_view node, std::string_view pin)
@@ -506,15 +493,13 @@ void emitApiEvent(Build& b, const Graph& graph, const Node& node)
         const Api* api = b.context.api.get();
         const ApiMember* member = api == nullptr || label.empty() ? nullptr : eventMemberOf(*api, label);
         if (member == nullptr) {
-            errorAt(b, "bp.missingMember", graph.id, node.id, "",
-                    "Cannot find “%1”", label);
+            errorAt(b, "bp.missingMember", graph.id, node.id, "", {label});
             return;
         }
         const bool extra = api->find(label) == nullptr;
         if (!member->owner.empty() && !extra) {
             if (api->space(member->owner) == nullptr) {
-                errorAt(b, "bp.needReceiver", graph.id, node.id, "",
-                        "“{0}” belongs to an object, and a blueprint cannot hold that object yet", member->label);
+                errorAt(b, "bp.needReceiver", graph.id, node.id, "", {member->label});
                 return;
             }
             callee = "globalThis." + member->owner + "." + member->name;
@@ -542,8 +527,7 @@ void emitApiEvent(Build& b, const Graph& graph, const Node& node)
             (handler ? tail : head).push_back(detail::inExpr(b, graph, node, param.name));
         }
         if (!handler) {
-            errorAt(b, "bp.unknownEvent", graph.id, node.id, "",
-                    "“{0}” is not an event this version can listen to", member->label);
+            errorAt(b, "bp.unknownEvent", graph.id, node.id, "", {member->label});
             return;
         }
     }
@@ -568,7 +552,7 @@ void emitKeyEvent(Build& b, const Graph& graph, const Node& node)
     } else {
         const Variable* found = findVariable(b.asset, variable, nullptr);
         if (found == nullptr || !validName(found->name)) {
-            errorAt(b, "bp.missingVariable", graph.id, node.id, "", "This variable no longer exists");
+            errorMissing(b, "bp.missingVariable", graph.id, node.id, "", variable);
             keyExpr = "\"\"";
         } else {
             keyExpr = b.instance ? "this.__bpv" + found->id : found->name;
@@ -595,8 +579,7 @@ void emitKeyEvent(Build& b, const Graph& graph, const Node& node)
         }
         lead = numberText(held) + ", ";
     } else {
-        errorAt(b, "bp.badTrigger", graph.id, node.id, "",
-                "This version does not know the key event “%1”", trigger);
+        errorAt(b, "bp.badTrigger", graph.id, node.id, "", {trigger});
     }
     put(b, "if (" + keyExpr + " !== \"\" && " + keyExpr + " !== null && " + keyExpr + " !== undefined) {");
     ++b.depth;
@@ -622,8 +605,7 @@ void emitControlEvent(Build& b, const Graph& graph, const Node& node)
         target = "this." + event;
         own = true;
     } else if (control.empty()) {
-        errorAt(b, "bp.needControl", graph.id, node.id, "",
-                "This block has no component yet");
+        errorAt(b, "bp.needControl", graph.id, node.id, "", {});
         return;
     } else {
         target = "globalThis.controls[" + jsString(control) + "]." + event;
@@ -657,16 +639,15 @@ void emitCodeDispatcherEvent(Build& b, const Graph& graph, const Node& node)
     }
     if (external == nullptr) {
         if (name.empty()) {
-            errorAt(b, "bp.noCodeDispatcher", graph.id, node.id, "", "Choose the event dispatcher");
+            errorAt(b, "bp.noCodeDispatcher", graph.id, node.id, "", {});
         } else {
-            errorAt(b, "bp.missingDispatcher", graph.id, node.id, "",
-                    "The event dispatcher “%1” does not exist", name);
+            errorAt(b, "bp.missingDispatcher", graph.id, node.id, "", {name});
         }
         return;
     }
     const auto imported = b.imports.find(file);
     if (imported == b.imports.end()) {
-        errorAt(b, "bp.missingMember", graph.id, node.id, "", "“%1” cannot be imported", file);
+        errorAt(b, "bp.missingImport", graph.id, node.id, "", {file});
         return;
     }
     std::string names = "[";
@@ -1119,14 +1100,12 @@ void emitOverrides(Build& b)
             }
             const std::string event = textData(node, "event");
             if (event.empty() || !validName(event)) {
-                errorAt(b, "bp.missingEvent", graph.id, node.id, "",
-                        "Choose the event of the base component this overrides");
+                errorAt(b, "bp.noOverrideEvent", graph.id, node.id, "", {});
                 continue;
             }
             if (const CodeMethod* method = findCodeMethod(b.context, event); method != nullptr) {
                 if (!method->returnType.empty()) {
-                    errorAt(b, "bp.overrideReturns", graph.id, node.id, "",
-                            "“%1” returns a value: override it as a function page", event);
+                    errorAt(b, "bp.overrideReturns", graph.id, node.id, "", {event});
                     continue;
                 }
                 std::string params;

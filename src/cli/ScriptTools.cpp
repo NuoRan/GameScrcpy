@@ -85,6 +85,8 @@ struct Problem {
     std::string node;
     std::string pin;
     std::vector<std::string> arguments;
+    std::string title;
+    std::string pageTitle;
 };
 
 std::vector<std::string> placeAndProblem(const std::string& problem)
@@ -617,7 +619,9 @@ int printProblems(const std::vector<Problem>& problems, bool json)
                             {"source", problem.source},
                             {"graph", problem.graph},
                             {"node", problem.node},
-                            {"pin", problem.pin}});
+                            {"pin", problem.pin},
+                            {"title", problem.title},
+                            {"pageTitle", problem.pageTitle}});
         }
         std::cout << nlohmann::ordered_json{{"ok", !failed}, {"problems", list}}.dump(2) << '\n';
         return failed ? kProblems : kSuccess;
@@ -864,7 +868,8 @@ int checkScriptProject(const fs::path& folder, bool json, const std::string& loc
     const BlueprintBuild build = buildBlueprints(folder, false);
     for (const BlueprintProblem& problem : build.problems) {
         problems.push_back({problem.module, 0, 0, problem.error ? "error" : "warning", problem.code,
-                            problem.text, "blueprint", problem.graph, problem.node, problem.pin});
+                            problem.text, "blueprint", problem.graph, problem.node, problem.pin,
+                            problem.arguments, problem.title, problem.pageTitle});
     }
     if (!profileFolder || profileTypes) {
         typeProblems(folder, files, profileTypes, build.declarations, locale, problems);

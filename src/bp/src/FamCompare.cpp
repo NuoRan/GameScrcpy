@@ -2,6 +2,8 @@
 
 #include "CodeTypes.h"
 
+#include "gs/bp/RuleText.h"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -108,7 +110,7 @@ bool countOutOfRange(const Node& node)
 
 std::string countRangeText(const Context& context)
 {
-    return fillTemplate(nodeText(context, "diag:countRange", "The count must be from %1 to %2"), "2", "8");
+    return ruleText(context.labels, "bp.countRange", {"2", "8"});
 }
 
 std::string letterOf(int index)
@@ -699,13 +701,7 @@ void compareCheck(const Asset& asset, const Graph& graph, const Node& node, cons
                   std::vector<Diagnostic>& out)
 {
     if (countOutOfRange(node)) {
-        Diagnostic range;
-        range.severity = Severity::Error;
-        range.code = "bp.countRange";
-        range.graph = graph.id;
-        range.node = node.id;
-        range.text = countRangeText(context);
-        out.push_back(std::move(range));
+        out.push_back(ruleProblem(Severity::Error, "bp.countRange", graph.id, node.id, {}, {"2", "8"}));
         return;
     }
     if (!isOrdering(node.type)) {
@@ -720,14 +716,7 @@ void compareCheck(const Asset& asset, const Graph& graph, const Node& node, cons
         && !fielded(resolvedType(asset, graph, node, "b", context))) {
         return;
     }
-    Diagnostic made;
-    made.severity = Severity::Error;
-    made.code = "bp.compareOnlyEqual";
-    made.graph = graph.id;
-    made.node = node.id;
-    made.text = nodeText(context, "diag:compareOnlyEqual",
-                         "Points, regions and colors can only be compared for equality");
-    out.push_back(std::move(made));
+    out.push_back(ruleProblem(Severity::Error, "bp.compareOnlyEqual", graph.id, node.id, {}, {}));
 }
 
 }

@@ -2,6 +2,8 @@
 
 #include "CodeTypes.h"
 
+#include "gs/bp/RuleText.h"
+
 #include <algorithm>
 #include <iterator>
 #include <set>
@@ -169,9 +171,8 @@ bool flowSpec(const Asset& asset, const Graph& graph, const Node& node, const Co
         s.outputs.push_back(execPinOf("completed", nodeText(context, "pin:completed", "Completed")));
         if (def == nullptr) {
             const std::string chosen = textData(node, "enum");
-            s.problem = chosen.empty()
-                            ? nodeText(context, "diag:noEnumChosen", "Choose the enum to loop over")
-                            : fillTemplate(nodeText(context, "reason:unknownTarget", "“%1” does not exist"), chosen);
+            s.problem = chosen.empty() ? ruleText(context.labels, "bp.noEnumChosen", {})
+                                       : ruleText(context.labels, "bp.missingEnum", {chosen});
         }
         s.latent = loopBodyLatent(asset, graph, node.id, context, 0);
         return true;
@@ -262,23 +263,15 @@ FamilyEdit flowEdit(Asset& asset, Graph& graph, Node& node, const std::string& f
 void flowCheck(const Asset& asset, const Graph& graph, const Node& node, const Context& context,
                std::vector<Diagnostic>& out)
 {
-    const auto report = [&out, &graph, &node, &context](std::string code, std::string_view key,
-                                                        std::string_view english, std::string_view first,
-                                                        std::string_view second) {
-        Diagnostic made;
-        made.severity = Severity::Error;
-        made.code = std::move(code);
-        made.graph = graph.id;
-        made.node = node.id;
-        made.text = fillTemplate(fillTemplate(nodeText(context, key, english), first), second);
-        out.push_back(std::move(made));
+    const auto report = [&out, &graph, &node](std::string code, std::vector<std::string> args) {
+        out.push_back(ruleProblem(Severity::Error, code, graph.id, node.id, {}, std::move(args)));
     };
     if (node.type == "flow.sequence" || node.type == "flow.multiGate") {
         if (node.data.is_object() && node.data.contains("count")) {
             const nlohmann::json& given = node.data.at("count");
             const int count = given.is_number() ? static_cast<int>(given.get<double>()) : 0;
             if (!given.is_number() || count < 2 || count > 16) {
-                report("bp.countRange", "diag:countRange", "The count must be from %1 to %2", "2", "16");
+                report("bp.countRange", {"2", "16"});
             }
         }
     }
@@ -287,8 +280,7 @@ void flowCheck(const Asset& asset, const Graph& graph, const Node& node, const C
             const nlohmann::json& given = node.data.at("startIndex");
             const int index = given.is_number() ? static_cast<int>(given.get<double>()) : -1;
             if (!given.is_number() || index < 0 || index > 15) {
-                report("bp.startIndexRange", "diag:startIndexRange", "The start index must be from %1 to %2", "0",
-                       "15");
+                report("bp.startIndexRange", {"0", "15"});
             }
         }
     }
@@ -296,20 +288,11 @@ void flowCheck(const Asset& asset, const Graph& graph, const Node& node, const C
         return;
     }
     const std::string chosen = textData(node, "enum");
-    Diagnostic made;
-    made.severity = Severity::Error;
-    made.graph = graph.id;
-    made.node = node.id;
     if (chosen.empty()) {
-        made.code = "bp.noEnumChosen";
-        made.text = nodeText(context, "diag:noEnumChosen", "Choose the enum to loop over");
+        report("bp.noEnumChosen", {});
     } else if (findEnum(context, asset, chosen) == nullptr) {
-        made.code = "bp.missingEnum";
-        made.text = fillTemplate(nodeText(context, "diag:missingEnum", "The enum “%1” does not exist"), chosen);
-    } else {
-        return;
+        report("bp.missingEnum", {chosen});
     }
-    out.push_back(std::move(made));
 }
 
 void emitTurn(Build& b, const Wire& body, std::string_view runner)
@@ -401,9 +384,9 @@ bool flowExec(Build& b, const Graph& graph, const Node& node, std::string_view r
         if (def == nullptr) {
             const std::string chosen = textData(node, "enum");
             if (chosen.empty()) {
-                errorAt(b, "bp.missingEnum", graph.id, node.id, "", "Choose the enum to loop over");
+                errorAt(b, "bp.noEnumChosen", graph.id, node.id, "", {});
             } else {
-                errorAt(b, "bp.missingEnum", graph.id, node.id, "", "The enum “{0}” does not exist", chosen);
+                errorAt(b, "bp.missingEnum", graph.id, node.id, "", {chosen});
             }
             emitEnd(b);
             return true;

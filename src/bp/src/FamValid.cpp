@@ -1,5 +1,7 @@
 #include "Families.h"
 
+#include "gs/bp/RuleText.h"
+
 #include <string>
 #include <string_view>
 #include <utility>
@@ -132,13 +134,7 @@ void checkValid(const Asset& asset, const Graph& graph, const Node& node, const 
     if (fit(value, fallback) != Fit::None || fit(fallback, value) != Fit::None) {
         return;
     }
-    out.push_back(Diagnostic{.severity = Severity::Warning,
-                             .code = "bp.validMismatch",
-                             .graph = graph.id,
-                             .node = node.id,
-                             .pin = {},
-                             .text = nodeText(context, "diag:validMismatch",
-                                              "The value and the fallback are of different types")});
+    out.push_back(ruleProblem(Severity::Warning, "bp.validMismatch", graph.id, node.id, {}, {}));
 }
 
 }

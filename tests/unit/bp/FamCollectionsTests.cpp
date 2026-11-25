@@ -36,7 +36,6 @@ public:
         {"pin:start", "Start"},             {"pin:count", "Count"},
         {"group:list", "List"},             {"group:dict", "Map"},
         {"group:set", "Set"},
-        {"diag:countRange", "The count must be from %1 to %2"},
     };
 
     [[nodiscard]] std::string text(std::string_view key) const override

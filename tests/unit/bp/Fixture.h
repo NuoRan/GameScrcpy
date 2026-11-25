@@ -92,7 +92,6 @@ inline const KeyLabels& labels()
         made.texts["reason:badValueAt"] = "“%1” does not take this value";
         made.texts["reason:pinType"] = "“%1” is not a type for the pin “%2”";
         made.texts["reason:range"] = "That number must be from %1 to %2";
-        made.texts["diag:unknownBase"] = "The base component “%1” does not exist";
         made.texts["badge:code"] = "Code";
         made.texts["node:get"] = "Get %1";
         return made;

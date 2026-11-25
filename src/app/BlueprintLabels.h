@@ -14,6 +14,7 @@ public:
     [[nodiscard]] std::string english(std::string_view key) const override;
     [[nodiscard]] std::string keyName(std::string_view key) const override;
     [[nodiscard]] std::string earlierNames(std::string_view name) const override;
+    [[nodiscard]] std::string rule(std::string_view code) const override;
 
     [[nodiscard]] static const char* source(std::string_view key) noexcept;
 };

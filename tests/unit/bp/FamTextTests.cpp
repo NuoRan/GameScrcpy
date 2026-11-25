@@ -81,8 +81,6 @@ const bp_test::KeyLabels& labelsOf()
         made.texts["badge:ignoreCase"] = "Ignore Case";
         made.texts["reason:textCount"] = "The count must be a whole number from %1 to %2";
         made.texts["reason:textFlag"] = "This setting must be on or off";
-        made.texts["diag:printSilent"] = "This print shows nothing; turn on the screen or the log";
-        made.texts["diag:countRange"] = "The count must be from %1 to %2";
         return made;
     }();
     return labels;

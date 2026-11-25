@@ -1,5 +1,7 @@
 #include "Families.h"
 
+#include "gs/bp/RuleText.h"
+
 #include <string>
 #include <string_view>
 #include <utility>
@@ -206,6 +208,7 @@ bool timersExec(Build& b, const Graph& graph, const Node& node, std::string_view
 void timersCheck(const Asset&, const Graph& graph, const Node& node, const Context& context,
                  std::vector<Diagnostic>& out)
 {
+    static_cast<void>(context);
     if (node.type != kSet || wireTo(graph, node.id, "time") != nullptr) {
         return;
     }
@@ -213,14 +216,7 @@ void timersCheck(const Asset&, const Graph& graph, const Node& node, const Conte
     if (value == nullptr || !value->is_number() || value->get<double>() > 0) {
         return;
     }
-    Diagnostic made;
-    made.severity = Severity::Error;
-    made.code = "bp.badTimerTime";
-    made.graph = graph.id;
-    made.node = node.id;
-    made.pin = "time";
-    made.text = nodeText(context, "diag:timerTime", "A timer needs a time above 0 seconds");
-    out.push_back(std::move(made));
+    out.push_back(ruleProblem(Severity::Error, "bp.badTimerTime", graph.id, node.id, "time", {}));
 }
 
 }

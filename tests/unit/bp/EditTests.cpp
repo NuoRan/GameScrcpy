@@ -532,7 +532,8 @@ TEST_CASE("R12: a control blueprint whose component details have not arrived rep
         ++told;
         CHECK(each.severity == Severity::Warning);
         CHECK(each.graph == "g1");
-        CHECK(each.text == "diag:controlNotReady");
+        CHECK(each.text == "The details of this component have not arrived yet; the blueprint shows its events once "
+                           "they do");
     }
     CHECK(told == 1);
 

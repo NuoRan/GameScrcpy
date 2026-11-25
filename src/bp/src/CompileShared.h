@@ -84,7 +84,9 @@ void putRaw(Build& b, std::string_view text);
 [[nodiscard]] std::string titleOf(Build& b, const Graph& graph, const Node& node);
 [[nodiscard]] std::string say(Build& b, std::string_view key, std::string_view english);
 void errorAt(Build& b, std::string_view code, std::string_view graph, std::string_view node, std::string_view pin,
-             std::string_view english, std::string_view first = {}, std::string_view second = {});
+             std::vector<std::string> args);
+void errorMissing(Build& b, std::string_view code, std::string_view graph, std::string_view node,
+                  std::string_view pin, const std::string& name);
 
 [[nodiscard]] const Wire* wireFrom(const Graph& graph, std::string_view node, std::string_view pin);
 [[nodiscard]] const Wire* wireTo(const Graph& graph, std::string_view node, std::string_view pin);

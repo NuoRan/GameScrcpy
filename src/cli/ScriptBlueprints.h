@@ -18,6 +18,9 @@ struct BlueprintProblem {
     std::string pin;
     std::string code;
     std::string text;
+    std::vector<std::string> arguments;
+    std::string title;
+    std::string pageTitle;
     bool error = true;
 };
 
