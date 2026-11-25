@@ -5661,7 +5661,15 @@ void DeviceManager::logicRequest(const QString& serial, const QString& source, c
 
 void DeviceManager::showNotification(const QString& serial, const QString& title, const QString& text)
 {
-    showNotice(title, text, NoticeTarget{.kind = NoticeTarget::Kind::Phone, .serial = serial});
+    NoticeTarget target{.kind = NoticeTarget::Kind::Phone, .serial = serial};
+    if (Notifications* notices = Notifications::instance(); notices != nullptr) {
+        m_notices.remember(target);
+        if (notices->sendNotice(NoticeKind::Logic, title, text, target) == NoticeResult::Unavailable) {
+            qWarning("could not show the notification \"%s\"", qUtf8Printable(title));
+        }
+        return;
+    }
+    showNotice(title, text, std::move(target));
 }
 
 void DeviceManager::showTaskNotice(const QString& task, const QString& title, const QString& text)
@@ -5678,8 +5686,7 @@ void DeviceManager::showNotice(const QString& title, const QString& text, Notice
 {
     m_notices.remember(target);
     if (Notifications* notices = Notifications::instance(); notices != nullptr) {
-        if (notices->sendNotice(NoticeKind::Logic, title, text, target,
-                                QStringLiteral("logic:") + target.serial) == NoticeResult::Unavailable) {
+        if (notices->sendNotice(NoticeKind::General, title, text, target) == NoticeResult::Unavailable) {
             qWarning("could not show the notification \"%s\"", qUtf8Printable(title));
         }
         return;
