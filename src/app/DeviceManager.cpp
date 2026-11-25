@@ -12776,10 +12776,10 @@ DeviceSettingFacts::Values DeviceManager::settingFactsValues(const QString& devi
         return values;
     }
     const settings::Settings effective = m_settings.effective(deviceId.toStdString());
-    const QSize natural = naturalScreenOf(row->screen, row->rotation);
+    const QSize shown = row->screen;
     values.connected = true;
-    values.screen = natural;
-    values.video = mirrorVideoSize(natural, effective.video);
+    values.screen = shown;
+    values.video = mirrorVideoSize(shown, effective.video);
     values.refreshHz = row->refreshHz;
     values.codecs = row->codecs;
     return values;

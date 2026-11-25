@@ -68,16 +68,21 @@ TEST_CASE("R12: a cropped picture is sent at its own size")
 {
     gs::app::settings::Video video;
     video.maxSize = 1920;
-    CHECK(mirrorVideoSize(QSize(2400, 1080), video) == QSize(1920, 864));
+    CHECK(mirrorVideoSize(QSize(1080, 2400), video) == QSize(864, 1920));
 
     video.cropX = 0;
     video.cropY = 0;
-    video.cropWidth = 1600;
-    video.cropHeight = 900;
-    CHECK(mirrorVideoSize(QSize(2400, 1080), video) == QSize(1600, 904));
+    video.cropWidth = 1080;
+    video.cropHeight = 1600;
+    CHECK(mirrorVideoSize(QSize(1080, 2400), video) == QSize(1080, 1600));
 
     video.maxSize = 800;
-    CHECK(mirrorVideoSize(QSize(2400, 1080), video) == QSize(800, 448));
+    CHECK(mirrorVideoSize(QSize(1080, 2400), video) == QSize(536, 800));
+
+    video.maxSize = 0;
+    video.cropWidth = 0;
+    video.cropHeight = 0;
+    CHECK(mirrorVideoSize(QSize(1080, 2400), video) == QSize(1080, 2400));
     CHECK(mirrorVideoSize(QSize(), video).isEmpty());
 }
 
