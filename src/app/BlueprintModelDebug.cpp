@@ -29,6 +29,7 @@ namespace {
 constexpr const char* kContextText = "Blueprint";
 constexpr std::string_view kMachineNode = "flow.machine";
 constexpr std::size_t kMostTransitions = 50;
+constexpr std::size_t kMostRecentTransitions = 12;
 
 QString textOf(std::string_view text)
 {
@@ -568,9 +569,9 @@ void BlueprintModel::applyMachineState(const QString& machineId, const QString& 
             log.erase(log.begin(), log.begin() + static_cast<std::ptrdiff_t>(log.size() - kMostTransitions));
         }
         run.recent.push_back({time, reason, QStringLiteral("neutral"), previous, state});
-        if (run.recent.size() > kMostTransitions) {
+        if (run.recent.size() > kMostRecentTransitions) {
             run.recent.erase(run.recent.begin(),
-                             run.recent.begin() + static_cast<std::ptrdiff_t>(run.recent.size() - kMostTransitions));
+                             run.recent.begin() + static_cast<std::ptrdiff_t>(run.recent.size() - kMostRecentTransitions));
         }
     }
     publish();
