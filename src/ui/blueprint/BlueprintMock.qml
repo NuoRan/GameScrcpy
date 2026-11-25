@@ -363,6 +363,30 @@ QtObject {
         return (graph.nodes ?? []).find(node => node.key === key) ?? null
     }
 
+    function entryHint(id: string): var {
+        const item = mock.items.find(entry => entry.id === id)
+        if (item === undefined)
+            return ({})
+        return { title: item.title, kind: item.takes.indexOf("exec") < 0 ? "pure" : "action",
+                 tone: item.tone, api: item.subtitle, description: item.description ?? "",
+                 inputs: item.takes.map((type, index) => ({ name: item.id + ".in" + index, type: type,
+                                                           typeName: type, exec: type === "exec" })),
+                 outputs: item.gives.map((type, index) => ({ name: item.id + ".out" + index, type: type,
+                                                            typeName: type, exec: type === "exec" })) }
+    }
+
+    function nodeHint(key: string): var {
+        const found = mock.nodeOf(key)
+        if (found === null)
+            return ({})
+        return { title: found.title, kind: found.kind, tone: found.tone, api: "",
+                 description: found.note ?? "",
+                 inputs: (found.inputs ?? []).map(pin => ({ name: pin.label ?? pin.name ?? "", type: pin.type ?? "",
+                                                           typeName: pin.type ?? "", exec: pin.type === "exec" })),
+                 outputs: (found.outputs ?? []).map(pin => ({ name: pin.label ?? pin.name ?? "", type: pin.type ?? "",
+                                                             typeName: pin.type ?? "", exec: pin.type === "exec" })) }
+    }
+
     function pinOf(node: string, name: string, output: bool): var {
         const found = nodeOf(node)
         if (!found)
@@ -406,7 +430,12 @@ QtObject {
                    || item.keywords.indexOf(needle) >= 0
         }).map(item => ({ id: item.id, title: item.title, subtitle: item.subtitle, group: item.group, tone: item.tone,
                           icon: item.icon, keywords: item.keywords, control: item.control ?? "",
-                          controlTitle: item.controlTitle ?? "", description: item.description ?? "" }))
+                          controlTitle: item.controlTitle ?? "", description: item.description ?? "",
+                          kind: item.takes.indexOf("exec") < 0 ? "pure" : "action",
+                          inputs: item.takes.map((type, index) => ({ name: item.id + ".in" + index, type: type,
+                                                                    typeName: type, exec: type === "exec" })),
+                          outputs: item.gives.map((type, index) => ({ name: item.id + ".out" + index, type: type,
+                                                                     typeName: type, exec: type === "exec" })) }))
     }
 
     function edit(change: var) {

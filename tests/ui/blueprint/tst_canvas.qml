@@ -24,6 +24,8 @@ Item {
         viewState: root.storedView
         check: mock.check
         catalog: mock.catalog
+        describeEntry: id => mock.entryHint(id)
+        describeNode: key => mock.nodeHint(key)
         onSelectionEdited: keys => root.selectionKeys = keys
         onViewEdited: (x, y, zoom) => root.storedView = { x: x, y: y, zoom: zoom }
         onInsertRequested: (wire, node) => mock.insertOnWire(wire, node)

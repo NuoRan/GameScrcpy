@@ -17,6 +17,7 @@ qt_add_qml_module(gs_ui_controls
         Card.qml
         Checkbox.qml
         CodeField.qml
+        ComponentDemo.qml
         ConnectionStepper.qml
         ContentPanel.qml
         Dialog.qml

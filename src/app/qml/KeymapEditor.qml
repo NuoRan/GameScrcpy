@@ -573,10 +573,38 @@ Item {
         }
 
         Tooltip {
+            id: componentTip
+
             objectName: "componentTip"
             text: tile.modelData.text
             detail: (tile.modelData.tip ?? "") !== "" ? tile.modelData.tip : (tile.modelData.hint ?? "")
+            delay: Theme.motion.tooltipDelay
+            radius: Theme.radius.md
+            body: componentCard
             wanted: tileMouse.containsMouse && !tileMouse.pressed && detail !== ""
+        }
+
+        Component {
+            id: componentCard
+
+            InfoCard {
+                objectName: "componentCardBody"
+                title: tile.modelData.text
+                kind: qsTr("Component")
+                description: (tile.modelData.tip ?? "") !== "" ? tile.modelData.tip : (tile.modelData.hint ?? "")
+                example: (tile.modelData.fit ?? "")
+                demo: tile.modelData.kind !== "new" ? componentDemo : null
+
+                Component {
+                    id: componentDemo
+
+                    ComponentDemo {
+                        objectName: "componentDemo"
+                        kind: tile.modelData.kind ?? ""
+                        running: componentTip.visible
+                    }
+                }
+            }
         }
 
         MouseArea {
