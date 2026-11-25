@@ -68,6 +68,7 @@ public:
 
     Q_INVOKABLE void enterGlobal();
     Q_INVOKABLE void enterDevice(const QString& id, const QString& name);
+    Q_INVOKABLE bool restoreGroupDefaults(const QString& group, const QString& title);
     void retranslate();
 
 signals:

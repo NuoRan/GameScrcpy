@@ -547,6 +547,11 @@ QString AppSettings::language() const
     return QString::fromStdString(m_file.document().general.language);
 }
 
+int AppSettings::trashKeepDays() const
+{
+    return m_file.document().trash.keepDays;
+}
+
 QString AppSettings::interfaceLanguage() const
 {
     const std::string& chosen = m_file.document().general.language;

@@ -140,6 +140,8 @@ class Recordings final : public QObject
     Q_PROPERTY(QVariantList exporters READ exporters NOTIFY exportersChanged FINAL)
 
 public:
+    using Keep = std::function<QString(const QString& path, const QString& name, const QString& owner)>;
+
     explicit Recordings(AppSettings& settings, QObject* parent = nullptr);
     ~Recordings() override;
     Recordings(const Recordings&) = delete;
@@ -168,6 +170,7 @@ public:
     int listRecordings(const QString& serial, const QString& phone);
     Q_INVOKABLE QVariantMap describe(const QString& folder, const QString& serial) const;
     Q_INVOKABLE QString moveToTrash(const QString& folder);
+    void setKeep(Keep keep);
     [[nodiscard]] QVariantList exporters() const;
     Q_INVOKABLE void exportWith(const QString& folder, const QString& serial, const QString& exporter,
                                 const QUrl& target);
@@ -193,6 +196,7 @@ private:
     static inline Recordings* s_instance = nullptr;
 
     AppSettings& m_settings;
+    Keep m_keep;
     std::map<QString, std::unique_ptr<Run>> m_runs;
     QSet<QString> m_exporting;
     QTimer m_clock;

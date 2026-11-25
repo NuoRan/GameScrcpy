@@ -53,7 +53,9 @@
 #include "ShortcutDispatcher.h"
 #include "SmokeQml.h"
 #include "SpeechEngines.h"
+#include "Trash.h"
 #include "UiStallProbe.h"
+#include "UndoActions.h"
 #include "VisionEngines.h"
 #include "WirelessController.h"
 
@@ -601,6 +603,8 @@ int main(int argc, char* argv[])
     gs::app::ComponentDefaults componentDefaults(data / "component-defaults.json");
     gs::app::LanguagePacks languagePacks(settings);
     gs::app::HelpLibrary help(settings);
+    gs::app::UndoActions undoActions;
+    gs::app::Trash trash(data / "trash", settings.trashKeepDays(), &undoActions);
     gs::app::ProfileLibrary profiles(data / "profiles");
     if (parser.isSet(smokeTest)) {
         prepareSmokeLogic(data);
@@ -750,7 +754,21 @@ int main(int argc, char* argv[])
                      &gs::app::MediaSinks::windowsChanged);
     if (gs::app::Recordings* recordings = gs::app::Recordings::instance()) {
         recordings->watchExtensions(*extensions.native());
+        recordings->setKeep([&trash](const QString& path, const QString& name, const QString& owner) {
+            return trash.keep(path, QStringLiteral("recording"), name, owner).problem;
+        });
     }
+    profiles.setKeep([&trash](const QString& path, const QString& name, const QString& owner) {
+        return trash.keep(path, QStringLiteral("profile"), name, owner).problem;
+    });
+    tasks.setKeep([&trash](const QString& path, const QString& name, const QString& owner) {
+        return trash.keep(path, QStringLiteral("task"), name, owner).problem;
+    });
+    components.setKeep([&trash](const QString& path, const QString& name, const QString& owner) {
+        return trash.keep(path, QStringLiteral("component"), name, owner).problem;
+    });
+    QObject::connect(&settings, &gs::app::AppSettings::valuesChanged, &trash,
+                     [&settings, &trash] { trash.setKeepDays(settings.trashKeepDays()); });
     devices.setScriptStore(data / "script-store");
     devices.setProfileLibrary(&profiles);
     devices.setTaskLibrary(&tasks);

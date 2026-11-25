@@ -23,6 +23,12 @@ constexpr Template kDeviceTemplates[] = {
     {"ai.provider-failed", QT_TRANSLATE_NOOP("Problem", "The AI provider %1 failed"), 1},
     {"ai.provider-stopped", QT_TRANSLATE_NOOP("Problem", "The AI provider stopped with an error"), 0},
     {"ai.service-stopped", QT_TRANSLATE_NOOP("Problem", "The service stopped with an error"), 0},
+    {"trash.item-missing", QT_TRANSLATE_NOOP("Problem", "“%1” is no longer where it was"), 1},
+    {"trash.item-in-trash", QT_TRANSLATE_NOOP("Problem", "An item of Recently deleted cannot be deleted again"), 0},
+    {"trash.move-failed", QT_TRANSLATE_NOOP("Problem", "“%1” could not be put in Recently deleted"), 1},
+    {"trash.restore-gone", QT_TRANSLATE_NOOP("Problem", "This item is no longer in Recently deleted"), 0},
+    {"trash.restore-failed", QT_TRANSLATE_NOOP("Problem", "“%1” could not be put back"), 1},
+    {"trash.empty-failed", QT_TRANSLATE_NOOP("Problem", "Recently deleted could not be emptied"), 0},
 };
 
 }

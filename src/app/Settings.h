@@ -698,6 +698,28 @@ struct Files {
     friend bool operator==(const Files&, const Files&) = default;
 };
 
+struct TrashSettings {
+    static constexpr std::int32_t kDefaultKeepDays = 30;
+    static constexpr std::int32_t kLongestKeepDays = 3650;
+
+    std::int32_t keepDays = kDefaultKeepDays;
+
+    template <typename V, typename Self>
+    static void visit(V& v, Self& m)
+    {
+        v.integer("keepDays", m.keepDays, 0, kLongestKeepDays,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Keep deleted profiles, tasks and recordings for"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "They wait in Recently deleted for this many days "
+                                                                "before they are removed for good. Zero keeps them "
+                                                                "until you empty Recently deleted."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "trash recently deleted recycle bin restore undo keep "
+                                                             "days"),
+                   .live = true});
+    }
+
+    friend bool operator==(const TrashSettings&, const TrashSettings&) = default;
+};
+
 struct FileBrowser {
     static constexpr std::size_t kMaxFolderLength = 256;
 
@@ -1196,6 +1218,7 @@ struct Settings {
     Mcp mcp;
     Assistant assistant;
     NoticeSwitches noticeSwitches;
+    TrashSettings trash;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -1234,6 +1257,7 @@ struct Settings {
         v.object("mcp", m.mcp, Page::Ai);
         v.object("assistant", m.assistant, Page::Assistant);
         v.object("notifications", m.noticeSwitches, Page::General);
+        v.object("trash", m.trash, Page::General);
     }
 
     friend bool operator==(const Settings&, const Settings&) = default;

@@ -1,5 +1,7 @@
 #include "Commands.h"
 
+#include "UndoActions.h"
+
 #include <QCoreApplication>
 #include <QJSEngine>
 #include <QKeyEvent>
@@ -515,9 +517,23 @@ void Commands::resetAllShortcuts()
     if (m_user.empty() && kept == 0) {
         return;
     }
+    const ShortcutMap before = m_user;
+    const ShortcutMap keptBefore = m_kept;
     m_user.clear();
     rebuildShortcuts();
     storeShortcuts();
+    if (UndoActions* undo = UndoActions::instance()) {
+        const ShortcutMap snapshot = before;
+        const ShortcutMap keptSnapshot = keptBefore;
+        undo->record(QStringLiteral("reset-all-shortcuts"), tr("Restored the default shortcuts"), [this, snapshot,
+                                                                                               keptSnapshot] {
+            m_user = snapshot;
+            m_kept = keptSnapshot;
+            rebuildShortcuts();
+            storeShortcuts();
+            return QString{};
+        });
+    }
 }
 
 void Commands::refresh()

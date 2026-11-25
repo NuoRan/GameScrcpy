@@ -503,6 +503,10 @@ qt_add_qml_module(GameScrcpy
         TrayNotices.h
         Notifications.cpp
         Notifications.h
+        Trash.cpp
+        Trash.h
+        UndoActions.cpp
+        UndoActions.h
         UhidTouchSink.cpp
         UhidTouchSink.h
         UhidMouse.cpp
