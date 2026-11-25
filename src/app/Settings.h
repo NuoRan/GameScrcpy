@@ -536,7 +536,7 @@ struct Capture {
                    .keywords = GS_TRANSLATE_NOOP("Settings", "recording sound only audio no picture music"),
                    .live = true});
         v.choice("limit", m.limit, kRecordingLimitNames,
-                 {.title = GS_TRANSLATE_NOOP("Settings", "Stop the recording by itself"),
+                 {.title = GS_TRANSLATE_NOOP("Settings", "Stop recording after"),
                   .description = GS_TRANSLATE_NOOP("Settings", "A recording that reaches this length stops and says "
                                                                "why."),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "recording stop limit minutes duration length time limit"),

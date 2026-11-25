@@ -820,7 +820,7 @@ void Recordings::exportAs(const QString& folder, const QString& serial, record::
         auto made = record::exportMedia(pathOf(clean), options);
         QMetaObject::invokeMethod(
             QCoreApplication::instance(),
-            [self, clean, serial, made = std::move(made)] {
+            [self, clean, serial, audioOnly = options.audioOnly, made = std::move(made)] {
                 if (self == nullptr) {
                     return;
                 }
@@ -836,7 +836,7 @@ void Recordings::exportAs(const QString& folder, const QString& serial, record::
                       made->size());
                 const QFileInfo shown(first);
                 QString text =
-                    options.audioOnly
+                    audioOnly
                         ? tr("Saved the sound %1").arg(shown.fileName())
                         : made->size() == 1
                               ? tr("Saved the video %1").arg(shown.fileName())

@@ -157,14 +157,14 @@ struct Recorder::State {
 
     void endForLimit()
     {
-        end(RecordingProblem::LimitReached, "the recording reached the time it was set to stop at");
+        end(RecordingProblem::LimitReached, "the recording reached the time it was set to stop at", limitAt);
     }
 
-    void endForFull(bool events)
+    void endForFull(bool forEvents)
     {
         end(RecordingProblem::SessionFull,
-            events ? "the recording holds as many events as one session file takes"
-                   : "the recording holds as many operations as one session file takes");
+            forEvents ? "the recording holds as many events as one session file takes"
+                      : "the recording holds as many operations as one session file takes");
     }
 
     void write()
@@ -435,6 +435,10 @@ void Recorder::event(script::SessionEventKind kind, std::string id, bool value)
     if (state.stopping || id.empty()) {
         return;
     }
+    if (state.overTime()) {
+        state.endForLimit();
+        return;
+    }
     const std::size_t most = state.mostEvents();
     if (state.events.size() >= most) {
         ++state.omittedEvents;
@@ -458,6 +462,10 @@ void Recorder::operation(script::SessionAction action)
     State& state = *m_state;
     const std::scoped_lock lock(state.mutex);
     if (state.stopping) {
+        return;
+    }
+    if (state.overTime()) {
+        state.endForLimit();
         return;
     }
     const std::size_t most = state.mostOperations();

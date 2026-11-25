@@ -598,7 +598,8 @@ TEST_CASE("recording: operations keep touches, keys and wheel turns, and only th
     CHECK(session->events[1].kind == script::SessionEventKind::Answer);
 }
 
-TEST_CASE("R11: a recording that holds more events than one session file does says how many were left out")
+TEST_CASE("R12: a recording that reaches the most events one session file holds stops there, says why, and reads back "
+          "whole")
 {
     const Folder root;
     const auto clock = std::make_shared<ManualClock>();
@@ -609,16 +610,18 @@ TEST_CASE("R11: a recording that holds more events than one session file does sa
         recorder->event(script::SessionEventKind::Press, "fire");
     }
     recorder->operation(record::textOf("x"));
+    CHECK(recorder->problemCode() == record::RecordingProblem::SessionFull);
     const record::RecorderSummary summary = recorder->stop();
+    CHECK(summary.problemCode == record::RecordingProblem::SessionFull);
     CHECK(summary.events == gs::script::kMostSessionEvents);
-    CHECK(summary.omittedEvents == 1);
-    CHECK(summary.operations == 1);
+    CHECK(summary.omittedEvents == 0);
+    CHECK(summary.operations == 0);
     CHECK(summary.omittedOperations == 0);
 
     const auto opened = record::openRecording(root.path() / "many.gsrec");
     REQUIRE(opened);
     CHECK(opened->session.events.size() == gs::script::kMostSessionEvents);
-    CHECK(opened->session.omittedEvents == 1);
+    CHECK(opened->session.omittedEvents == 0);
     CHECK(opened->session.omittedOperations == 0);
 }
 
@@ -690,21 +693,23 @@ TEST_CASE("R12: a recording set to record the sound only keeps the sound packets
     }
     const std::array<std::uint8_t, 2> config{0x11, 0x90};
     const std::array<std::uint8_t, 4> clip{0x21, 0x10, 0x04, 0x60};
+    const std::vector<std::uint8_t> described = record::aacSessionPayload(48'000, 2);
     MediaPacket session;
     session.header.kind = MediaKind::Session;
     session.header.session = 3;
     session.session = record::aacSessionInfo(48'000, 2);
+    session.payload = described;
     recorder->audio(session);
     MediaPacket configured;
     configured.header.kind = MediaKind::Config;
     configured.header.session = 3;
-    configured.payload.assign(config.begin(), config.end());
+    configured.payload = config;
     recorder->audio(configured);
     MediaPacket frame;
     frame.header.kind = MediaKind::Frame;
     frame.header.keyFrame = true;
     frame.header.session = 3;
-    frame.payload.assign(clip.begin(), clip.end());
+    frame.payload = clip;
     recorder->audio(frame);
     const record::RecorderSummary summary = recorder->stop();
     CHECK(summary.problem.empty());
@@ -765,7 +770,7 @@ TEST_CASE("R12: the export takes the same path for MP4 and MKV, and only the for
 
     const auto asMp4 = record::exportMedia(recording, record::ExportOptions{.container = record::Container::Mp4});
     REQUIRE_MESSAGE(asMp4, (asMp4 ? std::string() : asMp4.error()));
-    REQUIRE(asMp4->size() == 1);
+    REQUIRE_FALSE(asMp4->empty());
     CHECK(asMp4->front().file == root.path() / "formats.mp4");
     const std::vector<std::uint8_t> mp4 = readBytes(asMp4->front().file);
     const std::vector<Box> mp4Top = boxesIn(mp4);
@@ -773,15 +778,20 @@ TEST_CASE("R12: the export takes the same path for MP4 and MKV, and only the for
 
     const auto asMkv = record::exportMedia(recording, record::ExportOptions{.container = record::Container::Mkv});
     REQUIRE_MESSAGE(asMkv, (asMkv ? std::string() : asMkv.error()));
-    REQUIRE(asMkv->size() == 1);
+    REQUIRE(asMkv->size() == asMp4->size());
     CHECK(asMkv->front().file == root.path() / "formats.mkv");
     const std::vector<std::uint8_t> mkv = readBytes(asMkv->front().file);
     REQUIRE(mkv.size() > 4);
     constexpr std::array<std::uint8_t, 4> kMatroskaMagic{0x1A, 0x45, 0xDF, 0xA3};
     CHECK(std::ranges::equal(std::span(mkv).first(4), kMatroskaMagic));
-    CHECK(asMkv->front().width == asMp4->front().width);
-    CHECK(asMkv->front().height == asMp4->front().height);
-    CHECK(std::abs(asMkv->front().durationUs - asMp4->front().durationUs) <= 33'333);
+    for (std::size_t part = 0; part < asMp4->size(); ++part) {
+        CAPTURE(part);
+        CHECK((*asMkv)[part].file.extension() == ".mkv");
+        CHECK((*asMp4)[part].file.extension() == ".mp4");
+        CHECK((*asMkv)[part].width == (*asMp4)[part].width);
+        CHECK((*asMkv)[part].height == (*asMp4)[part].height);
+        CHECK(std::abs((*asMkv)[part].durationUs - (*asMp4)[part].durationUs) <= 33'333);
+    }
 }
 
 TEST_CASE("R12: a recording of the sound only exports its sound, without a picture")
@@ -826,6 +836,8 @@ TEST_CASE("R12: a recording of the sound only exports its sound, without a pictu
     const std::vector<std::uint8_t> m4a = readBytes(asM4a->front().file);
     CHECK(std::ranges::any_of(boxesIn(m4a), [](const Box& box) { return box.type == "ftyp"; }));
 }
+
+TEST_CASE("recording: a recording killed at any moment keeps a readable session and whole packets")
 {
     const Folder root;
     std::mt19937 random(20261104);
