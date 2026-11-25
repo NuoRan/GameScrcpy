@@ -267,6 +267,7 @@ qt_add_qml_module(GameScrcpy
         DeviceManager.h
         DevicePresentation.cpp
         DevicePresentation.h
+        WorkerLifetime.h
         DeviceReach.h
         DiagnosticsBundle.cpp
         DiagnosticsBundle.h
