@@ -129,6 +129,7 @@ enum class ErrorCode : std::uint16_t {
     AudioCaptureFailed = 18,
     VideoReduced = 19,
     VideoRestored = 20,
+    InvalidParameter = 21,
 };
 
 template <>
@@ -355,7 +356,7 @@ struct EnumTraits<CompanionItem> {
 
 template <>
 struct EnumTraits<ErrorCode> {
-    static constexpr std::array<EnumEntry<ErrorCode>, 21> entries{{
+    static constexpr std::array<EnumEntry<ErrorCode>, 22> entries{{
         {ErrorCode::None, "none"},
         {ErrorCode::VersionMismatch, "versionMismatch"},
         {ErrorCode::AuthenticationFailed, "authenticationFailed"},
@@ -377,6 +378,7 @@ struct EnumTraits<ErrorCode> {
         {ErrorCode::AudioCaptureFailed, "audioCaptureFailed"},
         {ErrorCode::VideoReduced, "videoReduced"},
         {ErrorCode::VideoRestored, "videoRestored"},
+        {ErrorCode::InvalidParameter, "invalidParameter"},
     }};
 };
 

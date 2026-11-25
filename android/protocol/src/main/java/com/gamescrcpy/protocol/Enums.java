@@ -377,7 +377,8 @@ public final class Enums {
         PERMISSION_DENIED(12, "permissionDenied"), NOT_FOUND(13, "notFound"), TIMEOUT(14, "timeout"),
         INTERNAL_ERROR(15, "internalError"), INJECTION_DENIED(16, "injectionDenied"),
         CLIPBOARD_DENIED(17, "clipboardDenied"), AUDIO_CAPTURE_FAILED(18, "audioCaptureFailed"),
-        VIDEO_REDUCED(19, "videoReduced"), VIDEO_RESTORED(20, "videoRestored");
+        VIDEO_REDUCED(19, "videoReduced"), VIDEO_RESTORED(20, "videoRestored"),
+        INVALID_PARAMETER(21, "invalidParameter");
 
         public static final EnumCodec<ErrorCode> CODEC = EnumCodec.u16(ErrorCode.class);
         private final int value;

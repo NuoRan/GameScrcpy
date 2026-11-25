@@ -565,7 +565,7 @@ TEST_CASE("R12: ConfigureVideo ends with the encoder's name, which is empty when
     automatic.maxSize = 1080;
     const auto bare = encodeFrame(automatic);
     REQUIRE(bare.has_value());
-    CHECK(bare->back() == 0x00);
+    CHECK((*bare)[bare->size() - 9] == 0x00);
     const auto bareDecoded = decodeToServerFrame(FrameContext::Control, *bare);
     REQUIRE(bareDecoded.has_value());
     CHECK(std::get<ConfigureVideo>(*bareDecoded).encoder.empty());
@@ -582,8 +582,90 @@ TEST_CASE("R12: ConfigureVideo ends with the encoder's name, which is empty when
     named.encoder.assign(ConfigureVideo::kMaxEncoderName + 1, 'e');
     CHECK_FALSE(encodeFrame(named).has_value());
 
-    const Bytes withoutName(bare->begin(), bare->end() - 1);
+    const Bytes withoutName(bare->begin(), bare->end() - 9);
     const auto refused = decodeToServerFrame(FrameContext::Control, withoutName);
     REQUIRE_FALSE(refused.has_value());
     CHECK(refused.error() == DecodeError::Truncated);
+}
+
+TEST_CASE("R12: ConfigureVideo carries the crop after the encoder's name, and zero width or height means no crop")
+{
+    ConfigureVideo whole;
+    whole.codec = VideoCodec::H264;
+    const auto plain = encodeFrame(whole);
+    REQUIRE(plain.has_value());
+    const auto plainDecoded = decodeToServerFrame(FrameContext::Control, *plain);
+    REQUIRE(plainDecoded.has_value());
+    const ConfigureVideo& readWhole = std::get<ConfigureVideo>(*plainDecoded);
+    CHECK(readWhole.cropX == 0);
+    CHECK(readWhole.cropY == 0);
+    CHECK(readWhole.cropWidth == 0);
+    CHECK(readWhole.cropHeight == 0);
+
+    ConfigureVideo cropped = whole;
+    cropped.displayId = 1;
+    cropped.cropX = 120;
+    cropped.cropY = 240;
+    cropped.cropWidth = 1080;
+    cropped.cropHeight = 1440;
+    const auto box = encodeFrame(cropped);
+    REQUIRE(box.has_value());
+    CHECK(box->size() == plain->size());
+    const auto boxDecoded = decodeToServerFrame(FrameContext::Control, *box);
+    REQUIRE(boxDecoded.has_value());
+    CHECK(std::get<ConfigureVideo>(*boxDecoded) == cropped);
+
+    ConfigureVideo half = cropped;
+    half.cropWidth = 0;
+    half.cropHeight = 1440;
+    half.cropX = 65535;
+    const auto halfBox = encodeFrame(half);
+    REQUIRE(halfBox.has_value());
+    const auto halfDecoded = decodeToServerFrame(FrameContext::Control, *halfBox);
+    REQUIRE(halfDecoded.has_value());
+    CHECK(std::get<ConfigureVideo>(*halfDecoded).cropWidth == 0);
+    CHECK(std::get<ConfigureVideo>(*halfDecoded).cropHeight == 1440);
+
+    const Bytes withoutCrop(plain->begin(), plain->end() - 8);
+    const auto cut = decodeToServerFrame(FrameContext::Control, withoutCrop);
+    REQUIRE_FALSE(cut.has_value());
+    CHECK(cut.error() == DecodeError::Truncated);
+}
+
+TEST_CASE("R12: a video session says which part of the display the picture covers")
+{
+    VideoSessionInfo info;
+    info.frameWidth = 1080;
+    info.frameHeight = 1440;
+    info.displayId = 1;
+    info.displayWidth = 1080;
+    info.displayHeight = 2400;
+    info.cropY = 240;
+    info.cropWidth = 1080;
+    info.cropHeight = 1440;
+    const auto encoded = encodeVideoSession(7, info);
+    REQUIRE(encoded.has_value());
+    const auto decoded = decodeMediaPacket(MediaChannel::Video, *encoded);
+    REQUIRE(decoded.has_value());
+    const auto* read = std::get_if<VideoSessionInfo>(&decoded->session);
+    REQUIRE(read != nullptr);
+    CHECK(*read == info);
+
+    VideoSessionInfo whole;
+    whole.frameWidth = 1080;
+    whole.frameHeight = 2400;
+    whole.displayWidth = 1080;
+    whole.displayHeight = 2400;
+    const auto plain = encodeVideoSession(1, whole);
+    REQUIRE(plain.has_value());
+    CHECK(plain->size() == encoded->size());
+    const auto plainDecoded = decodeMediaPacket(MediaChannel::Video, *plain);
+    REQUIRE(plainDecoded.has_value());
+    const auto* readWhole = std::get_if<VideoSessionInfo>(&plainDecoded->session);
+    REQUIRE(readWhole != nullptr);
+    CHECK(readWhole->cropWidth == 0);
+    CHECK(readWhole->cropHeight == 0);
+
+    const Bytes shortSession(encoded->begin(), encoded->end() - 2);
+    CHECK_FALSE(decodeMediaPacket(MediaChannel::Video, shortSession).has_value());
 }
