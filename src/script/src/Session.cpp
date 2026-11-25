@@ -12,6 +12,7 @@
 #include <iterator>
 #include <limits>
 #include <optional>
+#include <system_error>
 #include <utility>
 
 namespace gs::script {
@@ -464,7 +465,10 @@ std::optional<std::string> replayJournal(const std::filesystem::path& file, Sess
 {
     std::error_code missing;
     if (!std::filesystem::exists(file, missing)) {
-        return missing ? at(kSessionJournalFile, "cannot be read") : std::nullopt;
+        if (missing) {
+            return at(kSessionJournalFile, "cannot be read");
+        }
+        return std::nullopt;
     }
     if (!session.events.empty() || !session.operations.empty()) {
         return std::nullopt;
