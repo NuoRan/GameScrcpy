@@ -321,8 +321,12 @@ TEST_CASE("R12: the code at the start of a script message picks its Chinese summ
 
     CHECK_FALSE(ProblemText::forScript(QStringLiteral("cannot read property 'x' of null")).hasDetail());
     CHECK(ProblemText::forScript(QStringLiteral("cannot read property 'x' of null")).summary.isEmpty());
+    CHECK(ProblemText::forScript(QStringLiteral("cannot read property 'x' of null")).code.isEmpty());
     QCoreApplication::removeTranslator(&problem);
 
-    CHECK(ProblemText::forScript(QStringLiteral("TypeError: GS-API-011 the text must be a string")).summary.isEmpty());
-    CHECK(ProblemText::forScript(QStringLiteral("GS-API-999 nothing like this")).summary.isEmpty());
+    const ProblemText::Message plain = ProblemText::forScript(QStringLiteral("TypeError: GS-API-011 the text must be a string"));
+    CHECK(plain.summary.isEmpty());
+    CHECK(plain.code == QStringLiteral("GS-API-011"));
+    CHECK_FALSE(plain.hasDetail());
+    CHECK(ProblemText::forScript(QStringLiteral("GS-API-999 nothing like this")).code.isEmpty());
 }

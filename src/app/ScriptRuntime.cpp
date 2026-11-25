@@ -3452,7 +3452,9 @@ void ScriptRuntime::announce(const script::Report& report)
     ProblemText::Message scriptProblem;
     if (failure) {
         scriptProblem = ProblemText::forScript(text);
-        shown = scriptProblem.summary;
+        if (!scriptProblem.summary.isEmpty()) {
+            shown = scriptProblem.summary;
+        }
     }
     emit reported(LogicReport{.kind = report.kind,
                               .level = failure ? log::Level::Error : report.level,

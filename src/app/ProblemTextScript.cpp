@@ -127,17 +127,20 @@ ProblemText::Message ProblemText::forScript(const QString& english)
     if (!match.hasMatch()) {
         return {};
     }
-    const std::string code = match.captured(1).toStdString();
+    const QString code = match.captured(1);
+    const std::string key = code.toStdString();
     const std::span<const Template> table = scriptTable();
-    const auto found = std::ranges::find(table, std::string_view(code), &Template::code);
+    const auto found = std::ranges::find(table, std::string_view(key), &Template::code);
     if (found == table.end()) {
         return {};
     }
     const QString text = QCoreApplication::translate(found->context, found->english.data());
     if (text == QString::fromUtf8(found->english.data(), static_cast<qsizetype>(found->english.size()))) {
-        return {};
+        Message known;
+        known.code = code;
+        return known;
     }
-    return of(code, {}, english);
+    return of(key, {}, english);
 }
 
 }
