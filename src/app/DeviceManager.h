@@ -301,6 +301,7 @@ public:
     Q_INVOKABLE void tileMirrors();
     Q_INVOKABLE void fitGrid();
     [[nodiscard]] bool gridOpen() const noexcept { return m_grid != nullptr; }
+    [[nodiscard]] QString pushFolder() const;
     Q_INVOKABLE void dismissLatencyTest(const QString& serial);
     Q_INVOKABLE bool saveEditing(const QString& serial);
     Q_INVOKABLE void finishEditing(const QString& serial, bool save);

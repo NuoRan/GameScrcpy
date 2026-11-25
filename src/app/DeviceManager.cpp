@@ -503,7 +503,7 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
                              const QString& label) { launchApp(serial, package, label, false); },
          .installApk = [this](const QString& serial, const QString& apkPath) { return installOn(serial, apkPath); },
          .pushFile = [this](const QString& serial, const QString& localPath) {
-             return m_transfers->push(serial, localPath, QStringLiteral("/sdcard/Download"), QStringLiteral("batch"));
+             return m_transfers->push(serial, localPath, pushFolder(), QStringLiteral("batch"));
          },
          .screenshot = [this](const QString& serial, std::function<void(bool, const QString&)> done) {
              captureScreenshot(serial, false, std::move(done));
@@ -576,7 +576,9 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
                                    }
                                    const Row& row = m_rows[static_cast<std::size_t>(index)];
                                    return FilesAvailability{.name = row.name(), .online = filesOnline(row)};
-                               }},
+                               },
+                           .lastFolder = [this] { return m_settings.lastFileFolder(); },
+                           .rememberFolder = [this](const QString& folder) { m_settings.setLastFileFolder(folder); }},
         std::filesystem::path(QStandardPaths::writableLocation(QStandardPaths::TempLocation).toStdWString()) /
             L"GameScrcpy" / L"files-drag");
     const auto followFiles = [this] { m_files->refreshAvailability(); };
@@ -3848,6 +3850,12 @@ void DeviceManager::fitGrid()
     if (m_grid != nullptr) {
         m_grid->fitGrid();
     }
+}
+
+QString DeviceManager::pushFolder() const
+{
+    const std::string& folder = m_settings.effective({}).files.pushFolder;
+    return pushFolderFor(QString::fromStdString(folder));
 }
 
 void DeviceManager::tileMirrors()
@@ -9897,7 +9905,7 @@ void DeviceManager::dropOnMirror(const QString& serial, const QList<QUrl>& urls)
     QList<qint64> ids;
     QStringList names;
     for (const QString& path : plan.files) {
-        ids.append(m_transfers->push(phone, path, QStringLiteral("/sdcard/Download"), QStringLiteral("mirror")));
+        ids.append(m_transfers->push(phone, path, pushFolder(), QStringLiteral("mirror")));
         names.append(QFileInfo(path).fileName());
     }
     showDropNotice(serial, m_drops[serial].startPush(ids, names));

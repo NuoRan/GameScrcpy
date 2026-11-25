@@ -745,6 +745,21 @@ void AppSettings::setGlobalShortcuts(const std::map<std::string, std::string, st
     m_file.update(next);
 }
 
+QString AppSettings::lastFileFolder() const
+{
+    return QString::fromStdString(m_file.document().fileBrowser.folder);
+}
+
+void AppSettings::setLastFileFolder(const QString& folder)
+{
+    if (folder.toStdString() == m_file.document().fileBrowser.folder) {
+        return;
+    }
+    settings::Settings next = m_file.document();
+    next.fileBrowser.folder = folder.toStdString();
+    m_file.update(next);
+}
+
 QUrl AppSettings::dialogFolder(const QString& purpose) const
 {
     const auto& folders = m_file.document().folders;

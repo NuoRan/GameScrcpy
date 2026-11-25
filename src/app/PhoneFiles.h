@@ -49,7 +49,8 @@ struct FilesAvailability {
 enum class NameProblem : std::uint8_t { None, Empty, Slash, Dots, TooLong, Taken };
 
 [[nodiscard]] QString filesRoot();
-[[nodiscard]] std::optional<QString> phoneFolder(const QString& path);
+    [[nodiscard]] QString pushFolderFor(const QString& folder);
+    [[nodiscard]] std::optional<QString> phoneFolder(const QString& path);
 [[nodiscard]] QVariantList folderCrumbs(const QString& folder);
 [[nodiscard]] QString fileSizeText(quint64 bytes);
 [[nodiscard]] NameProblem checkName(const QString& name, const QStringList& taken, const QString& current = {});
@@ -175,6 +176,8 @@ public:
 
     struct Source {
         std::function<FilesAvailability(const QString& serial)> availability;
+        std::function<QString()> lastFolder;
+        std::function<void(const QString& folder)> rememberFolder;
     };
 
     PhoneFiles(adb::AdbClient adb, FileTransfers& transfers, Source source, std::filesystem::path dragFolder,
@@ -278,6 +281,7 @@ private:
     quint64 m_generation = 0;
     bool m_loading = false;
     bool m_relist = false;
+    bool m_rememberedTried = false;
     QString m_listProblem;
     int m_busy = 0;
     int m_dragPhase = kDragIdle;

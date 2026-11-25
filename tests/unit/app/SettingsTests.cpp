@@ -44,6 +44,26 @@ TEST_CASE("changed settings survive a save and a load, and only they are written
     CHECK(loaded.document == settings);
 }
 
+TEST_CASE("R12: the folder dropped files go to is /sdcard/Download unless set, and the files page remembers its folder")
+{
+    Settings settings;
+    CHECK(settings.files.pushFolder == "/sdcard/Download");
+    CHECK(settings.fileBrowser.folder.empty());
+    const std::string json = save(settings);
+    CHECK(json.find("pushFolder") == std::string::npos);
+    CHECK(json.find("fileBrowser") == std::string::npos);
+
+    settings.files.pushFolder = "/sdcard/Movies";
+    settings.fileBrowser.folder = "/sdcard/DCIM/Camera";
+    const std::string written = save(settings);
+    CHECK(written.find("\"pushFolder\": \"/sdcard/Movies\"") != std::string::npos);
+    CHECK(written.find("\"folder\": \"/sdcard/DCIM/Camera\"") != std::string::npos);
+    const Loaded<Settings> loaded = load<Settings>(written);
+    CHECK(loaded.usable);
+    CHECK(loaded.diagnostics.empty());
+    CHECK(loaded.document == settings);
+}
+
 TEST_CASE("R10: an independent display set to the computer screen's shape survives a save and a load")
 {
     CHECK(kAppDisplayPresetNames[static_cast<std::size_t>(AppDisplayPreset::Screen)] == "screen");
