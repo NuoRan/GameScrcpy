@@ -118,6 +118,23 @@ TEST_CASE("R12: dropping a task's prompts leaves the other kinds of shown ids al
     CHECK(shown.find(otherTask).has_value());
 }
 
+TEST_CASE("R12: two phones asking a logic prompt with the same request number keep their own shown ids")
+{
+    ShownIds shown;
+    const quint64 onA = shown.known(ShownKind::LogicPrompt, QStringLiteral("A"), 1);
+    const quint64 onB = shown.known(ShownKind::LogicPrompt, QStringLiteral("B"), 1);
+    CHECK(onA != onB);
+    CHECK(shown.known(ShownKind::LogicPrompt, QStringLiteral("A"), 1) == onA);
+    CHECK(shown.known(ShownKind::LogicPrompt, QStringLiteral("B"), 1) == onB);
+    REQUIRE(shown.find(onA).has_value());
+    CHECK(shown.find(onA)->serial == QStringLiteral("A"));
+    REQUIRE(shown.find(onB).has_value());
+    CHECK(shown.find(onB)->serial == QStringLiteral("B"));
+    const std::optional<quint64> again = shown.shownOn(ShownKind::LogicPrompt, QStringLiteral("A"), 1);
+    REQUIRE(again.has_value());
+    CHECK(*again == onA);
+}
+
 TEST_CASE("R12: a screenshot request and an app list request get different numbers, and a failure finds its own kind")
 {
     BulkIds bulk;
