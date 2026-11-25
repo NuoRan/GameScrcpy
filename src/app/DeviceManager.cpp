@@ -12796,10 +12796,6 @@ void DeviceManager::refreshSettingFacts()
 
 void DeviceManager::publishDeviceOverrides()
 {
-    const settings::DeviceMap& devices = m_settings.devices();
-    if (devices.empty() && m_deviceOverrides.isEmpty()) {
-        return;
-    }
     for (const Row& row : m_rows) {
         if (row.capture != nullptr) {
             continue;
@@ -12809,7 +12805,7 @@ void DeviceManager::publishDeviceOverrides()
             m_deviceNames.insert_or_assign(identity, row.name());
         }
     }
-    const QVariantMap index = overrideIndex(devices, [this](const std::string& id) {
+    const QVariantMap index = overrideIndex(m_settings.devices(), [this](const std::string& id) {
         const QString wanted = QString::fromStdString(id);
         const auto known = m_deviceNames.find(wanted);
         return known != m_deviceNames.end() ? known->second : QString();

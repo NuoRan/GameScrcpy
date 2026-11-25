@@ -63,9 +63,17 @@ QVariantMap overrideIndex(const settings::DeviceMap& devices,
                           const std::function<QString(const std::string&)>& nameOfDevice)
 {
     QVariantMap byPath;
+    for (const settings::Entry& entry : settings::catalog()) {
+        if (entry.facets.scope == settings::Scope::Device) {
+            byPath.insert(QString::fromStdString(entry.path), QVariantList());
+        }
+    }
     for (const auto& [id, device] : devices) {
         const QString deviceKey = QString::fromStdString(id);
         for (const auto& [path, value] : device.overrides) {
+            if (settings::findSetting(path) == nullptr) {
+                continue;
+            }
             QString name = nameOfDevice ? nameOfDevice(id) : QString();
             if (name.isEmpty()) {
                 name = deviceKey;

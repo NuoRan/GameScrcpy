@@ -114,6 +114,10 @@ TEST_CASE("R12: the overrides say which phones set a key on their own, with the 
     REQUIRE(off.size() == 1);
     CHECK(off.constFirst().toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Galaxy S24"));
     CHECK(off.constFirst().toMap().value(QStringLiteral("value")).toBool());
+
+    REQUIRE(index.contains(QStringLiteral("video.codec")));
+    CHECK(index.value(QStringLiteral("video.codec")).toList().isEmpty());
+    CHECK_FALSE(index.contains(QStringLiteral("appearance.theme")));
 }
 
 TEST_CASE("R12: this phone's settings say for each key whether it follows the global or stands on its own")
