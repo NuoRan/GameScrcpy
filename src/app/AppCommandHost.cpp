@@ -183,4 +183,14 @@ void AppCommandHost::requestReboot(const QString& serial, int mode)
     m_devices.requestReboot(serial, mode);
 }
 
+void AppCommandHost::fitGrid()
+{
+    m_devices.fitGrid();
+}
+
+bool AppCommandHost::gridOpen() const
+{
+    return m_devices.gridOpen();
+}
+
 }

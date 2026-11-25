@@ -97,6 +97,8 @@ public:
     virtual void saveScreenshot(const QString&) {}
     virtual void copyScreenshot(const QString&) {}
     virtual void requestReboot(const QString&, int) {}
+    virtual void fitGrid() {}
+    [[nodiscard]] virtual bool gridOpen() const { return false; }
 };
 
 using UiRequest = std::function<void(const QString& id, const QString& target)>;

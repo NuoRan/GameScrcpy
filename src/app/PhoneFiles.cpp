@@ -1,6 +1,7 @@
 #include "PhoneFiles.h"
 
 #include "ProblemText.h"
+#include "Settings.h"
 
 #include <QCollator>
 #include <QCoreApplication>
@@ -38,6 +39,16 @@ PhoneEntry entryOf(const adb::RemoteEntry& remote)
 QString filesRoot()
 {
     return QStringLiteral("/sdcard");
+}
+
+QString pushFolderFor(const QString& folder)
+{
+    const QString fallback = QString::fromUtf8(settings::Files::kDefaultPushFolder.data(),
+                                               static_cast<qsizetype>(settings::Files::kDefaultPushFolder.size()));
+    if (folder.isEmpty()) {
+        return fallback;
+    }
+    return phoneFolder(folder).value_or(fallback);
 }
 
 std::optional<QString> phoneFolder(const QString& path)
@@ -465,7 +476,11 @@ void PhoneFiles::open(const QString& serial)
     if (serial != m_serial) {
         cancelDrag();
         m_serial = serial;
-        m_folder = filesRoot();
+        m_rememberedTried = false;
+        const QString remembered = serial.isEmpty() ? QString() : m_source.lastFolder ? m_source.lastFolder() : QString();
+        const std::optional<QString> start = remembered.isEmpty() ? std::optional<QString>() : phoneFolder(remembered);
+        m_folder = start.value_or(filesRoot());
+        m_startFolder = start.has_value() ? m_folder : QString();
         m_listProblem.clear();
         ++m_generation;
         m_loading = false;
@@ -826,6 +841,17 @@ void PhoneFiles::listed(quint64 generation, adb::AdbResult<std::vector<adb::Remo
             m_model.selectNames(chosen);
         }
         m_listProblem.clear();
+        m_startFolder.clear();
+        if (m_source.rememberFolder) {
+            m_source.rememberFolder(m_folder);
+        }
+    } else if (!m_rememberedTried && !m_startFolder.isEmpty() && m_folder == m_startFolder && m_folder != filesRoot()) {
+        m_rememberedTried = true;
+        m_startFolder.clear();
+        m_folder = filesRoot();
+        emit folderChanged();
+        list(true);
+        return;
     } else {
         m_listProblem = QString::fromStdString(result.error().message);
         m_model.reset(m_folder, {});

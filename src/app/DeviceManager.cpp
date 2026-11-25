@@ -504,7 +504,7 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
                              const QString& label) { launchApp(serial, package, label, false); },
          .installApk = [this](const QString& serial, const QString& apkPath) { return installOn(serial, apkPath); },
          .pushFile = [this](const QString& serial, const QString& localPath) {
-             return m_transfers->push(serial, localPath, QStringLiteral("/sdcard/Download"), QStringLiteral("batch"));
+             return m_transfers->push(serial, localPath, pushFolder(), QStringLiteral("batch"));
          },
          .screenshot = [this](const QString& serial, std::function<void(bool, const QString&)> done) {
              captureScreenshot(serial, false, std::move(done));
@@ -586,7 +586,9 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
                                    }
                                    const Row& row = m_rows[static_cast<std::size_t>(index)];
                                    return FilesAvailability{.name = row.name(), .online = filesOnline(row)};
-                               }},
+                               },
+                           .lastFolder = [this] { return m_settings.lastFileFolder(); },
+                           .rememberFolder = [this](const QString& folder) { m_settings.setLastFileFolder(folder); }},
         std::filesystem::path(QStandardPaths::writableLocation(QStandardPaths::TempLocation).toStdWString()) /
             L"GameScrcpy" / L"files-drag");
     const auto followFiles = [this] { m_files->refreshAvailability(); };
@@ -2353,6 +2355,7 @@ void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
     row.controller->setHeadless(connectHeadless);
     row.controller->setHostFactory(row.transported ? transportHost(*row.transported) : SessionController::HostFactory{});
     const settings::Settings chosen = m_settings.effective(row.deviceId.toStdString());
+    row.controller->setShowTouches(chosen.display.showTouches);
     if (row.controller->active()) {
         qInfo("%s is asked to connect while it is %s; the request waits for the session to stop", qUtf8Printable(row.name()),
               qUtf8Printable(FailureAdvice::phase(row.session().phase)));
@@ -3947,6 +3950,19 @@ void DeviceManager::showGrid()
     grid->raise();
     grid->requestActivate();
     foregroundChanged();
+}
+
+void DeviceManager::fitGrid()
+{
+    if (m_grid != nullptr) {
+        m_grid->fitGrid();
+    }
+}
+
+QString DeviceManager::pushFolder() const
+{
+    const std::string& folder = m_settings.effective({}).files.pushFolder;
+    return pushFolderFor(QString::fromStdString(folder));
 }
 
 void DeviceManager::tileMirrors()
@@ -8950,6 +8966,7 @@ void DeviceManager::applyLiveSettingsNow()
         syncTouchRate(row);
         if (row.controller != nullptr) {
             row.controller->setVideoPriority(effective.video.priority);
+            row.controller->setShowTouches(effective.display.showTouches);
         }
         if (row.mirror != nullptr) {
             row.mirror->setSharpness(effective.display.sharpness / 100.0);
@@ -9874,6 +9891,7 @@ void DeviceManager::openAppDisplay(const Row& phone, const QString& package, con
         controller->setHostFactory(transportHost(*phone.transported));
     }
     row.controller = controller;
+    controller->setShowTouches(m_settings.effective(row.deviceId.toStdString()).display.showTouches);
     qInfo("opening %s of %s on an independent display", desktop ? "the desktop" : qUtf8Printable(package),
           qUtf8Printable(row.host));
     const int at = static_cast<int>(m_rows.size());
@@ -10020,7 +10038,7 @@ void DeviceManager::dropOnMirror(const QString& serial, const QList<QUrl>& urls)
     QList<qint64> ids;
     QStringList names;
     for (const QString& path : plan.files) {
-        ids.append(m_transfers->push(phone, path, QStringLiteral("/sdcard/Download"), QStringLiteral("mirror")));
+        ids.append(m_transfers->push(phone, path, pushFolder(), QStringLiteral("mirror")));
         names.append(QFileInfo(path).fileName());
     }
     showDropNotice(serial, m_drops[serial].startPush(ids, names));

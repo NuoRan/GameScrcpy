@@ -31,12 +31,15 @@ Item {
                                       : removed !== "" ? removed
                                       : !capturing && conflicted ? qsTr("Not in effect: another command uses these keys.")
                                                                  : ""
+    readonly property bool globalEligible: GlobalHotkeys.eligible.indexOf(commandId) >= 0
+    readonly property bool globalOn: globalEligible && GlobalHotkeys.globals.indexOf(commandId) >= 0
+    readonly property string globalProblem: globalEligible ? (GlobalHotkeys.problems[commandId] ?? "") : ""
     readonly property string spokenTitle: shown.length > 0 ? qsTr("%1 · %2").arg(title).arg(shown.join(" "))
                                                           : qsTr("%1 · Not set").arg(title)
 
     Accessible.role: Accessible.Grouping
     Accessible.name: spokenTitle
-    Accessible.description: message
+    Accessible.description: message !== "" ? message : globalProblem
 
     function begin() {
         capturing = true
@@ -141,7 +144,7 @@ Item {
         }
 
         Text {
-            readonly property string message: row.message
+            readonly property string message: row.message !== "" ? row.message : row.globalProblem
 
             visible: message !== ""
             width: parent.width
@@ -160,6 +163,15 @@ Item {
         anchors.rightMargin: row.inset
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.space.sm
+
+        Checkbox {
+            objectName: "globalShortcut"
+            visible: row.globalEligible && !row.capturing && row.keys.length > 0
+            checkState: row.globalOn ? Qt.Checked : Qt.Unchecked
+            text: qsTr("Global")
+            Accessible.description: row.title + " · " + qsTr("Works even when GameScrcpy is not in front.")
+            onToggled: checked => GlobalHotkeys.setGlobal(row.commandId, checked)
+        }
 
         Row {
             visible: row.shown.length > 0 && (!row.capturing || row.pending !== "")

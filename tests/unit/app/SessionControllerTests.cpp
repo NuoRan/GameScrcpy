@@ -213,6 +213,80 @@ TEST_CASE("R11: a notice is placed by its topic, whatever its English words are"
     CHECK(rig.stop());
 }
 
+TEST_CASE("R12: the setting to show touches turns the dots on with the session and the latency test puts the setting "
+          "back when it ends")
+{
+    const Application application;
+    session::test::FakeServerOptions options;
+    options.welcome.capabilities |= protocol::Welcome::kShowTouches;
+    Rig rig(std::move(options));
+    rig.controller().setShowTouches(true);
+    rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+
+    REQUIRE(rig.device().waitForReceived<protocol::SetShowTouches>(1, 20s));
+    CHECK(rig.device().received<protocol::SetShowTouches>().back().on);
+
+    REQUIRE(rig.controller().startLatencyTest());
+    REQUIRE(rig.device().waitForReceived<protocol::SetShowTouches>(2, 20s));
+    CHECK(rig.device().received<protocol::SetShowTouches>().back().on);
+
+    rig.controller().stopLatencyTest();
+    REQUIRE(rig.device().waitForReceived<protocol::SetShowTouches>(3, 20s));
+    CHECK(rig.device().received<protocol::SetShowTouches>().back().on);
+    CHECK(rig.stop());
+}
+
+TEST_CASE("R12: with the setting off the latency test turns the dots on and off again")
+{
+    const Application application;
+    session::test::FakeServerOptions options;
+    options.welcome.capabilities |= protocol::Welcome::kShowTouches;
+    Rig rig(std::move(options));
+    rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+    CHECK(rig.device().received<protocol::SetShowTouches>().empty());
+
+    REQUIRE(rig.controller().startLatencyTest());
+    REQUIRE(rig.device().waitForReceived<protocol::SetShowTouches>(1, 20s));
+    CHECK(rig.device().received<protocol::SetShowTouches>().back().on);
+
+    rig.controller().stopLatencyTest();
+    REQUIRE(rig.device().waitForReceived<protocol::SetShowTouches>(2, 20s));
+    CHECK_FALSE(rig.device().received<protocol::SetShowTouches>().back().on);
+    CHECK(rig.stop());
+}
+
+TEST_CASE("R12: a phone whose server cannot show touches is never asked to")
+{
+    const Application application;
+    session::test::FakeServerOptions options;
+    options.welcome.capabilities &= ~protocol::Welcome::kShowTouches;
+    Rig rig(std::move(options));
+    rig.controller().setShowTouches(true);
+    rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+    CHECK(rig.device().received<protocol::SetShowTouches>().empty());
+    CHECK(rig.stop());
+}
+
+TEST_CASE("R12: turning the setting off during a session sends the dots away at once")
+{
+    const Application application;
+    session::test::FakeServerOptions options;
+    options.welcome.capabilities |= protocol::Welcome::kShowTouches;
+    Rig rig(std::move(options));
+    rig.controller().setShowTouches(true);
+    rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+    REQUIRE(rig.device().waitForReceived<protocol::SetShowTouches>(1, 20s));
+
+    rig.controller().setShowTouches(false);
+    REQUIRE(rig.device().waitForReceived<protocol::SetShowTouches>(2, 20s));
+    CHECK_FALSE(rig.device().received<protocol::SetShowTouches>().back().on);
+    CHECK(rig.stop());
+}
+
 TEST_CASE("R11: the words in a notice no longer decide which operation failed, only its topic does")
 {
     const Application application;

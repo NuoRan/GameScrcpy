@@ -258,6 +258,7 @@ struct Display {
     bool cameraGlow = true;
     bool screenOffWhileMirroring = false;
     bool stayAwake = false;
+    bool showTouches = false;
     EditingClose closeWhileEditing = EditingClose::Ask;
 
     template <typename V, typename Self>
@@ -310,6 +311,14 @@ struct Display {
                    .keywords = GS_TRANSLATE_NOOP("Settings", "stay awake keep awake screen on sleep long session "
                                                              "charging idle afk"),
                    .scope = Scope::Device});
+        v.boolean("showTouches", m.showTouches,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Show touches on the phone"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "The phone draws a dot wherever it is touched; the "
+                                                                "phone's own setting comes back when the session ends."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "show touches touch dots circles pointer tap display "
+                                                             "recording tutorial"),
+                   .scope = Scope::Device,
+                   .live = true});
         v.choice("closeWhileEditing", m.closeWhileEditing, kEditingCloseNames,
                  {.title = GS_TRANSLATE_NOOP("Settings", "Closing while editing keys"),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "close window edit editing key mapping exit leave ask "
@@ -577,6 +586,42 @@ struct Screenshots {
     }
 
     friend bool operator==(const Screenshots&, const Screenshots&) = default;
+};
+
+struct Files {
+    static constexpr std::size_t kMaxFolderLength = 256;
+    static constexpr std::string_view kDefaultPushFolder = "/sdcard/Download";
+
+    std::string pushFolder = std::string(kDefaultPushFolder);
+
+    template <typename V, typename Self>
+    static void visit(V& v, Self& m)
+    {
+        v.text("pushFolder", m.pushFolder, kMaxFolderLength,
+               {.title = GS_TRANSLATE_NOOP("Settings", "Folder on the phone for files sent from this computer"),
+                .description = GS_TRANSLATE_NOOP("Settings", "Files dropped on a mirror window or sent to several "
+                                                            "phones at once go here. Uploads in Files go to the folder "
+                                                            "you have open."),
+                .keywords = GS_TRANSLATE_NOOP("Settings", "push upload send folder destination sdcard download drop "
+                                                          "transfer"),
+                .live = true});
+    }
+
+    friend bool operator==(const Files&, const Files&) = default;
+};
+
+struct FileBrowser {
+    static constexpr std::size_t kMaxFolderLength = 256;
+
+    std::string folder;
+
+    template <typename V, typename Self>
+    static void visit(V& v, Self& m)
+    {
+        v.text("folder", m.folder, kMaxFolderLength);
+    }
+
+    friend bool operator==(const FileBrowser&, const FileBrowser&) = default;
 };
 
 struct Companion {
@@ -1024,15 +1069,18 @@ struct Settings {
     Picture picture;
     Capture capture;
     Screenshots screenshots;
+    Files files;
     Companion companion;
     WindowPlacement hubWindow;
     WindowPlacement assistantWindow;
     Wireless wireless;
     OtherVideo otherVideo;
+    FileBrowser fileBrowser;
     Palette palette;
     std::map<std::string, std::string, std::less<>> folders;
     Hints hints;
     std::map<std::string, std::string, std::less<>> shortcuts;
+    std::vector<std::string> globalShortcuts;
     ExtensionStates extensions;
     Mcp mcp;
     Assistant assistant;
@@ -1057,15 +1105,18 @@ struct Settings {
         v.object("picture", m.picture, Page::Input);
         v.object("capture", m.capture, Page::Video);
         v.object("screenshots", m.screenshots, Page::Video);
+        v.object("files", m.files, Page::General);
         v.object("companion", m.companion, Page::Input);
         v.object("hubWindow", m.hubWindow);
         v.object("assistantWindow", m.assistantWindow);
         v.object("wireless", m.wireless);
         v.object("otherVideo", m.otherVideo);
+        v.object("fileBrowser", m.fileBrowser);
         v.object("palette", m.palette);
         v.textMap("folders", m.folders, kMaxFolderPurposeLength, kMaxFolderLength);
         v.object("hints", m.hints);
         v.textMap("shortcuts", m.shortcuts, kMaxCommandIdLength, kMaxKeysLength);
+        v.textList("globalShortcuts", m.globalShortcuts, kMaxCommandIdLength, kMaxCommandIdLength);
         v.map("extensions", m.extensions, kMaxExtensionIdLength);
         v.object("mcp", m.mcp, Page::Ai);
         v.object("assistant", m.assistant, Page::Assistant);

@@ -3974,6 +3974,8 @@ constexpr Param kHardwareReleaseParams[] = {{"resource", "string", "The hardware
 constexpr Failure kHardwareClaimFailures[] = {
     {"GS-API-085", "the resource does not name hardware, or the options are not an object",
      "Name it as serial:, ble:, hid: or usb: and the rest, as the resource parameter describes."},
+    {"GS-API-086", "whoever held the hardware agreed to let it go but did not do so within 3 seconds",
+     "Ask again, or close the logic that holds it."},
     kHardwarePermissionFailure,
     kScopeFailure,
 };

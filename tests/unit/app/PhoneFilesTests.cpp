@@ -327,6 +327,68 @@ TEST_CASE("phone files: opening a phone lists /sdcard, and folders can be entere
     CHECK(files.itemCount() == 0);
 }
 
+namespace {
+
+PhoneFiles::Source rememberingPhone(const bool& online, QString& remembered, QStringList& writes)
+{
+    PhoneFiles::Source source = onlinePhone(online);
+    source.lastFolder = [&remembered] { return remembered; };
+    source.rememberFolder = [&remembered, &writes](const QString& folder) {
+        remembered = folder;
+        writes.append(folder);
+    };
+    return source;
+}
+
+}
+
+TEST_CASE("R12: the files page opens where it was left, and a folder that is gone starts from the phone's storage")
+{
+    const FilesApplication application;
+    FakeStorage storage;
+    storage.addFolder("/sdcard/DCIM");
+    storage.addFile("/sdcard/DCIM/a.jpg", "aaa");
+    FakeAdbServer server([&storage](FakeConnection& c) { storage.serve(c); });
+    FileTransfers transfers{AdbClient(server.port())};
+    const QTemporaryDir temp;
+    bool online = true;
+    QString remembered = QStringLiteral("/sdcard/DCIM");
+    QStringList writes;
+    PhoneFiles files(AdbClient(server.port()), transfers, rememberingPhone(online, remembered, writes),
+                     pathOf(temp) / L"drag");
+
+    files.open(QStringLiteral("emulator-5556"));
+    CHECK(files.folder() == QStringLiteral("/sdcard/DCIM"));
+    REQUIRE(waitUntil([&] { return !files.loading(); }));
+    CHECK(files.problem().isEmpty());
+    CHECK(shownNames(files.model()) == QStringList{QStringLiteral("a.jpg")});
+    CHECK(writes.isEmpty());
+
+    files.up();
+    REQUIRE(waitUntil([&] { return !files.loading(); }));
+    CHECK(files.folder() == QStringLiteral("/sdcard"));
+    CHECK(writes.back() == QStringLiteral("/sdcard"));
+
+    files.close();
+    files.open(QStringLiteral("emulator-5556"));
+    CHECK(files.folder() == QStringLiteral("/sdcard"));
+    REQUIRE(waitUntil([&] { return !files.loading(); }));
+
+    remembered = QStringLiteral("/sdcard/Gone");
+    files.close();
+    files.open(QStringLiteral("emulator-5556"));
+    CHECK(files.folder() == QStringLiteral("/sdcard"));
+    REQUIRE(waitUntil([&] { return !files.loading(); }));
+    CHECK(files.problem().isEmpty());
+
+    remembered = QStringLiteral("/elsewhere/nowhere");
+    files.close();
+    files.open(QStringLiteral("emulator-5556"));
+    CHECK(files.folder() == QStringLiteral("/sdcard"));
+    REQUIRE(waitUntil([&] { return !files.loading(); }));
+    CHECK(online);
+}
+
 TEST_CASE("phone files: a new folder, a rename and a delete go through the phone's shell and the list follows")
 {
     const FilesApplication application;

@@ -579,6 +579,10 @@ Item {
                         objectName: "stayAwakeSwitch"
                         path: "display.stayAwake"
                     }
+                    SwitchSetting {
+                        objectName: "showTouchesSwitch"
+                        path: "display.showTouches"
+                    }
                     SelectSetting {
                         objectName: "closeWhileEditing"
                         path: "display.closeWhileEditing"

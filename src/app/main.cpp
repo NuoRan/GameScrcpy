@@ -22,6 +22,7 @@
 #include "ExtensionPanels.h"
 #include "ExtensionServices.h"
 #include "FileAccess.h"
+#include "GlobalHotkeys.h"
 #include "GridWindow.h"
 #include "HardwareAccess.h"
 #include "HardwareClaims.h"
@@ -568,6 +569,7 @@ int main(int argc, char* argv[])
     }
     gs::app::CrashReport crashes(settings, data / "crashes");
     gs::app::HardwareClaims hardwareClaims;
+    gs::app::GlobalHotkeys globalHotkeys;
     gs::app::ComponentDefaults componentDefaults(data / "component-defaults.json");
     gs::app::LanguagePacks languagePacks(settings);
     gs::app::HelpLibrary help(settings);
@@ -848,6 +850,7 @@ int main(int argc, char* argv[])
         return mirror != nullptr && mirror->handleEscape();
     });
     app.installEventFilter(&shortcutDispatcher);
+    globalHotkeys.setCommands(&commands);
     QObject::connect(&devices, &QAbstractItemModel::dataChanged, &commands,
                      [&commands](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
                          const bool pictureOnly = !roles.isEmpty() && std::ranges::all_of(roles, [](int role) {

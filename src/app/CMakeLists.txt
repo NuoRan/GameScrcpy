@@ -312,6 +312,8 @@ qt_add_qml_module(GameScrcpy
         FilterBudget.h
         GamepadPassthrough.cpp
         GamepadPassthrough.h
+        GlobalHotkeys.cpp
+        GlobalHotkeys.h
         GridCells.cpp
         GridCells.h
         GridLayout.cpp

@@ -167,7 +167,8 @@ bool MirrorWindow::nativeEvent(const QByteArray& eventType, void* message, qintp
             *result = TRUE;
             return true;
         } else if (msg->message == WM_ACTIVATEAPP || msg->message == WM_ACTIVATE || msg->message == WM_SETFOCUS ||
-                   msg->message == WM_KILLFOCUS) {
+                   msg->message == WM_KILLFOCUS || msg->message == WM_DISPLAYCHANGE ||
+                   msg->message == WM_WINDOWPOSCHANGED) {
             restoreClip();
         }
     }
@@ -1185,6 +1186,7 @@ void MirrorWindow::restoreClip()
         return;
     }
     if (std::exchange(m_clipped, false)) {
+        unsetCursor();
         platform::releaseCursorClip();
     }
 }
@@ -1454,10 +1456,15 @@ bool MirrorWindow::event(QEvent* event)
         m_hover = mouse->position();
         m_hoverPressed = mouse->buttons().testFlag(Qt::LeftButton);
         reportPhoneCursor();
+        if (type == QEvent::MouseMove) {
+            restoreClip();
+        }
     } else if (type == QEvent::Leave) {
         m_hover.reset();
         m_hoverPressed = false;
         reportPhoneCursor();
+    } else if (type == QEvent::Enter) {
+        restoreClip();
     }
     return QQuickWindow::event(event);
 }

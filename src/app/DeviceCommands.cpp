@@ -615,6 +615,8 @@ void addHubCommands(CommandTable& table, DeviceCommandHost& host, const UiReques
     addUi(table, request, "app.assistant", GS_TRANSLATE_NOOP("Commands", "AI assistant"),
           GS_TRANSLATE_NOOP("Commands", "ai assistant chat ask question help bubble"), "sparkles",
           CommandScope::Global, QKeyCombination(Qt::ControlModifier, Qt::Key_J));
+    addUi(table, request, "app.mainWindow", GS_TRANSLATE_NOOP("Commands", "Show or hide the main window"),
+          GS_TRANSLATE_NOOP("Commands", "show open hide main window hub bring forward"), "monitor");
 
     const auto mirroring = [&host] {
         const std::vector<DeviceFacts> facts = host.devices();
@@ -639,6 +641,16 @@ void addHubCommands(CommandTable& table, DeviceCommandHost& host, const UiReques
     tile.run = [request](const QString&) { request(QStringLiteral("devices.tile"), {}); };
     if (table.add(std::move(tile)) != CommandTable::Result::Added) {
         table.recordProblem(QStringLiteral("a command is registered twice: devices.tile"));
+    }
+    Command fit;
+    fit.id = QStringLiteral("devices.fitGrid");
+    fit.title = GS_TRANSLATE_NOOP("Commands", "Fit the grid to its cells");
+    fit.keywords = GS_TRANSLATE_NOOP("Commands", "grid fit size cells window resize back reset layout");
+    fit.icon = QStringLiteral("expand");
+    fit.enabled = [&host](const QString&) { return host.gridOpen(); };
+    fit.run = [&host](const QString&) { host.fitGrid(); };
+    if (table.add(std::move(fit)) != CommandTable::Result::Added) {
+        table.recordProblem(QStringLiteral("a command is registered twice: devices.fitGrid"));
     }
 
     Command retry;

@@ -17,6 +17,7 @@ Item {
     readonly property bool canChange: PhoneFiles.online && !PhoneFiles.busy
     readonly property string folderName: PhoneFiles.crumbs.length > 1
                                          ? PhoneFiles.crumbs[PhoneFiles.crumbs.length - 1].name : qsTr("Phone storage")
+    readonly property bool browsingRoot: PhoneFiles.crumbs.length <= 1
     readonly property int nameIndent: 2 * Theme.space.md + Theme.size.icon
     readonly property int dateColumn: Theme.size.fieldWidth
     readonly property int sizeColumn: Theme.size.numberFieldWide
@@ -51,6 +52,15 @@ Item {
     function chooseDownload() {
         if (PhoneFiles.selectedCount > 0 && PhoneFiles.online)
             DialogFolders.open(downloadPicker, "downloads")
+    }
+
+    function useFolderForDrops() {
+        if (page.browsingRoot || !PhoneFiles.online)
+            return
+        if (AppSettings.setValue("files.pushFolder", PhoneFiles.folder))
+            notice.show(qsTr("Files dropped on a mirror window now go to %1").arg(PhoneFiles.folder), "ok")
+        else
+            notice.show(qsTr("The folder %1 cannot be used").arg(PhoneFiles.folder), "warn")
     }
 
     function openRow(row: int) {
@@ -989,6 +999,15 @@ Item {
             text: qsTr("Upload a folder…")
             enabled: PhoneFiles.online
             onTriggered: DialogFolders.open(uploadFolderPicker, "files")
+        }
+        MenuSeparator {
+        }
+        MenuItem {
+            objectName: "folderMenuUseForDrops"
+            iconName: "import"
+            text: qsTr("Use This Folder for Dropped Files")
+            enabled: PhoneFiles.online && !page.browsingRoot
+            onTriggered: page.useFolderForDrops()
         }
         MenuSeparator {
         }

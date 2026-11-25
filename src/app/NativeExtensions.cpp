@@ -915,7 +915,10 @@ std::shared_ptr<NativeExtensions::Entry> NativeExtensions::load(const NativeWant
             } else if (!wait) {
                 answer(claims->claim(resource, claimer, false));
             } else {
-                claims->claimLater(resource, claimer, std::move(answer));
+                claims->claimLater(resource, claimer,
+                                   [answer = std::move(answer)](exthost::ClaimResult result, const QString&) {
+                                       answer(result);
+                                   });
             }
         };
         options.release = [holder](const std::string& resource) {

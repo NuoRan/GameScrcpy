@@ -730,6 +730,12 @@ Window {
             case "app.assistant":
                 AiChats.toggle()
                 return
+            case "app.mainWindow":
+                if (root.visible && root.active)
+                    root.keepInTray()
+                else
+                    root.bringForward()
+                return
             case "device.settings": {
                 if (devicesPage.openCaptureSheet(target)) {
                     rail.currentIndex = 0

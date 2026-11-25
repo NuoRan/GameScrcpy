@@ -18,7 +18,7 @@ Item {
     readonly property int gap: Theme.space.sm
     readonly property int margin: Theme.space.sm
     readonly property int inset: Theme.size.focusRing
-    readonly property bool popupOpen: cellMenu.visible || syncDialog.visible
+    readonly property bool popupOpen: cellMenu.visible || syncDialog.visible || toolbarMenu.visible
     readonly property rect noticeArea: notice.visible ? Qt.rect(notice.x, notice.y, notice.width, notice.height)
                                                       : Qt.rect(0, 0, 0, 0)
     readonly property var syncHues: ["azure", "teal", "rose", "lime", "amber", "orange"].filter(
@@ -395,6 +395,35 @@ Item {
                 enabled: overlay.chosen !== null
                 focusPolicy: Qt.TabFocus
                 onClicked: DeviceManager.showWindow(overlay.chosen?.serial ?? "")
+            }
+
+            Button {
+                id: gridMore
+
+                objectName: "gridToolbarMore"
+                anchors.verticalCenter: parent.verticalCenter
+                tone: "ghost"
+                small: true
+                iconName: "ellipsis"
+                toolTip: qsTr("More")
+                Accessible.name: toolTip
+                focusPolicy: Qt.TabFocus
+                onClicked: toolbarMenu.open()
+
+                Menu {
+                    id: toolbarMenu
+
+                    objectName: "gridToolbarMenu"
+                    x: gridMore.width - width
+                    y: gridMore.height + Theme.space.xs
+
+                    MenuItem {
+                        objectName: "gridFitMenu"
+                        iconName: "expand"
+                        text: qsTr("Fit the grid to its cells")
+                        onTriggered: DeviceManager.fitGrid()
+                    }
+                }
             }
         }
     }
