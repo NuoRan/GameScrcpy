@@ -348,8 +348,8 @@ TEST_CASE("R12: the line for parts says how many are lost and never stands in fo
     CHECK_FALSE(unavailablePartsAdvice(none));
 
     UnavailableParts parts;
-    parts.note(NoticeTopic::PartApps, ErrorCode::ChannelUnavailable);
-    parts.note(NoticeTopic::PartBattery, ErrorCode::ChannelUnavailable);
+    CHECK(parts.note(NoticeTopic::PartApps, ErrorCode::ChannelUnavailable));
+    CHECK(parts.note(NoticeTopic::PartBattery, ErrorCode::ChannelUnavailable));
     const auto advice = unavailablePartsAdvice(parts);
     REQUIRE(advice);
     CHECK(advice->problem.contains(QStringLiteral("2")));
