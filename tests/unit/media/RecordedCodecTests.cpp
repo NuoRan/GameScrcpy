@@ -477,4 +477,43 @@ TEST_CASE("R12: a recording whose sound is raw PCM replays it without a decoder"
     CHECK(decoded->samples.front() < 0.51F);
 }
 
+TEST_CASE("R12: a recorded session names one of the four sound codecs, the capture card's own marker included")
+{
+    CHECK(record::soundCodecOf(AudioSessionInfo{.codec = AudioCodec::Opus, .sampleRate = 48'000, .channels = 2})
+          == record::SoundCodec::Opus);
+    CHECK(record::soundCodecOf(AudioSessionInfo{.codec = AudioCodec::Aac, .sampleRate = 48'000, .channels = 2})
+          == record::SoundCodec::Aac);
+    CHECK(record::soundCodecOf(AudioSessionInfo{.codec = AudioCodec::Flac, .sampleRate = 48'000, .channels = 2})
+          == record::SoundCodec::Flac);
+    CHECK(record::soundCodecOf(AudioSessionInfo{.codec = AudioCodec::Raw, .sampleRate = 48'000, .channels = 2})
+          == record::SoundCodec::Raw);
+    CHECK(record::soundCodecOf(record::aacSessionInfo(48'000, 2)) == record::SoundCodec::Aac);
+    CHECK(record::isRecordedAac(record::aacSessionInfo(48'000, 2)));
+    CHECK_FALSE(record::isRecordedAac(
+        AudioSessionInfo{.codec = AudioCodec::Aac, .sampleRate = 48'000, .channels = 2}));
+}
+
+TEST_CASE("R12: AAC has no silence packet, so a hole in it stays a hole in time and takes no samples")
+{
+    const Folder root;
+    SoundFile sound;
+    sound.describe(AudioCodec::Aac);
+    sound.configure(kAacConfig);
+    for (const std::int64_t at : {0, 21'333, 42'666, 1'000'000, 1'021'333}) {
+        sound.frame(at, kAacClip);
+    }
+    const fs::path recording = soundRecording(root.path(), "aac-hole", sound);
+    const auto exported = record::exportMedia(
+        recording, record::ExportOptions{.container = record::Container::Mp4, .audioOnly = true});
+    REQUIRE_MESSAGE(exported, (exported ? std::string() : exported.error()));
+    const std::optional<SoundTrack> track = soundTrackOf(exported->front().file);
+    REQUIRE(track);
+    CHECK(track->samples == 5U);
+    CHECK(track->seconds > 1.0);
+    const auto decoded = record::decodeRecordedSound(recording / record::kAudioFile);
+    REQUIRE_MESSAGE(decoded, (decoded ? std::string() : decoded.error()));
+    CHECK(decoded->packets == 5);
+    CHECK(decoded->codec == record::SoundCodec::Aac);
+}
+
 }

@@ -111,6 +111,9 @@ TEST_CASE("R12: a recording that runs to its length or fills its session file is
           QStringLiteral("record.session-full"));
     CHECK(ProblemText::of("record.sound-only-needs-sound").code ==
           QStringLiteral("record.sound-only-needs-sound"));
+    CHECK(ProblemText::of("record.mp4-cannot-hold-sound").code == QStringLiteral("record.mp4-cannot-hold-sound"));
+    CHECK_FALSE(ProblemText::of("record.mp4-cannot-hold-sound").summary.isEmpty());
+    CHECK(ProblemText::of("record.mp4-cannot-hold-sound").summary != ProblemText::unknownSummary());
     CHECK_FALSE(ProblemText::forRecording(gs::record::RecordingProblem::LimitReached, {}).summary.isEmpty());
     CHECK_FALSE(ProblemText::forRecording(gs::record::RecordingProblem::SessionFull, {}).summary.isEmpty());
 }
