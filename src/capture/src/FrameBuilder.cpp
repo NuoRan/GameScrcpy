@@ -36,17 +36,22 @@ using Microsoft::WRL::ComPtr;
 constexpr std::string_view kLog = "capture";
 constexpr std::size_t kMostQueuedPackets = 60;
 
-using ProblemNotice = std::function<void(std::string reason)>;
+using ProblemNotice = std::function<void(CaptureProblem code, std::string reason)>;
 
 class MjpegDecoder
 {
 public:
     using Use = std::function<void(SampleKind kind, const LockedPlanes& planes)>;
 
-    bool decode(std::span<const std::uint8_t> jpeg, int width, int height, const Use& use, std::string& problem)
+    struct Failure {
+        CaptureProblem code = CaptureProblem::MjpegRefused;
+        std::string text;
+    };
+
+    bool decode(std::span<const std::uint8_t> jpeg, int width, int height, const Use& use, Failure& problem)
     {
         if (!m_foundation.ready()) {
-            problem = "Media Foundation is not available";
+            problem = {CaptureProblem::MediaFoundation, "Media Foundation is not available"};
             return false;
         }
         if (!m_transform || width != m_width || height != m_height) {
@@ -56,11 +61,12 @@ public:
         }
         ComPtr<IMFMediaBuffer> buffer;
         if (FAILED(MFCreateMemoryBuffer(static_cast<DWORD>(jpeg.size()), &buffer))) {
-            problem = "the picture cannot be handed to the MJPEG decoder";
+            problem = {CaptureProblem::MjpegHandover, "the picture cannot be handed to the MJPEG decoder"};
             return false;
         }
         BYTE* data = nullptr;
         if (FAILED(buffer->Lock(&data, nullptr, nullptr))) {
+            problem = {CaptureProblem::MjpegHandover, "the picture cannot be handed to the MJPEG decoder"};
             return false;
         }
         std::memcpy(data, jpeg.data(), jpeg.size());
@@ -68,6 +74,7 @@ public:
         buffer->SetCurrentLength(static_cast<DWORD>(jpeg.size()));
         ComPtr<IMFSample> input;
         if (FAILED(MFCreateSample(&input)) || FAILED(input->AddBuffer(buffer.Get()))) {
+            problem = {CaptureProblem::MjpegHandover, "the picture cannot be handed to the MJPEG decoder"};
             return false;
         }
         HRESULT accepted = m_transform->ProcessInput(0, input.Get(), 0);
@@ -76,14 +83,14 @@ public:
             accepted = m_transform->ProcessInput(0, input.Get(), 0);
         }
         if (FAILED(accepted)) {
-            problem = failureText("the MJPEG decoder refused a picture", accepted);
+            problem = {CaptureProblem::MjpegRefused, failureText("the MJPEG decoder refused a picture", accepted)};
             return false;
         }
         return drain(width, height, use) > 0;
     }
 
 private:
-    bool open(int width, int height, std::string& problem)
+    bool open(int width, int height, Failure& problem)
     {
         m_transform.Reset();
         MFT_REGISTER_TYPE_INFO wanted{MFMediaType_Video, MFVideoFormat_MJPG};
@@ -93,7 +100,7 @@ private:
                              MFT_ENUM_FLAG_SYNCMFT | MFT_ENUM_FLAG_LOCALMFT | MFT_ENUM_FLAG_SORTANDFILTER, &wanted,
                              nullptr, &found, &count)) ||
             found == nullptr) {
-            problem = "no MJPEG decoder is installed";
+            problem = {CaptureProblem::MjpegMissing, "no MJPEG decoder is installed"};
             return false;
         }
         for (UINT32 index = 0; index < count; ++index) {
@@ -106,7 +113,7 @@ private:
         }
         CoTaskMemFree(found);
         if (!m_transform) {
-            problem = "the MJPEG decoder cannot be started";
+            problem = {CaptureProblem::MjpegStart, "the MJPEG decoder cannot be started"};
             return false;
         }
         ComPtr<IMFMediaType> input;
@@ -115,12 +122,12 @@ private:
             FAILED(MFSetAttributeSize(input.Get(), MF_MT_FRAME_SIZE, static_cast<UINT32>(width),
                                       static_cast<UINT32>(height))) ||
             FAILED(m_transform->SetInputType(0, input.Get(), 0))) {
-            problem = "the MJPEG decoder does not take this picture size";
+            problem = {CaptureProblem::MjpegSize, "the MJPEG decoder does not take this picture size"};
             m_transform.Reset();
             return false;
         }
         if (!chooseOutput()) {
-            problem = "the MJPEG decoder gives neither NV12 nor YUY2";
+            problem = {CaptureProblem::MjpegFormat, "the MJPEG decoder gives neither NV12 nor YUY2"};
             m_transform.Reset();
             return false;
         }
@@ -377,7 +384,7 @@ private:
                     const std::string& reason =
                         !describeError ? describeError.error().message : configureError.error().message;
                     if (!reason.empty()) {
-                        m_notice(reason);
+                        m_notice(CaptureProblem::DecoderFailed, reason);
                     }
                     continue;
                 }
@@ -393,7 +400,7 @@ private:
             const auto pushed = decoder.push(frame, relay);
             broken = !pushed;
             if (!pushed && !pushed.error().message.empty()) {
-                m_notice(pushed.error().message);
+                m_notice(CaptureProblem::DecoderFailed, pushed.error().message);
             }
         }
     }
@@ -425,6 +432,7 @@ struct FrameBuilder::State {
         {
             const std::scoped_lock lock(mutex);
             problem.clear();
+            problemCode = CaptureProblem::None;
             problemSince.reset();
         }
         if (deliver) {
@@ -432,10 +440,11 @@ struct FrameBuilder::State {
         }
     }
 
-    void fail(std::string reason)
+    void fail(CaptureProblem code, std::string reason)
     {
         const std::scoped_lock lock(mutex);
         problem = std::move(reason);
+        problemCode = code;
         if (!problemSince) {
             problemSince = std::chrono::steady_clock::now();
         }
@@ -452,6 +461,7 @@ struct FrameBuilder::State {
     std::atomic<std::uint64_t> h264Dropped{0};
     mutable std::mutex mutex;
     std::string problem;
+    CaptureProblem problemCode = CaptureProblem::None;
     std::optional<std::chrono::steady_clock::time_point> problemSince;
     std::vector<std::uint8_t> scratch;
 };
@@ -548,7 +558,7 @@ void FrameBuilder::build(const CaptureSample& sample)
         if (state.mjpeg == nullptr) {
             state.mjpeg = std::make_unique<MjpegDecoder>();
         }
-        std::string problem;
+        MjpegDecoder::Failure problem;
         const bool decoded = state.mjpeg->decode(
             sample.bytes, sample.width, sample.height,
             [&](SampleKind kind, const LockedPlanes& planes) {
@@ -561,8 +571,8 @@ void FrameBuilder::build(const CaptureSample& sample)
                 }
             },
             problem);
-        if (!decoded && !problem.empty()) {
-            state.fail(std::move(problem));
+        if (!decoded && !problem.text.empty()) {
+            state.fail(problem.code, std::move(problem.text));
         }
         return;
     }
@@ -570,7 +580,7 @@ void FrameBuilder::build(const CaptureSample& sample)
         if (state.h264 == nullptr) {
             state.h264 = std::make_unique<H264Worker>(
                 state.device, [&state](media::VideoFrame frame) { state.hand(std::move(frame)); },
-                [&state](std::string reason) { state.fail(std::move(reason)); });
+                [&state](CaptureProblem code, std::string reason) { state.fail(code, std::move(reason)); });
         }
         state.h264->push(sample, state.session);
         return;
@@ -604,6 +614,7 @@ void FrameBuilder::reset()
     m_state->height = 0;
     const std::scoped_lock lock(m_state->mutex);
     m_state->problem.clear();
+    m_state->problemCode = CaptureProblem::None;
     m_state->problemSince.reset();
 }
 
@@ -611,6 +622,12 @@ std::string FrameBuilder::problem() const
 {
     const std::scoped_lock lock(m_state->mutex);
     return m_state->problem;
+}
+
+CaptureProblem FrameBuilder::problemCode() const
+{
+    const std::scoped_lock lock(m_state->mutex);
+    return m_state->problemCode;
 }
 
 std::optional<std::chrono::steady_clock::time_point> FrameBuilder::problemSince() const

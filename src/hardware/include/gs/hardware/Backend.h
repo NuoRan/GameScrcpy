@@ -49,6 +49,8 @@ struct OpenRequest {
     std::shared_ptr<Events> events;
 };
 
+enum class ScanProblem : std::uint8_t { None, Bluetooth, ThreadClosed };
+
 struct OpenResult {
     std::unique_ptr<Device> device;
     std::string problem;
@@ -65,6 +67,7 @@ public:
 
     [[nodiscard]] virtual std::vector<DeviceInfo> devices() const = 0;
     [[nodiscard]] virtual std::string scanProblem() const { return {}; }
+    [[nodiscard]] virtual ScanProblem scanProblemCode() const { return ScanProblem::None; }
     virtual void watch(std::function<void()> changed) = 0;
     virtual void scan(bool on) = 0;
     virtual void open(OpenRequest request, Opened done) = 0;

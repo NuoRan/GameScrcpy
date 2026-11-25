@@ -114,6 +114,7 @@ public:
         RunRole,
         DecidedRole,
         AwaitingRole,
+        DetailRole,
     };
     Q_ENUM(Role)
 
@@ -204,6 +205,7 @@ private:
         QString title;
         QString input;
         QString output;
+        QString detail;
         bool running = false;
         bool failed = false;
         qint64 started = 0;

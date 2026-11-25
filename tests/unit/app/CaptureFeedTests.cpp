@@ -134,6 +134,13 @@ public:
         }
     }
 
+    void endWith(capture::CaptureProblem code, const std::string& problem) const
+    {
+        if (m_sink != nullptr) {
+            m_sink->ended(code, problem);
+        }
+    }
+
     int starts = 0;
     std::string asked;
     bool refuseQuietly = false;
@@ -435,6 +442,22 @@ TEST_CASE("a capture card that cannot start or that stops says why (MED-014)")
     REQUIRE(feed.start(CaptureOptions{.sound = false}));
     CHECK(feed.problem().isEmpty());
     CHECK(source.starts == 2);
+}
+
+TEST_CASE("R12: a capture card the source names a trouble for keeps that code")
+{
+    auto owned = std::make_unique<FakeSource>(cardFormats());
+    FakeSource& source = *owned;
+    CaptureFeed feed(nullptr, std::move(owned));
+    Events events;
+    feed.setListener(events.listener());
+    REQUIRE(feed.start(CaptureOptions{.sound = false}));
+    CHECK(feed.problemCode() == capture::CaptureProblem::None);
+    CHECK(feed.problem().isEmpty());
+    source.endWith(capture::CaptureProblem::DeviceStoppedPictures, "the capture device stopped giving pictures");
+    CHECK(events.count(CaptureEvent::Failed) == 1);
+    CHECK(feed.problemCode() == capture::CaptureProblem::DeviceStoppedPictures);
+    CHECK(feed.problem() == QStringLiteral("the capture device stopped giving pictures"));
 }
 
 TEST_CASE("R10: a capture feed says that the chosen format is not offered and the automatic one is used")

@@ -34,10 +34,11 @@ struct ProblemText
     [[nodiscard]] static Message forRecording(record::RecordingProblem problem, const QString& english);
     [[nodiscard]] static Message forRecordingRead(const QString& english, const QString& file);
     [[nodiscard]] static Message forCapture(const capture::CaptureProblem problem, const QString& english);
-    [[nodiscard]] static Message forCapture(const QString& english);
     [[nodiscard]] static std::span<const Template> templates() noexcept;
     [[nodiscard]] static std::span<const Template> scriptTemplates();
     [[nodiscard]] static QString unknownSummary();
 };
+
+[[nodiscard]] std::span<const ProblemText::Template> deviceProblemTemplates() noexcept;
 
 }

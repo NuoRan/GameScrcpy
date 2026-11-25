@@ -21,9 +21,17 @@ enum class CaptureProblem : std::uint8_t {
     MediaFoundation,
     DeviceOpen,
     DeviceStopped,
+    DeviceStoppedPictures,
     DeviceNoPicture,
     DeviceRead,
     FormatRefused,
+    MjpegMissing,
+    MjpegStart,
+    MjpegSize,
+    MjpegFormat,
+    MjpegRefused,
+    MjpegHandover,
+    DecoderFailed,
 };
 
 enum class SampleKind : std::uint8_t { Nv12, Yuy2, Mjpg, H264, Texture, Bgra };

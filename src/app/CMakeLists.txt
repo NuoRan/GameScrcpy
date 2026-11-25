@@ -417,6 +417,7 @@ qt_add_qml_module(GameScrcpy
         ProfileLibrary.h
         ProblemText.cpp
         ProblemText.h
+        ProblemTextDevices.cpp
         ProblemTextScript.cpp
         QrPicture.cpp
         QrPicture.h

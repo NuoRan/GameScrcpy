@@ -88,6 +88,7 @@ class McpServer final : public QObject
     QML_SINGLETON
     Q_PROPERTY(bool listening READ listening NOTIFY stateChanged FINAL)
     Q_PROPERTY(QString problem READ problem NOTIFY stateChanged FINAL)
+    Q_PROPERTY(QString problemDetail READ problemDetail NOTIFY stateChanged FINAL)
     Q_PROPERTY(QStringList connected READ connected NOTIFY stateChanged FINAL)
     Q_PROPERTY(QStringList clients READ clients NOTIFY clientsChanged FINAL)
     Q_PROPERTY(QString approval READ approval NOTIFY approvalChanged FINAL)
@@ -113,6 +114,7 @@ public:
 
     [[nodiscard]] bool listening() const;
     [[nodiscard]] QString problem() const { return m_problem; }
+    [[nodiscard]] QString problemDetail() const { return m_problemDetail; }
     [[nodiscard]] QStringList connected() const;
     [[nodiscard]] QStringList clients() const;
     [[nodiscard]] QString approval() const;
@@ -206,6 +208,7 @@ private:
     QLocalServer m_server;
     QTimer m_deadline;
     QString m_problem;
+    QString m_problemDetail;
     std::vector<std::unique_ptr<Session>> m_sessions;
     std::map<quint64, Running> m_calls;
     std::vector<Pending> m_pending;

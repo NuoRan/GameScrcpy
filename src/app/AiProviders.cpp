@@ -4,6 +4,7 @@
 #include "ExtensionHost.h"
 #include "NativeExtensions.h"
 #include "NativeJobs.h"
+#include "ProblemText.h"
 
 #include <gs/exthost/Module.h>
 #include <gs/platform/AtomicFile.h>
@@ -120,14 +121,14 @@ public:
                     spilled, std::string_view(whole.constData(), static_cast<std::size_t>(whole.size())))) {
                 qWarning("ai extension %s: the request could not be written for it (%s)",
                          qUtf8Printable(m_declared.id()), failed.message().c_str());
-                finishWith(AiReply{.problem = failure(QString::fromStdString(failed.message()))});
+                finishWith(failure(QString::fromStdString(failed.message())));
                 return;
             }
             if (std::string refused; m_share && !m_share(spilled, refused)) {
                 static_cast<void>(platform::removeFile(spilled));
                 qWarning("ai extension %s: the request could not be shared with it (%s)",
                          qUtf8Printable(m_declared.id()), refused.c_str());
-                finishWith(AiReply{.problem = failure(QString::fromStdString(refused))});
+                finishWith(failure(QString::fromStdString(refused)));
                 return;
             }
             arguments = QJsonObject{
@@ -164,8 +165,9 @@ public:
             if (!spilled.empty()) {
                 static_cast<void>(platform::removeFile(spilled));
             }
-            finishWith(AiReply{.problem = failure(QString::fromStdString(answer.problem)),
-                               .code = QString::fromStdString(answer.code)});
+            AiReply refused = failure(QString::fromStdString(answer.problem));
+            refused.code = QString::fromStdString(answer.code);
+            finishWith(std::move(refused));
             return;
         }
         m_job = startedJob(answer.json);
@@ -200,10 +202,9 @@ private:
         m_read += json.size();
         if (m_read > AiStream::kMostAnswerCharacters) {
             m_tooLong = true;
-            const AiReply answered{.text = m_text,
-                                   .thinking = m_thinking,
-                                   .problem =
-                                       failure(QCoreApplication::translate("AiProviders", "the answer is too long"))};
+            AiReply answered = failure(QCoreApplication::translate("AiProviders", "the answer is too long"));
+            answered.text = m_text;
+            answered.thinking = m_thinking;
             stop();
             finishWith(answered);
             return;
@@ -231,7 +232,7 @@ private:
         m_live.reset();
         m_job = 0;
         if (!worked) {
-            finishWith(AiReply{.problem = failure(text)});
+            finishWith(failure(text));
             return;
         }
         finishWith(aiProviderReply(text.toUtf8(), m_text, m_thinking));
@@ -245,9 +246,10 @@ private:
         finishWith(AiReply{.problem = late.arg(m_declared.title)});
     }
 
-    [[nodiscard]] QString failure(const QString& why) const
+    [[nodiscard]] AiReply failure(const QString& why) const
     {
-        return QCoreApplication::translate("AiProviders", "The AI provider %1 failed: %2").arg(m_declared.title, why);
+        const ProblemText::Message message = ProblemText::of("ai.provider-failed", {m_declared.title}, why);
+        return AiReply{.problem = message.summary, .detail = message.detail};
     }
 
     void finishWith(AiReply answer)

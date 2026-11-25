@@ -409,24 +409,28 @@ TEST_CASE("a whole OpenAI Responses reply gives the answer, the tool calls and t
     CHECK_FALSE(gs::app::aiReplyOf(AiKind::OpenAiResponses, R"({"status": "completed"})").problem.isEmpty());
 }
 
-TEST_CASE("error bodies turn into a sentence with what the service says")
+TEST_CASE("R12: an error body turns into a summary and puts what the service says into the detail")
 {
     const AiReply key = gs::app::aiFailure(401, R"({"error": {"message": "Incorrect API key provided: sk-...abcd.",
         "type": "invalid_request_error", "code": "invalid_api_key"}})");
     CHECK(key.status == 401);
     CHECK(key.problem.contains(u"HTTP 401"));
-    CHECK(key.problem.contains(u"Incorrect API key provided"));
+    CHECK_FALSE(key.problem.contains(u"Incorrect API key provided"));
+    CHECK(key.detail.contains(u"Incorrect API key provided"));
+    CHECK(key.serviceSaid.contains(u"Incorrect API key provided"));
     CHECK(key.code == u"invalid_api_key");
 
     const AiReply busy =
         gs::app::aiFailure(529, R"({"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}})");
     CHECK(busy.problem.contains(u"HTTP 529"));
-    CHECK(busy.problem.contains(u"Overloaded"));
+    CHECK_FALSE(busy.problem.contains(u"Overloaded"));
+    CHECK(busy.detail.contains(u"Overloaded"));
     CHECK(busy.code == u"overloaded_error");
 
     const AiReply ollama = gs::app::aiFailure(404, R"({"error": "model \"llama9\" not found, try pulling it first"})");
     CHECK(ollama.problem.contains(u"HTTP 404"));
-    CHECK(ollama.problem.contains(u"llama9"));
+    CHECK_FALSE(ollama.problem.contains(u"llama9"));
+    CHECK(ollama.detail.contains(u"llama9"));
 
     const AiReply page = gs::app::aiFailure(502, "<html><body>Bad gateway</body></html>");
     CHECK(page.problem.contains(u"HTTP 502"));
@@ -434,15 +438,33 @@ TEST_CASE("error bodies turn into a sentence with what the service says")
 
     const AiReply plain = gs::app::aiFailure(429, "Rate limit reached\nretry later");
     CHECK(plain.problem.contains(u"HTTP 429"));
-    CHECK(plain.problem.contains(u"Rate limit reached"));
-    CHECK_FALSE(plain.problem.contains(u"retry later"));
+    CHECK_FALSE(plain.problem.contains(u"Rate limit reached"));
+    CHECK(plain.detail.contains(u"Rate limit reached"));
+    CHECK_FALSE(plain.detail.contains(u"retry later"));
 
     const AiReply inside = gs::app::aiReplyOf(AiKind::OpenAi, R"({"error": {"message": "Model is loading"}})");
-    CHECK(inside.problem.contains(u"Model is loading"));
+    CHECK_FALSE(inside.problem.contains(u"Model is loading"));
+    CHECK(inside.detail.contains(u"Model is loading"));
 
-    CHECK(gs::app::aiNetworkProblem(QNetworkReply::HostNotFoundError, u"api.example.com"_s, {})
+    CHECK(gs::app::aiNetworkProblem(QNetworkReply::HostNotFoundError, u"api.example.com"_s)
               .contains(u"api.example.com"));
-    CHECK(gs::app::aiNetworkProblem(QNetworkReply::ConnectionRefusedError, u"localhost"_s, {}).contains(u"localhost"));
+    CHECK(gs::app::aiNetworkProblem(QNetworkReply::ConnectionRefusedError, u"localhost"_s).contains(u"localhost"));
+}
+
+TEST_CASE("R12: a network failure keeps the system's own words in the detail, not in the summary")
+{
+    const AiReply refused = gs::app::aiNetworkFailure(QNetworkReply::SslHandshakeFailedError, u"api.example.com"_s,
+                                                      u"TLS handshake failed");
+    CHECK(refused.problem.contains(u"api.example.com"));
+    CHECK_FALSE(refused.problem.contains(u"TLS handshake failed"));
+    CHECK(refused.detail == u"TLS handshake failed");
+    CHECK(refused.code == u"SslHandshakeFailedError");
+
+    const AiReply proxied = gs::app::aiNetworkFailure(QNetworkReply::ProxyAuthenticationRequiredError,
+                                                      u"api.example.com"_s, u"proxy refused the login");
+    CHECK(proxied.problem.contains(u"api.example.com"));
+    CHECK_FALSE(proxied.problem.contains(u"proxy refused the login"));
+    CHECK(proxied.detail == u"proxy refused the login");
 }
 
 TEST_CASE("R11: only an error that names pictures makes the reply offer a retry without them")
@@ -685,11 +707,13 @@ TEST_CASE("a stream that breaks off, carries an error or bad arguments reports i
     overloaded += sse(R"({"type": "message_start", "message": {"usage": {}}})", "message_start");
     overloaded += sse(R"({"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}})", "error");
     const AiReply anthropic = streamed(AiKind::Anthropic, overloaded);
-    CHECK(anthropic.problem.contains(u"Overloaded"));
+    CHECK_FALSE(anthropic.problem.contains(u"Overloaded"));
+    CHECK(anthropic.detail.contains(u"Overloaded"));
     CHECK(anthropic.code == u"overloaded_error");
 
     const AiReply openAi = streamed(AiKind::OpenAi, sse(R"({"error": {"message": "context too long", "code": 400}})"));
-    CHECK(openAi.problem.contains(u"context too long"));
+    CHECK_FALSE(openAi.problem.contains(u"context too long"));
+    CHECK(openAi.detail.contains(u"context too long"));
     CHECK(openAi.code == u"400");
 
     QByteArray broken;

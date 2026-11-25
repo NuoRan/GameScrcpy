@@ -15,6 +15,7 @@ namespace gs::app {
 struct Advice {
     QString problem;
     QString action;
+    QString detail;
 };
 
 class FailureAdvice
