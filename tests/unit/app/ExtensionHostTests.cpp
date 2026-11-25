@@ -402,6 +402,9 @@ TEST_CASE("R12: an extension upgrade retires the native module before it is repl
     });
 
     writeNative("2.0.0", fs::path(GS_TEST_NATIVE_SIZES_DLL));
+    std::error_code removed;
+    fs::remove_all(fixture.builtin / "gamescrcpy.native" / "1.0.0", removed);
+    REQUIRE_FALSE(fs::exists(fixture.builtin / "gamescrcpy.native" / "1.0.0"));
     host.start(false);
     CHECK(order == QStringList{QStringLiteral("retiring"), QStringLiteral("retired")});
     CHECK(oldStillLoadedWhileRetiring);
