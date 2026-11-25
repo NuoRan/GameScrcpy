@@ -992,7 +992,7 @@ void ScriptWorkbench::noteOpening()
         return phone.started && (m_task.isEmpty() ? sameFolder(phone.folder, m_folder) : true);
     });
     const bool linked = running != m_phoneStates.end();
-    const bool connecting = m_hasLogic && !linked;
+    const bool connecting = m_hasLogic && m_task.isEmpty() && !linked;
     const QString step = reading     ? QStringLiteral("reading")
                          : compiling ? QStringLiteral("compiling")
                          : connecting ? QStringLiteral("connecting")
