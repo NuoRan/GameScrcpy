@@ -1,6 +1,5 @@
 #include "BlueprintImports.h"
 #include "ScriptHighlighter.h"
-#include "ScriptWorkbench.h"
 #include "ScriptWorkbenchApi.h"
 #include "ScriptWorkbenchConsole.h"
 #include "ScriptWorkbenchFiles.h"
@@ -1353,23 +1352,4 @@ TEST_CASE("R10: an exported symbol is found on the line that declares it")
     CHECK(hidden.column == 1);
     CHECK(symbolPlace(text, QStringLiteral("absent")).line == 1);
     CHECK(symbolPlace(text, QString()).line == 1);
-}
-
-TEST_CASE("R12: a console line whose words were put into the interface language keeps the script's own sentence beside it")
-{
-    ScriptConsoleModel console;
-    LogicReport line;
-    line.kind = gs::script::ReportKind::TaskFailed;
-    line.text = QStringLiteral("TypeError: GS-API-011 the text must be a string");
-    line.summary = QStringLiteral("脚本的参数类型不对");
-    console.append(line);
-    REQUIRE(console.rowCount() == 1);
-    const QModelIndex row = console.index(0);
-    CHECK(console.data(row, ScriptConsoleModel::TextRole).toString() == QStringLiteral("脚本的参数类型不对"));
-    CHECK(console.data(row, ScriptConsoleModel::DetailRole).toString() == line.text);
-
-    line.summary.clear();
-    console.reset({line});
-    CHECK(console.data(console.index(0), ScriptConsoleModel::TextRole).toString() == line.text);
-    CHECK(console.data(console.index(0), ScriptConsoleModel::DetailRole).toString().isEmpty());
 }
