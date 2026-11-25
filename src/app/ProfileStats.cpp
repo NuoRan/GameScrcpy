@@ -9,11 +9,14 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QFileInfoList>
 #include <QStringList>
+#include <QStringView>
 
 #include <cctype>
 #include <memory>
 #include <string>
+#include <utility>
 
 namespace gs::app {
 

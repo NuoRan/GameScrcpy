@@ -2259,7 +2259,7 @@ TEST_CASE("R12: the unsaved summary of an editor counts the keys it changed and 
     CHECK(editor.unsavedSummary().value(QStringLiteral("keys")).toInt() == 0);
     CHECK(editor.unsavedSummary().value(QStringLiteral("logicFiles")).toInt() == 0);
 
-    REQUIRE(editor.bindInput(QStringLiteral("fire"), QStringLiteral("press"), QStringLiteral("KeyR")));
+    REQUIRE(editor.setKey(QStringLiteral("fire"), QStringLiteral("inputs.press"), QStringLiteral("KeyR")));
     CHECK(editor.dirty());
     CHECK(editor.unsavedSummary().value(QStringLiteral("dirty")).toBool());
     CHECK(editor.unsavedSummary().value(QStringLiteral("keys")).toInt() == 1);

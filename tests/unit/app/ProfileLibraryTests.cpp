@@ -1413,7 +1413,7 @@ TEST_CASE("R12: the library gives the statistics of a profile once it has scanne
     write(root.filePath(QStringLiteral("demo/logic.ts")), "export function go(): void {}\n");
     write(root.filePath(QStringLiteral("demo/res/resources.json")),
           R"({"format":"gamescrcpy.resources","version":1,
-              "points":[{"name":"start","at":[0.5,0.5]}],"colors":[{"name":"red","color":"#ff0000"}]})");
+              "points":[{"name":"start","x":0.5,"y":0.5}],"colors":[{"name":"red","color":"#FF0000"}]})");
     write(root.filePath(QStringLiteral("demo/notes.txt")), "{}");
     QStringList discarded;
     ProfileLibrary library(pathOf(root.path()), deletingFolders(discarded));
