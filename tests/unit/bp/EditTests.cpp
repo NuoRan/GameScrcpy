@@ -412,6 +412,46 @@ TEST_CASE("R11: a starter is recognised as unchanged, and any edit is not")
     CHECK_FALSE(isControlStarter(widened, *camera));
 }
 
+TEST_CASE("R12: a starter made before the control field existed still counts as the default, for older files")
+{
+    std::shared_ptr<Context> hold = context("controls/holdF.gsbp");
+    const Asset made = Blueprint::starter(AssetKind::Control, *hold);
+    CHECK(isControlStarter(made, *hold));
+
+    Asset older = made;
+    for (Node& node : older.graphs.front().nodes) {
+        if (node.type == "event.control" || node.type == "get.control") {
+            REQUIRE(node.data.contains("control"));
+            node.data.erase("control");
+        }
+    }
+    CHECK(isControlStarter(older, *hold));
+    CHECK(isControlStarter(parse(writeAsset(older)), *hold));
+
+    Asset elsewhere = older;
+    bool changed = false;
+    for (Node& node : elsewhere.graphs.front().nodes) {
+        if (!changed && node.type == "event.control") {
+            node.data["control"] = "anotherControl";
+            changed = true;
+        }
+    }
+    REQUIRE(changed);
+    CHECK_FALSE(isControlStarter(elsewhere, *hold));
+
+    std::shared_ptr<Context> camera = context("controls/camera.gsbp");
+    const Asset looked = Blueprint::starter(AssetKind::Control, *camera);
+    CHECK(isControlStarter(looked, *camera));
+    Asset olderLook = looked;
+    for (Node& node : olderLook.graphs.front().nodes) {
+        if (node.type == "event.control" || node.type == "get.control") {
+            node.data.erase("control");
+        }
+    }
+    CHECK(isControlStarter(olderLook, *camera));
+    CHECK_FALSE(isControlStarter(olderLook, *hold));
+}
+
 TEST_CASE("R11: an untouched key file says it is the default, and a changed one says it is not")
 {
     std::shared_ptr<Context> hold = context("controls/holdF.gsbp");

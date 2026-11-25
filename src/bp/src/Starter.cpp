@@ -171,6 +171,23 @@ Asset controlStarter(const Context& environment, std::string_view control)
     return asset;
 }
 
+namespace {
+
+bool sameNodeData(const Node& left, const Node& right, std::string_view control)
+{
+    if (left.type != "event.control" && left.type != "get.control") {
+        return left.data.dump() == right.data.dump();
+    }
+    if (!left.data.is_object() || left.data.contains("control")) {
+        return left.data.dump() == right.data.dump();
+    }
+    nlohmann::json filled = left.data;
+    filled["control"] = std::string(control);
+    return filled.dump() == right.data.dump();
+}
+
+}
+
 bool isControlStarter(const Asset& asset, const Context& environment)
 {
     if (asset.kind != AssetKind::Control || asset.scope != Scope::Local || !asset.variables.empty()
@@ -197,7 +214,7 @@ bool isControlStarter(const Asset& asset, const Context& environment)
         const Node& left = mine.nodes[index];
         const Node& right = theirs.nodes[index];
         if (left.id != right.id || left.type != right.type || left.x != right.x || left.y != right.y
-            || left.data.dump() != right.data.dump() || left.values.dump() != right.values.dump()) {
+            || !sameNodeData(left, right, control) || left.values.dump() != right.values.dump()) {
             return false;
         }
     }
