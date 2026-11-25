@@ -554,6 +554,7 @@ if(GS_BUILD_APP)
             unit/app/CompanionShotsTests.cpp
             unit/app/CompanionSyncTests.cpp
             unit/app/ComponentLibraryTests.cpp
+            unit/app/ConnectionFlowTests.cpp
             unit/app/ControlChannelTests.cpp
             unit/app/CrashReportTests.cpp
             unit/app/DebugRecordTests.cpp
