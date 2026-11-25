@@ -41,6 +41,13 @@ struct ShellResult {
     std::string err;
 };
 
+struct PmOutcome {
+    bool ok = false;
+    std::string code;
+};
+
 [[nodiscard]] std::string shellQuote(std::string_view argument);
+
+[[nodiscard]] PmOutcome pmOutcome(std::string_view out, std::string_view err);
 
 }

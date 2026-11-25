@@ -17,8 +17,6 @@ namespace {
 
 constexpr qsizetype kMostPackageName = 255;
 constexpr std::size_t kMostOutput = 1U << 20U;
-constexpr std::string_view kSuccess = "Success";
-constexpr std::string_view kFailure = "Failure [";
 
 std::string_view trimmed(std::string_view text)
 {
@@ -192,26 +190,8 @@ std::string removeCommand(std::string_view remote)
 
 PmResult parsePmResult(std::string_view out, std::string_view err)
 {
-    bool success = false;
-    std::optional<QString> failure;
-    for (const std::string_view text : {out, err}) {
-        eachLine(text, [&success, &failure](std::string_view line) {
-            if (line == kSuccess) {
-                success = true;
-            } else if (line.starts_with(kFailure) && !failure) {
-                std::string_view inside = line.substr(kFailure.size());
-                if (const std::size_t close = inside.rfind(']'); close != std::string_view::npos) {
-                    inside = inside.substr(0, close);
-                }
-                failure = textOf(trimmed(inside.substr(0, inside.find(':'))));
-            }
-            return true;
-        });
-    }
-    if (failure) {
-        return {.ok = false, .code = *failure};
-    }
-    return {.ok = success, .code = {}};
+    const adb::PmOutcome outcome = adb::pmOutcome(out, err);
+    return {.ok = outcome.ok, .code = textOf(outcome.code)};
 }
 
 PmResult judgeAction(PackageAction action, const adb::ShellResult& result)
