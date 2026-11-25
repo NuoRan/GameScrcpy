@@ -251,6 +251,52 @@ class RobustnessTest {
     }
 
     @Test
+    void r12ResizeDisplayCarriesTheNewSizeOfAnIndependentDisplayInFourBytes() {
+        final Messages.ResizeDisplay resize = new Messages.ResizeDisplay();
+        resize.width = 1080;
+        resize.height = 2400;
+        final byte[] frame = Codec.encodeFrame(resize);
+        assertEquals("02080000000404380960", Json.toHex(frame));
+        final Message decoded = Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER, frame, 0,
+                frame.length);
+        assertEquals(1080, ((Messages.ResizeDisplay) decoded).width);
+        assertEquals(2400, ((Messages.ResizeDisplay) decoded).height);
+
+        resize.width = Messages.ResizeDisplay.MINIMUM_SIDE;
+        resize.height = Messages.ResizeDisplay.MAXIMUM_SIDE;
+        final byte[] widest = Codec.encodeFrame(resize);
+        final Messages.ResizeDisplay readBack = (Messages.ResizeDisplay) Codec.decodeFrame(FrameContext.CONTROL,
+                Direction.TO_SERVER, widest, 0, widest.length);
+        assertEquals(Messages.ResizeDisplay.MINIMUM_SIDE, readBack.width);
+        assertEquals(Messages.ResizeDisplay.MAXIMUM_SIDE, readBack.height);
+
+        resize.width = Messages.ResizeDisplay.MINIMUM_SIDE - 1;
+        assertEncodeError(EncodeError.VALUE_OUT_OF_RANGE, () -> Codec.encodeFrame(resize));
+        resize.width = 1080;
+        resize.height = Messages.ResizeDisplay.MAXIMUM_SIDE + 1;
+        assertEncodeError(EncodeError.VALUE_OUT_OF_RANGE, () -> Codec.encodeFrame(resize));
+
+        final DecodeException tooWide = assertThrows(DecodeException.class,
+                () -> Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER,
+                        Json.fromHex("02080000000420010438"), 0, 10));
+        assertEquals(DecodeError.OUT_OF_RANGE, tooWide.error());
+
+        final DecodeException shortFrame = assertThrows(DecodeException.class,
+                () -> Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER,
+                        Json.fromHex("0208000000020438"), 0, 8));
+        assertEquals(DecodeError.TRUNCATED, shortFrame.error());
+
+        final DecodeException trailing = assertThrows(DecodeException.class,
+                () -> Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER,
+                        Json.fromHex("0208000000050438096000"), 0, 11));
+        assertEquals(DecodeError.TRAILING_BYTES, trailing.error());
+
+        final DecodeException wrongDirection = assertThrows(DecodeException.class,
+                () -> Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_CLIENT, frame, 0, frame.length));
+        assertEquals(DecodeError.WRONG_DIRECTION, wrongDirection.error());
+    }
+
+    @Test
     void theCompanionContextAdmitsItsOwnMessagesAndTheKeepAliveMessagesOnly() {
         assertTrue(FrameContext.COMPANION.allows(MessageType.COMPANION_HELLO));
         assertTrue(FrameContext.COMPANION.allows(MessageType.OVERLAY_CHANGED));

@@ -321,6 +321,18 @@ def _restart_video(w: Writer, f: dict) -> None:
     w.u8(f["reason"])
 
 
+RESIZE_DISPLAY_MIN = 8
+RESIZE_DISPLAY_MAX = 8192
+
+
+@message("ResizeDisplay", 0x0208, "control")
+def _resize_display(w: Writer, f: dict) -> None:
+    assert RESIZE_DISPLAY_MIN <= f["width"] <= RESIZE_DISPLAY_MAX
+    assert RESIZE_DISPLAY_MIN <= f["height"] <= RESIZE_DISPLAY_MAX
+    w.u16(f["width"])
+    w.u16(f["height"])
+
+
 @message("ConfigureAudio", 0x0211, "control")
 def _configure_audio(w: Writer, f: dict) -> None:
     w.boolean(f["enabled"])
@@ -887,6 +899,10 @@ def media_config_vectors() -> list[dict]:
         ok("set-video-priority-latency", "SetVideoPriority", {"priority": "latency"}),
         ok("restart-video-key-frame-timeout", "RestartVideo", {"reason": RESTART_VIDEO_REASON_KEY_FRAME_TIMEOUT}),
         ok("restart-video-reserved-reason", "RestartVideo", {"reason": 2}),
+        ok("resize-display-typical", "ResizeDisplay", {"width": 1080, "height": 2400}),
+        ok("resize-display-landscape", "ResizeDisplay", {"width": 2400, "height": 1080}),
+        ok("resize-display-minimum", "ResizeDisplay", {"width": RESIZE_DISPLAY_MIN, "height": RESIZE_DISPLAY_MIN}),
+        ok("resize-display-maximum", "ResizeDisplay", {"width": RESIZE_DISPLAY_MAX, "height": RESIZE_DISPLAY_MAX}),
         ok("configure-audio-enabled", "ConfigureAudio", {"enabled": True, "bitrate": 128000,
                                                          "source": "system", "dup": False}),
         ok("configure-audio-disabled", "ConfigureAudio", {"enabled": False, "bitrate": 0,
@@ -1458,6 +1474,14 @@ def malformed_vectors() -> list[dict]:
             raw_frame(0x0206, b"\x01\x00")),
         bad("restart-video-trailing", "control", "toServer", "TrailingBytes",
             raw_frame(0x0207, b"\x01\x00")),
+        bad("resize-display-too-narrow", "control", "toServer", "OutOfRange",
+            raw_frame(0x0208, struct.pack(">HH", RESIZE_DISPLAY_MIN - 1, 1080))),
+        bad("resize-display-too-wide", "control", "toServer", "OutOfRange",
+            raw_frame(0x0208, struct.pack(">HH", RESIZE_DISPLAY_MAX + 1, 1080))),
+        bad("resize-display-truncated", "control", "toServer", "Truncated",
+            raw_frame(0x0208, struct.pack(">H", 1080))),
+        bad("resize-display-trailing", "control", "toServer", "TrailingBytes",
+            raw_frame(0x0208, struct.pack(">HHB", 1080, 2400, 0))),
         bad("start-home-trailing", "control", "toServer", "TrailingBytes",
             raw_frame(0x030C, b"\x00")),
         bad("channel-open-control-channel", "handshake", "toServer", "InvalidEnum",

@@ -202,6 +202,50 @@
       "hex": "02070000000102"
     },
     {
+      "name": "resize-display-typical",
+      "message": "ResizeDisplay",
+      "channel": "control",
+      "direction": "toServer",
+      "fields": {
+        "width": 1080,
+        "height": 2400
+      },
+      "hex": "02080000000404380960"
+    },
+    {
+      "name": "resize-display-landscape",
+      "message": "ResizeDisplay",
+      "channel": "control",
+      "direction": "toServer",
+      "fields": {
+        "width": 2400,
+        "height": 1080
+      },
+      "hex": "02080000000409600438"
+    },
+    {
+      "name": "resize-display-minimum",
+      "message": "ResizeDisplay",
+      "channel": "control",
+      "direction": "toServer",
+      "fields": {
+        "width": 8,
+        "height": 8
+      },
+      "hex": "02080000000400080008"
+    },
+    {
+      "name": "resize-display-maximum",
+      "message": "ResizeDisplay",
+      "channel": "control",
+      "direction": "toServer",
+      "fields": {
+        "width": 8192,
+        "height": 8192
+      },
+      "hex": "02080000000420002000"
+    },
+    {
       "name": "configure-audio-enabled",
       "message": "ConfigureAudio",
       "channel": "control",

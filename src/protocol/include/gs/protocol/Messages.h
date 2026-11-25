@@ -40,6 +40,7 @@ enum class MessageType : std::uint16_t {
     SetVideoPaused = 0x0205,
     SetVideoPriority = 0x0206,
     RestartVideo = 0x0207,
+    ResizeDisplay = 0x0208,
     ConfigureAudio = 0x0211,
 
     SetClipboard = 0x0301,
@@ -627,6 +628,25 @@ struct RestartVideo {
     }
 
     friend bool operator==(const RestartVideo&, const RestartVideo&) = default;
+};
+
+struct ResizeDisplay {
+    static constexpr MessageType kType = MessageType::ResizeDisplay;
+    static constexpr std::string_view kName = "ResizeDisplay";
+    static constexpr std::uint16_t kMinimumSide = 8;
+    static constexpr std::uint16_t kMaximumSide = 8192;
+
+    std::uint16_t width = 0;
+    std::uint16_t height = 0;
+
+    template <typename V, typename Self>
+    static void visit(V& v, Self& m)
+    {
+        v.u16Range("width", m.width, kMinimumSide, kMaximumSide);
+        v.u16Range("height", m.height, kMinimumSide, kMaximumSide);
+    }
+
+    friend bool operator==(const ResizeDisplay&, const ResizeDisplay&) = default;
 };
 
 struct ConfigureAudio {
