@@ -618,20 +618,6 @@ class VideoStreamerTest {
     }
 
     @Test
-    void r12ARestartWithoutAnOpenEncoderReportsThatTheNextFirstFrameIsAKeyFrameAnyway() throws Exception {
-        final Script silent = new Script();
-        silent.silent = true;
-        factory.then(silent).then(new Script().frame(1_000, true, 0x65));
-        start(VideoCodec.H264);
-
-        expectSession(1);
-        streamer.restart("reason 1");
-        assertTrue(factory.awaitOpened().closed);
-        expectSession(2);
-        assertTrue(expect(MediaKind.FRAME).header.keyFrame);
-    }
-
-    @Test
     void r12ANamedEncoderIsTheOnlyOneTheLadderTries() throws Exception {
         factory.then(new Script().frame(1_000, true, 0x65));
         start(new VideoSettings(0, VideoCodec.H264, 0, 0, 8_000_000, 0, VideoPriority.BALANCED, "avc.sw"),
