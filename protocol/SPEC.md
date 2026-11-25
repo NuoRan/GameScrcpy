@@ -126,7 +126,7 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
 8. 负载有剩余字节 → `TrailingBytes`
 9. 消息级约束不满足 → `OutOfRange`（`TouchFrame`：同一帧内 `pointerId` 重复；`DeviceStatus`：`batteryPercent` 不在 0–100 且不是 255，或 `cpuPermille` 不在 0–1000 且不是 65535；`ScreenshotChunk`：`index` 不小于 `total`；`CompanionSettingChange`：`change` 为 0，或 `value` 不在 `item` 允许的范围内）
 
-媒体包：包头不足 20 字节 → `Truncated`；`kind` 非法 → `InvalidEnum`；`flags` 含本 kind 不允许的位 → `ReservedBitsSet`；`session` 为 0 → `OutOfRange`；kind 0 / 1 的 `ptsUs` 或 `encodeDelayUs` 非 0 → `OutOfRange`；带重复帧位而 `size` 非 0、位 0 非 0 或位 1 为 0 → `OutOfRange`；`size` 超上限 → `FrameTooLarge`；负载不足 → `Truncated`；会话描述按字段解码；负载有剩余 → `TrailingBytes`。
+媒体包：包头不足 20 字节 → `Truncated`；`kind` 非法 → `InvalidEnum`；`flags` 含本 kind 不允许的位 → `ReservedBitsSet`；`session` 为 0 → `OutOfRange`；kind 0 / 1 的 `ptsUs` 或 `encodeDelayUs` 非 0 → `OutOfRange`；带重复帧位而 `size` 非 0、`encodeDelayUs` 非 0、位 0 非 0 或位 1 为 0 → `OutOfRange`；`size` 超上限 → `FrameTooLarge`；负载不足 → `Truncated`；会话描述按字段解码；负载有剩余 → `TrailingBytes`。
 
 单个字段：
 - 定长字段字节不足 → `Truncated`

@@ -182,8 +182,8 @@ Expected<MediaHeader, DecodeError> decodeMediaHeader(MediaChannel channel,
     if (kind != MediaKind::Frame && (header.ptsUs != 0 || header.encodeDelayUs != 0)) {
         return makeUnexpected(DecodeError::OutOfRange);
     }
-    if (header.repeated &&
-        (header.keyFrame || !header.discardable || header.size != 0 || header.encodeDelayUs != 0)) {
+    if (header.repeated && (header.keyFrame || !header.discardable || header.size != 0 ||
+                            header.encodeDelayUs != 0)) {
         return makeUnexpected(DecodeError::OutOfRange);
     }
     if (header.size > payloadLimit(channel)) {

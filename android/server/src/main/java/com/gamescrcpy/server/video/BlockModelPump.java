@@ -97,6 +97,7 @@ final class BlockModelPump {
     private boolean drainScheduled;
     private boolean queueing;
     private boolean frameAfterRequest;
+    private boolean encoded;
     private EncoderException failure;
     private EncodingSession.Output inUse;
     private long dropped;
@@ -206,6 +207,7 @@ final class BlockModelPump {
                 return false;
             }
             if (kind == EncodingSession.Kind.FRAME) {
+                encoded = true;
                 while (!awaiting.isEmpty() && awaiting.peekFirst().ptsUs <= ptsUs) {
                     awaiting.pollFirst().held.release();
                 }
@@ -405,7 +407,7 @@ final class BlockModelPump {
                 final boolean fresh = pending != null;
                 final Held candidate = fresh ? pending : last != null && frameAfterRequest ? last : null;
                 if (candidate == null) {
-                    if (last == null || !repeatDueLocked()) {
+                    if (last == null || !encoded || !repeatDueLocked()) {
                         return;
                     }
                     final long nowUs = clock.nowNanos() / 1000;
