@@ -396,3 +396,24 @@ TEST_CASE("R12: renaming a file a migration wrote moves it in the record, so und
     CHECK_FALSE(std::filesystem::exists(under(folder, "按键")));
     CHECK(readFile(folder / "logic.gsbp") == oldLogicJson());
 }
+
+TEST_CASE("R12: the migration notice is said once and remembered across a reopen")
+{
+    bp_test::Scratch scratch;
+    const std::filesystem::path folder = scratch.path() / "old";
+    writeFile(folder / "profile.json", oldProfileJson());
+    writeFile(folder / "logic.gsbp", oldLogicJson());
+    REQUIRE_FALSE(gs::bp::migrationState(folder).noticeSeen);
+    REQUIRE(gs::bp::migrateProfile(folder).done);
+    CHECK_FALSE(gs::bp::migrationState(folder).noticeSeen);
+    REQUIRE(gs::bp::markMigrationNoticeSeen(folder));
+    CHECK(gs::bp::migrationState(folder).noticeSeen);
+    REQUIRE(gs::bp::markMigrationNoticeSeen(folder));
+    CHECK(gs::bp::migrationState(folder).noticeSeen);
+    CHECK(gs::bp::migrationState(folder).done);
+
+    std::string problem;
+    REQUIRE(gs::bp::restoreMigration(folder, problem));
+    CHECK(gs::bp::migrationState(folder).needed);
+    CHECK_FALSE(gs::bp::markMigrationNoticeSeen(folder));
+}
