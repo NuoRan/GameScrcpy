@@ -83,7 +83,6 @@ public:
     Q_INVOKABLE QString title(const QString& id, const QString& target = {}) const;
     Q_INVOKABLE QString icon(const QString& id) const;
     Q_INVOKABLE QString shortcutText(const QString& id) const;
-    Q_INVOKABLE QString shortcutOf(const QString& id) const;
     Q_INVOKABLE QStringList shortcutCaps(const QString& id) const;
     Q_INVOKABLE QVariantMap device(const QString& serial) const;
 

@@ -730,18 +730,18 @@ void AppSettings::setShortcuts(const std::map<std::string, std::string, std::les
     m_file.update(next);
 }
 
-const std::map<std::string, std::string, std::less<>>& AppSettings::globalShortcuts() const
+const std::vector<std::string>& AppSettings::globalShortcuts() const
 {
     return m_file.document().globalShortcuts;
 }
 
-void AppSettings::setGlobalShortcuts(const std::map<std::string, std::string, std::less<>>& shortcuts)
+void AppSettings::setGlobalShortcuts(const std::vector<std::string>& commands)
 {
-    if (shortcuts == m_file.document().globalShortcuts) {
+    if (commands == m_file.document().globalShortcuts) {
         return;
     }
     settings::Settings next = m_file.document();
-    next.globalShortcuts = shortcuts;
+    next.globalShortcuts = commands;
     m_file.update(next);
 }
 

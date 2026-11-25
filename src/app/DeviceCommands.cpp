@@ -607,8 +607,8 @@ void addHubCommands(CommandTable& table, DeviceCommandHost& host, const UiReques
     addUi(table, request, "app.assistant", GS_TRANSLATE_NOOP("Commands", "AI assistant"),
           GS_TRANSLATE_NOOP("Commands", "ai assistant chat ask question help bubble"), "sparkles",
           CommandScope::Global, QKeyCombination(Qt::ControlModifier, Qt::Key_J));
-    addUi(table, request, "app.mainWindow", GS_TRANSLATE_NOOP("Commands", "Show the main window"),
-          GS_TRANSLATE_NOOP("Commands", "show open main window hub bring forward"), "monitor");
+    addUi(table, request, "app.mainWindow", GS_TRANSLATE_NOOP("Commands", "Show or hide the main window"),
+          GS_TRANSLATE_NOOP("Commands", "show open hide main window hub bring forward"), "monitor");
 
     const auto mirroring = [&host] {
         const std::vector<DeviceFacts> facts = host.devices();

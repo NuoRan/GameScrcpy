@@ -100,8 +100,8 @@ public:
 
     [[nodiscard]] const std::map<std::string, std::string, std::less<>>& shortcuts() const;
     void setShortcuts(const std::map<std::string, std::string, std::less<>>& shortcuts);
-    [[nodiscard]] const std::map<std::string, std::string, std::less<>>& globalShortcuts() const;
-    void setGlobalShortcuts(const std::map<std::string, std::string, std::less<>>& shortcuts);
+    [[nodiscard]] const std::vector<std::string>& globalShortcuts() const;
+    void setGlobalShortcuts(const std::vector<std::string>& commands);
     [[nodiscard]] QString lastFileFolder() const;
     void setLastFileFolder(const QString& folder);
     Q_INVOKABLE QUrl dialogFolder(const QString& purpose) const;

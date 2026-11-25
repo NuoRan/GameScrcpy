@@ -5,11 +5,14 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QVariantList>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
 #include <array>
+#include <cstdint>
 #include <map>
+#include <optional>
 #include <string_view>
 
 class QJSEngine;
@@ -19,12 +22,17 @@ namespace gs::app {
 
 class Commands;
 
+[[nodiscard]] std::optional<std::uint32_t> hotkeyVirtualKey(Qt::Key key, Qt::KeyboardModifiers modifiers);
+[[nodiscard]] bool hotkeyMouseButton(Qt::Key key) noexcept;
+
 class GlobalHotkeys final : public QObject, private QAbstractNativeEventFilter
 {
     Q_OBJECT
     QML_ELEMENT
     QML_SINGLETON
-    Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged FINAL)
+    Q_PROPERTY(QVariantList globals READ globals NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantList eligible READ eligible CONSTANT FINAL)
+    Q_PROPERTY(QVariantMap problems READ problems NOTIFY changed FINAL)
 
 public:
     static constexpr std::array<std::string_view, 4> kCommands{
@@ -36,43 +44,49 @@ public:
     GlobalHotkeys& operator=(const GlobalHotkeys&) = delete;
 
     static GlobalHotkeys* create(QQmlEngine* qmlEngine, QJSEngine* jsEngine);
-    [[nodiscard]] static bool mayBeGlobal(const QString& command);
-    void setCommands(Commands* commands) { m_commands = commands; }
+    static bool mayBeGlobal(const QString& command);
 
-    [[nodiscard]] bool active() const noexcept { return m_active; }
-    void setActive(bool active);
+    void setCommands(Commands* commands);
+    void reload();
 
-    Q_INVOKABLE [[nodiscard]] bool allowed(const QString& command) const;
-    Q_INVOKABLE [[nodiscard]] QString keyOf(const QString& command) const;
+    Q_INVOKABLE [[nodiscard]] bool isGlobal(const QString& command) const;
+    Q_INVOKABLE void setGlobal(const QString& command, bool global);
     Q_INVOKABLE [[nodiscard]] QString problemOf(const QString& command) const;
-    Q_INVOKABLE [[nodiscard]] QStringList keyCapsOf(const QString& command) const;
-    Q_INVOKABLE bool setKey(const QString& command, const QString& keys);
-    Q_INVOKABLE void clearKey(const QString& command);
     Q_INVOKABLE [[nodiscard]] int registeredCount() const noexcept
     {
         return static_cast<int>(m_registered.size());
     }
 
+    [[nodiscard]] bool handleMessage(const void* message);
+    [[nodiscard]] std::optional<std::uint32_t> registeredKeyOf(const QString& command) const;
+    [[nodiscard]] std::optional<int> registeredIdOf(const QString& command) const;
+
+    [[nodiscard]] QVariantList globals() const;
+    [[nodiscard]] QVariantList eligible() const;
+    [[nodiscard]] QVariantMap problems() const;
+
 signals:
-    void activeChanged();
     void changed();
-    void pressed(const QString& command);
 
 protected:
     bool nativeEventFilter(const QByteArray& eventType, void* message, qintptr* result) override;
 
 private:
+    struct Registered {
+        QString command;
+        std::uint32_t key = 0;
+    };
+
     void reload();
     void unregisterAll();
-    [[nodiscard]] bool registerOne(int id, const QString& command, const QString& keys);
+    [[nodiscard]] bool registerOne(int id, const QString& command, std::uint32_t key);
     void noteProblem(const QString& command, const QString& problem);
-    void store(const std::map<std::string, std::string, std::less<>>& keys);
 
     static inline GlobalHotkeys* s_instance = nullptr;
 
-    bool m_active = false;
     Commands* m_commands = nullptr;
-    std::map<int, QString, std::less<>> m_registered;
+    QMetaObject::Connection m_shortcutsChanged;
+    std::map<int, Registered, std::less<>> m_registered;
     QHash<QString, QString> m_problems;
 };
 

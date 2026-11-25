@@ -726,7 +726,10 @@ Window {
                 AiChats.toggle()
                 return
             case "app.mainWindow":
-                root.bringForward()
+                if (root.visible && root.active)
+                    root.keepInTray()
+                else
+                    root.bringForward()
                 return
             case "device.settings": {
                 if (devicesPage.openCaptureSheet(target)) {

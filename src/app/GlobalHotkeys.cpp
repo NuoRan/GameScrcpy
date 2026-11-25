@@ -5,11 +5,13 @@
 
 #include <QCoreApplication>
 #include <QKeySequence>
+#include <QStringList>
 
 #include <windows.h>
 
 #include <algorithm>
 #include <optional>
+#include <string>
 #include <utility>
 
 namespace gs::app {
@@ -28,18 +30,139 @@ QString invalidProblem()
     return QCoreApplication::translate("GlobalHotkeys", "These keys cannot be a global shortcut");
 }
 
-std::optional<UINT> virtualKeyOf(Qt::Key key)
+QString mouseProblem()
 {
-    if (key == Qt::Key_unknown || key == Qt::Key(0)) {
-        return std::nullopt;
-    }
-    const int native = QKeySequence(key)[0].toCombined() & ~Qt::KeyboardModifierMask;
-    if (native <= 0 || native > 0xFF) {
-        return std::nullopt;
-    }
-    return static_cast<UINT>(native);
+    return QCoreApplication::translate("GlobalHotkeys", "Mouse buttons cannot be global shortcuts");
 }
 
+std::optional<std::uint32_t> functionKey(Qt::Key key)
+{
+    const int first = static_cast<int>(Qt::Key_F1);
+    const int last = static_cast<int>(Qt::Key_F35);
+    const int value = static_cast<int>(key);
+    if (value < first || value > last) {
+        return std::nullopt;
+    }
+    const int number = value - first + 1;
+    if (number > 24) {
+        return std::nullopt;
+    }
+    return static_cast<std::uint32_t>(VK_F1 + number - 1);
+}
+
+std::optional<std::uint32_t> namedKey(Qt::Key key)
+{
+    switch (key) {
+    case Qt::Key_Left:
+        return VK_LEFT;
+    case Qt::Key_Right:
+        return VK_RIGHT;
+    case Qt::Key_Up:
+        return VK_UP;
+    case Qt::Key_Down:
+        return VK_DOWN;
+    case Qt::Key_Home:
+        return VK_HOME;
+    case Qt::Key_End:
+        return VK_END;
+    case Qt::Key_PageUp:
+        return VK_PRIOR;
+    case Qt::Key_PageDown:
+        return VK_NEXT;
+    case Qt::Key_Insert:
+        return VK_INSERT;
+    case Qt::Key_Delete:
+        return VK_DELETE;
+    case Qt::Key_Space:
+        return VK_SPACE;
+    case Qt::Key_Tab:
+        return VK_TAB;
+    case Qt::Key_Return:
+    case Qt::Key_Enter:
+        return VK_RETURN;
+    case Qt::Key_Backspace:
+        return VK_BACK;
+    case Qt::Key_Escape:
+        return VK_ESCAPE;
+    case Qt::Key_Pause:
+        return VK_PAUSE;
+    case Qt::Key_Print:
+        return VK_SNAPSHOT;
+    case Qt::Key_CapsLock:
+        return VK_CAPITAL;
+    case Qt::Key_NumLock:
+        return VK_NUMLOCK;
+    case Qt::Key_ScrollLock:
+        return VK_SCROLL;
+    default:
+        return std::nullopt;
+    }
+}
+
+std::optional<std::uint32_t> keypadKey(Qt::Key key)
+{
+    if (key >= Qt::Key_0 && key <= Qt::Key_9) {
+        return static_cast<std::uint32_t>(VK_NUMPAD0 + (static_cast<int>(key) - static_cast<int>(Qt::Key_0)));
+    }
+    switch (key) {
+    case Qt::Key_Asterisk:
+        return VK_MULTIPLY;
+    case Qt::Key_Plus:
+        return VK_ADD;
+    case Qt::Key_Minus:
+        return VK_SUBTRACT;
+    case Qt::Key_Period:
+        return VK_DECIMAL;
+    case Qt::Key_Slash:
+        return VK_DIVIDE;
+    default:
+        return std::nullopt;
+    }
+}
+
+std::optional<std::uint32_t> typedKey(Qt::Key key)
+{
+    const int value = static_cast<int>(key);
+    if (value < 0x20 || value > 0xFF) {
+        return std::nullopt;
+    }
+    const SHORT scanned = VkKeyScanW(static_cast<WCHAR>(value));
+    if (scanned == -1) {
+        return std::nullopt;
+    }
+    return static_cast<std::uint32_t>(scanned & 0xFF);
+}
+
+}
+
+std::optional<std::uint32_t> hotkeyVirtualKey(Qt::Key key, Qt::KeyboardModifiers modifiers)
+{
+    if (key == Qt::Key_unknown || key == Qt::Key(0) || hotkeyMouseButton(key)) {
+        return std::nullopt;
+    }
+    if (modifiers.testFlag(Qt::KeypadModifier)) {
+        if (const std::optional<std::uint32_t> pad = keypadKey(key)) {
+            return pad;
+        }
+    }
+    const int value = static_cast<int>(key);
+    if ((value >= '0' && value <= '9') || (value >= 'A' && value <= 'Z')) {
+        return static_cast<std::uint32_t>(value);
+    }
+    if (const std::optional<std::uint32_t> fn = functionKey(key)) {
+        return fn;
+    }
+    if (const std::optional<std::uint32_t> named = namedKey(key)) {
+        return named;
+    }
+    return typedKey(key);
+}
+
+bool hotkeyMouseButton(Qt::Key key) noexcept
+{
+    constexpr Qt::Key kFirst = static_cast<Qt::Key>(0x01fff101);
+    constexpr Qt::Key kLast = static_cast<Qt::Key>(0x01fff103);
+    return key >= kFirst && key <= kLast;
 }
 
 GlobalHotkeys::GlobalHotkeys(QObject* parent)
@@ -56,6 +179,9 @@ GlobalHotkeys::GlobalHotkeys(QObject* parent)
 GlobalHotkeys::~GlobalHotkeys()
 {
     unregisterAll();
+    if (m_shortcutsChanged) {
+        QObject::disconnect(m_shortcutsChanged);
+    }
     if (s_instance == this) {
         s_instance = nullptr;
         if (QCoreApplication* application = QCoreApplication::instance()) {
@@ -78,20 +204,29 @@ bool GlobalHotkeys::mayBeGlobal(const QString& command)
     });
 }
 
-bool GlobalHotkeys::allowed(const QString& command) const
+void GlobalHotkeys::setCommands(Commands* commands)
 {
-    return m_active && mayBeGlobal(command);
+    if (commands == m_commands) {
+        return;
+    }
+    if (m_shortcutsChanged) {
+        QObject::disconnect(m_shortcutsChanged);
+    }
+    m_commands = commands;
+    if (m_commands != nullptr) {
+        m_shortcutsChanged = QObject::connect(m_commands, &Commands::shortcutsChanged, this, [this] { reload(); });
+    }
+    reload();
 }
 
-QString GlobalHotkeys::keyOf(const QString& command) const
+bool GlobalHotkeys::isGlobal(const QString& command) const
 {
     const AppSettings* settings = AppSettings::instance();
     if (settings == nullptr) {
-        return {};
+        return false;
     }
-    const auto& stored = settings->globalShortcuts();
-    const auto found = stored.find(command.toStdString());
-    return found == stored.end() ? QString() : QString::fromStdString(found->second);
+    const std::vector<std::string>& global = settings->globalShortcuts();
+    return std::ranges::find(global, command.toStdString()) != global.end();
 }
 
 QString GlobalHotkeys::problemOf(const QString& command) const
@@ -99,81 +234,87 @@ QString GlobalHotkeys::problemOf(const QString& command) const
     return m_problems.value(command);
 }
 
-QStringList GlobalHotkeys::keyCapsOf(const QString& command) const
+QVariantList GlobalHotkeys::globals() const
 {
-    return Commands::keyCaps(Commands::parseKeys(keyOf(command)));
+    QVariantList list;
+    for (const std::string_view command : kCommands) {
+        const QString name = QString::fromUtf8(command.data(), static_cast<qsizetype>(command.size()));
+        if (isGlobal(name)) {
+            list.append(name);
+        }
+    }
+    return list;
 }
 
-bool GlobalHotkeys::setKey(const QString& command, const QString& keys)
+QVariantList GlobalHotkeys::eligible() const
+{
+    QVariantList list;
+    for (const std::string_view command : kCommands) {
+        list.append(QString::fromUtf8(command.data(), static_cast<qsizetype>(command.size())));
+    }
+    return list;
+}
+
+QVariantMap GlobalHotkeys::problems() const
+{
+    QVariantMap map;
+    for (auto it = m_problems.constBegin(); it != m_problems.constEnd(); ++it) {
+        map.insert(it.key(), it.value());
+    }
+    return map;
+}
+
+void GlobalHotkeys::setGlobal(const QString& command, bool global)
 {
     if (!mayBeGlobal(command)) {
-        return false;
+        return;
     }
     AppSettings* settings = AppSettings::instance();
     if (settings == nullptr) {
-        return false;
+        return;
     }
-    std::map<std::string, std::string, std::less<>> stored = settings->globalShortcuts();
+    std::vector<std::string> stored = settings->globalShortcuts();
     const std::string id = command.toStdString();
-    if (keys.isEmpty()) {
-        stored.erase(id);
+    const auto found = std::ranges::find(stored, id);
+    if (global && found == stored.end()) {
+        stored.push_back(id);
+    } else if (!global && found != stored.end()) {
+        stored.erase(found);
     } else {
-        stored.insert_or_assign(id, keys.toStdString());
-    }
-    store(stored);
-    return true;
-}
-
-void GlobalHotkeys::clearKey(const QString& command)
-{
-    static_cast<void>(setKey(command, QString()));
-}
-
-void GlobalHotkeys::store(const std::map<std::string, std::string, std::less<>>& keys)
-{
-    AppSettings* settings = AppSettings::instance();
-    if (settings == nullptr) {
         return;
     }
-    settings->setGlobalShortcuts(keys);
+    settings->setGlobalShortcuts(stored);
     reload();
-}
-
-void GlobalHotkeys::setActive(bool active)
-{
-    if (active == m_active) {
-        return;
-    }
-    m_active = active;
-    emit activeChanged();
-    if (m_active) {
-        reload();
-    } else {
-        unregisterAll();
-    }
 }
 
 void GlobalHotkeys::reload()
 {
     unregisterAll();
     m_problems.clear();
-    if (!m_active) {
-        emit changed();
-        return;
-    }
     const AppSettings* settings = AppSettings::instance();
-    if (settings == nullptr) {
-        emit changed();
-        return;
-    }
     int id = kFirstId;
-    for (const auto& [command, keys] : settings->globalShortcuts()) {
-        const QString name = QString::fromStdString(command);
-        if (!mayBeGlobal(name) || keys.empty()) {
-            continue;
+    if (settings != nullptr && m_commands != nullptr) {
+        for (const std::string& command : settings->globalShortcuts()) {
+            const QString name = QString::fromStdString(command);
+            if (!mayBeGlobal(name)) {
+                continue;
+            }
+            const QKeyCombination keys = m_commands->shortcut(name);
+            if (keys.key() == Qt::Key_unknown || keys.key() == Qt::Key(0)) {
+                continue;
+            }
+            if (hotkeyMouseButton(keys.key())) {
+                noteProblem(name, mouseProblem());
+                continue;
+            }
+            const std::optional<std::uint32_t> key = hotkeyVirtualKey(keys.key(), keys.keyboardModifiers());
+            if (!key) {
+                noteProblem(name, invalidProblem());
+                continue;
+            }
+            registerOne(id, name, *key);
+            ++id;
         }
-        registerOne(id, name, QString::fromStdString(keys));
-        ++id;
     }
     emit changed();
 }
@@ -186,16 +327,11 @@ void GlobalHotkeys::unregisterAll()
     m_registered.clear();
 }
 
-bool GlobalHotkeys::registerOne(int id, const QString& command, const QString& keys)
+bool GlobalHotkeys::registerOne(int id, const QString& command, std::uint32_t key)
 {
-    const QKeyCombination combination = Commands::parseKeys(keys);
-    const std::optional<UINT> key = virtualKeyOf(combination.key());
-    if (!key) {
-        noteProblem(command, invalidProblem());
-        return false;
-    }
+    const QKeyCombination keys = m_commands != nullptr ? m_commands->shortcut(command) : QKeyCombination();
     UINT flags = MOD_NOREPEAT;
-    const Qt::KeyboardModifiers modifiers = combination.keyboardModifiers();
+    const Qt::KeyboardModifiers modifiers = keys.keyboardModifiers();
     if (modifiers.testFlag(Qt::ControlModifier)) {
         flags |= MOD_CONTROL;
     }
@@ -208,11 +344,11 @@ bool GlobalHotkeys::registerOne(int id, const QString& command, const QString& k
     if (modifiers.testFlag(Qt::MetaModifier)) {
         flags |= MOD_WIN;
     }
-    if (RegisterHotKey(nullptr, id, flags, *key) == FALSE) {
-        noteProblem(command, registerProblem());
+    if (RegisterHotKey(nullptr, id, flags, key) == FALSE) {
+        noteProblem(command, GetLastError() == ERROR_HOTKEY_ALREADY_REGISTERED ? registerProblem() : invalidProblem());
         return false;
     }
-    m_registered.insert_or_assign(id, command);
+    m_registered.insert_or_assign(id, Registered{.command = command, .key = key});
     return true;
 }
 
@@ -222,9 +358,29 @@ void GlobalHotkeys::noteProblem(const QString& command, const QString& problem)
     qWarning("global shortcut for %s is not registered: %s", qUtf8Printable(command), qUtf8Printable(problem));
 }
 
-bool GlobalHotkeys::nativeEventFilter(const QByteArray& eventType, void* message, qintptr*)
+std::optional<std::uint32_t> GlobalHotkeys::registeredKeyOf(const QString& command) const
 {
-    if (!m_active || eventType != "windows_generic_MSG" || message == nullptr) {
+    for (const auto& entry : m_registered) {
+        if (entry.second.command == command) {
+            return entry.second.key;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<int> GlobalHotkeys::registeredIdOf(const QString& command) const
+{
+    for (const auto& entry : m_registered) {
+        if (entry.second.command == command) {
+            return entry.first;
+        }
+    }
+    return std::nullopt;
+}
+
+bool GlobalHotkeys::handleMessage(const void* message)
+{
+    if (message == nullptr) {
         return false;
     }
     const auto* msg = static_cast<const MSG*>(message);
@@ -235,15 +391,25 @@ bool GlobalHotkeys::nativeEventFilter(const QByteArray& eventType, void* message
     if (found == m_registered.end()) {
         return false;
     }
-    const QString command = found->second;
     if (m_commands != nullptr) {
+        const QString command = found->second.command;
         if (!m_commands->isEnabled(command) || !m_commands->trigger(command)) {
             qInfo("the global shortcut for %s did nothing now", qUtf8Printable(command));
-            return false;
         }
     }
-    emit pressed(command);
-    return false;
+    return true;
+}
+
+bool GlobalHotkeys::nativeEventFilter(const QByteArray& eventType, void* message, qintptr* result)
+{
+    if (eventType != "windows_generic_MSG") {
+        return false;
+    }
+    const bool handled = handleMessage(message);
+    if (handled && result != nullptr) {
+        *result = 0;
+    }
+    return handled;
 }
 
 }

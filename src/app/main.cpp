@@ -850,14 +850,7 @@ int main(int argc, char* argv[])
         return mirror != nullptr && mirror->handleEscape();
     });
     app.installEventFilter(&shortcutDispatcher);
-    QObject::connect(&globalHotkeys, &gs::app::GlobalHotkeys::pressed, &commands,
-                     [&commands](const QString& command) {
-                         if (!commands.isEnabled(command) || !commands.trigger(command)) {
-                             qInfo("the global shortcut for %s did nothing", qUtf8Printable(command));
-                         }
-                     });
     globalHotkeys.setCommands(&commands);
-    globalHotkeys.setActive(true);
     QObject::connect(&devices, &QAbstractItemModel::dataChanged, &commands,
                      [&commands](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
                          const bool pictureOnly = !roles.isEmpty() && std::ranges::all_of(roles, [](int role) {

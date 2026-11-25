@@ -1018,7 +1018,7 @@ struct Settings {
     std::map<std::string, std::string, std::less<>> folders;
     Hints hints;
     std::map<std::string, std::string, std::less<>> shortcuts;
-    std::map<std::string, std::string, std::less<>> globalShortcuts;
+    std::vector<std::string> globalShortcuts;
     ExtensionStates extensions;
     Mcp mcp;
     Assistant assistant;
@@ -1054,7 +1054,7 @@ struct Settings {
         v.textMap("folders", m.folders, kMaxFolderPurposeLength, kMaxFolderLength);
         v.object("hints", m.hints);
         v.textMap("shortcuts", m.shortcuts, kMaxCommandIdLength, kMaxKeysLength);
-        v.textMap("globalShortcuts", m.globalShortcuts, kMaxCommandIdLength, kMaxKeysLength);
+        v.textList("globalShortcuts", m.globalShortcuts, kMaxCommandIdLength, kMaxCommandIdLength);
         v.map("extensions", m.extensions, kMaxExtensionIdLength);
         v.object("mcp", m.mcp, Page::Ai);
         v.object("assistant", m.assistant, Page::Assistant);

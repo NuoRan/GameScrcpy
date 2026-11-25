@@ -372,11 +372,6 @@ QString Commands::shortcutText(const QString& id) const
     return keyText(shortcut(id));
 }
 
-QString Commands::shortcutOf(const QString& id) const
-{
-    return portableKeys(shortcut(id));
-}
-
 QStringList Commands::shortcutCaps(const QString& id) const
 {
     return keyCaps(shortcut(id));
