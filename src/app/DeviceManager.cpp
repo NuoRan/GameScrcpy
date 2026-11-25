@@ -1532,7 +1532,7 @@ void DeviceManager::showAdbConsole(const QString& serial)
         delete console;
         return;
     }
-    component.setInitialProperties(window, {{QStringLiteral("console"), QVariant::fromValue(console)}});
+    component.setInitialProperties(window, {{QStringLiteral("adb"), QVariant::fromValue(console)}});
     component.completeCreate();
     console->setParent(window);
     m_graphics->share(*window);
