@@ -16,6 +16,7 @@ final class VideoPackets {
 
     private final Sink sink;
     private final byte[] header = new byte[Constants.MEDIA_HEADER_SIZE];
+    private final ByteBuffer empty = ByteBuffer.allocate(0);
 
     VideoPackets(Sink sink) {
         this.sink = sink;
@@ -35,6 +36,6 @@ final class VideoPackets {
     void frame(int session, int flags, long ptsUs, long encodeDelayUs, ByteBuffer data) throws IOException {
         Media.writeHeader(header, 0, MediaChannel.VIDEO, MediaKind.FRAME, flags, session, ptsUs, encodeDelayUs,
                 data == null ? 0 : data.remaining());
-        sink.write(header, data == null ? ByteBuffer.allocate(0) : data);
+        sink.write(header, data == null ? empty : data);
     }
 }
