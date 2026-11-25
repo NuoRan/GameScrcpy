@@ -58,9 +58,35 @@ TEST_CASE("R12: a forgotten phone hands back everything it had, and its token wo
     REQUIRE(back->recent.has_value());
     CHECK(back->recent->name == "Pad Air");
     CHECK(back->recent->lastUsed == 42);
+    CHECK_FALSE(back->empty());
     CHECK(forgotten.size() == 0);
     CHECK_FALSE(forgotten.take(token).has_value());
     CHECK_FALSE(forgotten.take(QStringLiteral("forget-999")).has_value());
+}
+
+TEST_CASE("R12: forgetting a phone keeps whether it was the last one, and a record with nothing in it says so")
+{
+    ForgottenPhone empty;
+    CHECK(empty.empty());
+
+    ForgottenPhone phone{.deviceId = kPixel};
+    CHECK(phone.empty());
+    phone.wasLastPhone = kPixel;
+    CHECK_FALSE(phone.empty());
+
+    ForgottenPhone named;
+    named.recentAddress = kMate;
+    named.recent = gs::app::settings::RecentConnection{.name = "Pad Air", .lastUsed = 7};
+    CHECK_FALSE(named.empty());
+
+    ForgottenPhones forgotten;
+    const QString token = forgotten.add(named);
+    const std::optional<ForgottenPhone> back = forgotten.take(token);
+    REQUIRE(back.has_value());
+    CHECK(back->recentAddress == kMate);
+    REQUIRE(back->recent.has_value());
+    CHECK(back->recent->lastUsed == 7);
+    CHECK(back->wasLastPhone.isEmpty());
 }
 
 TEST_CASE("R12: the undo of a forgotten phone gives a new token each time and keeps the newest")

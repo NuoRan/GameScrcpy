@@ -29,6 +29,12 @@ struct ForgottenPhone {
     std::map<QString, settings::DeviceSettings, std::less<>> records;
     QString recentAddress;
     std::optional<settings::RecentConnection> recent;
+    QString wasLastPhone;
+
+    [[nodiscard]] bool empty() const noexcept
+    {
+        return records.empty() && !recent.has_value() && wasLastPhone.isEmpty();
+    }
 };
 
 class ForgottenPhones

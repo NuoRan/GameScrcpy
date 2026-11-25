@@ -5308,6 +5308,9 @@ QString DeviceManager::forgetPhone(const QString& serial)
         return {};
     }
     const QString recentAddress = record.recentAddress;
+    if (!identity.isEmpty() && m_settings.lastPhone() == identity) {
+        record.wasLastPhone = identity;
+    }
     const QString token = m_forgotten.add(std::move(record));
     for (const QString& key : candidates) {
         if (key.isEmpty()) {
@@ -5345,6 +5348,9 @@ QVariantMap DeviceManager::restoreForgottenPhone(const QString& undo)
     if (record->recent && !record->recentAddress.isEmpty()) {
         m_settings.rememberConnection(record->recentAddress);
         m_settings.nameConnection(record->recentAddress, QString::fromStdString(record->recent->name));
+    }
+    if (!record->wasLastPhone.isEmpty()) {
+        m_settings.setLastPhone(record->wasLastPhone);
     }
     qInfo("restored %s: %lld record(s) back", qUtf8Printable(record->deviceId),
           static_cast<long long>(record->records.size()));
