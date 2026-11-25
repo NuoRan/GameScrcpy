@@ -64,6 +64,7 @@ Item {
     signal editFinished()
     signal hintShown(string text, point scene)
     signal hintHidden()
+    signal helpRequested(string topic)
     signal choicesRequested(string pin, point scene)
     signal fixReplaceRequested()
     signal fixDeleteRequested()
@@ -92,6 +93,15 @@ Item {
         inputs: pinsRows.inputs
         outputs: pinsRows.outputs
         example: String(cardData.example ?? "")
+        helpLabel: face.helpShown ? qsTr("Help") : ""
+        onLinkActivated: node.helpRequested(String(cardData.api ?? ""))
+
+        readonly property bool helpShown: {
+            const ask = node.helpTopicOf
+            if (typeof ask !== "function" || String(cardData.api ?? "") === "")
+                return false
+            return String(ask(cardData.api) ?? "") !== ""
+        }
     }
 
     property Component nodeCardFace: Component {

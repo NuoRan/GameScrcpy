@@ -1864,6 +1864,7 @@ FocusScope {
                     onEditFinished: internal.takeFocus(Qt.OtherFocusReason)
                     onHintShown: (text, scene) => internal.hint = { text: text, at: internal.fromScene(scene) }
                     onHintHidden: internal.hint = null
+                    onHelpRequested: topic => canvas.helpRequested(topic)
                     onChoicesRequested: (pin, scene) => internal.openChoices(block.key, pin, scene)
                     onFixReplaceRequested: canvas.fixReplaceRequested(block.key, block.info.fixControl ?? "")
                     onFixDeleteRequested: canvas.fixDeleteRequested(block.key)

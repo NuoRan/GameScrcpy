@@ -732,7 +732,7 @@ T.Popup {
         parent: picker.cardRow
         x: picker.cardRow !== null ? picker.cardRow.width + Theme.space.sm : 0
         y: 0
-        delay: 0
+        delay: picker.hoverRow !== null ? Theme.motion.tooltipDelay : 0
         radius: Theme.radius.md
         body: infoCard
         wanted: picker.cardShown && picker.cardRow !== null
