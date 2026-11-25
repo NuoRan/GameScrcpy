@@ -2481,6 +2481,7 @@ void DeviceManager::disconnectDevice(const QString& serial)
         return;
     }
     Row& row = m_rows[static_cast<std::size_t>(index)];
+    row.switchingTransport = false;
     stopRecording(row, false);
     if (row.capture != nullptr) {
         if (const QString phone = row.capture->drivenBy; !phone.isEmpty()) {
@@ -3798,6 +3799,8 @@ void DeviceManager::setSession(const QString& serial, const session::SessionStat
     }
     if (state.phase == session::SessionPhase::Streaming && row.mirror == nullptr && !row.headless) {
         openMirror(row);
+    } else if (state.phase == session::SessionPhase::Streaming && row.mirror != nullptr && !row.headless) {
+        aimAt(serial);
     } else if (!active(state.phase) && row.mirror != nullptr) {
         releaseInput(serial);
         if (!row.switchingTransport) {
