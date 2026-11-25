@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <vector>
 
 using gs::app::BulkEntry;
 using gs::app::BulkIds;
