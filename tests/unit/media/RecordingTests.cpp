@@ -859,17 +859,27 @@ TEST_CASE("R12: a recording that is still running keeps only the header in its s
 
     const fs::path sessionFile = root.path() / "live.gsrec" / record::kSessionFile;
     const fs::path journalFile = root.path() / "live.gsrec" / "session.journal";
-    const auto until = std::chrono::steady_clock::now() + 5s;
-    std::size_t journaledLines = 0;
-    while (std::chrono::steady_clock::now() < until) {
+    const auto entries = [&journalFile] {
         const std::vector<std::uint8_t> bytes = readBytes(journalFile);
-        journaledLines = static_cast<std::size_t>(std::ranges::count(bytes, static_cast<std::uint8_t>('\n')));
-        if (journaledLines >= 5) {
-            break;
+        const std::string text(bytes.begin(), bytes.end());
+        std::size_t count = 0;
+        for (std::size_t from = 0; from < text.size();) {
+            const std::size_t stop = text.find('\n', from);
+            if (stop == std::string::npos) {
+                break;
+            }
+            if (text.compare(from, 10, "{\"format\":") != 0) {
+                ++count;
+            }
+            from = stop + 1;
         }
+        return count;
+    };
+    const auto until = std::chrono::steady_clock::now() + 5s;
+    while (std::chrono::steady_clock::now() < until && entries() < 4) {
         std::this_thread::sleep_for(1ms);
     }
-    CHECK(journaledLines >= 5);
+    CHECK(entries() == 4);
 
     const std::vector<std::uint8_t> sessionBytes = readBytes(sessionFile);
     const std::string headText(sessionBytes.begin(), sessionBytes.end());
