@@ -74,6 +74,19 @@ enum class NoticeTopic : std::uint8_t {
     Orientation = 9,
     Audio = 10,
     Video = 11,
+    PartClipboard = 12,
+    PartScreenPower = 13,
+    PartScreenState = 14,
+    PartOrientationLock = 15,
+    PartSettings = 16,
+    PartShowTouches = 17,
+    PartStayAwake = 18,
+    PartForegroundApp = 19,
+    PartApps = 20,
+    PartScreenshots = 21,
+    PartBattery = 22,
+    PartDisplay = 23,
+    PartSystemPanel = 24,
 };
 enum class AudioStatus : std::uint8_t { Available = 0, UnsupportedAndroid = 1, CaptureFailed = 2 };
 enum class ChannelId : std::uint8_t { Video = 1, Audio = 2, Bulk = 3 };
@@ -234,7 +247,7 @@ struct EnumTraits<NoticeLevel> {
 
 template <>
 struct EnumTraits<NoticeTopic> {
-    static constexpr std::array<EnumEntry<NoticeTopic>, 12> entries{{
+    static constexpr std::array<EnumEntry<NoticeTopic>, 25> entries{{
         {NoticeTopic::None, "none"},
         {NoticeTopic::ShowTouches, "showTouches"},
         {NoticeTopic::SystemPanel, "systemPanel"},
@@ -247,6 +260,19 @@ struct EnumTraits<NoticeTopic> {
         {NoticeTopic::Orientation, "orientation"},
         {NoticeTopic::Audio, "audio"},
         {NoticeTopic::Video, "video"},
+        {NoticeTopic::PartClipboard, "partClipboard"},
+        {NoticeTopic::PartScreenPower, "partScreenPower"},
+        {NoticeTopic::PartScreenState, "partScreenState"},
+        {NoticeTopic::PartOrientationLock, "partOrientationLock"},
+        {NoticeTopic::PartSettings, "partSettings"},
+        {NoticeTopic::PartShowTouches, "partShowTouches"},
+        {NoticeTopic::PartStayAwake, "partStayAwake"},
+        {NoticeTopic::PartForegroundApp, "partForegroundApp"},
+        {NoticeTopic::PartApps, "partApps"},
+        {NoticeTopic::PartScreenshots, "partScreenshots"},
+        {NoticeTopic::PartBattery, "partBattery"},
+        {NoticeTopic::PartDisplay, "partDisplay"},
+        {NoticeTopic::PartSystemPanel, "partSystemPanel"},
     }};
 };
 

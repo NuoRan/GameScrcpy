@@ -421,7 +421,7 @@
       "channel": "control",
       "direction": "toClient",
       "error": "InvalidEnum",
-      "hex": "8403000000060100000c0000"
+      "hex": "840300000006010000190000"
     },
     {
       "name": "notice-invalid-level",

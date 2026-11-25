@@ -43,7 +43,10 @@ ORIENTATION = ["follow", "lock0", "lock90", "lock180", "lock270"]
 PANEL_ACTION = ["expandNotifications", "expandQuickSettings", "collapse"]
 NOTICE_LEVEL = ["info", "warning", "error"]
 NOTICE_TOPIC = ["none", "showTouches", "systemPanel", "desktop", "application", "clipboard", "injection",
-                "stayAwake", "screenPower", "orientation", "audio", "video"]
+                "stayAwake", "screenPower", "orientation", "audio", "video",
+                "partClipboard", "partScreenPower", "partScreenState", "partOrientationLock", "partSettings",
+                "partShowTouches", "partStayAwake", "partForegroundApp", "partApps", "partScreenshots",
+                "partBattery", "partDisplay", "partSystemPanel"]
 AUDIO_STATUS = ["available", "unsupportedAndroid", "captureFailed"]
 CHANNEL = {"video": 1, "audio": 2, "bulk": 3}
 SCREENSHOT_FORMAT = ["png"]
@@ -1104,6 +1107,29 @@ def event_vectors() -> list[dict]:
                                                    "message": "no video display to put it on yet"}),
         ok("notice-stay-awake-denied", "Notice", {"level": "error", "code": "permissionDenied", "topic": "stayAwake",
                                                   "message": "the phone refused to stay awake: no permission"}),
+        ok("notice-part-clipboard", "Notice", {"level": "warning", "code": "clipboardDenied",
+                                               "topic": "partClipboard",
+                                               "message": "the clipboard cannot be reached, so text beyond the "
+                                                          "keyboard is typed character by character and the "
+                                                          "clipboard is not shared"}),
+        ok("notice-part-screen-power", "Notice", {"level": "warning", "code": "channelUnavailable",
+                                                   "topic": "partScreenPower",
+                                                   "message": "the screen cannot be turned off from the computer: "
+                                                              "no display power service"}),
+        ok("notice-part-settings", "Notice", {"level": "warning", "code": "permissionDenied", "topic": "partSettings",
+                                              "message": "the phone's settings cannot be read or written, so "
+                                                         "touches cannot be shown and the phone cannot be kept "
+                                                         "awake: no permission"}),
+        ok("notice-part-display", "Notice", {"level": "warning", "code": "channelUnavailable", "topic": "partDisplay",
+                                             "message": "the displays cannot be listed, so the picture's size and "
+                                                        "turn stay as they were: no display manager"}),
+        ok("notice-part-battery", "Notice", {"level": "warning", "code": "channelUnavailable", "topic": "partBattery",
+                                             "message": "the battery level and temperature cannot be read, so the "
+                                                        "phone status shows them as unknown: no battery service"}),
+        ok("notice-part-system-panel", "Notice", {"level": "warning", "code": "unsupportedAndroid",
+                                                  "topic": "partSystemPanel",
+                                                  "message": "the status bar service cannot be reached to open or "
+                                                             "close the notification shade: no status bar service"}),
     ]
 
 
