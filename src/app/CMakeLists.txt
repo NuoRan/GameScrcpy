@@ -330,6 +330,8 @@ qt_add_qml_module(GameScrcpy
         GamepadPassthrough.h
         GlobalHotkeys.cpp
         GlobalHotkeys.h
+        GlobalSearch.cpp
+        GlobalSearch.h
         GridCells.cpp
         GridCells.h
         GridLayout.cpp

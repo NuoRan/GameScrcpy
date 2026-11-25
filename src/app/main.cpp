@@ -25,6 +25,7 @@
 #include "ExtensionServices.h"
 #include "FileAccess.h"
 #include "GlobalHotkeys.h"
+#include "GlobalSearch.h"
 #include "GridWindow.h"
 #include "HardwareAccess.h"
 #include "HardwareClaims.h"
@@ -907,6 +908,29 @@ int main(int argc, char* argv[])
     });
     app.installEventFilter(&shortcutDispatcher);
     globalHotkeys.setCommands(&commands);
+    gs::app::GlobalSearch globalSearch;
+    globalSearch.setDevices([&devices] {
+        std::vector<gs::app::GlobalSearchDevice> phones;
+        const int rows = devices.rowCount();
+        phones.reserve(static_cast<std::size_t>(rows));
+        for (int row = 0; row < rows; ++row) {
+            const QModelIndex index = devices.index(row);
+            if (!devices.data(index, gs::app::DeviceManager::CardRole).toBool()) {
+                continue;
+            }
+            phones.push_back({.serial = devices.data(index, gs::app::DeviceManager::SerialRole).toString(),
+                              .name = devices.data(index, gs::app::DeviceManager::NameRole).toString(),
+                              .status = devices.data(index, gs::app::DeviceManager::PillRole).toString()});
+        }
+        return phones;
+    });
+    QObject::connect(&devices, &QAbstractItemModel::rowsInserted, &globalSearch, &gs::app::GlobalSearch::refresh);
+    QObject::connect(&devices, &QAbstractItemModel::rowsRemoved, &globalSearch, &gs::app::GlobalSearch::refresh);
+    QObject::connect(&devices, &QAbstractItemModel::modelReset, &globalSearch, &gs::app::GlobalSearch::refresh);
+    QObject::connect(&devices, &gs::app::DeviceManager::detailsChanged, &globalSearch,
+                     &gs::app::GlobalSearch::refresh);
+    QObject::connect(&devices, &gs::app::DeviceManager::countsChanged, &globalSearch,
+                     &gs::app::GlobalSearch::refresh);
     QObject::connect(&devices, &QAbstractItemModel::dataChanged, &commands,
                      [&commands](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
                          const bool pictureOnly = !roles.isEmpty() && std::ranges::all_of(roles, [](int role) {
@@ -981,6 +1005,9 @@ int main(int argc, char* argv[])
                          });
     }
     engine.loadFromModule(u"GameScrcpy.App"_s, parser.isSet(gallery) ? u"Gallery"_s : u"Main"_s);
+    if (auto* catalog = engine.singletonInstance<gs::app::SettingsCatalog*>("GameScrcpy.App", "SettingsCatalog")) {
+        globalSearch.useCatalog(catalog);
+    }
     if (auto* hub = engine.rootObjects().isEmpty() ? nullptr
                                                    : qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst())) {
         if (parser.isSet(smokeTest)) {

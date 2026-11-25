@@ -25,7 +25,16 @@ struct SettingInfo {
     bool perDevice = false;
 };
 
+struct SettingSearchEntry {
+    QString path;
+    QString page;
+    bool perDevice = false;
+    QStringList texts;
+};
+
 [[nodiscard]] std::vector<SettingInfo> settingInfos();
+
+[[nodiscard]] QString settingPageTitle(const QString& page);
 
 class SettingsCatalog : public QObject
 {
@@ -70,6 +79,7 @@ public:
     Q_INVOKABLE void enterDevice(const QString& id, const QString& name);
     Q_INVOKABLE bool restoreGroupDefaults(const QString& group, const QString& title);
     void retranslate();
+    [[nodiscard]] const std::vector<SettingSearchEntry>& searchable() const noexcept { return m_searchable; }
 
 signals:
     void entriesChanged();
@@ -80,20 +90,13 @@ signals:
     void overridesChanged();
 
 private:
-    struct Searchable {
-        QString path;
-        QString page;
-        bool perDevice = false;
-        QStringList texts;
-    };
-
     void rebuild();
     void addExtensionSettings();
     void refilter();
     void recount();
     void applyScope(bool scoped);
 
-    std::vector<Searchable> m_searchable;
+    std::vector<SettingSearchEntry> m_searchable;
     QVariantMap m_entries;
     QVariantList m_extensionGroups;
     QStringList m_perDevicePages;
