@@ -168,7 +168,7 @@ def stream_audio(port: int, token: bytes, control: socket.socket, seconds: float
     threading.Thread(target=heartbeat_loop, daemon=True).start()
     audio = open_channel(port, token, 2)
     audio.settimeout(10)
-    control.sendall(frame(0x0211, struct.pack(">?I", True, 128_000)))
+    control.sendall(frame(0x0211, struct.pack(">?IB?", True, 128_000, 0, False)))
     sessions, config, pts, delays, size_total = [], None, [], [], 0
     started = time.monotonic()
     try:
@@ -186,7 +186,7 @@ def stream_audio(port: int, token: bytes, control: socket.socket, seconds: float
                 size_total += size
     except socket.timeout:
         print("  no audio packet for 10 s")
-    control.sendall(frame(0x0211, struct.pack(">?I", False, 0)))
+    control.sendall(frame(0x0211, struct.pack(">?IB?", False, 0, 0, False)))
     beating.clear()
     audio.close()
     gaps = sorted(b - a for a, b in zip(pts, pts[1:]))

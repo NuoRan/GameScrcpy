@@ -399,7 +399,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         } else if (message instanceof SetVideoPriority priority) {
             video.setPriority(priority.priority);
         } else if (message instanceof ConfigureAudio configure) {
-            audio.configure(configure.enabled, configure.bitrate);
+            audio.configure(configure.enabled, configure.bitrate, configure.source, configure.dup);
         } else if (message instanceof SetClipboard set) {
             if (clipboard != null) {
                 try {

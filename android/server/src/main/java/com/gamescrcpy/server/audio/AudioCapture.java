@@ -17,20 +17,56 @@ final class AudioCapture implements AutoCloseable {
     static final int MAX_READ_BYTES = 960 * BYTES_PER_FRAME;
 
     private final AudioRecord record;
+    private final AudioPolicySink policy;
     private final AudioTimestamp timestamp = new AudioTimestamp();
     private long framesRead;
 
     @SuppressLint({"MissingPermission", "WrongConstant"})
-    AudioCapture() throws AudioException {
+    AudioCapture(boolean microphone, boolean duplicate) throws AudioException {
         final AudioFormat format = new AudioFormat.Builder()
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                 .setSampleRate(SAMPLE_RATE)
                 .setChannelMask(AudioFormat.CHANNEL_IN_STEREO)
                 .build();
+        AudioPolicySink sink = null;
+        try {
+            final AudioRecord built;
+            if (duplicate && !microphone && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                sink = new AudioPolicySink(format);
+                built = sink.open();
+            } else {
+                built = openRecord(microphone, format);
+            }
+            record = built;
+        } catch (AudioException | RuntimeException e) {
+            if (sink != null) {
+                sink.close();
+            }
+            throw e;
+        }
+        policy = sink;
+        try {
+            record.startRecording();
+        } catch (RuntimeException e) {
+            record.release();
+            closePolicy();
+            throw new AudioException(ErrorCode.AUDIO_CAPTURE_FAILED,
+                    microphone ? "cannot start capturing the microphone" : "cannot start capturing the audio output",
+                    e);
+        }
+        if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
+            record.release();
+            closePolicy();
+            throw new AudioException(ErrorCode.AUDIO_CAPTURE_FAILED,
+                    microphone ? "the microphone did not start recording" : "the audio output did not start recording");
+        }
+    }
+
+    private static AudioRecord openRecord(boolean microphone, AudioFormat format) throws AudioException {
         final AudioRecord.Builder builder = new AudioRecord.Builder()
-                .setAudioSource(MediaRecorder.AudioSource.REMOTE_SUBMIX)
+                .setAudioSource(microphone ? MediaRecorder.AudioSource.MIC : MediaRecorder.AudioSource.REMOTE_SUBMIX)
                 .setAudioFormat(format);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ProcessEnvironment.context() != null) {
             builder.setContext(ProcessEnvironment.context());
         }
         final int minimum = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_STEREO,
@@ -39,19 +75,26 @@ final class AudioCapture implements AutoCloseable {
             builder.setBufferSizeInBytes(8 * minimum);
         }
         try {
-            record = builder.build();
+            return builder.build();
         } catch (RuntimeException e) {
-            throw new AudioException(ErrorCode.AUDIO_CAPTURE_FAILED, "cannot open the audio output for capture", e);
+            throw failureFor(microphone, e);
         }
-        try {
-            record.startRecording();
-        } catch (RuntimeException e) {
-            record.release();
-            throw new AudioException(ErrorCode.AUDIO_CAPTURE_FAILED, "cannot start capturing the audio output", e);
+    }
+
+    static AudioException failureFor(boolean microphone, RuntimeException e) {
+        final String what = microphone ? "the microphone" : "the phone's sound";
+        if (e instanceof SecurityException) {
+            return new AudioException(ErrorCode.PERMISSION_DENIED, what + " is not allowed for this process", e);
         }
-        if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
-            record.release();
-            throw new AudioException(ErrorCode.AUDIO_CAPTURE_FAILED, "the audio output did not start recording");
+        if (e instanceof UnsupportedOperationException) {
+            return new AudioException(ErrorCode.UNSUPPORTED_ANDROID, "this phone cannot capture " + what, e);
+        }
+        return new AudioException(ErrorCode.AUDIO_CAPTURE_FAILED, "cannot open " + what + " for capture", e);
+    }
+
+    private void closePolicy() {
+        if (policy != null) {
+            policy.close();
         }
     }
 
@@ -80,5 +123,6 @@ final class AudioCapture implements AutoCloseable {
     @Override
     public void close() {
         record.release();
+        closePolicy();
     }
 }

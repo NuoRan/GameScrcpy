@@ -292,7 +292,7 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
   - `ConfigureAudio` 每收到一次都重新开始音频会话（音频通道已打开时）：关掉正在采集的，按新参数再开；`enabled` 为 0 时只停不启。音频通道尚未打开时只记下参数，通道打开时开始。
   - `source` 为 0 采集整个系统输出（`REMOTE_SUBMIX`，手机自身不出声），为 1 采集麦克风（`MIC`）；其余值为未定义，服务端按 0 处理。来源在这台手机上用不了时（麦克风需要 `RECORD_AUDIO` 权限、系统输出需要 Android 11+），服务端不开始采集，以 `Notice`（`topic` = 10）报出原因：`PermissionDenied`（麦克风被拒绝）、`UnsupportedAndroid`（这个版本不支持所选来源）或 `AudioCaptureFailed`（采集本身打不开）；音频通道保持打开、只是不再有数据，客户端换一个来源后重新发 `ConfigureAudio` 即可再试，不需要重连。
   - `dup` 为 1 时采集播放而让手机继续出声：服务端按 `AudioMixingRule`（`MIX_ROLE_PLAYERS`，匹配全部播放用途，`voiceCommunicationCaptureAllowed(true)`）与 `AudioMix`（路由标志 `ROUTE_FLAG_LOOP_BACK_RENDER`，格式同上）建一个 `AudioPolicy`，用 `AudioManager.registerAudioPolicyStatic` 注册（服务端以 shell 身份运行，这是同一个签名的系统才有的方法），再由 `AudioPolicy.createAudioRecordSink` 得到 `AudioRecord`；这条路要求 Android 13+（`ROUTE_FLAG_LOOP_BACK_RENDER` 与 `MIX_ROLE_PLAYERS` 从 13 起可用），并且应用可以拒绝被采集（`AudioAttributes` 的允许捕获策略为 `ALLOW_CAPTURE_BY_NONE`），这类应用的声音不会出现。手机低于 Android 13 时忽略这一项，照 `source` 采集（不报错，客户端在界面上已按版本把这一项置灰）。`dup` 只在 `source` = 0 时有意义。会话结束时注销这个 `AudioPolicy`。
-  - 编码器在开始前按能力挑：Opus → AAC → FLAC → 原始 PCM（16 位小端），用 `MediaCodecList` 查这台手机有没有该 MIME 的编码器，取第一个有的；只有编码器创建或配置失败时才算不可用，跳过它试下一个。都没有时回 `Notice(error, EncoderFailure)`、不开始采集。会话描述里的 `codec` 是选中的那个，客户端据此解码。
+  - 编码器在开始前按能力挑：Opus → AAC → FLAC → 原始 PCM（16 位小端），用 `MediaCodecList` 列出这台手机的编码器，取顺序里第一个在这台手机上有编码器的；这是开始前一次选定，不因为编码器创建或配置失败而换下一个——失败时回 `Notice(error, EncoderFailure)`、不开始采集，客户端看到后可以改设置再连。原始 PCM 总可用（不需要编码器）。会话描述里的 `codec` 是选中的那个，客户端据此解码。
   - `bitrate` 只对 Opus / AAC 有效，FLAC 与原始 PCM 忽略它。
   - 采集的格式固定为 48 kHz、双声道、16 位；原始 PCM 的数据帧就是这种格式的采样，每帧的 `ptsUs` 是这一块第一个采样的采集时刻。
 - **心跳**：客户端至少每 2 秒发送一次 `Ping`；服务端 6 秒内未在 control 通道收到任何帧即视为连接断开（见下）；客户端 6 秒内未收到 `Pong` 即判定连接失效并尝试续连。

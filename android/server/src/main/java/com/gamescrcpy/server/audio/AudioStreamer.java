@@ -1,5 +1,6 @@
 package com.gamescrcpy.server.audio;
 
+import android.annotation.SuppressLint;
 import android.media.MediaCodec;
 import android.media.MediaFormat;
 import com.gamescrcpy.protocol.Enums.AudioCodec;
@@ -24,6 +25,9 @@ final class AudioStreamer {
     private final AudioPackets packets;
     private final int session;
     private final int bitrate;
+    private final boolean microphone;
+    private final boolean duplicate;
+    private final AudioCodecs.Choice choice;
     private final FailureListener listener;
     private final CaptureTimes captureTimes = new CaptureTimes(AudioCapture.SAMPLE_RATE);
     private final AtomicBoolean ended = new AtomicBoolean();
@@ -32,42 +36,67 @@ final class AudioStreamer {
     private Thread feeder;
     private Thread sender;
 
-    AudioStreamer(AudioPackets packets, int session, int bitrate, FailureListener listener) {
+    AudioStreamer(AudioPackets packets, int session, int bitrate, boolean microphone, boolean duplicate,
+                  AudioCodecs.Choice choice, FailureListener listener) {
         this.packets = packets;
         this.session = session;
         this.bitrate = bitrate;
+        this.microphone = microphone;
+        this.duplicate = duplicate;
+        this.choice = choice;
         this.listener = listener;
     }
 
+    @SuppressLint("InlinedApi")
     void start() throws AudioException, IOException {
-        capture = new AudioCapture();
+        capture = new AudioCapture(microphone, duplicate);
         try {
-            codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_OPUS);
-            final MediaFormat format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_OPUS,
-                    AudioCapture.SAMPLE_RATE, AudioCapture.CHANNELS);
-            format.setInteger(MediaFormat.KEY_BIT_RATE, bitrate);
-            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
-            codec.start();
-        } catch (IOException | RuntimeException e) {
+            if (!choice.raw()) {
+                codec = openEncoder();
+            }
+        } catch (AudioException | RuntimeException e) {
             release();
-            throw new AudioException(ErrorCode.ENCODER_FAILURE, "no Opus encoder", e);
+            throw e instanceof AudioException audio ? audio
+                    : new AudioException(ErrorCode.ENCODER_FAILURE, "the audio encoder cannot be started", e);
         }
         final AudioSessionInfo info = new AudioSessionInfo();
-        info.codec = AudioCodec.OPUS;
+        info.codec = choice.codec();
         info.sampleRate = AudioCapture.SAMPLE_RATE;
         info.channels = AudioCapture.CHANNELS;
         try {
             packets.session(session, info);
+            if (choice.raw()) {
+                packets.config(session, ByteBuffer.allocate(0));
+            }
         } catch (IOException e) {
             release();
             throw e;
         }
-        Log.i("audio session " + session + ": opus " + AudioCapture.SAMPLE_RATE + " Hz, "
-                + AudioCapture.CHANNELS + " channels, " + bitrate + " bps");
+        Log.i("audio session " + session + ": " + choice.codec().specName() + " " + AudioCapture.SAMPLE_RATE + " Hz, "
+                + AudioCapture.CHANNELS + " channels, " + (choice.raw() ? "uncompressed" : bitrate + " bps")
+                + (microphone ? ", microphone" : "") + (duplicate ? ", the phone keeps playing" : ""));
         feeder = new Thread(this::feed, "gs-audio-in");
         sender = new Thread(this::send, "gs-audio-out");
         feeder.start();
-        sender.start();
+        if (codec != null) {
+            sender.start();
+        }
+    }
+
+    @SuppressLint("InlinedApi")
+    private MediaCodec openEncoder() throws AudioException {
+        try {
+            final MediaCodec encoder = MediaCodec.createByCodecName(choice.encoders().get(0));
+            final MediaFormat format = MediaFormat.createAudioFormat(choice.mimeType(),
+                    AudioCapture.SAMPLE_RATE, AudioCapture.CHANNELS);
+            format.setInteger(MediaFormat.KEY_BIT_RATE, bitrate);
+            encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+            encoder.start();
+            return encoder;
+        } catch (IOException | RuntimeException e) {
+            throw new AudioException(ErrorCode.ENCODER_FAILURE,
+                    "no " + choice.codec().specName() + " encoder: " + e.getMessage(), e);
+        }
     }
 
     void stop() {
@@ -87,10 +116,14 @@ final class AudioStreamer {
     }
 
     private void halt() {
-        capture.stop();
-        try {
-            codec.stop();
-        } catch (IllegalStateException ignored) {
+        if (capture != null) {
+            capture.stop();
+        }
+        if (codec != null) {
+            try {
+                codec.stop();
+            } catch (IllegalStateException ignored) {
+            }
         }
     }
 
@@ -106,24 +139,32 @@ final class AudioStreamer {
                     return;
                 }
                 captureTimes.add(frame, capture.captureTimeUs(frame));
-                int offset = 0;
-                while (offset < read) {
-                    final int index = codec.dequeueInputBuffer(-1);
-                    final ByteBuffer buffer = codec.getInputBuffer(index);
-                    if (buffer == null || buffer.remaining() <= 0) {
-                        fail(ErrorCode.ENCODER_FAILURE, "the audio encoder has no input buffer");
-                        return;
+                if (codec == null) {
+                    final long pts = Math.max(captureTimes.at(frame), 0);
+                    packets.frame(session, pts, MediaClock.encodeDelayUs(pts, MediaClock.nowUs()),
+                            ByteBuffer.wrap(pcm, 0, read));
+                } else {
+                    int offset = 0;
+                    while (offset < read) {
+                        final int index = codec.dequeueInputBuffer(-1);
+                        final ByteBuffer buffer = codec.getInputBuffer(index);
+                        if (buffer == null || buffer.remaining() <= 0) {
+                            fail(ErrorCode.ENCODER_FAILURE, "the audio encoder has no input buffer");
+                            return;
+                        }
+                        final int size = Math.min(read - offset, buffer.remaining());
+                        buffer.put(pcm, offset, size);
+                        codec.queueInputBuffer(index, 0, size,
+                                positionUs(frame + offset / AudioCapture.BYTES_PER_FRAME), 0);
+                        offset += size;
                     }
-                    final int size = Math.min(read - offset, buffer.remaining());
-                    buffer.put(pcm, offset, size);
-                    codec.queueInputBuffer(index, 0, size,
-                            positionUs(frame + offset / AudioCapture.BYTES_PER_FRAME), 0);
-                    offset += size;
                 }
                 frame += read / AudioCapture.BYTES_PER_FRAME;
             }
         } catch (IllegalStateException e) {
             fail(ErrorCode.ENCODER_FAILURE, "the audio encoder failed: " + e.getMessage());
+        } catch (IOException e) {
+            fail(ErrorCode.CHANNEL_UNAVAILABLE, "the audio channel closed: " + e.getMessage());
         } catch (RuntimeException e) {
             fail(ErrorCode.INTERNAL_ERROR, "the audio capture failed: " + e);
         }
@@ -141,13 +182,17 @@ final class AudioStreamer {
                 }
                 final long readyUs = MediaClock.nowUs();
                 final ByteBuffer data = codec.getOutputBuffer(index);
+                if (data != null) {
+                    data.limit(info.offset + info.size);
+                    data.position(info.offset);
+                }
                 if (data != null && (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
                     final ByteBuffer head;
                     try {
-                        head = OpusHeader.find(data);
+                        head = choice.codec() == AudioCodec.OPUS ? OpusHeader.find(data) : data.slice();
                     } catch (IOException e) {
-                        fail(ErrorCode.ENCODER_FAILURE, "the Opus encoder's configuration is not understood: "
-                                + e.getMessage());
+                        fail(ErrorCode.ENCODER_FAILURE, "the " + choice.codec().specName()
+                                + " encoder's configuration is not understood: " + e.getMessage());
                         return;
                     }
                     packets.config(session, head);
