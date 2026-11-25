@@ -3468,29 +3468,32 @@ void DeviceManager::autoConnectArrivals()
     }
     const QString last = m_settings.lastPhone();
     if (last.isEmpty()) {
+        m_autoConnectDone = true;
         return;
     }
     std::vector<KnownPhone> phones;
     phones.reserve(m_rows.size());
+    bool identifying = false;
     for (const Row& row : m_rows) {
-        if (!row.listed || row.capture != nullptr || row.transported || row.provided) {
+        if (!row.listed || row.demo != nullptr || row.capture != nullptr || row.transported || row.provided) {
             continue;
         }
-        phones.push_back({.serial = row.serial,
-                          .deviceId = row.deviceId,
-                          .ready = row.reach == DeviceReach::Online && row.state == adb::DeviceState::Device});
+        const bool online = row.reach == DeviceReach::Online && row.state == adb::DeviceState::Device;
+        phones.push_back({.serial = row.serial, .deviceId = row.deviceId, .ready = online});
+        identifying = identifying || (online && row.deviceId.isEmpty() && row.identifyProblem.isEmpty());
     }
-    const std::optional<QString> target = autoConnectTarget(last, phones);
-    if (!target) {
+    if (const std::optional<QString> target = autoConnectTarget(last, phones)) {
+        const int index = indexOf(*target);
+        if (index >= 0 && canConnect(m_rows[static_cast<std::size_t>(index)])) {
+            m_autoConnectDone = true;
+            qInfo("auto connect: %s was used last and is online, opening its mirror window", qUtf8Printable(*target));
+            connectDevice(*target);
+        }
         return;
     }
-    const int index = indexOf(*target);
-    if (index < 0 || !canConnect(m_rows[static_cast<std::size_t>(index)])) {
-        return;
+    if (!phones.isEmpty() && !identifying) {
+        m_autoConnectDone = true;
     }
-    m_autoConnectDone = true;
-    qInfo("auto connect: %s was used last and is online, opening its mirror window", qUtf8Printable(*target));
-    connectDevice(*target);
 }
 
 void DeviceManager::nameConnections()
@@ -3588,6 +3591,7 @@ void DeviceManager::identified(const QString& serial, const std::optional<adb::D
     }
     usbChanged();
     autoMirrorArrivals();
+    autoConnectArrivals();
 }
 
 void DeviceManager::identify(Row& row)

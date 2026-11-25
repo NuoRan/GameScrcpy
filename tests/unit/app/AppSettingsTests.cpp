@@ -975,6 +975,7 @@ TEST_CASE("R12: the phone connected last is remembered by its Android identity, 
 
     settings.setLastPhone(QStringLiteral("R58M123ABC"));
     CHECK(settings.lastPhone() == QStringLiteral("R58M123ABC"));
+    settings.flush();
     CHECK(savedSettings(directory).connections.lastPhone == "R58M123ABC");
 
     settings.setLastPhone(QString());
@@ -985,5 +986,6 @@ TEST_CASE("R12: the phone connected last is remembered by its Android identity, 
 
     CHECK(settings.setValue(QStringLiteral("connections.autoConnectLast"), true));
     CHECK(settings.autoConnectLast());
+    settings.flush();
     CHECK(savedSettings(directory).connections.autoConnectLast);
 }
