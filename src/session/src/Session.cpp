@@ -16,6 +16,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
+#include <deque>
 #include <format>
 #include <map>
 #include <memory>
@@ -250,18 +251,23 @@ public:
         return m_keyFrameGate->waitingFor(nowMicros());
     }
 
+    [[nodiscard]] std::size_t mergedInputs() const noexcept
+    {
+        return m_mergedNotified.load(std::memory_order_relaxed);
+    }
+
     bool enqueue(std::span<const std::uint8_t> frame, bool input, bool moveOnly, const SendKeep& keep)
     {
         {
             const std::lock_guard lock(m_sendMutex);
             if (!m_sendable) {
-                if (!m_keeping || keep.kind == SendKeep::Kind::None) {
+                if (!m_keeping || (keep.kind != SendKeep::Kind::Key && keep.kind != SendKeep::Kind::Text)) {
                     return false;
                 }
                 keepLocked(keep, frame);
                 return true;
             }
-            if (!appendLocked(frame, input, moveOnly)) {
+            if (!appendLocked(frame, input, moveOnly, keep)) {
                 return false;
             }
             holdLocked(keep, frame);
@@ -270,7 +276,7 @@ public:
         return true;
     }
 
-    bool appendLocked(std::span<const std::uint8_t> frame, bool input, bool moveOnly)
+    bool appendLocked(std::span<const std::uint8_t> frame, bool input, bool moveOnly, const SendKeep& keep)
     {
         const std::int64_t now = nowMicros();
         if (moveOnly && m_moveQueuedUs != 0) {
@@ -279,10 +285,11 @@ public:
                 return false;
             }
         }
-        if (m_outgoing.empty()) {
-            m_outgoingSinceUs = now;
+        if (m_outgoingBytes >= m_options.controlQueueLimit && coalesceLocked(keep, frame)) {
+            m_backlogBytes.store(m_outgoingBytes, std::memory_order_relaxed);
+            return true;
         }
-        m_outgoing.insert(m_outgoing.end(), frame.begin(), frame.end());
+        appendFrameLocked(frame, keep, now);
         if (moveOnly && m_moveQueuedUs == 0) {
             m_moveQueuedUs = now;
         }
@@ -292,13 +299,338 @@ public:
             ping.clientTimeUs = static_cast<std::uint64_t>(now);
             std::array<std::uint8_t, 32> buffer;
             if (const auto written = protocol::encodeFrameInto(ping, buffer)) {
-                m_outgoing.insert(m_outgoing.end(), buffer.begin(),
-                                  buffer.begin() + static_cast<std::ptrdiff_t>(*written));
+                appendFrameLocked(std::span<const std::uint8_t>(buffer).first(*written), {}, now);
                 m_lastProbeUs = now;
             }
         }
-        m_backlogBytes.store(m_outgoing.size(), std::memory_order_relaxed);
+        m_backlogBytes.store(m_outgoingBytes, std::memory_order_relaxed);
         return true;
+    }
+
+    bool coalesceLocked(const SendKeep& keep, std::span<const std::uint8_t> frame)
+    {
+        switch (keep.kind) {
+        case SendKeep::Kind::Key:
+            return coalesceKeyLocked(keep, frame);
+        case SendKeep::Kind::Text:
+            return coalesceTextLocked(keep, frame);
+        case SendKeep::Kind::Touch:
+            return coalesceTouchLocked(keep, frame);
+        case SendKeep::Kind::Uhid:
+            return coalesceUhidLocked(keep, frame);
+        case SendKeep::Kind::None:
+            break;
+        }
+        return false;
+    }
+
+    void countMergedLocked(std::size_t merged)
+    {
+        if (merged == 0) {
+            return;
+        }
+        if (m_mergedInputs == 0) {
+            log::warning(kLog, "[{}] the control link is behind; from now on input is merged by kind: a key keeps its "
+                               "last state, only the newest text is typed, UHID keeps its newest report and touches "
+                               "keep their newest position",
+                         m_id);
+        }
+        m_mergedInputs += merged;
+        m_mergedNotified.store(m_mergedInputs, std::memory_order_relaxed);
+    }
+
+    bool coalesceKeyLocked(const SendKeep& keep, std::span<const std::uint8_t> frame)
+    {
+        const auto mine = [&keep](const Queued& queued) {
+            return queued.keep.kind == SendKeep::Kind::Key && queued.keep.keycode == keep.keycode &&
+                   queued.keep.metaState == keep.metaState;
+        };
+        const auto at = std::ranges::find_if(m_outgoing, mine);
+        if (at == m_outgoing.end()) {
+            return false;
+        }
+        const std::size_t index = static_cast<std::size_t>(at - m_outgoing.begin());
+        const bool downOnPhone = downOnPhoneLocked(keep);
+        std::size_t removed = 0;
+        for (auto it = m_outgoing.begin(); it != m_outgoing.end();) {
+            if (mine(*it)) {
+                m_outgoingBytes -= it->frame.size();
+                it = m_outgoing.erase(it);
+                ++removed;
+                continue;
+            }
+            ++it;
+        }
+        if (!keep.keyDown && !downOnPhone) {
+            countMergedLocked(removed);
+            return true;
+        }
+        Queued entry;
+        entry.frame.assign(frame.begin(), frame.end());
+        entry.keep = keep;
+        m_outgoingBytes += entry.frame.size();
+        m_outgoing.insert(m_outgoing.begin() + static_cast<std::ptrdiff_t>(std::min(index, m_outgoing.size())),
+                          std::move(entry));
+        countMergedLocked(removed);
+        return true;
+    }
+
+    bool coalesceTextLocked(const SendKeep& keep, std::span<const std::uint8_t> frame)
+    {
+        std::size_t at = m_outgoing.size();
+        std::size_t removed = 0;
+        for (std::size_t i = 0; i < m_outgoing.size(); ++i) {
+            if (m_outgoing[i].keep.kind != SendKeep::Kind::Text) {
+                continue;
+            }
+            if (at == m_outgoing.size()) {
+                at = i;
+            }
+            ++removed;
+        }
+        if (removed == 0) {
+            return false;
+        }
+        std::erase_if(m_outgoing, [this](const Queued& queued) {
+            if (queued.keep.kind != SendKeep::Kind::Text) {
+                return false;
+            }
+            m_outgoingBytes -= queued.frame.size();
+            return true;
+        });
+        Queued entry;
+        entry.frame.assign(frame.begin(), frame.end());
+        entry.keep = keep;
+        m_outgoingBytes += entry.frame.size();
+        m_outgoing.insert(m_outgoing.begin() + static_cast<std::ptrdiff_t>(std::min(at, m_outgoing.size())),
+                          std::move(entry));
+        countMergedLocked(removed);
+        return true;
+    }
+
+    bool coalesceUhidLocked(const SendKeep& keep, std::span<const std::uint8_t> frame)
+    {
+        std::size_t at = m_outgoing.size();
+        std::size_t removed = 0;
+        for (std::size_t i = 0; i < m_outgoing.size(); ++i) {
+            const Queued& queued = m_outgoing[i];
+            if (queued.keep.kind != SendKeep::Kind::Uhid || queued.keep.uhidId != keep.uhidId) {
+                continue;
+            }
+            if (at == m_outgoing.size()) {
+                at = i;
+            }
+            ++removed;
+        }
+        if (removed == 0) {
+            return false;
+        }
+        std::erase_if(m_outgoing, [this, &keep](const Queued& queued) {
+            if (queued.keep.kind != SendKeep::Kind::Uhid || queued.keep.uhidId != keep.uhidId) {
+                return false;
+            }
+            m_outgoingBytes -= queued.frame.size();
+            return true;
+        });
+        Queued entry;
+        entry.frame.assign(frame.begin(), frame.end());
+        entry.keep = keep;
+        m_outgoingBytes += entry.frame.size();
+        m_outgoing.insert(m_outgoing.begin() + static_cast<std::ptrdiff_t>(std::min(at, m_outgoing.size())),
+                          std::move(entry));
+        countMergedLocked(removed);
+        return true;
+    }
+
+    [[nodiscard]] static bool onlyMoves(const protocol::TouchFrame& frame) noexcept
+    {
+        return std::ranges::all_of(
+            frame.points, [](const protocol::TouchPoint& point) { return point.action == protocol::TouchAction::Move; });
+    }
+
+    bool coalesceTouchLocked(const SendKeep& keep, std::span<const std::uint8_t> frame)
+    {
+        const auto incoming = decodeTouchLocked(frame);
+        if (!incoming) {
+            return false;
+        }
+        std::size_t at = m_outgoing.size();
+        std::size_t removed = 0;
+        for (std::size_t i = 0; i < m_outgoing.size(); ++i) {
+            const Queued& queued = m_outgoing[i];
+            if (queued.keep.kind != SendKeep::Kind::Touch) {
+                continue;
+            }
+            if (!queued.hasTouch) {
+                return false;
+            }
+            if (at == m_outgoing.size()) {
+                at = i;
+            }
+            ++removed;
+        }
+        if (removed == 0) {
+            return false;
+        }
+
+        struct Pointer {
+            std::uint8_t id = 0;
+            std::uint16_t x = 0;
+            std::uint16_t y = 0;
+            std::uint16_t pressure = 0;
+            bool onPhone = false;
+            bool pressed = false;
+            protocol::TouchPoint down;
+            bool lifted = false;
+            protocol::TouchAction lift = protocol::TouchAction::Up;
+            bool moved = false;
+        };
+        std::vector<Pointer> pointers;
+        const auto pointerOf = [&pointers](std::uint8_t id) {
+            auto found = std::ranges::find(pointers, id, &Pointer::id);
+            if (found == pointers.end()) {
+                pointers.push_back(Pointer{.id = id});
+                found = std::prev(pointers.end());
+            }
+            return found;
+        };
+        for (const PhoneTouch& touch : m_phoneTouches) {
+            Pointer& pointer = *pointerOf(touch.pointer);
+            pointer.onPhone = true;
+            pointer.x = touch.x;
+            pointer.y = touch.y;
+            pointer.pressure = touch.pressure;
+        }
+        const auto apply = [&](const protocol::TouchFrame& touch) {
+            for (const protocol::TouchPoint& point : touch.points) {
+                Pointer& pointer = *pointerOf(point.pointerId);
+                if (point.action == protocol::TouchAction::Down) {
+                    if (!pointer.onPhone && !pointer.pressed) {
+                        pointer.pressed = true;
+                        pointer.down = point;
+                    }
+                    pointer.lifted = false;
+                    pointer.x = point.x;
+                    pointer.y = point.y;
+                    pointer.pressure = point.pressure;
+                } else if (point.action == protocol::TouchAction::Up || point.action == protocol::TouchAction::Cancel) {
+                    if (pointer.pressed) {
+                        pointer.pressed = false;
+                        pointer.lifted = false;
+                    } else if (pointer.onPhone) {
+                        pointer.lifted = true;
+                        pointer.lift = point.action;
+                    }
+                    pointer.x = point.x;
+                    pointer.y = point.y;
+                } else {
+                    if (pointer.x != point.x || pointer.y != point.y) {
+                        pointer.moved = true;
+                    }
+                    pointer.x = point.x;
+                    pointer.y = point.y;
+                    pointer.pressure = point.pressure;
+                }
+            }
+        };
+        for (const Queued& queued : m_outgoing) {
+            if (queued.keep.kind == SendKeep::Kind::Touch) {
+                apply(queued.touch);
+            }
+        }
+        apply(*incoming);
+
+        protocol::TouchFrame merged;
+        merged.videoSession = incoming->videoSession;
+        std::ranges::sort(pointers, {}, &Pointer::id);
+        for (const Pointer& pointer : pointers) {
+            protocol::TouchPoint point;
+            if (pointer.lifted) {
+                point = protocol::TouchPoint{
+                    .action = pointer.lift, .pointerId = pointer.id, .x = pointer.x, .y = pointer.y, .pressure = 0};
+            } else if (pointer.pressed) {
+                point = pointer.down;
+                point.x = pointer.x;
+                point.y = pointer.y;
+            } else if (pointer.onPhone && pointer.moved) {
+                point = protocol::TouchPoint{.action = protocol::TouchAction::Move,
+                                             .pointerId = pointer.id,
+                                             .x = pointer.x,
+                                             .y = pointer.y,
+                                             .pressure = pointer.pressure};
+            } else {
+                continue;
+            }
+            if (merged.points.full()) {
+                return false;
+            }
+            merged.points.push_back(point);
+        }
+
+        std::erase_if(m_outgoing, [this](const Queued& queued) {
+            if (queued.keep.kind != SendKeep::Kind::Touch) {
+                return false;
+            }
+            m_outgoingBytes -= queued.frame.size();
+            return true;
+        });
+        if (!merged.points.empty()) {
+            const auto encoded = protocol::encodeFrame(merged);
+            if (!encoded) {
+                return false;
+            }
+            Queued entry;
+            entry.frame.assign(encoded->begin(), encoded->end());
+            entry.keep = keep;
+            entry.touch = merged;
+            entry.hasTouch = true;
+            m_outgoingBytes += entry.frame.size();
+            m_outgoing.insert(m_outgoing.begin() + static_cast<std::ptrdiff_t>(std::min(at, m_outgoing.size())),
+                              std::move(entry));
+        }
+        countMergedLocked(removed);
+        return true;
+    }
+
+    void appendFrameLocked(std::span<const std::uint8_t> frame, const SendKeep& keep, std::int64_t now)
+    {
+        Queued entry;
+        entry.frame.assign(frame.begin(), frame.end());
+        entry.keep = keep;
+        if (keep.kind == SendKeep::Kind::Touch) {
+            if (const auto touch = decodeTouchLocked(frame)) {
+                entry.touch = *touch;
+                entry.hasTouch = true;
+            }
+        }
+        m_outgoingBytes += entry.frame.size();
+        m_outgoingSinceUs = m_outgoing.empty() ? now : m_outgoingSinceUs;
+        m_outgoing.push_back(std::move(entry));
+    }
+
+    [[nodiscard]] static std::optional<protocol::TouchFrame> decodeTouchLocked(std::span<const std::uint8_t> frame)
+    {
+        if (frame.size() < protocol::kFrameHeaderSize) {
+            return std::nullopt;
+        }
+        const auto header = protocol::decodeFrameHeader(protocol::FrameContext::Control, protocol::Direction::ToServer,
+                                                        frame.first(protocol::kFrameHeaderSize));
+        if (!header || header->type != static_cast<std::uint16_t>(protocol::MessageType::TouchFrame)) {
+            return std::nullopt;
+        }
+        const std::size_t total = protocol::kFrameHeaderSize + static_cast<std::size_t>(header->length);
+        if (total > frame.size()) {
+            return std::nullopt;
+        }
+        const auto decoded =
+            protocol::decodeToServerPayload(header->type, frame.subspan(protocol::kFrameHeaderSize, header->length));
+        if (!decoded) {
+            return std::nullopt;
+        }
+        if (const auto* touch = std::get_if<protocol::TouchFrame>(&*decoded)) {
+            return *touch;
+        }
+        return std::nullopt;
     }
 
     void holdLocked(const SendKeep& keep, std::span<const std::uint8_t> frame)
@@ -306,10 +638,56 @@ public:
         if (keep.kind != SendKeep::Kind::Key) {
             return;
         }
-        std::erase_if(m_heldKeys, [&keep](const Held& held) { return held.keycode == keep.keycode; });
+        std::erase_if(m_heldKeys, [&keep](const Held& held) {
+            return held.keycode == keep.keycode && held.metaState == keep.metaState;
+        });
         if (keep.keyDown) {
-            m_heldKeys.push_back({keep.keycode, {frame.begin(), frame.end()}});
+            m_heldKeys.push_back({keep.keycode, keep.metaState, {frame.begin(), frame.end()}});
         }
+    }
+
+    void noteSentLocked(const Queued& queued)
+    {
+        if (queued.keep.kind == SendKeep::Kind::Key) {
+            const SendKeep& keep = queued.keep;
+            std::erase_if(m_phoneDown, [&keep](const PhoneKey& key) {
+                return key.keycode == keep.keycode && key.metaState == keep.metaState;
+            });
+            if (keep.keyDown) {
+                m_phoneDown.push_back({keep.keycode, keep.metaState});
+            }
+            return;
+        }
+        if (queued.keep.kind != SendKeep::Kind::Touch || !queued.hasTouch) {
+            return;
+        }
+        for (const protocol::TouchPoint& point : queued.touch.points) {
+            const auto found = std::ranges::find(m_phoneTouches, point.pointerId, &PhoneTouch::pointer);
+            if (point.action == protocol::TouchAction::Down) {
+                if (found == m_phoneTouches.end()) {
+                    m_phoneTouches.push_back({point.pointerId, point.x, point.y, point.pressure});
+                } else {
+                    found->x = point.x;
+                    found->y = point.y;
+                    found->pressure = point.pressure;
+                }
+            } else if (point.action == protocol::TouchAction::Up || point.action == protocol::TouchAction::Cancel) {
+                if (found != m_phoneTouches.end()) {
+                    m_phoneTouches.erase(found);
+                }
+            } else if (found != m_phoneTouches.end()) {
+                found->x = point.x;
+                found->y = point.y;
+                found->pressure = point.pressure;
+            }
+        }
+    }
+
+    [[nodiscard]] bool downOnPhoneLocked(const SendKeep& keep) const
+    {
+        return std::ranges::any_of(m_phoneDown, [&keep](const PhoneKey& key) {
+            return key.keycode == keep.keycode && key.metaState == keep.metaState;
+        });
     }
 
     void keepLocked(const SendKeep& keep, std::span<const std::uint8_t> frame)
@@ -325,38 +703,33 @@ public:
     {
         const bool wasEmpty = m_outgoing.empty();
         for (const Held& held : m_heldKeys) {
-            m_outgoing.insert(m_outgoing.end(), held.frame.begin(), held.frame.end());
+            appendFrameLocked(held.frame,
+                              {.kind = SendKeep::Kind::Key, .keycode = held.keycode, .metaState = held.metaState},
+                              nowMicros());
         }
         if (!m_keptText.empty()) {
-            m_outgoing.insert(m_outgoing.end(), m_keptText.begin(), m_keptText.end());
+            appendFrameLocked(m_keptText, {.kind = SendKeep::Kind::Text}, nowMicros());
             m_keptText.clear();
         }
         if (wasEmpty && !m_outgoing.empty()) {
             m_outgoingSinceUs = nowMicros();
         }
-        m_backlogBytes.store(m_outgoing.size(), std::memory_order_relaxed);
+        m_backlogBytes.store(m_outgoingBytes, std::memory_order_relaxed);
     }
 
     void keepUnsentLocked()
     {
-        std::size_t at = 0;
-        while (at + protocol::kFrameHeaderSize <= m_outgoing.size()) {
-            const std::span<const std::uint8_t> rest(m_outgoing.data() + at, m_outgoing.size() - at);
+        for (const Queued& queued : m_outgoing) {
+            const std::span<const std::uint8_t> frame(queued.frame);
+            if (frame.size() < protocol::kFrameHeaderSize) {
+                continue;
+            }
             const auto header = protocol::decodeFrameHeader(protocol::FrameContext::Control,
                                                             protocol::Direction::ToServer,
-                                                            rest.first(protocol::kFrameHeaderSize));
-            if (!header) {
-                return;
+                                                            frame.first(protocol::kFrameHeaderSize));
+            if (header && static_cast<protocol::MessageType>(header->type) == protocol::MessageType::Text) {
+                m_keptText.assign(frame.begin(), frame.end());
             }
-            const std::size_t total = protocol::kFrameHeaderSize + static_cast<std::size_t>(header->length);
-            if (total > rest.size()) {
-                return;
-            }
-            if (static_cast<protocol::MessageType>(header->type) == protocol::MessageType::Text) {
-                const std::span<const std::uint8_t> unsent = rest.first(total);
-                m_keptText.assign(unsent.begin(), unsent.end());
-            }
-            at += total;
         }
     }
 
@@ -634,9 +1007,12 @@ private:
         {
             const std::lock_guard lock(m_sendMutex);
             m_outgoing.clear();
+            m_outgoingBytes = 0;
             m_backlogBytes.store(0, std::memory_order_relaxed);
             m_moveQueuedUs = 0;
             m_keeping = false;
+            m_phoneDown.clear();
+            m_phoneTouches.clear();
             replayKeptLocked();
             m_sendable = true;
             m_writerRunning = true;
@@ -714,8 +1090,11 @@ private:
                 dropKeptLocked();
             }
             m_outgoing.clear();
+            m_outgoingBytes = 0;
             m_backlogBytes.store(0, std::memory_order_relaxed);
             m_moveQueuedUs = 0;
+            m_phoneDown.clear();
+            m_phoneTouches.clear();
         }
         if (m_link) {
             m_link->control().interrupt();
@@ -797,6 +1176,7 @@ private:
         SessionState state;
         state.phase = phase;
         state.failure = std::move(reason);
+        state.mergedInputs = m_mergedNotified.load(std::memory_order_relaxed);
         m_listener.onStateChanged(state);
     }
 
@@ -966,7 +1346,14 @@ private:
                 if (!m_sendReady.wait(lock, stop, [this] { return !m_outgoing.empty(); })) {
                     break;
                 }
-                batch.swap(m_outgoing);
+                batch.clear();
+                batch.reserve(m_outgoingBytes);
+                for (const Queued& queued : m_outgoing) {
+                    batch.insert(batch.end(), queued.frame.begin(), queued.frame.end());
+                    noteSentLocked(queued);
+                }
+                m_outgoing.clear();
+                m_outgoingBytes = 0;
                 sinceUs = m_outgoingSinceUs;
                 m_moveQueuedUs = 0;
                 m_backlogBytes.store(0, std::memory_order_relaxed);
@@ -1076,19 +1463,42 @@ private:
     std::jthread m_bulkReader;
     std::atomic<std::uint32_t> m_pingNonce{0};
 
+    struct Queued {
+        std::vector<std::uint8_t> frame;
+        SendKeep keep;
+        protocol::TouchFrame touch;
+        bool hasTouch = false;
+    };
+
     std::mutex m_sendMutex;
     std::condition_variable_any m_sendReady;
     std::condition_variable_any m_sendDrained;
-    std::vector<std::uint8_t> m_outgoing;
+    std::deque<Queued> m_outgoing;
+    std::size_t m_outgoingBytes = 0;
     std::int64_t m_outgoingSinceUs = 0;
     std::int64_t m_moveQueuedUs = 0;
     std::atomic<std::int64_t> m_touchWaitLimitUs{kTouchWaitLimitUs};
     std::int64_t m_lastProbeUs = 0;
     std::atomic<std::size_t> m_backlogBytes{0};
+    std::size_t m_mergedInputs = 0;
+    std::atomic<std::size_t> m_mergedNotified{0};
     struct Held {
         std::uint32_t keycode = 0;
+        std::uint32_t metaState = 0;
         std::vector<std::uint8_t> frame;
     };
+    struct PhoneKey {
+        std::uint32_t keycode = 0;
+        std::uint32_t metaState = 0;
+    };
+    struct PhoneTouch {
+        std::uint8_t pointer = 0;
+        std::uint16_t x = 0;
+        std::uint16_t y = 0;
+        std::uint16_t pressure = 0;
+    };
+    std::vector<PhoneKey> m_phoneDown;
+    std::vector<PhoneTouch> m_phoneTouches;
     std::vector<Held> m_heldKeys;
     std::vector<std::uint8_t> m_keptText;
     bool m_sendable = false;
@@ -1167,6 +1577,11 @@ std::optional<VideoStall> Session::keyFrameWait() const
 std::size_t Session::controlBacklog() const noexcept
 {
     return m_impl->controlBacklog();
+}
+
+std::size_t Session::mergedInputs() const noexcept
+{
+    return m_impl->mergedInputs();
 }
 
 bool Session::sendFrame(std::span<const std::uint8_t> frame, bool input, bool moveOnly, const SendKeep& keep)

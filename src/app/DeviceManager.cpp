@@ -911,6 +911,8 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
         return pictureStateOf(row);
     case TransportedRole:
         return transportedState(row);
+    case WatchRole:
+        return watchOnly(row.serial);
     default:
         return {};
     }
@@ -1926,7 +1928,8 @@ QHash<int, QByteArray> DeviceManager::roleNames() const
             {TunnelOfferRole, "tunnelOffer"},   {CardRole, "card"},
             {LinksRole, "links"},               {HelpRole, "help"},
             {CaptureRole, "capture"},           {PictureRole, "picture"},
-            {ProvidedRole, "provided"},         {TransportedRole, "transported"}};
+            {ProvidedRole, "provided"},         {TransportedRole, "transported"},
+            {WatchRole, "watchOnly"}};
 }
 
 void DeviceManager::connectDevice(const QString& serial)
@@ -2711,6 +2714,13 @@ void DeviceManager::refreshStats()
                     : row.problems.update(measuredProblem(measures.inputToRender, measures.sample.framesPerSecond,
                                                           measures.shownPerSecond, refreshRate));
             row.mirror->setStatus(shown, measures.inputToRender.value_or(-1.0), linkName(row), problemText(problem));
+            row.mirror->setWatchOnly(watchOnly(row.serial), problem == StatusProblem::None ? watchOnlyReason(row.serial)
+                                                                                           : QString());
+            if (!row.inputMergedTold && row.controller != nullptr && row.controller->mergedInputs() > 0) {
+                row.inputMergedTold = true;
+                row.mirror->showToast(tr("The connection is behind, so the input was merged; some steps may be lost"),
+                                      QStringLiteral("triangle-alert"));
+            }
             if (row.demo != nullptr) {
                 syncPhoneStatus(row);
             }
@@ -3472,6 +3482,7 @@ void DeviceManager::setSession(const QString& serial, const session::SessionStat
     row.m_session = state;
     if (state.phase == session::SessionPhase::Streaming && !wasStreaming) {
         row.inputDropped.clear();
+        row.inputMergedTold = false;
     }
     const bool streaming = state.phase == session::SessionPhase::Streaming;
     const bool reconnecting = state.phase == session::SessionPhase::Reconnecting;
@@ -4096,7 +4107,7 @@ void DeviceManager::sendScroll(const QString& serial, input::Vec2 position, int 
 {
     const int at = indexOf(serial);
     const std::shared_ptr<ControlChannel> channel = at >= 0 ? channelOf(m_rows[static_cast<std::size_t>(at)]) : nullptr;
-    if (channel != nullptr) {
+    if (channel != nullptr && channel->inputAllowed()) {
         if (!channel->scroll(position, static_cast<std::int16_t>(horizontal), static_cast<std::int16_t>(vertical))) {
             warnInputDropped(serial, tr("A scroll did not reach the phone"));
         }
@@ -4108,7 +4119,7 @@ void DeviceManager::sendKey(const QString& serial, int keycode, int metaState, b
 {
     const int at = indexOf(serial);
     const std::shared_ptr<ControlChannel> channel = at >= 0 ? channelOf(m_rows[static_cast<std::size_t>(at)]) : nullptr;
-    if (channel != nullptr) {
+    if (channel != nullptr && channel->inputAllowed()) {
         protocol::Key key;
         key.action = down ? protocol::KeyAction::Down : protocol::KeyAction::Up;
         key.keycode = static_cast<std::uint32_t>(keycode);
@@ -4124,7 +4135,7 @@ void DeviceManager::sendText(const QString& serial, const QString& text)
 {
     const int at = indexOf(serial);
     const std::shared_ptr<ControlChannel> channel = at >= 0 ? channelOf(m_rows[static_cast<std::size_t>(at)]) : nullptr;
-    if (channel != nullptr && !channel->type(text.toStdString())) {
+    if (channel != nullptr && channel->inputAllowed() && !channel->type(text.toStdString())) {
         warnInputDropped(serial, tr("Typed text did not reach the phone"));
     }
 }
@@ -7503,6 +7514,32 @@ QStringList DeviceManager::noPictureLimits(const QString& serial) const
     const bool adb = index >= 0 && (m_rows[static_cast<std::size_t>(index)].controller != nullptr ||
                                     m_rows[static_cast<std::size_t>(index)].demo != nullptr);
     return featuresWithoutPicture(adb);
+}
+
+bool DeviceManager::watchOnly(const QString& serial) const
+{
+    const int index = serial.isEmpty() ? -1 : indexOf(serial);
+    if (index < 0) {
+        return false;
+    }
+    const Row& row = m_rows[static_cast<std::size_t>(index)];
+    return row.controller != nullptr && row.session().phase == session::SessionPhase::Streaming &&
+           row.controller->watchOnly();
+}
+
+QString DeviceManager::watchOnlyReason(const QString& serial) const
+{
+    if (!watchOnly(serial)) {
+        return {};
+    }
+    const int index = indexOf(serial);
+    const QString manufacturer = index >= 0 ? m_rows[static_cast<std::size_t>(index)].manufacturer : QString();
+    const std::optional<Advice> advice =
+        FailureAdvice::forRefusal(protocol::ErrorCode::InjectionDenied, manufacturer.toStdString());
+    if (!advice) {
+        return {};
+    }
+    return advice->action;
 }
 
 void DeviceManager::connectAoa(Row& row)

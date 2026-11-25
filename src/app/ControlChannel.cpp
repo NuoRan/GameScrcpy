@@ -176,7 +176,7 @@ void ControlChannel::detach()
 ControlSink* ControlChannel::borrowSink() const
 {
     const std::scoped_lock lock(m_mutex);
-    if (m_sink == nullptr) {
+    if (m_sink == nullptr || !m_inputAllowed) {
         return nullptr;
     }
     ++m_senders;
@@ -268,6 +268,24 @@ int ControlChannel::touchRateHz() const
     return m_touchRateHz;
 }
 
+void ControlChannel::setInputAllowed(bool allowed)
+{
+    {
+        const std::scoped_lock lock(m_mutex);
+        if (allowed == m_inputAllowed) {
+            return;
+        }
+        m_inputAllowed = allowed;
+    }
+    changed();
+}
+
+bool ControlChannel::inputAllowed() const
+{
+    const std::scoped_lock lock(m_mutex);
+    return m_inputAllowed;
+}
+
 std::optional<InputScreen> ControlChannel::screen() const
 {
     const std::scoped_lock lock(m_mutex);
@@ -311,7 +329,7 @@ bool ControlChannel::send(const protocol::TouchFrame& frame)
     std::shared_ptr<OperationObserver> operations;
     {
         const std::scoped_lock lock(m_mutex);
-        if (m_sink == nullptr || !m_screen.has_value()) {
+        if (m_sink == nullptr || !m_screen.has_value() || !m_inputAllowed) {
             TouchTrace::instance().frame(frame, false);
             return false;
         }
@@ -343,7 +361,7 @@ bool ControlChannel::send(const protocol::Key& key)
     std::shared_ptr<OperationObserver> operations;
     {
         const std::scoped_lock lock(m_mutex);
-        if (m_sink == nullptr) {
+        if (m_sink == nullptr || !m_inputAllowed) {
             return false;
         }
         sink = m_sink;
@@ -381,7 +399,7 @@ bool ControlChannel::scroll(input::Vec2 position, std::int16_t horizontal, std::
     protocol::Scroll message;
     {
         const std::scoped_lock lock(m_mutex);
-        if (m_sink == nullptr || !m_screen) {
+        if (m_sink == nullptr || !m_screen || !m_inputAllowed) {
             return false;
         }
         message.x = input::fixedCoordinate(position.x);
@@ -414,7 +432,7 @@ bool ControlChannel::type(std::string_view utf8)
     std::size_t characters = 0;
     {
         const std::scoped_lock lock(m_mutex);
-        if (m_sink == nullptr) {
+        if (m_sink == nullptr || !m_inputAllowed) {
             return false;
         }
         sink = m_sink;

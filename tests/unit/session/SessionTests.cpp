@@ -1482,6 +1482,217 @@ TEST_CASE("R11: a control writer that keeps up never refuses a touch frame, and 
     REQUIRE(rig.listener.waitForEnd());
 }
 
+TEST_CASE("R12: a stalled control queue merges input by kind and keeps every press lifted")
+{
+    FakeDeviceServer server;
+    RecordingListener listener;
+    Gate gate;
+    SessionOptions options = fastOptions();
+    options.pingInterval = 60s;
+    options.controlQueueLimit = 40;
+    Session session(std::make_unique<GatedHost>(server, gate), options, listener);
+    session.start();
+    REQUIRE(listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(gate.waitForEntered(1));
+
+    protocol::Key down;
+    down.keycode = 29;
+    down.action = protocol::KeyAction::Down;
+    protocol::Key up;
+    up.keycode = 29;
+    up.action = protocol::KeyAction::Up;
+    CHECK(session.send(down));
+    CHECK(session.send(up));
+
+    protocol::Text first;
+    first.text = "abc";
+    protocol::Text second;
+    second.text = "xyz";
+    CHECK(session.send(first));
+    CHECK(session.send(second));
+
+    protocol::UhidInput older;
+    older.id = 3;
+    older.report = {1, 2, 3};
+    protocol::UhidInput newer;
+    newer.id = 3;
+    newer.report = {4, 5, 6};
+    CHECK(session.send(older));
+    CHECK(session.send(newer));
+
+    CHECK(session.send(touchFrame(protocol::TouchAction::Down, 100, 100)));
+    CHECK(session.send(touchFrame(protocol::TouchAction::Move, 110, 100)));
+    CHECK(session.send(touchFrame(protocol::TouchAction::Move, 120, 100)));
+    CHECK(session.send(touchFrame(protocol::TouchAction::Up, 120, 100)));
+
+    protocol::SetVideoBitrate other;
+    other.bitrate = 4'000'000;
+    CHECK(session.send(other));
+    CHECK(session.mergedInputs() > 0);
+
+    gate.open();
+    REQUIRE(server.waitForReceived<protocol::SetVideoBitrate>(1));
+
+    const std::vector<protocol::ToServerMessage> sent = server.receivedAll();
+    std::vector<protocol::Key> keys;
+    std::vector<protocol::Text> texts;
+    std::vector<protocol::UhidInput> reports;
+    std::vector<protocol::TouchFrame> touches;
+    bool sawOther = false;
+    for (const protocol::ToServerMessage& message : sent) {
+        if (const auto* key = std::get_if<protocol::Key>(&message)) {
+            keys.push_back(*key);
+        } else if (const auto* text = std::get_if<protocol::Text>(&message)) {
+            texts.push_back(*text);
+        } else if (const auto* report = std::get_if<protocol::UhidInput>(&message)) {
+            reports.push_back(*report);
+        } else if (const auto* touch = std::get_if<protocol::TouchFrame>(&message)) {
+            touches.push_back(*touch);
+        } else if (std::holds_alternative<protocol::SetVideoBitrate>(message)) {
+            sawOther = true;
+        }
+    }
+    CHECK(sawOther);
+    REQUIRE(texts.size() == 1);
+    CHECK(texts[0].text == "xyz");
+    REQUIRE(reports.size() == 1);
+    CHECK(reports[0].report == protocol::Bytes{4, 5, 6});
+    REQUIRE(keys.size() == 2);
+    CHECK(keys[0].action == protocol::KeyAction::Down);
+    CHECK(keys[0].keycode == 29);
+    CHECK(keys[1].action == protocol::KeyAction::Up);
+    CHECK(keys[1].keycode == 29);
+    REQUIRE(touches.size() == 3);
+    CHECK(touches[0].points[0].action == protocol::TouchAction::Down);
+    CHECK(touches[0].points[0].x == 100);
+    CHECK(touches[1].points[0].action == protocol::TouchAction::Move);
+    CHECK(touches[1].points[0].x == 120);
+    CHECK(touches[2].points[0].action == protocol::TouchAction::Up);
+    CHECK(touches[2].points[0].x == 120);
+
+    session.stop();
+    REQUIRE(listener.waitForEnd());
+}
+
+TEST_CASE("R12: a key pressed and released while the link is behind is never left down on the phone")
+{
+    FakeDeviceServer server;
+    RecordingListener listener;
+    Gate gate;
+    SessionOptions options = fastOptions();
+    options.pingInterval = 60s;
+    options.controlQueueLimit = 32;
+    Session session(std::make_unique<GatedHost>(server, gate), options, listener);
+    session.start();
+    REQUIRE(listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(gate.waitForEntered(1));
+
+    protocol::Key down;
+    down.keycode = 62;
+    down.action = protocol::KeyAction::Down;
+    protocol::Key up;
+    up.keycode = 62;
+    up.action = protocol::KeyAction::Up;
+    CHECK(session.send(down));
+    CHECK(session.send(up));
+
+    gate.open();
+    REQUIRE(server.waitForReceived<protocol::Key>(1));
+    session.stop();
+    REQUIRE(listener.waitForEnd());
+
+    std::vector<protocol::Key> keys = server.received<protocol::Key>();
+    std::erase_if(keys, [](const protocol::Key& key) { return key.keycode != 62; });
+    CHECK(keys.empty());
+}
+
+TEST_CASE("R12: a touch pressed and lifted while the queue is full still reaches the phone as a press and a lift")
+{
+    FakeDeviceServer server;
+    RecordingListener listener;
+    Gate gate;
+    SessionOptions options = fastOptions();
+    options.pingInterval = 60s;
+    options.controlQueueLimit = 48;
+    Session session(std::make_unique<GatedHost>(server, gate), options, listener);
+    session.start();
+    REQUIRE(listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(gate.waitForEntered(1));
+
+    CHECK(session.send(touchFrame(protocol::TouchAction::Down, 40, 40)));
+    CHECK(session.send(touchFrame(protocol::TouchAction::Move, 60, 40)));
+    CHECK(session.send(touchFrame(protocol::TouchAction::Move, 80, 40)));
+    CHECK(session.send(touchFrame(protocol::TouchAction::Move, 120, 40)));
+    CHECK(session.send(touchFrame(protocol::TouchAction::Up, 120, 40)));
+
+    gate.open();
+    REQUIRE(server.waitForReceived<protocol::TouchFrame>(1));
+    session.stop();
+    REQUIRE(listener.waitForEnd());
+
+    const auto frames = server.received<protocol::TouchFrame>();
+    REQUIRE(frames.size() == 3);
+    CHECK(frames[0].points[0].action == protocol::TouchAction::Down);
+    CHECK(frames[0].points[0].x == 40);
+    CHECK(frames[1].points[0].action == protocol::TouchAction::Move);
+    CHECK(frames[1].points[0].x == 120);
+    CHECK(frames[2].points[0].action == protocol::TouchAction::Up);
+    CHECK(frames[2].points[0].x == 120);
+}
+
+TEST_CASE("R12: what is queued after the merge keeps its order with the kinds that never merge")
+{
+    FakeDeviceServer server;
+    RecordingListener listener;
+    Gate gate;
+    SessionOptions options = fastOptions();
+    options.pingInterval = 60s;
+    options.controlQueueLimit = 48;
+    Session session(std::make_unique<GatedHost>(server, gate), options, listener);
+    session.start();
+    REQUIRE(listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(gate.waitForEntered(1));
+
+    protocol::SetClipboard clipboard;
+    clipboard.sequence = 1;
+    clipboard.text = "before";
+    CHECK(session.send(clipboard));
+    protocol::Text text;
+    text.text = "hello";
+    CHECK(session.send(text));
+    protocol::SetVideoBitrate bitrate;
+    bitrate.bitrate = 2'000'000;
+    CHECK(session.send(bitrate));
+    protocol::SetClipboard late;
+    late.sequence = 2;
+    late.text = "after";
+    CHECK(session.send(late));
+    for (int i = 0; i < 40; ++i) {
+        CHECK(session.send(touchFrame(protocol::TouchAction::Move, static_cast<std::uint16_t>(200 + i), 300)));
+    }
+
+    gate.open();
+    REQUIRE(server.waitForReceived<protocol::SetClipboard>(2));
+    session.stop();
+    REQUIRE(listener.waitForEnd());
+
+    std::vector<std::string> order;
+    for (const protocol::ToServerMessage& message : server.receivedAll()) {
+        if (const auto* clip = std::get_if<protocol::SetClipboard>(&message)) {
+            order.push_back("clipboard:" + clip->text);
+        } else if (std::holds_alternative<protocol::Text>(message)) {
+            order.push_back("text");
+        } else if (std::holds_alternative<protocol::SetVideoBitrate>(message)) {
+            order.push_back("bitrate");
+        }
+    }
+    REQUIRE(order.size() == 4);
+    CHECK(order[0] == "clipboard:before");
+    CHECK(order[1] == "bitrate");
+    CHECK(order[2] == "clipboard:after");
+    CHECK(order[3] == "text");
+}
+
 TEST_CASE("R10: while it waits for a key frame the session asks again every 500 ms even when no packet arrives")
 {
     FakeServerOptions serverOptions;

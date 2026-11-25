@@ -142,6 +142,9 @@ public:
     void setRefreshHz(double hz);
     void setTouchRateHz(int hz);
 
+    void setInputAllowed(bool allowed);
+    [[nodiscard]] bool inputAllowed() const;
+
     [[nodiscard]] std::optional<InputScreen> screen() const;
     [[nodiscard]] bool attached() const;
     [[nodiscard]] std::uint64_t sinkEpoch() const noexcept { return m_sinkEpoch.load(std::memory_order_acquire); }
@@ -191,6 +194,7 @@ private:
     std::optional<InputScreen> m_screen;
     double m_refreshHz = 60.0;
     int m_touchRateHz = 0;
+    bool m_inputAllowed = true;
     std::atomic<std::uint64_t> m_revision{1};
     std::atomic<std::uint64_t> m_pacing{1};
     std::atomic<std::uint64_t> m_sinkEpoch{0};

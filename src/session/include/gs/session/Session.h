@@ -30,6 +30,8 @@ struct SessionOptions {
     std::chrono::milliseconds reportInterval{200};
     std::chrono::milliseconds pongTimeout{6000};
     std::chrono::milliseconds stopGrace{2000};
+
+    std::size_t controlQueueLimit = 8 * 1024;
 };
 
 struct Heartbeat {
@@ -54,11 +56,13 @@ inline constexpr bool kIsInput = std::is_same_v<M, protocol::TouchFrame> || std:
                                  std::is_same_v<M, protocol::UhidInput>;
 
 struct SendKeep {
-    enum class Kind : std::uint8_t { None, Key, Text };
+    enum class Kind : std::uint8_t { None, Key, Text, Touch, Uhid };
 
     Kind kind = Kind::None;
     std::uint32_t keycode = 0;
+    std::uint32_t metaState = 0;
     bool keyDown = true;
+    std::uint16_t uhidId = 0;
 };
 
 class SessionListener
@@ -111,6 +115,8 @@ public:
 
     [[nodiscard]] std::size_t controlBacklog() const noexcept;
 
+    [[nodiscard]] std::size_t mergedInputs() const noexcept;
+
     template <typename M>
     bool send(const M& message)
     {
@@ -151,9 +157,14 @@ private:
         if constexpr (std::is_same_v<M, protocol::Key>) {
             return {.kind = SendKeep::Kind::Key,
                     .keycode = message.keycode,
+                    .metaState = message.metaState,
                     .keyDown = message.action == protocol::KeyAction::Down};
         } else if constexpr (std::is_same_v<M, protocol::Text>) {
             return {.kind = SendKeep::Kind::Text};
+        } else if constexpr (std::is_same_v<M, protocol::TouchFrame>) {
+            return {.kind = SendKeep::Kind::Touch};
+        } else if constexpr (std::is_same_v<M, protocol::UhidInput>) {
+            return {.kind = SendKeep::Kind::Uhid, .uhidId = message.id};
         } else {
             static_cast<void>(message);
             return {};
