@@ -9879,7 +9879,7 @@ LastConnection DeviceManager::lastConnectionOf(const Row& row) const
 void DeviceManager::rememberLastConnection(Row& row, std::optional<session::TransportKind> kind)
 {
     const QString identity = identityOf(row);
-    if (identity.isEmpty() || row.demo != nullptr) {
+    if (identity.isEmpty() || row.demo != nullptr || row.transported || !row.host.isEmpty()) {
         return;
     }
     const settings::LinkWay way = linkWayOf(kind, wirelessRow(row.source, row.serial));
