@@ -100,6 +100,12 @@ int DeviceSettingRows::ownCount() const
     return static_cast<int>(std::count_if(m_rows.begin(), m_rows.end(), [](const Row& row) { return row.own; }));
 }
 
+void DeviceSettingRows::retranslate()
+{
+    refresh();
+    emit changed();
+}
+
 int DeviceSettingRows::rowCount(const QModelIndex& parent) const
 {
     return parent.isValid() ? 0 : static_cast<int>(m_rows.size());

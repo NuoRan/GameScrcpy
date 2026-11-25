@@ -64,6 +64,7 @@ public:
     Q_INVOKABLE QVariantMap resetToGlobal(const QString& path);
     Q_INVOKABLE QVariantMap resetAllToGlobal();
     Q_INVOKABLE bool restoreAll(const QVariantMap& snapshot);
+    void retranslate();
 
 signals:
     void changed();
