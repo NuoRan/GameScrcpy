@@ -161,6 +161,11 @@ struct Video {
     std::string encoder;
     std::int32_t bitrateKbps = 8000;
     PicturePriority priority = PicturePriority::Balanced;
+    std::int32_t displayId = 0;
+    std::int32_t cropX = 0;
+    std::int32_t cropY = 0;
+    std::int32_t cropWidth = 0;
+    std::int32_t cropHeight = 0;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -194,6 +199,29 @@ struct Video {
                   {.title = GS_TRANSLATE_NOOP("Settings", "Bit rate limit"),
                    .description = GS_TRANSLATE_NOOP("Settings", "Lowered by itself when the network gets worse."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "bitrate quality bandwidth mbps"),
+                   .scope = Scope::Device});
+        v.integer("displayId", m.displayId, 0, 0xFFFF,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Display"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Touches and keys go to this display too."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "display screen monitor second external dex desktop"),
+                   .scope = Scope::Device});
+        v.integer("cropX", m.cropX, 0, 0xFFFF,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Crop left edge"),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "crop cut left edge x offset"),
+                   .scope = Scope::Device});
+        v.integer("cropY", m.cropY, 0, 0xFFFF,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Crop top edge"),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "crop cut top edge y offset"),
+                   .scope = Scope::Device});
+        v.integer("cropWidth", m.cropWidth, 0, 0xFFFF,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Cropped width"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Zero shows the whole screen."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "crop cut width part of the screen"),
+                   .scope = Scope::Device});
+        v.integer("cropHeight", m.cropHeight, 0, 0xFFFF,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Cropped height"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Zero shows the whole screen."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "crop cut height part of the screen"),
                    .scope = Scope::Device});
     }
 
