@@ -12,7 +12,23 @@ namespace {
 
 int appendCount(const Node& node)
 {
-    return std::clamp(intData(node, "count", 2), 2, 8);
+    const int count = intData(node, "count", 2);
+    return count >= 2 && count <= 8 ? count : 2;
+}
+
+bool appendCountOutOfRange(const Node& node)
+{
+    if (!node.data.is_object() || !node.data.contains("count")) {
+        return false;
+    }
+    const nlohmann::json& given = node.data.at("count");
+    const int count = given.is_number() ? static_cast<int>(given.get<double>()) : 0;
+    return !given.is_number() || count < 2 || count > 8;
+}
+
+std::string appendCountRangeText(const Context& context)
+{
+    return fillTemplate(nodeText(context, "diag:countRange", "The count must be from %1 to %2"), "2", "8");
 }
 
 std::string letterAt(int index)
@@ -75,6 +91,9 @@ bool textSpec(const Asset& asset, const Graph&, const Node& node, const Context&
         spec.pure = true;
         spec.icon = "type";
         spec.title = nodeText(context, "node:textAppend", "Append");
+        if (appendCountOutOfRange(node)) {
+            spec.problem = appendCountRangeText(context);
+        }
         const int count = appendCount(node);
         for (int index = 0; index < count; ++index) {
             spec.inputs.push_back(textPin(asset, context, "s" + std::to_string(index), letterAt(index), "text"));
@@ -585,6 +604,16 @@ bool textHidesApi(std::string_view member)
 void textCheck(const Asset&, const Graph& graph, const Node& node, const Context& context,
                std::vector<Diagnostic>& out)
 {
+    if (node.type == "text.append" && appendCountOutOfRange(node)) {
+        Diagnostic range;
+        range.severity = Severity::Error;
+        range.code = "bp.countRange";
+        range.graph = graph.id;
+        range.node = node.id;
+        range.text = appendCountRangeText(context);
+        out.push_back(std::move(range));
+        return;
+    }
     if (node.type != "text.print") {
         return;
     }

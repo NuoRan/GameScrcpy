@@ -82,6 +82,7 @@ const bp_test::KeyLabels& labelsOf()
         made.texts["reason:textCount"] = "The count must be a whole number from %1 to %2";
         made.texts["reason:textFlag"] = "This setting must be on or off";
         made.texts["diag:printSilent"] = "This print shows nothing; turn on the screen or the log";
+        made.texts["diag:countRange"] = "The count must be from %1 to %2";
         return made;
     }();
     return labels;
@@ -658,4 +659,23 @@ TEST_CASE("R10: the picker offers the added text blocks")
     CHECK(number->group == "text");
     CHECK(number->title == "Number to Text");
     CHECK(number->node.type == "text.fromNumber");
+}
+
+TEST_CASE("R12: a count of Append outside 2 to 8 is refused with bp.countRange instead of clamped")
+{
+    const gs::bp::NodeSpec tooFew = specOf("text.append", {{"count", 1}});
+    CHECK(ids(tooFew.inputs) == "s0,s1");
+    CHECK(tooFew.problem == "The count must be from 2 to 8");
+    const gs::bp::NodeSpec tooMany = specOf("text.append", {{"count", 9}});
+    CHECK(ids(tooMany.inputs) == "s0,s1");
+    CHECK(tooMany.problem == "The count must be from 2 to 8");
+    CHECK(specOf("text.append", {{"count", 4}}).problem.empty());
+
+    nlohmann::json file = fileOf(nlohmann::json::array(
+                                     {node("n1", "event.load", nlohmann::json::object()),
+                                      node("n2", "text.append", {{"count", 9}}, nlohmann::json::object())}),
+                                 nlohmann::json::array());
+    const gs::bp::CompileResult result = compileOf(file);
+    CHECK_FALSE(result.ok);
+    CHECK(hasDiagnostic(result.diagnostics, "bp.countRange"));
 }
