@@ -53,6 +53,7 @@
 #include "TaskLibrary.h"
 #include "TouchBoxSession.h"
 #include "TrayMenu.h"
+#include "UndoActions.h"
 #include "UsbPhones.h"
 #include "VisionWorkbench.h"
 
@@ -6857,11 +6858,22 @@ void DeviceManager::clearTaskHistory()
     if (m_taskHistory.isEmpty()) {
         return;
     }
+    const QVariantList before = m_taskHistory;
     m_taskHistory.clear();
     if (m_tasks != nullptr) {
         m_tasks->saveHistory(m_taskHistory);
     }
     emit taskRunsChanged();
+    if (UndoActions* undo = UndoActions::instance()) {
+        undo->record(QStringLiteral("clear-task-history"), tr("Cleared the recent runs"), [this, before] {
+            m_taskHistory = before;
+            if (m_tasks != nullptr) {
+                m_tasks->saveHistory(m_taskHistory);
+            }
+            emit taskRunsChanged();
+            return QString{};
+        });
+    }
 }
 
 void DeviceManager::stopTasksOn(const QString& serial, const QString& result)

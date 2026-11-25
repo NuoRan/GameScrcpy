@@ -1163,12 +1163,25 @@ QString Recordings::moveToTrash(const QString& folder)
     if (m_exporting.contains(clean)) {
         return tr("The video of this recording is being exported");
     }
-    if (!QFile::moveToTrash(clean)) {
+    if (m_keep) {
+        const QFileInfo info(clean);
+        const QString phone = readRecordingInfo(clean).value(QStringLiteral("phone")).toString();
+        const QString owner = phone.isEmpty() ? phoneOfFolder(info) : phone;
+        const QString problem = m_keep(clean, info.fileName(), owner);
+        if (!problem.isEmpty()) {
+            return problem;
+        }
+    } else if (!QFile::moveToTrash(clean)) {
         qWarning("could not move %s to the Recycle Bin", qUtf8Printable(QDir::toNativeSeparators(clean)));
         return tr("The recording could not be moved to the Recycle Bin");
     }
-    qInfo("moved the recording %s to the Recycle Bin", qUtf8Printable(QDir::toNativeSeparators(clean)));
+    qInfo("moved the recording %s out of the recordings folder", qUtf8Printable(QDir::toNativeSeparators(clean)));
     return {};
+}
+
+void Recordings::setKeep(Keep keep)
+{
+    m_keep = std::move(keep);
 }
 
 }

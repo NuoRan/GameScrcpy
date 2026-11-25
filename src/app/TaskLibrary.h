@@ -17,6 +17,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <system_error>
 #include <vector>
@@ -29,6 +30,8 @@ namespace gs::app {
 using TaskParamSpec = DeclaredSpec;
 
 [[nodiscard]] std::vector<TaskParamSpec> taskParamsIn(const QString& code);
+
+using Keep = std::function<QString(const QString& path, const QString& name, const QString& owner)>;
 
 struct TaskEntry {
     QString id;
@@ -125,6 +128,7 @@ public:
     Q_INVOKABLE QString add(const QString& name, const QString& kind = {});
     QString addWithCode(const QString& name, const QString& code, const QString& declarations);
     Q_INVOKABLE bool remove(const QString& id);
+    void setKeep(Keep keep);
     Q_INVOKABLE bool rename(const QString& id, const QString& name);
     Q_INVOKABLE bool setPhones(const QString& id, const QStringList& serials);
     Q_INVOKABLE QStringList phonesToRun(const QStringList& ticked, const QStringList& mirroring) const;
@@ -164,6 +168,7 @@ private:
     void setScanProblem(QString text);
 
     std::filesystem::path m_directory;
+    Keep m_keep;
     std::vector<ExtensionTask> m_extensionTasks;
     std::vector<TaskEntry> m_entries;
     QVariantList m_list;

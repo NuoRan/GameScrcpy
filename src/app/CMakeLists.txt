@@ -489,6 +489,10 @@ qt_add_qml_module(GameScrcpy
         TrayMenu.h
         TrayNotices.cpp
         TrayNotices.h
+        Trash.cpp
+        Trash.h
+        UndoActions.cpp
+        UndoActions.h
         UhidTouchSink.cpp
         UhidTouchSink.h
         UhidMouse.cpp

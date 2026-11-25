@@ -915,12 +915,19 @@ bool ProfileLibrary::remove(const QString& id)
     if (entry == nullptr || entry->readOnly()) {
         return false;
     }
-    const bool removed = m_discard(pathText(entry->folder.empty() ? entry->path : entry->folder));
+    const QString path = pathText(entry->folder.empty() ? entry->path : entry->folder);
+    const QString kept = m_keep ? m_keep(path, entry->name, entry->app) : QString{};
+    const bool removed = m_keep ? kept.isEmpty() : m_discard(path);
     if (removed) {
         emit profileRemoved(id);
     }
     reload();
     return removed;
+}
+
+void ProfileLibrary::setKeep(Keep keep)
+{
+    m_keep = std::move(keep);
 }
 
 bool ProfileLibrary::exportTo(const QString& id, const QUrl& target) const

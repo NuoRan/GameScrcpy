@@ -630,6 +630,7 @@ if(GS_BUILD_APP)
             unit/app/SessionMetricsTests.cpp
             unit/app/SettingsCatalogExtensionTests.cpp
             unit/app/SettingsSearchTests.cpp
+            unit/app/SettingsRestoreTests.cpp
             unit/app/SettingsTests.cpp
             unit/app/SettingVariantTests.cpp
             unit/app/SmokeQmlTests.cpp
@@ -646,6 +647,7 @@ if(GS_BUILD_APP)
             unit/app/TouchSinkFakes.h
             unit/app/TrayMenuTests.cpp
             unit/app/TrayNoticesTests.cpp
+            unit/app/TrashTests.cpp
             unit/app/UhidTouchSinkTests.cpp
             unit/app/UiStallProbeTests.cpp
             unit/app/UsbPhonesTests.cpp
@@ -949,6 +951,10 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/TrayMenu.h"
             "${PROJECT_SOURCE_DIR}/src/app/TrayNotices.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/TrayNotices.h"
+            "${PROJECT_SOURCE_DIR}/src/app/Trash.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/Trash.h"
+            "${PROJECT_SOURCE_DIR}/src/app/UndoActions.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/UndoActions.h"
             "${PROJECT_SOURCE_DIR}/src/app/UhidTouchSink.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/UhidTouchSink.h"
             "${PROJECT_SOURCE_DIR}/src/app/UsbPhones.cpp"

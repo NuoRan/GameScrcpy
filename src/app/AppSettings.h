@@ -148,6 +148,7 @@ public:
 
     [[nodiscard]] QString language() const;
     [[nodiscard]] QString interfaceLanguage() const;
+    [[nodiscard]] int trashKeepDays() const;
     [[nodiscard]] const QStringList& languagePacks() const noexcept { return m_languagePacks; }
     void setLanguagePacks(const QStringList& languages);
 

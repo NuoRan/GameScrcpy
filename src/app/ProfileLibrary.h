@@ -67,6 +67,7 @@ class ProfileLibrary : public QObject
 
 public:
     using Discard = std::function<bool(const QString& path)>;
+    using Keep = std::function<QString(const QString& path, const QString& name, const QString& owner)>;
 
     explicit ProfileLibrary(std::filesystem::path directory, Discard discard = {}, QObject* parent = nullptr);
     ~ProfileLibrary() override;
@@ -99,6 +100,7 @@ public:
     bool save(const QString& id, const input::Profile& profile);
     Q_INVOKABLE bool restore(const QString& id);
     Q_INVOKABLE bool remove(const QString& id);
+    void setKeep(Keep keep);
     Q_INVOKABLE bool exportTo(const QString& id, const QUrl& target) const;
     Q_INVOKABLE bool exportPackage(const QString& id, const QString& fileOrUrl) const;
     Q_INVOKABLE QVariantList usersOf(const QString& ref) const;
@@ -143,6 +145,7 @@ private:
 
     std::filesystem::path m_directory;
     Discard m_discard;
+    Keep m_keep;
     std::vector<ExtensionProfile> m_extensionProfiles;
     std::vector<ProfileEntry> m_entries;
     QVariantList m_list;

@@ -595,16 +595,19 @@ bool TaskLibrary::remove(const QString& id)
         return false;
     }
     const QString folder = entry->folder;
-    if (!QFile::moveToTrash(folder)) {
-        std::error_code error;
-        std::filesystem::remove_all(toPath(folder), error);
-        if (error) {
-            return false;
-        }
+    const QString problem = m_keep ? m_keep(folder, entry->name, QString()) : QString{};
+    const bool kept = m_keep ? problem.isEmpty() : QFile::moveToTrash(folder);
+    if (!kept) {
+        return false;
     }
     emit taskRemoved(id);
     reload();
     return true;
+}
+
+void TaskLibrary::setKeep(Keep keep)
+{
+    m_keep = std::move(keep);
 }
 
 bool TaskLibrary::rename(const QString& id, const QString& name)
