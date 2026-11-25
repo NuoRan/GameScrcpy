@@ -6,6 +6,8 @@
 #include <fstream>
 #include <random>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <variant>
 
 using gs::Microseconds;
