@@ -401,6 +401,57 @@ TEST_CASE("R10: a batch screenshot saves one picture for each selected phone tha
     CHECK_FALSE(batch.canScreenshot());
 }
 
+TEST_CASE("R12: a batch profile goes on each ticked phone and lists each phone's own result")
+{
+    std::vector<QStringList> asked;
+    QString lastProfile;
+    DeviceBatch batch({.applyProfile = [&asked, &lastProfile](const QStringList& serials, const QString& profileId) {
+                           asked.push_back(serials);
+                           lastProfile = profileId;
+                           QVariantList results;
+                           for (const QString& serial : serials) {
+                               const bool refused = serial == kB;
+                               results.append(QVariantMap{
+                                   {QStringLiteral("serial"), serial},
+                                   {QStringLiteral("name"), serial == kA ? QStringLiteral("Pixel") : serial},
+                                   {QStringLiteral("ok"), !refused},
+                                   {QStringLiteral("problem"), refused ? QStringLiteral("This phone is gone") : QString()}});
+                           }
+                           return results;
+                       }});
+    batch.setPhones({{.serial = kA, .name = QStringLiteral("Pixel"), .online = true},
+                     {.serial = kB, .name = QStringLiteral("Mate"), .online = true}});
+    CHECK_FALSE(batch.canApplyProfile());
+    batch.setSelected(kA, true);
+    batch.setSelected(kB, true);
+    CHECK(batch.canApplyProfile());
+
+    int changes = 0;
+    QObject::connect(&batch, &DeviceBatch::jobsChanged, [&changes] { ++changes; });
+    batch.applyProfile(QStringLiteral("shooter"), QStringLiteral("Shooter"));
+    REQUIRE(asked.size() == 1);
+    CHECK(asked[0] == QStringList{kA, kB});
+    CHECK(lastProfile == QStringLiteral("shooter"));
+    REQUIRE(batch.jobs().size() == 2);
+    CHECK(text(batch, 0, "kind") == QStringLiteral("profile"));
+    CHECK(text(batch, 0, "phone") == QStringLiteral("Pixel"));
+    CHECK(text(batch, 0, "name") == QStringLiteral("Shooter"));
+    CHECK(text(batch, 0, "state") == QStringLiteral("done"));
+    CHECK(text(batch, 0, "status") == QStringLiteral("Applied"));
+    CHECK(text(batch, 1, "state") == QStringLiteral("failed"));
+    CHECK(text(batch, 1, "status") == QStringLiteral("This phone is gone"));
+    CHECK(changes == 1);
+
+    batch.applyProfile(QString(), QString());
+    REQUIRE(batch.jobs().size() == 4);
+    CHECK(text(batch, 2, "name") == QStringLiteral("No profile"));
+    batch.setSelected(kA, false);
+    batch.setSelected(kB, false);
+    CHECK_FALSE(batch.canApplyProfile());
+    batch.applyProfile(QStringLiteral("shooter"), QStringLiteral("Shooter"));
+    CHECK(asked.size() == 2);
+}
+
 TEST_CASE("R10: a screenshot that does not arrive fails its batch job")
 {
     std::vector<std::function<void(bool, const QString&)>> waits;

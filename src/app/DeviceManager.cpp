@@ -509,6 +509,9 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
          },
          .screenshot = [this](const QString& serial, std::function<void(bool, const QString&)> done) {
              captureScreenshot(serial, false, std::move(done));
+         },
+         .applyProfile = [this](const QStringList& serials, const QString& profileId) {
+             return applyProfile(serials, profileId);
          }},
         this);
     connect(this, &DeviceManager::installUpdated, m_batch, &DeviceBatch::installUpdated);
