@@ -20,6 +20,7 @@ import com.gamescrcpy.protocol.Messages.RequestAppList;
 import com.gamescrcpy.protocol.Messages.RequestFailed;
 import com.gamescrcpy.protocol.Messages.RequestKeyFrame;
 import com.gamescrcpy.protocol.Messages.RequestScreenshot;
+import com.gamescrcpy.protocol.Messages.ResizeDisplay;
 import com.gamescrcpy.protocol.Messages.RestartVideo;
 import com.gamescrcpy.protocol.Messages.Scroll;
 import com.gamescrcpy.protocol.Messages.SetClipboard;
@@ -410,6 +411,13 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
             video.setPriority(priority.priority);
         } else if (message instanceof RestartVideo restart) {
             video.restartVideo("reason " + restart.reason);
+        } else if (message instanceof ResizeDisplay resize) {
+            if (!video.showsIndependentDisplay()) {
+                notice(NoticeLevel.ERROR, NoticeTopic.VIDEO, ErrorCode.UNEXPECTED_MESSAGE,
+                        "the video of this session is not an independent display, so there is nothing of it to resize");
+            } else {
+                video.resizeIndependent(resize.width, resize.height);
+            }
         } else if (message instanceof ConfigureAudio configure) {
             audio.configure(configure.enabled, configure.bitrate, configure.source, configure.dup);
         } else if (message instanceof SetClipboard set) {

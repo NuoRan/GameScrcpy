@@ -655,3 +655,45 @@ TEST_CASE("R12: ConfigureVideo ends with the encoder's name, which is empty when
     REQUIRE_FALSE(refused.has_value());
     CHECK(refused.error() == DecodeError::Truncated);
 }
+
+TEST_CASE("R12: ResizeDisplay carries the new size of an independent display in two 16-bit sides")
+{
+    const auto encoded = encodeFrame(ResizeDisplay{.width = 1080, .height = 2400});
+    REQUIRE(encoded.has_value());
+    CHECK(*encoded == Bytes{0x02, 0x08, 0x00, 0x00, 0x00, 0x04, 0x04, 0x38, 0x09, 0x60});
+
+    const auto decoded = decodeToServerFrame(FrameContext::Control, *encoded);
+    REQUIRE(decoded.has_value());
+    REQUIRE(std::holds_alternative<ResizeDisplay>(*decoded));
+    CHECK(std::get<ResizeDisplay>(*decoded) == ResizeDisplay{.width = 1080, .height = 2400});
+
+    const auto least = encodeFrame(ResizeDisplay{.width = ResizeDisplay::kMinimumSide,
+                                                 .height = ResizeDisplay::kMinimumSide});
+    REQUIRE(least.has_value());
+    CHECK(decodeToServerFrame(FrameContext::Control, *least).has_value());
+
+    const auto tooNarrow = encodeFrame(ResizeDisplay{.width = ResizeDisplay::kMinimumSide - 1, .height = 1080});
+    CHECK_FALSE(tooNarrow.has_value());
+    CHECK(tooNarrow.error() == EncodeError::ValueOutOfRange);
+    CHECK_FALSE(encodeFrame(ResizeDisplay{.width = 1080, .height = ResizeDisplay::kMaximumSide + 1}).has_value());
+
+    const Bytes tooWide{0x02, 0x08, 0x00, 0x00, 0x00, 0x04, 0x20, 0x01, 0x04, 0x38};
+    const auto refused = decodeToServerFrame(FrameContext::Control, tooWide);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error() == DecodeError::OutOfRange);
+
+    const Bytes shortFrame{0x02, 0x08, 0x00, 0x00, 0x00, 0x02, 0x04, 0x38};
+    const auto truncated = decodeToServerFrame(FrameContext::Control, shortFrame);
+    REQUIRE_FALSE(truncated.has_value());
+    CHECK(truncated.error() == DecodeError::Truncated);
+
+    const Bytes trailing{0x02, 0x08, 0x00, 0x00, 0x00, 0x05, 0x04, 0x38, 0x09, 0x60, 0x00};
+    const auto extra = decodeToServerFrame(FrameContext::Control, trailing);
+    REQUIRE_FALSE(extra.has_value());
+    CHECK(extra.error() == DecodeError::TrailingBytes);
+
+    const auto resize = encodeFrame(ResizeDisplay{.width = 1080, .height = 2400});
+    REQUIRE(resize.has_value());
+    CHECK_FALSE(decodeToClientFrame(FrameContext::Control, *resize).has_value());
+    CHECK_FALSE(decodeToServerFrame(FrameContext::Bulk, *resize).has_value());
+}

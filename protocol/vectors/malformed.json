@@ -459,6 +459,34 @@
       "hex": "0207000000020100"
     },
     {
+      "name": "resize-display-too-narrow",
+      "channel": "control",
+      "direction": "toServer",
+      "error": "OutOfRange",
+      "hex": "02080000000400070438"
+    },
+    {
+      "name": "resize-display-too-wide",
+      "channel": "control",
+      "direction": "toServer",
+      "error": "OutOfRange",
+      "hex": "02080000000420010438"
+    },
+    {
+      "name": "resize-display-truncated",
+      "channel": "control",
+      "direction": "toServer",
+      "error": "Truncated",
+      "hex": "0208000000020438"
+    },
+    {
+      "name": "resize-display-trailing",
+      "channel": "control",
+      "direction": "toServer",
+      "error": "TrailingBytes",
+      "hex": "0208000000050438096000"
+    },
+    {
       "name": "start-home-trailing",
       "channel": "control",
       "direction": "toServer",

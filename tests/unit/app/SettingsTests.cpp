@@ -67,6 +67,7 @@ TEST_CASE("R12: the folder dropped files go to is /sdcard/Download unless set, a
 TEST_CASE("R10: an independent display set to the computer screen's shape survives a save and a load")
 {
     CHECK(kAppDisplayPresetNames[static_cast<std::size_t>(AppDisplayPreset::Screen)] == "screen");
+    CHECK(kAppDisplayPresetNames[static_cast<std::size_t>(AppDisplayPreset::Window)] == "window");
     Settings settings;
     settings.independentDisplay.size = AppDisplayPreset::Screen;
     const std::string json = save(settings);
@@ -75,6 +76,19 @@ TEST_CASE("R10: an independent display set to the computer screen's shape surviv
     CHECK(loaded.usable);
     CHECK(loaded.diagnostics.empty());
     CHECK(loaded.document.independentDisplay.size == AppDisplayPreset::Screen);
+    CHECK(loaded.document == settings);
+}
+
+TEST_CASE("R12: an independent display set to follow its window survives a save and a load")
+{
+    Settings settings;
+    settings.independentDisplay.size = AppDisplayPreset::Window;
+    const std::string json = save(settings);
+    CHECK(json.find("\"size\": \"window\"") != std::string::npos);
+    const Loaded<Settings> loaded = load<Settings>(json);
+    CHECK(loaded.usable);
+    CHECK(loaded.diagnostics.empty());
+    CHECK(loaded.document.independentDisplay.size == AppDisplayPreset::Window);
     CHECK(loaded.document == settings);
 }
 

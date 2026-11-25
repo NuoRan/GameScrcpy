@@ -1307,6 +1307,14 @@ void SessionController::start(session::TransportChoice transport, const settings
         video.virtualWidth = static_cast<std::uint16_t>(display.size.width);
         video.virtualHeight = static_cast<std::uint16_t>(display.size.height);
         video.virtualDensity = static_cast<std::uint16_t>(display.size.density);
+        if (settings.independentDisplay.size == settings::AppDisplayPreset::Window) {
+            const QSize pixels = m_appDisplayWindow;
+            if (!pixels.isEmpty()) {
+                const AppDisplaySize fromWindow = windowDisplaySize(pixels.width(), pixels.height());
+                video.virtualWidth = static_cast<std::uint16_t>(fromWindow.width);
+                video.virtualHeight = static_cast<std::uint16_t>(fromWindow.height);
+            }
+        }
         qInfo("independent display of %s: %ux%u at %u dpi (asked for setting %d, phone %dx%d, screen %dx%d), video "
               "at most %u px and %u fps",
               qUtf8Printable(m_serial), static_cast<unsigned>(video.virtualWidth),
@@ -1464,6 +1472,27 @@ bool SessionController::startHome()
         return false;
     }
     return m_session->send(protocol::StartHome{});
+}
+
+bool SessionController::resizeAppDisplay(const QSize& size)
+{
+    if (!m_session || m_phase != session::SessionPhase::Streaming || !showsAppDisplay() ||
+        (m_capabilities & protocol::Welcome::kIndependentDisplay) == 0) {
+        return false;
+    }
+    const AppDisplaySize pixels = windowDisplaySize(size.width(), size.height());
+    if (pixels.width <= 0 || pixels.height <= 0) {
+        return false;
+    }
+    protocol::ResizeDisplay resize;
+    resize.width = static_cast<std::uint16_t>(pixels.width);
+    resize.height = static_cast<std::uint16_t>(pixels.height);
+    if (!m_session->send(resize)) {
+        return false;
+    }
+    qInfo("the independent display of %s follows its window: %dx%d pixels", qUtf8Printable(m_serial),
+          pixels.width, pixels.height);
+    return true;
 }
 
 void SessionController::applyLaunch()

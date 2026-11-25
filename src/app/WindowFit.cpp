@@ -11,6 +11,14 @@ constexpr int kGripHeight = 32;
 
 }
 
+std::optional<QSize> windowSizeToSend(bool sizing, QSize pixels, QSize sent)
+{
+    if (sizing || pixels.isEmpty() || pixels == sent) {
+        return std::nullopt;
+    }
+    return pixels;
+}
+
 QRect fitWindow(const settings::WindowPlacement& saved, const QList<QRect>& screens, QSize fallback, QSize minimum)
 {
     const bool placed = saved.width > 0 && saved.height > 0;

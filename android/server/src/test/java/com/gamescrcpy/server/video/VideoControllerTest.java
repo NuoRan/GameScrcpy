@@ -1,6 +1,7 @@
 package com.gamescrcpy.server.video;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -611,5 +612,82 @@ class VideoControllerTest {
         assertEquals(3, notices.size());
         assertEquals(NoticeLevel.ERROR, ((Notice) notices.get(2)).level);
         single.connectionLost();
+    }
+
+    @Test
+    void r12AWindowSizeResizesTheIndependentDisplayAndRebuildsTheEncoderAtTheNewSize() throws Exception {
+        final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
+        factory.then(new Script().frame(1, true, 0x65)).then(new Script().frame(2, true, 0x65));
+        apps.configure(independent(0, 0, 0));
+        final Pipe pipe = new Pipe();
+        apps.videoChannelOpened(new StreamEndpoint(pipe));
+        assertEquals(1, pipe.nextPacket().header.session);
+        assertEquals(MediaKind.FRAME, pipe.nextPacket().header.kind);
+
+        assertTrue(apps.resizeIndependent(1600, 1000));
+        assertEquals("resize 7 1600x1000 420", screens.calls.get(screens.calls.size() - 1));
+        assertEquals(1600, screens.shown.get(7).width());
+        assertEquals(1000, screens.shown.get(7).height());
+
+        apps.displayChanged(screens.shown.get(7));
+        final Media.Packet rebuilt = pipe.nextPacket();
+        assertEquals(2, rebuilt.header.session);
+        assertEquals(1600, assertInstanceOf(VideoSessionInfo.class, rebuilt.session).displayWidth);
+        assertEquals(1000, assertInstanceOf(VideoSessionInfo.class, rebuilt.session).displayHeight);
+        assertEquals(MediaKind.FRAME, pipe.nextPacket().header.kind);
+        apps.close();
+    }
+
+    @Test
+    void r12AWindowSizeIsAlignedToEightAndCappedByTheVideosLongSide() {
+        final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
+        final ConfigureVideo limited = independent(0, 0, 0);
+        limited.maxSize = 1200;
+        apps.configure(limited);
+        assertEquals(List.of("create 7 544x1200 210"), List.copyOf(screens.calls));
+
+        assertTrue(apps.resizeIndependent(1601, 1003));
+        assertEquals(List.of("create 7 544x1200 210", "resize 7 1200x752 210"), List.copyOf(screens.calls),
+                "the window's size is aligned to 8 and kept within the video's long side while the density stays");
+        apps.close();
+    }
+
+    @Test
+    void r12AWindowSizeAlignedToTheSameSizeResizesNothing() {
+        final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
+        apps.configure(independent(0, 0, 0));
+        assertTrue(apps.resizeIndependent(1083, 2402));
+        assertEquals(List.of("create 7 1080x2400 420"), List.copyOf(screens.calls),
+                "a window that rounds to the size the display already has is not resized");
+        apps.close();
+    }
+
+    @Test
+    void r12AWindowSizeWithoutAnIndependentDisplayIsNotTaken() {
+        final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
+        apps.configure(configure(VideoSource.DISPLAY));
+        assertTrue(screens.calls.isEmpty());
+        assertFalse(apps.resizeIndependent(1600, 1000), "a main-display session has no independent display to resize");
+        assertTrue(screens.calls.isEmpty());
+        apps.close();
+    }
+
+    @Test
+    void r12AWindowSizeTheSystemRefusesIsReportedAndKeepsTheRecordedSize() {
+        final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
+        final Pipe control = new Pipe();
+        apps.controlConnected(new StreamEndpoint(control));
+        apps.configure(independent(0, 0, 0));
+        assertEquals(List.of("create 7 1080x2400 420"), List.copyOf(screens.calls));
+
+        screens.refusesResize = true;
+        assertTrue(apps.resizeIndependent(1600, 1000));
+        assertEquals("create 7 1080x2400 420", screens.calls.get(screens.calls.size() - 1),
+                "a refused resize is not recorded as done");
+        final Notice refused = assertInstanceOf(Notice.class, control.messages().get(0));
+        assertEquals(NoticeLevel.WARNING, refused.level);
+        assertEquals(ErrorCode.CHANNEL_UNAVAILABLE, refused.code);
+        assertTrue(refused.message.contains("1600x1000"), refused.message);
+        apps.close();
     }
 }

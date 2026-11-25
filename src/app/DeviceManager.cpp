@@ -3692,6 +3692,8 @@ void DeviceManager::openMirror(Row& row)
     row.mirror->setSharpness(display.sharpness / 100.0);
     row.mirror->setTitleBarFixed(display.titleBar == settings::TitleBarMode::Fixed);
     row.mirror->setToolbarPinned(display.toolbar == settings::ToolbarMode::Pinned);
+    row.mirror->setFollowWindowSize(m_settings.effective(row.deviceId.toStdString()).independentDisplay.size ==
+                                    settings::AppDisplayPreset::Window);
     row.filters.clear();
     applyFilters(row);
     if (QQmlEngine* engine = m_engine.data(); engine != nullptr) {
@@ -3703,6 +3705,16 @@ void DeviceManager::openMirror(Row& row)
         }
     });
     connect(row.mirror, &MirrorWindow::wakeRequested, this, [this, serial] { wakeScreen(serial); });
+    connect(row.mirror, &MirrorWindow::windowSizeFinished, this, [this, serial](const QSize& pixels) {
+        const int at = indexOf(serial);
+        if (at < 0) {
+            return;
+        }
+        Row& resized = m_rows[static_cast<std::size_t>(at)];
+        if (resized.controller != nullptr && resized.controller->showsAppDisplay()) {
+            static_cast<void>(resized.controller->resizeAppDisplay(pixels));
+        }
+    });
     row.mirror->setScreenAsleep(!row.phoneAwake);
     connect(row.mirror, &MirrorWindow::filterStatusChanged, this, [this, serial] { checkBudget(serial); });
     connect(row.mirror, &MirrorWindow::fullScreenChanged, this, [this, serial] {
@@ -9931,6 +9943,9 @@ void DeviceManager::openAppDisplay(const Row& phone, const QString& package, con
         controller->showAppDisplay(package);
     }
     controller->setAppDisplayPhoneSize(natural);
+    if (MirrorWindow* host = mirrorOf(phone.serial); host != nullptr) {
+        controller->setAppDisplayWindowSize(host->windowPixels());
+    }
     controller->forceTouchBackend(m_touchBackend);
     if (phone.transported) {
         controller->setHostFactory(transportHost(*phone.transported));

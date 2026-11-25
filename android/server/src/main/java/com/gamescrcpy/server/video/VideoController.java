@@ -65,6 +65,11 @@ public final class VideoController {
             return new Independent(displayId, requestedWidth, requestedHeight, requestedDensity, fullWidth,
                     fullHeight, fullDensity, newWidth, newHeight, newDensity);
         }
+
+        Independent resized(int newWidth, int newHeight, int newFittedWidth, int newFittedHeight) {
+            return new Independent(displayId, newWidth, newHeight, requestedDensity, newFittedWidth,
+                    newFittedHeight, fullDensity, newFittedWidth, newFittedHeight, densityDpi);
+        }
     }
 
     record IndependentSize(int width, int height, int densityDpi) {
@@ -254,8 +259,55 @@ public final class VideoController {
         return shown != null && shown.displayId() == displayId;
     }
 
+    public synchronized boolean showsIndependentDisplay() {
+        return shown != null;
+    }
+
     public boolean supportsIndependentDisplays() {
         return independent != null;
+    }
+
+    public boolean resizeIndependent(int width, int height) {
+        final Independent target;
+        final VideoSize fitted;
+        final int density;
+        synchronized (this) {
+            if (shown == null || independent == null || settings == null) {
+                return false;
+            }
+            target = shown;
+            fitted = VideoSize.fit(width, height, streamed().maxSize(), INDEPENDENT_ALIGNMENT);
+            density = target.densityDpi();
+        }
+        final boolean same = fitted.width() == target.width() && fitted.height() == target.height();
+        synchronized (lifecycle) {
+            synchronized (this) {
+                if (shown == null || shown.displayId() != target.displayId() || shown.width() != target.width()
+                        || shown.height() != target.height()) {
+                    return false;
+                }
+            }
+            if (!same) {
+                try {
+                    independent.resize(target.displayId(), fitted.width(), fitted.height(), density);
+                } catch (PlatformException e) {
+                    Log.w("as the window asks for " + width + "x" + height + ": " + e.getMessage());
+                    notice(NoticeLevel.WARNING, ErrorCode.CHANNEL_UNAVAILABLE, BROKEN_RESIZE + ": " + e.getMessage());
+                    return false;
+                }
+            }
+            synchronized (this) {
+                if (shown == null || shown.displayId() != target.displayId() || shown.width() != target.width()
+                        || shown.height() != target.height()) {
+                    return false;
+                }
+                shown = target.resized(width, height, fitted.width(), fitted.height());
+            }
+            Log.i("independent display " + target.displayId() + (same ? " keeps its " : " is now ")
+                    + fitted.width() + "x" + fitted.height() + " at " + density + " dpi as the window asks for "
+                    + width + "x" + height);
+        }
+        return true;
     }
 
     public void close() {

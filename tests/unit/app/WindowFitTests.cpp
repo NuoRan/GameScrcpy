@@ -2,9 +2,12 @@
 
 #include <doctest/doctest.h>
 
+#include <optional>
+
 using gs::app::fitWindow;
 using gs::app::pictureWindowSize;
 using gs::app::settings::WindowPlacement;
+using gs::app::windowSizeToSend;
 
 namespace {
 
@@ -83,4 +86,13 @@ TEST_CASE("R10: without a picture, or in a work area too small for the strips, a
     const QSize tiny = pictureWindowSize({1080, 2400}, 1.0, QMargins(0, 44, 0, 0), {100, 40});
     CHECK(tiny.width() >= 1);
     CHECK(tiny.height() >= 1);
+}
+
+TEST_CASE("R12: a window size is sent once the drag has ended, never during it, and only when it changed")
+{
+    CHECK_FALSE(windowSizeToSend(true, {1600, 900}, {}).has_value());
+    CHECK(windowSizeToSend(false, {1600, 900}, {}) == std::optional<QSize>(QSize(1600, 900)));
+    CHECK_FALSE(windowSizeToSend(false, {1600, 900}, {1600, 900}).has_value());
+    CHECK(windowSizeToSend(false, {1601, 900}, {1600, 900}) == std::optional<QSize>(QSize(1601, 900)));
+    CHECK_FALSE(windowSizeToSend(false, {}, {}).has_value());
 }

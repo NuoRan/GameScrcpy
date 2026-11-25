@@ -496,6 +496,22 @@ public final class Messages {
         }
     }
 
+    public static final class ResizeDisplay implements Message {
+        public static final int MINIMUM_SIDE = 8;
+        public static final int MAXIMUM_SIDE = 8192;
+
+        public int width = MINIMUM_SIDE;
+        public int height = MINIMUM_SIDE;
+
+        @Override public MessageType type() { return MessageType.RESIZE_DISPLAY; }
+
+        @Override
+        public void visit(FieldVisitor v) {
+            width = v.u16Range("width", width, MINIMUM_SIDE, MAXIMUM_SIDE);
+            height = v.u16Range("height", height, MINIMUM_SIDE, MAXIMUM_SIDE);
+        }
+    }
+
     public static final class ConfigureAudio implements Message {
         public boolean enabled;
         public long bitrate;

@@ -25,6 +25,7 @@ public enum MessageType {
     SET_VIDEO_PAUSED(0x0205, "SetVideoPaused", Messages.SetVideoPaused::new),
     SET_VIDEO_PRIORITY(0x0206, "SetVideoPriority", Messages.SetVideoPriority::new),
     RESTART_VIDEO(0x0207, "RestartVideo", Messages.RestartVideo::new),
+    RESIZE_DISPLAY(0x0208, "ResizeDisplay", Messages.ResizeDisplay::new),
     CONFIGURE_AUDIO(0x0211, "ConfigureAudio", Messages.ConfigureAudio::new),
 
     SET_CLIPBOARD(0x0301, "SetClipboard", Messages.SetClipboard::new),

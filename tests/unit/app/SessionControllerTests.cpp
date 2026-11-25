@@ -849,3 +849,59 @@ TEST_CASE("R10: destroying a session controller during a reconnect does not wait
     CHECK_FALSE(gs::base::Reaper::shared().drain(20s).has_value());
     CHECK(stops->load() == 1);
 }
+
+TEST_CASE("R12: the window of an independent display sends its new size to the phone")
+{
+    const Application application;
+    session::test::FakeServerOptions options;
+    options.welcome.capabilities |= protocol::Welcome::kIndependentDisplay | protocol::Welcome::kApps;
+    Rig rig(std::move(options));
+    rig.controller().showAppDisplay(QStringLiteral("com.example.game"));
+    rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+
+    CHECK(rig.controller().resizeAppDisplay(QSize(1601, 903)));
+    REQUIRE(rig.device().waitForReceived<protocol::ResizeDisplay>(1, 20s));
+    const protocol::ResizeDisplay sent = rig.device().received<protocol::ResizeDisplay>().front();
+    CHECK(sent.width == 1600);
+    CHECK(sent.height == 904);
+
+    CHECK_FALSE(rig.controller().resizeAppDisplay(QSize()));
+    CHECK(rig.stop());
+}
+
+TEST_CASE("R12: a phone that only mirrors its own screen is never asked to resize a display")
+{
+    const Application application;
+    session::test::FakeServerOptions options;
+    options.welcome.capabilities |= protocol::Welcome::kIndependentDisplay | protocol::Welcome::kApps;
+    Rig rig(std::move(options));
+    rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+
+    CHECK_FALSE(rig.controller().resizeAppDisplay(QSize(1600, 900)));
+    CHECK(rig.device().received<protocol::ResizeDisplay>().empty());
+    CHECK(rig.stop());
+}
+
+TEST_CASE("R12: an independent display that follows its window starts at the size the window has")
+{
+    const Application application;
+    session::test::FakeServerOptions options;
+    options.welcome.capabilities |= protocol::Welcome::kIndependentDisplay | protocol::Welcome::kApps;
+    Rig rig(std::move(options));
+    rig.controller().showAppDisplay(QStringLiteral("com.example.game"));
+    rig.controller().setAppDisplayPhoneSize(QSize(1220, 2712));
+    rig.controller().setAppDisplayWindowSize(QSize(1601, 903));
+    Settings settings = wantedSettings();
+    settings.independentDisplay.size = gs::app::settings::AppDisplayPreset::Window;
+    rig.controller().start(session::TransportChoice::AdbTunnel, settings);
+    REQUIRE(rig.device().waitForReceived<protocol::ConfigureVideo>(1, 20s));
+
+    const std::vector<protocol::ConfigureVideo> videos = rig.device().received<protocol::ConfigureVideo>();
+    REQUIRE(videos.size() == 1);
+    CHECK(videos.front().source == protocol::VideoSource::VirtualDisplay);
+    CHECK(videos.front().virtualWidth == 1600);
+    CHECK(videos.front().virtualHeight == 904);
+    CHECK(rig.stop());
+}
