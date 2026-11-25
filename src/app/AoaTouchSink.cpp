@@ -482,7 +482,7 @@ bool AoaTouchSink::send(const protocol::TouchFrame& frame)
     if (!m_attached) {
         return false;
     }
-    return m_encoder.encode(frame, frame.videoSession != m_videoSession, m_rotation,
+    return m_encoder.encode(frame, frame.videoSession != m_videoSession, m_rotation, m_crop,
                             [this](const TouchReport& report) { return touch(report); });
 }
 
@@ -617,11 +617,12 @@ void AoaTouchSink::phaseChanged(session::SessionPhase phase)
     }
 }
 
-void AoaTouchSink::setVideo(std::uint16_t session, int rotation)
+void AoaTouchSink::setVideo(std::uint16_t session, int rotation, const TouchCrop& crop)
 {
     const std::scoped_lock lock(m_mutex);
     m_videoSession = session;
     m_rotation = rotation & 3;
+    m_crop = crop;
 }
 
 bool AoaTouchSink::moveMouse(int dx, int dy)
