@@ -596,6 +596,7 @@ Item {
                     SwitchSetting {
                         objectName: "recordingSoundOnly"
                         path: "capture.soundOnly"
+                        note: qsTr("A session without sound cannot record sound only; starting one there says so.")
                     }
                     SelectSetting {
                         id: recordingLimit

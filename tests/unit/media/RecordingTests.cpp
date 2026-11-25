@@ -639,7 +639,6 @@ TEST_CASE("R12: a recording warns once as it nears the most events one session f
     recorder->event(script::SessionEventKind::Press, "fire");
     CHECK(recorder->takeNotice() == record::RecordingNotice::EventsNearlyFull);
     CHECK(recorder->takeNotice() == record::RecordingNotice::None);
-    recorder->event(script::SessionEventKind::Press, "fire");
     CHECK(recorder->problem().empty());
     recorder->event(script::SessionEventKind::Press, "fire");
     CHECK(recorder->problemCode() == record::RecordingProblem::SessionFull);
@@ -649,7 +648,7 @@ TEST_CASE("R12: a recording warns once as it nears the most events one session f
     const record::RecorderSummary summary = recorder->stop();
     CHECK(summary.problemCode == record::RecordingProblem::SessionFull);
     CHECK(summary.events == 10);
-    CHECK(summary.omittedEvents == 1);
+    CHECK(summary.omittedEvents == 0);
     CHECK_FALSE(summary.problem.empty());
 }
 

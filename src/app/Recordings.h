@@ -110,7 +110,6 @@ struct RecordingStart {
     QString profileId;
     QString profileName;
     bool sound = false;
-    bool video = true;
     bool soundOnly = false;
     record::Container container = record::Container::Mp4;
     std::chrono::milliseconds limit{0};

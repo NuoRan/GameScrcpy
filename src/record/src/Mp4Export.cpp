@@ -651,6 +651,9 @@ Expected<std::vector<ExportedVideo>, std::string> exportMedia(const std::filesys
     if (opened->video.empty() && opened->audio.empty()) {
         return makeUnexpected(std::string("the recording has neither a picture nor a sound"));
     }
+    if (opened->video.empty() && !options.audioOnly) {
+        return makeUnexpected(std::string("the recording has no picture"));
+    }
     AudioCursor audio(opened->audio);
     std::vector<ExportedVideo> exported;
     if (options.audioOnly || opened->video.empty()) {
