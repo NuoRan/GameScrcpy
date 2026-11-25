@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Templates as T
 import GameScrcpy.Theme
 
@@ -41,7 +40,18 @@ T.Control {
     Keys.onDownPressed: select(currentIndex + 1)
 
     contentItem: Item {
+        SoftShadow {
+            visible: pill.visible
+            anchors.fill: pill
+            radius: pill.radius
+            color: Theme.glass.pillNear.color
+            blur: Theme.glass.pillNear.blur
+            offset: Theme.glass.pillNear.offset
+        }
+
         Rectangle {
+            id: pill
+
             objectName: "navRailPill"
             readonly property Item target: control.currentItem
 
@@ -51,9 +61,7 @@ T.Control {
             width: target ? target.width : 0
             height: target ? target.height : 0
             radius: Theme.radius.lg
-            color: Theme.colors.stateSelected
-            border.width: Theme.size.stroke
-            border.color: Theme.glass.edge
+            color: Theme.glass.navPill
 
             Behavior on y {
                 enabled: !Theme.reducedMotion
@@ -90,14 +98,6 @@ T.Control {
             }
         }
 
-        RectangularShadow {
-            visible: indicator.visible
-            anchors.fill: indicator
-            radius: indicator.radius
-            blur: Theme.shadow.keyBlur
-            color: Theme.glass.accentGlow
-        }
-
         Rectangle {
             id: indicator
 
@@ -110,7 +110,7 @@ T.Control {
             width: Theme.size.navIndicatorWidth
             height: Theme.size.navIndicatorHeight
             radius: width / 2
-            color: Theme.colors.accent
+            color: Theme.colors.accentText
 
             Behavior on y {
                 enabled: !Theme.reducedMotion

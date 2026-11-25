@@ -14,11 +14,12 @@ Window {
     minimumHeight: 560
     visible: false
     title: qsTr("GameScrcpy")
-    color: Theme.glass.base
+    color: chrome.backdropActive ? "transparent" : Theme.glass.frame
 
-    AmbientBackdrop {
+    WindowBackdrop {
         z: -1
         anchors.fill: parent
+        systemBackdrop: chrome.backdropActive
     }
 
     property bool wasMaximized: false
@@ -799,6 +800,8 @@ Window {
         maximizeButton: titleBarItem.maximizeButton
         closeButton: titleBarItem.closeButton
         darkMode: Theme.dark
+        translucent: true
+        backdrop: Theme.glass.backdrop
     }
 
     TitleBar {
@@ -809,23 +812,15 @@ Window {
         anchors.top: parent.top
     }
 
-    GlassPanel {
-        id: railIsland
+    NavRail {
+        id: rail
 
         anchors.left: parent.left
         anchors.top: titleBarItem.bottom
         anchors.bottom: parent.bottom
         anchors.leftMargin: Theme.glass.islandGap
         anchors.bottomMargin: Theme.glass.islandGap
-        width: rail.implicitWidth
-        level: GlassPanel.Nav
-        radius: Theme.radius.xl
-    }
-
-    NavRail {
-        id: rail
-
-        anchors.fill: railIsland
+        width: implicitWidth
         model: [
             { text: qsTr("Devices"), icon: "smartphone" },
             { text: qsTr("Profiles"), icon: "keyboard" },
@@ -909,7 +904,7 @@ Window {
     ContentPanel {
         id: panel
 
-        anchors.left: railIsland.right
+        anchors.left: rail.right
         anchors.top: titleBarItem.bottom
         anchors.right: parent.right
         anchors.bottom: parent.bottom

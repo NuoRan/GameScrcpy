@@ -93,6 +93,7 @@ Card {
     signal captureAssignRequested()
 
     active: connected
+    lifts: true
 
     HoverHandler {
         id: cardHover

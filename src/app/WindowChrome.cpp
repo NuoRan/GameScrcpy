@@ -1,6 +1,9 @@
 #include "WindowChrome.h"
 
+#include <QEvent>
 #include <QLoggingCategory>
+#include <QPlatformSurfaceEvent>
+#include <QSurfaceFormat>
 #include <QWKQuick/quickwindowagent.h>
 
 namespace gs::app {
@@ -8,6 +11,17 @@ namespace gs::app {
 namespace {
 
 Q_LOGGING_CATEGORY(lcChrome, "gs.app.chrome")
+
+QString backdropAttribute(const QString& backdrop)
+{
+    if (backdrop == QLatin1String("mica")) {
+        return QStringLiteral("mica");
+    }
+    if (backdrop == QLatin1String("acrylic")) {
+        return QStringLiteral("acrylic-material");
+    }
+    return {};
+}
 
 }
 
@@ -28,9 +42,23 @@ bool WindowChrome::attach()
         return false;
     }
 
+    if (m_translucent) {
+        if (m_window->handle() == nullptr) {
+            QSurfaceFormat format = m_window->requestedFormat();
+            format.setAlphaBufferSize(8);
+            m_window->setFormat(format);
+        } else {
+            qCWarning(lcChrome) << "The window already exists, so it cannot get a translucent surface";
+            m_translucent = false;
+            emit translucentChanged();
+        }
+    }
+    m_window->installEventFilter(this);
+
     m_agent = new QWK::QuickWindowAgent(this);
     if (!m_agent->setup(m_window)) {
         qCWarning(lcChrome) << "QWindowKit could not take over the window frame";
+        m_window->removeEventFilter(this);
         delete m_agent;
         m_agent = nullptr;
         return false;
@@ -39,7 +67,19 @@ bool WindowChrome::attach()
     applyDarkMode();
     applyTitleBar();
     applySystemButtons();
+    applyBackdrop();
     return true;
+}
+
+bool WindowChrome::eventFilter(QObject* watched, QEvent* event)
+{
+    if (watched == m_window && event->type() == QEvent::PlatformSurface) {
+        const auto* surface = static_cast<QPlatformSurfaceEvent*>(event);
+        if (surface->surfaceEventType() == QPlatformSurfaceEvent::SurfaceCreated) {
+            refreshBackdropActive();
+        }
+    }
+    return QObject::eventFilter(watched, event);
 }
 
 void WindowChrome::setHitTestVisible(QQuickItem* item, bool visible)
@@ -140,6 +180,61 @@ void WindowChrome::applyDarkMode()
     if (m_agent != nullptr) {
         m_agent->setWindowAttribute(QStringLiteral("dark-mode"), m_darkMode);
     }
+}
+
+void WindowChrome::setTranslucent(bool translucent)
+{
+    if (m_translucent == translucent) {
+        return;
+    }
+    if (m_agent != nullptr) {
+        qCWarning(lcChrome) << "translucent cannot change after attach()";
+        return;
+    }
+    m_translucent = translucent;
+    emit translucentChanged();
+}
+
+void WindowChrome::setBackdrop(const QString& backdrop)
+{
+    if (m_backdrop == backdrop) {
+        return;
+    }
+    if (!backdrop.isEmpty() && backdropAttribute(backdrop).isEmpty()) {
+        qCWarning(lcChrome) << "Unknown system backdrop" << backdrop;
+    }
+    m_backdrop = backdrop;
+    applyBackdrop();
+    emit backdropChanged();
+}
+
+void WindowChrome::applyBackdrop()
+{
+    if (m_agent == nullptr) {
+        return;
+    }
+    const QString wanted = m_translucent ? backdropAttribute(m_backdrop) : QString();
+    if (wanted != m_appliedBackdrop) {
+        if (!m_appliedBackdrop.isEmpty() && !m_agent->setWindowAttribute(m_appliedBackdrop, false)) {
+            qCWarning(lcChrome) << "Could not turn off the system backdrop" << m_appliedBackdrop;
+        }
+        m_appliedBackdrop = wanted;
+        if (!wanted.isEmpty() && !m_agent->setWindowAttribute(wanted, true)) {
+            qCInfo(lcChrome) << "This Windows has no system backdrop" << wanted;
+        }
+    }
+    refreshBackdropActive();
+}
+
+void WindowChrome::refreshBackdropActive()
+{
+    const bool active = m_agent != nullptr && m_window != nullptr && m_window->handle() != nullptr
+                        && !m_appliedBackdrop.isEmpty() && m_agent->windowAttribute(m_appliedBackdrop).toBool();
+    if (m_backdropActive == active) {
+        return;
+    }
+    m_backdropActive = active;
+    emit backdropActiveChanged();
 }
 
 }

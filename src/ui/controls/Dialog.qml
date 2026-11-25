@@ -109,7 +109,7 @@ T.Dialog {
     }
 
     background: PopupSurface {
-        radius: Theme.radius.xl
+        radius: Theme.radius.xxl
     }
 
     T.Overlay.modal: Rectangle {

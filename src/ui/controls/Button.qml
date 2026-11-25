@@ -21,7 +21,7 @@ T.Button {
             return Theme.colors.textDisabled
         switch (tone) {
         case "primary":
-            return Theme.colors.textOnAccent
+            return Theme.colors.accentText
         case "danger":
             return Theme.colors.dangerText
         case "ghost":
@@ -80,7 +80,9 @@ T.Button {
     background: Rectangle {
         id: face
 
-        radius: Theme.radius.sm
+        implicitWidth: control.implicitHeight
+        implicitHeight: control.implicitHeight
+        radius: Theme.radius.md
         topLeftRadius: control.joined === "end" ? 0 : radius
         bottomLeftRadius: control.joined === "end" ? 0 : radius
         topRightRadius: control.joined === "start" ? 0 : radius
@@ -92,24 +94,55 @@ T.Button {
                 return Theme.colors.statePress
             switch (control.tone) {
             case "primary":
-                return Theme.colors.accent
+                return control.hovered ? Theme.glass.primaryHover : Theme.glass.primary
             case "danger":
                 return Theme.colors.dangerSubtle
             default:
-                return Theme.colors.bgElevated
+                return control.hovered ? Theme.glass.controlHover : Theme.glass.control
             }
         }
         border.width: control.enabled && (control.tone === "secondary" || control.tone === "danger")
                       ? Theme.size.stroke : 0
-        border.color: control.tone === "danger" ? Theme.colors.dangerLine : Theme.colors.strokeDefault
+        border.color: control.tone === "danger" ? Theme.colors.dangerLine : Theme.glass.controlEdge
 
-        Rectangle {
-            visible: control.enabled && control.tone === "secondary"
-            x: face.radius
-            y: Theme.size.stroke
-            width: face.width - 2 * face.radius
-            height: Theme.size.stroke
-            color: Theme.colors.highlight
+        Behavior on color {
+            ColorAnimation {
+                duration: Theme.motion.fast
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.motion.standard
+            }
+        }
+
+        SoftShadow {
+            z: -1
+            visible: control.enabled && control.tone === "primary"
+            anchors.fill: parent
+            radius: face.radius
+            color: Theme.glass.primaryFar.color
+            blur: Theme.glass.primaryFar.blur
+            spread: Theme.glass.primaryFar.spread
+            offset: Theme.glass.primaryFar.offset
+        }
+
+        SoftShadow {
+            readonly property ShadowSpec spec: control.tone === "primary" ? Theme.glass.primaryNear : Theme.glass.controlNear
+
+            z: -1
+            visible: control.enabled && (control.tone === "primary" || control.tone === "secondary")
+            anchors.fill: parent
+            radius: face.radius
+            color: spec.color
+            blur: spec.blur
+            offset: spec.offset
+        }
+
+        Glint {
+            anchors.fill: parent
+            visible: control.enabled && control.tone === "primary" && color.a > 0
+            radius: face.topLeftRadius
+            reach: Theme.size.glintControlReach
+            depth: Theme.size.glintControlDepth
+            color: Theme.glass.glintControl
         }
 
         StateLayer {
@@ -119,7 +152,7 @@ T.Button {
             bottomLeftRadius: face.bottomLeftRadius
             topRightRadius: face.topRightRadius
             bottomRightRadius: face.bottomRightRadius
-            hovered: control.hovered
+            hovered: control.hovered && (control.tone === "ghost" || control.tone === "danger")
             pressed: control.down
         }
 

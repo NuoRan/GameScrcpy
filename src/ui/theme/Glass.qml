@@ -1,43 +1,95 @@
 import QtQuick
 
 QtObject {
+    id: glass
+
     property bool dark: true
     property bool solid: false
-    property color accent: "#FF6B3D"
 
-    final readonly property color base: dark ? "#06070B" : "#E9ECF2"
-    final readonly property color glowA: accent
-    final readonly property color glowB: dark ? "#7C5CFF" : "#9C86FF"
-    final readonly property color glowC: dark ? "#19C3E6" : "#4FD3EE"
-    final readonly property real glowStrength: solid ? (dark ? 0.16 : 0.2) : (dark ? 0.8 : 0.6)
-    final readonly property color dim: dark ? "#2E060709" : "#30E9ECF2"
-    final readonly property color vignette: dark ? "#5C060709" : "#55E9ECF2"
+    final readonly property string backdrop: solid ? "" : dark ? "acrylic" : "mica"
+    final readonly property color frame: dark ? "#1C1E24" : "#E7EAEE"
+    final readonly property color frameTint: dark ? "#260E1016" : "#00FFFFFF"
 
-    final readonly property color nav: solid ? (dark ? "#0F1117" : "#E2E5EC") : (dark ? "#570C0D13" : "#8CFFFFFF")
-    final readonly property color island: solid ? (dark ? "#15171F" : "#F3F4F8") : (dark ? "#8F14161F" : "#B8FFFFFF")
-    final readonly property color card: solid ? (dark ? "#1B1E27" : "#FFFFFF") : (dark ? "#0BFFFFFF" : "#99FFFFFF")
-    final readonly property color cardHover: solid ? (dark ? "#20242E" : "#FFFFFF") : (dark ? "#12FFFFFF" : "#CCFFFFFF")
-    final readonly property color thick: solid ? (dark ? "#1B1E27" : "#FFFFFF") : (dark ? "#E0181A24" : "#E6FFFFFF")
+    final readonly property color island: solid ? (dark ? "#131418" : "#F5F6F8") : (dark ? "#5C101117" : "#80FFFFFF")
+    final readonly property color card: solid ? (dark ? "#202126" : "#FFFFFF") : (dark ? "#0FFFFFFF" : "#CCFFFFFF")
+    final readonly property color cardHover: solid ? (dark ? "#26272C" : "#FFFFFF") : (dark ? "#18FFFFFF" : "#F2FFFFFF")
+    final readonly property color thick: solid ? (dark ? "#1E2028" : "#FFFFFF") : (dark ? "#F51E2028" : "#F7FCFCFD")
+    final readonly property color navPill: dark ? "#17FFFFFF" : "#A8FFFFFF"
+    final readonly property color chip: dark ? "#0AFFFFFF" : "#0E000000"
+    final readonly property color control: dark ? "#0FFFFFFF" : "#C7FFFFFF"
+    final readonly property color controlHover: dark ? "#1AFFFFFF" : "#FFFFFFFF"
+    final readonly property color controlEdge: dark ? "#17FFFFFF" : "#17000000"
+    final readonly property color primary: dark ? "#17FFFFFF" : "#EBFFFFFF"
+    final readonly property color primaryHover: dark ? "#21FFFFFF" : "#FFFFFFFF"
     final readonly property color well: dark ? "#47000000" : "#0D000000"
     final readonly property color wellStroke: dark ? "#14FFFFFF" : "#1A000000"
+    final readonly property color glint: dark ? "#17FFFFFF" : "#00FFFFFF"
+    final readonly property color glintControl: dark ? "#1AFFFFFF" : "#00FFFFFF"
 
-    final readonly property color edge: dark ? "#14FFFFFF" : "#14000000"
-    final readonly property color edgeStrong: dark ? "#24FFFFFF" : "#21000000"
-    final readonly property color sheen: dark ? "#1FFFFFFF" : "#CCFFFFFF"
-    final readonly property color sheenFade: dark ? "#00FFFFFF" : "#00FFFFFF"
-    final readonly property color lightTop: solid ? "#00FFFFFF" : (dark ? "#0AFFFFFF" : "#33FFFFFF")
-    final readonly property color lightClear: "#00FFFFFF"
-    final readonly property real glowWeakWeight: 0.7
-    final readonly property color spotlight: dark ? "#14FFFFFF" : "#59FFFFFF"
-    final readonly property color islandShadow: dark ? "#8C000000" : "#24000000"
-    final readonly property color floatShadow: dark ? "#A6000000" : "#33000000"
-    final readonly property color accentGlow: Qt.rgba(accent.r, accent.g, accent.b, dark ? 0.55 : 0.35)
-    final readonly property color accentWarm: Qt.hsla(accent.hslHue - 0.03 < 0 ? accent.hslHue + 0.97 : accent.hslHue - 0.03,
-                                                      Math.min(1, accent.hslSaturation), Math.min(1, accent.hslLightness + 0.06), 1)
+    final readonly property ShadowSpec islandFar: ShadowSpec {
+        color: glass.dark ? "#73000000" : "#3310141E"
+        blur: glass.dark ? 60 : 34
+        offset: glass.dark ? 30 : 14
+        spread: glass.dark ? -34 : -20
+    }
+    final readonly property ShadowSpec islandNear: ShadowSpec {
+        color: glass.dark ? "#00000000" : "#0D10141E"
+        blur: 22
+    }
+    final readonly property ShadowSpec cardFar: ShadowSpec {
+        color: glass.dark ? "#00000000" : "#0A10141E"
+        blur: 12
+        offset: 4
+    }
+    final readonly property ShadowSpec cardNear: ShadowSpec {
+        color: glass.dark ? "#00000000" : "#0A10141E"
+        blur: 2
+        offset: 1
+    }
+    final readonly property ShadowSpec cardHoverFar: ShadowSpec {
+        color: glass.dark ? "#6B000000" : "#1410141E"
+        blur: glass.dark ? 34 : 24
+        offset: glass.dark ? 14 : 10
+        spread: glass.dark ? -14 : 0
+    }
+    final readonly property ShadowSpec cardHoverNear: ShadowSpec {
+        color: glass.dark ? "#00000000" : "#0D10141E"
+        blur: 4
+        offset: 2
+    }
+    final readonly property ShadowSpec floatFar: ShadowSpec {
+        color: glass.dark ? "#A6000000" : "#3810141E"
+        blur: glass.dark ? 60 : 40
+        offset: glass.dark ? 24 : 16
+        spread: -12
+    }
+    final readonly property ShadowSpec floatNear: ShadowSpec {
+        color: glass.dark ? "#80000000" : "#1410141E"
+        blur: glass.dark ? 18 : 8
+        offset: glass.dark ? 6 : 2
+        spread: glass.dark ? -6 : 0
+    }
+    final readonly property ShadowSpec primaryFar: ShadowSpec {
+        color: glass.dark ? "#80000000" : "#2410141E"
+        blur: glass.dark ? 16 : 12
+        offset: glass.dark ? 6 : 4
+        spread: glass.dark ? -10 : -6
+    }
+    final readonly property ShadowSpec primaryNear: ShadowSpec {
+        color: glass.dark ? "#00000000" : "#1410141E"
+        blur: 2
+        offset: 1
+    }
+    final readonly property ShadowSpec controlNear: ShadowSpec {
+        color: glass.dark ? "#00000000" : "#0F10141E"
+        blur: 2
+        offset: 1
+    }
+    final readonly property ShadowSpec pillNear: ShadowSpec {
+        color: glass.dark ? "#00000000" : "#0D000000"
+        blur: 2
+        offset: 1
+    }
 
     final readonly property int islandGap: 10
-    final readonly property int islandShadowBlur: 48
-    final readonly property int islandShadowOffset: 18
-    final readonly property int floatShadowBlur: 40
-    final readonly property int floatShadowOffset: 14
 }

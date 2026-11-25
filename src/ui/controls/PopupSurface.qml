@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import GameScrcpy.Theme
 
 Item {
@@ -8,11 +7,11 @@ Item {
     property real radius: Theme.radius.lg
     property bool deep: true
 
-    RectangularShadow {
+    SoftShadow {
         visible: !surface.deep
         anchors.fill: glass
         radius: glass.radius
-        offset.y: Theme.shadow.keyOffset
+        offset: Theme.shadow.keyOffset
         blur: Theme.shadow.keyBlur
         color: Theme.shadow.key
     }

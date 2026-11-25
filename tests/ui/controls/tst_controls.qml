@@ -758,10 +758,10 @@ Item {
             const start = createTemporaryQmlObject('import GameScrcpy.Controls\nButton { joined: "start"; text: "Launch" }', root)
             compare(start.background.topRightRadius, 0)
             compare(start.background.bottomRightRadius, 0)
-            compare(start.background.topLeftRadius, Theme.radius.sm)
+            compare(start.background.topLeftRadius, Theme.radius.md)
             const end = createTemporaryQmlObject('import GameScrcpy.Controls\nButton { joined: "end"; iconName: "chevron-down" }', root)
             compare(end.background.topLeftRadius, 0)
-            compare(end.background.bottomRightRadius, Theme.radius.sm)
+            compare(end.background.bottomRightRadius, Theme.radius.md)
         }
 
         function test_navRailFollowsClicksAndArrowKeys() {

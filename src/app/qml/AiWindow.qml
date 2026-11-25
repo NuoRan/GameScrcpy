@@ -58,12 +58,18 @@ Window {
     minimumHeight: 520
     visible: false
     title: qsTr("AI assistant — GameScrcpy")
-    color: Theme.colors.bgBase
+    color: chrome.backdropActive ? "transparent" : Theme.glass.frame
 
     onClosing: AiChats.windowOpen = false
     onVisibleChanged: {
         if (!root.visible)
             Qt.callLater(root.destroy)
+    }
+
+    WindowBackdrop {
+        z: -1
+        anchors.fill: parent
+        systemBackdrop: chrome.backdropActive
     }
 
     WindowChrome {
@@ -75,6 +81,8 @@ Window {
         maximizeButton: titleBarItem.maximizeButton
         closeButton: titleBarItem.closeButton
         darkMode: Theme.dark
+        translucent: true
+        backdrop: Theme.glass.backdrop
     }
 
     TitleBar {
@@ -86,7 +94,7 @@ Window {
         anchors.top: parent.top
     }
 
-    Rectangle {
+    Item {
         id: sidebar
 
         objectName: "aiWindowSidebar"
@@ -94,14 +102,6 @@ Window {
         anchors.top: titleBarItem.bottom
         anchors.bottom: parent.bottom
         width: Theme.size.aiWindowSidebar
-        color: Theme.colors.bgRaised
-
-        Rectangle {
-            anchors.right: parent.right
-            width: Theme.size.stroke
-            height: parent.height
-            color: Theme.colors.strokeSubtle
-        }
 
         Button {
             id: newButton
@@ -153,7 +153,7 @@ Window {
             anchors.top: recentHeading.bottom
             anchors.bottom: parent.bottom
             anchors.leftMargin: Theme.space.sm
-            anchors.rightMargin: Theme.space.sm + Theme.size.stroke
+            anchors.rightMargin: Theme.space.sm
             anchors.topMargin: Theme.space.xs
             anchors.bottomMargin: Theme.space.md
             clip: true
@@ -269,13 +269,23 @@ Window {
         }
     }
 
-    Item {
-        id: main
+    GlassPanel {
+        id: mainIsland
 
         anchors.left: sidebar.right
         anchors.right: parent.right
         anchors.top: titleBarItem.bottom
         anchors.bottom: parent.bottom
+        anchors.rightMargin: Theme.glass.islandGap
+        anchors.bottomMargin: Theme.glass.islandGap
+        level: GlassPanel.Island
+        radius: Theme.radius.xl
+    }
+
+    Item {
+        id: main
+
+        anchors.fill: mainIsland
 
         Item {
             id: header
@@ -359,8 +369,9 @@ Window {
             anchors.right: parent.right
             anchors.top: header.bottom
             anchors.bottom: parent.bottom
+            anchors.bottomMargin: Theme.radius.xl
             width: Theme.size.aiSightRail
-            color: Theme.colors.bgRaised
+            color: "transparent"
 
             Rectangle {
                 anchors.left: parent.left

@@ -12,6 +12,7 @@ Item {
     property bool leftOpen: false
     property bool bottomOpen: false
     property bool barShown: true
+    property bool barOnFrame: false
     property bool bodyShown: true
     property bool toolsShown: true
     property bool toolsBelow: false
@@ -31,7 +32,7 @@ Item {
         visible: workbench.barShown
         width: parent.width
         height: workbench.barHeight
-        color: Theme.colors.bgBase
+        color: workbench.barOnFrame ? "transparent" : Theme.colors.bgBase
 
         Item {
             id: barSlot
@@ -42,6 +43,7 @@ Item {
         }
 
         Rectangle {
+            visible: !workbench.barOnFrame
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom

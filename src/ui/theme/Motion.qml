@@ -45,8 +45,6 @@ QtObject {
     readonly property real pressScale: reduced ? 1 : 0.97
     readonly property real dialogScale: reduced ? 1 : 0.95
     readonly property int breathe: 2400
-    readonly property int drift: 46000
-    readonly property int ambientFade: 600
 
     readonly property list<real> standard: [0.2, 0.0, 0.0, 1.0, 1.0, 1.0]
     readonly property list<real> emphasized: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]

@@ -15,6 +15,7 @@ qt_add_qml_module(gs_ui_theme
         Motion.qml
         Radius.qml
         Shadow.qml
+        ShadowSpec.qml
         Size.qml
         Spacing.qml
         TextStyle.qml
