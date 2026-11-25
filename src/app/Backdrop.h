@@ -119,6 +119,7 @@ private:
         BackdropThrottle throttle;
         qreal brightness = 0.0;
         int revision = 0;
+        QString key;
     };
 
     struct Wallpaper {

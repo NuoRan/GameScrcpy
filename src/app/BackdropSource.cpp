@@ -182,11 +182,11 @@ bool BackdropThrottle::offer(const QImage& image, std::chrono::steady_clock::tim
     if (image.isNull()) {
         return false;
     }
-    const QImage small = smallCopy(image, 256);
-    if (m_hasShown && m_shown == small) {
+    if (m_hasShown && now - m_publishedAt < kInterval) {
         return false;
     }
-    if (m_hasShown && now - m_publishedAt < kInterval) {
+    const QImage small = smallCopy(image, 256);
+    if (m_hasShown && m_shown == small) {
         return false;
     }
     m_shown = small;
