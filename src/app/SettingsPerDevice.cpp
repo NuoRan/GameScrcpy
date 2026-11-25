@@ -5,6 +5,8 @@
 #include "SettingVariant.h"
 
 #include <QCoreApplication>
+#include <QVariantList>
+#include <QVariantMap>
 
 #include <algorithm>
 #include <array>

@@ -3188,8 +3188,8 @@ void DeviceManager::retranslate()
             bench->retranslate();
         }
     }
-    for (const auto& [deviceId, rows] : m_settingRows) {
-        rows->retranslate();
+    for (const auto& entry : m_settingRows) {
+        entry.second->retranslate();
     }
     for (const Row& row : m_rows) {
         if (row.mirror != nullptr && row.mirror->editor() != nullptr) {
