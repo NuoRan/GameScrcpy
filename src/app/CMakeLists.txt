@@ -7,6 +7,7 @@ configure_file(GameScrcpy.rc.in "${CMAKE_CURRENT_BINARY_DIR}/GameScrcpy.rc" @ONL
 target_sources(GameScrcpy PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/GameScrcpy.rc")
 set_source_files_properties(qml/DialogFolders.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 set_source_files_properties(qml/TabOrder.js PROPERTIES QT_QML_SKIP_QMLDIR_ENTRY TRUE)
+set_source_files_properties(qml/BentoLayout.js PROPERTIES QT_QML_SKIP_QMLDIR_ENTRY TRUE)
 
 set(gs_app_qml_module_options)
 if(Qt6Qml_VERSION VERSION_LESS 6.12.2)
@@ -140,6 +141,7 @@ qt_add_qml_module(GameScrcpy
         qml/SwitchSetting.qml
         qml/SyncDialog.qml
         qml/TabOrder.js
+        qml/BentoLayout.js
         qml/TaskEntryChoice.qml
         qml/TaskExampleDialog.qml
         qml/TaskSettings.qml

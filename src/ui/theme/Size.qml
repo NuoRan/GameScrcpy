@@ -245,4 +245,17 @@ QtObject {
     final readonly property int glintDepth: 210
     final readonly property int glintControlReach: 56
     final readonly property int glintControlDepth: 30
+    final readonly property int pageGap: 12
+    final readonly property int pageSection: 28
+    final readonly property int readingWidth: 760
+    final readonly property int contentMaxWidth: 1560
+    final readonly property int tileMinWidth: 300
+    final readonly property int tileMinHeight: 176
+    final readonly property int tileColumnsMax: 4
+    final readonly property int heroThumbWidth: 132
+    final readonly property int heroThumbHeight: 232
+    final readonly property int tileThumbWidth: 40
+    final readonly property int tileThumbHeight: 68
+    final readonly property int spark: 22
+    final readonly property int sparkSamples: 40
 }

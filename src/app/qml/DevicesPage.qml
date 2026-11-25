@@ -8,6 +8,7 @@ import GameScrcpy.Controls
 import GameScrcpy.Icons
 import GameScrcpy.App
 import "TabOrder.js" as TabOrder
+import "BentoLayout.js" as BentoLayout
 
 Item {
     id: page
@@ -19,6 +20,8 @@ Item {
     property bool networkWanted: false
     readonly property bool listShown: appsSerial === "" && filesSerial === ""
     readonly property Item headerLast: headerMore
+    readonly property real columnWidth: Math.min(page.width - 2 * Theme.size.panelPaddingH, Theme.size.contentMaxWidth)
+    readonly property real columnX: Math.max(Theme.size.panelPaddingH, (page.width - page.columnWidth) / 2)
 
     onListShownChanged: {
         if (!page.listShown) {
@@ -57,18 +60,11 @@ Item {
     }
 
     function settlePairing() {
-        if (!page.pairingWanted || !page.listShown)
+        if (!page.pairingWanted || !page.listShown || list.width <= 0 || list.height <= 0)
             return
-        const footer = list.footerItem as DevicesFooter
-        if (footer === null) {
-            if (list.width <= 0 || list.height <= 0)
-                return
-            list.positionViewAtEnd()
-            return
-        }
         page.pairingWanted = false
         list.positionViewAtEnd()
-        footer.wireless.focusPairing()
+        footerArea.wireless.focusPairing()
     }
 
     function showNetwork() {
@@ -98,8 +94,7 @@ Item {
         property alias wireless: wirelessSection
         readonly property var others: DeviceManager.otherVideoDevices
 
-        topPadding: footer.listed && footer.others.length > 0 ? Theme.space.sm + Theme.space.xxs : 0
-        spacing: Theme.space.xxl + Theme.space.xxs
+        spacing: Theme.size.pageSection
 
         onHeightChanged: list.relink()
 
@@ -165,57 +160,42 @@ Item {
                 Repeater {
                     model: AppSettings.otherVideoExpanded ? footer.others : []
 
-                    delegate: Item {
+                    delegate: RowLayout {
                         id: entry
 
                         required property var modelData
 
                         objectName: "otherVideoDevice"
                         Layout.fillWidth: true
-                        implicitHeight: entryRow.implicitHeight + Theme.space.sm
+                        spacing: Theme.space.md
 
-                        Rectangle {
-                            width: parent.width
-                            height: Theme.size.stroke
-                            color: Theme.colors.strokeSubtle
+                        Item {
+                            implicitWidth: Theme.size.tile
+                            implicitHeight: Theme.size.controlSmall
+
+                            Icon {
+                                anchors.centerIn: parent
+                                name: "camera"
+                                size: Theme.size.iconSmall
+                                color: Theme.colors.textSecondary
+                            }
                         }
 
-                        RowLayout {
-                            id: entryRow
+                        Text {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            text: entry.modelData.name
+                            color: Theme.colors.textPrimary
+                            font.pixelSize: Theme.type.label.size
+                            elide: Text.ElideRight
+                        }
 
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            spacing: Theme.space.md
-
-                            Item {
-                                implicitWidth: Theme.size.tile
-                                implicitHeight: Theme.size.controlSmall
-
-                                Icon {
-                                    anchors.centerIn: parent
-                                    name: "camera"
-                                    size: Theme.size.iconSmall
-                                    color: Theme.colors.textSecondary
-                                }
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                textFormat: Text.PlainText
-                                text: entry.modelData.name
-                                color: Theme.colors.textPrimary
-                                font.pixelSize: Theme.type.label.size
-                                elide: Text.ElideRight
-                            }
-
-                            Button {
-                                objectName: "treatAsCaptureCard"
-                                small: true
-                                tone: "ghost"
-                                text: qsTr("Treat as capture card")
-                                onClicked: DeviceManager.showCaptureCard(entry.modelData.serial)
-                            }
+                        Button {
+                            objectName: "treatAsCaptureCard"
+                            small: true
+                            tone: "ghost"
+                            text: qsTr("Treat as capture card")
+                            onClicked: DeviceManager.showCaptureCard(entry.modelData.serial)
                         }
                     }
                 }
@@ -226,50 +206,26 @@ Item {
             id: wirelessSection
 
             width: footer.width
-            topPadding: footer.listed && footer.others.length === 0 ? Theme.space.xxl + Theme.space.xxs : 0
         }
     }
 
-    Row {
+    PageHeader {
         id: header
 
-        x: Theme.size.panelPaddingH
+        x: page.columnX
         y: Theme.size.panelPaddingV
+        width: page.columnWidth
         visible: page.listShown
-        spacing: Theme.space.lg
-
-        Text {
-            id: title
-
-            textFormat: Text.PlainText
-            text: qsTr("Devices")
-            color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.display.size
-            font.weight: Theme.type.display.weight
-        }
-
-        Text {
-            anchors.baseline: title.baseline
-            visible: DeviceManager.deviceCount > 0
-            textFormat: Text.PlainText
-            text: DeviceManager.mirroringCount > 0
-                  ? qsTr("%n device(s)", "", DeviceManager.deviceCount) + " · "
-                    + qsTr("%n mirroring", "", DeviceManager.mirroringCount)
-                  : qsTr("%n device(s)", "", DeviceManager.deviceCount)
-            color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.body.size
-        }
-    }
-
-    Row {
-        anchors.right: parent.right
-        anchors.rightMargin: Theme.size.panelPaddingH
-        anchors.verticalCenter: header.verticalCenter
-        visible: page.listShown
-        spacing: Theme.space.sm
+        title: qsTr("Devices")
+        summary: DeviceManager.deviceCount === 0 ? ""
+                 : DeviceManager.mirroringCount > 0
+                   ? qsTr("%n device(s)", "", DeviceManager.deviceCount) + " · "
+                     + qsTr("%n mirroring", "", DeviceManager.mirroringCount)
+                   : qsTr("%n device(s)", "", DeviceManager.deviceCount)
 
         Button {
             objectName: "gridButton"
+            tone: "ghost"
             enabled: gridCommand.enabled
             iconName: gridCommand.icon
             text: qsTr("Grid")
@@ -280,6 +236,7 @@ Item {
             id: pairButton
 
             objectName: "devicesPair"
+            tone: "primary"
             iconName: "wifi"
             text: qsTr("Wireless pairing")
             onClicked: Commands.trigger("wireless.pair")
@@ -332,11 +289,9 @@ Item {
     Column {
         id: alerts
 
-        anchors.left: parent.left
-        anchors.right: parent.right
+        x: page.columnX
+        width: page.columnWidth
         anchors.top: header.bottom
-        anchors.leftMargin: Theme.size.panelPaddingH
-        anchors.rightMargin: Theme.size.panelPaddingH
         anchors.topMargin: Theme.space.xl
         visible: page.listShown
         spacing: Theme.space.md
@@ -379,17 +334,42 @@ Item {
         }
     }
 
-    ListView {
+    Flickable {
         id: list
 
+        readonly property int count: cards.count
+        readonly property Item footerItem: footerArea
+        readonly property Item headerItem: emptyState
+        readonly property real gap: Theme.size.pageGap
+        readonly property int columns: Math.max(1, Math.min(Theme.size.tileColumnsMax,
+                                                             Math.floor((page.columnWidth + gap)
+                                                                        / (Theme.size.tileMinWidth + gap))))
+        readonly property real cell: (page.columnWidth - (columns - 1) * gap) / columns
+        readonly property bool featuring: cards.count > 0 && cards.leading !== null && cards.leading.connected
+                                          && columns >= 2
+        readonly property var plan: {
+            const heights = []
+            for (let index = 0; index < cards.count; ++index) {
+                const card = cards.itemAt(index)
+                heights.push(card !== null ? card.implicitHeight : 0)
+            }
+            return BentoLayout.arrange(cards.count, list.columns, list.cell, list.gap, list.featuring, heights,
+                                       Theme.size.tileMinHeight)
+        }
+        property var chained: []
+
+        function itemAtIndex(index: int): Item {
+            return cards.itemAt(index)
+        }
+
         function cardAt(index: int): Item {
-            const card = list.itemAtIndex(index)
+            const card = cards.itemAt(index)
             return card !== null && card !== undefined ? card : null
         }
 
         function liveCards(): var {
             const found = []
-            for (let index = 0; index < list.count; ++index) {
+            for (let index = 0; index < cards.count; ++index) {
                 const card = list.cardAt(index)
                 if (card !== null)
                     found.push(card)
@@ -397,37 +377,28 @@ Item {
             return found
         }
 
-        property var chained: []
-
         function relink() {
             list.chained = TabOrder.chain(page.headerLast, list.liveCards(), list.footerItem, list.chained)
+        }
+
+        function positionViewAtEnd() {
+            list.contentY = Math.max(0, list.contentHeight - list.height)
         }
 
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: alerts.bottom
         anchors.bottom: batchBar.top
-        anchors.leftMargin: Theme.size.panelPaddingH
-        anchors.rightMargin: Theme.size.panelPaddingH
-        anchors.topMargin: alerts.height > 0 ? Theme.space.md : 0
-        anchors.bottomMargin: batchBar.shown ? Theme.space.md : Theme.size.panelPaddingV
+        anchors.topMargin: Theme.space.xl
+        anchors.bottomMargin: batchBar.shown ? Theme.space.md : 0
         visible: page.listShown
-        spacing: Theme.space.sm + Theme.space.xxs
+        contentWidth: width
+        contentHeight: content.height + Theme.size.panelPaddingV
+        boundsBehavior: Flickable.StopAtBounds
         clip: true
-        model: DeviceManager.sorted
 
         T.ScrollBar.vertical: ScrollBar {}
 
-        onCountChanged: {
-            list.relink()
-            page.settlePairing()
-            page.settleNetwork()
-        }
-        onFooterItemChanged: {
-            list.relink()
-            page.settlePairing()
-            page.settleNetwork()
-        }
         onWidthChanged: {
             page.settlePairing()
             page.settleNetwork()
@@ -437,129 +408,133 @@ Item {
             page.settleNetwork()
         }
 
-        delegate: DeviceCard {
-            id: deviceCard
+        Column {
+            id: content
 
-            required property int index
-            objectName: "deviceCard"
-            width: ListView.view.width
-            onCaptureSettingsRequested: captureSheet.show(deviceCard.serial)
-            onCaptureAssignRequested: assignDialog.show(deviceCard.serial, deviceCard.capture)
-            onIndexChanged: list.relink()
-            Component.onCompleted: list.relink()
-        }
+            x: page.columnX
+            width: page.columnWidth
+            spacing: Theme.size.pageSection
 
-        Connections {
-            target: list.contentItem
+            Item {
+                id: emptyState
 
-            function onChildrenChanged() {
-                list.relink()
-            }
-        }
+                width: parent.width
+                height: visible ? emptyColumn.implicitHeight + 2 * Theme.space.x4l : 0
+                visible: cards.count === 0 && DeviceManager.adbReady
 
-        Connections {
-            target: list.model
+                Column {
+                    id: emptyColumn
 
-            function onDataChanged() {
-                list.relink()
-            }
+                    anchors.centerIn: parent
+                    spacing: Theme.space.md
 
-            function onRowsInserted() {
-                list.relink()
-            }
+                    Icon {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        name: "smartphone"
+                        size: Theme.size.iconHero
+                        color: Theme.colors.textTertiary
+                    }
 
-            function onRowsRemoved() {
-                list.relink()
-            }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        textFormat: Text.PlainText
+                        text: qsTr("No device yet. Connect a phone with USB debugging turned on.")
+                        color: Theme.colors.textSecondary
+                        font.pixelSize: Theme.type.body.size
+                    }
 
-            function onRowsMoved() {
-                list.relink()
-            }
-
-            function onLayoutChanged() {
-                list.relink()
-            }
-
-            function onModelReset() {
-                list.relink()
-            }
-        }
-
-        header: Item {
-            width: ListView.view.width
-            height: visible ? empty.implicitHeight + 2 * Theme.space.x4l : 0
-            visible: list.count === 0 && DeviceManager.adbReady
-
-            Column {
-                id: empty
-
-                anchors.centerIn: parent
-                spacing: Theme.space.lg
-
-                Icon {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    name: "smartphone"
-                    size: Theme.size.iconHero
-                    color: Theme.colors.textTertiary
-                }
-
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    textFormat: Text.PlainText
-                    text: qsTr("No device yet. Connect a phone with USB debugging turned on.")
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.body.size
-                }
-
-                Button {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    small: true
-                    tone: "ghost"
-                    iconName: "circle-help"
-                    text: qsTr("How to turn on USB debugging")
-                    onClicked: SetupGuide.open(1, "", "")
+                    Button {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        small: true
+                        tone: "ghost"
+                        iconName: "circle-help"
+                        text: qsTr("How to turn on USB debugging")
+                        onClicked: SetupGuide.open(1, "", "")
+                    }
                 }
             }
-        }
 
-        footer: DevicesFooter {
-            width: ListView.view.width
-            listed: list.count > 0
-        }
+            Item {
+                id: bento
 
-        add: Transition {
-            NumberAnimation {
-                property: "opacity"
-                from: 0
-                to: 1
-                duration: Theme.motion.medium
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
+                width: parent.width
+                height: list.plan.height
+                visible: cards.count > 0
+
+                Repeater {
+                    id: cards
+
+                    readonly property DeviceCard leading: count > 0 ? itemAt(0) as DeviceCard : null
+
+                    model: DeviceManager.sorted
+                    onCountChanged: {
+                        list.relink()
+                        page.settlePairing()
+                        page.settleNetwork()
+                    }
+
+                    delegate: DeviceCard {
+                        id: deviceCard
+
+                        required property int index
+                        readonly property var place: list.plan.places[deviceCard.index] ?? null
+
+                        objectName: "deviceCard"
+                        featured: deviceCard.index === 0 && list.featuring
+                        x: deviceCard.place !== null ? deviceCard.place.x : 0
+                        y: deviceCard.place !== null ? deviceCard.place.y : 0
+                        width: deviceCard.place !== null ? deviceCard.place.width : list.cell
+                        height: deviceCard.place !== null ? deviceCard.place.height : implicitHeight
+                        onCaptureSettingsRequested: captureSheet.show(deviceCard.serial)
+                        onCaptureAssignRequested: assignDialog.show(deviceCard.serial, deviceCard.capture)
+                        onIndexChanged: list.relink()
+                        Component.onCompleted: list.relink()
+
+                        Behavior on x {
+                            enabled: !Theme.reducedMotion
+
+                            SpringAnimation {
+                                spring: Theme.motion.springSnapStrength
+                                damping: Theme.motion.springSnapDamping
+                            }
+                        }
+                        Behavior on y {
+                            enabled: !Theme.reducedMotion
+
+                            SpringAnimation {
+                                spring: Theme.motion.springSnapStrength
+                                damping: Theme.motion.springSnapDamping
+                            }
+                        }
+                    }
+                }
+
+                Connections {
+                    target: DeviceManager.sorted
+
+                    function onDataChanged() {
+                        list.relink()
+                    }
+
+                    function onRowsMoved() {
+                        list.relink()
+                    }
+
+                    function onLayoutChanged() {
+                        list.relink()
+                    }
+
+                    function onModelReset() {
+                        list.relink()
+                    }
+                }
             }
-        }
-        remove: Transition {
-            NumberAnimation {
-                property: "opacity"
-                to: 0
-                duration: Theme.motion.base
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.exit
-            }
-        }
-        move: Transition {
-            NumberAnimation {
-                property: "y"
-                duration: Theme.motion.medium
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
-            }
-        }
-        displaced: Transition {
-            NumberAnimation {
-                property: "y"
-                duration: Theme.motion.medium
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
+
+            DevicesFooter {
+                id: footerArea
+
+                width: parent.width
+                listed: cards.count > 0
             }
         }
     }
@@ -568,11 +543,9 @@ Item {
         id: batchBar
 
         objectName: "batchBar"
-        anchors.left: parent.left
-        anchors.right: parent.right
+        x: page.columnX
+        width: page.columnWidth
         anchors.bottom: parent.bottom
-        anchors.leftMargin: Theme.size.panelPaddingH
-        anchors.rightMargin: Theme.size.panelPaddingH
         anchors.bottomMargin: batchBar.shown ? Theme.size.panelPaddingV : 0
         visible: page.listShown && batchBar.shown
     }

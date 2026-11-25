@@ -44,7 +44,9 @@ Item {
                 picture: null,
                 provided: null,
                 transported: null,
-                watchOnly: false
+                watchOnly: false,
+                problemDetail: "",
+                unavailableFeatures: []
             })
             verify(test.card !== null)
         }

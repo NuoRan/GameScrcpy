@@ -42,6 +42,7 @@ qt_add_qml_module(gs_ui_controls
         NavRail.qml
         NumberField.qml
         NumberScale.qml
+        PageHeader.qml
         PageHost.qml
         ModalStack.qml
         PopupSurface.qml
@@ -57,6 +58,7 @@ qt_add_qml_module(gs_ui_controls
         StateLayer.qml
         StatusCapsule.qml
         SoftShadow.qml
+        Sparkline.qml
         StatusPill.qml
         Switch.qml
         Tabs.qml

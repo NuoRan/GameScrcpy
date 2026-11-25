@@ -73,15 +73,13 @@ Item {
         width: bar.width
         spacing: Theme.space.sm
 
-        Rectangle {
+        GlassPanel {
             objectName: "batchActions"
             width: parent.width
             height: visible ? Theme.size.toolbar : 0
             visible: bar.batch.selecting
+            level: GlassPanel.Thick
             radius: Theme.radius.xl
-            color: Theme.colors.bgElevated
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.strokeDefault
 
             Row {
                 anchors.left: parent.left
@@ -364,15 +362,13 @@ Item {
             }
         }
 
-        Rectangle {
+        GlassPanel {
             objectName: "batchProgress"
             width: parent.width
             height: visible ? progressColumn.implicitHeight + 2 * Theme.space.sm : 0
             visible: bar.batch.jobs.length > 0
+            level: GlassPanel.Thick
             radius: Theme.radius.xl
-            color: Theme.colors.bgOverlay
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.strokeSubtle
 
             Column {
                 id: progressColumn

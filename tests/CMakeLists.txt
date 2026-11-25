@@ -1141,7 +1141,7 @@ if(GS_BUILD_APP)
                                    ui/app/tst_device_card.qml ui/app/tst_settings_scope.qml
                                    ui/app/tst_component_settings.qml ui/app/tst_tasks_page.qml ui/app/tst_extension_page.qml
                                    ui/app/tst_speech_settings.qml ui/app/tst_device_facts.qml ui/app/tst_scroll_reveal.qml
-                                   ui/app/tst_ai_window.qml)
+                                   ui/app/tst_ai_window.qml ui/app/tst_bento_layout.qml)
     target_link_libraries(gs_app_ui_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin
