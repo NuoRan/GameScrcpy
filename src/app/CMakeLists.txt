@@ -257,6 +257,8 @@ qt_add_qml_module(GameScrcpy
         ComponentDefaults.h
         ComponentLibrary.cpp
         ComponentLibrary.h
+        ConnectionFlow.cpp
+        ConnectionFlow.h
         ControlChannel.cpp
         ControlChannel.h
         CrashReport.cpp

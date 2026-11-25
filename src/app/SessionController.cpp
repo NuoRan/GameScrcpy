@@ -704,6 +704,10 @@ private:
         if (m_controller.m_benchFed.load(std::memory_order_relaxed)) {
             m_controller.m_benchFrames->put(frame.share());
         }
+        if (!m_controller.m_pictureArrived.exchange(true, std::memory_order_relaxed)) {
+            QMetaObject::invokeMethod(&m_controller, [controller = &m_controller] { emit controller->pictureArrived(); },
+                                      Qt::QueuedConnection);
+        }
         m_controller.m_frames->put(std::move(frame));
         if (m_controller.m_autoScreenOffPending.exchange(false, std::memory_order_acq_rel)) {
             QMetaObject::invokeMethod(&m_controller, [controller = &m_controller] { controller->autoScreenOff(); },
@@ -1278,6 +1282,7 @@ void SessionController::start(session::TransportChoice transport, const settings
     m_restartTransport.reset();
     m_restartSettings.reset();
     releaseSession();
+    m_pictureArrived.store(false, std::memory_order_relaxed);
     m_screenOff = false;
     m_phoneAwake = true;
     m_phoneDisplayOff = false;

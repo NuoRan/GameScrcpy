@@ -1324,6 +1324,9 @@ struct DeviceExtension {
     friend bool operator==(const DeviceExtension&, const DeviceExtension&) = default;
 };
 
+enum class LinkWay : std::uint8_t { None, Usb, Wireless, Direct };
+inline constexpr std::array<std::string_view, 4> kLinkWayNames{"none", "usb", "wireless", "direct"};
+
 enum class ControlOrientation : std::uint8_t { Profile, Portrait, LandscapeLeft, LandscapeRight };
 inline constexpr std::array<std::string_view, 4> kControlOrientationNames{"profile", "portrait", "landscapeLeft",
                                                                           "landscapeRight"};
@@ -1386,6 +1389,8 @@ struct DeviceSettings {
     static constexpr std::size_t kMaxFrameTaps = 64;
     static constexpr std::size_t kMaxFrameTapLength = 129;
     static constexpr std::size_t kMaxUsbSerialLength = 128;
+    static constexpr std::size_t kMaxAddressLength = 128;
+    static constexpr std::int64_t kMaxTime = std::int64_t{1} << 40;
 
     Transport transport = Transport::Default;
     std::string profile;
@@ -1402,6 +1407,9 @@ struct DeviceSettings {
     std::string usbSerial;
     CaptureSettings capture;
     std::vector<std::string> frameTaps;
+    LinkWay lastLink = LinkWay::None;
+    std::int64_t lastConnected = 0;
+    std::string lastAddress;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -1421,6 +1429,9 @@ struct DeviceSettings {
         v.text("usbSerial", m.usbSerial, kMaxUsbSerialLength);
         v.object("capture", m.capture);
         v.textList("frameTaps", m.frameTaps, kMaxFrameTaps, kMaxFrameTapLength);
+        v.choice("lastLink", m.lastLink, kLinkWayNames);
+        v.integer("lastConnected", m.lastConnected, 0, kMaxTime);
+        v.text("lastAddress", m.lastAddress, kMaxAddressLength);
     }
 
     friend bool operator==(const DeviceSettings&, const DeviceSettings&) = default;

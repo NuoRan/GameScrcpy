@@ -6,6 +6,7 @@
 #include "CompanionLan.h"
 #include "CompanionLink.h"
 #include "CompanionSync.h"
+#include "ConnectionFlow.h"
 #include "ControlChannel.h"
 #include "DeviceBatch.h"
 #include "DeviceCommands.h"
@@ -224,6 +225,9 @@ public:
         SourceExtensionRole,
         ProfileIdRole,
         ProfileNameRole,
+        ConnectionStageRole,
+        FixesRole,
+        LastConnectionRole,
     };
     Q_ENUM(Role)
 
@@ -305,6 +309,7 @@ public:
 
     Q_INVOKABLE void retryAdb();
     Q_INVOKABLE void connectDevice(const QString& serial);
+    Q_INVOKABLE void reconnectDevice(const QString& serial);
     Q_INVOKABLE void connectWithoutWindow(const QString& serial);
     Q_INVOKABLE void disconnectDevice(const QString& serial);
     Q_INVOKABLE void pressKey(const QString& serial, int keycode);
@@ -319,6 +324,8 @@ public:
     void requestReboot(const QString& serial, int mode);
     Q_INVOKABLE void setOrientation(const QString& serial, int orientation);
     Q_INVOKABLE void setTransport(const QString& serial, int transport);
+    Q_INVOKABLE void switchTransport(const QString& serial, int transport);
+    Q_INVOKABLE bool applyFix(const QString& serial, const QString& fix);
     Q_INVOKABLE void showWindow(const QString& serial);
     Q_INVOKABLE void notifyMain(const QString& title, const QString& text);
     Q_INVOKABLE void showGrid();
@@ -493,6 +500,7 @@ signals:
     void phoneSuggested(int ticket, const QString& captureSerial, const QString& deviceId, double score);
     void captureProbeUnstable(int ticket, const QString& captureSerial);
     void captureProbeFailed(int ticket, const QString& captureSerial, const QString& reason);
+    void fixApplied(const QString& serial, const QString& fix, bool ok);
 
 private:
     struct TaskRun {
@@ -677,6 +685,7 @@ private:
         std::uint32_t shotPending = 0;
         quint64 shotTicket = 0;
         quint64 shotAskedTicket = 0;
+        bool switchingTransport = false;
 
         [[nodiscard]] QString name() const;
 
@@ -829,6 +838,11 @@ private:
     void publishCounts();
     [[nodiscard]] QString identityOf(const Row& row) const;
     [[nodiscard]] bool carded(const Row& row) const;
+    [[nodiscard]] ConnectionStage connectionStageOf(const Row& row) const;
+    [[nodiscard]] std::vector<FixAction> fixActionsOf(const Row& row) const;
+    [[nodiscard]] QVariantList fixesOf(const Row& row) const;
+    [[nodiscard]] LastConnection lastConnectionOf(const Row& row) const;
+    void rememberLastConnection(Row& row, std::optional<session::TransportKind> kind);
     [[nodiscard]] QVariantList linksOf(const Row& row) const;
     void removeRow(int index);
     void refreshStats();
