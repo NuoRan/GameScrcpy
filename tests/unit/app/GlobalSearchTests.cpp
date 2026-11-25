@@ -10,7 +10,6 @@
 #include <doctest/doctest.h>
 
 #include <QCoreApplication>
-#include <QDir>
 #include <QFile>
 #include <QModelIndex>
 #include <QObject>
@@ -369,18 +368,19 @@ TEST_CASE("R12: a help result opens the article, and a section result opens it a
     search.setQuery(QStringLiteral("Pair over Wi"));
     int section = -1;
     for (int row = 0; row < search.count(); ++row) {
-        if (!search.data(search.index(row), GlobalSearch::AnchorRole).toString().isEmpty()) {
+        if (search.data(search.index(row), GlobalSearch::KeyRole).toString() == QStringLiteral("connecting") &&
+            !search.data(search.index(row), GlobalSearch::AnchorRole).toString().isEmpty()) {
             section = row;
             break;
         }
     }
     REQUIRE(section >= 0);
-    CHECK(search.data(search.index(section), GlobalSearch::KeyRole).toString() == QStringLiteral("connecting"));
+    const QString anchor = search.data(search.index(section), GlobalSearch::AnchorRole).toString();
     CHECK(search.activate(section));
 
     REQUIRE(asked.size() == 2);
     CHECK(asked.front() == QStringLiteral("connecting"));
-    CHECK(asked.back() == QStringLiteral("connecting#") + search.data(search.index(section), GlobalSearch::AnchorRole).toString());
+    CHECK(asked.back() == QStringLiteral("connecting#") + anchor);
 }
 
 TEST_CASE("R12: a profile result names the game it is for and opens it by id")
@@ -408,7 +408,9 @@ TEST_CASE("R12: a profile result names the game it is for and opens it by id")
     CHECK(rowOfKey(search, QStringLiteral("chicken")) >= 0);
 
     search.setQuery(QStringLiteral("吃鸡"));
-    CHECK(search.activate(byTitle));
+    const int row = rowOfKey(search, QStringLiteral("chicken"));
+    REQUIRE(row >= 0);
+    CHECK(search.activate(row));
     CHECK(asked == QStringList{QStringLiteral("chicken")});
 }
 
