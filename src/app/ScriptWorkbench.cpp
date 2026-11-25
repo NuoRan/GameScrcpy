@@ -863,7 +863,10 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
             emit checkingChanged();
         }
     });
-    connect(&m_types, &QProcess::finished, this, [this] { scheduleCheck(); });
+    connect(&m_types, &QProcess::finished, this, [this] {
+        scheduleCheck();
+        noteOpening();
+    });
     connect(&m_replay, &QProcess::finished, this, &ScriptWorkbench::replayFinished);
     connect(&m_replay, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart) {
@@ -941,9 +944,57 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
 
 void ScriptWorkbench::prepare()
 {
+    m_opening.insert(QStringLiteral("step"), m_hasLogic ? QStringLiteral("reading") : QString());
+    m_opening.insert(QStringLiteral("done"), !m_hasLogic);
+    m_opening.insert(QStringLiteral("name"), m_name);
+    m_openingComplete = !m_hasLogic;
+    emit openingChanged();
+    QMetaObject::invokeMethod(this, &ScriptWorkbench::readLogic, Qt::QueuedConnection);
+}
+
+void ScriptWorkbench::readLogic()
+{
     if (const QString entry = logicEntryIn(m_folder); !entry.isEmpty()) {
         open(entry);
         startCheck();
+    }
+    m_readDone = true;
+    noteOpening();
+}
+
+void ScriptWorkbench::noteOpening()
+{
+    if (m_openingComplete) {
+        return;
+    }
+    const bool reading = !m_readDone && m_hasLogic;
+    const bool compiling = checking() || m_types.state() != QProcess::NotRunning;
+    const auto running = std::ranges::find_if(m_phoneStates, [this](const LogicPhone& phone) {
+        return phone.started && (m_task.isEmpty() ? sameFolder(phone.folder, m_folder) : true);
+    });
+    const bool linked = running != m_phoneStates.end();
+    const bool connecting = m_hasLogic && !linked;
+    const QString step = reading     ? QStringLiteral("reading")
+                         : compiling ? QStringLiteral("compiling")
+                         : connecting ? QStringLiteral("connecting")
+                                      : QString();
+    const QString phone = linked ? running->name : QString();
+    const bool done = step.isEmpty();
+    if (m_opening.value(QStringLiteral("step")).toString() == step &&
+        m_opening.value(QStringLiteral("done")).toBool() == done &&
+        m_opening.value(QStringLiteral("phone")).toString() == phone &&
+        m_opening.value(QStringLiteral("name")).toString() == m_name) {
+        return;
+    }
+    m_opening.insert(QStringLiteral("step"), step);
+    m_opening.insert(QStringLiteral("done"), done);
+    m_opening.insert(QStringLiteral("phone"), phone);
+    m_opening.insert(QStringLiteral("name"), m_name);
+    emit openingChanged();
+    if (done) {
+        m_openingComplete = true;
+        qInfo("logic window for %s: open after %lld ms", qUtf8Printable(m_folder),
+              static_cast<long long>(m_openClock.isValid() ? m_openClock.elapsed() : -1));
     }
 }
 
@@ -2522,6 +2573,7 @@ void ScriptWorkbench::startCheck()
     m_check.start(program, arguments);
     m_checkLimit.start();
     emit checkingChanged();
+    noteOpening();
 }
 
 void ScriptWorkbench::checkFinished()
@@ -2554,6 +2606,7 @@ void ScriptWorkbench::checkFinished()
     if (m_checkAgain && !asked) {
         scheduleCheck();
     }
+    noteOpening();
 }
 
 void ScriptWorkbench::checkRanTooLong()
@@ -2693,6 +2746,7 @@ void ScriptWorkbench::startTypes()
     }
     m_types.setWorkingDirectory(m_folder);
     m_types.start(program, {QStringLiteral("types"), QDir::toNativeSeparators(m_folder)});
+    noteOpening();
 }
 
 void ScriptWorkbench::refreshPhones()
@@ -2718,6 +2772,7 @@ void ScriptWorkbench::refreshPhones()
                                                : m_phoneStates.front().serial);
     }
     refreshRun();
+    noteOpening();
 }
 
 void ScriptWorkbench::refreshRun()

@@ -259,6 +259,7 @@ class ScriptWorkbench final : public QObject
     Q_PROPERTY(QString replayNote READ replayNote NOTIFY replayChanged FINAL)
     Q_PROPERTY(gs::app::LogicTests* tests READ tests CONSTANT FINAL)
     Q_PROPERTY(bool hasTests READ hasTests NOTIFY filesChanged FINAL)
+    Q_PROPERTY(QVariantMap opening READ opening NOTIFY openingChanged FINAL)
     Q_PROPERTY(QVariantMap migration READ migration NOTIFY filesChanged FINAL)
 
 public:
@@ -370,6 +371,7 @@ public:
     Q_INVOKABLE QUrl recordingsFolder() const;
     [[nodiscard]] LogicTests* tests() noexcept { return &m_tests; }
     [[nodiscard]] bool hasTests() const;
+    [[nodiscard]] QVariantMap opening() const { return m_opening; }
     Q_INVOKABLE void runTests();
     Q_INVOKABLE void openFolder() const;
     Q_INVOKABLE void openExternal() const;
@@ -401,6 +403,7 @@ signals:
     void replayMachines(const QVariantList& states);
     void revealRequested(const QString& path, int line, int column);
     void machineState(const QVariantMap& state);
+    void openingChanged();
     void debugChanged();
     void debugHits(const QVariantList& hits);
     void debugPaused(const QVariantMap& pause);
@@ -429,6 +432,8 @@ private:
     void rebuildProblems();
     void startTypes();
     void refreshPhones();
+    void readLogic();
+    void noteOpening();
     void refreshRun();
     void refreshThumbnail();
     void refreshConsole();
@@ -499,6 +504,9 @@ private:
     QVariantList m_liveComponents;
     QVariantList m_liveVars;
     QElapsedTimer m_openClock;
+    QVariantMap m_opening;
+    bool m_readDone = false;
+    bool m_openingComplete = false;
     std::array<QColor, kScriptTokenKinds> m_colors;
 };
 
