@@ -1280,6 +1280,9 @@ void SessionController::start(session::TransportChoice transport, const settings
               static_cast<unsigned>(video.maxFps));
     }
     options.video = video;
+    if (m_headless && !showsAppDisplay()) {
+        options.video.reset();
+    }
     if (!showsAppDisplay()) {
         protocol::ConfigureAudio audio;
         audio.enabled = settings.audio.enabled && m_pictureSource != settings::PictureSource::Capture;
@@ -1302,6 +1305,10 @@ void SessionController::start(session::TransportChoice transport, const settings
     protocol::SetVideoPriority priority;
     priority.priority = m_videoPriority;
     m_session->send(priority);
+    if (m_headless && !showsAppDisplay()) {
+        qInfo("%s is connected without a picture: no video channel is opened, so the phone encodes nothing",
+              qUtf8Printable(m_serial));
+    }
     if (controlOnly) {
         protocol::SetVideoPaused pause;
         pause.paused = true;

@@ -116,6 +116,7 @@ bool canControlAudio(const DeviceFacts& facts)
 void addDeviceCommands(CommandTable& table, DeviceCommandHost& host, const UiRequest& request)
 {
     const auto connected = [](const DeviceFacts& facts) { return facts.connected; };
+    const auto served = [](const DeviceFacts& facts) { return facts.headless || facts.connected; };
     const auto canConnect = [](const DeviceFacts& facts) { return facts.canConnect; };
     const auto rotation = [](const DeviceFacts& facts) { return facts.rotationControl; };
 
@@ -126,6 +127,13 @@ void addDeviceCommands(CommandTable& table, DeviceCommandHost& host, const UiReq
          .icon = "monitor-play",
          .enabled = canConnect,
          .run = [&host](const DeviceFacts& facts) { host.connectDevice(facts.serial); }});
+    add(table, host,
+        {.id = "device.connectWithoutWindow",
+         .title = GS_TRANSLATE_NOOP("Commands", "Connect without mirroring"),
+         .keywords = GS_TRANSLATE_NOOP("Commands", "connect apps files no window headless without picture"),
+         .icon = "monitor",
+         .enabled = [](const DeviceFacts& facts) { return facts.canConnectWithoutWindow; },
+         .run = [&host](const DeviceFacts& facts) { host.connectWithoutWindow(facts.serial); }});
     add(table, host,
         {.id = "device.cancel",
          .title = GS_TRANSLATE_NOOP("Commands", "Cancel connecting"),
@@ -138,14 +146,14 @@ void addDeviceCommands(CommandTable& table, DeviceCommandHost& host, const UiReq
          .title = GS_TRANSLATE_NOOP("Commands", "Disconnect"),
          .keywords = GS_TRANSLATE_NOOP("Commands", "stop end close"),
          .icon = "x",
-         .enabled = connected,
+         .enabled = served,
          .run = [&host](const DeviceFacts& facts) { host.disconnectDevice(facts.serial); }});
     add(table, host,
         {.id = "device.showWindow",
          .title = GS_TRANSLATE_NOOP("Commands", "Show window"),
          .keywords = GS_TRANSLATE_NOOP("Commands", "raise focus mirror"),
          .icon = "monitor",
-         .enabled = connected,
+         .enabled = served,
          .run = [&host](const DeviceFacts& facts) { host.showWindow(facts.serial); }});
 
     struct Variant {

@@ -73,18 +73,6 @@ std::string detailOf(const adb::ShellResult& result)
     return text.empty() ? std::format("the command ended with {}", result.exitCode) : text;
 }
 
-std::string installReasonOf(std::string_view output)
-{
-    constexpr std::string_view marker = "Failure [";
-    const std::size_t at = output.find(marker);
-    if (at == std::string_view::npos) {
-        return {};
-    }
-    const std::string_view rest = output.substr(at + marker.size());
-    const std::size_t close = rest.find_first_of("]:");
-    return std::string(rest.substr(0, close));
-}
-
 CompanionNotice noticeOf(CompanionEvent event, std::string detail = {})
 {
     CompanionNotice notice;
@@ -709,8 +697,8 @@ std::optional<CompanionNotice> CompanionLink::install(const std::stop_token& sto
                           : noticeOf(CompanionEvent::InstallFailed, result.error().message);
     }
     const std::string output = outputOf(*result);
-    const std::string reason = installReasonOf(output);
-    if (result->exitCode != 0 || !reason.empty()) {
+    const adb::PmOutcome outcome = adb::pmOutcome(result->out, result->err);
+    if (result->exitCode != 0 || !outcome.code.empty()) {
         std::string detail = output;
         if (result->exitCode != 0) {
             detail = detail.empty() ? std::format("the command ended with {}", result->exitCode)

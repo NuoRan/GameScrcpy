@@ -52,13 +52,13 @@ Item {
         function test_R10_withoutMirroringThePageExplainsAndOffersToStart() {
             AppCatalog.canInstall = true
             AppCatalog.needsMirror = true
-            AppCatalog.problem = "Start mirroring to see the app list. Installing APKs works without it."
+            AppCatalog.problem = "Connect without mirroring to see the app list. Installing APKs works without it."
 
             const alert = findChild(test.page, "appsProblem")
             verify(alert !== null)
             verify(alert.visible)
             compare(alert.title, AppCatalog.problem)
-            compare(alert.actionText, "Start mirroring")
+            compare(alert.actionText, "Connect without mirroring")
 
             const install = findChild(test.page, "installApkButton")
             verify(install !== null)
@@ -66,7 +66,7 @@ Item {
 
             alert.actionTriggered()
             compare(DeviceManager.calls.length, 1)
-            compare(DeviceManager.calls[0].call, "connectDevice")
+            compare(DeviceManager.calls[0].call, "connectWithoutWindow")
             compare(DeviceManager.calls[0].serial, "A")
         }
 

@@ -315,11 +315,11 @@ Item {
         visible: AppCatalog.problem !== ""
         tone: "warn"
         title: AppCatalog.problem
-        actionText: AppCatalog.needsMirror ? qsTr("Start mirroring")
+        actionText: AppCatalog.needsMirror ? qsTr("Connect without mirroring")
                                            : AppCatalog.canRetry ? qsTr("Try again") : ""
         onActionTriggered: {
             if (AppCatalog.needsMirror)
-                DeviceManager.connectDevice(page.serial)
+                DeviceManager.connectWithoutWindow(page.serial)
             else
                 AppCatalog.reload()
         }

@@ -153,6 +153,30 @@ gs ext alice.board flash --port COM9 --json
 - 进度一行一行打出来（`[ 40%] 说明`），日志缩进打出来，最后打出结果 JSON；`--json` 输出一份报告。按 Ctrl+C 取消任务。`--hosted` 让 DLL 在 `gs-exthost.exe` 里跑。
 - 退出码：0 任务成功，1 任务失败，2 扩展载入不了或用法不对。
 
+## 手机：`gs device`
+
+`gs.exe` 也能直接操作手机，不用打开 GameScrcpy，也不用投屏：
+
+```powershell
+gs device list
+gs device mirror --no-window
+gs device record .\game.mp4 --time-limit 60
+gs device shot .\screen.png
+gs device install .\app.apk
+gs device push .\notes.txt /sdcard/Download/
+gs device pull /sdcard/Download/log.txt .\log.txt
+gs device shell getprop ro.product.model
+gs device logcat
+gs device battery
+```
+
+- 全局选项：`--serial <序列号>` 在多台手机里选一台（只连一台时自动用它）；`--json` 时每条命令只输出一个 JSON 对象，出错时也是（`{"ok": false, "error": {"code": …, "message": …}}`），适合别的程序调用。
+- 退出码：0 成功，1 失败，2 命令写错了。
+- 用到的都是 `gs.exe` 旁边的 `adb/adb.exe`（没有就用 `ANDROID_HOME/platform-tools/adb.exe`，或已经在跑的 adb 服务），走 `ANDROID_ADB_SERVER_PORT` 指定的端口；不调用 `dumpsys`、`wm` 这一类要人读的输出。
+- `mirror --no-window` 连上手机但不显示画面：不开视频通道、不录像时手机不编码画面，按 Ctrl+C 结束；带 `--record <文件>` 时同时录像。`record` 带画面与声音，结束时导出 MP4，`--time-limit` 到时自动停。两者都要 `gs.exe` 旁边的 `gs-server.apk`（安装包里自带）。
+- `shot` 用 `screencap -p` 取一张 PNG；`install` 先复制到 `/data/local/tmp`，`pm install -r -t` 之后删掉那份副本；`battery` 读 `/sys/class/power_supply/battery/capacity`。
+- `mirror` 不带 `--no-window` 会报错：`gs.exe` 没有界面，开不了投屏窗口，要画面请用 GameScrcpy。
+
 ## 在 GameScrcpy 里试
 
 1. `gs pack <文件夹>` 打包（见[打包与发布](publishing.md)），在扩展页“从文件安装…”装上，打开它并同意权限。

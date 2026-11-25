@@ -1,3 +1,4 @@
+#include "DeviceTools.h"
 #include "ExtCommands.h"
 #include "KeyTools.h"
 #include "McpRelay.h"
@@ -76,6 +77,11 @@ constexpr std::string_view kUsageText =
     "       gs types <script folder>\n"
     "       gs run <script folder> --replay <session.json | recording.gsrec> [--until <ms>] [--seed <n>] [--json]\n"
     "       gs test <script folder> [--update] [--json]\n"
+    "       gs device list [--serial <serial>] [--json]\n"
+    "       gs device mirror --no-window [--record <file>] [--serial <serial>] [--json]\n"
+    "       gs device record <file> [--time-limit <seconds>] [--serial <serial>] [--json]\n"
+    "       gs device shot <file> | install <apk> | push <local> <remote> | pull <remote> <local> [--serial <serial>]\n"
+    "       gs device shell <command>... | logcat | battery [--serial <serial>] [--json]\n"
     "       gs api write|check <sdk folder>\n"
     "       gs ext test <folder | package.gsext> [--test <file>]... [--json] [--hosted] [--official]\n"
     "       gs ext init <native | script | theme> <folder> [--id <id>]\n"
@@ -809,6 +815,9 @@ int run(int argc, wchar_t** argv, Compiler& compiler)
     }
     if (argc >= 2 && std::wstring_view(argv[1]) == L"mcp") {
         return gs::cli::runMcpRelay(std::vector<std::wstring_view>(argv + 2, argv + argc));
+    }
+    if (argc >= 2 && std::wstring_view(argv[1]) == L"device") {
+        return gs::cli::runDeviceCommand(std::vector<std::wstring_view>(argv + 2, argv + argc));
     }
     if (const std::optional<int> handled = gs::cli::runKeyCommand(argc, argv)) {
         return *handled;

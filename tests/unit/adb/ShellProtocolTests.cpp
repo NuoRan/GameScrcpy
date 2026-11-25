@@ -91,3 +91,64 @@ TEST_CASE("shell quoting")
     CHECK(shellQuote("a b;c$d") == "'a b;c$d'");
     CHECK(shellQuote("it's") == "'it'\\''s'");
 }
+
+TEST_CASE("R12: a pm result is judged by its Success line and its Failure code, on either stream")
+{
+    SUBCASE("Success on standard output")
+    {
+        const PmOutcome outcome = pmOutcome("Success\n", "");
+        CHECK(outcome.ok);
+        CHECK(outcome.code.empty());
+    }
+    SUBCASE("Success after the streaming line, with carriage returns")
+    {
+        const PmOutcome outcome = pmOutcome("Performing Streamed Install\r\nSuccess\r\n", "");
+        CHECK(outcome.ok);
+        CHECK(outcome.code.empty());
+    }
+    SUBCASE("a failure with a message keeps only the code")
+    {
+        const PmOutcome outcome = pmOutcome("Failure [INSTALL_FAILED_VERSION_DOWNGRADE: Downgrade detected]\n", "");
+        CHECK_FALSE(outcome.ok);
+        CHECK(outcome.code == "INSTALL_FAILED_VERSION_DOWNGRADE");
+    }
+    SUBCASE("a failure without a message keeps the whole bracket")
+    {
+        const PmOutcome outcome = pmOutcome("Failure [INSTALL_FAILED_ALREADY_EXISTS]", "");
+        CHECK_FALSE(outcome.ok);
+        CHECK(outcome.code == "INSTALL_FAILED_ALREADY_EXISTS");
+    }
+    SUBCASE("a failure on standard error")
+    {
+        const PmOutcome outcome = pmOutcome("", "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE: no room]\n");
+        CHECK_FALSE(outcome.ok);
+        CHECK(outcome.code == "INSTALL_FAILED_INSUFFICIENT_STORAGE");
+    }
+    SUBCASE("adb's own prefix before the failure is seen through")
+    {
+        const PmOutcome outcome =
+            pmOutcome("Performing Streamed Install\nadb: failed to install x.apk: Failure "
+                      "[INSTALL_FAILED_INVALID_APK: x.apk]\n",
+                      "");
+        CHECK_FALSE(outcome.ok);
+        CHECK(outcome.code == "INSTALL_FAILED_INVALID_APK");
+    }
+    SUBCASE("a failure after Success still fails, and the first failure wins")
+    {
+        const PmOutcome mixed = pmOutcome("Success\nFailure [INSTALL_FAILED_INVALID_APK]\n", "");
+        CHECK_FALSE(mixed.ok);
+        CHECK(mixed.code == "INSTALL_FAILED_INVALID_APK");
+
+        const PmOutcome first = pmOutcome("Failure [FIRST]\n", "Failure [SECOND]\n");
+        CHECK_FALSE(first.ok);
+        CHECK(first.code == "FIRST");
+    }
+    SUBCASE("nothing that says Success or Failure")
+    {
+        for (const char* text : {"", "Successful\n", "Error: Unable to open file: /data/local/tmp/x.apk\n", "Failed\n"}) {
+            const PmOutcome outcome = pmOutcome(text, "");
+            CHECK_FALSE_MESSAGE(outcome.ok, text);
+            CHECK(outcome.code.empty());
+        }
+    }
+}

@@ -766,7 +766,7 @@ TEST_CASE("R10: an APK installs while the phone is only on adb, and the page say
     CHECK(catalog.canInstall());
     CHECK(catalog.needsMirror());
     CHECK(catalog.problem() ==
-          AppCatalog::tr("Start mirroring to see the app list. Installing APKs works without it."));
+          AppCatalog::tr("Connect without mirroring to see the app list. Installing APKs works without it."));
     CHECK(phone.lists.empty());
 
     REQUIRE(catalog.install({QUrl::fromLocalFile(QStringLiteral("C:/apks/game.apk"))}) == 1);

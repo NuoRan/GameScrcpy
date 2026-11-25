@@ -789,7 +789,7 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
     case BusyRole:
         return connecting(row);
     case AudioRole:
-        return streaming(row) && !row.silent && !isBoxRow(row);
+        return serving(row) && !row.silent && !isBoxRow(row);
     case MutedRole:
         return row.muted;
     case VolumeRole:
@@ -812,7 +812,8 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
     case FailedRole:
     case RankRole: {
         const DevicePresentation shown =
-            row.provided    ? providedPresentation(row)
+            row.headless && serving(row) ? DevicePresentation::withoutWindow()
+            : row.provided    ? providedPresentation(row)
             : row.aoaOnly   ? DevicePresentation::ofAoa(phase, row.session().failure, row.reach,
                                                         row.usb && row.usb->driver == platform::UsbDriver::Ready)
             : row.transported ? DevicePresentation::of(phase, row.session().failure, row.reach, adb::DeviceState::Device)
@@ -1060,14 +1061,26 @@ bool DeviceManager::canConnect(const Row& row) const
            row.state == adb::DeviceState::Device && !active(row.session().phase);
 }
 
+bool DeviceManager::canServe(const Row& row) const
+{
+    return m_package && m_adbReady && row.host.isEmpty() && row.demo == nullptr && row.capture == nullptr &&
+           !row.aoaOnly && !row.provided && !row.transported && row.reach == DeviceReach::Online &&
+           row.state == adb::DeviceState::Device && !active(row.session().phase);
+}
+
 bool DeviceManager::streaming(const Row& row)
+{
+    return row.session().phase == session::SessionPhase::Streaming && !row.headless;
+}
+
+bool DeviceManager::serving(const Row& row)
 {
     return row.session().phase == session::SessionPhase::Streaming;
 }
 
 bool DeviceManager::connecting(const Row& row)
 {
-    return active(row.session().phase) && !streaming(row);
+    return active(row.session().phase) && !serving(row);
 }
 
 bool DeviceManager::hasCapability(const Row& row, std::uint32_t capability)
@@ -1078,7 +1091,7 @@ bool DeviceManager::hasCapability(const Row& row, std::uint32_t capability)
     if (row.capture != nullptr) {
         return false;
     }
-    return streaming(row) && row.controller != nullptr && (row.controller->capabilities() & capability) != 0;
+    return serving(row) && row.controller != nullptr && (row.controller->capabilities() & capability) != 0;
 }
 
 bool DeviceManager::screenOffOf(const Row& row)
@@ -1096,10 +1109,13 @@ DeviceFacts DeviceManager::factsOf(const Row& row) const
     facts.name = row.name();
     facts.deviceId = row.deviceId;
     facts.canConnect = canConnect(row);
+    facts.canConnectWithoutWindow = canServe(row);
     facts.connected = streaming(row);
+    facts.serving = serving(row);
+    facts.headless = row.headless && serving(row);
     facts.busy = connecting(row);
     facts.reconnecting = row.reach == DeviceReach::Reconnecting;
-    facts.audio = streaming(row) && !row.silent && !isBoxRow(row);
+    facts.audio = serving(row) && !row.silent && !isBoxRow(row);
     facts.muted = row.muted;
     facts.volume = row.volume;
     facts.diagnostics = row.diagnostics;
@@ -1133,7 +1149,7 @@ DeviceFacts DeviceManager::factsOf(const Row& row) const
     facts.noPicture = noPictureOf(row);
     facts.recording = m_recordings != nullptr && m_recordings->running(row.serial);
     facts.systemPanel = panelReachOf(row) == PanelReach::Ready;
-    facts.screenshot = streaming(row) && hasCapability(row, protocol::Welcome::kScreenshot);
+    facts.screenshot = serving(row) && hasCapability(row, protocol::Welcome::kScreenshot);
     facts.reboot = filesOnline(row);
     if (const CaptureFeed* feed = pictureFeedOf(row); feed != nullptr) {
         facts.audio = streaming(row) && feed->sound();
@@ -1173,7 +1189,7 @@ int DeviceManager::deviceCount() const
 int DeviceManager::mirroringCount() const
 {
     return static_cast<int>(std::ranges::count_if(m_rows, [](const Row& row) {
-        return row.host.isEmpty() && row.session().phase == session::SessionPhase::Streaming;
+        return row.host.isEmpty() && row.session().phase == session::SessionPhase::Streaming && !row.headless;
     }));
 }
 
@@ -1211,6 +1227,11 @@ void DeviceManager::showWindow(const QString& serial)
         return;
     }
     Row& row = m_rows[static_cast<std::size_t>(index)];
+    if (row.headless && active(row.session().phase)) {
+        qInfo("%s was connected without a window; it connects again to show one", qUtf8Printable(row.name()));
+        connectPhone(serial, false);
+        return;
+    }
     if (row.demo != nullptr && row.mirror == nullptr) {
         openDemoMirror(row);
         updateStatsTimer();
@@ -1941,11 +1962,25 @@ QHash<int, QByteArray> DeviceManager::roleNames() const
 
 void DeviceManager::connectDevice(const QString& serial)
 {
+    connectPhone(serial, false);
+}
+
+void DeviceManager::connectWithoutWindow(const QString& serial)
+{
+    connectPhone(serial, true);
+}
+
+void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
+{
     const int index = indexOf(serial);
     if (index < 0) {
         return;
     }
     Row& row = m_rows[static_cast<std::size_t>(index)];
+    if (connectHeadless && (row.demo != nullptr || row.capture != nullptr || row.aoaOnly || row.provided ||
+                            row.transported)) {
+        connectHeadless = false;
+    }
     if (row.demo != nullptr) {
         if (active(row.session().phase)) {
             return;
@@ -2315,11 +2350,13 @@ void DeviceManager::connectDevice(const QString& serial)
     }
     row.controller->setPictureSource(usePicture(row));
     row.controller->setUsbPhone(row.usb);
+    row.controller->setHeadless(connectHeadless);
     row.controller->setHostFactory(row.transported ? transportHost(*row.transported) : SessionController::HostFactory{});
     const settings::Settings chosen = m_settings.effective(row.deviceId.toStdString());
     if (row.controller->active()) {
         qInfo("%s is asked to connect while it is %s; the request waits for the session to stop", qUtf8Printable(row.name()),
               qUtf8Printable(FailureAdvice::phase(row.session().phase)));
+        row.headless = connectHeadless;
         row.controller->start(row.transport, chosen);
         return;
     }
@@ -2331,10 +2368,22 @@ void DeviceManager::connectDevice(const QString& serial)
     row.bulkChannelProblem.reset();
     row.silent = false;
     row.link.reset();
-    qInfo("connecting to %s (%s)", qUtf8Printable(row.name()), qUtf8Printable(serial));
+    row.headless = connectHeadless;
+    qInfo("connecting to %s (%s)%s", qUtf8Printable(row.name()), qUtf8Printable(serial),
+          row.headless ? ", without a window" : "");
     row.controller->start(row.transport, chosen);
     setSession(serial, {session::SessionPhase::Deploying, std::nullopt});
     rowChanged(index);
+}
+
+void DeviceManager::connectDevice(const QString& serial)
+{
+    connectPhone(serial, false);
+}
+
+void DeviceManager::connectWithoutWindow(const QString& serial)
+{
+    connectPhone(serial, true);
 }
 
 void DeviceManager::disconnectDevice(const QString& serial)
@@ -2660,7 +2709,7 @@ PanelReach DeviceManager::panelReachOf(const Row& row)
         (row.controller == nullptr && row.demo == nullptr)) {
         return PanelReach::NoServer;
     }
-    return streaming(row) ? PanelReach::Ready : PanelReach::Waiting;
+    return serving(row) ? PanelReach::Ready : PanelReach::Waiting;
 }
 
 void DeviceManager::syncPanelReach()
@@ -3564,17 +3613,18 @@ void DeviceManager::setSession(const QString& serial, const session::SessionStat
         publishPhoneEvent(AppTopic::SessionEnded, row.serial, row.name(),
                           {{QStringLiteral("failed"), state.phase == session::SessionPhase::Failed}});
     }
-    if (streaming && !wasStreaming && row.controller != nullptr) {
+    if (state.phase == session::SessionPhase::Streaming && !wasStreaming && row.controller != nullptr) {
         restartMeasures(row);
         identify(row);
         row.companionRetried = false;
-    } else if (!streaming) {
+    } else if (state.phase != session::SessionPhase::Streaming) {
         row.stats.clear();
         row.thumbnail = {};
     }
     if (!active(state.phase)) {
         row.companionHeld = false;
         row.companionRetried = false;
+        row.headless = false;
     }
     if (state.phase != session::SessionPhase::Streaming) {
         row.refusalProblem.clear();
@@ -3585,7 +3635,7 @@ void DeviceManager::setSession(const QString& serial, const session::SessionStat
     if (!active(state.phase)) {
         stopRecording(row, false);
     }
-    if (state.phase == session::SessionPhase::Streaming && row.mirror == nullptr) {
+    if (state.phase == session::SessionPhase::Streaming && row.mirror == nullptr && !row.headless) {
         openMirror(row);
     } else if (!active(state.phase) && row.mirror != nullptr) {
         releaseInput(serial);
@@ -9566,14 +9616,14 @@ AppAvailability DeviceManager::appAvailability(const QString& serial) const
     AppAvailability availability;
     availability.name = row.name();
     availability.online = filesOnline(row);
-    if (row.controller == nullptr || !row.host.isEmpty() || !streaming(row)) {
+    if (row.controller == nullptr || !row.host.isEmpty() || !serving(row)) {
         return availability;
     }
     const std::uint32_t capabilities = row.controller->capabilities();
     availability.connected = true;
     availability.apps = (capabilities & protocol::Welcome::kApps) != 0;
     availability.bulk = row.controller->bulkReady();
-    availability.independent = (capabilities & protocol::Welcome::kIndependentDisplay) != 0;
+    availability.independent = (capabilities & protocol::Welcome::kIndependentDisplay) != 0 && !row.headless;
     return availability;
 }
 
@@ -9615,11 +9665,15 @@ void DeviceManager::launchApp(const QString& serial, const QString& package, con
         return;
     }
     const Row& phone = m_rows[static_cast<std::size_t>(index)];
-    if (phone.controller == nullptr || !phone.host.isEmpty() || !streaming(phone)) {
+    if (phone.controller == nullptr || !phone.host.isEmpty() || !serving(phone)) {
         return;
     }
     if (!independent) {
         if (phone.controller->startApp(package)) {
+            if (phone.headless) {
+                qInfo("%s starts %s on the phone, without a window", qUtf8Printable(serial), qUtf8Printable(package));
+                return;
+            }
             showWindow(serial);
         }
         return;
@@ -9646,7 +9700,7 @@ void DeviceManager::openDesktop(const QString& serial)
         return;
     }
     const Row& phone = m_rows[static_cast<std::size_t>(index)];
-    if (phone.controller == nullptr || !phone.host.isEmpty() || !streaming(phone) ||
+    if (phone.controller == nullptr || !phone.host.isEmpty() || !serving(phone) ||
         !hasCapability(phone, protocol::Welcome::kIndependentDisplay)) {
         return;
     }
