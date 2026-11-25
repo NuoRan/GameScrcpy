@@ -29,6 +29,10 @@ constexpr Template kDeviceTemplates[] = {
     {"trash.restore-gone", QT_TRANSLATE_NOOP("Problem", "This item is no longer in Recently deleted"), 0},
     {"trash.restore-failed", QT_TRANSLATE_NOOP("Problem", "“%1” could not be put back"), 1},
     {"trash.empty-failed", QT_TRANSLATE_NOOP("Problem", "Recently deleted could not be emptied"), 0},
+    {"nearby.no-mdns", QT_TRANSLATE_NOOP("Problem", "This Windows cannot look for phones over mDNS, so phones on "
+                                                     "the network are found only by their address"), 0},
+    {"nearby.browse-failed",
+     QT_TRANSLATE_NOOP("Problem", "Phones on this network cannot be looked for; try again, or connect by address"), 0},
 };
 
 }

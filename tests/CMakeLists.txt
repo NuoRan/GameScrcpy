@@ -663,6 +663,7 @@ if(GS_BUILD_APP)
             unit/app/UhidTouchSinkTests.cpp
             unit/app/UiStallProbeTests.cpp
             unit/app/UsbPhonesTests.cpp
+            unit/app/NearbyPhonesTests.cpp
             unit/app/VisionEnginesTests.cpp
             unit/app/VisionWorkbenchTests.cpp
             unit/app/WindowFitTests.cpp
@@ -993,6 +994,10 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/UhidTouchSink.h"
             "${PROJECT_SOURCE_DIR}/src/app/UsbPhones.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/UsbPhones.h"
+            "${PROJECT_SOURCE_DIR}/src/app/NearbyPhones.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/NearbyPhones.h"
+            "${PROJECT_SOURCE_DIR}/src/app/NearbyWindows.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/NearbyWindows.h"
             "${PROJECT_SOURCE_DIR}/src/app/VisionEngines.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/VisionEngines.h"
             "${PROJECT_SOURCE_DIR}/src/app/VisionSearch.cpp"
@@ -1042,6 +1047,7 @@ if(GS_BUILD_APP)
             user32
             userenv
             iphlpapi
+            dnsapi
     )
     target_include_directories(gs_app_tests PRIVATE
         "${PROJECT_SOURCE_DIR}/src/app"
