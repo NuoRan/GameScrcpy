@@ -29,6 +29,21 @@ namespace {
 constexpr std::string_view kLog = "audio";
 constexpr std::int64_t kResamplerSlack = 256;
 
+const char* decoderName(protocol::AudioCodec codec) noexcept
+{
+    switch (codec) {
+    case protocol::AudioCodec::Opus:
+        return "opus";
+    case protocol::AudioCodec::Aac:
+        return "aac";
+    case protocol::AudioCodec::Flac:
+        return "flac";
+    case protocol::AudioCodec::Raw:
+        return nullptr;
+    }
+    return nullptr;
+}
+
 std::string ffmpegFailure(std::string_view what, int code)
 {
     char reason[AV_ERROR_MAX_STRING_SIZE] = {};
@@ -55,9 +70,10 @@ struct AudioPlayer::State {
         swr_free(&pcmResampler);
         pcmChannels = 0;
         pcmRate = 0;
+        pcmRaw = false;
     }
 
-    Expected<void, std::string> openPcm(int channels, int sampleRate)
+    Expected<void, std::string> openPcm(int channels, int sampleRate, AVSampleFormat inputFormat)
     {
         closePcm();
         closeDecoder();
@@ -67,7 +83,7 @@ struct AudioPlayer::State {
         av_channel_layout_default(&inputLayout, channels);
         av_channel_layout_default(&outputLayout, shown);
         const int allocated = swr_alloc_set_opts2(&pcmResampler, &outputLayout, AV_SAMPLE_FMT_FLT, sampleRate,
-                                                  &inputLayout, AV_SAMPLE_FMT_FLT, sampleRate, 0, nullptr);
+                                                  &inputLayout, inputFormat, sampleRate, 0, nullptr);
         av_channel_layout_uninit(&inputLayout);
         av_channel_layout_uninit(&outputLayout);
         if (allocated < 0) {
@@ -91,6 +107,53 @@ struct AudioPlayer::State {
         pcmChannels = channels;
         pcmRate = sampleRate;
         log::info(kLog, "sound from a capture device: {} Hz, {} channels", sampleRate, channels);
+        return {};
+    }
+
+    Expected<void, std::string> openRaw(int channels, int sampleRate)
+    {
+        if (channels <= 0 || sampleRate <= 0) {
+            closePcm();
+            closeDecoder();
+            return makeUnexpected(std::string("uncompressed sound without a rate or channels"));
+        }
+        if (pcmResampler != nullptr && pcmChannels == channels && pcmRate == sampleRate && pcmRaw) {
+            return {};
+        }
+        closePcm();
+        closeDecoder();
+        if (auto opened = openPcm(channels, sampleRate, AV_SAMPLE_FMT_S16); !opened) {
+            return opened;
+        }
+        pcmRaw = true;
+        return {};
+
+    Expected<void, std::string> playRaw(std::span<const std::uint8_t> bytes, std::int64_t ptsUs)
+    {
+        const int frames = static_cast<int>(bytes.size() / (static_cast<std::size_t>(pcmChannels) * 2));
+        if (frames <= 0 || regulator == nullptr) {
+            return {};
+        }
+        const int channels = playbackChannels;
+        const auto capacity =
+            static_cast<int>(swr_get_delay(pcmResampler, playbackRate) + frames + kResamplerSlack);
+        resampled.resize(static_cast<std::size_t>(capacity) * static_cast<std::size_t>(channels));
+        auto* out = reinterpret_cast<std::uint8_t*>(resampled.data());
+        const auto* in = bytes.data();
+        const int converted = swr_convert(pcmResampler, &out, capacity, &in, frames);
+        if (converted < 0) {
+            return makeUnexpected(ffmpegFailure("resampling", converted));
+        }
+        const std::span<const float> samples(resampled.data(),
+                                             static_cast<std::size_t>(converted) * static_cast<std::size_t>(channels));
+        tell(samples, channels, ptsUs);
+        if (const auto compensation = regulator->push(samples, static_cast<std::uint32_t>(frames), ptsUs)) {
+            if (const int set = swr_set_compensation(pcmResampler, compensation->delta, compensation->distance);
+                set < 0) {
+                log::warning(kLog, "{}", ffmpegFailure("compensating the clock drift", set));
+            }
+        }
+        publishStats();
         return {};
     }
 
@@ -123,12 +186,16 @@ struct AudioPlayer::State {
         return {};
     }
 
-    Expected<void, std::string> open(std::span<const std::uint8_t> configuration)
+    Expected<void, std::string> open(protocol::AudioCodec wanted, std::span<const std::uint8_t> configuration)
     {
         closeDecoder();
-        const AVCodec* codec = avcodec_find_decoder_by_name("opus");
+        const char* name = decoderName(wanted);
+        if (name == nullptr) {
+            return makeUnexpected(std::format("this build has no {} decoder", protocol::enumName(wanted)));
+        }
+        const AVCodec* codec = avcodec_find_decoder_by_name(name);
         if (codec == nullptr) {
-            return makeUnexpected(std::string("this build has no Opus decoder"));
+            return makeUnexpected(std::format("this build has no {} decoder", name));
         }
         decoder = avcodec_alloc_context3(codec);
         if (decoder == nullptr) {
@@ -169,7 +236,8 @@ struct AudioPlayer::State {
             playbackChannels = channels;
             playbackRate = sampleRate;
         }
-        log::info(kLog, "audio session {}: Opus, {} Hz, {} channels", session, sampleRate, channels);
+        log::info(kLog, "audio session {}: {}, {} Hz, {} channels", session, protocol::enumName(wanted),
+                  sampleRate, channels);
         return {};
     }
 
@@ -273,6 +341,7 @@ struct AudioPlayer::State {
     SwrContext* pcmResampler = nullptr;
     int pcmChannels = 0;
     int pcmRate = 0;
+    bool pcmRaw = false;
     AVPacket* packet = av_packet_alloc();
     AVFrame* frame = av_frame_alloc();
     std::vector<std::uint8_t> payload;
@@ -316,10 +385,11 @@ Expected<void, std::string> AudioPlayer::push(const protocol::MediaPacket& packe
         if (info == nullptr) {
             return makeUnexpected(std::string("a session description without audio parameters"));
         }
-        if (info->codec != protocol::AudioCodec::Opus) {
+        if (decoderName(info->codec) == nullptr) {
             return makeUnexpected(std::format("unsupported audio codec {}", protocol::enumName(info->codec)));
         }
         state.closeDecoder();
+        state.closePcm();
         state.described = *info;
         state.session = packet.header.session;
         return {};
@@ -328,9 +398,21 @@ Expected<void, std::string> AudioPlayer::push(const protocol::MediaPacket& packe
         if (!state.described || packet.header.session != state.session) {
             return makeUnexpected(std::string("a codec configuration without its session description"));
         }
-        return state.open(packet.payload);
+        if (state.described->codec == protocol::AudioCodec::Raw) {
+            return state.openRaw(state.described->channels, static_cast<int>(state.described->sampleRate));
+        }
+        return state.open(state.described->codec, packet.payload);
     case protocol::MediaKind::Frame:
-        if (state.decoder == nullptr || packet.header.session != state.session) {
+        if (packet.header.session != state.session) {
+            return makeUnexpected(std::string("audio before its codec configuration"));
+        }
+        if (state.described && state.described->codec == protocol::AudioCodec::Raw) {
+            if (state.pcmResampler == nullptr || !state.pcmRaw) {
+                return makeUnexpected(std::string("audio before its codec configuration"));
+            }
+            return state.playRaw(packet.payload, packet.header.ptsUs);
+        }
+        if (state.decoder == nullptr) {
             return makeUnexpected(std::string("audio before its codec configuration"));
         }
         return state.decode(packet);
@@ -345,8 +427,9 @@ Expected<void, std::string> AudioPlayer::pushPcm(std::span<const float> interlea
     if (channels <= 0 || sampleRate <= 0 || interleaved.size() < static_cast<std::size_t>(channels)) {
         return {};
     }
-    if (state.pcmResampler == nullptr || channels != state.pcmChannels || sampleRate != state.pcmRate) {
-        if (auto opened = state.openPcm(channels, sampleRate); !opened) {
+    if (state.pcmResampler == nullptr || state.pcmRaw || channels != state.pcmChannels ||
+        sampleRate != state.pcmRate) {
+        if (auto opened = state.openPcm(channels, sampleRate, AV_SAMPLE_FMT_FLT); !opened) {
             return opened;
         }
     }
