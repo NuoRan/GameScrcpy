@@ -2085,6 +2085,7 @@ void DeviceManager::connectDevice(const QString& serial)
                             refused.refusalProblem.clear();
                             refused.refusalAction.clear();
                             refused.refusalCode = protocol::ErrorCode::None;
+                            refused.refusalTopic = protocol::NoticeTopic::None;
                             rowChanged(at);
                         }
                         return;

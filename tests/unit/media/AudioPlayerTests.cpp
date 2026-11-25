@@ -96,7 +96,7 @@ TEST_CASE("R12: a FLAC session is decoded by the FLAC decoder this build must ca
     const std::array<std::uint8_t, 15> second{0xFF, 0xF8, 0x6A, 0x18, 0x01, 0x0F, 0xBD, 0x00,
                                               0x00, 0x00, 0x00, 0x00, 0x00, 0xB8, 0x56};
     REQUIRE(player.push(packet(protocol::MediaKind::Frame, first, 0)));
-    REQUIRE(player.push(packet(protocol::MediaKind::Frame, second, 333'000)));
+    REQUIRE(player.push(packet(protocol::MediaKind::Frame, second, 333)));
 
     const media::AudioStats stats = player.stats();
     CHECK(stats.sampleRate == 48'000);
