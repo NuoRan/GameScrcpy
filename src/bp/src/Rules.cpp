@@ -554,7 +554,7 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string controlId = control.empty() ? context.ownControl : control;
         const bool own = control.empty() && asset.kind == AssetKind::Component;
         if (controlId.empty() && !own) {
-            missing("bp.missingControl", {});
+            missing("bp.noControl", {});
             return;
         }
         if (!own && !controlExists(context, controlId)) {
@@ -593,7 +593,7 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         }
         const std::string member = type == "event.control" ? textField(data, "event") : textField(data, "member");
         if (member.empty()) {
-            missing("bp.missingExternal", {});
+            missing("bp.noChoice", {});
         } else if (!memberExists(context, shape, member)) {
             missing("bp.missingExternal", {member});
         }
@@ -602,7 +602,7 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
     if (type == "event.override") {
         const std::string name = textField(data, "event");
         if (name.empty()) {
-            missing("bp.missingEvent", {});
+            missing("bp.noChoice", {});
             return;
         }
         if (const CodeMethod* method = findCodeMethod(context, name); method != nullptr) {
@@ -624,7 +624,11 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string name = textField(data, "method");
         const CodeMethod* method = name.empty() ? nullptr : findCodeMethod(context, name);
         if (method == nullptr) {
-            missing("bp.missingExternal", name.empty() ? std::vector<std::string>{} : std::vector<std::string>{name});
+            if (name.empty()) {
+                missing("bp.noChoice", {});
+            } else {
+                missing("bp.missingExternal", {name});
+            }
             return;
         }
         if (!method->hasDefault) {
@@ -700,14 +704,18 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         if (!global.empty()) {
             return;
         }
-        missing("bp.missingVariable", {});
+        missing("bp.noChoice", {});
         return;
     }
     if (type == "call.interface" || type == "interface.implements") {
         const std::string name = textField(data, "interface");
         const InterfaceInfo* info = name.empty() ? nullptr : findInterface(context, name);
         if (info == nullptr) {
-            missing("bp.missingInterface", name.empty() ? std::vector<std::string>{} : std::vector<std::string>{name});
+            if (name.empty()) {
+                missing("bp.noChoice", {});
+            } else {
+                missing("bp.missingInterface", {name});
+            }
             return;
         }
         if (type == "interface.implements") {
@@ -715,8 +723,11 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         }
         const std::string function = textField(data, "function");
         if (function.empty() || findInterfaceFunction(*info, function) == nullptr) {
-            missing("bp.missingFunction",
-                    function.empty() ? std::vector<std::string>{} : std::vector<std::string>{function});
+            if (function.empty()) {
+                missing("bp.noChoice", {});
+            } else {
+                missing("bp.missingFunction", {function});
+            }
         }
         return;
     }
@@ -724,7 +735,11 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string id = textField(data, "function");
         const Graph* target = id.empty() ? nullptr : findGraph(asset, id);
         if (target == nullptr || target->kind != GraphKind::Function) {
-            missing("bp.missingFunction", id.empty() ? std::vector<std::string>{} : std::vector<std::string>{id});
+            if (id.empty()) {
+                missing("bp.noChoice", {});
+            } else {
+                missing("bp.missingFunction", {id});
+            }
         }
         return;
     }
@@ -733,9 +748,11 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string file = textField(data, "file");
         const Graph* target = id.empty() ? nullptr : detail::nestedGraphOf(asset, context, node);
         if (target == nullptr || target->kind != GraphKind::Macro) {
-            missing("bp.missingMacro",
-                    id.empty() ? std::vector<std::string>{}
-                               : std::vector<std::string>{file.empty() ? id : file + " · " + id});
+            if (id.empty()) {
+                missing("bp.noChoice", {});
+            } else {
+                missing("bp.missingMacro", {file.empty() ? id : file + " · " + id});
+            }
         }
         return;
     }
@@ -743,7 +760,11 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string id = textField(data, "graph");
         const Graph* target = id.empty() ? nullptr : findGraph(asset, id);
         if (target == nullptr || target->kind != GraphKind::Collapsed) {
-            missing("bp.missingCollapsed", id.empty() ? std::vector<std::string>{} : std::vector<std::string>{id});
+            if (id.empty()) {
+                missing("bp.noChoice", {});
+            } else {
+                missing("bp.missingCollapsed", {id});
+            }
         }
         return;
     }
@@ -751,14 +772,18 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string id = textField(data, "event");
         const Node* target = id.empty() ? nullptr : findNode(asset, id);
         if (target == nullptr || target->type != "event.custom") {
-            missing("bp.missingEvent", id.empty() ? std::vector<std::string>{} : std::vector<std::string>{id});
+            if (id.empty()) {
+                missing("bp.noChoice", {});
+            } else {
+                missing("bp.missingEvent", {id});
+            }
         }
         return;
     }
     if (type.starts_with("dispatcher.")) {
         const std::string id = textField(data, "dispatcher");
         if (id.empty()) {
-            missing("bp.missingDispatcher", {});
+            missing("bp.noChoice", {});
         } else if (findDispatcher(asset, id) == nullptr) {
             missing("bp.missingDispatcher", {id});
         }
@@ -767,7 +792,7 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
     if (type == "struct.make" || type == "struct.break") {
         const std::string id = textField(data, "struct");
         if (id.empty()) {
-            missing("bp.missingType", {});
+            missing("bp.noChoice", {});
         } else if (findStruct(context, asset, id) == nullptr) {
             missing("bp.missingType", {id});
         }
@@ -777,12 +802,16 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string id = textField(data, "enum");
         const EnumDef* found = id.empty() ? nullptr : findEnum(context, asset, id);
         if (found == nullptr) {
-            missing("bp.missingType", id.empty() ? std::vector<std::string>{} : std::vector<std::string>{id});
+            if (id.empty()) {
+                missing("bp.noChoice", {});
+            } else {
+                missing("bp.missingType", {id});
+            }
             return;
         }
         const std::string option = textField(data, "option");
         if (option.empty()) {
-            missing("bp.missingType", {});
+            missing("bp.noChoice", {});
         } else if (std::find(found->options.begin(), found->options.end(), option) == found->options.end()) {
             missing("bp.missingOption", {option});
         }
@@ -792,7 +821,11 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string id = textField(data, "machine");
         const Graph* target = id.empty() ? nullptr : findGraph(asset, id);
         if (target == nullptr || target->kind != GraphKind::Machine) {
-            missing("bp.missingMachine", id.empty() ? std::vector<std::string>{} : std::vector<std::string>{id});
+            if (id.empty()) {
+                missing("bp.noChoice", {});
+            } else {
+                missing("bp.missingMachine", {id});
+            }
         }
         return;
     }
@@ -800,7 +833,11 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string id = textField(data, "state");
         const Graph* target = id.empty() ? nullptr : findGraph(asset, id);
         if (target == nullptr || target->kind != GraphKind::State) {
-            missing("bp.missingState", id.empty() ? std::vector<std::string>{} : std::vector<std::string>{id});
+            if (id.empty()) {
+                missing("bp.noChoice", {});
+            } else {
+                missing("bp.missingState", {id});
+            }
         }
         return;
     }
@@ -808,7 +845,7 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string file = textField(data, "file");
         const std::string name = textField(data, "name");
         if (name.empty()) {
-            missing("bp.missingExternal", {});
+            missing("bp.noChoice", {});
             return;
         }
         bool found = false;
@@ -858,7 +895,7 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
     if (type == "call.api" || type == "get.api" || type == "set.api" || type == "event.api") {
         const std::string member = textField(data, "member");
         if (member.empty()) {
-            missing("bp.missingExternal", {});
+            missing("bp.noChoice", {});
         } else if (!apiMemberExists(context, member)) {
             missing("bp.missingExternal", {member});
         }

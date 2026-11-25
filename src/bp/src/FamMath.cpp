@@ -538,7 +538,7 @@ bool mathPure(Build& b, const Graph& graph, const Node& node)
     return true;
 }
 
-void mathCheck(const Asset&, const Graph& graph, const Node& node, const Context& context,
+void mathCheck(const Asset&, const Graph& graph, const Node& node, const Context&,
                std::vector<Diagnostic>& out)
 {
     if (countedOf(node.type) == nullptr || !node.data.is_object() || !node.data.contains("count")) {

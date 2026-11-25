@@ -170,6 +170,16 @@ void errorAt(Build& b, std::string_view code, std::string_view graph, std::strin
     b.diagnostics.push_back(ruleProblem(Severity::Error, code, graph, node, pin, std::move(args)));
 }
 
+void errorMissing(Build& b, std::string_view code, std::string_view graph, std::string_view node,
+                  std::string_view pin, const std::string& name)
+{
+    if (name.empty()) {
+        errorAt(b, "bp.noChoice", graph, node, pin, {});
+    } else {
+        errorAt(b, code, graph, node, pin, {name});
+    }
+}
+
 const Wire* wireFrom(const Graph& graph, std::string_view node, std::string_view pin)
 {
     for (const Wire& wire : graph.wires) {
@@ -542,7 +552,7 @@ void emitKeyEvent(Build& b, const Graph& graph, const Node& node)
     } else {
         const Variable* found = findVariable(b.asset, variable, nullptr);
         if (found == nullptr || !validName(found->name)) {
-            errorAt(b, "bp.missingVariable", graph.id, node.id, "", {});
+            errorMissing(b, "bp.missingVariable", graph.id, node.id, "", variable);
             keyExpr = "\"\"";
         } else {
             keyExpr = b.instance ? "this.__bpv" + found->id : found->name;
@@ -1090,7 +1100,7 @@ void emitOverrides(Build& b)
             }
             const std::string event = textData(node, "event");
             if (event.empty() || !validName(event)) {
-                errorAt(b, "bp.missingEvent", graph.id, node.id, "", {});
+                errorAt(b, "bp.noOverrideEvent", graph.id, node.id, "", {});
                 continue;
             }
             if (const CodeMethod* method = findCodeMethod(b.context, event); method != nullptr) {

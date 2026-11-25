@@ -168,10 +168,8 @@ Asset syncInterfaces(const Asset& asset, const Context& context, std::vector<Dia
             graph.interfaceName.clear();
             graph.isPublic = false;
             if (problems != nullptr) {
-                Diagnostic made = ruleProblem(Severity::Warning, "bp.interfaceFunctionGone", graph.id, {}, {},
-                                              {info->name, graph.name});
-                made.text = ruleText(context.labels, "bp.interfaceFunctionGone", made.args);
-                problems->push_back(std::move(made));
+                problems->push_back(ruleProblem(Severity::Warning, "bp.interfaceFunctionGone", graph.id, {}, {},
+                                                {info->name, graph.name}));
             }
             continue;
         }

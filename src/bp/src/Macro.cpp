@@ -78,10 +78,8 @@ struct Expander {
                 const std::string file = node.type == "call.macro" ? textData(node, "file") : std::string();
                 const std::string key = file + "#" + target->id;
                 if (depth >= 32 || visiting.contains(key)) {
-                    Diagnostic made = ruleProblem(Severity::Error, "bp.macroRecursion", graph.id, node.id, {},
-                                                  {target->name});
-                    made.text = ruleText(context.labels, "bp.macroRecursion", made.args);
-                    problems.push_back(std::move(made));
+                    problems.push_back(ruleProblem(Severity::Error, "bp.macroRecursion", graph.id, node.id, {},
+                                                   {target->name}));
                     continue;
                 }
                 visiting.insert(key);

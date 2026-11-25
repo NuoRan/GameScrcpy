@@ -528,9 +528,10 @@ namespace {
 Plan planFunction(Build& b, const Graph& graph, const Node& node)
 {
     Plan plan;
-    const Graph* target = findGraph(b.asset, textData(node, "function"));
+    const std::string function = textData(node, "function");
+    const Graph* target = findGraph(b.asset, function);
     if (target == nullptr || target->kind != GraphKind::Function) {
-        errorAt(b, "bp.missingFunction", graph.id, node.id, "", {});
+        errorMissing(b, "bp.missingFunction", graph.id, node.id, "", function);
         return plan;
     }
     std::set<std::string, std::less<>> visiting;
@@ -957,7 +958,7 @@ void emitAssign(Build& b, const Graph& graph, const Node& node, const std::strin
         put(b, "globalThis.globals.set(" + jsString(global) + ", __v);");
         return;
     }
-    errorAt(b, "bp.missingVariable", graph.id, node.id, "", {});
+    errorAt(b, "bp.noVariableWrite", graph.id, node.id, "", {});
     put(b, "const __v = " + value + ";");
 }
 
@@ -1292,13 +1293,13 @@ std::string varRead(Build& b, const Graph& graph, const Node& node)
         if (!global.empty()) {
             return "globalThis.globals.get(" + jsString(global) + ")";
         }
-        errorAt(b, "bp.missingVariable", graph.id, node.id, "", {});
+        errorAt(b, "bp.noVariableRead", graph.id, node.id, "", {});
         return "null";
     }
     const Graph* owner = nullptr;
     const Variable* found = findVariable(b.asset, variable, &owner);
     if (found == nullptr || !validName(found->name)) {
-        errorAt(b, "bp.missingVariable", graph.id, node.id, "", {});
+        errorMissing(b, "bp.missingVariable", graph.id, node.id, "", variable);
         return "null";
     }
     if (b.instance && owner == nullptr) {
@@ -1325,7 +1326,7 @@ std::string varTarget(Build& b, const Graph& graph, const Node& node)
     const Graph* owner = nullptr;
     const Variable* found = findVariable(b.asset, variable, &owner);
     if (found == nullptr || !validName(found->name)) {
-        errorAt(b, "bp.missingVariable", graph.id, node.id, "", {});
+        errorMissing(b, "bp.missingVariable", graph.id, node.id, "", variable);
         return std::string();
     }
     if (b.instance && owner == nullptr) {
@@ -1437,9 +1438,10 @@ void emitPureBody(Build& b, const Graph& graph, const Node& node)
         return;
     }
     if (node.type == "struct.make") {
-        const StructDef* def = findStruct(b.context, b.asset, textData(node, "struct"));
+        const std::string shape = textData(node, "struct");
+        const StructDef* def = findStruct(b.context, b.asset, shape);
         if (def == nullptr) {
-            errorAt(b, "bp.missingType", graph.id, node.id, "", {});
+            errorMissing(b, "bp.missingType", graph.id, node.id, "", shape);
             put(b, "return {};");
             return;
         }
@@ -1451,9 +1453,10 @@ void emitPureBody(Build& b, const Graph& graph, const Node& node)
         return;
     }
     if (node.type == "struct.break") {
-        const StructDef* def = findStruct(b.context, b.asset, textData(node, "struct"));
+        const std::string shape = textData(node, "struct");
+        const StructDef* def = findStruct(b.context, b.asset, shape);
         if (def == nullptr) {
-            errorAt(b, "bp.missingType", graph.id, node.id, "", {});
+            errorMissing(b, "bp.missingType", graph.id, node.id, "", shape);
             put(b, "return {};");
             return;
         }
@@ -1812,7 +1815,7 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
         const std::string machineId = textData(node, "machine");
         const Graph* machine = findGraph(b.asset, machineId);
         if (machine == nullptr || machine->kind != GraphKind::Machine) {
-            errorAt(b, "bp.missingMachine", graph.id, node.id, "", {});
+            errorMissing(b, "bp.missingMachine", graph.id, node.id, "", machineId);
             emitEnd(b);
         } else {
             std::string start;
@@ -1830,7 +1833,7 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
                 start = stateNameOf(b, *machine, textData(*states.front(), "state"));
             }
             if (states.empty()) {
-                errorAt(b, "bp.missingMachine", graph.id, node.id, "", {});
+                errorAt(b, "bp.machineEmpty", graph.id, node.id, "", {});
                 emitEnd(b);
             } else {
                 if (b.awaiting) {
@@ -1843,7 +1846,7 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
                     const Graph* target = findGraph(b.asset, state);
                     const Node* entry = target == nullptr ? nullptr : entryOf(*target);
                     if (target == nullptr || entry == nullptr) {
-                        errorAt(b, "bp.missingState", machine->id, each->id, "", {});
+                        errorMissing(b, "bp.missingState", machine->id, each->id, "", state);
                         continue;
                     }
                     put(b, jsString(stateNameOf(b, *machine, state)) + ": (__to) => {");
@@ -1864,7 +1867,7 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
         const std::string state = textData(node, "state");
         const std::string name = stateNameOf(b, graph, state);
         if (name.empty() || findGraph(b.asset, state) == nullptr) {
-            errorAt(b, "bp.missingState", graph.id, node.id, "", {});
+            errorMissing(b, "bp.missingState", graph.id, node.id, "", state);
             put(b, leave);
         } else {
             put(b, "return __f.to[" + jsString(name) + "](" + inExpr(b, graph, node, "reason") + ");");
@@ -1944,7 +1947,7 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
         const std::string event = textData(node, "event");
         const Node* target = findNode(b.asset, event);
         if (target == nullptr || target->type != "event.custom") {
-            errorAt(b, "bp.missingEvent", graph.id, node.id, "", {});
+            errorMissing(b, "bp.missingEvent", graph.id, node.id, "", event);
             emitEnd(b);
         } else {
             std::string args = "[";

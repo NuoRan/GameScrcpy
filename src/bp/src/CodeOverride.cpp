@@ -498,9 +498,8 @@ Asset syncCodeOverrides(const Asset& asset, const Context& context, std::vector<
             if (!name.empty() && graph.extra.is_object()) {
                 graph.extra.erase("override");
                 if (problems != nullptr) {
-                    Diagnostic made = ruleProblem(Severity::Warning, "bp.overrideGone", graph.id, {}, {}, {name});
-                    made.text = ruleText(context.labels, "bp.overrideGone", made.args);
-                    problems->push_back(std::move(made));
+                    problems->push_back(
+                        ruleProblem(Severity::Warning, "bp.overrideGone", graph.id, {}, {}, {name}));
                 }
             }
             continue;

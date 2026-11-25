@@ -384,7 +384,7 @@ bool flowExec(Build& b, const Graph& graph, const Node& node, std::string_view r
         if (def == nullptr) {
             const std::string chosen = textData(node, "enum");
             if (chosen.empty()) {
-                errorAt(b, "bp.missingEnum", graph.id, node.id, "", {});
+                errorAt(b, "bp.noEnumChosen", graph.id, node.id, "", {});
             } else {
                 errorAt(b, "bp.missingEnum", graph.id, node.id, "", {chosen});
             }

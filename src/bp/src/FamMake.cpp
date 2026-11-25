@@ -507,7 +507,11 @@ bool makePure(Build& b, const Graph& graph, const Node& node)
         const std::string name = textData(node, "type");
         const Shape shape = shapeFor(b.context, name);
         if (!shape.known) {
-            errorAt(b, "bp.missingShape", graph.id, node.id, "", {name});
+            if (name.empty()) {
+                errorAt(b, "bp.noShape", graph.id, node.id, "", {});
+            } else {
+                errorAt(b, "bp.missingShape", graph.id, node.id, "", {name});
+            }
             put(b, "return {};");
             return true;
         }
@@ -525,7 +529,11 @@ bool makePure(Build& b, const Graph& graph, const Node& node)
         const std::string name = textData(node, "type");
         const Shape shape = shapeFor(b.context, name);
         if (!shape.known) {
-            errorAt(b, "bp.missingShape", graph.id, node.id, "", {name});
+            if (name.empty()) {
+                errorAt(b, "bp.noShape", graph.id, node.id, "", {});
+            } else {
+                errorAt(b, "bp.missingShape", graph.id, node.id, "", {name});
+            }
             put(b, "return {};");
             return true;
         }

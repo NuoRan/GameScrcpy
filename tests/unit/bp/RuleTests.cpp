@@ -464,6 +464,30 @@ TEST_CASE("R10: a missing variable is an error")
     CHECK(hasCode(diagnose(document({sheet})), "bp.missingVariable", "n1"));
 }
 
+TEST_CASE("R12: a block with nothing chosen says to choose, and a missing one names what is gone")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "var.get"));
+    addNode(sheet, node("n2", "var.get", Json{{"variable", "nope"}}));
+    addNode(sheet, node("n3", "event.control", Json{{"event", "onPressed"}}));
+    const std::vector<gs::bp::Diagnostic> list = diagnose(document({sheet}));
+    CHECK(hasCode(list, "bp.noChoice", "n1"));
+    const gs::bp::Diagnostic* gone = findCode(list, "bp.missingVariable");
+    REQUIRE(gone != nullptr);
+    CHECK(gone->node == "n2");
+    REQUIRE(gone->args.size() == std::size_t{1});
+    CHECK(gone->args.front() == "nope");
+    CHECK(gone->text == "The variable “nope” does not exist");
+    CHECK(hasCode(list, "bp.noControl", "n3"));
+
+    Json made = graph("g1");
+    addNode(made, node("n1", "flow.machine", Json{{"machine", "m9"}}));
+    const std::vector<gs::bp::Diagnostic> machines = diagnose(document({made}));
+    const gs::bp::Diagnostic* machine = findCode(machines, "bp.missingMachine");
+    REQUIRE(machine != nullptr);
+    CHECK(machine->text == "The state machine “m9” does not exist");
+}
+
 TEST_CASE("R10: a missing function is an error")
 {
     Json sheet = graph("g1");

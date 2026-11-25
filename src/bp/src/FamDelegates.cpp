@@ -311,8 +311,7 @@ bool createPure(Build& b, const Graph& graph, const Node& node)
     const Target target = resolveTarget(b.asset, b.context, encoded);
     if (target.kind == TargetKind::None) {
         if (encoded.empty()) {
-            errorAt(b, "bp.delegateTarget", graph.id, node.id, "",
-                    "Choose the function or custom event the delegate calls");
+            errorAt(b, "bp.delegateTarget", graph.id, node.id, "", {});
         } else {
             errorAt(b, "bp.delegateMissing", graph.id, node.id, "", {encoded});
         }
