@@ -28,5 +28,8 @@ struct CompanionComputer {
                                                             std::uint32_t applied);
 [[nodiscard]] std::string_view companionSettingPath(protocol::CompanionItem item) noexcept;
 [[nodiscard]] std::optional<settings::Value> companionSettingValue(const protocol::CompanionSettingChange& change);
+[[nodiscard]] protocol::CursorSize cursorSizeOf(settings::CursorSize size) noexcept;
+[[nodiscard]] protocol::CursorStyle cursorStyleOf(settings::CursorStyle style) noexcept;
+[[nodiscard]] protocol::HintBar hintBarOf(settings::HintBar bar) noexcept;
 
 }

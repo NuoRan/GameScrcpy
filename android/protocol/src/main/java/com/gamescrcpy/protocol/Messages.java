@@ -7,7 +7,10 @@ import com.gamescrcpy.protocol.Enums.ChannelId;
 import com.gamescrcpy.protocol.Enums.CompanionItem;
 import com.gamescrcpy.protocol.Enums.ComputerLink;
 import com.gamescrcpy.protocol.Enums.CopyKey;
+import com.gamescrcpy.protocol.Enums.CursorSize;
+import com.gamescrcpy.protocol.Enums.CursorStyle;
 import com.gamescrcpy.protocol.Enums.ErrorCode;
+import com.gamescrcpy.protocol.Enums.HintBar;
 import com.gamescrcpy.protocol.Enums.ImeAction;
 import com.gamescrcpy.protocol.Enums.KeyAction;
 import com.gamescrcpy.protocol.Enums.KeyHintShape;
@@ -1228,6 +1231,9 @@ public final class Messages {
         public int hintOpacity = Constants.DEFAULT_PHONE_HINT_OPACITY;
         public boolean ime = true;
         public boolean autoConnect = true;
+        public CursorSize cursorSize = CursorSize.MEDIUM;
+        public CursorStyle cursorStyle = CursorStyle.ARROW;
+        public HintBar hintBar = HintBar.BOTTOM;
 
         @Override public MessageType type() { return MessageType.COMPANION_SETTINGS; }
 
@@ -1244,6 +1250,9 @@ public final class Messages {
                     Constants.MAX_PHONE_HINT_OPACITY);
             ime = v.bool("ime", ime);
             autoConnect = v.bool("autoConnect", autoConnect);
+            cursorSize = v.enumeration("cursorSize", cursorSize, CursorSize.CODEC);
+            cursorStyle = v.enumeration("cursorStyle", cursorStyle, CursorStyle.CODEC);
+            hintBar = v.enumeration("hintBar", hintBar, HintBar.CODEC);
         }
     }
 
@@ -1266,10 +1275,18 @@ public final class Messages {
             if (change == 0) {
                 return false;
             }
-            if (item == CompanionItem.HINT_OPACITY) {
-                return value >= Constants.MIN_PHONE_HINT_OPACITY && value <= Constants.MAX_PHONE_HINT_OPACITY;
+            switch (item) {
+                case HINT_OPACITY:
+                    return value >= Constants.MIN_PHONE_HINT_OPACITY && value <= Constants.MAX_PHONE_HINT_OPACITY;
+                case CURSOR_SIZE:
+                    return value == 0 || value == 1 || value == 2;
+                case CURSOR_STYLE:
+                    return value == 0 || value == 1;
+                case HINT_BAR:
+                    return value == 0 || value == 1;
+                default:
+                    return value == 0 || value == 1;
             }
-            return value == 0 || value == 1;
         }
     }
 

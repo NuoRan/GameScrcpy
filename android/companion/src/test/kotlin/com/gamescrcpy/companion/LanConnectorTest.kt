@@ -300,6 +300,28 @@ class LanConnectorTest {
         }
     }
 
+    @Test
+    @DisplayName("R12: connecting to one of the remembered computers tries that one before the others")
+    fun r12ConnectingToAChosenComputerTriesItFirst() {
+        val otherPc = ByteArray(LanCodec.ID_SIZE) { (0x70 + it).toByte() }
+        FakeComputer(key, pc).use { first ->
+            FakeComputer(key, otherPc).use { second ->
+                val store = MemoryPairings(listOf(
+                    Pairing(Hex.encode(pc), Hex.encode(key), "127.0.0.1", first.port),
+                    Pairing(Hex.encode(otherPc), Hex.encode(key), "127.0.0.1", second.port),
+                ))
+                val delivered = LinkedBlockingQueue<LanConnection>()
+                LanConnector(store, Discovery { _, _ -> DiscoveryResult(emptyMap(), null) }, { delivered.put(it) },
+                    Recorder(), timing).use { connector ->
+                    connector.start(null, Hex.encode(otherPc))
+                    val connection = delivered.poll(5, TimeUnit.SECONDS) ?: throw AssertionError("nothing was delivered")
+                    assertEquals(Hex.encode(otherPc), connection.pc)
+                    connection.close()
+                }
+            }
+        }
+    }
+
     private fun hello() = Messages.CompanionHello().also {
         it.version = Constants.COMPANION_VERSION
         it.token = ByteArray(0)

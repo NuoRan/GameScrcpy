@@ -28,6 +28,7 @@ class MainActivity : Activity(), Shell {
     private val stateListener = CompanionState.Listener { runOnUiThread { refresh() } }
     private val syncListener = SettingsSync.Listener { runOnUiThread { refresh() } }
     private val optionsListener = PhoneOptions.Listener { runOnUiThread { refresh() } }
+    private val permissionsListener = PermissionLedger.Listener { runOnUiThread { refresh() } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,6 +41,8 @@ class MainActivity : Activity(), Shell {
         CompanionState.addListener(stateListener)
         sync.addListener(syncListener)
         options.addListener(optionsListener)
+        PermissionLedger.addListener(permissionsListener)
+        PermissionLedger.start(this)
         refresh()
     }
 
@@ -47,6 +50,8 @@ class MainActivity : Activity(), Shell {
         CompanionState.removeListener(stateListener)
         sync.removeListener(syncListener)
         options.removeListener(optionsListener)
+        PermissionLedger.removeListener(permissionsListener)
+        PermissionLedger.stop()
         super.onPause()
     }
 

@@ -18,7 +18,7 @@ public final class Constants {
     public static final int AUDIO_PAYLOAD_LIMIT = 64 * 1024;
 
     public static final int MAX_POINTER_ID = 31;
-    public static final int COMPANION_VERSION = 3;
+    public static final int COMPANION_VERSION = 4;
     public static final int COMPANION_TOKEN_SIZE = 16;
     public static final int COMPANION_TEXT_LIMIT = 4096;
     public static final int MAX_KEY_HINTS = 192;

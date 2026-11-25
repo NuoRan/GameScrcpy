@@ -118,7 +118,19 @@ enum class KeyHintShape : std::uint8_t {
 };
 enum class ScreenshotProblem : std::uint8_t { Refused = 0, Unsupported = 1, Busy = 2, Error = 3 };
 enum class ComputerLink : std::uint8_t { Usb = 0, Wireless = 1, Lan = 2 };
-enum class CompanionItem : std::uint8_t { Cursor = 0, Hints = 1, HintOpacity = 2, Ime = 3, AutoConnect = 4 };
+enum class CursorSize : std::uint8_t { Small = 0, Medium = 1, Large = 2 };
+enum class CursorStyle : std::uint8_t { Arrow = 0, Dot = 1 };
+enum class HintBar : std::uint8_t { Bottom = 0, Top = 1 };
+enum class CompanionItem : std::uint8_t {
+    Cursor = 0,
+    Hints = 1,
+    HintOpacity = 2,
+    Ime = 3,
+    AutoConnect = 4,
+    CursorSize = 5,
+    CursorStyle = 6,
+    HintBar = 7,
+};
 
 enum class ErrorCode : std::uint16_t {
     None = 0,
@@ -370,13 +382,41 @@ struct EnumTraits<ComputerLink> {
 };
 
 template <>
+struct EnumTraits<CursorSize> {
+    static constexpr std::array<EnumEntry<CursorSize>, 3> entries{{
+        {CursorSize::Small, "small"},
+        {CursorSize::Medium, "medium"},
+        {CursorSize::Large, "large"},
+    }};
+};
+
+template <>
+struct EnumTraits<CursorStyle> {
+    static constexpr std::array<EnumEntry<CursorStyle>, 2> entries{{
+        {CursorStyle::Arrow, "arrow"},
+        {CursorStyle::Dot, "dot"},
+    }};
+};
+
+template <>
+struct EnumTraits<HintBar> {
+    static constexpr std::array<EnumEntry<HintBar>, 2> entries{{
+        {HintBar::Bottom, "bottom"},
+        {HintBar::Top, "top"},
+    }};
+};
+
+template <>
 struct EnumTraits<CompanionItem> {
-    static constexpr std::array<EnumEntry<CompanionItem>, 5> entries{{
+    static constexpr std::array<EnumEntry<CompanionItem>, 8> entries{{
         {CompanionItem::Cursor, "cursor"},
         {CompanionItem::Hints, "hints"},
         {CompanionItem::HintOpacity, "hintOpacity"},
         {CompanionItem::Ime, "ime"},
         {CompanionItem::AutoConnect, "autoConnect"},
+        {CompanionItem::CursorSize, "cursorSize"},
+        {CompanionItem::CursorStyle, "cursorStyle"},
+        {CompanionItem::HintBar, "hintBar"},
     }};
 };
 
