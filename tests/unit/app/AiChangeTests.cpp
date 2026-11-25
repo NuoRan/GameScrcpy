@@ -134,7 +134,10 @@ TEST_CASE("R12: a change preview marks the keys it adds, changes and removes, wi
     CHECK(byId.at(u"fire"_s).value(u"x"_s).toDouble() < 0.63);
     CHECK(byId.at(u"fire"_s).value(u"y"_s).toDouble() > 0.49);
     CHECK(byId.at(u"crouch"_s).value(u"state"_s).toString() == u"same");
+    CHECK(byId.at(u"crouch"_s).value(u"inputs"_s).toStringList() == QStringList{u"C"_s});
     CHECK(byId.at(u"jump"_s).value(u"state"_s).toString() == u"added");
+    CHECK(byId.at(u"jump"_s).value(u"inputs"_s).toStringList() == QStringList{u"Space"_s});
+    CHECK(byId.at(u"fire"_s).value(u"inputs"_s).toStringList() == QStringList{u"Mouse.Left"_s});
 
     const QVariantList files = shown.value(u"files"_s).toList();
     REQUIRE(files.size() == 1);
