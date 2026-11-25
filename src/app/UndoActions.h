@@ -13,7 +13,7 @@ class QQmlEngine;
 
 namespace gs::app {
 
-class UndoActions final : public QObject
+class UndoActions : public QObject
 {
     Q_OBJECT
     QML_ELEMENT

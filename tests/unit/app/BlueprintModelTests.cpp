@@ -2201,7 +2201,7 @@ const QString kMachine = QStringLiteral(
 TEST_CASE("R12: a running state machine reports its state, its clock and the transitions it walked")
 {
     const Application application;
-    const FakeText text(kMachine, QStringLiteral("logic.gsbp"));
+    FakeText text(kMachine, QStringLiteral("logic.gsbp"));
     BlueprintModel model;
     model.setDocument(&text);
     REQUIRE(model.ready());
@@ -2240,7 +2240,7 @@ TEST_CASE("R12: a running state machine reports its state, its clock and the tra
 TEST_CASE("R12: a state machine reported by the blueprint node's own id still finds its machine")
 {
     const Application application;
-    const FakeText text(kMachine, QStringLiteral("logic.gsbp"));
+    FakeText text(kMachine, QStringLiteral("logic.gsbp"));
     BlueprintModel model;
     model.setDocument(&text);
     REQUIRE(model.ready());
@@ -2254,7 +2254,7 @@ TEST_CASE("R12: a state machine reported by the blueprint node's own id still fi
 TEST_CASE("R12: a recording replays its state machine onto the page")
 {
     const Application application;
-    const FakeText text(kMachine, QStringLiteral("logic.gsbp"));
+    FakeText text(kMachine, QStringLiteral("logic.gsbp"));
     BlueprintModel model;
     model.setDocument(&text);
     REQUIRE(model.ready());
@@ -2280,7 +2280,7 @@ TEST_CASE("R12: a recording replays its state machine onto the page")
 TEST_CASE("R12: a state's own transition log still lists what moved it there")
 {
     const Application application;
-    const FakeText text(kMachine, QStringLiteral("logic.gsbp"));
+    FakeText text(kMachine, QStringLiteral("logic.gsbp"));
     BlueprintModel model;
     model.setDocument(&text);
     REQUIRE(model.ready());

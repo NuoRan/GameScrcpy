@@ -173,12 +173,12 @@ TEST_CASE("R12: the global search lists commands first, then settings, phones an
         }
         return -1;
     };
-    const int commands = groupAt(QStringLiteral("command"));
-    const int settings = groupAt(QStringLiteral("setting"));
-    const int devices = groupAt(QStringLiteral("device"));
-    REQUIRE(commands == 0);
-    REQUIRE(settings > commands);
-    REQUIRE(devices > settings);
+    const int commandRow = groupAt(QStringLiteral("command"));
+    const int settingRow = groupAt(QStringLiteral("setting"));
+    const int deviceRow = groupAt(QStringLiteral("device"));
+    REQUIRE(commandRow == 0);
+    REQUIRE(settingRow > commandRow);
+    REQUIRE(deviceRow > settingRow);
     CHECK(search.data(search.index(0), GlobalSearch::GroupTitleRole).toString() == QStringLiteral("Commands"));
 }
 
@@ -231,7 +231,7 @@ TEST_CASE("R12: an empty query gives the commands used most recently, newest fir
     DeviceFacts& phone = host.add(QStringLiteral("A"));
     phone.connected = true;
     phone.audio = true;
-    const Commands commands(host);
+    Commands commands(host);
     commands.applyRecentCommands({"device.mute"});
     GlobalSearch search;
     REQUIRE(search.count() == 1);
@@ -421,7 +421,7 @@ TEST_CASE("R12: the model reports a new count when the query finds nothing and a
     DeviceFacts& phone = host.add(QStringLiteral("A"));
     phone.connected = true;
     phone.audio = true;
-    const Commands commands(host);
+    Commands commands(host);
     commands.applyRecentCommands({"device.mute"});
     gs::app::SettingsCatalog catalog;
     GlobalSearch search;

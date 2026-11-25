@@ -176,8 +176,8 @@ public:
     static TaskRecords* create(QQmlEngine* qmlEngine, QJSEngine* jsEngine);
     [[nodiscard]] static TaskRecords* instance() noexcept;
 
-    [[nodiscard]] TaskRunRecordsModel* runs() { return &m_runs; }
-    [[nodiscard]] TaskStepsModel* steps() { return &m_steps; }
+    [[nodiscard]] TaskRunRecordsModel* runs() { return &m_runsModel; }
+    [[nodiscard]] TaskStepsModel* steps() { return &m_stepsModel; }
     [[nodiscard]] QString keepProblem() const { return m_keepProblem; }
 
     void setRetention(const TaskRetention& retention, qint64 nowMs = 0);

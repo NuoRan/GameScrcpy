@@ -626,7 +626,7 @@ void AiAssistant::fetchModels()
     m_modelsState = u"running"_s;
     m_modelsProblem.clear();
     emit modelsChanged();
-    connect(reply, &QNetworkReply::finished, this, [this, reply, url] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, url, chosen] {
         reply->deleteLater();
         if (m_modelsReply == reply) {
             m_modelsReply = nullptr;

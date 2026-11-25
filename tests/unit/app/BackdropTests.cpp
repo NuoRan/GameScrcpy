@@ -156,35 +156,35 @@ TEST_CASE("R12: the studio light is a picture darker at the bottom than at the t
 
 TEST_CASE("R12: the backdrop setting defaults to the phone picture while mirroring and the wallpaper when idle")
 {
-    const settings::Settings defaults;
-    CHECK(defaults.appearance.backdropStreaming == settings::BackdropStreaming::Phone);
-    CHECK(defaults.appearance.backdropIdle == settings::BackdropIdle::Wallpaper);
+    const app::settings::Settings defaults;
+    CHECK(defaults.appearance.backdropStreaming == app::settings::BackdropStreaming::Phone);
+    CHECK(defaults.appearance.backdropIdle == app::settings::BackdropIdle::Wallpaper);
 
-    const settings::Entry* streaming = settings::findSetting("appearance.backdropStreaming");
+    const app::settings::Entry* streaming = app::settings::findSetting("appearance.backdropStreaming");
     REQUIRE(streaming != nullptr);
-    CHECK(streaming->kind == settings::Kind::Choice);
-    CHECK(streaming->page == settings::Page::Appearance);
+    CHECK(streaming->kind == app::settings::Kind::Choice);
+    CHECK(streaming->page == app::settings::Page::Appearance);
     CHECK(streaming->choices == std::vector<std::string_view>{"phone", "solid"});
-    CHECK(streaming->defaultValue == settings::Value(std::string("phone")));
+    CHECK(streaming->defaultValue == app::settings::Value(std::string("phone")));
 
-    const settings::Entry* idle = settings::findSetting("appearance.backdropIdle");
+    const app::settings::Entry* idle = app::settings::findSetting("appearance.backdropIdle");
     REQUIRE(idle != nullptr);
-    CHECK(idle->kind == settings::Kind::Choice);
-    CHECK(idle->page == settings::Page::Appearance);
+    CHECK(idle->kind == app::settings::Kind::Choice);
+    CHECK(idle->page == app::settings::Page::Appearance);
     CHECK(idle->choices == std::vector<std::string_view>{"wallpaper", "studio"});
-    CHECK(idle->defaultValue == settings::Value(std::string("wallpaper")));
+    CHECK(idle->defaultValue == app::settings::Value(std::string("wallpaper")));
 }
 
 TEST_CASE("R12: the backdrop settings take only the names they list and live in the app appearance block")
 {
-    settings::Settings settings;
-    CHECK(settings::assign(settings, "appearance.backdropStreaming", settings::Value(std::string("solid"))));
-    CHECK(settings.appearance.backdropStreaming == settings::BackdropStreaming::Solid);
-    CHECK_FALSE(settings::assign(settings, "appearance.backdropStreaming", settings::Value(std::string("wallpaper"))));
+    app::settings::Settings settings;
+    CHECK(app::settings::assign(settings, "appearance.backdropStreaming", app::settings::Value(std::string("solid"))));
+    CHECK(settings.appearance.backdropStreaming == app::settings::BackdropStreaming::Solid);
+    CHECK_FALSE(app::settings::assign(settings, "appearance.backdropStreaming", app::settings::Value(std::string("wallpaper"))));
 
-    CHECK(settings::assign(settings, "appearance.backdropIdle", settings::Value(std::string("studio"))));
-    CHECK(settings.appearance.backdropIdle == settings::BackdropIdle::Studio);
-    CHECK_FALSE(settings::assign(settings, "appearance.backdropIdle", settings::Value(std::string("phone"))));
+    CHECK(app::settings::assign(settings, "appearance.backdropIdle", app::settings::Value(std::string("studio"))));
+    CHECK(settings.appearance.backdropIdle == app::settings::BackdropIdle::Studio);
+    CHECK_FALSE(app::settings::assign(settings, "appearance.backdropIdle", app::settings::Value(std::string("phone"))));
 }
 
 TEST_CASE("R12: the backdrop kinds have the names the interface reads")

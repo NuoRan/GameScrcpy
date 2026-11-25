@@ -12,6 +12,7 @@
 #include <QString>
 #include <QUrl>
 #include <QVariant>
+#include <QWindow>
 #include <QtQml/qqmlregistration.h>
 #include <QQuickImageProvider>
 
@@ -22,8 +23,6 @@
 
 class QJSEngine;
 class QQmlEngine;
-class QWindow;
-
 namespace gs::app {
 
 class AppSettings;
@@ -83,7 +82,7 @@ private:
     QMetaObject::Connection m_screenLink;
 };
 
-class Backdrops final : public QObject, private QAbstractNativeEventFilter
+class Backdrops : public QObject, private QAbstractNativeEventFilter
 {
     Q_OBJECT
     QML_ELEMENT

@@ -1393,7 +1393,7 @@ TEST_CASE("R12: a profile whose JSON has a mistake says which line and keeps the
     QStringList discarded;
     const ProfileLibrary library(dir.path().toStdWString(), deleting(discarded));
 
-    const ProfileEntry* entry = library.find(QStringLiteral("comma"));
+    const gs::app::ProfileEntry* entry = library.find(QStringLiteral("comma"));
     REQUIRE(entry != nullptr);
     CHECK(entry->error.startsWith(QStringLiteral("The file has a mistake in line ")));
     CHECK(entry->error.endsWith(QStringLiteral("4")));
@@ -1470,7 +1470,7 @@ TEST_CASE("R12: a profile created for a phone is left for that phone to pick up,
     ProfileLibrary library(dir.path().toStdWString(), deleting(discarded));
     QString appliedTo;
     QString last;
-    library.setApplier([&appliedTo, &last](const QString& serial, const QString& id) {
+    library.setApplier([&appliedTo, &last](const QString&, const QString& id) {
         last = id;
         gs::app::ProfileApplyResult result;
         result.ok = true;
