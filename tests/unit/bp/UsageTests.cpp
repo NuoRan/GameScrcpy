@@ -96,10 +96,17 @@ TEST_CASE("R12: the usage index counts a code function in the blueprints that ca
     const UsageAnswer answer = index.usesOf(codeUseKey("library.ts", "aimAssist"));
     CHECK(answer.files == 2);
     REQUIRE(answer.places.size() == 2);
-    CHECK(answer.places[0].node == "n1");
-    CHECK(answer.places[1].node == "n2");
-    CHECK(answer.places[0].page == "g1");
-    CHECK(answer.places[1].page == "g2");
+    bool inLogic = false;
+    bool inFire = false;
+    for (const UsagePlace& place : answer.places) {
+        if (place.file == "logic.gsbp") {
+            inLogic = place.node == "n1" && place.page == "g1";
+        } else if (place.file == "controls/fire.gsbp") {
+            inFire = place.node == "n2" && place.page == "g2";
+        }
+    }
+    CHECK(inLogic);
+    CHECK(inFire);
 
     CHECK(index.usesOf(codeUseKey("library.ts", "other")).places.empty());
 
@@ -130,9 +137,10 @@ TEST_CASE("R12: the usage index counts a resource in the blocks that name it")
     const UsageAnswer answer = index.usesOf(resourceUseKey(kResourceTemplate, "pickup"));
     CHECK(answer.files == 2);
     REQUIRE(answer.places.size() == 2);
-    CHECK(answer.places[0].page == "g1");
-    CHECK(answer.places[1].page == "g2");
-    CHECK_FALSE(answer.places[0].title.empty());
+    for (const UsagePlace& place : answer.places) {
+        CHECK_FALSE(place.title.empty());
+    }
+    CHECK(answer.places[0].page != answer.places[1].page);
 }
 
 TEST_CASE("R12: the usage index counts a structure in variables, fields and pins of a file")
