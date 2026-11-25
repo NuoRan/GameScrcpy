@@ -5,7 +5,6 @@
 #include <gs/bp/Api.h>
 
 #include <QDir>
-#include <QFileInfo>
 #include <QFuture>
 #include <QtConcurrent>
 
