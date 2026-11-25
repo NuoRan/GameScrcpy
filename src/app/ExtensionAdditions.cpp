@@ -4,8 +4,6 @@
 
 #include <gs/script/Services.h>
 
-#include <QStringList>
-
 #include <cstddef>
 #include <string>
 
