@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gamescrcpy.protocol.Enums.MediaKind;
 import com.gamescrcpy.protocol.Enums.VideoCodec;
+import com.gamescrcpy.protocol.Enums.VideoPriority;
 import com.gamescrcpy.protocol.Media;
 import com.gamescrcpy.protocol.Messages.VideoSessionInfo;
 import com.gamescrcpy.server.device.EncoderCatalog.Encoder;
@@ -591,5 +592,54 @@ class VideoStreamerTest {
         streamer.stop();
         awaitEnd();
         assertTrue(listener.nextNotice().contains("skipped 7 source frames"));
+    }
+
+    @Test
+    void r12RestartVideoReopensTheEncoderWithoutChangingTheSessionOrTheSettings() throws Exception {
+        factory.then(new Script().frame(1_000, true, 0x65)).then(new Script().frame(2_000, true, 0x65));
+        start(VideoCodec.H264);
+
+        expectSession(1);
+        expect(MediaKind.FRAME);
+        final FakeEncoding.Session first = factory.awaitOpened();
+        assertEquals(settings(VideoCodec.H264), first.settings);
+
+        streamer.restart("reason 1");
+
+        expectSession(2);
+        final Media.Packet restarted = expect(MediaKind.FRAME);
+        assertTrue(restarted.header.keyFrame, "the first frame of the rebuilt encoder must be a key frame");
+        assertTrue(first.closed);
+        final FakeEncoding.Session second = factory.awaitOpened();
+        assertEquals("avc.hw", second.attempt.encoder());
+        assertEquals(new VideoSettings(0, VideoCodec.H264, 0, 0, 8_000_000, 0), second.settings,
+                "a rebuild keeps the settings it had; only the encoder is created again");
+        assertFalse(second.closed);
+    }
+
+    @Test
+    void r12ANamedEncoderIsTheOnlyOneTheLadderTries() throws Exception {
+        factory.then(new Script().frame(1_000, true, 0x65));
+        start(new VideoSettings(0, VideoCodec.H264, 0, 0, 8_000_000, 0, VideoPriority.BALANCED, "avc.sw"),
+                FakeEncoding.ENCODERS, false);
+
+        expectSession(1);
+        expect(MediaKind.FRAME);
+        assertEquals("avc.sw", factory.attempts.get(0).encoder());
+        assertEquals(1, factory.attempts.size());
+    }
+
+    @Test
+    void r12ANamedEncoderThePhoneDoesNotHaveIsReportedInsteadOfQuietlyChoosingAnother() throws Exception {
+        factory.then(new Script().frame(1_000, true, 0x65));
+        start(new VideoSettings(0, VideoCodec.H264, 0, 0, 8_000_000, 0, VideoPriority.BALANCED, "avc.missing"),
+                FakeEncoding.ENCODERS, false);
+
+        final String notice = listener.nextNotice();
+        assertTrue(notice.startsWith("error notFound: "), notice);
+        assertTrue(notice.contains("the encoder the video settings name is not on this phone"), notice);
+        assertTrue(notice.contains("avc.missing"), notice);
+        assertTrue(factory.attempts.isEmpty(), "no other encoder is tried when one is named");
+        awaitEnd();
     }
 }

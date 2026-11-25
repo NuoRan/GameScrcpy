@@ -384,6 +384,7 @@ public:
             describe(welcome.displays.front());
         }
         QStringList codecs;
+        QVariantList encoders;
         for (const protocol::VideoCodec codec : {protocol::VideoCodec::H264, protocol::VideoCodec::H265,
                                                  protocol::VideoCodec::Av1}) {
             if (std::ranges::any_of(welcome.encoders, [codec](const protocol::Encoder& encoder) {
@@ -392,11 +393,17 @@ public:
                 codecs.append(codecName(codec));
             }
         }
+        for (const protocol::Encoder& encoder : welcome.encoders) {
+            encoders.append(QVariantMap{{QStringLiteral("name"), QString::fromStdString(encoder.name)},
+                                        {QStringLiteral("codec"), codecName(encoder.codec)},
+                                        {QStringLiteral("hardware"), encoder.hardware}});
+        }
         QMetaObject::invokeMethod(&m_controller, [controller = &m_controller,
                                                   manufacturer = QString::fromStdString(welcome.manufacturer),
                                                   model = QString::fromStdString(welcome.model),
                                                   audio = welcome.audioStatus, capabilities = welcome.capabilities,
-                                                  resumed = welcome.resumed, codecs, generation = generation()] {
+                                                  resumed = welcome.resumed, codecs, encoders,
+                                                  generation = generation()] {
             if (controller->m_bridge->generation() != generation) {
                 return;
             }
@@ -410,6 +417,7 @@ public:
                 controller->m_desktopPending || (controller->showsDesktop() && !resumed);
             emit controller->welcomed(manufacturer, model);
             emit controller->codecsDescribed(codecs);
+            emit controller->encodersDescribed(encoders);
             if (audio != protocol::AudioStatus::Available) {
                 emit controller->audioUnavailable(audio);
             }
@@ -604,6 +612,31 @@ private:
         }
         QMetaObject::invokeMethod(&m_controller, [controller = &m_controller] { emit controller->restarted(); },
                                   Qt::QueuedConnection);
+    }
+
+    void onVideoRestarting() override
+    {
+        const std::lock_guard gate(m_gate);
+        if (!m_attached) {
+            return;
+        }
+        QMetaObject::invokeMethod(&m_controller, [controller = &m_controller] { emit controller->videoRestarting(); },
+                                  Qt::QueuedConnection);
+    }
+
+    void onVideoDownsized(const session::VideoDownsize& downsize) override
+    {
+        const std::lock_guard gate(m_gate);
+        if (!m_attached) {
+            return;
+        }
+        QMetaObject::invokeMethod(
+            &m_controller,
+            [controller = &m_controller, from = downsize.fromLongSide, to = downsize.toLongSide,
+             encoderFailed = downsize.cause == session::VideoDownsizeCause::EncoderFailure] {
+                emit controller->videoDownsized(from, to, encoderFailed);
+            },
+            Qt::QueuedConnection);
     }
 
     void onFrame(media::VideoFrame frame) override
@@ -1208,6 +1241,7 @@ void SessionController::start(session::TransportChoice transport, const settings
         break;
     }
     const bool controlOnly = m_pictureSource != settings::PictureSource::Phone && !showsAppDisplay();
+    video.encoder = settings.video.encoder;
     video.maxSize = controlOnly ? kControlOnlyMaxSize : static_cast<std::uint16_t>(settings.video.maxSize);
     video.maxFps = controlOnly ? kControlOnlyMaxFps : static_cast<std::uint16_t>(settings.video.maxFps);
     video.bitrate = controlOnly ? kControlOnlyBitrate : static_cast<std::uint32_t>(settings.video.bitrateKbps) * 1000U;

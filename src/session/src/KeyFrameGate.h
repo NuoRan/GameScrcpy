@@ -22,6 +22,7 @@ public:
     };
 
     static constexpr std::int64_t kRequestSpacingUs = 500'000;
+    static constexpr std::int64_t kStallDeadlineUs = 2'000'000;
 
     [[nodiscard]] Decision admit(const protocol::MediaHeader& header, std::uint32_t lostBefore,
                                  std::int64_t nowUs) noexcept
@@ -86,6 +87,30 @@ public:
     }
 
     [[nodiscard]] bool waiting() const noexcept { return m_waiting; }
+
+    [[nodiscard]] std::optional<std::int64_t> stallAtUs(std::int64_t deadlineUs) const noexcept
+    {
+        if (!m_waiting) {
+            return std::nullopt;
+        }
+        return m_sinceUs + deadlineUs;
+    }
+
+    [[nodiscard]] bool stalled(std::int64_t nowUs, std::int64_t deadlineUs) const noexcept
+    {
+        return m_waiting && nowUs - m_sinceUs >= deadlineUs;
+    }
+
+    void restartWait(std::int64_t nowUs) noexcept
+    {
+        if (!m_waiting) {
+            return;
+        }
+        m_sinceUs = nowUs;
+        m_lost = 0;
+        m_requests = 0;
+        noteRequest(nowUs);
+    }
 
     [[nodiscard]] std::optional<VideoStall> waitingFor(std::int64_t nowUs) const noexcept
     {

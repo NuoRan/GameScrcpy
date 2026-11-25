@@ -479,6 +479,12 @@ public final class VideoController {
         }
     }
 
+    public synchronized void restartVideo(String reason) {
+        if (streamer != null) {
+            streamer.restart(reason);
+        }
+    }
+
     public synchronized void setPaused(boolean newPaused) {
         paused = newPaused;
         if (streamer != null) {

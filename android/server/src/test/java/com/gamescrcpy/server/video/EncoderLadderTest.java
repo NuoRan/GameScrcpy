@@ -1,7 +1,9 @@
 package com.gamescrcpy.server.video;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gamescrcpy.protocol.Enums.VideoCodec;
 import com.gamescrcpy.server.device.EncoderCatalog.Encoder;
@@ -91,5 +93,32 @@ class EncoderLadderTest {
     void displaysSmallerThanTheFallbacksTryOnlyTheirOwnSize() {
         final EncoderLadder ladder = new EncoderLadder(VideoCodec.H264, List.of(AVC_HW), 0, (e, w, h) -> true);
         assertEquals(List.of("avc.hw@480x800"), walk(ladder, 480, 800));
+    }
+
+    @Test
+    void r12ANamedEncoderIsUsedAloneEvenWhenItIsSoftware() {
+        final EncoderLadder ladder = new EncoderLadder(VideoCodec.H264, ALL, 0,
+                (e, w, h) -> true, "avc.sw");
+        assertTrue(ladder.namesOneEncoder());
+        assertFalse(ladder.namesMissingEncoder());
+        assertEquals(List.of("avc.sw@1080x2400", "avc.sw@864x1920", "avc.sw@720x1600"), walk(ladder, 1080, 2400));
+    }
+
+    @Test
+    void r12ANamedEncoderThePhoneDoesNotHaveGivesTheLadderNothing() {
+        final EncoderLadder ladder = new EncoderLadder(VideoCodec.H264, ALL, 0,
+                (e, w, h) -> true, "avc.missing");
+        assertTrue(ladder.namesOneEncoder());
+        assertTrue(ladder.namesMissingEncoder());
+        assertNull(ladder.current(1080, 2400));
+        assertTrue(ladder.skippedSizes().contains("avc.missing"));
+    }
+
+    @Test
+    void r12ANamedEncoderOfAnotherFormatIsNotUsed() {
+        final EncoderLadder ladder = new EncoderLadder(VideoCodec.H264, ALL, 0,
+                (e, w, h) -> true, "hevc.hw");
+        assertTrue(ladder.namesMissingEncoder());
+        assertNull(ladder.current(1080, 2400));
     }
 }

@@ -28,17 +28,43 @@ public final class EncoderLadder {
     private final List<List<Encoder>> rungs = new ArrayList<>();
     private final int maxSize;
     private final SizeSupport support;
+    private final String named;
     private final Set<String> skippedEncoders = new LinkedHashSet<>();
     private final List<String> skipped = new ArrayList<>();
+    private boolean missing;
     private int codecIndex;
     private int encoderIndex;
     private int sizeIndex;
 
     public EncoderLadder(VideoCodec requested, List<Encoder> encoders, int maxSize, SizeSupport support) {
+        this(requested, encoders, maxSize, support, "");
+    }
+
+    public EncoderLadder(VideoCodec requested, List<Encoder> encoders, int maxSize, SizeSupport support,
+                         String wantedEncoder) {
         this.maxSize = maxSize;
         this.support = support;
+        this.named = wantedEncoder;
         final List<VideoCodec> codecs = requested == VideoCodec.H264 ? List.of(requested)
                 : List.of(requested, VideoCodec.H264);
+        if (!wantedEncoder.isEmpty()) {
+            final List<Encoder> only = new ArrayList<>();
+            for (Encoder encoder : encoders) {
+                if (encoder.name().equals(wantedEncoder) && codecs.contains(encoder.codec())) {
+                    only.add(encoder);
+                }
+            }
+            missing = only.isEmpty();
+            if (missing) {
+                final String problem = wantedEncoder + " is not an encoder of this phone that makes "
+                        + requested.specName();
+                skipped.add(problem);
+                Log.w(problem + "; the video does not start");
+            } else {
+                rungs.add(List.copyOf(only));
+            }
+            return;
+        }
         for (boolean hardware : new boolean[] {true, false}) {
             for (VideoCodec codec : codecs) {
                 final List<Encoder> rung = new ArrayList<>();
@@ -52,6 +78,14 @@ public final class EncoderLadder {
                 }
             }
         }
+    }
+
+    boolean namesOneEncoder() {
+        return !named.isEmpty();
+    }
+
+    boolean namesMissingEncoder() {
+        return missing;
     }
 
     public Attempt current(int displayWidth, int displayHeight) {

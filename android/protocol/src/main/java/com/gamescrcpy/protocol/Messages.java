@@ -399,6 +399,8 @@ public final class Messages {
     }
 
     public static final class ConfigureVideo implements Message {
+        public static final int MAX_ENCODER_NAME = 128;
+
         public VideoSource source = VideoSource.DISPLAY;
         public long displayId;
         public int virtualWidth;
@@ -409,6 +411,7 @@ public final class Messages {
         public int maxFps;
         public long bitrate;
         public int intraRefreshMs;
+        public String encoder = "";
 
         @Override public MessageType type() { return MessageType.CONFIGURE_VIDEO; }
 
@@ -424,6 +427,7 @@ public final class Messages {
             maxFps = v.u16("maxFps", maxFps);
             bitrate = v.u32("bitrate", bitrate);
             intraRefreshMs = v.u16("intraRefreshMs", intraRefreshMs);
+            encoder = v.str8("encoder", encoder, MAX_ENCODER_NAME);
         }
     }
 
@@ -476,6 +480,19 @@ public final class Messages {
         @Override
         public void visit(FieldVisitor v) {
             priority = v.enumeration("priority", priority, VideoPriority.CODEC);
+        }
+    }
+
+    public static final class RestartVideo implements Message {
+        public static final int REASON_KEY_FRAME_TIMEOUT = 1;
+
+        public int reason = REASON_KEY_FRAME_TIMEOUT;
+
+        @Override public MessageType type() { return MessageType.RESTART_VIDEO; }
+
+        @Override
+        public void visit(FieldVisitor v) {
+            reason = v.u8("reason", reason);
         }
     }
 

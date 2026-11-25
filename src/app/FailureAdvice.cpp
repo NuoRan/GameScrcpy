@@ -101,6 +101,10 @@ Advice FailureAdvice::forFailure(const session::SessionFailure& failure, bool wi
     case FailureKind::DisplaySizeUnknown:
         return {tr("This phone's screen size is not known yet"),
                 tr("Touches and independent displays need it. Mirror the phone's screen once, then try again.")};
+    case FailureKind::VideoStuck:
+        return {tr("The picture stayed stuck"),
+                tr("The phone rebuilt its encoder and the picture still did not come back, so the mirroring stopped. "
+                   "Connect again; if it happens again, lower the maximum resolution or choose another video format.")};
     }
     return {};
 }
@@ -172,6 +176,15 @@ std::optional<Advice> FailureAdvice::forAudioRefusal(protocol::ErrorCode code, b
     default:
         return std::nullopt;
     }
+}
+
+std::optional<Advice> FailureAdvice::forVideoRefusal(protocol::ErrorCode code)
+{
+    if (code == protocol::ErrorCode::NotFound) {
+        return Advice{tr("The video encoder chosen for this phone is not on it"),
+                      tr("Choose Automatic in the video encoder setting, or an encoder from its list.")};
+    }
+    return std::nullopt;
 }
 
 std::optional<Advice> FailureAdvice::forAudioStatus(protocol::AudioStatus status)

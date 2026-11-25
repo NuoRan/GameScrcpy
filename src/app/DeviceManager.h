@@ -587,6 +587,7 @@ private:
         double refreshHz = 0;
         int rotation = 0;
         QStringList codecs;
+        QVariantList encoders;
         bool latencyCard = false;
         std::optional<LatencyResult> latencyResult;
         QString editingId;

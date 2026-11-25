@@ -472,6 +472,10 @@ Item {
                         fact: (page.phone.codecs ?? []).length > 0
                               ? qsTr("This phone supports %1").arg(page.phone.codecs.join(" · ")) : ""
                     }
+                    VideoEncoderSetting {
+                        objectName: "videoEncoder"
+                        path: "video.encoder"
+                    }
                     SelectSetting {
                         path: "video.priority"
                         labels: ({ balanced: qsTr("Balanced"), quality: qsTr("Picture quality"),

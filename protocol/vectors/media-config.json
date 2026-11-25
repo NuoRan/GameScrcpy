@@ -18,9 +18,10 @@
         "maxSize": 1920,
         "maxFps": 60,
         "bitrate": 8000000,
-        "intraRefreshMs": 0
+        "intraRefreshMs": 0,
+        "encoder": ""
       },
-      "hex": "0201000000160000000000000000000000010780003c007a12000000"
+      "hex": "0201000000170000000000000000000000010780003c007a1200000000"
     },
     {
       "name": "configure-video-virtual",
@@ -37,9 +38,10 @@
         "maxSize": 0,
         "maxFps": 0,
         "bitrate": 20000000,
-        "intraRefreshMs": 2000
+        "intraRefreshMs": 2000,
+        "encoder": "c2.qti.hevc.encoder"
       },
-      "hex": "0201000000160100000000078004380140020000000001312d0007d0"
+      "hex": "02010000002a0100000000078004380140020000000001312d0007d01363322e7174692e686576632e656e636f646572"
     },
     {
       "name": "configure-video-extremes",
@@ -56,9 +58,10 @@
         "maxSize": 65535,
         "maxFps": 65535,
         "bitrate": 4294967295,
-        "intraRefreshMs": 65535
+        "intraRefreshMs": 65535,
+        "encoder": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
       },
-      "hex": "02010000001600ffffffffffffffffffff03ffffffffffffffffffff"
+      "hex": "02010000009700ffffffffffffffffffff03ffffffffffffffffffff806565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565"
     },
     {
       "name": "set-video-bitrate-zero",
@@ -177,6 +180,26 @@
         "priority": "latency"
       },
       "hex": "02060000000102"
+    },
+    {
+      "name": "restart-video-key-frame-timeout",
+      "message": "RestartVideo",
+      "channel": "control",
+      "direction": "toServer",
+      "fields": {
+        "reason": 1
+      },
+      "hex": "02070000000101"
+    },
+    {
+      "name": "restart-video-reserved-reason",
+      "message": "RestartVideo",
+      "channel": "control",
+      "direction": "toServer",
+      "fields": {
+        "reason": 2
+      },
+      "hex": "02070000000102"
     },
     {
       "name": "configure-audio-enabled",

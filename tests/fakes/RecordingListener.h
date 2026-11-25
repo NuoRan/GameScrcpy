@@ -60,6 +60,14 @@ public:
             m_stalls.push_back(stall);
         });
     }
+    void onVideoRestarting() override { record([&] { ++m_restartsAsked; }); }
+    void onVideoDownsized(const VideoDownsize& downsize) override
+    {
+        record([&] {
+            m_downsizes.push_back(downsize);
+            m_videoThreadCorrect = m_videoThreadCorrect && m_videoThread == std::this_thread::get_id();
+        });
+    }
     void onKeyFrameWait(bool waiting) override
     {
         record([&] {
@@ -148,6 +156,16 @@ public:
         return waitFor(timeout, [&] { return m_stalls.size() >= count; });
     }
 
+    bool waitForRestartAsked(std::size_t count, std::chrono::milliseconds timeout = std::chrono::seconds(5))
+    {
+        return waitFor(timeout, [&] { return m_restartsAsked >= count; });
+    }
+
+    bool waitForDownsizes(std::size_t count, std::chrono::milliseconds timeout = std::chrono::seconds(5))
+    {
+        return waitFor(timeout, [&] { return m_downsizes.size() >= count; });
+    }
+
     bool waitForKeyFrameWaits(std::size_t count, std::chrono::milliseconds timeout = std::chrono::seconds(5))
     {
         return waitFor(timeout, [&] { return m_keyFrameWaits.size() >= count; });
@@ -209,6 +227,8 @@ public:
     [[nodiscard]] std::vector<Heartbeat> heartbeats() const { return copy(m_heartbeats); }
     [[nodiscard]] std::vector<VideoRecord> video() const { return copy(m_video); }
     [[nodiscard]] std::vector<VideoStall> stalls() const { return copy(m_stalls); }
+    [[nodiscard]] std::vector<VideoDownsize> downsizes() const { return copy(m_downsizes); }
+    [[nodiscard]] std::size_t restartsAsked() const { return locked([&] { return m_restartsAsked; }); }
     [[nodiscard]] std::vector<bool> keyFrameWaits() const { return copy(m_keyFrameWaits); }
     [[nodiscard]] std::vector<protocol::ToClientMessage> messages() const { return copy(m_messages); }
 
@@ -271,6 +291,8 @@ private:
     std::vector<Heartbeat> m_heartbeats;
     std::vector<VideoRecord> m_video;
     std::vector<VideoStall> m_stalls;
+    std::vector<VideoDownsize> m_downsizes;
+    std::size_t m_restartsAsked = 0;
     std::vector<bool> m_keyFrameWaits;
     std::thread::id m_videoThread;
     std::size_t m_videoOpenings = 0;

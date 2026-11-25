@@ -27,6 +27,7 @@ public:
     [[nodiscard]] static Advice forReconnecting(const session::SessionFailure& failure);
     [[nodiscard]] static std::optional<Advice> forRefusal(protocol::ErrorCode code, std::string_view manufacturer);
     [[nodiscard]] static std::optional<Advice> forAudioRefusal(protocol::ErrorCode code, bool microphone);
+    [[nodiscard]] static std::optional<Advice> forVideoRefusal(protocol::ErrorCode code);
     [[nodiscard]] static std::optional<Advice> forAudioStatus(protocol::AudioStatus status);
     [[nodiscard]] static Advice forMissingPackage();
     [[nodiscard]] static Advice forSoftwareRendering(const QString& reason);
