@@ -5,8 +5,10 @@
 #include <gs/adb/AdbClient.h>
 #include <gs/adb/ServerLauncher.h>
 #include <gs/base/BuildInfo.h>
+#include <gs/protocol/Messages.h>
 #include <gs/record/Mp4Export.h>
 #include <gs/record/Recorder.h>
+#include <gs/script/Session.h>
 #include <gs/session/AdbServerHost.h>
 #include <gs/session/Session.h>
 
@@ -24,12 +26,14 @@
 #include <format>
 #include <fstream>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <random>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -325,7 +329,7 @@ std::optional<Fail> chooseSerial(const adb::AdbClient& adb, const std::string& w
     return std::nullopt;
 }
 
-std::optional<Fail> connect(Options& options, Ready& ready)
+std::optional<Fail> connect(const Options& options, Ready& ready)
 {
     ready.adb = adb::AdbClient(adb::AdbClient::portFromSetting(environmentText("ANDROID_ADB_SERVER_PORT")));
     const fs::path executable = adbExecutable();
@@ -559,8 +563,7 @@ int battery(const Options& options)
     const std::string text = result->out;
     const std::optional<int> percent = number<int>(text.substr(0, text.find_first_of("\r\n")));
     if (result->exitCode != 0 || !percent) {
-        return reportFail(options.json,
-                          {"battery-unknown", "the phone did not say how full its battery is"});
+        return reportFail(options.json, Fail{"battery-unknown", "the phone did not say how full its battery is"});
     }
     if (options.json) {
         printJson(Json{{"ok", true}, {"serial", ready.serial}, {"percent", *percent}});
@@ -754,8 +757,6 @@ public:
         m_changed.notify_all();
     }
 
-    void wakeWaiters() noexcept { m_changed.notify_all(); }
-
     [[nodiscard]] bool waitUntilOver(std::optional<std::chrono::steady_clock::time_point> deadline)
     {
         std::unique_lock lock(m_mutex);
@@ -767,11 +768,6 @@ public:
         return m_changed.wait_until(lock, *deadline, done);
     }
 
-    [[nodiscard]] bool ended() const
-    {
-        const std::lock_guard lock(m_mutex);
-        return m_ended;
-    }
     [[nodiscard]] bool streamed() const
     {
         const std::lock_guard lock(m_mutex);
@@ -844,10 +840,7 @@ int runDeviceSession(const Options& options, const adb::AdbClient& adb, const st
                           sessionOptions, listener);
     live.start();
 
-    std::function<void()> interrupt = [&live, &listener] {
-        listener.wakeWaiters();
-        live.stop();
-    };
+    std::function<void()> interrupt = [&listener, &live] { live.stop(); };
     g_interrupt.store(&interrupt);
     SetConsoleCtrlHandler(&onBreak, TRUE);
     const std::optional<std::chrono::steady_clock::time_point> deadline =

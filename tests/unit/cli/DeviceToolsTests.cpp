@@ -2,6 +2,8 @@
 
 #include "FakeAdbServer.h"
 
+#include "ScriptProject.h"
+
 #include <doctest/doctest.h>
 
 #include <windows.h>
@@ -146,12 +148,19 @@ struct Call {
 
 Call run(std::initializer_list<std::string> arguments)
 {
-    std::vector<std::wstring_view> wide;
     std::vector<std::wstring> kept;
     kept.reserve(arguments.size());
     for (const std::string& argument : arguments) {
-        kept.emplace_back(argument.begin(), argument.end());
+        const int size = static_cast<int>(argument.size());
+        const int length = MultiByteToWideChar(CP_UTF8, 0, argument.data(), size, nullptr, 0);
+        std::wstring wide(static_cast<std::size_t>(std::max(length, 0)), L'\0');
+        if (length > 0) {
+            MultiByteToWideChar(CP_UTF8, 0, argument.data(), size, wide.data(), length);
+        }
+        kept.push_back(std::move(wide));
     }
+    std::vector<std::wstring_view> wide;
+    wide.reserve(kept.size());
     for (const std::wstring& argument : kept) {
         wide.push_back(argument);
     }
@@ -371,7 +380,7 @@ public:
     TempFile(const TempFile&) = delete;
     TempFile& operator=(const TempFile&) = delete;
 
-    [[nodiscard]] std::string path() const { return m_path.string(); }
+    [[nodiscard]] std::string path() const { return gs::cli::utf8(m_path); }
 
 private:
     std::filesystem::path m_path;
@@ -430,9 +439,11 @@ TEST_CASE("R12: gs device pull writes what the phone sent")
     const std::filesystem::path local =
         std::filesystem::temp_directory_path() / std::format("gs-device-pull-{}.bin", GetCurrentProcessId());
     std::filesystem::remove(local, error);
-    const Call call = run({"pull", "/sdcard/a.bin", local.string(), "--json"});
-    CHECK(call.exit == 0);
-    CHECK(contains(call.output, "\"ok\": true"));
+    {
+        const Call call = run({"pull", "/sdcard/a.bin", gs::cli::utf8(local), "--json"});
+        CHECK(call.exit == 0);
+        CHECK(contains(call.output, "\"ok\": true"));
+    }
     std::ifstream read(local, std::ios::binary);
     const std::string content{std::istreambuf_iterator<char>(read), std::istreambuf_iterator<char>()};
     CHECK(content == "the phone's file");
