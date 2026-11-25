@@ -2,12 +2,14 @@
 #include "McpDrafts.h"
 #include "McpServer.h"
 #include "McpTestSupport.h"
+#include "ProblemText.h"
 
 #include <doctest/doctest.h>
 
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocalServer>
 #include <QLocalSocket>
 #include <QStringList>
 #include <QtGlobal>
@@ -26,6 +28,7 @@ using gs::app::McpConfirmation;
 using gs::app::McpDrafts;
 using gs::app::McpOutcome;
 using gs::app::McpServer;
+using gs::app::ProblemText;
 using gs::test::hello;
 using gs::test::McpClient;
 using gs::test::rpc;
@@ -147,6 +150,21 @@ QString firstText(const QJsonObject& reply)
         .toString();
 }
 
+}
+
+TEST_CASE("R12: a connection point another program holds reads as a summary with the pipe in it, and nothing else")
+{
+    Setup setup;
+    QLocalServer holder;
+    REQUIRE(holder.listen(setup.pipe));
+    setup.turn(true);
+    CHECK_FALSE(setup.server.listening());
+    CHECK(setup.server.problem() == ProblemText::of("mcp.pipe-taken", {setup.pipe}).summary);
+    CHECK(setup.server.problem().contains(setup.pipe));
+    CHECK(setup.server.problemDetail().isEmpty());
+    setup.turn(false);
+    CHECK(setup.server.problem().isEmpty());
+    CHECK(setup.server.problemDetail().isEmpty());
 }
 
 TEST_CASE("the MCP pipe is open only while the setting is on, and turning it off drops every connection")

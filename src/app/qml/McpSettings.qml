@@ -20,8 +20,8 @@ SettingCard {
 
         objectName: "mcpEnabled"
         path: "mcp.enabled"
-        fact: McpServer.problem !== "" ? McpServer.problem
-              : McpServer.connected.length > 0 ? qsTr("Connected now: %1").arg(McpServer.connected.join(qsTr(", ", "list separator")))
+        fact: McpServer.connected.length > 0
+              ? qsTr("Connected now: %1").arg(McpServer.connected.join(qsTr(", ", "list separator")))
               : ""
     }
 
@@ -29,7 +29,7 @@ SettingCard {
         objectName: "mcpProblem"
         width: parent ? parent.width - 2 * card.inset : implicitWidth
         x: card.inset
-        visible: McpServer.problemDetail !== ""
+        visible: McpServer.problem !== ""
         tone: "warn"
         title: McpServer.problem
         technicalDetail: McpServer.problemDetail

@@ -559,6 +559,11 @@ void CaptureFeed::applyCrop()
 
 void CaptureFeed::startSound()
 {
+    const auto heard = [this](SoundProblem problem, QString detail) {
+        const std::scoped_lock lock(m_mutex);
+        m_soundProblem = problem;
+        m_soundProblemDetail = std::move(detail);
+    };
     if (m_source->givesSound()) {
         {
             auto player = std::make_unique<media::AudioPlayer>();
@@ -567,29 +572,23 @@ void CaptureFeed::startSound()
             player->setVolume(static_cast<float>(m_volume));
             m_player = std::move(player);
         }
-        const std::scoped_lock cleared(m_mutex);
-        m_soundProblem = SoundProblem::None;
-        m_soundProblemDetail.clear();
+        heard(SoundProblem::None, {});
         return;
     }
     const std::wstring container = m_source->container();
     if (container.empty()) {
-        const std::scoped_lock lock(m_mutex);
-        m_soundProblem = SoundProblem::NoDevice;
+        heard(SoundProblem::NoDevice, {});
         return;
     }
     capture::AudioEndpointList listed = capture::listCaptureEndpoints();
     if (!listed.problem.empty()) {
-        const std::scoped_lock lock(m_mutex);
-        m_soundProblem = SoundProblem::ListFailed;
-        m_soundProblemDetail = QString::fromStdString(listed.problem);
+        heard(SoundProblem::ListFailed, QString::fromStdString(listed.problem));
         return;
     }
     const std::vector<capture::AudioEndpoint> endpoints = std::move(listed.endpoints);
     const std::optional<std::size_t> paired = capture::pairedEndpoint(container, endpoints);
     if (!paired) {
-        const std::scoped_lock lock(m_mutex);
-        m_soundProblem = SoundProblem::NoneFound;
+        heard(SoundProblem::NoneFound, {});
         return;
     }
     {
@@ -599,11 +598,7 @@ void CaptureFeed::startSound()
         player->setVolume(static_cast<float>(m_volume));
         m_player = std::move(player);
     }
-    {
-        const std::scoped_lock lock(m_mutex);
-        m_soundProblem = SoundProblem::None;
-        m_soundProblemDetail.clear();
-    }
+    heard(SoundProblem::None, {});
     auto capture = std::make_unique<capture::AudioCapture>(
         endpoints[*paired].id, [this](std::span<const float> samples, int channels, int sampleRate, std::int64_t ptsUs) {
             feedSound(samples, channels, sampleRate, ptsUs);

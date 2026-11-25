@@ -439,7 +439,7 @@ void MediaFoundationSource::run(const std::stop_token& stop, std::string format)
     if (FAILED(MFCreateAttributes(&wanted, 2)) ||
         FAILED(wanted->SetGUID(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID)) ||
         FAILED(wanted->SetString(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK, m_link.c_str()))) {
-        shared->end(CaptureProblem::FormatRefused, "the capture device cannot be described");
+        shared->end(CaptureProblem::DeviceOpen, "the capture device cannot be described");
         return;
     }
     if (const HRESULT created = MFCreateDeviceSource(wanted.Get(), &source); FAILED(created)) {
