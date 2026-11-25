@@ -851,7 +851,7 @@ TEST_CASE("R12: asking for another connection while mirroring queues it, and the
     CHECK(stops->load() == 2);
 }
 
-TEST_CASE("R12: a connect asked for while a session is reconnecting starts a new session once it has stopped")
+TEST_CASE("R10: a connect asked for while a session is reconnecting starts a new session once it has stopped")
 {
     const Application application;
     session::test::FakeDeviceServer device;
