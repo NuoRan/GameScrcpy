@@ -270,6 +270,7 @@ HelpLibrary::HelpLibrary(const AppSettings& settings, QString root, Translate tr
         s_instance = this;
     }
     connect(&settings, &AppSettings::languageChanged, this, &HelpLibrary::followLanguage);
+    connect(&settings, &AppSettings::toursChanged, this, &HelpLibrary::toursChanged);
 }
 
 HelpLibrary::~HelpLibrary()
@@ -761,6 +762,29 @@ QVariantMap HelpLibrary::section(const QString& slug, const QString& anchor, con
     return {{u"slug"_s, topic->slug}, {u"anchor"_s, anchor}, {u"title"_s, found->title}};
 }
 
+QVariantList HelpLibrary::tourDirectory() const
+{
+    ensureLoaded();
+    QVariantList directory;
+    for (const QVariant& entry : m_tourChapters) {
+        const QVariantMap chapter = entry.toMap();
+        const QString key = chapter.value(u"key"_s).toString();
+        directory.append(QVariantMap{{u"key"_s, key},
+                                     {u"title"_s, pickVariant(chapter.value(u"title"_s), m_language)},
+                                     {u"chapter"_s, true},
+                                     {u"seen"_s, m_settings.tourSeen(key)}});
+    }
+    for (const QVariant& entry : m_tourPages) {
+        const QVariantMap page = entry.toMap();
+        const QString key = page.value(u"key"_s).toString();
+        directory.append(QVariantMap{{u"key"_s, key},
+                                     {u"title"_s, pickVariant(page.value(u"title"_s), m_language)},
+                                     {u"chapter"_s, false},
+                                     {u"seen"_s, m_settings.tourSeen(key)}});
+    }
+    return directory;
+}
+
 QVariantList HelpLibrary::tourPages() const
 {
     ensureLoaded();
@@ -852,6 +876,7 @@ void HelpLibrary::loadIndex(const QJsonObject& index)
     QStringList popular;
     std::map<QString, QString> contexts;
     QVariantList tourPages;
+    QVariantList tourChapters;
     for (const QJsonValue& entry : index.value(u"popular"_s).toArray()) {
         popular.append(entry.toString());
     }
@@ -861,6 +886,14 @@ void HelpLibrary::loadIndex(const QJsonObject& index)
         if (!it.key().isEmpty() && !article.isEmpty()) {
             contexts.emplace(it.key(), article);
         }
+    }
+    for (const QJsonValue& entry : index.value(u"tours"_s).toObject().value(u"chapters"_s).toArray()) {
+        const QJsonObject chapter = entry.toObject();
+        const QString key = chapter.value(u"key"_s).toString();
+        if (key.isEmpty()) {
+            continue;
+        }
+        tourChapters.append(QVariantMap{{u"key"_s, key}, {u"title"_s, titlesOf(chapter.value(u"title"_s))}});
     }
     for (const QJsonValue& entry : index.value(u"tours"_s).toObject().value(u"pages"_s).toArray()) {
         const QJsonObject page = entry.toObject();
@@ -916,6 +949,7 @@ void HelpLibrary::loadIndex(const QJsonObject& index)
     m_popular = std::move(popular);
     m_contexts = std::move(contexts);
     m_tourPages = std::move(tourPages);
+    m_tourChapters = std::move(tourChapters);
     setProblem({});
 }
 

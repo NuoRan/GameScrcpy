@@ -81,6 +81,7 @@ class HelpLibrary : public QObject
     Q_PROPERTY(QString firstArticle READ firstArticle CONSTANT FINAL)
     Q_PROPERTY(QString problem READ problem NOTIFY problemChanged FINAL)
     Q_PROPERTY(QVariantList tourPages READ tourPages NOTIFY contentsChanged FINAL)
+    Q_PROPERTY(QVariantList tourDirectory READ tourDirectory NOTIFY toursChanged FINAL)
 
 public:
     static constexpr int kMostSectionHits = 5;
@@ -100,6 +101,7 @@ public:
     [[nodiscard]] QString firstArticle() const;
     [[nodiscard]] QString problem() const;
     [[nodiscard]] QVariantList tourPages() const;
+    [[nodiscard]] QVariantList tourDirectory() const;
     void ensureLoaded() const;
     [[nodiscard]] bool loaded() const noexcept { return m_loaded; }
     [[nodiscard]] const std::vector<HelpTopic>& topics() const;
@@ -121,6 +123,7 @@ signals:
     void queryChanged();
     void contentsChanged();
     void problemChanged();
+    void toursChanged();
     void settingsRequested(const QString& page, const QString& key);
 
 private:
@@ -158,6 +161,7 @@ private:
     mutable QStringList m_popular;
     mutable std::map<QString, QString> m_contexts;
     mutable QVariantList m_tourPages;
+    mutable QVariantList m_tourChapters;
     mutable QVariantList m_contents;
     mutable std::optional<std::size_t> m_extensionGroup;
     std::vector<HelpLanguage> m_packs;

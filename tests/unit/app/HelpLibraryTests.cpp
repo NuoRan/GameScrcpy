@@ -781,6 +781,38 @@ TEST_CASE("R12: the help index names the short tour of every page so the tours p
     CHECK(pages.back().toMap().value(QStringLiteral("title")).toString() == QStringLiteral("AI 小助手"));
 }
 
+TEST_CASE("R12: the tours page lists the chapters of the walkthrough and each page's tour, and says which ones were seen")
+{
+    const QTemporaryDir data;
+    REQUIRE(data.isValid());
+    AppSettings settings(data.path().toStdWString());
+    REQUIRE(settings.setValue(kLanguage, kEnglish));
+    const HelpLibrary help(settings);
+
+    QVariantList directory = help.tourDirectory();
+    REQUIRE(directory.size() == 14);
+    CHECK(directory.front().toMap().value(QStringLiteral("key")).toString() == QStringLiteral("welcome:0"));
+    CHECK(directory.front().toMap().value(QStringLiteral("chapter")).toBool());
+    CHECK(directory.front().toMap().value(QStringLiteral("title")).toString() == QStringLiteral("Getting started"));
+    CHECK_FALSE(directory.front().toMap().value(QStringLiteral("seen")).toBool());
+    CHECK(directory.at(5).toMap().value(QStringLiteral("key")).toString() == QStringLiteral("devices"));
+    CHECK_FALSE(directory.at(5).toMap().value(QStringLiteral("chapter")).toBool());
+
+    int changed = 0;
+    QObject::connect(&help, &HelpLibrary::toursChanged, &help, [&changed] { ++changed; });
+    settings.markTourSeen(QStringLiteral("welcome:1"));
+    settings.markTourSeen(QStringLiteral("keymap"));
+    CHECK(changed == 2);
+    directory = help.tourDirectory();
+    CHECK_FALSE(directory.front().toMap().value(QStringLiteral("seen")).toBool());
+    CHECK(directory.at(1).toMap().value(QStringLiteral("seen")).toBool());
+    const auto keymap = std::ranges::find_if(directory, [](const QVariant& entry) {
+        return entry.toMap().value(QStringLiteral("key")).toString() == QStringLiteral("keymap");
+    });
+    REQUIRE(keymap != directory.end());
+    CHECK(keymap->toMap().value(QStringLiteral("seen")).toBool());
+}
+
 TEST_CASE("the help search lists the matching sections under each article, at most five (ADR-0090)")
 {
     const QTemporaryDir data;
