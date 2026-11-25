@@ -329,6 +329,65 @@ TEST_CASE("R11: a request that arrives without a bulk channel is answered on the
     CHECK(answered->message == "the bulk channel is not open");
 }
 
+TEST_CASE("R12: storage carries the internal volume and the SD card, each kind at most once")
+{
+    const auto allowed = [](FrameContext context, MessageType type) {
+        return isAllowedIn(context, static_cast<std::uint16_t>(type));
+    };
+    CHECK(allowed(FrameContext::Control, MessageType::RequestStorage));
+    CHECK(allowed(FrameContext::Bulk, MessageType::Storage));
+    CHECK_FALSE(allowed(FrameContext::Control, MessageType::Storage));
+    CHECK_FALSE(allowed(FrameContext::Bulk, MessageType::RequestStorage));
+    CHECK_EQ(Welcome::kStorage, 1U << 15);
+    CHECK((Welcome::kCapabilityMask & Welcome::kStorage) != 0U);
+    CHECK_EQ(Welcome::kCapabilityMask, 0xFFFFU);
+
+    RequestStorage request;
+    request.requestId = 5;
+    const auto askFrame = encodeFrame(request);
+    REQUIRE(askFrame.has_value());
+    const auto asked = decodeToServerFrame(FrameContext::Control, *askFrame);
+    REQUIRE(asked.has_value());
+    const auto* ask = std::get_if<RequestStorage>(&*asked);
+    REQUIRE(ask != nullptr);
+    CHECK(ask->requestId == 5);
+
+    Storage storage;
+    storage.requestId = 1;
+    storage.volumes.push_back({StorageKind::Internal, 255'443'812'352ULL, 103'079'215'104ULL});
+    storage.volumes.push_back({StorageKind::Removable, 1, 0});
+    const auto frame = encodeFrame(storage);
+    REQUIRE(frame.has_value());
+    const auto decoded = decodeToClientFrame(FrameContext::Bulk, *frame);
+    REQUIRE(decoded.has_value());
+    const auto* read = std::get_if<Storage>(&*decoded);
+    REQUIRE(read != nullptr);
+    CHECK(*read == storage);
+
+    Storage twice;
+    twice.volumes.push_back({StorageKind::Internal, 1, 0});
+    twice.volumes.push_back({StorageKind::Internal, 2, 1});
+    const auto refused = encodeFrame(twice);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error() == EncodeError::ValueOutOfRange);
+
+    Storage three;
+    three.volumes.push_back({StorageKind::Internal, 1, 0});
+    three.volumes.push_back({StorageKind::Removable, 1, 0});
+    three.volumes.push_back({StorageKind::Removable, 2, 1});
+    const auto tooMany = encodeFrame(three);
+    REQUIRE_FALSE(tooMany.has_value());
+    CHECK(tooMany.error() == EncodeError::FieldTooLong);
+
+    const auto unknownKind = decodeToClientFrame(
+        FrameContext::Bulk,
+        std::vector<std::uint8_t>{0x85, 0x05, 0x00, 0x00, 0x00, 0x16, 0x00, 0x00, 0x00, 0x01, 0x01, 0x02,
+                                  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00,
+                                  0x00, 0x00, 0x00, 0x00});
+    REQUIRE_FALSE(unknownKind.has_value());
+    CHECK(unknownKind.error() == DecodeError::InvalidEnum);
+}
+
 TEST_CASE("the companion's typing and key hint messages stay in their context and within their limits (ADR-0104)")
 {
     const auto allowed = [](FrameContext context, MessageType type) {

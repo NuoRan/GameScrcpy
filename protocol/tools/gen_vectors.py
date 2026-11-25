@@ -73,6 +73,7 @@ ERROR_CODE = [
     "injectionDenied", "clipboardDenied", "audioCaptureFailed", "videoReduced", "videoRestored",
     "invalidParameter",
 ]
+STORAGE_KIND = ["internal", "removable"]
 
 
 def enum_value(table: list[str] | dict[str, int], name: str) -> int:
@@ -184,7 +185,7 @@ def _welcome(w: Writer, f: dict) -> None:
     for e in f["encoders"]:
         encode_encoder(w, e)
     w.u8(enum_value(AUDIO_STATUS, f["audioStatus"]))
-    assert f["capabilities"] < (1 << 15)
+    assert f["capabilities"] < (1 << 16)
     w.u32(f["capabilities"])
     w.boolean(f["resumed"])
 
@@ -420,6 +421,11 @@ def _start_home(w: Writer, f: dict) -> None:
     pass
 
 
+@message("RequestStorage", 0x030D, "control")
+def _request_storage(w: Writer, f: dict) -> None:
+    w.u32(f["requestId"])
+
+
 @message("Ping", 0x0401, "control")
 def _ping(w: Writer, f: dict) -> None:
     w.u32(f["nonce"])
@@ -551,6 +557,17 @@ def _request_failed(w: Writer, f: dict) -> None:
     w.u32(f["requestId"])
     w.u16(enum_value(ERROR_CODE, f["code"]))
     w.string("u16", f["message"], 1024)
+
+
+@message("Storage", 0x8505, "bulk")
+def _storage(w: Writer, f: dict) -> None:
+    w.u32(f["requestId"])
+    assert len(f["volumes"]) <= 2
+    w.u8(len(f["volumes"]))
+    for volume in f["volumes"]:
+        w.u8(enum_value(STORAGE_KIND, volume["kind"]))
+        w.u64(int(volume["totalBytes"]))
+        w.u64(int(volume["freeBytes"]))
 
 
 def encode_overlay(w: Writer, f: dict) -> None:
@@ -995,6 +1012,8 @@ def device_vectors() -> list[dict]:
         ok("subscribe-status-fastest", "SubscribeStatus", {"on": True, "periodMs": STATUS_PERIOD_MIN}),
         ok("subscribe-status-slowest", "SubscribeStatus", {"on": True, "periodMs": STATUS_PERIOD_MAX}),
         ok("start-home", "StartHome", {}),
+        ok("request-storage-typical", "RequestStorage", {"requestId": 1}),
+        ok("request-storage-max", "RequestStorage", {"requestId": 0xFFFFFFFF}),
     ]
 
 
@@ -1177,6 +1196,18 @@ def bulk_vectors() -> list[dict]:
                                                                           "code": "channelUnavailable",
                                                                           "message": "the bulk channel is not open"},
            channel="control"),
+        ok("storage-internal-and-removable", "Storage", {"requestId": 1, "volumes": [
+            {"kind": "internal", "totalBytes": "255443812352", "freeBytes": "103079215104"},
+            {"kind": "removable", "totalBytes": "127865454592", "freeBytes": "63872719253"},
+        ]}),
+        ok("storage-internal-only", "Storage", {"requestId": 2, "volumes": [
+            {"kind": "internal", "totalBytes": "0", "freeBytes": "0"},
+        ]}),
+        ok("storage-empty", "Storage", {"requestId": 3, "volumes": []}),
+        ok("storage-extremes", "Storage", {"requestId": 0xFFFFFFFF, "volumes": [
+            {"kind": "internal", "totalBytes": str(2**64 - 1), "freeBytes": str(2**64 - 2)},
+            {"kind": "removable", "totalBytes": "1", "freeBytes": "0"},
+        ]}),
     ]
 
 
@@ -1403,7 +1434,7 @@ def malformed_vectors() -> list[dict]:
     welcome_17 = (b"\x00" * 4 + struct.pack(">H", 28) + b"\x00" + struct.pack(">B", 17)
                   + b"\x00" * 15)
     welcome_reserved = (b"\x00" * 4 + struct.pack(">H", 28) + b"\x00" + b"\x00" + b"\x00"
-                        + b"\x00" + struct.pack(">I", 1 << 15))
+                        + b"\x00" + struct.pack(">I", 1 << 16))
     app_entry_reserved = struct.pack(">IHB", 1, 1, 0) + struct.pack(">BQB", 0, 1, 0x08)
     video_session = struct.pack(">BHHIHHBHHHH", 1, 1080, 2400, 0, 1080, 2400, 0, 0, 0, 0, 0)
     return [

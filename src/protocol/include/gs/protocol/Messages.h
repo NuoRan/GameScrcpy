@@ -55,6 +55,7 @@ enum class MessageType : std::uint16_t {
     SetShowTouches = 0x030A,
     SubscribeStatus = 0x030B,
     StartHome = 0x030C,
+    RequestStorage = 0x030D,
 
     Ping = 0x0401,
     Goodbye = 0x0402,
@@ -76,6 +77,7 @@ enum class MessageType : std::uint16_t {
     AppIcon = 0x8502,
     Screenshot = 0x8503,
     RequestFailed = 0x8504,
+    Storage = 0x8505,
 
     CompanionHello = 0x0601,
     CursorState = 0x0602,
@@ -204,7 +206,7 @@ struct ClientHello {
 struct Welcome {
     static constexpr MessageType kType = MessageType::Welcome;
     static constexpr std::string_view kName = "Welcome";
-    static constexpr std::uint32_t kCapabilityMask = 0x7FFF;
+    static constexpr std::uint32_t kCapabilityMask = 0xFFFF;
     static constexpr std::uint32_t kClipboard = 1u << 0;
     static constexpr std::uint32_t kText = 1u << 1;
     static constexpr std::uint32_t kUhid = 1u << 2;
@@ -220,6 +222,7 @@ struct Welcome {
     static constexpr std::uint32_t kUhidGamepad = 1u << 12;
     static constexpr std::uint32_t kScreenState = 1u << 13;
     static constexpr std::uint32_t kInput = 1u << 14;
+    static constexpr std::uint32_t kStorage = 1u << 15;
 
     std::string serverVersion;
     std::string manufacturer;
@@ -877,6 +880,21 @@ struct StartHome {
     friend bool operator==(const StartHome&, const StartHome&) = default;
 };
 
+struct RequestStorage {
+    static constexpr MessageType kType = MessageType::RequestStorage;
+    static constexpr std::string_view kName = "RequestStorage";
+
+    std::uint32_t requestId = 0;
+
+    template <typename V, typename Self>
+    static void visit(V& v, Self& m)
+    {
+        v.u32("requestId", m.requestId);
+    }
+
+    friend bool operator==(const RequestStorage&, const RequestStorage&) = default;
+};
+
 struct Ping {
     static constexpr MessageType kType = MessageType::Ping;
     static constexpr std::string_view kName = "Ping";
@@ -1232,6 +1250,52 @@ struct RequestFailed {
     }
 
     friend bool operator==(const RequestFailed&, const RequestFailed&) = default;
+};
+
+struct StorageVolume {
+    StorageKind kind = StorageKind::Internal;
+    std::uint64_t totalBytes = 0;
+    std::uint64_t freeBytes = 0;
+
+    template <typename V, typename Self>
+    static void visit(V& v, Self& m)
+    {
+        v.enumeration("kind", m.kind);
+        v.u64("totalBytes", m.totalBytes);
+        v.u64("freeBytes", m.freeBytes);
+    }
+
+    friend bool operator==(const StorageVolume&, const StorageVolume&) = default;
+};
+
+struct Storage {
+    static constexpr MessageType kType = MessageType::Storage;
+    static constexpr std::string_view kName = "Storage";
+    static constexpr std::size_t kMaxVolumes = 2;
+
+    std::uint32_t requestId = 0;
+    std::vector<StorageVolume> volumes;
+
+    template <typename V, typename Self>
+    static void visit(V& v, Self& m)
+    {
+        v.u32("requestId", m.requestId);
+        v.list8("volumes", m.volumes, 0, kMaxVolumes);
+    }
+
+    [[nodiscard]] static bool isValid(const Storage& m) noexcept
+    {
+        for (std::size_t i = 0; i < m.volumes.size(); ++i) {
+            for (std::size_t j = i + 1; j < m.volumes.size(); ++j) {
+                if (m.volumes[i].kind == m.volumes[j].kind) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    friend bool operator==(const Storage&, const Storage&) = default;
 };
 
 struct CompanionHello {

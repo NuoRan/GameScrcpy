@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gamescrcpy.protocol.Enums.ErrorCode;
 import com.gamescrcpy.protocol.Enums.MediaKind;
+import com.gamescrcpy.protocol.Enums.StorageKind;
 import com.gamescrcpy.protocol.Enums.TouchAction;
 import com.gamescrcpy.protocol.Enums.VideoPriority;
 import com.gamescrcpy.protocol.Messages.ClientHello;
@@ -17,6 +18,9 @@ import com.gamescrcpy.protocol.Messages.DeviceStatus;
 import com.gamescrcpy.protocol.Messages.Display;
 import com.gamescrcpy.protocol.Messages.GetClipboard;
 import com.gamescrcpy.protocol.Messages.RequestFailed;
+import com.gamescrcpy.protocol.Messages.RequestStorage;
+import com.gamescrcpy.protocol.Messages.Storage;
+import com.gamescrcpy.protocol.Messages.StorageVolume;
 import com.gamescrcpy.protocol.Messages.SubscribeStatus;
 import com.gamescrcpy.protocol.Messages.Text;
 import com.gamescrcpy.protocol.Messages.TouchFrame;
@@ -673,6 +677,71 @@ class RobustnessTest {
         final DecodeException refused = assertThrows(DecodeException.class,
                 () -> Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_CLIENT, unknown, 0, unknown.length));
         assertEquals(DecodeError.INVALID_ENUM, refused.error());
+    }
+
+    @Test
+    @DisplayName("R12: storage carries the internal volume and the SD card, each kind at most once")
+    void r12StorageCarriesEachVolumeKindAtMostOnce() {
+        assertEquals(1L << 15, Constants.CAPABILITY_STORAGE);
+        assertEquals(Constants.CAPABILITY_STORAGE, Constants.CAPABILITY_MASK & Constants.CAPABILITY_STORAGE);
+        assertTrue(FrameContext.CONTROL.allows(MessageType.REQUEST_STORAGE));
+        assertTrue(FrameContext.BULK.allows(MessageType.STORAGE));
+        assertFalse(FrameContext.CONTROL.allows(MessageType.STORAGE));
+        assertFalse(FrameContext.BULK.allows(MessageType.REQUEST_STORAGE));
+
+        final RequestStorage request = new RequestStorage();
+        request.requestId = 5;
+        final byte[] frame = Codec.encodeFrame(request);
+        assertEquals("030d00000004" + "00000005", Json.toHex(frame));
+        final RequestStorage asked = assertInstanceOf(RequestStorage.class,
+                Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER, frame, 0, frame.length));
+        assertEquals(5, asked.requestId);
+
+        final Storage storage = new Storage();
+        storage.requestId = 1;
+        final StorageVolume internal = new StorageVolume();
+        internal.kind = StorageKind.INTERNAL;
+        internal.totalBytes = 255_443_812_352L;
+        internal.freeBytes = 103_079_215_104L;
+        storage.volumes.add(internal);
+        final StorageVolume card = new StorageVolume();
+        card.kind = StorageKind.REMOVABLE;
+        card.totalBytes = 1;
+        card.freeBytes = 0;
+        storage.volumes.add(card);
+        final byte[] encoded = Codec.encodeFrame(storage);
+        final Storage decoded = assertInstanceOf(Storage.class,
+                Codec.decodeFrame(FrameContext.BULK, Direction.TO_CLIENT, encoded, 0, encoded.length));
+        assertEquals(1, decoded.requestId);
+        assertEquals(2, decoded.volumes.size());
+        assertEquals(StorageKind.INTERNAL, decoded.volumes.get(0).kind);
+        assertEquals(255_443_812_352L, decoded.volumes.get(0).totalBytes);
+        assertEquals(103_079_215_104L, decoded.volumes.get(0).freeBytes);
+        assertEquals(StorageKind.REMOVABLE, decoded.volumes.get(1).kind);
+        assertEquals(1, decoded.volumes.get(1).totalBytes);
+        assertEquals(0, decoded.volumes.get(1).freeBytes);
+
+        final Storage twice = new Storage();
+        twice.requestId = 2;
+        final StorageVolume first = new StorageVolume();
+        final StorageVolume second = new StorageVolume();
+        second.kind = StorageKind.REMOVABLE;
+        twice.volumes.add(first);
+        twice.volumes.add(second);
+        twice.volumes.add(first);
+        assertFalse(twice.isValid());
+
+        final Storage three = new Storage();
+        three.volumes.add(first);
+        three.volumes.add(second);
+        three.volumes.add(new StorageVolume());
+        assertEncodeError(EncodeError.FIELD_TOO_LONG, () -> Codec.encodeFrame(three));
+
+        final byte[] unknownKind = Json.fromHex("850500000016" + "00000001" + "01" + "02" + "0000000000000001"
+                + "0000000000000000");
+        final DecodeException refusedKind = assertThrows(DecodeException.class,
+                () -> Codec.decodeFrame(FrameContext.BULK, Direction.TO_CLIENT, unknownKind, 0, unknownKind.length));
+        assertEquals(DecodeError.INVALID_ENUM, refusedKind.error());
     }
 
     @Test
