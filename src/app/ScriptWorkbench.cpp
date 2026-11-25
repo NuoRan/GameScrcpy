@@ -1365,7 +1365,7 @@ int ScriptWorkbench::newLibraryFile()
             taken.push_back(gs::bp::baseNameOf(file.file));
         }
     }
-    const std::string wanted = gs::bp::fileNameFor(tr("New function").toStdString(), taken);
+    const std::string wanted = gs::bp::fileNameFor(tr("New Function").toStdString(), taken);
     QString problem;
     const int index = createBlueprintFile(QStringLiteral("函数库/") + toQString(wanted), problem);
     if (!problem.isEmpty()) {
@@ -1410,7 +1410,11 @@ QVariantMap ScriptWorkbench::migrationState() const
     if (!state.problem.empty()) {
         const ProblemText::Message message = ProblemText::of("blueprint.migrate-failed", {}, toQString(state.problem));
         made.insert(QStringLiteral("problem"), message.summary);
-        made.insert(QStringLiteral("problemDetail"), message.detail);
+        made.insert(QStringLiteral("problemDetail"),
+                    message.hasDetail() ? message.detail : tr("The old files are kept; nothing was moved."));
+    } else if (state.done) {
+        made.insert(QStringLiteral("problemDetail"),
+                    tr("The old files are in a backup next to the profile; “Undo the move” puts them back."));
     }
     return made;
 }
@@ -1432,11 +1436,14 @@ QVariantMap ScriptWorkbench::migrate()
     QVariantMap made = state.problem.empty() ? migrationState() : migrationResultOf(state);
     if (state.done && made.value(QStringLiteral("problem")).toString().isEmpty()) {
         made.insert(QStringLiteral("notice"), true);
+        made.insert(QStringLiteral("problemDetail"),
+                    tr("The old files are in a backup next to the profile; “Undo the move” puts them back."));
     }
     if (!state.problem.empty()) {
         const ProblemText::Message message = ProblemText::of("blueprint.migrate-failed", {}, toQString(state.problem));
         made.insert(QStringLiteral("problem"), message.summary);
-        made.insert(QStringLiteral("problemDetail"), message.detail);
+        made.insert(QStringLiteral("problemDetail"),
+                    message.hasDetail() ? message.detail : tr("The old files are kept; nothing was moved."));
     }
     rescan();
     readProfile();
@@ -1452,7 +1459,8 @@ QVariantMap ScriptWorkbench::undoMigration()
         const ProblemText::Message message = ProblemText::of("blueprint.undo-migration-failed", {},
                                                              toQString(problem));
         made.insert(QStringLiteral("problem"), message.summary);
-        made.insert(QStringLiteral("problemDetail"), message.detail);
+        made.insert(QStringLiteral("problemDetail"),
+                    message.hasDetail() ? message.detail : tr("The old files are kept; nothing was moved."));
     }
     rescan();
     readProfile();

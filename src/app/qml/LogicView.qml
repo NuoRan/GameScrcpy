@@ -61,8 +61,15 @@ Item {
         return (blueprintModel.breakpointRows ?? []).filter(row => row.enabled === true).length
     }
     readonly property var migrationNotice: view.bench.migration ?? ({})
-    readonly property bool migrationShown: view.blueprint && view.migrationNotice.notice === true
-    readonly property string migrationProblem: String(view.migrationNotice.problem ?? "")
+    readonly property bool migrationShown: view.blueprint && (view.migrationNotice.notice === true
+                                                              || view.migrationProblem !== "")
+    property string migrationProblem: String(view.migrationNotice.problem ?? "")
+    property string migrationDetail: String(view.migrationNotice.problemDetail ?? "")
+
+    onMigrationNoticeChanged: {
+        view.migrationProblem = String(view.migrationNotice.problem ?? "")
+        view.migrationDetail = String(view.migrationNotice.problemDetail ?? "")
+    }
     readonly property string currentKeyControl: {
         const document = view.blueprintDocument
         return document !== null ? String(document.keyControl ?? "") : ""
@@ -963,7 +970,10 @@ Item {
                 anchors.top: parent.top
                 height: Math.round(parent.height * 0.45)
                 visible: view.blueprint
-                files: view.blueprint ? view.bench.folderFiles() : []
+                files: {
+                    const files = view.bench.files
+                    return files !== null && view.blueprint ? view.bench.folderFiles() : []
+                }
                 current: view.blueprintDocument !== null ? view.blueprintDocument.path : ""
                 onFileChosen: file => {
                     const index = view.bench.open(file)
@@ -1499,15 +1509,14 @@ Item {
             visible: view.migrationShown && view.blueprintDocument !== null
             title: view.migrationProblem !== "" ? view.migrationProblem
                                                 : qsTr("Each component now has a blueprint file of its own")
-            detail: view.migrationProblem !== ""
-                    ? qsTr("The old files are kept; nothing was moved.")
-                    : qsTr("The old files are in a backup next to the profile; “Undo the move” puts them back.")
+            detail: view.migrationDetail
             actionText: view.migrationProblem !== "" ? "" : qsTr("Undo the move")
             onActionTriggered: {
                 const result = view.bench.undoMigration()
-                if (String(result.problem ?? "") !== "")
-                    view.report(String(result.problem))
-                view.bench.dismissMigrationNotice()
+                view.migrationProblem = String(result.problem ?? "")
+                view.migrationDetail = String(result.problemDetail ?? "")
+                if (view.migrationProblem === "")
+                    view.bench.dismissMigrationNotice()
             }
 
             Button {
@@ -1572,7 +1581,10 @@ Item {
             width: Theme.size.bpKeymap
             height: implicitHeight
             visible: view.blueprint && view.blueprintDocument !== null && view.currentKeyControl !== ""
-            hints: view.bench.keymapHints()
+            hints: {
+                const files = view.bench.files
+                return files !== null && view.blueprint ? view.bench.keymapHints() : []
+            }
             current: view.currentKeyControl
             onControlChosen: control => {
                 if (control !== "" && control !== view.currentKeyControl)
@@ -1921,6 +1933,14 @@ Item {
     function openInitial() {
         if (view.bench.count > 0)
             return
+        const migration = view.bench.migration ?? ({})
+        if (migration.needed === true) {
+            const result = view.bench.migrate()
+            if (String(result.problem ?? "") !== "") {
+                view.report(String(result.problem))
+                return
+            }
+        }
         view.bench.openLogicEntry()
     }
 
