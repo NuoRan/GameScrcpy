@@ -23,6 +23,19 @@ namespace gs::app {
 
 [[nodiscard]] input::Chord defaultLockKey();
 
+struct GestureId {
+    std::uint64_t scope = 0;
+    std::uint64_t own = 0;
+
+    friend bool operator==(const GestureId&, const GestureId&) = default;
+    friend bool operator<(const GestureId& left, const GestureId& right) noexcept
+    {
+        return left.scope != right.scope ? left.scope < right.scope : left.own < right.own;
+    }
+};
+
+[[nodiscard]] std::uint64_t nextGestureScope() noexcept;
+
 struct LaneValues {
     std::vector<std::pair<std::string, bool>> states;
     std::vector<std::pair<std::string, bool>> enabled;
@@ -106,14 +119,14 @@ public:
     void claimKeys(const ControlChannel* channel, std::vector<input::InputSource> keys);
     void handOver(const ControlChannel* channel, std::vector<std::string> ids);
     void typeText(const ControlChannel* channel, std::string_view text);
-    bool tap(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 at, Microseconds duration,
+    bool tap(const ControlChannel* channel, GestureId gesture, input::Vec2 at, Microseconds duration,
              Microseconds now);
-    bool swipe(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 from, input::Vec2 to,
+    bool swipe(const ControlChannel* channel, GestureId gesture, input::Vec2 from, input::Vec2 to,
                Microseconds duration, Microseconds now);
-    bool holdGesture(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 at, Microseconds now);
-    void moveGesture(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 to, Microseconds duration,
+    bool holdGesture(const ControlChannel* channel, GestureId gesture, input::Vec2 at, Microseconds now);
+    void moveGesture(const ControlChannel* channel, GestureId gesture, input::Vec2 to, Microseconds duration,
                      Microseconds now);
-    void liftGesture(const ControlChannel* channel, std::uint64_t gesture, Microseconds now);
+    void liftGesture(const ControlChannel* channel, GestureId gesture, Microseconds now);
     void liftAll(const ControlChannel* channel, Microseconds now);
     void androidKey(const ControlChannel* channel, std::uint32_t keycode, bool down);
     bool feed(const ControlChannel* channel, const input::DeviceEvent& event, Microseconds now);
@@ -142,7 +155,7 @@ public:
 
 private:
     struct ScriptTouch {
-        std::uint64_t gesture = 0;
+        GestureId gesture;
         std::uint8_t pointer = 0;
         std::uint16_t videoSession = 0;
         input::Vec2 from;

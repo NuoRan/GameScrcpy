@@ -1224,7 +1224,7 @@ public:
         , m_deviceKey(source.deviceKey.isEmpty() ? source.device : source.deviceKey)
         , m_task(source.task)
         , m_taskParams(source.task ? source.taskParams : std::string("null"))
-        , m_gestureOffset(source.gestureOffset)
+        , m_gestureScope(source.gestureScope)
         , m_profile(source.profile)
         , m_caller(runtime.m_caller)
         , m_guarded(!source.extension.isEmpty())
@@ -1324,7 +1324,12 @@ public:
     void forgetHeld(std::uint64_t gesture)
     {
         const std::scoped_lock lock(m_mutex);
-        m_holding.erase(gesture + m_gestureOffset);
+        m_holding.erase(gestureId(gesture));
+    }
+
+    [[nodiscard]] GestureId gestureId(std::uint64_t own) const
+    {
+        return GestureId{.scope = m_gestureScope, .own = own};
     }
 
     void setStorePath(std::filesystem::path path)
@@ -1659,7 +1664,7 @@ public:
         }
         count();
         noteDebug({{QStringLiteral("kind"), QStringLiteral("tap")}, {QStringLiteral("x"), at.x}, {QStringLiteral("y"), at.y}});
-        post([weak = weak_from_this(), channel = m_channel, gesture = gesture + m_gestureOffset, at,
+        post([weak = weak_from_this(), channel = m_channel, gesture = gestureId(gesture), at,
               duration = micros(durationMs), id = gesture](InputHost& host, Microseconds now) {
             if (!host.tap(channel, gesture, {at.x, at.y}, duration, now)) {
                 if (const std::shared_ptr<Link> link = weak.lock()) {
@@ -1677,7 +1682,7 @@ public:
         count();
         noteDebug({{QStringLiteral("kind"), QStringLiteral("swipe")}, {QStringLiteral("x"), from.x}, {QStringLiteral("y"), from.y},
                    {QStringLiteral("x2"), to.x}, {QStringLiteral("y2"), to.y}});
-        post([weak = weak_from_this(), channel = m_channel, gesture = gesture + m_gestureOffset, from, to,
+        post([weak = weak_from_this(), channel = m_channel, gesture = gestureId(gesture), from, to,
               duration = micros(durationMs), id = gesture](InputHost& host, Microseconds now) {
             if (!host.swipe(channel, gesture, {from.x, from.y}, {to.x, to.y}, duration, now)) {
                 if (const std::shared_ptr<Link> link = weak.lock()) {
@@ -1689,11 +1694,12 @@ public:
 
     void lift(std::uint64_t gesture) override
     {
+        const GestureId id = gestureId(gesture);
         {
             const std::scoped_lock lock(m_mutex);
-            m_holding.erase(gesture + m_gestureOffset);
+            m_holding.erase(id);
         }
-        post([channel = m_channel, gesture = gesture + m_gestureOffset](InputHost& host, Microseconds now) {
+        post([channel = m_channel, gesture = id](InputHost& host, Microseconds now) {
             host.liftGesture(channel, gesture, now);
         });
     }
@@ -1742,12 +1748,12 @@ public:
 
     void liftHeld()
     {
-        std::set<std::uint64_t> holding;
+        std::set<GestureId> holding;
         {
             const std::scoped_lock lock(m_mutex);
             holding.swap(m_holding);
         }
-        for (const std::uint64_t gesture : holding) {
+        for (const GestureId& gesture : holding) {
             post([channel = m_channel, gesture](InputHost& host, Microseconds now) {
                 host.liftGesture(channel, gesture, now);
             });
@@ -2113,9 +2119,9 @@ public:
         noteDebug({{QStringLiteral("kind"), QStringLiteral("hold")}, {QStringLiteral("x"), at.x}, {QStringLiteral("y"), at.y}});
         {
             const std::scoped_lock lock(m_mutex);
-            m_holding.insert(gesture + m_gestureOffset);
+            m_holding.insert(gestureId(gesture));
         }
-        post([weak = weak_from_this(), channel = m_channel, gesture = gesture + m_gestureOffset, at,
+        post([weak = weak_from_this(), channel = m_channel, gesture = gestureId(gesture), at,
               id = gesture](InputHost& host, Microseconds now) {
             if (host.holdGesture(channel, gesture, {at.x, at.y}, now)) {
                 return;
@@ -2132,7 +2138,7 @@ public:
         if (!allowed("move")) {
             return;
         }
-        post([channel = m_channel, gesture = gesture + m_gestureOffset, to,
+        post([channel = m_channel, gesture = gestureId(gesture), to,
               duration = micros(durationMs)](InputHost& host, Microseconds now) {
             host.moveGesture(channel, gesture, {to.x, to.y}, duration, now);
         });
@@ -2776,9 +2782,9 @@ private:
     const QString m_deviceKey;
     const bool m_task;
     const std::string m_taskParams;
-    const std::uint64_t m_gestureOffset;
+    const std::uint64_t m_gestureScope;
     std::shared_ptr<const input::Profile> m_profile;
-    std::set<std::uint64_t> m_holding;
+    std::set<GestureId> m_holding;
     std::uint64_t m_globals = 0;
     std::map<std::string, script::ControlStatus, std::less<>> m_status;
     bool m_locked = false;

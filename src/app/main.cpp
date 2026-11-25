@@ -798,6 +798,7 @@ int main(int argc, char* argv[])
     gs::app::AppCatalog appCatalog(
         data / "app-icons",
         {.availability = [&devices](const QString& serial) { return devices.appAvailability(serial); },
+         .next = [&devices] { return devices.nextBulkRequest(); },
          .list = [&devices](const QString& serial, std::uint32_t requestId) {
              return devices.requestApps(serial, requestId);
          },

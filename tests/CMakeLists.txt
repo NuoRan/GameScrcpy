@@ -586,6 +586,7 @@ if(GS_BUILD_APP)
             unit/app/HelpLibraryTests.cpp
             unit/app/HelpMarkdownTests.cpp
             unit/app/HidReports.h
+            unit/app/IdentityIdsTests.cpp
             unit/app/InputControllerTests.cpp
             unit/app/InputHostTests.cpp
             unit/app/InputReadGrantsTests.cpp
@@ -758,6 +759,10 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/DeviceLinkFacts.h"
             "${PROJECT_SOURCE_DIR}/src/app/DeviceIdentifier.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/DeviceIdentifier.h"
+            "${PROJECT_SOURCE_DIR}/src/app/DeviceIdentity.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/DeviceIdentity.h"
+            "${PROJECT_SOURCE_DIR}/src/app/IdSpaces.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/IdSpaces.h"
             "${PROJECT_SOURCE_DIR}/src/app/DevicePresentation.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/DevicePresentation.h"
             "${PROJECT_SOURCE_DIR}/src/app/DeviceReach.h"
