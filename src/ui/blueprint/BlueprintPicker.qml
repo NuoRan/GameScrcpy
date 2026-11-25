@@ -238,12 +238,6 @@ T.Popup {
         picker.chosen(id, canvasX, canvasY, node, pin)
     }
 
-    function hover(row: Item, title: string, detail: string) {
-        tip.row = row
-        tip.text = title
-        tip.detail = detail
-    }
-
     function describe(id: string): var {
         const ask = picker.describeEntry
         if (id === "" || typeof ask !== "function")
@@ -294,7 +288,6 @@ T.Popup {
     onItemsChanged: picker.fillCard()
 
     onClosed: {
-        picker.hover(null, "", "")
         picker.hoverRow = null
         picker.cardShown = false
     }
@@ -617,11 +610,9 @@ T.Popup {
                         if (area.containsMouse) {
                             if (row.kind === "item")
                                 picker.hoverRow = row
-                            picker.hover(row, row.title, row.description)
                             picker.fillCard()
                         } else if (picker.hoverRow === row) {
                             picker.hoverRow = null
-                            picker.hover(null, "", "")
                             picker.fillCard()
                         }
                     }
@@ -692,18 +683,6 @@ T.Popup {
             wrapMode: Text.Wrap
             color: Theme.colors.textTertiary
             font.pixelSize: Theme.type.caption.size
-        }
-
-        Tooltip {
-            id: tip
-
-            property Item row: null
-
-            objectName: "bpPickerTip"
-            parent: tip.row
-            x: tip.row !== null ? tip.row.width + Theme.space.sm : 0
-            y: 0
-            wanted: tip.row !== null && tip.detail !== ""
         }
     }
 
