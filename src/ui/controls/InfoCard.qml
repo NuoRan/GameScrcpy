@@ -31,6 +31,7 @@ Column {
     signal linkActivated()
 
     width: room
+    implicitWidth: room
     spacing: Theme.space.sm
 
     Loader {

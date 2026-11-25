@@ -499,8 +499,7 @@ T.Popup {
 
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.min(implicitWidth, parent.width - x - (deprecatedMark.active
-                                                                         ? deprecatedMark.implicitWidth + parent.spacing : 0)
-                                        - (subtitle.visible ? Theme.space.lg : 0))
+                                                                         ? deprecatedMark.implicitWidth + parent.spacing : 0))
                         textFormat: Text.PlainText
                         text: row.item.title ?? ""
                         elide: Text.ElideRight
@@ -530,7 +529,7 @@ T.Popup {
 
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.max(0, parent.width - titleText.x - titleText.width - parent.spacing)
-                        visible: text !== ""
+                        visible: text !== "" && row.index === picker.current
                         horizontalAlignment: Text.AlignRight
                         textFormat: Text.PlainText
                         text: row.item.subtitle ?? ""

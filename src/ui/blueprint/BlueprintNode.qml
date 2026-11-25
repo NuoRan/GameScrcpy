@@ -71,13 +71,7 @@ Item {
     component NodeCard: InfoCard {
         id: face
 
-        readonly property var cardData: {
-            const ask = node.cardOf
-            if (typeof ask !== "function")
-                return ({})
-            const asked = ask(node.key)
-            return asked !== null && asked !== undefined ? asked : ({})
-        }
+        required property var cardData
 
         readonly property var pinsRows: {
             const made = { inputs: [], outputs: [] }
@@ -101,7 +95,15 @@ Item {
     }
 
     property Component nodeCardFace: Component {
-        NodeCard {}
+        NodeCard {
+            cardData: {
+                const ask = node.cardOf
+                if (typeof ask !== "function")
+                    return ({})
+                const asked = ask(node.key)
+                return asked !== null && asked !== undefined ? asked : ({})
+            }
+        }
     }
 
     function apply(next: var) {

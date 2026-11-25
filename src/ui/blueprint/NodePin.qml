@@ -49,13 +49,9 @@ Item {
     component PinCard: InfoCard {
         id: pinFace
 
-        readonly property var hint: {
-            const ask = side.describe
-            if (typeof ask !== "function")
-                return ({})
-            const asked = ask(side.nodeKey, side.pin.name ?? "")
-            return asked !== null && asked !== undefined ? asked : ({})
-        }
+        required property string pinTitle
+        required property var hint
+        required property color pinTone
 
         readonly property var facts: {
             const made = []
@@ -66,10 +62,10 @@ Item {
         }
 
         objectName: "bpPinCardFace"
-        title: side.title
+        title: pinTitle
         kind: String(hint.type ?? "")
-        kindColor: side.tone
-        kindDot: side.tone
+        kindColor: pinTone
+        kindDot: pinTone
         description: String(hint.description ?? "")
         inputs: []
         outputs: []
@@ -79,7 +75,17 @@ Item {
     Component {
         id: pinCardFace
 
-        PinCard {}
+        PinCard {
+            pinTitle: side.title
+            pinTone: side.tone
+            hint: {
+                const ask = side.describe
+                if (typeof ask !== "function")
+                    return ({})
+                const asked = ask(side.nodeKey, side.pin.name ?? "")
+                return asked !== null && asked !== undefined ? asked : ({})
+            }
+        }
     }
 
     Component {
