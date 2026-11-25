@@ -296,16 +296,17 @@ void Backdrops::showPhone(Backdrop& backdrop, const QString& serial)
 {
     Phone& entry = m_phones[serial];
     if (entry.throttle.offer(thumbnailOf(serial), std::chrono::steady_clock::now())) {
-        entry.key = QStringLiteral("phone/") + serial;
-        BackdropImageProvider::publish(entry.key, entry.throttle.shown());
+        const QString key = QStringLiteral("phone/") + serial + u'_' + QString::number(++entry.revision);
+        BackdropImageProvider::publish(key, entry.throttle.shown());
         entry.brightness = brightestLuma(entry.throttle.shown());
     }
-    if (entry.key.isEmpty()) {
+    if (entry.revision <= 0) {
         showSolid(backdrop);
         return;
     }
-    backdrop.apply(BackdropKind::Phone, QUrl(QStringLiteral("image://backdrop/") + entry.key),
-                   screenRect(backdrop), entry.brightness, serial);
+    const QString key = QStringLiteral("phone/") + serial + u'_' + QString::number(entry.revision);
+    backdrop.apply(BackdropKind::Phone, QUrl(QStringLiteral("image://backdrop/") + key), screenRect(backdrop),
+                   entry.brightness, serial);
 }
 
 QRect Backdrops::screenRect(const Backdrop& backdrop) const

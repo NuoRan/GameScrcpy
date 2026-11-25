@@ -179,13 +179,17 @@ QImage studioLight(int width, int height)
 
 bool BackdropThrottle::offer(const QImage& image, std::chrono::steady_clock::time_point now)
 {
-    if (image.isNull() || (m_hasShown && m_shown == image)) {
+    if (image.isNull()) {
+        return false;
+    }
+    const QImage small = smallCopy(image, 256);
+    if (m_hasShown && m_shown == small) {
         return false;
     }
     if (m_hasShown && now - m_publishedAt < kInterval) {
         return false;
     }
-    m_shown = smallCopy(image, 256);
+    m_shown = small;
     m_publishedAt = now;
     m_hasShown = true;
     return true;

@@ -117,8 +117,8 @@ private:
 
     struct Phone {
         BackdropThrottle throttle;
-        QString key;
         qreal brightness = 0.0;
+        int revision = 0;
     };
 
     struct Wallpaper {
