@@ -675,7 +675,7 @@ class VideoStreamerTest {
     @Test
     void r12ANamedEncoderIsTheOnlyOneTheLadderTries() throws Exception {
         factory.then(new Script().frame(1_000, true, 0x65));
-        start(new VideoSettings(0, VideoCodec.H264, 0, 0, 8_000_000, 0, VideoPriority.BALANCED, "avc.sw"),
+        start(new VideoSettings(0, VideoCodec.H264, 0, 0, 8_000_000, 0, VideoPriority.BALANCED, "avc.sw", 0, 0, 0, 0),
                 FakeEncoding.ENCODERS, false);
 
         expectSession(1);
@@ -687,8 +687,8 @@ class VideoStreamerTest {
     @Test
     void r12ANamedEncoderThePhoneDoesNotHaveIsReportedInsteadOfQuietlyChoosingAnother() throws Exception {
         factory.then(new Script().frame(1_000, true, 0x65));
-        start(new VideoSettings(0, VideoCodec.H264, 0, 0, 8_000_000, 0, VideoPriority.BALANCED, "avc.missing"),
-                FakeEncoding.ENCODERS, false);
+        start(new VideoSettings(0, VideoCodec.H264, 0, 0, 8_000_000, 0, VideoPriority.BALANCED, "avc.missing", 0, 0,
+                0, 0), FakeEncoding.ENCODERS, false);
 
         final String notice = listener.nextNotice();
         assertTrue(notice.startsWith("error notFound: "), notice);

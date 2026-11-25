@@ -166,7 +166,7 @@ TEST_CASE("R12: the window preset starts at the phone's own size and is always a
 
 TEST_CASE("R12: a window size becomes pixels aligned to eight and kept in range")
 {
-    CHECK(windowDisplaySize(1600, 900) == AppDisplaySize{1600, 900, 0});
+    CHECK(windowDisplaySize(1600, 896) == AppDisplaySize{1600, 896, 0});
     CHECK(windowDisplaySize(1601, 903) == AppDisplaySize{1600, 904, 0});
     CHECK(windowDisplaySize(100, 100) == AppDisplaySize{320, 320, 0});
     CHECK(windowDisplaySize(10000, 10000) == AppDisplaySize{8192, 8192, 0});

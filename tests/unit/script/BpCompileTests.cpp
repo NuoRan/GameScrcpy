@@ -2121,7 +2121,7 @@ TEST_CASE("R12: a default key file never presses its component, so the touch the
     const std::string javascript = compileStarterOf("controls/holdF.gsbp", &problem);
     REQUIRE(problem.empty());
     Harness harness;
-    harness.setControls({{.id = "holdF", .name = "Fire", .type = "Hold", .enabled = true, .props = "{}"}});
+    harness.setControls({{.id = "holdF", .name = "Fire", .type = "hold", .enabled = true, .props = "{}"}});
     harness.load(javascript);
     harness.runTimers();
     REQUIRE_FALSE(harness.failed());
@@ -2141,7 +2141,7 @@ TEST_CASE("R12: a default key file of a stick and a camera listens to the status
     const std::string stick = compileStarterOf("controls/moveWASD.gsbp", &problem);
     REQUIRE(problem.empty());
     Harness harness;
-    harness.setControls({{.id = "moveWASD", .name = "Move", .type = "Wasd", .enabled = true, .props = "{}"}});
+    harness.setControls({{.id = "moveWASD", .name = "Move", .type = "wasd", .enabled = true, .props = "{}"}});
     harness.load(stick);
     harness.runTimers();
     REQUIRE_FALSE(harness.failed());
@@ -2157,7 +2157,7 @@ TEST_CASE("R12: a default key file of a stick and a camera listens to the status
     const std::string camera = compileStarterOf("controls/camera.gsbp", &lookProblem);
     REQUIRE(lookProblem.empty());
     Harness cam;
-    cam.setControls({{.id = "camera", .name = "Look", .type = "Camera", .enabled = true, .props = "{}"}});
+    cam.setControls({{.id = "camera", .name = "Look", .type = "camera", .enabled = true, .props = "{}"}});
     cam.load(camera);
     cam.runTimers();
     cam.touch("camera", true);

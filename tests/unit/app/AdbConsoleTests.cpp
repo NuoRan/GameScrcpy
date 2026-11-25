@@ -48,7 +48,9 @@ TEST_CASE("R12: rm is dangerous only with -r or -f, in any spelling or order")
     CHECK(dangerOf(u"rm --force /sdcard/old") == DangerKind::Remove);
     CHECK(dangerOf(u"rm /sdcard/note.txt") == DangerKind::None);
     CHECK(dangerOf(u"rm -v /sdcard/note.txt") == DangerKind::None);
-    CHECK(dangerOf(u"echo rm -rf /sdcard") == DangerKind::None);
+    CHECK(dangerOf(u"echo rm -rf /sdcard") == DangerKind::Remove);
+    CHECK(dangerOf(u"sh -c 'rm -rf /sdcard/old'") == DangerKind::Remove);
+    CHECK(dangerOf(u"cd /sdcard;rm -rf old") == DangerKind::Remove);
 }
 
 TEST_CASE("R12: clearing data, uninstalling, wiping, formatting, writing a disk, a persistent property and the "

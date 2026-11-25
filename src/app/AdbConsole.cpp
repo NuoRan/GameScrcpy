@@ -17,16 +17,21 @@ namespace {
 
 constexpr std::size_t kMostOutput = 1U << 20U;
 
+bool separates(QChar c)
+{
+    return c.isSpace() || QStringView(u";&|()<>'\"`$").contains(c);
+}
+
 std::vector<QStringView> wordsOf(QStringView command)
 {
     std::vector<QStringView> words;
     qsizetype at = 0;
     while (at < command.size()) {
-        while (at < command.size() && command[at].isSpace()) {
+        while (at < command.size() && separates(command[at])) {
             ++at;
         }
         const qsizetype start = at;
-        while (at < command.size() && !command[at].isSpace()) {
+        while (at < command.size() && !separates(command[at])) {
             ++at;
         }
         if (at > start) {

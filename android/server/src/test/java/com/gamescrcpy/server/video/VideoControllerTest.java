@@ -390,7 +390,7 @@ class VideoControllerTest {
     }
 
     @Test
-    void r12ADisplayThatIsNotOnThePhoneIsRefusedAndNothingStreams() {
+    void r12ADisplayThatIsNotOnThePhoneIsRefusedAndNothingStreams() throws Exception {
         final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
         final Pipe control = new Pipe();
         apps.controlConnected(new StreamEndpoint(control));
@@ -406,7 +406,7 @@ class VideoControllerTest {
     }
 
     @Test
-    void r12ACropThatDoesNotFitTheDisplayIsRefusedWithoutClamping() {
+    void r12ACropThatDoesNotFitTheDisplayIsRefusedWithoutClamping() throws Exception {
         final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
         final Pipe control = new Pipe();
         apps.controlConnected(new StreamEndpoint(control));
@@ -451,7 +451,7 @@ class VideoControllerTest {
     }
 
     @Test
-    void r12ADisplayOtherThanTheMainOneIsRefusedBelowAndroid10BecauseInputCannotReachIt() {
+    void r12ADisplayOtherThanTheMainOneIsRefusedBelowAndroid10BecauseInputCannotReachIt() throws Exception {
         final VideoController apps = new VideoController(factory, () -> FakeEncoding.ENCODERS, (e, w, h) -> true,
                 displayId -> snapshot(displayId, 1080, 2400, 0, 420), null, () -> {
                 }, TimeUnit.SECONDS.toNanos(1), MediaClock::nowUs, () -> 28);
@@ -777,7 +777,7 @@ class VideoControllerTest {
     }
 
     @Test
-    void r12AWindowSizeTheSystemRefusesIsReportedAndKeepsTheRecordedSize() {
+    void r12AWindowSizeTheSystemRefusesIsReportedAndKeepsTheRecordedSize() throws Exception {
         final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
         final Pipe control = new Pipe();
         apps.controlConnected(new StreamEndpoint(control));
@@ -785,7 +785,7 @@ class VideoControllerTest {
         assertEquals(List.of("create 7 1080x2400 420"), List.copyOf(screens.calls));
 
         screens.refusesResize = true;
-        assertTrue(apps.resizeIndependent(1600, 1000));
+        assertFalse(apps.resizeIndependent(1600, 1000), "a size the system refuses is not in effect");
         assertEquals("create 7 1080x2400 420", screens.calls.get(screens.calls.size() - 1),
                 "a refused resize is not recorded as done");
         final Notice refused = assertInstanceOf(Notice.class, control.messages().get(0));

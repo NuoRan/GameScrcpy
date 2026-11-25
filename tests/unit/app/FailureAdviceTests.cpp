@@ -107,7 +107,7 @@ TEST_CASE("R12: a display that is gone and a crop that does not fit are told apa
 
     const auto oldPhone = FailureAdvice::forVideoRefusal(protocol::ErrorCode::UnsupportedAndroid);
     REQUIRE(oldPhone);
-    CHECK(oldPhone->problem.contains(QStringLiteral("Android 10")));
+    CHECK(oldPhone->action.contains(QStringLiteral("Android 10")));
     CHECK(oldPhone->action.contains(QStringLiteral("main display")));
 
     CHECK_FALSE(FailureAdvice::forVideoRefusal(protocol::ErrorCode::EncoderFailure, true));

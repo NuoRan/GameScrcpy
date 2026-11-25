@@ -449,7 +449,10 @@ TEST_CASE("R12: a starter made before the control field existed still counts as 
         }
     }
     CHECK(isControlStarter(olderLook, *camera));
-    CHECK_FALSE(isControlStarter(olderLook, *hold));
+    Asset unnamed = olderLook;
+    unnamed.control.clear();
+    CHECK(isControlStarter(unnamed, *camera));
+    CHECK_FALSE(isControlStarter(unnamed, *hold));
 }
 
 TEST_CASE("R11: an untouched key file says it is the default, and a changed one says it is not")

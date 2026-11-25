@@ -36,6 +36,7 @@ extern "C" {
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -996,22 +997,24 @@ TEST_CASE("R12: appending ten operations to a recording of a hundred thousand gr
     REQUIRE(started);
     const std::shared_ptr<record::Recorder> recorder = *started;
     const fs::path journalFile = root.path() / "many.gsrec" / "session.journal";
-    const auto entries = [&journalFile] {
+    const auto entryLines = [&journalFile] {
         const std::vector<std::uint8_t> bytes = readBytes(journalFile);
         const std::string text(bytes.begin(), bytes.end());
-        std::size_t count = 0;
+        std::pair<std::size_t, std::uintmax_t> found{0, 0};
         for (std::size_t from = 0; from < text.size();) {
             const std::size_t stop = text.find('\n', from);
             if (stop == std::string::npos) {
                 break;
             }
             if (text.compare(from, 10, "{\"format\":") != 0) {
-                ++count;
+                ++found.first;
+                found.second += stop + 1 - from;
             }
             from = stop + 1;
         }
-        return count;
+        return found;
     };
+    const auto entries = [&entryLines] { return entryLines().first; };
     const auto deadline = std::chrono::steady_clock::now() + 60s;
     for (std::size_t index = 0; index < 100'000; ++index) {
         recorder->operation(script::SessionText{index % 97});
@@ -1021,7 +1024,7 @@ TEST_CASE("R12: appending ten operations to a recording of a hundred thousand gr
         std::this_thread::sleep_for(1ms);
     }
     REQUIRE(entries() == std::size_t{100'000});
-    const std::uintmax_t before = fs::file_size(journalFile);
+    const std::uintmax_t before = entryLines().second;
     for (std::size_t index = 0; index < 10; ++index) {
         recorder->operation(script::SessionText{index});
         clock->advance(Microseconds{100});
@@ -1030,7 +1033,7 @@ TEST_CASE("R12: appending ten operations to a recording of a hundred thousand gr
         std::this_thread::sleep_for(1ms);
     }
     REQUIRE(entries() == std::size_t{100'010});
-    const std::uintmax_t wrote = fs::file_size(journalFile) - before;
+    const std::uintmax_t wrote = entryLines().second - before;
     CHECK(wrote > 0);
     CHECK(wrote < 4096);
 

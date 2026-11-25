@@ -303,16 +303,19 @@ class BlockModelPumpTest {
         timer.fireNext();
         final EncodingSession.Output repeated = pump.next(EncodingSession.NO_DEADLINE);
         assertTrue(repeated.repeated);
-        assertTrue(repeated.ptsUs > 1_000_000L);
+        final long repeatedPts = repeated.ptsUs;
+        assertTrue(repeatedPts > 1_000_000L);
         pump.release(repeated);
 
         pump.requestKeyFrame();
         assertEquals(2, slots.size(), "a key frame request must still go through the encoder");
-        assertTrue(pump.output(EncodingSession.Kind.FRAME, ByteBuffer.allocate(4), 1_100_001, 1_100_001, true, 0, null,
+        final long queued = stamps.get(1);
+        assertTrue(queued > repeatedPts, "the frame after a repeated one must be queued after it");
+        assertTrue(pump.output(EncodingSession.Kind.FRAME, ByteBuffer.allocate(4), queued, queued, true, 0, null,
                 false));
         final EncodingSession.Output asked = pump.next(EncodingSession.NO_DEADLINE);
         assertFalse(asked.repeated);
-        assertTrue(asked.ptsUs > repeated.ptsUs);
+        assertTrue(asked.ptsUs > repeatedPts);
         pump.release(asked);
     }
 
