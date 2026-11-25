@@ -1710,3 +1710,121 @@ TEST_CASE("R10: malformed data on the bulk channel is a protocol error like on t
     CHECK(failure.detail.find("bulk") != std::string::npos);
     CHECK(rig.listener.bulkClosings() == 1);
 }
+
+TEST_CASE("R12: two seconds without a key frame asks the phone to rebuild its encoder, and a key frame from the rebuild ends it")
+{
+    FakeServerOptions serverOptions;
+    protocol::VideoSessionInfo info;
+    info.frameWidth = 1080;
+    info.frameHeight = 2400;
+    info.displayWidth = 1080;
+    info.displayHeight = 2400;
+    const std::array<std::uint8_t, 8> config{0, 0, 0, 1, 0x67, 0x42, 0x00, 0x1F};
+    const std::array<std::uint8_t, 7> held{0, 0, 0, 1, 0x41, 0x9A, 0x02};
+    serverOptions.videoPackets.push_back(*protocol::encodeVideoSession(1, info));
+    serverOptions.videoPackets.push_back(*protocol::encodeMediaConfig(protocol::MediaChannel::Video, 1, config));
+    serverOptions.videoPackets.push_back(
+        *protocol::encodeMediaFrame(protocol::MediaChannel::Video, 1, {}, 33'000, 9'000, held));
+    FakeDeviceServer server(std::move(serverOptions));
+    RecordingListener listener;
+    SessionOptions options = withVideo();
+    options.stallDeadline = 400ms;
+    Session session(std::make_unique<LossyHost>(server, 2, 2), options, listener);
+    session.start();
+    REQUIRE(listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(server.waitForReceived<protocol::RestartVideo>(1, 5s));
+    CHECK(server.received<protocol::RestartVideo>().front().reason == protocol::RestartVideo::kReasonKeyFrameTimeout);
+    REQUIRE(listener.waitForRestartAsked(1));
+    CHECK(listener.downsizes().empty());
+
+    const std::array<std::uint8_t, 8> keyFrame{0, 0, 0, 1, 0x65, 0x88, 0x84, 0x01};
+    REQUIRE(server.sendVideoBytes(
+        *protocol::encodeMediaFrame(protocol::MediaChannel::Video, 2, {true, false}, 50'000, 9'000, keyFrame)));
+    REQUIRE(listener.waitForVideo(3));
+    CHECK(listener.downsizes().empty());
+
+    const std::size_t asked = server.received<protocol::RestartVideo>().size();
+    std::this_thread::sleep_for(1'000ms);
+    CHECK(server.received<protocol::RestartVideo>().size() == asked);
+
+    session.stop();
+    REQUIRE(listener.waitForEnd());
+}
+
+TEST_CASE("R12: a second stall lowers the resolution once, and a third ends the session with the stuck picture")
+{
+    FakeServerOptions serverOptions;
+    protocol::VideoSessionInfo info;
+    info.frameWidth = 1080;
+    info.frameHeight = 2400;
+    info.displayWidth = 1080;
+    info.displayHeight = 2400;
+    const std::array<std::uint8_t, 8> config{0, 0, 0, 1, 0x67, 0x42, 0x00, 0x1F};
+    const std::array<std::uint8_t, 7> held{0, 0, 0, 1, 0x41, 0x9A, 0x02};
+    serverOptions.videoPackets.push_back(*protocol::encodeVideoSession(1, info));
+    serverOptions.videoPackets.push_back(*protocol::encodeMediaConfig(protocol::MediaChannel::Video, 1, config));
+    serverOptions.videoPackets.push_back(
+        *protocol::encodeMediaFrame(protocol::MediaChannel::Video, 1, {}, 33'000, 9'000, held));
+    FakeDeviceServer server(std::move(serverOptions));
+    RecordingListener listener;
+    SessionOptions options = withVideo();
+    options.stallDeadline = 300ms;
+    Session session(std::make_unique<LossyHost>(server, 2, 2), options, listener);
+    session.start();
+    REQUIRE(listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(server.waitForReceived<protocol::RestartVideo>(1, 5s));
+    REQUIRE(listener.waitForRestartAsked(1));
+
+    REQUIRE(listener.waitForDownsizes(1, 5s));
+    const auto downsizes = listener.downsizes();
+    REQUIRE(downsizes.size() == 1);
+    CHECK(downsizes[0].fromLongSide == 1080);
+    CHECK(downsizes[0].toLongSide == 808);
+    CHECK(downsizes[0].toLongSide % 8 == 0);
+
+    REQUIRE(server.waitForReceived<protocol::ConfigureVideo>(2, 5s));
+    const auto videos = server.received<protocol::ConfigureVideo>();
+    REQUIRE(videos.size() >= 2);
+    CHECK(videos.back().maxSize == 808);
+    CHECK(videos.front().maxSize == 1080);
+
+    REQUIRE(listener.waitForPhase(SessionPhase::Failed, 1, 5s));
+    const SessionFailure failure = *listener.first(SessionPhase::Failed)->failure;
+    CHECK(failure.kind == FailureKind::VideoStuck);
+    CHECK(failure.code == protocol::ErrorCode::EncoderFailure);
+    CHECK(listener.downsizes().size() == 1);
+    CHECK(server.received<protocol::RestartVideo>().size() == 1);
+
+    REQUIRE(listener.waitForEnd());
+}
+
+TEST_CASE("R12: a small picture never falls below a long side of 480 px")
+{
+    FakeServerOptions serverOptions;
+    protocol::VideoSessionInfo info;
+    info.frameWidth = 600;
+    info.frameHeight = 800;
+    info.displayWidth = 600;
+    info.displayHeight = 800;
+    const std::array<std::uint8_t, 7> held{0, 0, 0, 1, 0x41, 0x9A, 0x02};
+    serverOptions.videoPackets.push_back(*protocol::encodeVideoSession(1, info));
+    serverOptions.videoPackets.push_back(
+        *protocol::encodeMediaFrame(protocol::MediaChannel::Video, 1, {}, 33'000, 9'000, held));
+    FakeDeviceServer server(std::move(serverOptions));
+    RecordingListener listener;
+    SessionOptions options = withVideo();
+    options.video->maxSize = 600;
+    options.stallDeadline = 300ms;
+    Session session(std::make_unique<LossyHost>(server, 1, 2), options, listener);
+    session.start();
+    REQUIRE(listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(server.waitForReceived<protocol::RestartVideo>(1, 5s));
+    REQUIRE(listener.waitForDownsizes(1, 5s));
+    const auto downsizes = listener.downsizes();
+    REQUIRE(downsizes.size() == 1);
+    CHECK(downsizes[0].fromLongSide == 600);
+    CHECK(downsizes[0].toLongSide == 480);
+
+    REQUIRE(listener.waitForPhase(SessionPhase::Failed, 1, 5s));
+    REQUIRE(listener.waitForEnd());
+}

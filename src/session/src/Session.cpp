@@ -36,6 +36,9 @@ namespace {
 constexpr std::string_view kLog = "session";
 constexpr std::int64_t kProbeSpacingUs = 100'000;
 constexpr std::int64_t kTouchWaitLimitUs = 5'000;
+constexpr double kDownsizeFactor = 0.75;
+constexpr std::uint16_t kDownsizeMinLongSide = 480;
+constexpr std::uint16_t kDownsizeAlignment = 8;
 
 using SteadyClock = std::chrono::steady_clock;
 
@@ -199,14 +202,114 @@ public:
     bool askForKeyFrameIfDue()
     {
         const std::int64_t nowUs = nowMicros();
+        bool ask = false;
+        bool stuck = false;
         {
             const std::lock_guard lock(m_keyFrameMutex);
-            if (!m_keyFrameGate || !m_keyFrameGate->requestDue(nowUs)) {
+            if (!m_keyFrameGate) {
                 return false;
             }
-            m_keyFrameGate->noteRequest(nowUs);
+            if (m_keyFrameGate->requestDue(nowUs)) {
+                m_keyFrameGate->noteRequest(nowUs);
+                ask = true;
+            }
+            stuck = m_keyFrameGate->stalled(nowUs, m_options.stallDeadline.count() * 1000);
         }
-        return send(protocol::RequestKeyFrame{});
+        if (stuck && escalateStall(nowUs)) {
+            return true;
+        }
+        return ask && send(protocol::RequestKeyFrame{});
+    }
+
+    bool escalateStall(std::int64_t nowUs)
+    {
+        bool restart = false;
+        bool downsize = false;
+        {
+            const std::lock_guard lock(m_keyFrameMutex);
+            if (!m_keyFrameGate) {
+                return false;
+            }
+            if (m_restartsLeft > 0) {
+                --m_restartsLeft;
+                restart = true;
+                m_keyFrameGate->restartWait(nowUs);
+            } else {
+                downsize = true;
+            }
+        }
+        if (restart) {
+            log::warning(kLog, "[{}] no key frame for {} ms; asking the phone to rebuild its encoder", m_id,
+                         m_options.stallDeadline.count());
+            m_listener.onVideoRestarting();
+            return send(protocol::RestartVideo{.reason = protocol::RestartVideo::kReasonKeyFrameTimeout});
+        }
+        if (downsize && downsizeVideo(VideoDownsizeCause::Stuck)) {
+            return true;
+        }
+        return finishStuck();
+    }
+
+    bool downsizeVideo(VideoDownsizeCause cause)
+    {
+        VideoDownsize result;
+        {
+            const std::lock_guard lock(m_videoMutex);
+            if (!m_videoConfig || m_downsized) {
+                return false;
+            }
+            const std::uint16_t from = m_videoConfig->maxSize > 0
+                                           ? m_videoConfig->maxSize
+                                           : m_frameLongSide.load(std::memory_order_relaxed);
+            const std::uint16_t to = downsizeLongSide(from);
+            if (to == 0 || to >= from) {
+                return false;
+            }
+            m_downsized = true;
+            m_videoConfig->maxSize = to;
+            result.cause = cause;
+            result.fromLongSide = from;
+            result.toLongSide = to;
+        }
+        {
+            const std::lock_guard lock(m_keyFrameMutex);
+            if (m_keyFrameGate) {
+                m_keyFrameGate->restartWait(nowMicros());
+            }
+        }
+        std::optional<protocol::ConfigureVideo> config;
+        {
+            const std::lock_guard lock(m_videoMutex);
+            config = m_videoConfig;
+        }
+        log::warning(kLog, "[{}] the video falls from a long side of {} to {} px and the phone encodes again", m_id,
+                     result.fromLongSide, result.toLongSide);
+        m_listener.onVideoDownsized(result);
+        if (config) {
+            static_cast<void>(send(*config));
+        }
+        return true;
+    }
+
+    bool finishStuck()
+    {
+        SessionFailure stuck =
+            failure(FailureKind::VideoStuck,
+                    std::format("the picture stayed stuck: no key frame within {} ms of the phone rebuilding its "
+                                "encoder or of a lower resolution",
+                                m_options.stallDeadline.count()));
+        stuck.code = protocol::ErrorCode::EncoderFailure;
+        log::warning(kLog, "[{}] {}: {}", m_id, failureName(stuck.kind), stuck.detail);
+        reportFatal(std::move(stuck));
+        return true;
+    }
+
+    [[nodiscard]] static std::uint16_t downsizeLongSide(std::uint16_t from) noexcept
+    {
+        const auto scaled = static_cast<std::uint16_t>(static_cast<double>(from) * kDownsizeFactor);
+        const auto aligned =
+            static_cast<std::uint16_t>(static_cast<std::uint16_t>(scaled) / kDownsizeAlignment * kDownsizeAlignment);
+        return std::max(aligned, kDownsizeMinLongSide);
     }
 
     [[nodiscard]] std::optional<std::int64_t> keyFrameRequestUs()
@@ -216,6 +319,20 @@ public:
             return std::nullopt;
         }
         return m_keyFrameGate->nextRequestUs();
+    }
+
+    [[nodiscard]] std::optional<std::int64_t> stallWakeUs()
+    {
+        const std::lock_guard lock(m_keyFrameMutex);
+        if (!m_keyFrameGate) {
+            return std::nullopt;
+        }
+        const std::int64_t nowUs = nowMicros();
+        const std::int64_t deadlineUs = m_options.stallDeadline.count() * 1000;
+        if (m_keyFrameGate->stalled(nowUs, deadlineUs)) {
+            return nowUs;
+        }
+        return m_keyFrameGate->stallAtUs(deadlineUs);
     }
 
     bool needKeyFrame()
@@ -471,6 +588,11 @@ private:
                         std::chrono::microseconds(std::max<std::int64_t>(0, *nextUs - nowMicros()));
                     deadline = std::min(deadline, SteadyClock::now() + remaining);
                 }
+                if (const auto stallUs = stallWakeUs()) {
+                    const auto remaining =
+                        std::chrono::microseconds(std::max<std::int64_t>(0, *stallUs - nowMicros()));
+                    deadline = std::min(deadline, SteadyClock::now() + remaining);
+                }
                 m_wake.wait_until(lock, stop, deadline,
                                   [this] { return m_fatal.has_value() || m_lost.has_value(); });
                 if (stop.stop_requested()) {
@@ -631,6 +753,10 @@ private:
         m_audio = std::move(audio);
         m_bulk = std::move(bulk);
         m_lastPongUs.store(nowMicros(), std::memory_order_release);
+        {
+            const std::lock_guard lock(m_keyFrameMutex);
+            m_restartsLeft = 1;
+        }
         {
             const std::lock_guard lock(m_sendMutex);
             m_outgoing.clear();
@@ -843,6 +969,13 @@ private:
                 reportFatal(std::move(ended));
                 return;
             } else {
+                if (const auto* notice = std::get_if<protocol::Notice>(&*message)) {
+                    if (notice->topic == protocol::NoticeTopic::Video &&
+                        notice->code == protocol::ErrorCode::EncoderFailure &&
+                        notice->level == protocol::NoticeLevel::Error) {
+                        static_cast<void>(downsizeVideo(VideoDownsizeCause::EncoderFailure));
+                    }
+                }
                 m_listener.onMessage(*message);
             }
         }
@@ -900,6 +1033,9 @@ private:
             }
             if (const auto report = m_receiverStats.add(packet->header, received->bytes.size(), arrivalUs)) {
                 send(*report);
+            }
+            if (const auto* info = std::get_if<protocol::VideoSessionInfo>(&packet->session)) {
+                m_frameLongSide.store(std::max(info->frameWidth, info->frameHeight), std::memory_order_relaxed);
             }
             detail::KeyFrameGate::Decision decision;
             {
@@ -1104,11 +1240,14 @@ private:
 
     mutable std::mutex m_keyFrameMutex;
     std::optional<detail::KeyFrameGate> m_keyFrameGate;
+    int m_restartsLeft = 1;
 
     std::mutex m_videoMutex;
     std::optional<protocol::ConfigureVideo> m_videoConfig;
     std::optional<bool> m_videoPaused;
     std::optional<protocol::VideoPriority> m_videoPriority;
+    bool m_downsized = false;
+    std::atomic<std::uint16_t> m_frameLongSide{0};
 
     std::mutex m_eventMutex;
     std::condition_variable_any m_wake;
@@ -1162,6 +1301,11 @@ bool Session::needKeyFrame()
 std::optional<VideoStall> Session::keyFrameWait() const
 {
     return m_impl->keyFrameWait();
+}
+
+bool Session::downsizeVideo(VideoDownsizeCause cause)
+{
+    return m_impl->downsizeVideo(cause);
 }
 
 std::size_t Session::controlBacklog() const noexcept

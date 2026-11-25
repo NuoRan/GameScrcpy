@@ -30,6 +30,7 @@ struct SessionOptions {
     std::chrono::milliseconds reportInterval{200};
     std::chrono::milliseconds pongTimeout{6000};
     std::chrono::milliseconds stopGrace{2000};
+    std::chrono::milliseconds stallDeadline{2000};
 };
 
 struct Heartbeat {
@@ -45,6 +46,14 @@ struct VideoStall {
     std::chrono::microseconds waited{};
     std::uint32_t lostPackets = 0;
     std::uint32_t keyFrameRequests = 0;
+};
+
+enum class VideoDownsizeCause : std::uint8_t { EncoderFailure, Stuck };
+
+struct VideoDownsize {
+    VideoDownsizeCause cause = VideoDownsizeCause::Stuck;
+    std::uint16_t fromLongSide = 0;
+    std::uint16_t toLongSide = 0;
 };
 
 template <typename M>
@@ -75,6 +84,8 @@ public:
     virtual void onVideoClosed() {}
     virtual void onVideoPacket(const protocol::MediaPacket&) {}
     virtual void onVideoStall(const VideoStall&) {}
+    virtual void onVideoRestarting() {}
+    virtual void onVideoDownsized(const VideoDownsize&) {}
     virtual void onKeyFrameWait(bool) {}
     virtual void onAudioOpened() {}
     virtual void onAudioClosed() {}
@@ -108,6 +119,8 @@ public:
     bool needKeyFrame();
 
     [[nodiscard]] std::optional<VideoStall> keyFrameWait() const;
+
+    bool downsizeVideo(VideoDownsizeCause cause);
 
     [[nodiscard]] std::size_t controlBacklog() const noexcept;
 

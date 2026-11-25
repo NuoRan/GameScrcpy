@@ -66,6 +66,8 @@ std::string_view failureName(FailureKind kind) noexcept
         return "WiFi direct unreachable";
     case FailureKind::DisplaySizeUnknown:
         return "no screen size for an independent display";
+    case FailureKind::VideoStuck:
+        return "the picture stayed stuck";
     }
     return "unknown";
 }
