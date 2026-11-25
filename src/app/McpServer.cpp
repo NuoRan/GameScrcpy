@@ -43,7 +43,7 @@ constexpr int kInvalidRequest = -32600;
 constexpr int kMethodNotFound = -32601;
 constexpr int kInvalidParams = -32602;
 constexpr auto kDefaultPipe = QLatin1StringView("GameScrcpy-MCP");
-constexpr auto kDraftKeySeparator = QLatin1StringView("\x1f");
+constexpr QChar kDraftKeySeparator = QChar(u'\x1f');
 constexpr auto kProtocolVersions =
     std::to_array<QLatin1StringView>({QLatin1StringView("2025-06-18"), QLatin1StringView("2025-03-26"),
                                       QLatin1StringView("2024-11-05")});
