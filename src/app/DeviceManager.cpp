@@ -2376,16 +2376,6 @@ void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
     rowChanged(index);
 }
 
-void DeviceManager::connectDevice(const QString& serial)
-{
-    connectPhone(serial, false);
-}
-
-void DeviceManager::connectWithoutWindow(const QString& serial)
-{
-    connectPhone(serial, true);
-}
-
 void DeviceManager::disconnectDevice(const QString& serial)
 {
     const int index = indexOf(serial);

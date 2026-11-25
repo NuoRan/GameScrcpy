@@ -1,6 +1,6 @@
 #include "DeviceTools.h"
 
-#include "FakeAdbServer.h"
+#include "unit/adb/FakeAdbServer.h"
 
 #include "ScriptProject.h"
 
@@ -75,7 +75,7 @@ public:
 
     ~Output()
     {
-        finish();
+        static_cast<void>(finish());
         if (m_read != nullptr) {
             CloseHandle(m_read);
         }

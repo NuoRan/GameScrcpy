@@ -9,6 +9,7 @@
 #include <gs/protocol/Messages.h>
 #include <gs/record/Mp4Export.h>
 #include <gs/record/Recorder.h>
+#include <gs/record/Recording.h>
 #include <gs/script/Session.h>
 #include <gs/session/AdbServerHost.h>
 #include <gs/session/Session.h>
@@ -230,7 +231,7 @@ std::optional<Options> parse(const std::vector<std::string>& args)
 
 void printJson(const Json& value)
 {
-    writeTo(Stream::Out, value.dump(-1, ' ', false, Json::error_handler_t::replace) + "\n");
+    writeTo(Stream::Out, value.dump(2, ' ', false, Json::error_handler_t::replace) + "\n");
 }
 
 void printText(std::string_view text)

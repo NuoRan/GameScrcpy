@@ -11,6 +11,7 @@ device.appsHere
 device.back
 device.cameraLock
 device.cancel
+device.connectWithoutWindow
 device.collapsePanels
 device.desktop
 device.diagnostics
