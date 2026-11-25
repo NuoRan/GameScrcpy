@@ -664,7 +664,7 @@ TEST_CASE("R12: the picker finds blocks by the words of their description")
         }
     }
     REQUIRE_FALSE(label.empty());
-    const bp::DocLookup doc = [label](std::string_view asked) {
+    const DocLookup doc = [label](std::string_view asked) {
         DocText found;
         if (asked == label) {
             found.description = "Turns the picture upside down.";

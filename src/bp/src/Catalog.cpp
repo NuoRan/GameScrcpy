@@ -1011,7 +1011,6 @@ std::vector<CatalogEntry> catalog(const Asset& asset, const Graph& graph, const 
             if (entry.description.empty()) {
                 entry.description = found.description;
             }
-            entry.example = found.example;
         }
         if (output != nullptr) {
             const PinSpec* wanted = output->exec ? firstInput(item.spec.inputs, true)

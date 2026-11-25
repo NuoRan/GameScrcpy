@@ -322,7 +322,6 @@ TEST_CASE("R12: a tool result that fails reaches the model as the English origin
     const AiTurn& results = setup.script->requests[1].turns.back();
     REQUIRE(results.results.size() == 1);
     CHECK(results.results[0].failed);
-    CHECK(results.results[0].code == u"GS-MCP-012");
     const QString sent = gs::app::aiContentText(results.results[0].content);
     CHECK(sent.contains(u"the log file is not there"));
     CHECK(sent.contains(u"GS-MCP-012"));

@@ -248,9 +248,8 @@ std::optional<SoundTrack> soundTrackOf(const fs::path& file)
                                            ? (std::uint64_t{big32(*mdhd, 24)} << 32U) | big32(*mdhd, 28)
                                            : big32(*mdhd, 16);
         track.seconds = scale == 0 ? 0.0 : static_cast<double>(duration) / scale;
-        for (const Box& entry : boxesIn(stsd->subspan(8))) {
-            track.tag = entry.type;
-            break;
+        if (const std::vector<Box> entries = boxesIn(stsd->subspan(8)); !entries.empty()) {
+            track.tag = entries.front().type;
         }
         return track;
     }
@@ -516,6 +515,4 @@ TEST_CASE("R12: AAC has no silence packet, so a hole in it stays a hole in time 
     REQUIRE_MESSAGE(decoded, (decoded ? std::string() : decoded.error()));
     CHECK(decoded->packets == 5);
     CHECK(decoded->codec == record::SoundCodec::Aac);
-}
-
 }

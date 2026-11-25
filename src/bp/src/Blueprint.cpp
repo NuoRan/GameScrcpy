@@ -501,13 +501,9 @@ Definition Blueprint::definition(std::string_view node) const
 NodeHint Blueprint::hintOf(std::string_view node, const DocLookup& doc) const
 {
     NodeHint made;
-    const Node* block = findNode(*m_asset, node);
-    if (block == nullptr) {
-        return made;
-    }
     const Graph* owner = nullptr;
-    findNode(*m_asset, node, &owner);
-    if (owner == nullptr) {
+    const Node* block = findNode(*m_asset, node, &owner);
+    if (block == nullptr || owner == nullptr) {
         return made;
     }
     return nodeHint(*m_asset, *owner, *block, *m_context, doc);

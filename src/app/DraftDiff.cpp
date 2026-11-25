@@ -93,38 +93,6 @@ QVariantMap lineEntry(const DraftLine& line)
     return {{QStringLiteral("kind"), kind}, {QStringLiteral("text"), line.text}};
 }
 
-QString nodeKindOf(const bp::NodeSpec& spec, std::string_view type)
-{
-    if (type == "reroute") {
-        return QStringLiteral("reroute");
-    }
-    if (type == "function.entry" || type == "state.entry") {
-        return QStringLiteral("entry");
-    }
-    if (type == "function.return" || type == "state.goto" || type == "state.finish") {
-        return QStringLiteral("return");
-    }
-    if (type == "machine.state") {
-        return QStringLiteral("state");
-    }
-    if (type == "flow.machine") {
-        return QStringLiteral("machine");
-    }
-    if (type == "default.action") {
-        return QStringLiteral("action");
-    }
-    if (spec.pure) {
-        return QStringLiteral("pure");
-    }
-    if (spec.event || type.starts_with("event.")) {
-        return QStringLiteral("event");
-    }
-    if (spec.tone == bp::Tone::Flow || spec.tone == bp::Tone::Wait) {
-        return QStringLiteral("flow");
-    }
-    return QStringLiteral("action");
-}
-
 }
 
 QStringList draftLinesOf(const QString& text)
@@ -357,7 +325,7 @@ DraftGraphChanges draftGraphChanges(const bp::Asset& live, const bp::Asset& draf
             const bp::NodeSpec spec = bp::specOf(live, *livePage, node, context);
             changes.removed.append(QVariantMap{{QStringLiteral("key"), toQString(node.id)},
                                                {QStringLiteral("title"), toQString(spec.title)},
-                                               {QStringLiteral("kind"), nodeKindOf(spec, node.type)},
+                                               {QStringLiteral("kind"), toQString(bp::nodeKindOf(spec, node.type))},
                                                {QStringLiteral("note"), toQString(node.comment)}});
             ++changes.removedCount;
         }

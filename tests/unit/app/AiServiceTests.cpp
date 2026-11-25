@@ -454,14 +454,14 @@ TEST_CASE("R12: an error body turns into a summary and puts what the service say
 TEST_CASE("R12: a network failure keeps the system's own words in the detail, not in the summary")
 {
     const AiReply refused = gs::app::aiNetworkFailure(QNetworkReply::SslHandshakeFailedError, u"api.example.com"_s,
-                                                      u"TLS handshake failed");
+                                                      u"TLS handshake failed"_s);
     CHECK(refused.problem.contains(u"api.example.com"));
     CHECK_FALSE(refused.problem.contains(u"TLS handshake failed"));
     CHECK(refused.detail == u"TLS handshake failed");
     CHECK(refused.code == u"SslHandshakeFailedError");
 
     const AiReply proxied = gs::app::aiNetworkFailure(QNetworkReply::ProxyAuthenticationRequiredError,
-                                                      u"api.example.com"_s, u"proxy refused the login");
+                                                      u"api.example.com"_s, u"proxy refused the login"_s);
     CHECK(proxied.problem.contains(u"api.example.com"));
     CHECK_FALSE(proxied.problem.contains(u"proxy refused the login"));
     CHECK(proxied.detail == u"proxy refused the login");

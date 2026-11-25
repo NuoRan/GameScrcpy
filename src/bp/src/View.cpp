@@ -1176,14 +1176,14 @@ Ordered Blueprint::catalog(std::string_view page, std::string_view node, std::st
             group = known.empty() ? item.group : known;
         }
         Ordered inputs = Ordered::array();
-        for (const HintPin& pin : item.inputs) {
-            inputs.push_back({{"name", pin.name}, {"type", pin.type}, {"typeName", pin.typeName},
-                              {"exec", pin.exec}});
+        for (const HintPin& hint : item.inputs) {
+            inputs.push_back({{"name", hint.name}, {"type", hint.type}, {"typeName", hint.typeName},
+                              {"exec", hint.exec}});
         }
         Ordered outputs = Ordered::array();
-        for (const HintPin& pin : item.outputs) {
-            outputs.push_back({{"name", pin.name}, {"type", pin.type}, {"typeName", pin.typeName},
-                               {"exec", pin.exec}});
+        for (const HintPin& hint : item.outputs) {
+            outputs.push_back({{"name", hint.name}, {"type", hint.type}, {"typeName", hint.typeName},
+                               {"exec", hint.exec}});
         }
         list.push_back({{"id", item.id},
                         {"title", item.title},

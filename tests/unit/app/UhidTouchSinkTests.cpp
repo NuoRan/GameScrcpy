@@ -194,7 +194,7 @@ TEST_CASE("R12: a cropped picture turns into the cropped part of the phone's scr
     CHECK(std::abs(bottomRight.y - 19660) <= 2);
 
     CHECK(naturalPosition(32768, 32768, 0, TouchCrop{}) == naturalPosition(32768, 32768, 0));
-    CHECK(naturalPosition(32768, 32768, 2, TouchCrop{.cropWidth = 0, .cropHeight = 100})
+    CHECK(naturalPosition(32768, 32768, 2, TouchCrop{.width = 0, .height = 100})
           == naturalPosition(32768, 32768, 2));
 
     const TouchCrop sideways{.displayWidth = 2400, .displayHeight = 1080, .x = 0, .y = 0, .width = 1200, .height = 1080};

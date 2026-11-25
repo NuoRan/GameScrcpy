@@ -358,6 +358,8 @@ TEST_CASE("R12: the code at the start of a script message picks its Chinese summ
     CHECK(plain.code == QStringLiteral("GS-API-011"));
     CHECK_FALSE(plain.hasDetail());
     CHECK(ProblemText::forScript(QStringLiteral("GS-API-999 nothing like this")).code.isEmpty());
+}
+
 TEST_CASE("R12: the device templates are found and every one of them has a summary of its own")
 {
     const Application application;

@@ -30,6 +30,7 @@ using namespace gs;
 using gs::media::FrameSink;
 using gs::media::FrameSnapshots;
 using gs::media::LumaSnapshot;
+using gs::media::SnapshotCounters;
 using gs::media::VideoDecoder;
 using gs::media::VideoFrame;
 using Microsoft::WRL::ComPtr;
@@ -430,7 +431,7 @@ TEST_CASE("R12: a repeated frame with nobody looking costs nothing, and the next
     const FramePtr picture = pictureWithSquare(AV_PIX_FMT_YUV420P, 32, 18, 8, 8);
     FrameSnapshots snapshots;
     int heard = 0;
-    snapshots.watch([&heard] { ++heard; });
+    static_cast<void>(snapshots.watch([&heard] { ++heard; }));
     snapshots.offer(*picture, 10, 1);
     const SnapshotCounters before = snapshots.counters();
 

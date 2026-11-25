@@ -2,6 +2,7 @@
 
 #include "ComponentLibrary.h"
 #include "ProblemText.h"
+#include "QtConversions.h"
 
 #include <gs/bp/Api.h>
 #include <gs/bp/Blueprint.h>

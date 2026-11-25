@@ -7,6 +7,7 @@
 #include "KeyHintModel.h"
 #include "LogicReferences.h"
 #include "ProblemText.h"
+#include "ProfileEditor.h"
 #include "ProfileLibrary.h"
 #include "QtConversions.h"
 #include "Recordings.h"
@@ -1544,23 +1545,6 @@ void ScriptWorkbench::locateKeyInKeymap()
 }
 
 QVariantList ScriptWorkbench::keymapHints() const
-{
-    const input::LoadResult loaded = input::loadProfile(m_profileBytes.toStdString());
-    if (!loaded.ok()) {
-        return {};
-    }
-    QVariantList items = app::keyHintItems(loaded.profile, QSizeF(1000.0, 1000.0), std::nullopt, true);
-    for (QVariant& value : items) {
-        QVariantMap item = value.toMap();
-        const int index = item.value(QStringLiteral("control")).toInt();
-        if (index < 0 || index >= static_cast<int>(m_names.controls.size())) {
-            continue;
-        }
-        item.insert(QStringLiteral("id"), m_names.controls[static_cast<std::size_t>(index)].id);
-        value = item;
-    }
-    return items;
-}
 {
     const input::LoadResult loaded = input::loadProfile(m_profileBytes.toStdString());
     if (!loaded.ok()) {

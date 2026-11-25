@@ -2104,7 +2104,7 @@ TEST_CASE("R12: the default logic of a key file listens to its component and pre
     for (const auto& [module, shape] : shapes) {
         std::string problem;
         const std::string javascript = compileStarterOf(module, &problem);
-        INFO((std::string(module) + " " + shape + " " + problem));
+        INFO((std::string(module) + " " + std::string(shape) + " " + problem));
         REQUIRE(problem.empty());
         CHECK(javascript.find("consume: false") != std::string::npos);
         CHECK(javascript.find("consume: true") == std::string::npos);

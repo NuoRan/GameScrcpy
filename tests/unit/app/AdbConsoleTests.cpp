@@ -110,7 +110,7 @@ TEST_CASE("R12: a tag with a colon in it keeps the colon, and the message after 
 
 TEST_CASE("R12: a line that is not in the thread time format is not a log line")
 {
-    CHECK_FALSE(parseLogcatLine(u"").has_value());
+    CHECK_FALSE(parseLogcatLine(QString()).has_value());
     CHECK_FALSE(parseLogcatLine(u"--------- beginning of main").has_value());
     CHECK_FALSE(parseLogcatLine(u"11-25 07:03:12.345  1234  5678 I NoTagHere").has_value());
     CHECK_FALSE(parseLogcatLine(u"11-25 07:03 1234 5678 I Tag: message").has_value());
