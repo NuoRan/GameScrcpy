@@ -5668,9 +5668,11 @@ void DeviceManager::notifyMain(const QString& title, const QString& text)
 void DeviceManager::showNotice(const QString& title, const QString& text, NoticeTarget target)
 {
     m_notices.remember(target);
-    if (Notifications* notices = Notifications::instance(); notices != nullptr &&
-        notices->sendNotice(NoticeKind::Logic, title, text, target,
-                            QStringLiteral("logic:") + target.serial) != NoticeResult::Unavailable) {
+    if (Notifications* notices = Notifications::instance(); notices != nullptr) {
+        if (notices->sendNotice(NoticeKind::Logic, title, text, target,
+                                QStringLiteral("logic:") + target.serial) == NoticeResult::Unavailable) {
+            qWarning("could not show the notification \"%s\"", qUtf8Printable(title));
+        }
         return;
     }
     if (tray().show(title.toStdWString(), text.toStdWString())) {

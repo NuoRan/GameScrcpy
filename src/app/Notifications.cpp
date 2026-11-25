@@ -3,7 +3,6 @@
 #include "AppSettings.h"
 #include "AppUpdates.h"
 #include "McpServer.h"
-#include "Notifications.h"
 #include "QtConversions.h"
 
 #include <QStringList>
@@ -55,7 +54,7 @@ bool noticeAllowed(const settings::NoticeSwitches& switches, NoticeKind kind) no
     case NoticeKind::Mcp:
         return switches.mcp;
     case NoticeKind::Recording:
-        return switches.recording;
+        return switches.clip;
     case NoticeKind::Logic:
         return switches.logic;
     case NoticeKind::Update:
@@ -277,10 +276,8 @@ void Notifications::handleAction(const QString& action)
         if (folder.isEmpty()) {
             return;
         }
-        if (verb == u"open") {
-            emit recordingOpenWanted(folder);
-        } else if (verb == u"reveal") {
-            emit recordingRevealWanted(folder);
+        if (verb == u"open" || verb == u"reveal") {
+            emit recordingWanted(folder, verb == u"reveal");
         }
         return;
     }
@@ -297,7 +294,7 @@ void Notifications::handleAction(const QString& action)
     if (kind == kUpdate && m_updates != nullptr) {
         const QString url = payloadOf(action);
         if (!url.isEmpty()) {
-            emit updateDownloadWanted(url);
+            m_updates->download(url);
         }
         return;
     }

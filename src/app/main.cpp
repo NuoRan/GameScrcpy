@@ -927,12 +927,14 @@ int main(int argc, char* argv[])
     QObject::connect(&mcpTools, &gs::app::McpTools::toolsChanged, &mcp, &gs::app::McpServer::announceTools);
     notifications.attachMcp(mcp);
     notifications.attachUpdates(appUpdates);
-    QObject::connect(&notifications, &gs::app::Notifications::recordingRevealWanted, &notifications,
-                     [](const QString& folder) {
+    QObject::connect(&notifications, &gs::app::Notifications::recordingWanted, &notifications,
+                     [](const QString& folder, bool) {
                          if (const gs::app::Recordings* recordings = gs::app::Recordings::instance()) {
                              recordings->showInFolder(folder);
                          }
                      });
+    QObject::connect(&notifications, &gs::app::Notifications::stillInTrayWanted, &devices,
+                     [&devices] { devices.requestMainWindow(); });
     gs::app::AiAssistant assistant(settings, aiKeyPrefix());
     assistant.setProviders(&aiProviders);
     gs::app::AiChats chats(

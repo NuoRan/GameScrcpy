@@ -75,7 +75,7 @@ struct Tray {
 
 struct NoticeSwitches {
     bool mcp = true;
-    bool recording = true;
+    bool clip = true;
     bool logic = true;
     bool update = true;
 
@@ -86,9 +86,9 @@ struct NoticeSwitches {
                   {.title = GS_TRANSLATE_NOOP("Settings", "AI connects through MCP"),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "notification mcp ai claude cursor connect approve toast"),
                    .live = true});
-        v.boolean("recording", m.recording,
+        v.boolean("clip", m.clip,
                   {.title = GS_TRANSLATE_NOOP("Settings", "A recording is saved"),
-                   .keywords = GS_TRANSLATE_NOOP("Settings", "notification recording saved video record toast"),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "notification recording saved video clip toast"),
                    .live = true});
         v.boolean("logic", m.logic,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Logic sends a notification"),

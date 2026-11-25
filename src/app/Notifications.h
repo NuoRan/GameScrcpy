@@ -93,9 +93,7 @@ signals:
     void availableChanged();
     void pendingUpdateChanged();
     void mcpApprovalWanted();
-    void recordingOpenWanted(const QString& folder);
-    void recordingRevealWanted(const QString& folder);
-    void updateDownloadWanted(const QString& url);
+    void recordingWanted(const QString& folder, bool reveal);
     void stillInTrayWanted();
 
 private:
