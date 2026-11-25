@@ -414,20 +414,16 @@ class VideoStreamerTest {
 
     @Test
     void r12ARepeatedFrameIsNotTheFirstFrameTheFirstFrameDeadlineWaitsFor() throws Exception {
-        final Script silent = new Script();
-        silent.silent = true;
-        factory.then(silent);
+        factory.then(new Script());
         start(VideoCodec.H264);
 
         expectSession(1);
         final FakeEncoding.Session session = factory.awaitOpened();
-        final long first = session.awaitDeadline();
-        assertTrue(first != EncodingSession.NO_DEADLINE);
+        assertTrue(session.awaitDeadline() != EncodingSession.NO_DEADLINE);
 
         session.queue.add(FakeEncoding.repeated(1_100_000));
         expect(MediaKind.FRAME);
-        final long second = session.awaitDeadline();
-        assertTrue(second != EncodingSession.NO_DEADLINE,
+        assertTrue(session.awaitDeadline() != EncodingSession.NO_DEADLINE,
                 "a repeated frame stood in for the first frame, so a silent encoder would never time out");
     }
 
