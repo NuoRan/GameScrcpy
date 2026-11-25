@@ -111,8 +111,7 @@ public:
     [[nodiscard]] const settings::ExtensionStates& extensions() const;
     void setExtensions(const settings::ExtensionStates& extensions);
     [[nodiscard]] bool mcpEnabled() const;
-    [[nodiscard]] const std::vector<std::string>& mcpClients() const;
-    void setMcpClients(const std::vector<std::string>& clients);
+    [[nodiscard]] settings::McpApproval mcpApproval() const;
 
     [[nodiscard]] bool mirrorToolbarHintShown() const;
     Q_INVOKABLE void markMirrorToolbarHintShown();
@@ -165,7 +164,6 @@ signals:
     void welcomeTourChanged();
     void saveBusy();
     void saveProblemChanged();
-    void mcpClientsChanged();
 
 private:
     void changeAppearance(const settings::Appearance& appearance);

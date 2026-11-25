@@ -1,5 +1,6 @@
 #include "AiAssistant.h"
 #include "AiChats.h"
+#include "AiProfileDraft.h"
 #include "AiProviders.h"
 #include "AiScripts.h"
 #include "AppCatalog.h"
@@ -891,6 +892,7 @@ int main(int argc, char* argv[])
     QObject::connect(&mcpTools, &gs::app::McpTools::toolsChanged, &mcp, &gs::app::McpServer::announceTools);
     gs::app::AiAssistant assistant(settings, aiKeyPrefix());
     assistant.setProviders(&aiProviders);
+    gs::app::AiProfileDraft aiProfileDraft;
     gs::app::AiChats chats(
         [&assistant](const gs::app::AiChoice& choice) { return assistant.provider(true, choice); },
         &assistant.tools(), &help, data / "ai-chats");

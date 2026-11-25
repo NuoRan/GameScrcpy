@@ -821,20 +821,9 @@ bool AppSettings::mcpEnabled() const
     return m_file.document().mcp.enabled;
 }
 
-const std::vector<std::string>& AppSettings::mcpClients() const
+settings::McpApproval AppSettings::mcpApproval() const
 {
-    return m_file.document().mcp.clients;
-}
-
-void AppSettings::setMcpClients(const std::vector<std::string>& clients)
-{
-    if (clients == m_file.document().mcp.clients) {
-        return;
-    }
-    settings::Settings next = m_file.document();
-    next.mcp.clients = clients;
-    m_file.update(next);
-    emit mcpClientsChanged();
+    return m_file.document().mcp.approval;
 }
 
 bool AppSettings::mirrorToolbarHintShown() const

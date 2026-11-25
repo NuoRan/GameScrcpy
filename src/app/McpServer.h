@@ -9,6 +9,7 @@
 #include <QLocalServer>
 #include <QObject>
 #include <QPointer>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
@@ -34,6 +35,8 @@ class AppSettings;
 class McpDrafts;
 
 [[nodiscard]] QString mcpPipeName();
+
+[[nodiscard]] QStringList mcpClientAbilities();
 
 enum class McpAnswer : std::uint8_t { Allowed, Refused, Unanswered, AllowedForAWhile };
 
@@ -91,10 +94,13 @@ class McpServer final : public QObject
     Q_PROPERTY(QString problemDetail READ problemDetail NOTIFY stateChanged FINAL)
     Q_PROPERTY(QStringList connected READ connected NOTIFY stateChanged FINAL)
     Q_PROPERTY(QStringList clients READ clients NOTIFY clientsChanged FINAL)
+    Q_PROPERTY(QVariantList approvedClients READ approvedClients NOTIFY clientsChanged FINAL)
     Q_PROPERTY(QString approval READ approval NOTIFY approvalChanged FINAL)
     Q_PROPERTY(QVariantMap confirmation READ confirmation NOTIFY confirmationChanged FINAL)
     Q_PROPERTY(QVariantList allowedNow READ allowedNow NOTIFY allowedChanged FINAL)
     Q_PROPERTY(QVariantMap draftProfiles READ draftProfiles NOTIFY draftsChanged FINAL)
+    Q_PROPERTY(QVariantList pendingDrafts READ pendingDrafts NOTIFY draftsChanged FINAL)
+    Q_PROPERTY(bool approvalLastsRun READ approvalLastsRun NOTIFY approvalLastsRunChanged FINAL)
 
 public:
     static constexpr auto kAnswerLimit = std::chrono::minutes(2);
@@ -117,10 +123,13 @@ public:
     [[nodiscard]] QString problemDetail() const { return m_problemDetail; }
     [[nodiscard]] QStringList connected() const;
     [[nodiscard]] QStringList clients() const;
+    [[nodiscard]] QVariantList approvedClients() const;
     [[nodiscard]] QString approval() const;
     [[nodiscard]] QVariantMap confirmation() const;
     [[nodiscard]] QVariantList allowedNow() const;
     [[nodiscard]] QVariantMap draftProfiles() const;
+    [[nodiscard]] QVariantList pendingDrafts() const;
+    [[nodiscard]] bool approvalLastsRun() const;
     [[nodiscard]] const QString& pipe() const noexcept { return m_pipe; }
     [[nodiscard]] McpDrafts& drafts() noexcept { return m_drafts; }
     [[nodiscard]] QJsonArray localTools() const;
@@ -133,8 +142,16 @@ public:
     Q_INVOKABLE bool copySkill() const;
 
     Q_INVOKABLE void approve(const QString& client, bool allowed, bool remember);
+    Q_INVOKABLE void approveForRun(const QString& client);
+    Q_INVOKABLE void approveOnce(const QString& client);
+    Q_INVOKABLE void refuseClient(const QString& client);
     Q_INVOKABLE void answer(quint64 id, bool allowed, bool quiet = false);
     Q_INVOKABLE void revoke(const QString& client);
+    Q_INVOKABLE void showApproval();
+    [[nodiscard]] Q_INVOKABLE QStringList approvalAbilities() const;
+    Q_INVOKABLE QVariantMap draftPreview(const QString& target, const QString& client = QString()) const;
+    Q_INVOKABLE QVariantMap applyDraft(const QString& target, const QString& client = QString());
+    Q_INVOKABLE void discardDraft(const QString& target, const QString& client = QString());
     Q_INVOKABLE void endAllowed(const QString& client, const QString& key);
     Q_INVOKABLE QString configuration() const;
     Q_INVOKABLE bool copyConfiguration() const;
@@ -148,9 +165,17 @@ signals:
     void allowedChanged();
     void draftsChanged();
     void attentionWanted();
+    void clientWanted(const QString& client, const QStringList& abilities);
+    void approvalLastsRunChanged();
+    void draftWritten(const QString& client, const QString& target);
 
 private:
     enum class Trust : std::uint8_t { Unknown, Waiting, Allowed, Refused };
+
+    struct Approved {
+        QString client;
+        qint64 since = 0;
+    };
 
     struct Session {
         quint64 number = 0;
@@ -197,6 +222,9 @@ private:
     void forgetWaiting(const QString& client);
     [[nodiscard]] Session* session(quint64 number);
     [[nodiscard]] bool remembered(const QString& client) const;
+    void grantApproval(const QString& client, bool allowed, bool run);
+    void setApproved(const QString& client);
+    void forgetApproval(const QString& client);
 
     static inline McpServer* s_instance = nullptr;
 
@@ -213,9 +241,12 @@ private:
     std::map<quint64, Running> m_calls;
     std::vector<Pending> m_pending;
     QStringList m_waiting;
+    std::vector<Approved> m_approved;
+    QSet<QString> m_knownDrafts;
     quint64 m_lastSession = 0;
     quint64 m_lastCall = 0;
     bool m_on = false;
+    bool m_approvalRun = true;
 };
 
 }
