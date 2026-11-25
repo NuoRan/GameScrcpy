@@ -38,7 +38,7 @@ constexpr Entry kEntries[] = {
     {"node:key", QT_TRANSLATE_NOOP("Blueprint", "Key %1")},
     {"node:keyEvent", QT_TRANSLATE_NOOP("Blueprint", "On Key Pressed")},
     {"node:if", QT_TRANSLATE_NOOP("Blueprint", "Branch")},
-    {"node:defaultAction", QT_TRANSLATE_NOOP("Blueprint", "Default Action")},
+    {"node:defaultAction", QT_TRANSLATE_NOOP("Blueprint", "Default Behavior")},
     {"node:repeat", QT_TRANSLATE_NOOP("Blueprint", "Repeat N Times")},
     {"node:forOf", QT_TRANSLATE_NOOP("Blueprint", "For Each Loop")},
     {"node:while", QT_TRANSLATE_NOOP("Blueprint", "While Loop")},

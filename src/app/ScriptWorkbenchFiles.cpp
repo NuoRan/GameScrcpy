@@ -6,6 +6,7 @@
 #include <gs/bp/Api.h>
 #include <gs/bp/Blueprint.h>
 #include <gs/bp/Context.h>
+#include <gs/bp/Folder.h>
 #include <gs/platform/AtomicFile.h>
 #include <gs/script/ApiFiles.h>
 
@@ -475,6 +476,14 @@ QString renamedFilePath(QStringView path, const QString& typed, QString& problem
     return folder + name;
 }
 
+QString keyControlOfFile(const QString& folder, QStringView path)
+{
+    if (gs::bp::roleOfFile(path.toString().toStdString()) != gs::bp::FileRole::Key) {
+        return {};
+    }
+    return toQString(gs::bp::controlOfKeyFile(toPath(folder), path.toString().toStdString()));
+}
+
 namespace {
 
 std::shared_ptr<const gs::bp::Api> plainApi()
@@ -537,6 +546,9 @@ gs::bp::AssetKind blueprintKindOfPath(QStringView path, bool taskFolder, bool co
         return gs::bp::AssetKind::Library;
     }
     if (slash == qsizetype{8} && same(path.first(8), QStringView(u"controls")) && !name.isEmpty()) {
+        return gs::bp::AssetKind::Control;
+    }
+    if (gs::bp::roleOfFile(path.toString().toStdString()) == gs::bp::FileRole::Key && !name.isEmpty()) {
         return gs::bp::AssetKind::Control;
     }
     return gs::bp::AssetKind::Library;

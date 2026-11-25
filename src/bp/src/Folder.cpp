@@ -401,4 +401,33 @@ FolderPlan planKeyRename(const std::filesystem::path& folder, const input::Profi
     return plan;
 }
 
+bool keyFileIsDefault(const std::filesystem::path& folder, std::string_view file, const Context& environment)
+{
+    if (roleOfFile(file) != FileRole::Key) {
+        return false;
+    }
+    std::string text;
+    {
+        std::error_code failure;
+        const std::filesystem::path where = folder / pathOf(file);
+        if (!std::filesystem::is_regular_file(where, failure)) {
+            return false;
+        }
+        const std::uintmax_t size = std::filesystem::file_size(where, failure);
+        if (failure || size > kMostBytes) {
+            return false;
+        }
+        std::ifstream in(where, std::ios::binary);
+        if (!in) {
+            return false;
+        }
+        text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    const ReadResult read = readAsset(text);
+    if (!read.asset || read.asset->kind != AssetKind::Control) {
+        return false;
+    }
+    return isControlStarter(*read.asset, environment);
+}
+
 }

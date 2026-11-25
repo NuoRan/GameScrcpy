@@ -154,6 +154,7 @@ Asset controlStarter(const Context& environment, std::string_view control)
         const std::string actionId = "n" + std::to_string(index * 2 + 2);
         const double y = 60 + kRowGap * static_cast<double>(index);
         Node event = makeNode(eventId, "event.control", kEventX, y);
+        event.data["control"] = std::string(control);
         event.data["event"] = events[index];
         canvas.nodes.push_back(std::move(event));
         Node action = makeNode(actionId, "default.action", kActionX, y);
@@ -168,6 +169,23 @@ Asset controlStarter(const Context& environment, std::string_view control)
     }
     asset.graphs.push_back(std::move(canvas));
     return asset;
+}
+
+namespace {
+
+bool sameNodeData(const Node& left, const Node& right, std::string_view control)
+{
+    if (left.type != "event.control" && left.type != "get.control") {
+        return left.data.dump() == right.data.dump();
+    }
+    if (!left.data.is_object() || left.data.contains("control")) {
+        return left.data.dump() == right.data.dump();
+    }
+    nlohmann::json filled = left.data;
+    filled["control"] = std::string(control);
+    return filled.dump() == right.data.dump();
+}
+
 }
 
 bool isControlStarter(const Asset& asset, const Context& environment)
@@ -196,7 +214,7 @@ bool isControlStarter(const Asset& asset, const Context& environment)
         const Node& left = mine.nodes[index];
         const Node& right = theirs.nodes[index];
         if (left.id != right.id || left.type != right.type || left.x != right.x || left.y != right.y
-            || left.data.dump() != right.data.dump() || left.values.dump() != right.values.dump()) {
+            || !sameNodeData(left, right, control) || left.values.dump() != right.values.dump()) {
             return false;
         }
     }

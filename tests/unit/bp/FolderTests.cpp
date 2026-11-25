@@ -195,3 +195,22 @@ TEST_CASE("R11: renaming a component or its keys renames its file, keeping the t
     CHECK_FALSE(wrong.problem.empty());
     CHECK_FALSE(wrong.write);
 }
+
+TEST_CASE("R12: a key file on disk says whether it is still its default logic")
+{
+    bp_test::Scratch scratch;
+    std::shared_ptr<gs::bp::Context> context = bp_test::context("按键/F 开火.gsbp");
+    context->controls = {{.id = "fire", .name = "开火", .type = "Hold", .key = "F"}};
+    context->ownControl = "fire";
+    const gs::bp::Asset fresh = gs::bp::controlStarter(*context, "fire");
+    writeFile(scratch.path() / bp_test::utf8Path("按键/F 开火.gsbp"), gs::bp::writeAsset(fresh));
+    CHECK(gs::bp::keyFileIsDefault(scratch.path(), "按键/F 开火.gsbp", *context));
+
+    gs::bp::Asset edited = fresh;
+    edited.graphs.front().comments.front().title = "Mine";
+    writeFile(scratch.path() / bp_test::utf8Path("按键/F 开火.gsbp"), gs::bp::writeAsset(edited));
+    CHECK_FALSE(gs::bp::keyFileIsDefault(scratch.path(), "按键/F 开火.gsbp", *context));
+
+    CHECK_FALSE(gs::bp::keyFileIsDefault(scratch.path(), "全局/方案启动.gsbp", *context));
+    CHECK_FALSE(gs::bp::keyFileIsDefault(scratch.path(), "按键/不在这里.gsbp", *context));
+}

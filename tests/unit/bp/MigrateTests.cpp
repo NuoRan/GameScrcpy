@@ -370,3 +370,50 @@ TEST_CASE("R11: undo refuses a migration record that names files outside its own
     CHECK_FALSE(gs::bp::restoreMigration(folder, problem));
     CHECK(readFile(scratch.path() / "outside.gsbp") == "keep");
 }
+
+TEST_CASE("R12: renaming a file a migration wrote moves it in the record, so undo still removes it")
+{
+    bp_test::Scratch scratch;
+    const std::filesystem::path folder = scratch.path() / "old";
+    writeFile(folder / "profile.json", oldProfileJson());
+    writeFile(folder / "logic.gsbp", oldLogicJson());
+    REQUIRE(gs::bp::migrateProfile(folder).done);
+    const gs::bp::MigrationState before = gs::bp::migrationState(folder);
+    REQUIRE(std::ranges::find(before.written, "按键/F 开火.gsbp") != before.written.end());
+
+    REQUIRE(std::filesystem::exists(under(folder, "按键/F 开火.gsbp")));
+    std::filesystem::rename(under(folder, "按键/F 开火.gsbp"), under(folder, "按键/G 开火.gsbp"));
+    CHECK_FALSE(gs::bp::renameMigratedFile(folder, "按键/F 开火.gsbp", "按键/F 开火.gsbp"));
+    CHECK_FALSE(gs::bp::renameMigratedFile(folder, "按键/F 开火.gsbp", "controls/G.gsbp"));
+    REQUIRE(gs::bp::renameMigratedFile(folder, "按键/F 开火.gsbp", "按键/G 开火.gsbp"));
+    const gs::bp::MigrationState after = gs::bp::migrationState(folder);
+    CHECK(std::ranges::find(after.written, "按键/F 开火.gsbp") == after.written.end());
+    CHECK(std::ranges::find(after.written, "按键/G 开火.gsbp") != after.written.end());
+
+    std::string problem;
+    REQUIRE(gs::bp::restoreMigration(folder, problem));
+    CHECK_FALSE(std::filesystem::exists(under(folder, "按键/G 开火.gsbp")));
+    CHECK_FALSE(std::filesystem::exists(under(folder, "按键")));
+    CHECK(readFile(folder / "logic.gsbp") == oldLogicJson());
+}
+
+TEST_CASE("R12: the migration notice is said once and remembered across a reopen")
+{
+    bp_test::Scratch scratch;
+    const std::filesystem::path folder = scratch.path() / "old";
+    writeFile(folder / "profile.json", oldProfileJson());
+    writeFile(folder / "logic.gsbp", oldLogicJson());
+    REQUIRE_FALSE(gs::bp::migrationState(folder).noticeSeen);
+    REQUIRE(gs::bp::migrateProfile(folder).done);
+    CHECK_FALSE(gs::bp::migrationState(folder).noticeSeen);
+    REQUIRE(gs::bp::markMigrationNoticeSeen(folder));
+    CHECK(gs::bp::migrationState(folder).noticeSeen);
+    REQUIRE(gs::bp::markMigrationNoticeSeen(folder));
+    CHECK(gs::bp::migrationState(folder).noticeSeen);
+    CHECK(gs::bp::migrationState(folder).done);
+
+    std::string problem;
+    REQUIRE(gs::bp::restoreMigration(folder, problem));
+    CHECK(gs::bp::migrationState(folder).needed);
+    CHECK_FALSE(gs::bp::markMigrationNoticeSeen(folder));
+}
