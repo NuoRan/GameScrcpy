@@ -85,24 +85,6 @@ Item {
 
     readonly property var restoreFile: restoreMenu.file
 
-    Menu {
-        id: restoreMenu
-
-        objectName: "bpFileActions"
-        parent: T.Overlay.overlay
-
-        property string file: ""
-        property bool changed: false
-
-        MenuItem {
-            objectName: "bpFileRestore"
-            iconName: "rotate-ccw"
-            text: qsTr("Restore Default Logic")
-            enabled: restoreMenu.changed
-            onTriggered: tree.restoreRequested(restoreMenu.file)
-        }
-    }
-
     Flickable {
         id: scroller
 
@@ -306,6 +288,7 @@ Item {
         id: restoreMenu
 
         objectName: "bpFileActions"
+        parent: T.Overlay.overlay
 
         property string file: ""
         property bool changed: false
