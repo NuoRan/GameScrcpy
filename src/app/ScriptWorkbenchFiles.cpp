@@ -476,6 +476,14 @@ QString renamedFilePath(QStringView path, const QString& typed, QString& problem
     return folder + name;
 }
 
+QString keyControlOfFile(const QString& folder, QStringView path)
+{
+    if (gs::bp::roleOfFile(path.toString().toStdString()) != gs::bp::FileRole::Key) {
+        return {};
+    }
+    return toQString(gs::bp::controlOfKeyFile(toPath(folder), path.toString().toStdString()));
+}
+
 namespace {
 
 std::shared_ptr<const gs::bp::Api> plainApi()

@@ -1149,9 +1149,7 @@ int ScriptWorkbench::open(const QString& path)
         return -1;
     }
     ScriptDocument* document = new ScriptDocument(*this, m_folder, clean, fileKindOf(clean), this);
-    if (gs::bp::roleOfFile(clean.toStdString()) == gs::bp::FileRole::Key) {
-        document->setKeyControl(toQString(gs::bp::controlOfKeyFile(toPath(m_folder), clean.toStdString())));
-    }
+    document->setKeyControl(keyControlOfFile(m_folder, clean));
     return adopt(document, clean);
 }
 
@@ -1856,6 +1854,7 @@ QString ScriptWorkbench::renameFile(const QString& path, const QString& name)
     if (opened >= 0) {
         ScriptDocument* document = m_documents.at(opened);
         document->retarget(target);
+        document->setKeyControl(keyControlOfFile(m_folder, target));
         m_documents.refresh(opened);
         document->setProblems(problemsFor(target));
         watch();

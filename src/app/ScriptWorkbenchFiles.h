@@ -121,6 +121,7 @@ enum class FileNameMode : std::uint8_t { Code, Any };
 [[nodiscard]] QString checkedFileName(const QString& typed, QString& problem,
                                       FileNameMode mode = FileNameMode::Code);
 [[nodiscard]] QString renamedFilePath(QStringView path, const QString& typed, QString& problem);
+[[nodiscard]] QString keyControlOfFile(const QString& folder, QStringView path);
 
 struct NewFileEntry {
     QString id;
