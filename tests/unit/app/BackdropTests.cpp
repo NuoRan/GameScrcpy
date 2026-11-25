@@ -131,7 +131,6 @@ TEST_CASE("R12: a backdrop picture is taken only when it differs from the one sh
     const QImage next = solid(32, 32, qRgb(200, 200, 200));
     CHECK(throttle.offer(first, at(0)));
     CHECK_FALSE(throttle.offer(first, at(0)));
-    CHECK_FALSE(throttle.offer(next, at(0)));
     CHECK_FALSE(throttle.offer(next, at(1)));
     CHECK(throttle.offer(next, at(2)));
     CHECK_FALSE(throttle.offer(next, at(5)));

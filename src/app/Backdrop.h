@@ -11,6 +11,7 @@
 #include <QRect>
 #include <QString>
 #include <QUrl>
+#include <QVariant>
 #include <QtQml/qqmlregistration.h>
 #include <QQuickImageProvider>
 
