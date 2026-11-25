@@ -346,15 +346,13 @@ public final class VideoStreamer implements Runnable {
                     }
                     case CONFIG -> packets.config(number, output.data);
                     case FRAME -> {
-                        if (!frameSeen) {
-                            frameSeen = true;
-                        }
                         final int flags;
                         final long delayUs;
                         if (output.repeated) {
                             flags = Media.FLAG_REPEATED | Media.FLAG_DISCARDABLE;
                             delayUs = 0;
                         } else {
+                            frameSeen = true;
                             flags = (output.keyFrame ? Media.FLAG_KEY_FRAME : 0)
                                     | (NalUnits.discardable(attempt.codec(), output.data) ? Media.FLAG_DISCARDABLE : 0);
                             delayUs = MediaClock.encodeDelayUs(output.ptsUs, output.readyUs);
