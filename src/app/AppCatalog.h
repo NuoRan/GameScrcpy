@@ -141,6 +141,7 @@ public:
 
     struct Source {
         std::function<AppAvailability(const QString& serial)> availability;
+        std::function<std::uint32_t()> next;
         std::function<bool(const QString& serial, std::uint32_t requestId)> list;
         std::function<bool(const QString& serial, std::uint32_t requestId, const QString& package, int sizePx)> icon;
         std::function<void(const QString& serial, const QString& package, const QString& label, bool independent,

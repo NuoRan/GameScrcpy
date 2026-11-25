@@ -5,11 +5,22 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <format>
 #include <random>
 #include <utility>
 
 namespace gs::app {
+
+std::uint64_t nextGestureScope() noexcept
+{
+    static std::atomic<std::uint64_t> last{0};
+    std::uint64_t next = last.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (next == 0) {
+        next = last.fetch_add(1, std::memory_order_relaxed) + 1;
+    }
+    return next;
+}
 
 namespace {
 
@@ -811,13 +822,13 @@ void InputHost::releaseScriptKeys(Lane& lane)
     }
 }
 
-bool InputHost::tap(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 at, Microseconds duration,
+bool InputHost::tap(const ControlChannel* channel, GestureId gesture, input::Vec2 at, Microseconds duration,
                     Microseconds now)
 {
     return swipe(channel, gesture, at, at, duration, now);
 }
 
-bool InputHost::swipe(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 from, input::Vec2 to,
+bool InputHost::swipe(const ControlChannel* channel, GestureId gesture, input::Vec2 from, input::Vec2 to,
                       Microseconds duration, Microseconds now)
 {
     Lane* lane = find(channel);
@@ -860,7 +871,7 @@ bool InputHost::swipe(const ControlChannel* channel, std::uint64_t gesture, inpu
     return true;
 }
 
-bool InputHost::holdGesture(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 at, Microseconds now)
+bool InputHost::holdGesture(const ControlChannel* channel, GestureId gesture, input::Vec2 at, Microseconds now)
 {
     if (!swipe(channel, gesture, at, at, Microseconds{0}, now)) {
         return false;
@@ -873,7 +884,7 @@ bool InputHost::holdGesture(const ControlChannel* channel, std::uint64_t gesture
     return true;
 }
 
-void InputHost::moveGesture(const ControlChannel* channel, std::uint64_t gesture, input::Vec2 to, Microseconds duration,
+void InputHost::moveGesture(const ControlChannel* channel, GestureId gesture, input::Vec2 to, Microseconds duration,
                             Microseconds now)
 {
     Lane* lane = find(channel);
@@ -1666,7 +1677,7 @@ void InputHost::endTouches(Lane& lane, Microseconds now)
     }
 }
 
-void InputHost::liftGesture(const ControlChannel* channel, std::uint64_t gesture, Microseconds now)
+void InputHost::liftGesture(const ControlChannel* channel, GestureId gesture, Microseconds now)
 {
     Lane* lane = find(channel);
     if (lane == nullptr) {

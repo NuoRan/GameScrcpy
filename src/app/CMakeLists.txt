@@ -266,6 +266,10 @@ qt_add_qml_module(GameScrcpy
         DebugRecord.h
         DeviceIdentifier.cpp
         DeviceIdentifier.h
+        DeviceIdentity.cpp
+        DeviceIdentity.h
+        IdSpaces.cpp
+        IdSpaces.h
         DeviceManager.cpp
         DeviceManager.h
         DevicePresentation.cpp
