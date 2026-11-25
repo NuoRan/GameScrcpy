@@ -803,11 +803,7 @@ bool ComponentLibrary::remove(const QString& ref)
             return false;
         }
     } else if (!QFile::moveToTrash(folder)) {
-        std::error_code error;
-        std::filesystem::remove_all(toPath(folder), error);
-        if (error) {
-            return false;
-        }
+        return false;
     }
     reload();
     return true;

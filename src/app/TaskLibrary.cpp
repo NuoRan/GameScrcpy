@@ -595,9 +595,11 @@ bool TaskLibrary::remove(const QString& id)
         return false;
     }
     const QString folder = entry->folder;
-    const QString problem = m_keep ? m_keep(folder, entry->name, QString()) : QString{};
-    const bool kept = m_keep ? problem.isEmpty() : QFile::moveToTrash(folder);
-    if (!kept) {
+    if (m_keep) {
+        if (!m_keep(folder, entry->name, QString()).isEmpty()) {
+            return false;
+        }
+    } else if (!QFile::moveToTrash(folder)) {
         return false;
     }
     emit taskRemoved(id);

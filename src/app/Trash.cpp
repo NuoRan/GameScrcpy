@@ -57,7 +57,8 @@ bool inside(const std::filesystem::path& path, const std::filesystem::path& fold
     return true;
 }
 
-bool moveAcrossVolumes(const std::filesystem::path& from, const std::filesystem::path& to, std::error_code& error)
+bool moveAcrossVolumes(const std::filesystem::path& from, const std::filesystem::path& to,
+                       std::error_code& error)
 {
     std::filesystem::rename(from, to, error);
     if (!error) {
@@ -215,7 +216,8 @@ void Trash::setKeepDays(int days)
     purge();
 }
 
-TrashPut Trash::keep(const QString& path, const QString& kind, const QString& name, const QString& owner)
+TrashPut Trash::keep(const QString& path, const QString& kind, const QString& name,
+                     const QString& owner)
 {
     TrashPut outcome;
     const QString clean = QDir::cleanPath(QDir::fromNativeSeparators(path));
@@ -382,7 +384,8 @@ bool Trash::readEntry(const std::filesystem::path& folder, TrashEntry& entry) co
 {
     std::string bytes;
     const std::error_code error =
-        platform::readFile(folder / toPath(QString::fromLatin1(kInfoFile)), 64 * 1024, bytes, platform::WhenBusy::GiveUp);
+        platform::readFile(folder / toPath(QString::fromLatin1(kInfoFile)), 64 * 1024, bytes,
+                           platform::WhenBusy::GiveUp);
     if (error) {
         return false;
     }
@@ -401,7 +404,8 @@ bool Trash::readEntry(const std::filesystem::path& folder, TrashEntry& entry) co
         std::error_code ignored;
         const auto written = std::filesystem::last_write_time(folder, ignored);
         if (!ignored) {
-            const auto since = std::chrono::duration_cast<std::chrono::seconds>(written.time_since_epoch()).count();
+            const auto since =
+                std::chrono::duration_cast<std::chrono::seconds>(written.time_since_epoch()).count();
             entry.deletedAt = QDateTime::fromSecsSinceEpoch(since, QTimeZone::UTC);
         }
     }
