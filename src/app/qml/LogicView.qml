@@ -60,21 +60,23 @@ Item {
             return 0
         return (blueprintModel.breakpointRows ?? []).filter(row => row.enabled === true).length
     }
-    readonly property var migrationNotice: view.bench.migration ?? ({})
-    readonly property bool migrationShown: view.blueprint && (view.migrationNotice.notice === true
-                                                              || view.migrationProblem !== "")
-    property string migrationProblem: String(view.migrationNotice.problem ?? "")
-    property string migrationDetail: String(view.migrationNotice.problemDetail ?? "")
+    readonly property var migrationState: view.bench.migration ?? ({})
+    readonly property bool migrationShown: view.blueprint && (view.migrationProblem !== ""
+                                                              || (view.bench.migration ?? ({})).notice === true)
+    property string migrationProblem: ""
+    property string migrationDetail: ""
 
     onMigrationNoticeChanged: {
-        view.migrationProblem = String(view.migrationNotice.problem ?? "")
-        view.migrationDetail = String(view.migrationNotice.problemDetail ?? "")
+        const notice = view.bench.migration ?? ({})
+        if (String(notice.problem ?? "") !== "" || String(notice.problemDetail ?? "") !== "") {
+            view.migrationProblem = String(notice.problem ?? "")
+            view.migrationDetail = String(notice.problemDetail ?? "")
+        }
     }
     readonly property string currentKeyControl: {
         const document = view.blueprintDocument
         return document !== null ? String(document.keyControl ?? "") : ""
     }
-    property string keymapControl: ""
     readonly property int checkErrorCount: (view.bench.problems ?? []).filter(row => (row.severity ?? "") === "error").length
     readonly property int checkWarningCount: (view.bench.problems ?? []).filter(row => (row.severity ?? "") === "warning").length
     readonly property var codeColors: ({
@@ -161,11 +163,6 @@ Item {
         const index = view.bench.openKeyFile(control)
         if (index >= 0)
             view.bench.current = index
-    }
-
-    function currentControl(): string {
-        const document = view.blueprintDocument
-        return document !== null ? String(document.keyControl ?? "") : ""
     }
 
     function restoreDefault(file: string) {
