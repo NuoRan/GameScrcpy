@@ -24,8 +24,8 @@ namespace gs::app {
 
 namespace {
 
-constexpr std::string_view kRecognize = "vision.recognize";
-constexpr std::string_view kEngines = "vision.engines";
+constexpr std::string_view kRecognize = script::channels::kVision[1].name;
+constexpr std::string_view kEngines = script::channels::kVision[0].name;
 constexpr std::size_t kMostLanguageBytes = 35;
 constexpr double kEdge = 1e-9;
 
@@ -583,13 +583,21 @@ VisionEngines::~VisionEngines()
 void VisionEngines::offerServices()
 {
     LogicServices& services = LogicServices::instance();
-    services.offerCall(std::string(kEngines), [shared = m_shared](const LogicCaller&, std::string_view) {
-        return callWith(shared, kEngines);
-    });
-    services.offerRequest(
-        std::string(kRecognize),
-        [this](const LogicCaller& caller, quint64 id, const QString& json) { request(caller, kRecognize, id, json); },
-        [this](const LogicCaller& caller, quint64 id) { dropRequest(caller, id); });
+    for (const script::ChannelService& entry : script::channels::kVision) {
+        const std::string name(entry.name);
+        if (entry.call) {
+            services.offerCall(name, [shared = m_shared, name](const LogicCaller&, std::string_view) {
+                return callWith(shared, name);
+            });
+        }
+        if (entry.request) {
+            services.offerRequest(
+                name, [this, name](const LogicCaller& caller, quint64 id, const QString& json) {
+                    request(caller, name, id, json);
+                },
+                [this](const LogicCaller& caller, quint64 id) { dropRequest(caller, id); });
+        }
+    }
     connect(&services, &LogicServices::logicEnded, this, [this](quint64 logic) { endLogic(logic); });
     m_offered = true;
 }

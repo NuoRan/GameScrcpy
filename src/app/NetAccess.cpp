@@ -6,6 +6,7 @@
 #include "WebSocketClient.h"
 
 #include <gs/ext/Manifest.h>
+#include <gs/script/Permissions.h>
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -32,12 +33,12 @@ namespace gs::app {
 
 namespace {
 
-constexpr std::string_view kFetch = "net.fetch";
-constexpr std::string_view kFetchPart = "net.fetch.part";
-constexpr std::string_view kSocket = "net.socket";
-constexpr std::string_view kSocketPart = "net.socket.part";
-constexpr std::string_view kSocketSend = "net.socket.send";
-constexpr std::string_view kSocketClose = "net.socket.close";
+constexpr std::string_view kFetch = script::channels::kNet[0].name;
+constexpr std::string_view kFetchPart = script::channels::kNet[1].name;
+constexpr std::string_view kSocket = script::channels::kNet[2].name;
+constexpr std::string_view kSocketPart = script::channels::kNet[3].name;
+constexpr std::string_view kSocketSend = script::channels::kNet[4].name;
+constexpr std::string_view kSocketClose = script::channels::kNet[5].name;
 constexpr int kMostRedirects = 5;
 constexpr qsizetype kMostHeaders = 64;
 constexpr qsizetype kMostHeaderValue = 4096;
@@ -214,16 +215,20 @@ NetAccess::~NetAccess()
 void NetAccess::offerServices()
 {
     LogicServices& services = LogicServices::instance();
-    for (const std::string_view name : {kFetchPart, kSocketPart, kSocketSend, kSocketClose}) {
-        services.offerCall(std::string(name), [shared = m_shared, name](const LogicCaller& caller, std::string_view json) {
-            return callWith(shared, caller, name, json);
-        });
-    }
-    for (const std::string_view name : {kFetch, kSocket}) {
-        services.offerRequest(
-            std::string(name),
-            [this, name](const LogicCaller& caller, quint64 id, const QString& json) { request(caller, name, id, json); },
-            [this](const LogicCaller& caller, quint64 id) { drop(caller, id); });
+    for (const script::ChannelService& entry : script::channels::kNet) {
+        const std::string name(entry.name);
+        if (entry.call) {
+            services.offerCall(name, [shared = m_shared, name](const LogicCaller& caller, std::string_view json) {
+                return callWith(shared, caller, name, json);
+            });
+        }
+        if (entry.request) {
+            services.offerRequest(
+                name, [this, name](const LogicCaller& caller, quint64 id, const QString& json) {
+                    request(caller, name, id, json);
+                },
+                [this](const LogicCaller& caller, quint64 id) { drop(caller, id); });
+        }
     }
     connect(&services, &LogicServices::logicEnded, this, [this](quint64 logic) { endLogic(logic); });
     m_offered = true;

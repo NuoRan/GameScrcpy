@@ -102,6 +102,27 @@ bool emptyStarter(const Asset& asset)
            graph.comments.empty() && graph.locals.empty() && graph.inputs.empty() && graph.outputs.empty();
 }
 
+bool controlInfoMissing(const Asset& asset, const Context& environment)
+{
+    if (asset.kind != AssetKind::Control || environment.ownControl.empty()) {
+        return false;
+    }
+    return std::ranges::none_of(environment.controls, [&environment](const ControlInfo& control) {
+        return control.id == environment.ownControl;
+    });
+}
+
+std::string controlNotReadyText(const Context& environment)
+{
+    if (environment.labels != nullptr) {
+        std::string made = environment.labels->text("diag:controlNotReady");
+        if (!made.empty()) {
+            return made;
+        }
+    }
+    return "The details of this component have not arrived yet; the blueprint shows its events once they do";
+}
+
 }
 
 Blueprint::Blueprint(std::shared_ptr<const Asset> asset, std::shared_ptr<const Context> context, Sizes sizes)
@@ -109,7 +130,7 @@ Blueprint::Blueprint(std::shared_ptr<const Asset> asset, std::shared_ptr<const C
       m_context(context != nullptr ? std::move(context) : std::make_shared<const Context>()),
       m_sizes(std::move(sizes))
 {
-    if (emptyStarter(*m_asset) && !awaitsControl()) {
+    if (emptyStarter(*m_asset)) {
         m_asset = std::make_shared<const Asset>(starter(AssetKind::Control, *m_context));
     }
     const bool heals = !m_asset->interfaces.empty() || std::ranges::any_of(m_asset->graphs, [](const Graph& graph) {
@@ -122,12 +143,7 @@ Blueprint::Blueprint(std::shared_ptr<const Asset> asset, std::shared_ptr<const C
 
 bool Blueprint::awaitsControl() const
 {
-    if (m_asset->kind != AssetKind::Control || m_context->ownControl.empty()) {
-        return false;
-    }
-    return std::ranges::none_of(m_context->controls, [this](const ControlInfo& control) {
-        return control.id == m_context->ownControl;
-    });
+    return controlInfoMissing(*m_asset, *m_context);
 }
 
 Asset Blueprint::starter(AssetKind kind, const Context& environment)
@@ -188,6 +204,14 @@ const std::vector<Diagnostic>& Blueprint::diagnostics() const
     if (!m_diagnostics) {
         m_diagnostics = validate(asset(), context());
         m_diagnostics->insert(m_diagnostics->end(), m_interfaceProblems.begin(), m_interfaceProblems.end());
+        if (emptyStarter(*m_asset) && awaitsControl()) {
+            m_diagnostics->push_back(Diagnostic{.severity = Severity::Warning,
+                                                .code = "bp.controlNotReady",
+                                                .graph = mainPage(),
+                                                .node = {},
+                                                .pin = {},
+                                                .text = controlNotReadyText(context())});
+        }
     }
     return *m_diagnostics;
 }

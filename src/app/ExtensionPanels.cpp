@@ -9,6 +9,7 @@
 #include "ThemeTokens.h"
 
 #include <gs/ext/Archive.h>
+#include <gs/script/Permissions.h>
 
 #include <QFile>
 #include <QJSEngine>
@@ -74,8 +75,10 @@ constexpr std::size_t kMostQrBytes = 1000;
 constexpr std::size_t kMostToolbarTitleLength = 40;
 constexpr std::size_t kMostStateTextLength = 40;
 
-constexpr std::array<std::string_view, 7> kServices{"ui.render", "ui.status", "ui.menu", "ui.close",
-                                                    "ui.toolbar", "ui.contextMenu", "ui.tray"};
+constexpr std::array<std::string_view, 7> kServices{
+    script::channels::kPanels[0].name, script::channels::kPanels[1].name, script::channels::kPanels[2].name,
+    script::channels::kPanels[3].name, script::channels::kPanels[4].name, script::channels::kPanels[5].name,
+    script::channels::kPanels[6].name};
 constexpr std::array<std::string_view, 7> kEventTypes{"click", "change", "submit", "select", "open", "close", "choose"};
 constexpr std::array<std::string_view, 4> kDeviceStates{"ready", "busy", "problem", "offline"};
 constexpr std::array<std::string_view, 6> kTones{"normal", "muted", "accent", "good", "warn", "bad"};

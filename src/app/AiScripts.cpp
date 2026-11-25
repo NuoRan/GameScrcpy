@@ -54,7 +54,7 @@ QString jsonText(const QString& text)
 
 std::string_view permissionName() noexcept
 {
-    return script::channelRule(AiScripts::kService).permission;
+    return script::channels::kAi[0].permission;
 }
 
 QString turnedOff()

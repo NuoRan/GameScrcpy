@@ -4,6 +4,7 @@
 
 #include <gs/base/JsonNesting.h>
 #include <gs/exthost/Module.h>
+#include <gs/script/Permissions.h>
 
 #include <nlohmann/json.hpp>
 
@@ -20,9 +21,9 @@ namespace gs::app {
 
 namespace {
 
-constexpr std::string_view kStart = "native.jobStart";
-constexpr std::string_view kCancel = "native.jobCancel";
-constexpr std::string_view kResult = "native.jobResult";
+constexpr std::string_view kStart = script::channels::kNativeJobs[0].name;
+constexpr std::string_view kCancel = script::channels::kNativeJobs[1].name;
+constexpr std::string_view kResult = script::channels::kNativeJobs[2].name;
 
 bool numeric(const nlohmann::json& value, std::string_view key)
 {

@@ -855,6 +855,9 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
                 }
             });
     connect(&m_devices, &DeviceManager::taskRunsChanged, this, &ScriptWorkbench::refreshRun);
+    if (const ComponentLibrary* library = ComponentLibrary::instance()) {
+        connect(library, &ComponentLibrary::componentsChanged, this, &ScriptWorkbench::sourcesChanged);
+    }
     connect(&m_devices, &QAbstractItemModel::dataChanged, this,
             [this](const QModelIndex& first, const QModelIndex& last, const QList<int>& roles) {
                 if (m_phone.isEmpty() || (!roles.isEmpty() && !roles.contains(DeviceManager::ThumbnailRole))) {

@@ -36,6 +36,7 @@ public:
         {"pin:start", "Start"},             {"pin:count", "Count"},
         {"group:list", "List"},             {"group:dict", "Map"},
         {"group:set", "Set"},
+        {"diag:countRange", "The count must be from %1 to %2"},
     };
 
     [[nodiscard]] std::string text(std::string_view key) const override
@@ -535,5 +536,38 @@ TEST_CASE("R10: the picker offers the list blocks in the list group")
     CHECK(titles["list.last"] == "Last");
     CHECK(titles["list.swap"] == "Swap");
     CHECK(titles["list.resize"] == "Resize");
+}
+
+TEST_CASE("R12: a count of a make block outside its range is refused with bp.countRange instead of clamped")
+{
+    const gs::bp::Context context = collectionContext();
+    const gs::bp::NodeSpec tooFew = specOfType(context, "array.make", {{"count", 0}});
+    CHECK(joined(tooFew.inputs) == "0");
+    CHECK(tooFew.problem == "The count must be from 1 to 16");
+    const gs::bp::NodeSpec tooMany = specOfType(context, "array.make", {{"count", 17}});
+    CHECK(joined(tooMany.inputs) == "0");
+    CHECK(tooMany.problem == "The count must be from 1 to 16");
+    const gs::bp::NodeSpec pairs = specOfType(context, "map.make", {{"count", 9}});
+    CHECK(pairs.inputs.empty());
+    CHECK(pairs.problem == "The count must be from 0 to 8");
+    const gs::bp::NodeSpec items = specOfType(context, "set.make", {{"count", -1}});
+    CHECK(items.inputs.empty());
+    CHECK(items.problem == "The count must be from 0 to 8");
+
+    const nlohmann::json file = fileOf(
+        nlohmann::json::array({graphOf(nlohmann::json::array({nodeOf("n1", "event.load"),
+                                                             nodeOf("n2", "array.make", {{"count", 17}}),
+                                                             nodeOf("n3", "map.make", {{"count", 99}})}))}));
+    bool counted = false;
+    bool bounded = false;
+    for (const gs::bp::Diagnostic& each : gs::bp::validate(assetOf(file), context)) {
+        if (each.code != "bp.countRange") {
+            continue;
+        }
+        counted = counted || each.node == "n2";
+        bounded = bounded || each.node == "n3";
+    }
+    CHECK(counted);
+    CHECK(bounded);
 }
 

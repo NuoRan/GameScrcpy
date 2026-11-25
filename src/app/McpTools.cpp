@@ -22,6 +22,7 @@
 #include <gs/script/Replay.h>
 #include <gs/script/Report.h>
 #include <gs/script/Resources.h>
+#include <gs/script/Permissions.h>
 #include <gs/script/Session.h>
 #include <gs/vision/Matcher.h>
 
@@ -1399,15 +1400,22 @@ McpTools::McpTools(McpToolSetup setup, const Clock& clock, QObject* parent)
     connect(&m_deadline, &QTimer::timeout, this, &McpTools::expire);
     const QPointer<McpTools> self(this);
     LogicServices& services = LogicServices::instance();
-    services.offerCall("mcp.register", [registry = m_registry, self](const LogicCaller& caller, std::string_view json) {
-        return registerTool(*registry, self, caller, json);
-    });
-    services.offerCall("mcp.unregister", [registry = m_registry, self](const LogicCaller& caller, std::string_view json) {
-        return unregisterTool(*registry, self, caller, json);
-    });
-    services.offerCall("mcp.result", [self](const LogicCaller& caller, std::string_view json) {
-        return toolResult(self, caller, json);
-    });
+    for (const script::ChannelService& entry : script::channels::kMcp) {
+        const std::string name(entry.name);
+        if (name == "mcp.register") {
+            services.offerCall(name, [registry = m_registry, self](const LogicCaller& caller, std::string_view json) {
+                return registerTool(*registry, self, caller, json);
+            });
+        } else if (name == "mcp.unregister") {
+            services.offerCall(name, [registry = m_registry, self](const LogicCaller& caller, std::string_view json) {
+                return unregisterTool(*registry, self, caller, json);
+            });
+        } else {
+            services.offerCall(name, [self](const LogicCaller& caller, std::string_view json) {
+                return toolResult(self, caller, json);
+            });
+        }
+    }
     connect(&services, &LogicServices::logicEnded, this, &McpTools::logicEnded);
 }
 

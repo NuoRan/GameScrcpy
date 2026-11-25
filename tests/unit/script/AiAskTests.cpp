@@ -302,6 +302,8 @@ TEST_CASE("SCR-022: the logic of an extension needs the permission ai to ask, th
     CHECK(gs::script::channelRule("ai.ask").permission == "ai");
     CHECK_FALSE(gs::script::channelRule("ai.ask").phone);
     CHECK(gs::script::channelRule("ui.render").permission.empty());
+    CHECK(gs::script::channelRule("media.frames").permission == "media.read");
+    CHECK(gs::script::channelRule("media.frames").phone);
 
     {
         Fixture fixture;

@@ -1,6 +1,7 @@
 #include "AppSettings.h"
 #include "ExtensionHealth.h"
 #include "ExtensionHost.h"
+#include "NativeExtensions.h"
 #include "SettingsCatalog.h"
 #include "ThemeTokens.h"
 
@@ -8,8 +9,10 @@
 
 #include <gs/ext/Archive.h>
 #include <gs/ext/Manifest.h>
+#include <gs/ext/NativeCheck.h>
 #include <gs/input/InputSource.h>
 #include <gs/input/Profile.h>
+#include <gs/script/Services.h>
 
 #include <doctest/doctest.h>
 #include <nlohmann/json.hpp>
@@ -356,6 +359,57 @@ TEST_CASE("ADR-0113: an extension made for native interface 1 stays off as outda
     CHECK(reports(host.problemsOf("bob.old"), gs::ext::Code::HostApiOutdated,
                   R"($["bob.old"].requires["native"])"));
     CHECK_FALSE(activeVersion(host, "bob.old", "1.0.0"));
+}
+
+TEST_CASE("R12: an extension upgrade retires the native module before it is replaced and says so only once each side is done")
+{
+    const Fixture fixture;
+    const auto writeNative = [&fixture](std::string_view version, const fs::path& from) {
+        const fs::path folder = fixture.builtin / "gamescrcpy.native" / pathOf(version);
+        writeFile(folder / "manifest.json",
+                  R"({"schemaVersion": 1, "id": "gamescrcpy.native", "version": ")" + std::string(version) +
+                      R"(", "name": "Native", "license": "MIT", "requires": {"native": "^2.0"},
+                          "contributes": {"native": {"dll": "native.dll"}}})");
+        REQUIRE(fs::copy_file(from, folder / "native.dll"));
+    };
+    writeNative("1.0.0", fs::path(GS_TEST_NATIVE_DLL));
+    AppSettings settings(fixture.data);
+    ExtensionHost host(settings, {fixture.user, fixture.builtin});
+    host.setScanner([](std::string_view, std::string_view) { return gs::ext::ScanVerdict::Clean; });
+    host.start(false);
+    REQUIRE(host.setEnabled("gamescrcpy.native", true));
+    CHECK(activeVersion(host, "gamescrcpy.native", "1.0.0"));
+    INFO(listed(host.problems()));
+    REQUIRE(host.native()->loaded("gamescrcpy.native"));
+    const auto hasNode = [&host](std::string_view node) {
+        return std::ranges::any_of(host.native()->nodes(), [node](const script::NodeInfo& info) {
+            return info.extension == "gamescrcpy.native" && info.name == node;
+        });
+    };
+    REQUIRE(hasNode("add"));
+
+    QStringList order;
+    bool oldStillLoadedWhileRetiring = false;
+    bool newLoadedWhenRetired = false;
+    QObject::connect(&host, &ExtensionHost::nativeRetiring, [&](const QString& id) {
+        order.append(QStringLiteral("retiring"));
+        CHECK(id == QStringLiteral("gamescrcpy.native"));
+        oldStillLoadedWhileRetiring = hasNode("add") && !hasNode("later");
+    });
+    QObject::connect(&host, &ExtensionHost::nativeRetired, [&] {
+        order.append(QStringLiteral("retired"));
+        newLoadedWhenRetired = !hasNode("add") && hasNode("later");
+    });
+
+    writeNative("2.0.0", fs::path(GS_TEST_NATIVE_SIZES_DLL));
+    std::error_code removed;
+    fs::remove_all(fixture.builtin / "gamescrcpy.native" / "1.0.0", removed);
+    REQUIRE_FALSE(fs::exists(fixture.builtin / "gamescrcpy.native" / "1.0.0"));
+    host.start(false);
+    CHECK(order == QStringList{QStringLiteral("retiring"), QStringLiteral("retired")});
+    CHECK(oldStillLoadedWhileRetiring);
+    CHECK(newLoadedWhenRetired);
+    CHECK(host.native()->loaded("gamescrcpy.native"));
 }
 
 TEST_CASE("every permission an extension can ask for is shown by its own title rather than its name")

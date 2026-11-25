@@ -97,7 +97,7 @@ TEST_CASE("R10 BP-APP-125 every blueprint key the editor shows has a text of its
         "reason:transitionExists", "reason:unknownNode", "reason:valueConnected",
         "reason:wrongPage", "diag:missingPin", "diag:badWire", "diag:defaultActionNotFirst",
         "diag:noControl", "diag:missingExternal", "diag:missingMachine", "diag:missingOption",
-        "diag:missingState", "diag:entryCount",
+        "diag:missingState", "diag:entryCount", "diag:controlNotReady",
     };
 
     for (const char* key : keys) {

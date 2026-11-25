@@ -3,6 +3,7 @@
 #include "LogicServices.h"
 
 #include <gs/protocol/Enums.h>
+#include <gs/script/Permissions.h>
 #include <gs/script/Services.h>
 
 #include <QObject>
@@ -27,7 +28,7 @@ class SystemPanelService final
 public:
     using Show = std::function<void(const QString& serial, protocol::SystemPanelAction action)>;
 
-    static constexpr std::string_view kService = "panel.show";
+    static constexpr std::string_view kService = script::channels::kPanelShow[0].name;
 
     SystemPanelService(QObject& context, Show show);
     ~SystemPanelService();

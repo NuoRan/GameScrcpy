@@ -11,8 +11,8 @@ namespace {
 
 void noteChannelService(std::string_view name)
 {
-    if (!script::channelKnown(name) && script::servicePermission(name).empty()) {
-        log::error("extensions", "the service {} has no entry in the permission table", name);
+    if (script::declaredChannel(name) == nullptr) {
+        log::error("extensions", "the service {} is registered without a declaration in the permission table", name);
     }
 }
 

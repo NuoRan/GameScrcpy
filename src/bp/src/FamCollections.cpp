@@ -36,7 +36,24 @@ std::string label(const Context& context, std::string_view key, std::string_view
 
 int countOf(const Node& node, int least, int most)
 {
-    return std::clamp(intData(node, "count", least), least, most);
+    const int count = intData(node, "count", least);
+    return count >= least && count <= most ? count : least;
+}
+
+bool countOutOfRange(const Node& node, int least, int most)
+{
+    if (!node.data.is_object() || !node.data.contains("count")) {
+        return false;
+    }
+    const nlohmann::json& given = node.data.at("count");
+    const int count = given.is_number() ? static_cast<int>(given.get<double>()) : least;
+    return !given.is_number() || count < least || count > most;
+}
+
+std::string countRangeText(const Context& context, int least, int most)
+{
+    return fillTemplate(nodeText(context, "diag:countRange", "The count must be from %1 to %2"),
+                        std::to_string(least), std::to_string(most));
 }
 
 bool ourNode(const Node& node)
@@ -135,6 +152,9 @@ bool arraySpec(const Asset& asset, const Graph& graph, const Node& node, const C
         spec.pure = true;
         spec.tone = Tone::Pure;
         spec.title = label(context, "node:makeArray", "Make Array");
+        if (countOutOfRange(node, kArrayLeast, kArrayMost)) {
+            spec.problem = countRangeText(context, kArrayLeast, kArrayMost);
+        }
         const int count = countOf(node, kArrayLeast, kArrayMost);
         elementsOf(spec, asset, context, count);
         addOutput(spec, asset, context, "result", label(context, "pin:result", "Result"),
@@ -305,6 +325,9 @@ bool mapSpec(const Asset& asset, const Graph& graph, const Node& node, const Con
         spec.pure = true;
         spec.tone = Tone::Pure;
         spec.title = label(context, "node:makeMap", "Make Map");
+        if (countOutOfRange(node, 0, kMapMost)) {
+            spec.problem = countRangeText(context, 0, kMapMost);
+        }
         const int count = countOf(node, 0, kMapMost);
         for (int index = 0; index < count; ++index) {
             const std::string at = std::to_string(index);
@@ -402,6 +425,9 @@ bool setSpec(const Asset& asset, const Graph& graph, const Node& node, const Con
         spec.pure = true;
         spec.tone = Tone::Pure;
         spec.title = label(context, "node:makeSet", "Make Set");
+        if (countOutOfRange(node, 0, kSetMost)) {
+            spec.problem = countRangeText(context, 0, kSetMost);
+        }
         const int count = countOf(node, 0, kSetMost);
         elementsOf(spec, asset, context, count);
         addOutput(spec, asset, context, "result", label(context, "pin:result", "Result"),
@@ -707,6 +733,18 @@ void collectionsCheck(const Asset&, const Graph& graph, const Node& node, const 
                       std::vector<Diagnostic>& out)
 {
     if (!mine(node.type)) {
+        return;
+    }
+    int least = 0;
+    int most = 0;
+    if (countRange(node.type, least, most) && countOutOfRange(node, least, most)) {
+        Diagnostic range;
+        range.severity = Severity::Error;
+        range.code = "bp.countRange";
+        range.graph = graph.id;
+        range.node = node.id;
+        range.text = countRangeText(context, least, most);
+        out.push_back(std::move(range));
         return;
     }
     std::string pin;
