@@ -837,6 +837,140 @@ TEST_CASE("R12: a recording of the sound only exports its sound, without a pictu
     CHECK(std::ranges::any_of(boxesIn(m4a), [](const Box& box) { return box.type == "ftyp"; }));
 }
 
+TEST_CASE("R12: a recording that is still running keeps only the header in its session file and the rest in a journal")
+{
+    const Folder root;
+    const auto clock = std::make_shared<ManualClock>();
+    auto started = record::Recorder::start(record::RecorderOptions{.folder = root.path() / "live.gsrec",
+                                                                   .device = {"Live", 15, 288, 640, 0},
+                                                                   .startedAtMs = 1'793'534'400'000,
+                                                                   .frameRate = 30.0,
+                                                                   .clock = clock});
+    REQUIRE(started);
+    const std::shared_ptr<record::Recorder> recorder = *started;
+    clock->advance(Microseconds{100'000});
+    recorder->event(script::SessionEventKind::Press, "fire");
+    clock->advance(Microseconds{50'000});
+    recorder->operation(script::SessionText{3});
+    clock->advance(Microseconds{250'000});
+    recorder->event(script::SessionEventKind::Release, "fire");
+    recorder->operation(script::SessionText{4});
+
+    const fs::path sessionFile = root.path() / "live.gsrec" / record::kSessionFile;
+    const fs::path journalFile = root.path() / "live.gsrec" / "session.journal";
+    const auto until = std::chrono::steady_clock::now() + 5s;
+    std::size_t journaledLines = 0;
+    while (std::chrono::steady_clock::now() < until) {
+        const std::vector<std::uint8_t> bytes = readBytes(journalFile);
+        journaledLines = static_cast<std::size_t>(std::ranges::count(bytes, static_cast<std::uint8_t>('\n')));
+        if (journaledLines >= 5) {
+            break;
+        }
+        std::this_thread::sleep_for(1ms);
+    }
+    CHECK(journaledLines >= 5);
+
+    const std::vector<std::uint8_t> sessionBytes = readBytes(sessionFile);
+    const std::string sessionText(sessionBytes.begin(), sessionBytes.end());
+    const auto only = script::parseSession(sessionText);
+    REQUIRE(only);
+    CHECK(only->events.empty());
+    CHECK(only->operations.empty());
+    CHECK(only->video.empty());
+
+    const auto opened = record::openRecording(root.path() / "live.gsrec");
+    REQUIRE_MESSAGE(opened, (opened ? std::string() : opened.error()));
+    REQUIRE(opened->session.events.size() == 2);
+    CHECK(opened->session.events[0]
+          == script::SessionEvent{Microseconds{100'000}, script::SessionEventKind::Press, "fire", false});
+    CHECK(opened->session.events[1]
+          == script::SessionEvent{Microseconds{400'000}, script::SessionEventKind::Release, "fire", false});
+    REQUIRE(opened->session.operations.size() == 2);
+    CHECK(opened->session.operations[0] == script::SessionOperation{Microseconds{150'000}, script::SessionText{3}});
+    CHECK(opened->session.operations[1] == script::SessionOperation{Microseconds{400'000}, script::SessionText{4}});
+    CHECK(opened->session.journalEntriesLost == 0);
+
+    static_cast<void>(recorder->stop());
+}
+
+TEST_CASE("R12: a recording that stops writes the whole session file once and leaves no journal")
+{
+    const Folder root;
+    const auto clock = std::make_shared<ManualClock>();
+    auto started = record::Recorder::start(record::RecorderOptions{.folder = root.path() / "stopped.gsrec",
+                                                                   .device = {"Stopped", 15, 288, 640, 0},
+                                                                   .startedAtMs = 1'793'534'400'000,
+                                                                   .frameRate = 30.0,
+                                                                   .clock = clock});
+    REQUIRE(started);
+    const std::shared_ptr<record::Recorder> recorder = *started;
+    clock->advance(Microseconds{100'000});
+    recorder->event(script::SessionEventKind::Press, "fire");
+    recorder->operation(script::SessionText{3});
+    clock->advance(Microseconds{250'000});
+    recorder->event(script::SessionEventKind::Release, "fire");
+    const record::RecorderSummary summary = recorder->stop();
+    CHECK(summary.events == 2);
+    CHECK(summary.operations == 1);
+    CHECK_FALSE(fs::exists(root.path() / "stopped.gsrec" / "session.journal"));
+
+    const auto session = script::loadSession(root.path() / "stopped.gsrec" / "session.json");
+    REQUIRE(session);
+    CHECK(session->device == script::DeviceInfo{.model = "Stopped", .android = 15, .width = 288, .height = 640, .rotation = 0});
+    CHECK(session->startedAtMs == 1'793'534'400'000);
+    CHECK(session->frameRate == 30.0);
+    CHECK(session->durationMs == 350);
+    REQUIRE(session->events.size() == 2);
+    CHECK(session->events[0] == script::SessionEvent{Microseconds{100'000}, script::SessionEventKind::Press, "fire", false});
+    REQUIRE(session->operations.size() == 1);
+    CHECK(session->operations[0] == script::SessionOperation{Microseconds{100'000}, script::SessionText{3}});
+}
+
+TEST_CASE("R12: appending ten operations to a recording of a hundred thousand grows the journal by only those ten")
+{
+    const Folder root;
+    const auto clock = std::make_shared<ManualClock>();
+    auto started = record::Recorder::start(record::RecorderOptions{.folder = root.path() / "many.gsrec",
+                                                                   .mostOperations = 100'010,
+                                                                   .clock = clock});
+    REQUIRE(started);
+    const std::shared_ptr<record::Recorder> recorder = *started;
+    const fs::path journalFile = root.path() / "many.gsrec" / "session.journal";
+    const auto until = std::chrono::steady_clock::now() + 30s;
+    for (std::size_t index = 0; index < 100'000; ++index) {
+        recorder->operation(script::SessionText{index % 97});
+        clock->advance(Microseconds{100});
+    }
+    std::uintmax_t lines = 0;
+    while (std::chrono::steady_clock::now() < until) {
+        const std::vector<std::uint8_t> bytes = readBytes(journalFile);
+        lines = static_cast<std::size_t>(std::ranges::count(bytes, static_cast<std::uint8_t>('\n')));
+        if (lines >= 100'000) {
+            break;
+        }
+        std::this_thread::sleep_for(1ms);
+    }
+    REQUIRE(lines >= 100'000);
+    const std::uintmax_t before = fs::file_size(journalFile);
+    for (std::size_t index = 0; index < 10; ++index) {
+        recorder->operation(script::SessionText{index});
+        clock->advance(Microseconds{100});
+    }
+    const std::size_t wanted = static_cast<std::size_t>(lines) + 10;
+    while (std::chrono::steady_clock::now() < until) {
+        const std::vector<std::uint8_t> bytes = readBytes(journalFile);
+        if (static_cast<std::size_t>(std::ranges::count(bytes, static_cast<std::uint8_t>('\n'))) >= wanted) {
+            break;
+        }
+        std::this_thread::sleep_for(1ms);
+    }
+    const std::uintmax_t grew = fs::file_size(journalFile) - before;
+    CHECK(grew > 0);
+    CHECK(grew < 4096);
+
+    static_cast<void>(recorder->stop());
+} 
+
 TEST_CASE("recording: a recording killed at any moment keeps a readable session and whole packets")
 {
     const Folder root;

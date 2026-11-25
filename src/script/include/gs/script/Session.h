@@ -100,10 +100,12 @@ struct Session {
     std::vector<SessionOperation> operations;
     std::size_t omittedEvents = 0;
     std::size_t omittedOperations = 0;
+    std::size_t journalEntriesLost = 0;
 };
 
 inline constexpr std::string_view kSessionFormat = "gamescrcpy.session";
 inline constexpr int kSessionVersion = 2;
+inline constexpr std::string_view kSessionJournalFile = "session.journal";
 inline constexpr std::int64_t kDefaultSessionStartMs = 1'767'225'600'000;
 inline constexpr std::size_t kMostSessionEvents = 1'000'000;
 inline constexpr std::size_t kMostSessionOperations = 2'000'000;
@@ -112,5 +114,8 @@ inline constexpr std::int64_t kLongestSessionUs = 24LL * 3600 * 1'000'000;
 [[nodiscard]] Expected<Session, std::string> parseSession(std::string_view text);
 [[nodiscard]] Expected<Session, std::string> loadSession(const std::filesystem::path& file);
 [[nodiscard]] std::string writeSession(const Session& session);
+[[nodiscard]] std::string journalHeaderLine(const Session& session);
+[[nodiscard]] std::string journalEventLine(const SessionEvent& event);
+[[nodiscard]] std::string journalOperationLine(const SessionOperation& operation);
 
 }

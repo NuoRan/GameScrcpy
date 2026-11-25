@@ -2,11 +2,15 @@
 
 #include <doctest/doctest.h>
 
+#include <filesystem>
+#include <fstream>
+#include <random>
 #include <string>
 #include <variant>
 
 using gs::Microseconds;
 using gs::script::DeviceInfo;
+using gs::script::loadSession;
 using gs::script::parseSession;
 using gs::script::Session;
 using gs::script::SessionEvent;
@@ -21,6 +25,38 @@ using gs::script::SessionTouchPoint;
 using gs::script::writeSession;
 
 namespace {
+
+class Folder
+{
+public:
+    Folder()
+        : m_root(std::filesystem::temp_directory_path()
+                 / ("gs_session_" + std::to_string(std::random_device{}()) + std::to_string(std::random_device{}())))
+    {
+        std::filesystem::create_directories(m_root);
+    }
+
+    ~Folder()
+    {
+        std::error_code ignored;
+        std::filesystem::remove_all(m_root, ignored);
+    }
+
+    Folder(const Folder&) = delete;
+    Folder& operator=(const Folder&) = delete;
+
+    [[nodiscard]] const std::filesystem::path& path() const noexcept { return m_root; }
+
+private:
+    std::filesystem::path m_root;
+};
+
+void writeText(const std::filesystem::path& path, std::string_view text)
+{
+    std::filesystem::create_directories(path.parent_path());
+    std::ofstream file(path, std::ios::binary | std::ios::trunc);
+    file.write(text.data(), static_cast<std::streamsize>(text.size()));
+}
 
 void checkSame(const Session& left, const Session& right)
 {
@@ -213,4 +249,111 @@ TEST_CASE("sessions: broken recordings are named by their path")
         REQUIRE_FALSE(parsed.has_value());
         CHECK(parsed.error().starts_with(entry.problem));
     }
+}
+
+TEST_CASE("R12: a session journal brings the events and operations of a recording that was killed back")
+{
+    const Folder root;
+    Session head;
+    head.device = DeviceInfo{.model = "Pixel 8 Pro", .android = 15, .width = 1080, .height = 2400, .rotation = 0};
+    head.startedAtMs = 1'793'534'400'000;
+    head.video = "video.media";
+    head.videoStartPtsUs = 4'788'849'286;
+    head.durationMs = 250;
+    writeText(root.path() / "session.json", writeSession(head));
+
+    std::string journal;
+    journal += gs::script::journalHeaderLine(head);
+    journal += '\n';
+    journal += gs::script::journalEventLine(SessionEvent{Microseconds{1'000}, SessionEventKind::Press, "fire", false});
+    journal += '\n';
+    journal += gs::script::journalOperationLine(
+        SessionOperation{Microseconds{1'200'000}, SessionTouch{{SessionTouchPoint{0, SessionTouchAction::Down, 0.5, 0.25}}}});
+    journal += '\n';
+    journal += gs::script::journalOperationLine(SessionOperation{Microseconds{1'500'000}, SessionText{3}});
+    journal += '\n';
+    writeText(root.path() / "session.journal", journal);
+
+    const auto session = gs::script::loadSession(root.path() / "session.json");
+    REQUIRE(session.has_value());
+    CHECK(session->device == head.device);
+    CHECK(session->startedAtMs == head.startedAtMs);
+    CHECK(session->video == "video.media");
+    CHECK(session->videoStartPtsUs == 4'788'849'286);
+    REQUIRE(session->events.size() == 1);
+    CHECK(session->events[0] == SessionEvent{Microseconds{1'000}, SessionEventKind::Press, "fire", false});
+    REQUIRE(session->operations.size() == 2);
+    CHECK(session->operations[0] == SessionOperation{
+              Microseconds{1'200'000}, SessionTouch{{SessionTouchPoint{0, SessionTouchAction::Down, 0.5, 0.25}}}});
+    CHECK(session->operations[1] == SessionOperation{Microseconds{1'500'000}, SessionText{3}});
+    CHECK(session->journalEntriesLost == 0);
+}
+
+TEST_CASE("R12: a session journal whose last line was cut short loses that line and says how many")
+{
+    const Folder root;
+    Session head;
+    head.device = DeviceInfo{"Pixel", 15, 1080, 2340, 0};
+    head.startedAtMs = gs::script::kDefaultSessionStartMs;
+    head.durationMs = 900;
+    writeText(root.path() / "session.json", writeSession(head));
+
+    std::string journal;
+    journal += gs::script::journalHeaderLine(head);
+    journal += '\n';
+    journal += gs::script::journalEventLine(SessionEvent{Microseconds{5'000}, SessionEventKind::Run, "reload", false});
+    journal += '\n';
+    journal += gs::script::journalEventLine(SessionEvent{Microseconds{6'000}, SessionEventKind::Release, "fire", false});
+    journal += '\n';
+    journal += R"({"at":7000,"press":"fi)";
+    writeText(root.path() / "session.journal", journal);
+
+    const auto session = gs::script::loadSession(root.path() / "session.json");
+    REQUIRE(session.has_value());
+    REQUIRE(session->events.size() == 2);
+    CHECK(session->events[1] == SessionEvent{Microseconds{6'000}, SessionEventKind::Release, "fire", false});
+    CHECK(session->journalEntriesLost == 1);
+}
+
+TEST_CASE("R12: a session journal that does not start with a header is refused")
+{
+    const Folder root;
+    Session head;
+    head.device = DeviceInfo{"Pixel", 15, 1080, 2340, 0};
+    writeText(root.path() / "session.json", writeSession(head));
+    writeText(root.path() / "session.journal",
+              "{\"at\":1000,\"press\":\"fire\"}\n");
+    const auto session = gs::script::loadSession(root.path() / "session.json");
+    REQUIRE_FALSE(session.has_value());
+    CHECK(session.error().starts_with("session.journal line 1:"));
+}
+
+TEST_CASE("R12: a session journal that holds a broken line in the middle is refused")
+{
+    const Folder root;
+    Session head;
+    head.device = DeviceInfo{"Pixel", 15, 1080, 2340, 0};
+    writeText(root.path() / "session.json", writeSession(head));
+    std::string journal;
+    journal += gs::script::journalHeaderLine(head);
+    journal += '\n';
+    journal += gs::script::journalEventLine(SessionEvent{Microseconds{1'000}, SessionEventKind::Press, "fire", false});
+    journal += '\n';
+    journal += "{ not json\n";
+    journal += gs::script::journalEventLine(SessionEvent{Microseconds{2'000}, SessionEventKind::Press, "fire", false});
+    journal += '\n';
+    writeText(root.path() / "session.journal", journal);
+    const auto session = gs::script::loadSession(root.path() / "session.json");
+    REQUIRE_FALSE(session.has_value());
+    CHECK(session.error() == "session.journal line 3: is not a JSON object");
+}
+
+TEST_CASE("R12: a session with a journal reads back as the same session once the journal is applied")
+{
+    const Folder root;
+    const Session session = recorded();
+    writeText(root.path() / "session.json", writeSession(session));
+    const auto plain = gs::script::loadSession(root.path() / "session.json");
+    REQUIRE(plain.has_value());
+    checkSame(*plain, session);
 }

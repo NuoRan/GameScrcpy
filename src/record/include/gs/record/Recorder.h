@@ -20,7 +20,7 @@ struct RecorderOptions {
     script::DeviceInfo device;
     std::int64_t startedAtMs = script::kDefaultSessionStartMs;
     double frameRate = 60.0;
-    std::chrono::milliseconds rewriteEvery{3000};
+    std::chrono::milliseconds journalEvery{3000};
     std::chrono::milliseconds keyFrameEvery{10'000};
     std::chrono::microseconds limit{0};
     std::size_t mostEvents = script::kMostSessionEvents;
