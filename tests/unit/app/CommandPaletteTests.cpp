@@ -461,10 +461,11 @@ TEST_CASE("a query filters and orders the rows and marks what matched in each ti
     CHECK(spans(model.data(model.index(0), CommandModel::HighlightsRole)) == "0+4");
 
     model.setQuery(QStringLiteral("set"));
-    CHECK(ids(model) == "hub.settings device.settings settings.search device.toolbar device.disconnect");
+    CHECK(ids(model) == "hub.settings device.settings settings.search device.toolbar app.mainWindow device.disconnect");
     CHECK(spans(model.data(model.index(0), CommandModel::HighlightsRole)) == "5+3");
     CHECK(spans(model.data(model.index(3), CommandModel::HighlightsRole)) == "0+1 11+1 13+1");
-    CHECK(spans(model.data(model.index(4), CommandModel::HighlightsRole)) == "2+1 7+1 9+1");
+    CHECK(spans(model.data(model.index(4), CommandModel::HighlightsRole)) == "0+1 11+1 13+1");
+    CHECK(spans(model.data(model.index(5), CommandModel::HighlightsRole)) == "2+1 7+1 9+1");
 
     model.setQuery(QStringLiteral("landscape"));
     CHECK(ids(model) == "device.orientation");

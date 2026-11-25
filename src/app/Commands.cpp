@@ -247,6 +247,11 @@ QKeyCombination Commands::keysOf(const QMouseEvent& event)
                                      : QKeyCombination();
 }
 
+bool Commands::isMouseKey(Qt::Key key)
+{
+    return mouseKey(key) != nullptr;
+}
+
 QKeyCombination Commands::keysOf(const QKeyEvent& event)
 {
     int key = event.key();

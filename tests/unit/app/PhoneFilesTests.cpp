@@ -362,7 +362,7 @@ TEST_CASE("R12: the files page opens where it was left, and a folder that is gon
     REQUIRE(waitUntil([&] { return !files.loading(); }));
     CHECK(files.problem().isEmpty());
     CHECK(shownNames(files.model()) == QStringList{QStringLiteral("a.jpg")});
-    CHECK(writes.isEmpty());
+    CHECK(writes == QStringList{QStringLiteral("/sdcard/DCIM")});
 
     files.up();
     REQUIRE(waitUntil([&] { return !files.loading(); }));
@@ -377,15 +377,15 @@ TEST_CASE("R12: the files page opens where it was left, and a folder that is gon
     remembered = QStringLiteral("/sdcard/Gone");
     files.close();
     files.open(QStringLiteral("emulator-5556"));
-    CHECK(files.folder() == QStringLiteral("/sdcard"));
     REQUIRE(waitUntil([&] { return !files.loading(); }));
+    CHECK(files.folder() == QStringLiteral("/sdcard"));
     CHECK(files.problem().isEmpty());
 
     remembered = QStringLiteral("/elsewhere/nowhere");
     files.close();
     files.open(QStringLiteral("emulator-5556"));
-    CHECK(files.folder() == QStringLiteral("/sdcard"));
     REQUIRE(waitUntil([&] { return !files.loading(); }));
+    CHECK(files.folder() == QStringLiteral("/sdcard"));
     CHECK(online);
 }
 

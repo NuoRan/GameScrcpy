@@ -21596,6 +21596,14 @@
         <translation>resource 不是硬件的名字，或者 options 不是对象</translation>
     </message>
     <message>
+        <source>whoever held the hardware agreed to let it go but did not do so within 3 seconds</source>
+        <translation>占着这个硬件的一方答应让出，但没有在 3 秒内让出</translation>
+    </message>
+    <message>
+        <source>Ask again, or close the logic that holds it.</source>
+        <translation>再申请一次，或者关掉占着它的逻辑。</translation>
+    </message>
+    <message>
         <source>Lets go of hardware claimed with hardware.claim().</source>
         <translation>放开用 hardware.claim() 占用的硬件。</translation>
     </message>

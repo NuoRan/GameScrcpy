@@ -159,7 +159,7 @@ TEST_CASE("R11: a claim still waiting gets no answer once the host is going away
             holder("logic:1", QStringLiteral("Keeper"), [](const std::string&, const QString&) { return true; });
         REQUIRE(claims.claim("serial:COM9", keeper, false) == exthost::ClaimResult::Claimed);
         claims.claimLater("serial:COM9", holder("logic:2", QStringLiteral("Waiter")),
-                          [&answered](exthost::ClaimResult) { ++answered; });
+                          [&answered](exthost::ClaimResult, const QString&) { ++answered; });
     }
     CHECK(answered.load() == 0);
 }

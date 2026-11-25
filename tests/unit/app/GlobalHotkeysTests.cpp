@@ -180,10 +180,13 @@ TEST_CASE("R12: a Qt key reaches Windows as its own virtual key, not as the valu
 
 TEST_CASE("R12: a mouse button of a shortcut is recognised so that it is refused as a global shortcut")
 {
-    CHECK(hotkeyMouseButton(static_cast<Qt::Key>(0x01fff101)));
-    CHECK(hotkeyMouseButton(static_cast<Qt::Key>(0x01fff103)));
+    const Qt::Key middle = Commands::parseKeys(QStringLiteral("MouseMiddle")).key();
+    const Qt::Key back = Commands::parseKeys(QStringLiteral("MouseBack")).key();
+    const Qt::Key forward = Commands::parseKeys(QStringLiteral("MouseForward")).key();
+    CHECK(hotkeyMouseButton(middle));
+    CHECK(hotkeyMouseButton(forward));
     CHECK_FALSE(hotkeyMouseButton(Qt::Key_A));
-    CHECK_FALSE(hotkeyVirtualKey(static_cast<Qt::Key>(0x01fff102), Qt::NoModifier).has_value());
+    CHECK_FALSE(hotkeyVirtualKey(back, Qt::NoModifier).has_value());
 }
 
 TEST_CASE("R12: a command made global is registered with its own shortcut, and unregistered when it stops being global")

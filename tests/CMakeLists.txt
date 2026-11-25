@@ -806,6 +806,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/FilterBudget.h"
             "${PROJECT_SOURCE_DIR}/src/app/GamepadPassthrough.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/GamepadPassthrough.h"
+            "${PROJECT_SOURCE_DIR}/src/app/GlobalHotkeys.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/GlobalHotkeys.h"
             "${PROJECT_SOURCE_DIR}/src/app/GridCells.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/GridCells.h"
             "${PROJECT_SOURCE_DIR}/src/app/GridLayout.cpp"

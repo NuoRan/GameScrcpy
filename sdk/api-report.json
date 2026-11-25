@@ -1299,6 +1299,7 @@
           "permission": "",
           "errors": [
             "GS-API-085",
+            "GS-API-086",
             "GS-API-080",
             "GS-API-021"
           ]
@@ -1311,6 +1312,7 @@
           "permission": "",
           "errors": [
             "GS-API-085",
+            "GS-API-086",
             "GS-API-080",
             "GS-API-021"
           ]

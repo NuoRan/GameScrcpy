@@ -3739,6 +3739,7 @@ declare namespace hardware {
      * @param resource The hardware: serial:COM9, ble:AA:BB:CC:DD:EE:FF, hid: and the device path, or usb:vid:pid:serial number in hexadecimal, such as usb:2341:0043:A1B2.
      * @param options Whether to wait for whoever holds it, and how to let it go to others.
      * @throws GS-API-085 when the resource does not name hardware, or the options are not an object. Name it as serial:, ble:, hid: or usb: and the rest, as the resource parameter describes.
+     * @throws GS-API-086 when whoever held the hardware agreed to let it go but did not do so within 3 seconds. Ask again, or close the logic that holds it.
      * @throws GS-API-080 when the logic belongs to an extension whose manifest does not ask for the permission hardware. Add "hardware" to the permissions in the extension's manifest.
      * @throws GS-API-021 when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
      * @since 1 (stable)
@@ -3750,6 +3751,7 @@ declare namespace hardware {
      * Lets go of hardware claimed with hardware.claim().
      * @param resource The hardware, named as for hardware.claim().
      * @throws GS-API-085 when the resource does not name hardware, or the options are not an object. Name it as serial:, ble:, hid: or usb: and the rest, as the resource parameter describes.
+     * @throws GS-API-086 when whoever held the hardware agreed to let it go but did not do so within 3 seconds. Ask again, or close the logic that holds it.
      * @throws GS-API-080 when the logic belongs to an extension whose manifest does not ask for the permission hardware. Add "hardware" to the permissions in the extension's manifest.
      * @throws GS-API-021 when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
      * @since 1 (stable)

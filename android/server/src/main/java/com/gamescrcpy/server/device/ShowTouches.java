@@ -48,7 +48,7 @@ public final class ShowTouches {
             throw e;
         }
         changed = true;
-        Log.i("touches are shown on the phone for a latency measurement");
+        Log.i("touches are shown on the phone");
     }
 
     public synchronized String restore() {

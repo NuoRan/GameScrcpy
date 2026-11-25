@@ -25,7 +25,7 @@ class Commands;
 [[nodiscard]] std::optional<std::uint32_t> hotkeyVirtualKey(Qt::Key key, Qt::KeyboardModifiers modifiers);
 [[nodiscard]] bool hotkeyMouseButton(Qt::Key key) noexcept;
 
-class GlobalHotkeys final : public QObject, private QAbstractNativeEventFilter
+class GlobalHotkeys : public QObject, private QAbstractNativeEventFilter
 {
     Q_OBJECT
     QML_ELEMENT
@@ -77,7 +77,6 @@ private:
         std::uint32_t key = 0;
     };
 
-    void reload();
     void unregisterAll();
     [[nodiscard]] bool registerOne(int id, const QString& command, std::uint32_t key);
     void noteProblem(const QString& command, const QString& problem);

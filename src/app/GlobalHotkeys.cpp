@@ -4,6 +4,7 @@
 #include "Commands.h"
 
 #include <QCoreApplication>
+#include <QJSEngine>
 #include <QKeySequence>
 #include <QStringList>
 
@@ -160,9 +161,7 @@ std::optional<std::uint32_t> hotkeyVirtualKey(Qt::Key key, Qt::KeyboardModifiers
 
 bool hotkeyMouseButton(Qt::Key key) noexcept
 {
-    constexpr Qt::Key kFirst = static_cast<Qt::Key>(0x01fff101);
-    constexpr Qt::Key kLast = static_cast<Qt::Key>(0x01fff103);
-    return key >= kFirst && key <= kLast;
+    return Commands::isMouseKey(key);
 }
 
 GlobalHotkeys::GlobalHotkeys(QObject* parent)
@@ -312,7 +311,7 @@ void GlobalHotkeys::reload()
                 noteProblem(name, invalidProblem());
                 continue;
             }
-            registerOne(id, name, *key);
+            static_cast<void>(registerOne(id, name, *key));
             ++id;
         }
     }

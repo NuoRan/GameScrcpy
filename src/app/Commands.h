@@ -63,6 +63,7 @@ public:
     [[nodiscard]] static QString portableKeys(QKeyCombination combination);
     [[nodiscard]] static QKeyCombination keysOf(const QKeyEvent& event);
     [[nodiscard]] static QKeyCombination keysOf(const QMouseEvent& event);
+    [[nodiscard]] static bool isMouseKey(Qt::Key key);
     [[nodiscard]] static bool plain(QKeyCombination combination);
 
     void applyUserShortcuts(const ShortcutMap& shortcuts);

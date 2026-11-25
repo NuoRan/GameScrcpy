@@ -4,6 +4,7 @@ app.assistant
 app.commandPalette
 app.guide
 app.help
+app.mainWindow
 app.sponsor
 device.appSwitch
 device.apps
@@ -50,6 +51,7 @@ device.transport.wifi
 device.volumeDown
 device.volumeUp
 device.wake
+devices.fitGrid
 devices.grid
 devices.tile
 editor.delete

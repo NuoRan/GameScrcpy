@@ -112,6 +112,7 @@ Returns `Promise<boolean>`. stable since API 1.
 Errors:
 
 - `GS-API-085` when the resource does not name hardware, or the options are not an object. Name it as serial:, ble:, hid: or usb: and the rest, as the resource parameter describes.
+- `GS-API-086` when whoever held the hardware agreed to let it go but did not do so within 3 seconds. Ask again, or close the logic that holds it.
 - `GS-API-080` when the logic belongs to an extension whose manifest does not ask for the permission hardware. Add "hardware" to the permissions in the extension's manifest.
 - `GS-API-021` when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
 
@@ -136,6 +137,7 @@ Returns `void`. stable since API 1.
 Errors:
 
 - `GS-API-085` when the resource does not name hardware, or the options are not an object. Name it as serial:, ble:, hid: or usb: and the rest, as the resource parameter describes.
+- `GS-API-086` when whoever held the hardware agreed to let it go but did not do so within 3 seconds. Ask again, or close the logic that holds it.
 - `GS-API-080` when the logic belongs to an extension whose manifest does not ask for the permission hardware. Add "hardware" to the permissions in the extension's manifest.
 - `GS-API-021` when scope is not "task" or "logic". Write "task" to close the resource when the task ends, or "logic" to keep it until close() or the logic stops.
 

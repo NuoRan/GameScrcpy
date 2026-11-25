@@ -837,6 +837,8 @@ QT_TRANSLATE_NOOP("ScriptApi", "The hardware: serial:COM9, ble:AA:BB:CC:DD:EE:FF
 QT_TRANSLATE_NOOP("ScriptApi", "Whether to wait for whoever holds it, and how to let it go to others.");
 QT_TRANSLATE_NOOP("ScriptApi", "Name it as serial:, ble:, hid: or usb: and the rest, as the resource parameter describes.");
 QT_TRANSLATE_NOOP("ScriptApi", "the resource does not name hardware, or the options are not an object");
+QT_TRANSLATE_NOOP("ScriptApi", "Ask again, or close the logic that holds it.");
+QT_TRANSLATE_NOOP("ScriptApi", "whoever held the hardware agreed to let it go but did not do so within 3 seconds");
 QT_TRANSLATE_NOOP("ScriptApi", "Lets go of hardware claimed with hardware.claim().");
 QT_TRANSLATE_NOOP("ScriptApi", "The hardware, named as for hardware.claim().");
 QT_TRANSLATE_NOOP("ScriptApi", "Opens an HTTP server on 127.0.0.1 that programs on this computer, such as Stream Deck or OBS, can call; nothing from other computers can reach it. Each request goes to the handler, which answers with an object, a text or nothing (204); a handler that throws answers 500. A server opened inside a task closes when that task ends, unless options.scope is \"logic\", which keeps it until close() or the logic stops. In an event handler write options.scope as \"logic\" so that the server outlives the click.");
