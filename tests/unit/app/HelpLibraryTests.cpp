@@ -728,6 +728,7 @@ TEST_CASE("R12: F1 asks the help index which article a page opens, and the index
     CHECK(help.articleFor(QStringLiteral("extensions")) == QStringLiteral("extensions"));
     CHECK(help.articleFor(QStringLiteral("help")) == QStringLiteral("connecting"));
     CHECK(help.articleFor(QStringLiteral("extension alice.reader")) == QStringLiteral("extensions"));
+    CHECK(help.articleFor(QStringLiteral("extension:alice.reader")) == QStringLiteral("extensions"));
     CHECK(help.articleFor(QStringLiteral("nonsense")).isEmpty());
     CHECK(help.articleFor(QString()).isEmpty());
 

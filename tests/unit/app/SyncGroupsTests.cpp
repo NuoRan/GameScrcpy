@@ -5,6 +5,7 @@
 #include <QString>
 #include <QStringList>
 
+using gs::app::SyncActions;
 using gs::app::SyncGroups;
 
 namespace {
@@ -43,6 +44,29 @@ TEST_CASE("a master keeps the phones that may follow it, and a phone follows one
     CHECK(groups.setFollowers(kA, {kC, kD}));
     CHECK(groups.followersOf(kA) == QStringList{kC, kD});
     CHECK(groups.masterOf(kB).isEmpty());
+}
+
+TEST_CASE("R12: a sync carries touches and keys until the user picks what it carries, and a dead sync forgets it")
+{
+    SyncGroups groups;
+    REQUIRE(groups.setFollowers(kA, {kB, kC}));
+    CHECK(groups.actionsOf(kA) == SyncActions{});
+
+    CHECK(groups.setActions(kA, {.touches = true, .keys = false}));
+    CHECK(groups.actionsOf(kA) == SyncActions{.touches = true, .keys = false});
+    CHECK_FALSE(groups.setActions(kA, {.touches = true, .keys = false}));
+    CHECK(groups.actionsOf(kB) == SyncActions{});
+
+    CHECK(groups.setActions(kA, {.touches = false, .keys = true}));
+    REQUIRE(groups.setFollowers(kA, {kC}));
+    CHECK(groups.actionsOf(kA) == SyncActions{.touches = false, .keys = true});
+
+    CHECK_FALSE(groups.setActions(kB, {.touches = false, .keys = true}));
+    CHECK(groups.setFollowers(kA, {}));
+    CHECK(groups.actionsOf(kA) == SyncActions{});
+    REQUIRE(groups.setFollowers(kA, {kB}));
+    CHECK(groups.actionsOf(kA) == SyncActions{});
+    CHECK_FALSE(groups.setActions(QStringLiteral("E"), {.touches = false, .keys = true}));
 }
 
 TEST_CASE("stopping or phones that stop mirroring end a sync, and a new sync takes the first free colour (ADR-0096)")

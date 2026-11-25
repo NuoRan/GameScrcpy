@@ -1,5 +1,6 @@
 #include "MirrorWindow.h"
 
+#include "Backdrop.h"
 #include "CompanionInput.h"
 #include "CompanionLink.h"
 #include "DiagnosticsOverlay.h"
@@ -7,6 +8,7 @@
 #include "PictureZoom.h"
 #include "ProfileEditor.h"
 #include "ScriptWorkbench.h"
+#include "SettingsPerDevice.h"
 #include "WindowFit.h"
 #include "WindowShape.h"
 
@@ -323,6 +325,9 @@ void MirrorWindow::attachOverlay(QQmlEngine& engine)
 {
     if (m_overlay != nullptr) {
         return;
+    }
+    if (Backdrops* backdrops = Backdrops::instance(); backdrops != nullptr) {
+        backdrops->attachWindow(this);
     }
     QQmlComponent component(&engine, QStringLiteral("GameScrcpy.App"), QStringLiteral("MirrorOverlay"));
     QObject* created = component.createWithInitialProperties({{QStringLiteral("serial"), m_serial}});
@@ -1099,6 +1104,12 @@ void MirrorWindow::setToolbarPinned(bool pinned)
     updateHints();
 }
 
+void MirrorWindow::setToolbarMode(settings::ToolbarMode mode)
+{
+    m_toolbarMode = mode;
+    setToolbarPinned(toolbarPinsItself(mode));
+}
+
 void MirrorWindow::setTitleBarFixed(bool fixed)
 {
     if (fixed == m_titleFixed) {
@@ -1469,7 +1480,8 @@ bool MirrorWindow::event(QEvent* event)
             hide();
             return true;
         }
-    } else if (type == QEvent::NonClientAreaMouseMove && m_overlay != nullptr && !m_locked && !m_mini) {
+    } else if (type == QEvent::NonClientAreaMouseMove && m_overlay != nullptr && !m_locked && !m_mini &&
+               toolbarShowsOnHover(m_toolbarMode)) {
         QMetaObject::invokeMethod(m_overlay.data(), "revealToolbar");
     } else if (type == QEvent::Move) {
         applyPointer();

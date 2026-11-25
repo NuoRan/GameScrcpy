@@ -251,6 +251,7 @@ TEST_CASE("ADR-0105: the examples shelf lists the four example tasks with their 
         CHECK_FALSE(example.value(QStringLiteral("description")).toString().isEmpty());
         CHECK_FALSE(example.value(QStringLiteral("icon")).toString().isEmpty());
         CHECK_FALSE(example.value(QStringLiteral("params")).toList().isEmpty());
+        CHECK_FALSE(example.value(QStringLiteral("steps")).toStringList().isEmpty());
     }
     CHECK(ids == QStringList{QStringLiteral("examples/find-and-tap"), QStringLiteral("examples/wait-then-tap"),
                              QStringLiteral("examples/tap-in-order"), QStringLiteral("examples/daily-check-in")});
@@ -270,6 +271,11 @@ TEST_CASE("ADR-0105: the examples shelf lists the four example tasks with their 
     CHECK(find->params[1].value.toDouble() == 5000.0);
     REQUIRE(find->params[1].min.has_value());
     CHECK(*find->params[1].min == 100.0);
+    CHECK(find->steps.size() == 3);
+    CHECK_FALSE(find->materials.isEmpty());
+    REQUIRE(find->paramHints.size() == 2);
+    CHECK(find->paramHints.front().name == QStringLiteral("picture"));
+    CHECK_FALSE(find->paramHints.front().hint.isEmpty());
 
     const TaskExample* wait = library.findExample(QStringLiteral("examples/wait-then-tap"));
     REQUIRE(wait != nullptr);
@@ -291,6 +297,9 @@ TEST_CASE("ADR-0105: the examples shelf lists the four example tasks with their 
     CHECK(order->params[0].value.toString() == QStringLiteral("35,32; 40,61; 24,70"));
     CHECK(order->params[1].value.toDouble() == 1000.0);
     CHECK(order->params[2].value.toDouble() == 1.0);
+    CHECK(order->steps.size() == 3);
+    CHECK(order->materials.isEmpty());
+    CHECK(order->paramHints.size() == 3);
 
     const TaskExample* checkIn = library.findExample(QStringLiteral("examples/daily-check-in"));
     REQUIRE(checkIn != nullptr);
@@ -302,6 +311,10 @@ TEST_CASE("ADR-0105: the examples shelf lists the four example tasks with their 
     CHECK(checkIn->params[1].value.toString() == QStringLiteral("res/check-in.png"));
     CHECK(checkIn->params[2].value.toString() == QStringLiteral("res/done.png"));
     CHECK(checkIn->params[3].value.toDouble() == 30000.0);
+    CHECK(checkIn->steps.size() == 4);
+    REQUIRE(checkIn->materials.size() == 2);
+    CHECK(checkIn->materials.front().contains(QStringLiteral("check-in.png")));
+    CHECK(checkIn->paramHints.size() == 4);
 
     for (const TaskExample& example : library.exampleTasks()) {
         const std::string id = example.id.toStdString();

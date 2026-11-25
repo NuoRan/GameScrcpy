@@ -62,6 +62,11 @@ bool DeviceBatch::canScreenshot() const
     return anySelected([](const BatchPhone& phone) { return phone.shot; });
 }
 
+bool DeviceBatch::canApplyProfile() const
+{
+    return anySelected([](const BatchPhone& phone) { return phone.online; });
+}
+
 QVariantList DeviceBatch::jobs() const
 {
     QVariantList list;
@@ -274,6 +279,28 @@ void DeviceBatch::screenshot()
     emit jobsChanged();
 }
 
+void DeviceBatch::applyProfile(const QString& profileId, const QString& profileName)
+{
+    if (!m_actions.applyProfile || m_selected.isEmpty()) {
+        return;
+    }
+    const QString name = profileName.trimmed().isEmpty() ? tr("No profile") : profileName.trimmed();
+    const QVariantList results = m_actions.applyProfile(m_selected, profileId);
+    for (const QVariant& each : results) {
+        const QVariantMap result = each.toMap();
+        const QString problem = result.value(QStringLiteral("problem")).toString();
+        const BatchPhone* phone = phoneOf(result.value(QStringLiteral("serial")).toString());
+        const QString shown = phone != nullptr ? phoneName(phone->serial) : result.value(QStringLiteral("name")).toString();
+        add({.kind = Kind::Profile,
+             .serial = result.value(QStringLiteral("serial")).toString(),
+             .phone = shown,
+             .name = name,
+             .state = problem.isEmpty() ? QStringLiteral("done") : QStringLiteral("failed"),
+             .message = problem});
+    }
+    emit jobsChanged();
+}
+
 void DeviceBatch::clearFinished()
 {
     if (std::erase_if(m_jobs, [](const Job& job) { return finished(job); }) > 0) {
@@ -323,7 +350,8 @@ DeviceBatch::Availability DeviceBatch::availability() const
             .app = canLaunchApp(),
             .install = canInstall(),
             .push = canPushFiles(),
-            .shot = canScreenshot()};
+            .shot = canScreenshot(),
+            .profile = canApplyProfile()};
 }
 
 void DeviceBatch::announce(const Availability& before)
@@ -417,6 +445,8 @@ QString DeviceBatch::statusOf(const Job& job)
             return tr("In Download");
         case Kind::Screenshot:
             return tr("Saved");
+        case Kind::Profile:
+            return tr("Applied");
         }
     }
     return job.state;
@@ -443,6 +473,8 @@ QString DeviceBatch::kindName(Kind kind)
         return QStringLiteral("file");
     case Kind::Screenshot:
         return QStringLiteral("screenshot");
+    case Kind::Profile:
+        return QStringLiteral("profile");
     }
     return {};
 }

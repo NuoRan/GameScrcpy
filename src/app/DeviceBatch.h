@@ -40,6 +40,7 @@ class DeviceBatch final : public QObject
     Q_PROPERTY(bool canInstall READ canInstall NOTIFY availabilityChanged FINAL)
     Q_PROPERTY(bool canPushFiles READ canPushFiles NOTIFY availabilityChanged FINAL)
     Q_PROPERTY(bool canScreenshot READ canScreenshot NOTIFY availabilityChanged FINAL)
+    Q_PROPERTY(bool canApplyProfile READ canApplyProfile NOTIFY availabilityChanged FINAL)
     Q_PROPERTY(QVariantList jobs READ jobs NOTIFY jobsChanged FINAL)
     Q_PROPERTY(int running READ running NOTIFY jobsChanged FINAL)
 
@@ -52,6 +53,7 @@ public:
         std::function<qint64(const QString& serial, const QString& apkPath)> installApk;
         std::function<qint64(const QString& serial, const QString& localPath)> pushFile;
         std::function<void(const QString& serial, std::function<void(bool, const QString&)>)> screenshot;
+        std::function<QVariantList(const QStringList& serials, const QString& profileId)> applyProfile;
     };
 
     explicit DeviceBatch(Actions actions, QObject* parent = nullptr);
@@ -68,6 +70,7 @@ public:
     [[nodiscard]] bool canInstall() const;
     [[nodiscard]] bool canPushFiles() const;
     [[nodiscard]] bool canScreenshot() const;
+    [[nodiscard]] bool canApplyProfile() const;
     [[nodiscard]] QVariantList jobs() const;
     [[nodiscard]] int running() const;
 
@@ -79,6 +82,7 @@ public:
     Q_INVOKABLE void installApk(const QUrl& file);
     Q_INVOKABLE void pushFiles(const QList<QUrl>& files);
     Q_INVOKABLE void screenshot();
+    Q_INVOKABLE void applyProfile(const QString& profileId, const QString& profileName);
     Q_INVOKABLE void clearFinished();
 
     void installUpdated(const QVariantMap& job);
@@ -92,7 +96,7 @@ signals:
     void jobsChanged();
 
 private:
-    enum class Kind : std::uint8_t { Task, App, Apk, File, Screenshot };
+    enum class Kind : std::uint8_t { Task, App, Apk, File, Screenshot, Profile };
 
     struct Job {
         quint64 key = 0;
@@ -117,6 +121,7 @@ private:
         bool install = false;
         bool push = false;
         bool shot = false;
+        bool profile = false;
 
         friend bool operator==(const Availability&, const Availability&) = default;
     };

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ExtensionProfile.h"
+#include "ProfileApply.h"
 
 #include <gs/input/Profile.h>
 
@@ -8,19 +9,23 @@
 #include <QFileSystemWatcher>
 #include <QList>
 #include <QObject>
+#include <QPointer>
 #include <QString>
 #include <QStringList>
+#include <QTemporaryDir>
 #include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <map>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 class QJSEngine;
@@ -37,12 +42,14 @@ struct ProfileEntry {
     int controls = 0;
     int warnings = 0;
     QString error;
+    QString errorDetail;
     QVariantList markers;
     QDateTime modified;
     QString extensionId;
     QString extensionName;
     QString version;
     QStringList patchedBy;
+    QVariantList patchCounts;
     QVariantList conflicts;
     bool userPatch = false;
     int userEdits = 0;
@@ -51,6 +58,7 @@ struct ProfileEntry {
     std::filesystem::path folder;
     bool logic = false;
     std::filesystem::path extensionFolder;
+    QString displayName;
 
     [[nodiscard]] bool readOnly() const noexcept { return !extensionId.isEmpty(); }
 };
@@ -62,11 +70,14 @@ class ProfileLibrary : public QObject
     QML_SINGLETON
     Q_PROPERTY(QVariantList entries READ entries NOTIFY entriesChanged FINAL)
     Q_PROPERTY(QVariantMap usage READ usage NOTIFY entriesChanged FINAL)
+    Q_PROPERTY(QVariantMap stats READ stats NOTIFY statsChanged FINAL)
     Q_PROPERTY(QString folder READ folder CONSTANT FINAL)
     Q_PROPERTY(QString scanProblem READ scanProblem NOTIFY scanProblemChanged FINAL)
 
 public:
     using Discard = std::function<bool(const QString& path)>;
+    using Keep = std::function<QString(const QString& path, const QString& name, const QString& owner)>;
+    using Applier = std::function<ProfileApplyResult(const QString& serial, const QString& id)>;
 
     explicit ProfileLibrary(std::filesystem::path directory, Discard discard = {}, QObject* parent = nullptr);
     ~ProfileLibrary() override;
@@ -76,6 +87,7 @@ public:
 
     [[nodiscard]] QVariantList entries() const;
     [[nodiscard]] QVariantMap usage() const;
+    [[nodiscard]] QVariantMap stats() const { return m_stats; }
     [[nodiscard]] QString folder() const;
     [[nodiscard]] QString scanProblem() const { return m_scanProblem; }
     [[nodiscard]] const std::vector<ProfileEntry>& all() const noexcept { return m_entries; }
@@ -83,6 +95,7 @@ public:
     [[nodiscard]] std::shared_ptr<const input::Profile> profile(const QString& id) const;
     [[nodiscard]] QString neighbour(const QString& id, int step) const;
     [[nodiscard]] const ProfileEntry* linkedTo(const QString& package) const;
+    Q_INVOKABLE QVariantList profilesForGame(const QString& package) const;
     [[nodiscard]] int usableCount() const;
 
     Q_INVOKABLE bool isProfileFile(const QUrl& url) const;
@@ -90,6 +103,8 @@ public:
     Q_INVOKABLE QVariantList templates() const;
     Q_INVOKABLE QString createFromTemplate(const QString& templateId, const QString& name, const QString& app,
                                            bool portrait);
+    Q_INVOKABLE QVariantMap createAndApply(const QString& templateId, const QString& name, const QString& app,
+                                           bool portrait, const QString& serial);
     Q_INVOKABLE QString copyName(const QString& name) const;
     QString add(const input::Profile& profile);
     Q_INVOKABLE QString duplicate(const QString& id);
@@ -99,8 +114,12 @@ public:
     bool save(const QString& id, const input::Profile& profile);
     Q_INVOKABLE bool restore(const QString& id);
     Q_INVOKABLE bool remove(const QString& id);
+    void setKeep(Keep keep);
     Q_INVOKABLE bool exportTo(const QString& id, const QUrl& target) const;
     Q_INVOKABLE bool exportPackage(const QString& id, const QString& fileOrUrl) const;
+    Q_INVOKABLE QVariantList exportChoices(const QString& id) const;
+    Q_INVOKABLE QVariantMap exportWith(const QString& id, const QString& format, const QUrl& target, bool withLogic,
+                                       bool withVision);
     Q_INVOKABLE QVariantList usersOf(const QString& ref) const;
     Q_INVOKABLE QString exportName(const QString& id) const;
     Q_INVOKABLE void reveal(const QString& id) const;
@@ -114,9 +133,14 @@ public:
     [[nodiscard]] QByteArray contents(const QString& id) const;
     QString importConverted(const QString& file, const QByteArray& bytes, QString& name, QString& reason);
 
+    void setApplier(Applier applier) { m_applier = std::move(applier); }
+    Q_INVOKABLE QString applyAfterCreate(const QString& serial, const QString& id);
+    Q_INVOKABLE bool undoApply(const QString& serial, const QString& applied, const QString& previous);
+
 signals:
     void entriesChanged(const QStringList& changed);
     void profileChanged(const QString& id);
+    void statsChanged();
     void scanProblemChanged();
     void logicConfirmed(const QStringList& ids);
     void profileDuplicated(const QString& from, const QString& to);
@@ -138,16 +162,27 @@ private:
     [[nodiscard]] QString uniqueName(const QString& name, const QStringList& reserved = {}) const;
     [[nodiscard]] QString problemText(const input::LoadResult& loaded) const;
     void setScanProblem(QString text);
+    void assignDisplayNames(std::vector<ProfileEntry>& entries) const;
+    void requestStats();
+    void statsReady(quint64 generation, const QVariantMap& made);
+    [[nodiscard]] std::filesystem::path stagingFor(const ProfileEntry& entry, const QTemporaryDir& temporary,
+                                                   bool withLogic, bool withVision, bool& ok) const;
 
     static inline ProfileLibrary* s_instance = nullptr;
 
     std::filesystem::path m_directory;
     Discard m_discard;
+    Keep m_keep;
+    Applier m_applier;
     std::vector<ExtensionProfile> m_extensionProfiles;
     std::vector<ProfileEntry> m_entries;
     QVariantList m_list;
+    QVariantMap m_stats;
     std::map<QString, QByteArray> m_contents;
     QFileSystemWatcher m_watcher;
+    quint64 m_statsGeneration = 0;
+    bool m_statsBusy = false;
+    bool m_statsPending = false;
     mutable bool m_busy = false;
     QString m_scanProblem;
 };

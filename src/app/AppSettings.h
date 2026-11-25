@@ -92,6 +92,9 @@ public:
     bool setDevice(const std::string& id, const settings::DeviceSettings& device);
     [[nodiscard]] settings::Settings effective(const std::string& id) const;
     [[nodiscard]] bool autoMirrorOnUsb() const;
+    [[nodiscard]] bool autoConnectLast() const;
+    [[nodiscard]] QString lastPhone() const;
+    void setLastPhone(const QString& identity);
 
     [[nodiscard]] bool wirelessCollapsed() const;
     void setWirelessCollapsed(bool collapsed);
@@ -115,8 +118,7 @@ public:
     [[nodiscard]] const settings::ExtensionStates& extensions() const;
     void setExtensions(const settings::ExtensionStates& extensions);
     [[nodiscard]] bool mcpEnabled() const;
-    [[nodiscard]] const std::vector<std::string>& mcpClients() const;
-    void setMcpClients(const std::vector<std::string>& clients);
+    [[nodiscard]] settings::McpApproval mcpApproval() const;
 
     [[nodiscard]] bool mirrorToolbarHintShown() const;
     Q_INVOKABLE void markMirrorToolbarHintShown();
@@ -158,6 +160,7 @@ public:
 
     [[nodiscard]] QString language() const;
     [[nodiscard]] QString interfaceLanguage() const;
+    [[nodiscard]] int trashKeepDays() const;
     [[nodiscard]] const QStringList& languagePacks() const noexcept { return m_languagePacks; }
     void setLanguagePacks(const QStringList& languages);
 
@@ -175,7 +178,6 @@ signals:
     void welcomeTourChanged();
     void saveBusy();
     void saveProblemChanged();
-    void mcpClientsChanged();
 
 private:
     void changeAppearance(const settings::Appearance& appearance);

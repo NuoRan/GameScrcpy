@@ -1,6 +1,7 @@
 #include "ScriptWorkbench.h"
 
 #include "AppSettings.h"
+#include "Backdrop.h"
 #include "ComponentLibrary.h"
 #include "DeviceManager.h"
 #include "InputReadGrants.h"
@@ -10,7 +11,9 @@
 #include "ProfileEditor.h"
 #include "ProfileLibrary.h"
 #include "QtConversions.h"
+#include "RecordingList.h"
 #include "Recordings.h"
+#include "Trash.h"
 
 #include <gs/bp/Blueprint.h>
 #include <gs/bp/Folder.h>
@@ -48,6 +51,7 @@
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QThreadPool>
+#include <QUrl>
 
 #include <algorithm>
 #include <filesystem>
@@ -801,7 +805,7 @@ QHash<int, QByteArray> ScriptConsoleModel::roleNames() const
             {PlaceRole, "place"},       {DetailRole, "detail"}};
 }
 
-void ScriptConsoleModel::reset(std::vector<LogicReport> lines)
+void ScriptConsoleModel::reset(std::vector<LogicReport> lines, int dropped)
 {
     beginResetModel();
     m_lines.clear();
@@ -810,6 +814,7 @@ void ScriptConsoleModel::reset(std::vector<LogicReport> lines)
         m_lines.push_back(std::move(lines[i]));
     }
     endResetModel();
+    setDropped(dropped + static_cast<int>(skipped));
 }
 
 void ScriptConsoleModel::append(LogicReport line)
@@ -823,6 +828,15 @@ void ScriptConsoleModel::append(LogicReport line)
     beginInsertRows({}, row, row);
     m_lines.push_back(std::move(line));
     endInsertRows();
+}
+
+void ScriptConsoleModel::setDropped(int dropped)
+{
+    if (m_dropped == dropped) {
+        return;
+    }
+    m_dropped = dropped;
+    emit droppedChanged();
 }
 
 ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString name, QObject* parent)
@@ -852,7 +866,10 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
             emit checkingChanged();
         }
     });
-    connect(&m_types, &QProcess::finished, this, [this] { scheduleCheck(); });
+    connect(&m_types, &QProcess::finished, this, [this] {
+        scheduleCheck();
+        noteOpening();
+    });
     connect(&m_replay, &QProcess::finished, this, &ScriptWorkbench::replayFinished);
     connect(&m_replay, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart) {
@@ -862,6 +879,8 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
     });
     m_live.setInterval(kLiveMs); // source-rule-allow R9: the live panel shows the script's values at a fixed rate while it runs
     connect(&m_live, &QTimer::timeout, this, &ScriptWorkbench::refreshLive);
+    m_recordClock.setInterval(kLiveMs); // source-rule-allow R9: the elapsed time of a recording is a clock and shows while it records
+    connect(&m_recordClock, &QTimer::timeout, this, &ScriptWorkbench::followRecording);
     m_debugFrames.setInterval(kDebugFrameMs); // source-rule-allow R9: the recorded debug frames are taken at a fixed rate while recording
     connect(&m_debugFrames, &QTimer::timeout, this, &ScriptWorkbench::takeDebugFrame);
     connect(&m_record, &DebugRecord::changed, this, [this] {
@@ -870,6 +889,8 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
         }
     });
     connect(&m_devices, &DeviceManager::mirrorsChanged, this, &ScriptWorkbench::refreshPhones);
+    connect(&m_devices, &DeviceManager::recordingFinished, this, &ScriptWorkbench::sawRecordingDone);
+    connect(&m_devices, &DeviceManager::recordingNotice, this, &ScriptWorkbench::sawRecordingFailed);
     connect(&m_devices, &DeviceManager::logicChanged, this, [this] { refreshPhones(); });
     connect(&m_devices, &DeviceManager::logicReported, this, &ScriptWorkbench::reported);
     connect(&m_devices, &DeviceManager::machineStateChanged, this,
@@ -877,6 +898,23 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
                 if (serial == m_phone && sameFolder(folder, m_folder)) {
                     emit machineState(state);
                 }
+            });
+    connect(&m_devices, &DeviceManager::logicProgress, this,
+            [this](const QString& serial, const QString& folder, const QVariantMap& progress) {
+                if (serial != m_phone || !sameFolder(folder, m_folder)) {
+                    return;
+                }
+                if (progress.value(QStringLiteral("title")).toString().isEmpty()) {
+                    if (m_progress.isEmpty()) {
+                        return;
+                    }
+                    m_progress.clear();
+                } else if (m_progress == progress) {
+                    return;
+                } else {
+                    m_progress = progress;
+                }
+                emit progressChanged();
             });
     connect(&m_devices, &DeviceManager::logicDebugHits, this,
             [this](const QString& serial, const QString& folder, const QVariantList& hits) {
@@ -930,9 +968,62 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
 
 void ScriptWorkbench::prepare()
 {
+    m_opening.insert(QStringLiteral("step"), m_hasLogic ? QStringLiteral("reading") : QString());
+    m_opening.insert(QStringLiteral("index"), m_hasLogic ? 1 : 3);
+    m_opening.insert(QStringLiteral("count"), 3);
+    m_opening.insert(QStringLiteral("done"), !m_hasLogic);
+    m_opening.insert(QStringLiteral("name"), m_name);
+    m_openingComplete = !m_hasLogic;
+    emit openingChanged();
+    QMetaObject::invokeMethod(this, &ScriptWorkbench::readLogic, Qt::QueuedConnection);
+}
+
+void ScriptWorkbench::readLogic()
+{
     if (const QString entry = logicEntryIn(m_folder); !entry.isEmpty()) {
         open(entry);
         startCheck();
+    }
+    m_readDone = true;
+    noteOpening();
+}
+
+void ScriptWorkbench::noteOpening()
+{
+    if (m_openingComplete) {
+        return;
+    }
+    const bool reading = !m_readDone && m_hasLogic;
+    const bool compiling = checking() || m_types.state() != QProcess::NotRunning;
+    const auto running = std::ranges::find_if(m_phoneStates, [this](const LogicPhone& phone) {
+        return phone.started && (m_task.isEmpty() ? sameFolder(phone.folder, m_folder) : true);
+    });
+    const bool linked = running != m_phoneStates.end();
+    const bool connecting = m_hasLogic && m_task.isEmpty() && !linked;
+    const QString step = reading     ? QStringLiteral("reading")
+                         : compiling ? QStringLiteral("compiling")
+                         : connecting ? QStringLiteral("connecting")
+                                      : QString();
+    const QString phone = linked ? running->name : QString();
+    const bool done = step.isEmpty();
+    const int index = reading ? 1 : compiling ? 2 : 3;
+    if (m_opening.value(QStringLiteral("step")).toString() == step &&
+        m_opening.value(QStringLiteral("done")).toBool() == done &&
+        m_opening.value(QStringLiteral("phone")).toString() == phone &&
+        m_opening.value(QStringLiteral("name")).toString() == m_name) {
+        return;
+    }
+    m_opening.insert(QStringLiteral("step"), step);
+    m_opening.insert(QStringLiteral("index"), index);
+    m_opening.insert(QStringLiteral("count"), 3);
+    m_opening.insert(QStringLiteral("done"), done);
+    m_opening.insert(QStringLiteral("phone"), phone);
+    m_opening.insert(QStringLiteral("name"), m_name);
+    emit openingChanged();
+    if (done) {
+        m_openingComplete = true;
+        qInfo("logic window for %s: open after %lld ms", qUtf8Printable(m_folder),
+              static_cast<long long>(m_openClock.isValid() ? m_openClock.elapsed() : -1));
     }
 }
 
@@ -968,6 +1059,9 @@ QQuickWindow* ScriptWorkbench::openWindow(QQmlEngine& engine)
         return nullptr;
     }
     QJSEngine::setObjectOwnership(window, QJSEngine::CppOwnership);
+    if (Backdrops* backdrops = Backdrops::instance(); backdrops != nullptr) {
+        backdrops->attachWindow(window);
+    }
     setParent(window);
     m_openClock.start();
     qInfo("logic window for %s: component %lld ms, shell %lld ms", qUtf8Printable(m_folder),
@@ -1873,7 +1967,12 @@ QString ScriptWorkbench::deleteFile(const QString& path)
         }
         closeDocument(opened);
     }
-    if (!QFile::moveToTrash(file)) {
+    if (Trash* trash = Trash::instance()) {
+        const auto put = trash->keep(file, QStringLiteral("file"), QDir(m_folder).relativeFilePath(file), m_name);
+        if (!put.ok()) {
+            return tr("%1 could not be deleted").arg(clean);
+        }
+    } else if (!QFile::moveToTrash(file)) {
         return tr("%1 could not be deleted").arg(clean);
     }
     rescan();
@@ -2222,6 +2321,149 @@ QUrl ScriptWorkbench::recordingsFolder() const
     return QUrl::fromLocalFile(root);
 }
 
+bool ScriptWorkbench::recording() const
+{
+    return !m_phone.isEmpty() && m_devices.recordingOf(m_phone);
+}
+
+bool ScriptWorkbench::canRecord() const
+{
+    return recordWhy().isEmpty();
+}
+
+QString ScriptWorkbench::recordWhy() const
+{
+    if (m_phone.isEmpty()) {
+        return tr("Choose the phone this profile runs on first");
+    }
+    return m_devices.recordWhyOf(m_phone);
+}
+
+QString ScriptWorkbench::recordElapsed() const
+{
+    return m_recordElapsed;
+}
+
+void ScriptWorkbench::startRecording()
+{
+    if (m_phone.isEmpty()) {
+        emit notify(tr("Choose the phone this profile runs on first"), QStringLiteral("warn"));
+        return;
+    }
+    const QVariantMap answer = m_devices.beginRecording(m_phone);
+    if (answer.value(QStringLiteral("ok")).toBool() != true) {
+        const QString reason = answer.value(QStringLiteral("reason")).toString();
+        emit notify(reason.isEmpty() ? tr("The recording could not start") : reason, QStringLiteral("warn"));
+        return;
+    }
+    addConsoleLine(tr("Recording the phone to try the logic on later"), log::Level::Info);
+    followRecording();
+}
+
+void ScriptWorkbench::stopRecording()
+{
+    if (m_phone.isEmpty() || !recording()) {
+        return;
+    }
+    const QVariantMap answer = m_devices.stopRecordingOf(m_phone);
+    if (answer.value(QStringLiteral("ok")).toBool() != true) {
+        emit notify(answer.value(QStringLiteral("reason")).toString(), QStringLiteral("warn"));
+        return;
+    }
+}
+
+void ScriptWorkbench::toggleRecording()
+{
+    if (recording()) {
+        stopRecording();
+    } else {
+        startRecording();
+    }
+}
+
+void ScriptWorkbench::followRecording()
+{
+    const bool on = recording();
+    const qint64 started = on ? m_devices.recordingStartOf(m_phone) : 0;
+    const QString elapsed = started > 0 ? clockText(QDateTime::currentMSecsSinceEpoch() - started) : QString();
+    if (on && !m_recordClock.isActive()) {
+        m_recordClock.start();
+    } else if (!on) {
+        m_recordClock.stop();
+    }
+    if (on == m_recordWasOn && elapsed == m_recordElapsed) {
+        return;
+    }
+    m_recordWasOn = on;
+    m_recordElapsed = elapsed;
+    emit recordingChanged();
+    refreshRecordingStill();
+}
+
+void ScriptWorkbench::refreshRecordingStill()
+{
+    const QUrl still = m_phone.isEmpty() ? QUrl() : m_devices.stillOf(m_phone);
+    if (still == m_recordingStill) {
+        return;
+    }
+    m_recordingStill = still;
+    emit recordingStillChanged();
+}
+
+RecordingListModel* ScriptWorkbench::recordings() const
+{
+    if (m_recordList.isNull()) {
+        m_recordList = m_devices.recordingsOf(m_phone);
+    }
+    return m_recordList.data();
+}
+
+void ScriptWorkbench::refreshRecordings()
+{
+    if (RecordingListModel* list = recordings(); list != nullptr) {
+        list->refresh();
+    }
+}
+
+void ScriptWorkbench::runOnLatestRecording()
+{
+    if (m_lastRecording.isEmpty()) {
+        emit notify(tr("There is no recording of this phone yet; record one first"), QStringLiteral("warn"));
+        return;
+    }
+    runOnRecording(m_lastRecording);
+}
+
+void ScriptWorkbench::sawRecordingDone(const QVariantMap& info)
+{
+    const QString serial = info.value(QStringLiteral("serial")).toString();
+    if (!serial.isEmpty() && serial != m_phone) {
+        return;
+    }
+    const QString folder = info.value(QStringLiteral("folder")).toString();
+    if (folder.isEmpty()) {
+        return;
+    }
+    m_lastRecording = QUrl::fromLocalFile(QDir::fromNativeSeparators(folder));
+    m_lastRecordingNote = tr("Recorded %1 · %2").arg(info.value(QStringLiteral("duration")).toString(),
+                                                     info.value(QStringLiteral("size")).toString());
+    addConsoleLine(tr("Recorded %1; run the logic on it with Run on a recording").arg(m_lastRecordingNote),
+                   log::Level::Info);
+    emit recordingChanged();
+    followRecording();
+    if (RecordingListModel* list = recordings(); list != nullptr) {
+        list->refresh();
+    }
+}
+
+void ScriptWorkbench::sawRecordingFailed(const QString& text, const QString& tone)
+{
+    if (tone == QStringLiteral("ok") || tone.isEmpty()) {
+        return;
+    }
+    addConsoleLine(text, log::Level::Warning);
+}
+
 bool ScriptWorkbench::hasTests() const
 {
     return QFileInfo(QDir(m_folder).filePath(toQString(script::kTestsFolder))).isDir();
@@ -2335,6 +2577,7 @@ void ScriptWorkbench::clearConsole()
 {
     m_devices.logicConsole().clear(m_phone, m_folder);
     m_console.reset({});
+    m_console.setDropped(0);
 }
 
 void ScriptWorkbench::setColors(const QVariantMap& colors)
@@ -2511,6 +2754,7 @@ void ScriptWorkbench::startCheck()
     m_check.start(program, arguments);
     m_checkLimit.start();
     emit checkingChanged();
+    noteOpening();
 }
 
 void ScriptWorkbench::checkFinished()
@@ -2543,6 +2787,7 @@ void ScriptWorkbench::checkFinished()
     if (m_checkAgain && !asked) {
         scheduleCheck();
     }
+    noteOpening();
 }
 
 void ScriptWorkbench::checkRanTooLong()
@@ -2682,6 +2927,7 @@ void ScriptWorkbench::startTypes()
     }
     m_types.setWorkingDirectory(m_folder);
     m_types.start(program, {QStringLiteral("types"), QDir::toNativeSeparators(m_folder)});
+    noteOpening();
 }
 
 void ScriptWorkbench::refreshPhones()
@@ -2707,6 +2953,8 @@ void ScriptWorkbench::refreshPhones()
                                                : m_phoneStates.front().serial);
     }
     refreshRun();
+    followRecording();
+    noteOpening();
 }
 
 void ScriptWorkbench::refreshRun()
@@ -2761,7 +3009,10 @@ void ScriptWorkbench::refreshThumbnail()
 
 void ScriptWorkbench::refreshConsole()
 {
-    m_console.reset(m_phone.isEmpty() ? std::vector<LogicReport>() : m_devices.logicConsole().lines(m_phone, m_folder));
+    const std::vector<LogicReport> lines =
+        m_phone.isEmpty() ? std::vector<LogicReport>() : m_devices.logicConsole().lines(m_phone, m_folder);
+    const std::size_t dropped = m_phone.isEmpty() ? 0 : m_devices.logicConsole().dropped(m_phone, m_folder);
+    m_console.reset(lines, static_cast<int>(dropped));
 }
 
 void ScriptWorkbench::reported(const QString& serial, const LogicReport& report)
@@ -2773,6 +3024,7 @@ void ScriptWorkbench::reported(const QString& serial, const LogicReport& report)
         refreshPhones();
     }
     m_console.append(report);
+    m_console.setDropped(static_cast<int>(m_devices.logicConsole().dropped(m_phone, m_folder)));
     if (report.kind == script::ReportKind::ScriptLoaded) {
         if (!m_runProblems.empty()) {
             m_runProblems.clear();
@@ -2826,6 +3078,13 @@ void ScriptWorkbench::setPhone(const QString& serial)
     refreshRun();
     refreshThumbnail();
     refreshConsole();
+    m_recordList = nullptr;
+    emit recordListChanged();
+    followRecording();
+    if (!m_progress.isEmpty()) {
+        m_progress.clear();
+        emit progressChanged();
+    }
 }
 
 void ScriptWorkbench::setWatching(bool on)

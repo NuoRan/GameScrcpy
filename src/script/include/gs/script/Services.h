@@ -314,6 +314,7 @@ public:
     }
     virtual void requestService(std::uint64_t, std::string_view, std::string_view) {}
     virtual void dropService(std::uint64_t) {}
+    virtual void stepped(std::string_view file, std::string_view position, std::string_view function) {}
 };
 
 }

@@ -1,19 +1,24 @@
 #include "McpServer.h"
 
 #include "AppSettings.h"
+#include "DraftDiff.h"
+#include "DraftPreview.h"
 #include "McpDrafts.h"
 #include "McpGuides.h"
 #include "ProblemText.h"
 #include "QtConversions.h"
 
 #include <gs/base/BuildInfo.h>
+#include <gs/input/Profile.h>
 #include <gs/platform/PipeName.h>
 
 #include <QClipboard>
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QHash>
 #include <QJSEngine>
 #include <QJsonDocument>
 #include <QJsonParseError>
@@ -38,6 +43,7 @@ constexpr int kInvalidRequest = -32600;
 constexpr int kMethodNotFound = -32601;
 constexpr int kInvalidParams = -32602;
 constexpr auto kDefaultPipe = QLatin1StringView("GameScrcpy-MCP");
+constexpr QChar kDraftKeySeparator = QChar(u'\x1f');
 constexpr auto kProtocolVersions =
     std::to_array<QLatin1StringView>({QLatin1StringView("2025-06-18"), QLatin1StringView("2025-03-26"),
                                       QLatin1StringView("2024-11-05")});
@@ -118,6 +124,17 @@ QString mcpPipeName()
     return QString::fromStdWString(platform::mcpPipeName());
 }
 
+QStringList mcpClientAbilities()
+{
+    return {QCoreApplication::translate("McpServer", "Look up the script API and the profile format"),
+            QCoreApplication::translate("McpServer", "See a phone's picture and find pictures in it"),
+            QCoreApplication::translate("McpServer", "Read the log"),
+            QCoreApplication::translate("McpServer",
+                                        "Change profiles, components and tasks in a draft; you confirm before a draft "
+                                        "is used"),
+            QCoreApplication::translate("McpServer", "Run scripts on a phone; you confirm every run")};
+}
+
 QString mcpToolKindName(McpToolKind kind)
 {
     switch (kind) {
@@ -162,9 +179,24 @@ McpServer::McpServer(AppSettings& settings, McpToolHost& tools, McpDrafts& draft
     connect(&m_deadline, &QTimer::timeout, this, &McpServer::expire);
     connect(&m_server, &QLocalServer::newConnection, this, &McpServer::accept);
     connect(&m_settings, &AppSettings::valuesChanged, this, &McpServer::apply);
-    connect(&m_settings, &AppSettings::mcpClientsChanged, this, &McpServer::clientsChanged);
-    connect(&m_drafts, &McpDrafts::draftsChanged, this, [this](const QString&) { emit draftsChanged(); });
+    connect(&m_drafts, &McpDrafts::draftsChanged, this, [this](const QString&) {
+        QSet<QString> now;
+        for (const McpDraftFacts& each : m_drafts.pending()) {
+            now.insert(each.client + kDraftKeySeparator + each.target);
+        }
+        for (const QString& key : now) {
+            if (!m_knownDrafts.contains(key)) {
+                const qsizetype at = key.indexOf(kDraftKeySeparator);
+                emit draftWritten(key.left(at), key.mid(at + 1));
+            }
+        }
+        m_knownDrafts = now;
+        emit draftsChanged();
+    });
     apply();
+    for (const McpDraftFacts& each : m_drafts.pending()) {
+        m_knownDrafts.insert(each.client + kDraftKeySeparator + each.target);
+    }
 }
 
 McpServer::~McpServer()
@@ -218,10 +250,26 @@ QStringList McpServer::connected() const
 QStringList McpServer::clients() const
 {
     QStringList names;
-    for (const std::string& client : m_settings.mcpClients()) {
-        names.append(QString::fromStdString(client));
+    for (const Approved& approved : m_approved) {
+        names.append(approved.client);
     }
     return names;
+}
+
+bool McpServer::approvalLastsRun() const
+{
+    return m_settings.mcpApproval() == settings::McpApproval::Run;
+}
+
+QVariantList McpServer::approvedClients() const
+{
+    QVariantList listed;
+    for (const Approved& approved : m_approved) {
+        listed.append(QVariantMap{{QStringLiteral("client"), approved.client},
+                                  {QStringLiteral("since"), QDateTime::fromMSecsSinceEpoch(approved.since).toString(Qt::ISODate)},
+                                  {QStringLiteral("milliseconds"), approved.since}});
+    }
+    return listed;
 }
 
 QString McpServer::approval() const
@@ -244,8 +292,32 @@ QVariantMap McpServer::confirmation() const
 
 void McpServer::approve(const QString& client, bool allowed, bool remember)
 {
+    grantApproval(client, allowed, remember);
+}
+
+void McpServer::approveForRun(const QString& client)
+{
+    grantApproval(client, true, true);
+}
+
+void McpServer::approveOnce(const QString& client)
+{
+    grantApproval(client, true, false);
+}
+
+void McpServer::refuseClient(const QString& client)
+{
+    grantApproval(client, false, false);
+}
+
+void McpServer::grantApproval(const QString& client, bool allowed, bool run)
+{
     const qsizetype index = m_waiting.indexOf(client);
+    if (allowed && run && m_settings.mcpApproval() == settings::McpApproval::Run) {
+        setApproved(client);
+    }
     if (index < 0) {
+        emit approvalChanged();
         return;
     }
     m_waiting.removeAt(index);
@@ -258,20 +330,31 @@ void McpServer::approve(const QString& client, bool allowed, bool remember)
             }
         }
     }
-    if (allowed && remember) {
-        std::vector<std::string> kept = m_settings.mcpClients();
-        const std::string name = client.toStdString();
-        std::erase(kept, name);
-        kept.push_back(name);
-        while (kept.size() > settings::Mcp::kMaxClients) {
-            kept.erase(kept.begin());
-        }
-        m_settings.setMcpClients(kept);
-    }
-    qInfo("mcp %s: %s by the user%s", qUtf8Printable(client), allowed ? "allowed" : "refused",
-          allowed && remember ? ", remembered" : "");
+    qInfo("mcp %s: %s by the user", qUtf8Printable(client),
+          allowed ? (run ? "allowed until GameScrcpy closes" : "allowed for this request") : "refused");
     emit approvalChanged();
     emit stateChanged();
+}
+
+void McpServer::setApproved(const QString& client)
+{
+    const auto found = std::ranges::find(m_approved, client, &Approved::client);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (found != m_approved.end()) {
+        found->since = now;
+    } else {
+        m_approved.push_back({.client = client, .since = now});
+    }
+    emit clientsChanged();
+}
+
+void McpServer::forgetApproval(const QString& client)
+{
+    const auto before = m_approved.size();
+    std::erase_if(m_approved, [&client](const Approved& approved) { return approved.client == client; });
+    if (m_approved.size() != before) {
+        emit clientsChanged();
+    }
 }
 
 void McpServer::answer(quint64 id, bool allowed, bool quiet)
@@ -294,9 +377,7 @@ void McpServer::answer(quint64 id, bool allowed, bool quiet)
 
 void McpServer::revoke(const QString& client)
 {
-    std::vector<std::string> kept = m_settings.mcpClients();
-    std::erase(kept, client.toStdString());
-    m_settings.setMcpClients(kept);
+    forgetApproval(client);
     std::vector<quint64> dropped;
     for (const auto& session : m_sessions) {
         if (session->client == client) {
@@ -318,12 +399,137 @@ QVariantList McpServer::allowedNow() const
     return m_tools.allowedNow();
 }
 
+QVariantList McpServer::pendingDrafts() const
+{
+    QVariantList listed;
+    for (const McpDraftFacts& each : m_drafts.pending()) {
+        listed.append(QVariantMap{{QStringLiteral("client"), each.client},
+                                  {QStringLiteral("target"), each.target},
+                                  {QStringLiteral("kind"), each.target.section(u':', 0, 0)},
+                                  {QStringLiteral("id"), each.target.section(u':', 1)}});
+    }
+    return listed;
+}
+
+QVariantMap McpServer::draftPreview(const QString& target, const QString& client) const
+{
+    QString who = client;
+    if (who.isEmpty()) {
+        for (const McpDraftFacts& each : m_drafts.pending()) {
+            if (each.target == target) {
+                who = each.client;
+                break;
+            }
+        }
+    }
+    if (who.isEmpty()) {
+        return {};
+    }
+    const std::optional<McpDraftPreview> plan = m_drafts.preview(who, target);
+    if (!plan) {
+        return {};
+    }
+    DraftPreviewFacts facts{.client = who, .target = target, .name = plan->name, .kind = target.section(u':', 0, 0),
+                            .previewable = target.section(u':', 0, 0) == QStringLiteral("profile"),
+                            .fresh = plan->fresh};
+    std::vector<DraftFileChange> files;
+    for (const McpDraftFile& file : m_drafts.diff(who, target)) {
+        files.push_back({.path = file.path,
+                         .state = file.state,
+                         .added = file.added,
+                         .removed = file.removed,
+                         .conflict = file.conflict,
+                         .diff = m_drafts.fileDiff(who, target, file.path)});
+        facts.added += file.added;
+        facts.removed += file.removed;
+        facts.conflicts += file.conflict ? 1 : 0;
+    }
+    facts.files = draftFileChangeList(files);
+    std::optional<input::Profile> liveProfile;
+    if (!plan->liveText.isEmpty()) {
+        const input::LoadResult live = input::loadProfile(plan->liveText.toStdString());
+        if (live.ok()) {
+            liveProfile = live.profile;
+        }
+    }
+    std::optional<input::Profile> draftedProfile;
+    if (!plan->profileText.isEmpty()) {
+        const input::LoadResult drafted = input::loadProfile(plan->profileText.toStdString());
+        if (drafted.ok()) {
+            draftedProfile = drafted.profile;
+        }
+    }
+    QHash<QString, QString> changes;
+    if (liveProfile && draftedProfile) {
+        changes = draftControlChanges(*liveProfile, *draftedProfile);
+    }
+    facts.keymap = draftedProfile.has_value();
+    if (liveProfile) {
+        facts.beforeKeys = draftKeyLayoutList(*liveProfile, &changes);
+        facts.beforeKeysCount = static_cast<int>(liveProfile->controls.size());
+    }
+    if (draftedProfile) {
+        facts.afterKeys = draftKeyLayoutList(*draftedProfile, &changes);
+        facts.afterKeysCount = static_cast<int>(draftedProfile->controls.size());
+    }
+    return draftPreviewMap(facts);
+}
+
+QVariantMap McpServer::applyDraft(const QString& target, const QString& client)
+{
+    QString who = client;
+    if (who.isEmpty()) {
+        for (const McpDraftFacts& each : m_drafts.pending()) {
+            if (each.target == target) {
+                who = each.client;
+                break;
+            }
+        }
+    }
+    if (who.isEmpty()) {
+        return {{QStringLiteral("ok"), false}, {QStringLiteral("problem"), QStringLiteral("GS-MCP-014")}};
+    }
+    const McpDraftResult result = m_drafts.apply(who, target);
+    return {{QStringLiteral("ok"), result.ok()},
+            {QStringLiteral("code"), result.code},
+            {QStringLiteral("problem"), result.problem},
+            {QStringLiteral("target"), result.target},
+            {QStringLiteral("written"), result.written},
+            {QStringLiteral("conflicts"), result.conflicts}};
+}
+
+void McpServer::discardDraft(const QString& target, const QString& client)
+{
+    if (!client.isEmpty()) {
+        m_drafts.discard(client, target);
+        return;
+    }
+    for (const McpDraftFacts& each : m_drafts.pending()) {
+        if (each.target == target) {
+            m_drafts.discard(each.client, target);
+            return;
+        }
+    }
+}
+
+QStringList McpServer::approvalAbilities() const
+{
+    return mcpClientAbilities();
+}
+
+void McpServer::showApproval()
+{
+    emit approvalChanged();
+    emit attentionWanted();
+    emit stateChanged();
+}
+
 QVariantMap McpServer::draftProfiles() const
 {
     QVariantMap shown;
     std::map<QString, QStringList> clients;
     for (const McpDraftFacts& each : m_drafts.pending()) {
-        if (each.target.section(u':', 0, 0) != u"profile") {
+        if (each.target.section(u':', 0, 0) != QStringLiteral("profile")) {
             continue;
         }
         clients[each.target.section(u':', 1)].append(each.client);
@@ -481,6 +687,15 @@ void McpServer::expire()
 
 void McpServer::apply()
 {
+    const bool lastsRun = approvalLastsRun();
+    if (lastsRun != m_approvalRun) {
+        m_approvalRun = lastsRun;
+        if (!lastsRun) {
+            m_approved.clear();
+            emit clientsChanged();
+        }
+        emit approvalLastsRunChanged();
+    }
     const bool wanted = m_settings.mcpEnabled();
     if (wanted == m_on) {
         return;
@@ -735,6 +950,7 @@ void McpServer::initialize(Session& session, const QJsonValue& id, const QJsonOb
             m_waiting.append(client);
             emit approvalChanged();
         }
+        emit clientWanted(client, mcpClientAbilities());
         emit attentionWanted();
     }
     emit stateChanged();
@@ -935,7 +1151,10 @@ McpServer::Session* McpServer::session(quint64 number)
 
 bool McpServer::remembered(const QString& client) const
 {
-    return std::ranges::find(m_settings.mcpClients(), client.toStdString()) != m_settings.mcpClients().end();
+    if (m_settings.mcpApproval() != settings::McpApproval::Run) {
+        return false;
+    }
+    return std::ranges::find(m_approved, client, &Approved::client) != m_approved.end();
 }
 
 }

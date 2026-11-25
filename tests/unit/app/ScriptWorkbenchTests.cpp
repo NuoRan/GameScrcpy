@@ -737,14 +737,18 @@ TEST_CASE("the console keeps the last 1000 lines of each phone and clears only t
     REQUIRE(lines.size() == LogicConsole::kMostLines);
     CHECK(lines.front().text == QStringLiteral("5"));
     CHECK(lines.back().text == QStringLiteral("1004"));
+    CHECK(console.dropped(QStringLiteral("phone-a"), folder) == 5);
+    CHECK(console.dropped(QStringLiteral("phone-a"), other) == 0);
 
     console.append(QStringLiteral("phone-a"), LogicReport{.text = QStringLiteral("other logic"), .folder = other});
-    CHECK(console.size(QStringLiteral("phone-a")) == LogicConsole::kMostLines);
-    CHECK(console.lines(QStringLiteral("phone-a"), folder).size() == LogicConsole::kMostLines - 1);
+    CHECK(console.size(QStringLiteral("phone-a")) == LogicConsole::kMostLines + 1);
+    CHECK(console.lines(QStringLiteral("phone-a"), folder).size() == LogicConsole::kMostLines);
     CHECK(console.lines(QStringLiteral("phone-a"), other).size() == 1);
+    CHECK(console.dropped(QStringLiteral("phone-a"), folder) == 5);
 
     console.clear(QStringLiteral("phone-a"), folder);
     CHECK(console.lines(QStringLiteral("phone-a"), folder).empty());
+    CHECK(console.dropped(QStringLiteral("phone-a"), folder) == 0);
     CHECK(console.lines(QStringLiteral("phone-a"), other).size() == 1);
     CHECK(console.lines(QStringLiteral("phone-b"), folder).size() == 1);
     CHECK(console.lines(QStringLiteral("phone-c"), folder).empty());
@@ -753,6 +757,23 @@ TEST_CASE("the console keeps the last 1000 lines of each phone and clears only t
     CHECK(sameFolder(QStringLiteral("D:/a/B"), QStringLiteral("d:\\A\\b")));
     CHECK_FALSE(sameFolder(QStringLiteral("D:/a/B"), QStringLiteral("D:/a/C")));
     CHECK_FALSE(sameFolder(QString(), QString()));
+}
+
+TEST_CASE("R12: one logic's log fills up without pushing another logic's lines out of the console")
+{
+    LogicConsole console;
+    const QString busy = QStringLiteral("C:/Profiles/Busy");
+    const QString editor = QStringLiteral("C:/Profiles/Editor");
+    console.append(QStringLiteral("phone-a"), LogicReport{.text = QStringLiteral("the editor's line"), .folder = editor});
+    for (int i = 0; i < LogicConsole::kMostLines + 20; ++i) {
+        console.append(QStringLiteral("phone-a"), LogicReport{.text = QString::number(i), .folder = busy});
+    }
+    const std::vector<LogicReport> shown = console.lines(QStringLiteral("phone-a"), editor);
+    REQUIRE(shown.size() == 1);
+    CHECK(shown.front().text == QStringLiteral("the editor's line"));
+    CHECK(console.dropped(QStringLiteral("phone-a"), busy) == 20);
+    CHECK(console.dropped(QStringLiteral("phone-a"), editor) == 0);
+    CHECK(console.lines(QStringLiteral("phone-a"), busy).size() == LogicConsole::kMostLines);
 }
 
 TEST_CASE("ADR-0091: the code that uses a component in logic names it the way the logic reaches it, with the cursor inside")

@@ -4358,8 +4358,9 @@ inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
             }
             const site = callerSite();
             const name = typeof options?.name === "string" ? options.name : "";
+            const machine = typeof options?.machine === "string" ? options.machine : "";
             const report = (current, reason) =>
-                appCall("machineState", { file: site.file, line: site.line, name, state: current, reason });
+                appCall("machineState", { file: site.file, line: site.line, name, machine, state: current, reason });
             const to = freeze(Object.fromEntries(names.map((next) => [next, (reason) =>
                 freeze({ [transitionMark]: true, state: next, reason: reason === undefined ? "" : String(reason) })])));
             let reason = "";
@@ -5017,6 +5018,7 @@ inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
             error.gsNode = id;
             throw error;
         }
+        appCall("taskStep", { node: String(id), name: String(title === undefined ? id : title) });
     };
     const bpWait = (t) => {
         t.f.root.steps = 0;

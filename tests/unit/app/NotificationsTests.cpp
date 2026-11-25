@@ -86,8 +86,8 @@ TEST_CASE("R12: every notice switch is on until it is turned off")
     CHECK(defaults.clip);
     CHECK(defaults.logic);
     CHECK(defaults.update);
-    for (const gs::app::NoticeKind kind :
-         {NoticeKind::Mcp, NoticeKind::Recording, NoticeKind::Logic, NoticeKind::Update, NoticeKind::Tray}) {
+    for (const gs::app::NoticeKind kind : {NoticeKind::Mcp, NoticeKind::Recording, NoticeKind::Logic,
+                                           NoticeKind::Update, NoticeKind::Tray, NoticeKind::General}) {
         CHECK(gs::app::noticeAllowed(defaults, kind));
     }
 }
@@ -231,4 +231,70 @@ TEST_CASE("R12: a notification falls back to a tray balloon when the system keep
     });
     CHECK(notifications.sendNotice(NoticeKind::Logic, u"Boss"_s, u"The boss is here"_s, {}) == NoticeResult::Shown);
     CHECK(balloons == QStringList{u"Boss | The boss is here"_s});
+}
+
+TEST_CASE("R12: clicking a notification from logic opens the phone it came from, also a phone on Wi-Fi")
+{
+    const ApplicationScope application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    AppSettings settings(std::filesystem::path(directory.path().toStdWString()));
+    Notifications notifications(settings);
+    std::vector<Sent> sent;
+    notifications.useSystem(true, [&sent](const Notice& notice, std::function<void(const QString&)> chosen) {
+        sent.push_back({notice, {}});
+        static_cast<void>(chosen);
+        return true;
+    });
+    QList<gs::app::NoticeTarget> opened;
+    notifications.useOpener([&opened](const gs::app::NoticeTarget& target) { opened.append(target); });
+
+    for (const QString& serial : {u"R58M123ABC"_s, u"192.168.1.5:5555"_s}) {
+        const gs::app::NoticeTarget phone{.kind = gs::app::NoticeTarget::Kind::Phone, .serial = serial};
+        REQUIRE(notifications.sendNotice(NoticeKind::Logic, u"Boss"_s, u"The boss is here"_s, phone) ==
+                NoticeResult::Shown);
+        notifications.handleAction(sent.back().notice.launch);
+        REQUIRE_FALSE(opened.isEmpty());
+        CHECK(opened.back() == phone);
+    }
+}
+
+TEST_CASE("R12: a notice from GameScrcpy itself is sent with every switch off, and clicking it opens what it is about")
+{
+    const ApplicationScope application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    AppSettings settings(std::filesystem::path(directory.path().toStdWString()));
+    for (const QString& key : {u"notifications.mcp"_s, u"notifications.clip"_s, u"notifications.logic"_s,
+                               u"notifications.update"_s}) {
+        REQUIRE(settings.setValue(key, false));
+    }
+    Notifications notifications(settings);
+    std::vector<Sent> sent;
+    notifications.useSystem(true, [&sent](const Notice& notice, std::function<void(const QString&)> chosen) {
+        sent.push_back({notice, {}});
+        static_cast<void>(chosen);
+        return true;
+    });
+    QList<gs::app::NoticeTarget> opened;
+    notifications.useOpener([&opened](const gs::app::NoticeTarget& target) { opened.append(target); });
+
+    const QList<gs::app::NoticeTarget> targets{
+        gs::app::NoticeTarget{.kind = gs::app::NoticeTarget::Kind::Task, .task = u"nightly"_s},
+        gs::app::NoticeTarget{.kind = gs::app::NoticeTarget::Kind::Phone, .serial = u"192.168.1.5:5555"_s},
+        gs::app::NoticeTarget{},
+    };
+    for (const gs::app::NoticeTarget& target : targets) {
+        REQUIRE(notifications.sendNotice(NoticeKind::General, u"Task failed"_s, u"Nightly did not start"_s,
+                                         target) == NoticeResult::Shown);
+        CHECK(sent.back().notice.tag.isEmpty());
+        notifications.handleAction(sent.back().notice.launch);
+        REQUIRE_FALSE(opened.isEmpty());
+        CHECK(opened.back() == target);
+    }
+    CHECK(sent.size() == 3);
+
+    CHECK(notifications.sendNotice(NoticeKind::Logic, u"Boss"_s, u"The boss is here"_s, targets[1]) ==
+          NoticeResult::Suppressed);
+    CHECK(sent.size() == 3);
 }

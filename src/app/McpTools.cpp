@@ -1390,6 +1390,11 @@ QString mcpExtensionToolName(const QString& extension, const QString& tool)
     return QStringLiteral("ext_%1_%2").arg(id, tool);
 }
 
+QString mcpProfileFormat()
+{
+    return profileFormat();
+}
+
 McpTools::McpTools(McpToolSetup setup, const Clock& clock, QObject* parent)
     : QObject(parent)
     , m_setup(std::move(setup))

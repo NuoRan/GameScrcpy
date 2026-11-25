@@ -525,10 +525,12 @@ if(GS_BUILD_APP)
             unit/adb/FakeAdbServer.h
             unit/app/AdbConsoleTests.cpp
             unit/app/AiAssistantTests.cpp
+            unit/app/AiChangeTests.cpp
             unit/app/AiChatsTests.cpp
             unit/app/AiConversationTests.cpp
             unit/app/AiDraftsTests.cpp
             unit/app/AiNetworkTests.cpp
+            unit/app/AiProfileDraftTests.cpp
             unit/app/AiProvidersTests.cpp
             unit/app/AiScriptsTests.cpp
             unit/app/AiServiceTests.cpp
@@ -540,6 +542,7 @@ if(GS_BUILD_APP)
             unit/app/AppEventsTests.cpp
             unit/app/AppSettingsPaletteTests.cpp
             unit/app/AppSettingsTests.cpp
+            unit/app/BackdropTests.cpp
             unit/app/AutoMirrorTests.cpp
             unit/app/BlueprintLabelsTests.cpp
             unit/app/BlueprintModelTests.cpp
@@ -554,6 +557,7 @@ if(GS_BUILD_APP)
             unit/app/CompanionShotsTests.cpp
             unit/app/CompanionSyncTests.cpp
             unit/app/ComponentLibraryTests.cpp
+            unit/app/ConnectionFlowTests.cpp
             unit/app/ControlChannelTests.cpp
             unit/app/CrashReportTests.cpp
             unit/app/DebugRecordTests.cpp
@@ -561,6 +565,7 @@ if(GS_BUILD_APP)
             unit/app/DeviceBatchTests.cpp
             unit/app/DeviceIdentifierTests.cpp
             unit/app/DeviceLinkFactsTests.cpp
+            unit/app/DeviceMemoryTests.cpp
             unit/app/DevicePresentationTests.cpp
             unit/app/DiagnosticsBundleTests.cpp
             unit/app/DraftDiffTests.cpp
@@ -578,8 +583,10 @@ if(GS_BUILD_APP)
             unit/app/FailureAdviceTests.cpp
             unit/app/FileAccessTests.cpp
             unit/app/FilterBudgetTests.cpp
+            unit/app/GameStillsTests.cpp
             unit/app/GamepadPassthroughTests.cpp
             unit/app/GlobalHotkeysTests.cpp
+            unit/app/GlobalSearchTests.cpp
             unit/app/GridTests.cpp
             unit/app/ExtensionHealthTests.cpp
             unit/app/HardwareAccessTests.cpp
@@ -603,6 +610,7 @@ if(GS_BUILD_APP)
             unit/app/LogFileTests.cpp
             unit/app/LogicReferencesTests.cpp
             unit/app/McpRelayTests.cpp
+            unit/app/McpApprovalTests.cpp
             unit/app/McpServerTests.cpp
             unit/app/McpTestSupport.h
             unit/app/McpToolsTests.cpp
@@ -617,11 +625,13 @@ if(GS_BUILD_APP)
             unit/app/PhoneStatusTests.cpp
             unit/app/ProblemTextTests.cpp
             unit/app/ProfileEditorTests.cpp
+            unit/app/ProfileEditSessionTests.cpp
             unit/app/ProfileFormTests.cpp
             unit/app/ProfileLibraryTests.cpp
             unit/app/ProfileTemplatesTests.cpp
             unit/app/QrPictureTests.cpp
             unit/app/RecordingConvertTests.cpp
+            unit/app/RecordingListModelTests.cpp
             unit/app/RecordingsListTests.cpp
             unit/app/RecordingSourceTests.cpp
             unit/app/ScriptRuntimeTests.cpp
@@ -630,7 +640,9 @@ if(GS_BUILD_APP)
             unit/app/ScreenshotWaitsTests.cpp
             unit/app/SessionMetricsTests.cpp
             unit/app/SettingsCatalogExtensionTests.cpp
+            unit/app/SettingsPerDeviceTests.cpp
             unit/app/SettingsSearchTests.cpp
+            unit/app/SettingsRestoreTests.cpp
             unit/app/SettingsTests.cpp
             unit/app/SettingVariantTests.cpp
             unit/app/SmokeQmlTests.cpp
@@ -643,15 +655,18 @@ if(GS_BUILD_APP)
             unit/app/TaskLibraryTests.cpp
             unit/app/AppUpdatesTests.cpp
             unit/app/NotificationsTests.cpp
+            unit/app/TaskRecordsTests.cpp
             unit/app/ThreadLifetimeTests.cpp
             unit/app/TouchBoxSessionTests.cpp
             unit/app/TouchSinkContractTests.cpp
             unit/app/TouchSinkFakes.h
             unit/app/TrayMenuTests.cpp
             unit/app/TrayNoticesTests.cpp
+            unit/app/TrashTests.cpp
             unit/app/UhidTouchSinkTests.cpp
             unit/app/UiStallProbeTests.cpp
             unit/app/UsbPhonesTests.cpp
+            unit/app/NearbyPhonesTests.cpp
             unit/app/VisionEnginesTests.cpp
             unit/app/VisionWorkbenchTests.cpp
             unit/app/WindowFitTests.cpp
@@ -674,6 +689,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/AiDrafts.h"
             "${PROJECT_SOURCE_DIR}/src/app/AiNetwork.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/AiNetwork.h"
+            "${PROJECT_SOURCE_DIR}/src/app/AiProfileDraft.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/AiProfileDraft.h"
             "${PROJECT_SOURCE_DIR}/src/app/AiProviders.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/AiProviders.h"
             "${PROJECT_SOURCE_DIR}/src/app/AiScripts.cpp"
@@ -699,6 +716,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/AppEvents.h"
             "${PROJECT_SOURCE_DIR}/src/app/AppSettings.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/AppSettings.h"
+            "${PROJECT_SOURCE_DIR}/src/app/BackdropSource.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/BackdropSource.h"
             "${PROJECT_SOURCE_DIR}/src/app/AutoMirror.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/AutoMirror.h"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintLabels.cpp"
@@ -764,6 +783,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/DeviceIdentifier.h"
             "${PROJECT_SOURCE_DIR}/src/app/DeviceIdentity.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/DeviceIdentity.h"
+            "${PROJECT_SOURCE_DIR}/src/app/DeviceMemory.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/DeviceMemory.h"
             "${PROJECT_SOURCE_DIR}/src/app/IdSpaces.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/IdSpaces.h"
             "${PROJECT_SOURCE_DIR}/src/app/DevicePresentation.cpp"
@@ -775,6 +796,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/DraftDiff.h"
             "${PROJECT_SOURCE_DIR}/src/app/ExtensionAdditions.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ExtensionAdditions.h"
+            "${PROJECT_SOURCE_DIR}/src/app/DraftPreview.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/DraftPreview.h"
             "${PROJECT_SOURCE_DIR}/src/app/ExtensionBisect.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ExtensionBisect.h"
             "${PROJECT_SOURCE_DIR}/src/app/ExtensionHost.cpp"
@@ -821,10 +844,14 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/FileTransfers.h"
             "${PROJECT_SOURCE_DIR}/src/app/FilterBudget.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/FilterBudget.h"
+            "${PROJECT_SOURCE_DIR}/src/app/GameStills.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/GameStills.h"
             "${PROJECT_SOURCE_DIR}/src/app/GamepadPassthrough.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/GamepadPassthrough.h"
             "${PROJECT_SOURCE_DIR}/src/app/GlobalHotkeys.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/GlobalHotkeys.h"
+            "${PROJECT_SOURCE_DIR}/src/app/GlobalSearch.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/GlobalSearch.h"
             "${PROJECT_SOURCE_DIR}/src/app/GridCells.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/GridCells.h"
             "${PROJECT_SOURCE_DIR}/src/app/GridLayout.cpp"
@@ -893,12 +920,19 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/PhoneVendors.h"
             "${PROJECT_SOURCE_DIR}/src/app/PictureZoom.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/PictureZoom.h"
+            "${PROJECT_SOURCE_DIR}/src/app/ProfileApply.h"
             "${PROJECT_SOURCE_DIR}/src/app/ProfileEditor.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ProfileEditor.h"
+            "${PROJECT_SOURCE_DIR}/src/app/ProfileEditSession.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/ProfileEditSession.h"
+            "${PROJECT_SOURCE_DIR}/src/app/ProfileExport.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/ProfileExport.h"
             "${PROJECT_SOURCE_DIR}/src/app/ProfileForm.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ProfileForm.h"
             "${PROJECT_SOURCE_DIR}/src/app/ProfileLibrary.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ProfileLibrary.h"
+            "${PROJECT_SOURCE_DIR}/src/app/ProfileStats.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/ProfileStats.h"
             "${PROJECT_SOURCE_DIR}/src/app/ProblemText.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ProblemText.h"
             "${PROJECT_SOURCE_DIR}/src/app/ProblemTextDevices.cpp"
@@ -908,6 +942,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/QtConversions.h"
             "${PROJECT_SOURCE_DIR}/src/app/RecordingConvert.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/RecordingConvert.h"
+            "${PROJECT_SOURCE_DIR}/src/app/RecordingList.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/RecordingList.h"
             "${PROJECT_SOURCE_DIR}/src/app/Recordings.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/Recordings.h"
             "${PROJECT_SOURCE_DIR}/src/app/ScriptCheckOutput.cpp"
@@ -929,6 +965,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/Settings.h"
             "${PROJECT_SOURCE_DIR}/src/app/SettingsCatalog.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/SettingsCatalog.h"
+            "${PROJECT_SOURCE_DIR}/src/app/SettingsPerDevice.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/SettingsPerDevice.h"
             "${PROJECT_SOURCE_DIR}/src/app/SettingsSearch.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/SettingsSearch.h"
             "${PROJECT_SOURCE_DIR}/src/app/SettingVariant.cpp"
@@ -945,6 +983,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/SystemPanelService.h"
             "${PROJECT_SOURCE_DIR}/src/app/TaskLibrary.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/TaskLibrary.h"
+            "${PROJECT_SOURCE_DIR}/src/app/TaskRecords.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/TaskRecords.h"
             "${PROJECT_SOURCE_DIR}/src/app/ThemeTokens.h"
             "${PROJECT_SOURCE_DIR}/src/app/TouchBoxSession.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/TouchBoxSession.h"
@@ -958,10 +998,18 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/Notifications.h"
             "${PROJECT_SOURCE_DIR}/src/app/AppUpdates.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/AppUpdates.h"
+            "${PROJECT_SOURCE_DIR}/src/app/Trash.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/Trash.h"
+            "${PROJECT_SOURCE_DIR}/src/app/UndoActions.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/UndoActions.h"
             "${PROJECT_SOURCE_DIR}/src/app/UhidTouchSink.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/UhidTouchSink.h"
             "${PROJECT_SOURCE_DIR}/src/app/UsbPhones.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/UsbPhones.h"
+            "${PROJECT_SOURCE_DIR}/src/app/NearbyPhones.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/NearbyPhones.h"
+            "${PROJECT_SOURCE_DIR}/src/app/NearbyWindows.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/NearbyWindows.h"
             "${PROJECT_SOURCE_DIR}/src/app/VisionEngines.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/VisionEngines.h"
             "${PROJECT_SOURCE_DIR}/src/app/VisionSearch.cpp"
@@ -1011,6 +1059,7 @@ if(GS_BUILD_APP)
             user32
             userenv
             iphlpapi
+            dnsapi
     )
     target_include_directories(gs_app_tests PRIVATE
         "${PROJECT_SOURCE_DIR}/src/app"
@@ -1273,8 +1322,13 @@ if(GS_BUILD_APP)
         "${PROJECT_SOURCE_DIR}/src/app/InputHost.h"
         "${PROJECT_SOURCE_DIR}/src/app/JsonFile.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/JsonFile.h"
+        "${PROJECT_SOURCE_DIR}/src/app/LogicReferences.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/LogicReferences.h"
+        "${PROJECT_SOURCE_DIR}/src/app/ProfileApply.h"
         "${PROJECT_SOURCE_DIR}/src/app/ProfileLibrary.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/ProfileLibrary.h"
+        "${PROJECT_SOURCE_DIR}/src/app/ProfileStats.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/ProfileStats.h"
         "${PROJECT_SOURCE_DIR}/src/app/ProblemText.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/ProblemText.h"
         "${PROJECT_SOURCE_DIR}/src/app/ProblemTextDevices.cpp"

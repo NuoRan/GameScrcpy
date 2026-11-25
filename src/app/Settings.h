@@ -106,7 +106,11 @@ struct NoticeSwitches {
 };
 
 struct Connections {
+    static constexpr std::size_t kMaxPhoneIdentityLength = 256;
+
     bool autoMirrorOnUsb = false;
+    bool autoConnectLast = false;
+    std::string lastPhone;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -116,6 +120,12 @@ struct Connections {
                    .keywords = GS_TRANSLATE_NOOP("Settings", "auto automatic mirror usb cable plug unplug connect "
                                                              "open window launch start"),
                    .live = true});
+        v.boolean("autoConnectLast", m.autoConnectLast,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Connect to the last phone when GameScrcpy starts"),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "auto automatic connect startup launch last phone "
+                                                             "remember reconnect"),
+                   .live = true});
+        v.text("lastPhone", m.lastPhone, kMaxPhoneIdentityLength);
     }
 
     friend bool operator==(const Connections&, const Connections&) = default;
@@ -162,6 +172,12 @@ inline constexpr std::array<std::string_view, 2> kHintBarNames{"bottom", "top"};
 enum class SystemToggle : std::uint8_t { System, On, Off };
 inline constexpr std::array<std::string_view, 3> kSystemToggleNames{"system", "on", "off"};
 
+enum class BackdropStreaming : std::uint8_t { Phone, Solid };
+inline constexpr std::array<std::string_view, 2> kBackdropStreamingNames{"phone", "solid"};
+
+enum class BackdropIdle : std::uint8_t { Wallpaper, Studio };
+inline constexpr std::array<std::string_view, 2> kBackdropIdleNames{"wallpaper", "studio"};
+
 struct Appearance {
     static constexpr std::size_t kMaxPaletteLength = 64 + 1 + 4 * 64;
 
@@ -170,6 +186,8 @@ struct Appearance {
     SystemToggle reducedMotion = SystemToggle::System;
     SystemToggle reducedTransparency = SystemToggle::System;
     std::string palette;
+    BackdropStreaming backdropStreaming = BackdropStreaming::Phone;
+    BackdropIdle backdropIdle = BackdropIdle::Wallpaper;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -191,6 +209,16 @@ struct Appearance {
                   .keywords = GS_TRANSLATE_NOOP("Settings", "transparent opacity blur accessibility"),
                   .live = true});
         v.text("palette", m.palette, kMaxPaletteLength);
+        v.choice("backdropStreaming", m.backdropStreaming, kBackdropStreamingNames,
+                 {.title = GS_TRANSLATE_NOOP("Settings", "Window background while mirroring"),
+                  .description = GS_TRANSLATE_NOOP("Settings", "The phone's picture, blurred, behind the window; or a plain colour."),
+                  .keywords = GS_TRANSLATE_NOOP("Settings", "background backdrop wallpaper blur phone picture mirror solid"),
+                  .live = true});
+        v.choice("backdropIdle", m.backdropIdle, kBackdropIdleNames,
+                 {.title = GS_TRANSLATE_NOOP("Settings", "Window background when not mirroring"),
+                  .description = GS_TRANSLATE_NOOP("Settings", "The desktop wallpaper of the screen the window is on, lined up with it, or studio light."),
+                  .keywords = GS_TRANSLATE_NOOP("Settings", "background backdrop wallpaper desktop studio light blur"),
+                  .live = true});
     }
 
     friend bool operator==(const Appearance&, const Appearance&) = default;
@@ -652,6 +680,7 @@ struct Screenshots {
     static constexpr std::size_t kMaxFolderLength = 1024;
 
     std::string folder;
+    bool copyToClipboard = false;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -661,9 +690,50 @@ struct Screenshots {
                 .description = GS_TRANSLATE_NOOP("Settings", "Empty uses GameScrcpy in your Pictures folder."),
                 .keywords = GS_TRANSLATE_NOOP("Settings", "screenshot picture image png folder location save path"),
                 .live = true});
+        v.boolean("copyToClipboard", m.copyToClipboard,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Copy screenshots to the clipboard"),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "screenshot copy clipboard paste image png"),
+                   .live = true});
     }
 
     friend bool operator==(const Screenshots&, const Screenshots&) = default;
+};
+
+enum class TaskRecordKeep : std::uint8_t { Days, Runs };
+inline constexpr std::array<std::string_view, 2> kTaskRecordKeepNames{"days", "runs"};
+
+struct TaskRecordRetention {
+    static constexpr std::int64_t kLongestKeepDays = 3650;
+    static constexpr std::int64_t kMostKeptRuns = 1000;
+
+    TaskRecordKeep keep = TaskRecordKeep::Days;
+    std::int64_t keepDays = 30;
+    std::int64_t keepRuns = 100;
+
+    template <typename V, typename Self>
+    static void visit(V& v, Self& m)
+    {
+        v.choice("keep", m.keep, kTaskRecordKeepNames,
+                 {.title = GS_TRANSLATE_NOOP("Settings", "Keep task run records for"),
+                  .description = GS_TRANSLATE_NOOP("Settings", "Each run of a task keeps its steps and a picture of "
+                                                               "each step. Older records are removed when GameScrcpy "
+                                                               "starts."),
+                  .keywords = GS_TRANSLATE_NOOP("Settings", "task run record history keep days expiry steps pictures "
+                                                            "disk"),
+                  .live = true});
+        v.integer("keepDays", m.keepDays, 1, kLongestKeepDays,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Days to keep task run records"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Used when they are kept by time."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "task run record days keep expiry history"),
+                   .live = true});
+        v.integer("keepRuns", m.keepRuns, 1, kMostKeptRuns,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Runs to keep for each task"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Used when they are kept by count."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "task run record count keep runs history"),
+                   .live = true});
+    }
+
+    friend bool operator==(const TaskRecordRetention&, const TaskRecordRetention&) = default;
 };
 
 struct Files {
@@ -686,6 +756,28 @@ struct Files {
     }
 
     friend bool operator==(const Files&, const Files&) = default;
+};
+
+struct TrashSettings {
+    static constexpr std::int32_t kDefaultKeepDays = 30;
+    static constexpr std::int32_t kLongestKeepDays = 3650;
+
+    std::int32_t keepDays = kDefaultKeepDays;
+
+    template <typename V, typename Self>
+    static void visit(V& v, Self& m)
+    {
+        v.integer("keepDays", m.keepDays, 0, kLongestKeepDays,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Keep deleted profiles, tasks and recordings for"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "They wait in Recently deleted for this many days "
+                                                                "before they are removed for good. Zero keeps them "
+                                                                "until you empty Recently deleted."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "trash recently deleted recycle bin restore undo keep "
+                                                             "days"),
+                   .live = true});
+    }
+
+    friend bool operator==(const TrashSettings&, const TrashSettings&) = default;
 };
 
 struct FileBrowser {
@@ -889,12 +981,12 @@ struct Hints {
     friend bool operator==(const Hints&, const Hints&) = default;
 };
 
-struct Mcp {
-    static constexpr std::size_t kMaxClients = 32;
-    static constexpr std::size_t kMaxClientLength = 256;
+enum class McpApproval : std::uint8_t { Run, Ask };
+inline constexpr std::array<std::string_view, 2> kMcpApprovalNames{"run", "ask"};
 
+struct Mcp {
     bool enabled = false;
-    std::vector<std::string> clients;
+    McpApproval approval = McpApproval::Run;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -904,7 +996,11 @@ struct Mcp {
                    .description = GS_TRANSLATE_NOOP("Settings", "For AI clients on this computer, such as Claude Desktop or Cursor."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "mcp ai assistant agent claude cursor model llm"),
                    .live = true});
-        v.textList("clients", m.clients, kMaxClients, kMaxClientLength);
+        v.choice("approval", m.approval, kMcpApprovalNames,
+                 {.title = GS_TRANSLATE_NOOP("Settings", "Approval lasts"),
+                  .description = GS_TRANSLATE_NOOP("Settings", "An approval holds until GameScrcpy closes, or every connection asks again."),
+                  .keywords = GS_TRANSLATE_NOOP("Settings", "mcp ai client approve allow permission remember session forever"),
+                  .live = true});
     }
 
     friend bool operator==(const Mcp&, const Mcp&) = default;
@@ -1169,6 +1265,7 @@ struct Settings {
     Picture picture;
     Capture capture;
     Screenshots screenshots;
+    TaskRecordRetention taskRecords;
     Files files;
     Companion companion;
     WindowPlacement hubWindow;
@@ -1186,6 +1283,7 @@ struct Settings {
     Mcp mcp;
     Assistant assistant;
     NoticeSwitches noticeSwitches;
+    TrashSettings trash;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -1207,6 +1305,7 @@ struct Settings {
         v.object("picture", m.picture, Page::Input);
         v.object("capture", m.capture, Page::Video);
         v.object("screenshots", m.screenshots, Page::Video);
+        v.object("taskRecords", m.taskRecords, Page::Video);
         v.object("files", m.files, Page::General);
         v.object("companion", m.companion, Page::Input);
         v.object("hubWindow", m.hubWindow);
@@ -1224,6 +1323,7 @@ struct Settings {
         v.object("mcp", m.mcp, Page::Ai);
         v.object("assistant", m.assistant, Page::Assistant);
         v.object("notifications", m.noticeSwitches, Page::General);
+        v.object("trash", m.trash, Page::General);
     }
 
     friend bool operator==(const Settings&, const Settings&) = default;
@@ -1267,6 +1367,9 @@ struct DeviceExtension {
 
     friend bool operator==(const DeviceExtension&, const DeviceExtension&) = default;
 };
+
+enum class LinkWay : std::uint8_t { None, Usb, Wireless, Direct };
+inline constexpr std::array<std::string_view, 4> kLinkWayNames{"none", "usb", "wireless", "direct"};
 
 enum class ControlOrientation : std::uint8_t { Profile, Portrait, LandscapeLeft, LandscapeRight };
 inline constexpr std::array<std::string_view, 4> kControlOrientationNames{"profile", "portrait", "landscapeLeft",
@@ -1330,6 +1433,8 @@ struct DeviceSettings {
     static constexpr std::size_t kMaxFrameTaps = 64;
     static constexpr std::size_t kMaxFrameTapLength = 129;
     static constexpr std::size_t kMaxUsbSerialLength = 128;
+    static constexpr std::size_t kMaxAddressLength = 128;
+    static constexpr std::int64_t kMaxTime = std::int64_t{1} << 40;
 
     Transport transport = Transport::Default;
     std::string profile;
@@ -1346,6 +1451,9 @@ struct DeviceSettings {
     std::string usbSerial;
     CaptureSettings capture;
     std::vector<std::string> frameTaps;
+    LinkWay lastLink = LinkWay::None;
+    std::int64_t lastConnected = 0;
+    std::string lastAddress;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -1365,6 +1473,9 @@ struct DeviceSettings {
         v.text("usbSerial", m.usbSerial, kMaxUsbSerialLength);
         v.object("capture", m.capture);
         v.textList("frameTaps", m.frameTaps, kMaxFrameTaps, kMaxFrameTapLength);
+        v.choice("lastLink", m.lastLink, kLinkWayNames);
+        v.integer("lastConnected", m.lastConnected, 0, kMaxTime);
+        v.text("lastAddress", m.lastAddress, kMaxAddressLength);
     }
 
     friend bool operator==(const DeviceSettings&, const DeviceSettings&) = default;

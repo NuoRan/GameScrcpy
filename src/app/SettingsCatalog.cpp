@@ -8,6 +8,8 @@
 #include "Settings.h"
 #include "SettingsSearch.h"
 
+#include "UndoActions.h"
+
 #include <gs/ext/Manifest.h>
 
 #include <QCoreApplication>
@@ -107,6 +109,29 @@ std::vector<SettingInfo> settingInfos()
                                     .perDevice = entry.facets.scope == settings::Scope::Device});
     }
     return infos;
+}
+
+QString settingPageTitle(const QString& page)
+{
+    if (page == QStringLiteral("shortcuts")) {
+        return QCoreApplication::translate("SettingsCatalog", "Keyboard shortcuts");
+    }
+    struct PageTitle {
+        const char* name;
+        const char* title;
+    };
+    static constexpr PageTitle kTitles[] = {
+        {"general", "General"},           {"video", "Mirroring & quality"},
+        {"audio", "Audio"},               {"input", "Input & key mapping"},
+        {"appearance", "Appearance"},     {"ai", "AI"},
+        {"assistant", "AI"},              {"extensions", "Extensions"},
+    };
+    for (const PageTitle& entry : kTitles) {
+        if (page == QString::fromLatin1(entry.name)) {
+            return QCoreApplication::translate("SettingsPage", entry.title);
+        }
+    }
+    return {};
 }
 
 SettingsCatalog::SettingsCatalog(QObject* parent)
@@ -429,12 +454,76 @@ void SettingsCatalog::enterDevice(const QString& id, const QString& name)
     emit openRequested();
 }
 
+bool SettingsCatalog::restoreGroupDefaults(const QString& group, const QString& title)
+{
+    AppSettings* settings = AppSettings::instance();
+    if (settings == nullptr || group.isEmpty()) {
+        return false;
+    }
+    const QString device = m_scoped ? m_scopeDevice : QString();
+    if (!device.isEmpty()) {
+        QVariantMap before;
+        QVariantMap own = settings->overrides().value(device).toMap();
+        for (auto each = own.constBegin(); each != own.constEnd(); ++each) {
+            const QVariantMap entry = m_entries.value(each.key()).toMap();
+            if (entry.value(QStringLiteral("page")).toString() == group) {
+                before.insert(each.key(), each.value());
+            }
+        }
+        if (before.isEmpty()) {
+            return false;
+        }
+        for (auto each = before.constBegin(); each != before.constEnd(); ++each) {
+            settings->resetDeviceValue(device, each.key());
+        }
+        if (UndoActions* undo = UndoActions::instance()) {
+            undo->record(QStringLiteral("restore-defaults"), tr("Restored the defaults of %1").arg(title),
+                         [settings, device, before] {
+                             settings->setDeviceValues(device, before);
+                             return QString{};
+                         });
+        }
+        return true;
+    }
+    QVariantMap before;
+    const QVariantMap values = settings->values();
+    for (const settings::Entry& shown : settings::catalog()) {
+        const QString path = toQString(shown.path);
+        const QVariantMap info = m_entries.value(path).toMap();
+        if (info.value(QStringLiteral("page")).toString() != group) {
+            continue;
+        }
+        const QVariant now = values.value(path);
+        if (now != info.value(QStringLiteral("defaultValue"))) {
+            before.insert(path, now);
+        }
+    }
+    if (before.isEmpty()) {
+        return false;
+    }
+    QVariantMap defaults;
+    for (auto each = before.constBegin(); each != before.constEnd(); ++each) {
+        defaults.insert(each.key(), m_entries.value(each.key()).toMap().value(QStringLiteral("defaultValue")));
+    }
+    if (!settings->setValues(defaults)) {
+        return false;
+    }
+    if (UndoActions* undo = UndoActions::instance()) {
+        undo->record(QStringLiteral("restore-defaults"), tr("Restored the defaults of %1").arg(title),
+                     [settings, before] {
+                         settings->setValues(before);
+                         return QString{};
+                     });
+    }
+    return true;
+}
+
 void SettingsCatalog::refilter()
 {
     m_hits.clear();
     m_pageHits.clear();
     if (searching()) {
-        for (const Searchable& item : m_searchable) {
+        for (const SettingSearchEntry& item : m_searchable) {
             if ((!m_scoped || item.perDevice) && matchesQuery(item.texts, m_query)) {
                 m_hits.insert(item.path, true);
                 m_pageHits.insert(item.page, m_pageHits.value(item.page).toInt() + 1);

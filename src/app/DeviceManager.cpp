@@ -16,12 +16,14 @@
 #include "ControlChannel.h"
 #include "DemoFeed.h"
 #include "DeviceIdentifier.h"
+#include "DeviceMemory.h"
 #include "DevicePresentation.h"
 #include "ExtensionHost.h"
 #include "ExtensionLogic.h"
 #include "ExtensionMedia.h"
 #include "ExtensionPanels.h"
 #include "FailureAdvice.h"
+#include "GameStills.h"
 #include "GridLayout.h"
 #include "GridWindow.h"
 #include "HardwareAccess.h"
@@ -40,9 +42,11 @@
 #include "PhoneFiles.h"
 #include "PhoneStatus.h"
 #include "PhoneVendors.h"
+#include "ProfileEditSession.h"
 #include "ProfileEditor.h"
 #include "ProfileLibrary.h"
 #include "QrPicture.h"
+#include "RecordingList.h"
 #include "Recordings.h"
 #include "ScriptRuntime.h"
 #include "ScriptWorkbench.h"
@@ -52,9 +56,12 @@
 #include "SetupGuide.h"
 #include "SystemPanelService.h"
 #include "TaskLibrary.h"
+#include "TaskRecords.h"
 #include "TouchBoxSession.h"
 #include "TrayMenu.h"
+#include "UndoActions.h"
 #include "UsbPhones.h"
+#include "VisionSearch.h"
 #include "VisionWorkbench.h"
 
 #include <gs/adb/ServerLauncher.h>
@@ -509,6 +516,9 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
          },
          .screenshot = [this](const QString& serial, std::function<void(bool, const QString&)> done) {
              captureScreenshot(serial, false, std::move(done));
+         },
+         .applyProfile = [this](const QStringList& serials, const QString& profileId) {
+             return applyProfile(serials, profileId);
          }},
         this);
     connect(this, &DeviceManager::installUpdated, m_batch, &DeviceBatch::installUpdated);
@@ -611,6 +621,14 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
     connect(m_captureWatcher.get(), &CaptureCardWatcher::devicesChanged, this, &DeviceManager::captureDevicesChanged);
     m_captureWatcher->start();
     m_backgrounds = std::make_unique<KeymapBackgrounds>(dataDirectory() / "backgrounds");
+    m_stills = std::make_unique<GameStills>(dataDirectory() / "game-pictures");
+    connect(m_stills.get(), &GameStills::changed, this, [this](const QString& package) {
+        for (std::size_t index = 0; index < m_rows.size(); ++index) {
+            if (m_rows[index].mirror != nullptr && !m_rows[index].editingId.isEmpty()) {
+                refreshEditorStill(static_cast<int>(index), package);
+            }
+        }
+    });
     m_matcher = new CaptureMatcher(m_adb.port(), this);
     connect(m_matcher, &CaptureMatcher::suggested, this, &DeviceManager::matcherSuggested);
     connect(this, &DeviceManager::countsChanged, this, &DeviceManager::bumpLinks);
@@ -618,6 +636,13 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
     connect(this, &QAbstractItemModel::rowsRemoved, this, &DeviceManager::bumpLinks);
     connect(&m_settings, &AppSettings::valuesChanged, this, &DeviceManager::bumpLinks);
     connect(&m_settings, &AppSettings::devicesChanged, this, &DeviceManager::bumpLinks);
+    connect(&m_settings, &AppSettings::devicesChanged, this, &DeviceManager::rememberedProfilesChanged);
+    connect(&m_settings, &AppSettings::devicesChanged, this, &DeviceManager::publishDeviceOverrides);
+    connect(&m_settings, &AppSettings::valuesChanged, this, &DeviceManager::refreshSettingFacts);
+    connect(&m_settings, &AppSettings::devicesChanged, this, &DeviceManager::refreshSettingFacts);
+    connect(this, &DeviceManager::detailsChanged, this, &DeviceManager::refreshSettingFacts);
+    connect(this, &DeviceManager::detailsChanged, this, &DeviceManager::publishDeviceOverrides);
+    publishDeviceOverrides();
     prepareTray();
 }
 
@@ -949,6 +974,36 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
         return row.provided ? QString::fromStdString(row.provided->extension)
                : row.capture != nullptr ? QString::fromStdString(row.capture->sourceExtension)
                                         : QString();
+    case ProfileIdRole:
+        return row.profileId.isEmpty() ? rememberedProfile(row) : row.profileId;
+    case ProfileNameRole: {
+        const QString id = row.profileId.isEmpty() ? rememberedProfile(row) : row.profileId;
+        return id.isEmpty() ? QString() : profileName(id);
+    }
+    case ConnectionStageRole: {
+        const ConnectionStage stage = connectionStageOf(row);
+        if (stage.empty()) {
+            return {};
+        }
+        return QVariantMap{{QStringLiteral("step"), stage.step},
+                           {QStringLiteral("done"), stage.done},
+                           {QStringLiteral("failed"), stage.failed},
+                           {QStringLiteral("waiting"), stage.waiting},
+                           {QStringLiteral("text"), stage.text},
+                           {QStringLiteral("steps"), stage.steps}};
+    }
+    case FixesRole:
+        return fixesOf(row);
+    case LastConnectionRole: {
+        const LastConnection last = lastConnectionOf(row);
+        if (last.way == settings::LinkWay::None) {
+            return {};
+        }
+        return QVariantMap{{QStringLiteral("way"), LastConnection::wayName(last.way)},
+                           {QStringLiteral("at"), static_cast<qint64>(last.at)},
+                           {QStringLiteral("text"), LastConnection::sentence(last)},
+                           {QStringLiteral("address"), last.address}};
+    }
     default:
         return {};
     }
@@ -1235,6 +1290,28 @@ QStringList DeviceManager::onlineSerials() const
     return serials;
 }
 
+QString DeviceManager::streamingSerial() const
+{
+    for (int row = 0; row < m_sorted.rowCount(); ++row) {
+        const QModelIndex shown = m_sorted.index(row, 0);
+        if (streaming(m_rows[static_cast<std::size_t>(m_sorted.mapToSource(shown).row())])) {
+            return shown.data(SerialRole).toString();
+        }
+    }
+    return {};
+}
+
+bool DeviceManager::isStreaming(const QString& serial) const
+{
+    const int index = indexOf(serial);
+    return index >= 0 && streaming(m_rows[static_cast<std::size_t>(index)]);
+}
+
+QImage DeviceManager::thumbnailOfSerial(const QString& serial) const
+{
+    return thumbnailOf(serial);
+}
+
 void DeviceManager::publishCounts()
 {
     const int devices = deviceCount();
@@ -1359,6 +1436,8 @@ void DeviceManager::setEditing(const QString& serial, bool on)
                          return folder;
                      });
     editor->setHandedOver(row.logic != nullptr ? row.logic->handedOver() : QStringList());
+    editor->setGamePicture(m_stills != nullptr ? m_stills->urlOf(row.foregroundApp) : QUrl(),
+                           m_stills != nullptr ? m_stills->noteOf(row.foregroundApp) : QString());
     connect(editor, &ProfileEditor::logicWanted, this, [this, serial, profileName, editor](const QString& folder) {
         attachLogic(serial, *editor, folder, profileName);
     });
@@ -1474,6 +1553,69 @@ void DeviceManager::finishEditing(const QString& serial, bool save)
 bool DeviceManager::editProfile(const QString& serial, const QString& id)
 {
     return editProfileIn(serial, id, nullptr);
+}
+
+ProfileEditSession* DeviceManager::editProfileAlone(const QString& id)
+{
+    if (m_library == nullptr || m_library->profile(id) == nullptr) {
+        return nullptr;
+    }
+    const ProfileEntry* entry = m_library->find(id);
+    if (entry == nullptr || entry->profile == nullptr) {
+        return nullptr;
+    }
+    if (const auto found = m_editSessions.find(id); found != m_editSessions.end()) {
+        return found->second;
+    }
+    const input::ScreenGeometry geometry =
+        entry->profile->meta.orientation == input::Orientation::Portrait
+            ? input::ScreenGeometry{.width = 1080, .height = 2400}
+            : input::ScreenGeometry{.width = 2400, .height = 1080};
+    auto* editor = new ProfileEditor(*entry->profile, geometry);
+    editor->setLogic(entry->folder.empty() ? QString() : QString::fromStdWString(entry->folder.wstring()),
+                     entry->readOnly() ? tr("%1 comes with an extension and cannot have its own logic. Copy it to your "
+                                            "profiles first")
+                                            .arg(entry->name)
+                                      : QString(),
+                     [this, id, name = entry->name](QString& problem) -> QString {
+                         const QString folder = m_library != nullptr ? m_library->ensureFolder(id) : QString();
+                         if (folder.isEmpty()) {
+                             problem = m_library != nullptr && m_library->lastWriteBusy()
+                                           ? busyText()
+                                           : tr("The logic of %1 cannot be opened").arg(name);
+                         }
+                         return folder;
+                     });
+    auto* session = new ProfileEditSession(
+        *m_library, editor, id, entry->app,
+        [this](const QString& serial, const QString& profileId, QString& problem) {
+            if (editProfileIn(serial, profileId, &problem)) {
+                return true;
+            }
+            return false;
+        },
+        this);
+    session->setStill(QUrl(), QString());
+    connect(session, &ProfileEditSession::applied, this, [this, id](const QString& serial) {
+        const auto found = m_editSessions.find(id);
+        if (found == m_editSessions.end()) {
+            return;
+        }
+        ProfileEditSession* done = found->second;
+        m_editSessions.erase(found);
+        done->deleteLater();
+        showWindow(serial);
+    });
+    connect(session, &QObject::destroyed, this, [this, id] { m_editSessions.erase(id); });
+    m_editSessions.emplace(id, session);
+    const QString package = QString::fromStdString(entry->app);
+    if (m_stills != nullptr) {
+        session->setStill(m_stills->urlOf(package), m_stills->noteOf(package));
+    }
+    session->setPhones(mirrors());
+    connect(this, &DeviceManager::mirrorsChanged, session, [this, session] { session->setPhones(mirrors()); });
+    qInfo("editing %s without a phone", qUtf8Printable(entry->name));
+    return session;
 }
 
 bool DeviceManager::editProfileIn(const QString& serial, const QString& id, QString* problem)
@@ -2055,7 +2197,10 @@ QHash<int, QByteArray> DeviceManager::roleNames() const
             {ProvidedRole, "provided"},         {TransportedRole, "transported"},
             {WatchRole, "watchOnly"},           {UnavailableRole, "unavailableFeatures"},
             {SourceRole, "source"},             {InstanceRole, "instance"},
-            {SourceExtensionRole, "sourceExtension"}};
+            {SourceExtensionRole, "sourceExtension"},
+            {ProfileIdRole, "profileId"},      {ProfileNameRole, "profileName"},
+            {ConnectionStageRole, "connectionStage"}, {FixesRole, "fixes"},
+            {LastConnectionRole, "lastConnection"}};
 }
 
 void DeviceManager::connectDevice(const QString& serial)
@@ -2066,6 +2211,23 @@ void DeviceManager::connectDevice(const QString& serial)
 void DeviceManager::connectWithoutWindow(const QString& serial)
 {
     connectPhone(serial, true);
+}
+
+void DeviceManager::reconnectDevice(const QString& serial)
+{
+    const int index = indexOf(serial);
+    if (index < 0) {
+        return;
+    }
+    Row& row = m_rows[static_cast<std::size_t>(index)];
+    if (row.reach == DeviceReach::Online && row.state == adb::DeviceState::Device) {
+        connectDevice(serial);
+        return;
+    }
+    if (wirelessRow(row.source, row.serial) && !row.serial.contains(u"._adb-tls-connect._tcp")) {
+        qInfo("%s is offline; connecting to it again at %s", qUtf8Printable(row.name()), qUtf8Printable(row.serial));
+        connectWireless(row.serial);
+    }
 }
 
 void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
@@ -2161,6 +2323,13 @@ void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
             if (at >= 0) {
                 m_rows[static_cast<std::size_t>(at)].link = kind;
                 rowChanged(at);
+            }
+        });
+        connect(row.controller, &SessionController::pictureArrived, this, [this, serial] {
+            const int at = indexOf(serial);
+            if (at >= 0) {
+                const QModelIndex changed = index(at);
+                emit dataChanged(changed, changed, {ConnectionStageRole});
             }
         });
         connect(row.controller, &SessionController::foregroundAppChanged, this,
@@ -2441,6 +2610,7 @@ void DeviceManager::disconnectDevice(const QString& serial)
         return;
     }
     Row& row = m_rows[static_cast<std::size_t>(index)];
+    row.switchingTransport = false;
     stopRecording(row, false);
     if (row.capture != nullptr) {
         if (const QString phone = row.capture->drivenBy; !phone.isEmpty()) {
@@ -2582,8 +2752,9 @@ bool DeviceManager::captureScreenshot(const QString& serial, bool copy,
         return false;
     }
     const QString phone = row.name();
-    const bool asked = requestScreenshot(serial, [this, phone, copy, finish](const QImage& image,
-                                                                            const QString& problem) {
+    const bool copyAfter = m_settings.effective(row.deviceId.toStdString()).screenshots.copyToClipboard;
+    const bool asked = requestScreenshot(serial, [this, phone, copy, copyAfter, finish](const QImage& image,
+                                                                                        const QString& problem) {
         if (image.isNull()) {
             if (finish) {
                 finish(false, problem.isEmpty() ? tr("The screenshot from the phone did not arrive. Try again")
@@ -2605,6 +2776,9 @@ bool DeviceManager::captureScreenshot(const QString& serial, bool copy,
                 finish(false, tr("The screenshot could not be saved in %1").arg(QDir::toNativeSeparators(folder)));
             }
             return;
+        }
+        if (copyAfter) {
+            QGuiApplication::clipboard()->setImage(image);
         }
         if (finish) {
             finish(true, path);
@@ -2791,6 +2965,81 @@ void DeviceManager::setTransport(const QString& serial, int transport)
     rowChanged(index);
 }
 
+void DeviceManager::switchTransport(const QString& serial, int transport)
+{
+    const int index = indexOf(serial);
+    if (index < 0 || transport < 0 || transport > static_cast<int>(session::TransportChoice::Auto)) {
+        return;
+    }
+    Row& row = m_rows[static_cast<std::size_t>(index)];
+    if (row.demo != nullptr || row.capture != nullptr || row.aoaOnly || row.provided || row.transported ||
+        isBoxRow(row)) {
+        return;
+    }
+    if (static_cast<int>(row.transport) == transport && !active(row.session().phase)) {
+        return;
+    }
+    const bool restart = active(row.session().phase) && row.controller != nullptr;
+    if (restart) {
+        row.switchingTransport = true;
+        qInfo("%s switches its connection to %d while it is %s; the window stays open", qUtf8Printable(row.name()),
+              transport, qUtf8Printable(FailureAdvice::phase(row.session().phase)));
+    }
+    setTransport(serial, transport);
+    connectDevice(serial);
+    rowChanged(index);
+}
+
+bool DeviceManager::applyFix(const QString& serial, const QString& fix)
+{
+    const int index = indexOf(serial);
+    if (index < 0 || fix.isEmpty()) {
+        return false;
+    }
+    const std::vector<FixAction> actions = fixActionsOf(m_rows[static_cast<std::size_t>(index)]);
+    const auto found = std::ranges::find(actions, fix, &FixAction::id);
+    if (found == actions.end()) {
+        return false;
+    }
+    const FixAction action = *found;
+    Row& row = m_rows[static_cast<std::size_t>(index)];
+    const QString name = row.name();
+    const bool done = [&] {
+        switch (action.kind) {
+        case FixKind::Help:
+            qInfo("%s: the fix %s opens the help topic %s", qUtf8Printable(name), qUtf8Printable(fix),
+                  qUtf8Printable(action.helpTopic));
+            emit appCommandRequested(QStringLiteral("app.help"), action.helpTopic);
+            return true;
+        case FixKind::Transport:
+            switchTransport(serial, action.transport);
+            return true;
+        case FixKind::Setting: {
+            const QString identity = identityOf(row);
+            if (identity.isEmpty()) {
+                return false;
+            }
+            settings::DeviceSettings device = m_settings.device(identity.toStdString());
+            bool changed = false;
+            for (const FixChange& change : action.changes) {
+                changed = settings::setOverride(device, change.path.toStdString(), change.value) || changed;
+            }
+            if (!changed) {
+                return false;
+            }
+            qInfo("%s: the fix %s changes %lld of its own settings", qUtf8Printable(name), qUtf8Printable(fix),
+                  static_cast<long long>(action.changes.size()));
+            m_settings.setDevice(identity.toStdString(), device);
+            connectDevice(serial);
+            return true;
+        }
+        }
+        return false;
+    }();
+    emit fixApplied(serial, fix, done);
+    return done;
+}
+
 void DeviceManager::setDiagnostics(const QString& serial, bool shown)
 {
     const int index = indexOf(serial);
@@ -2849,6 +3098,7 @@ void DeviceManager::refreshStats()
         } else if (measures.captureCard && measures.captureToRender) {
             stats.insert(QStringLiteral("pictureMs"), *measures.captureToRender);
         }
+        keepStill(row, false);
         row.stats = std::move(stats);
         if (row.mirror != nullptr) {
             if (row.diagnostics) {
@@ -3188,6 +3438,9 @@ void DeviceManager::retranslate()
             bench->retranslate();
         }
     }
+    for (const auto& entry : m_settingRows) {
+        entry.second->retranslate();
+    }
     for (const Row& row : m_rows) {
         if (row.mirror != nullptr && row.mirror->editor() != nullptr) {
             row.mirror->editor()->retranslate();
@@ -3381,6 +3634,8 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
     nameConnections();
     usbChanged();
     autoMirrorArrivals();
+    autoConnectArrivals();
+    autoConnectDecide();
     advanceScheduledStarts();
     if (!m_rows.empty()) {
         emit dataChanged(index(0), index(static_cast<int>(m_rows.size()) - 1));
@@ -3459,6 +3714,64 @@ void DeviceManager::autoMirrorArrivals()
         qInfo("auto mirror: %s is on USB, opening its mirror window", qUtf8Printable(serial));
         connectDevice(serial);
     }
+}
+
+void DeviceManager::autoConnectArrivals()
+{
+    if (m_autoConnectWaiting.has_value() || !m_settings.autoConnectLast()) {
+        return;
+    }
+    if (!m_lastDevices.serverAvailable) {
+        return;
+    }
+    const QString last = m_settings.lastPhone();
+    QStringList startup;
+    for (const Row& row : m_rows) {
+        if (row.listed && row.demo == nullptr && row.capture == nullptr && !row.transported && !row.provided) {
+            startup.append(row.serial);
+        }
+    }
+    if (last.isEmpty()) {
+        m_autoConnectWaiting.emplace();
+        return;
+    }
+    if (startup.isEmpty()) {
+        return;
+    }
+    m_autoConnectWaiting.emplace(startup);
+    autoConnectDecide();
+}
+
+void DeviceManager::autoConnectDecide()
+{
+    if (!m_autoConnectWaiting.has_value() || m_autoConnectWaiting->isEmpty()) {
+        return;
+    }
+    std::vector<KnownPhone> phones;
+    phones.reserve(static_cast<std::size_t>(m_autoConnectWaiting->size()));
+    for (const QString& serial : *m_autoConnectWaiting) {
+        const int at = indexOf(serial);
+        if (at < 0) {
+            continue;
+        }
+        const Row& row = m_rows[static_cast<std::size_t>(at)];
+        const bool online = row.reach == DeviceReach::Online && row.state == adb::DeviceState::Device;
+        phones.push_back({.serial = row.serial, .deviceId = row.deviceId, .ready = online});
+        if (online && row.deviceId.isEmpty() && row.identifyProblem.isEmpty()) {
+            return;
+        }
+    }
+    const std::optional<QString> target = autoConnectTarget(m_settings.lastPhone(), phones);
+    m_autoConnectWaiting.reset();
+    if (!target) {
+        return;
+    }
+    const int index = indexOf(*target);
+    if (index < 0 || !canConnect(m_rows[static_cast<std::size_t>(index)])) {
+        return;
+    }
+    qInfo("auto connect: %s was used last and is online, opening its mirror window", qUtf8Printable(*target));
+    connectDevice(*target);
 }
 
 void DeviceManager::nameConnections()
@@ -3556,6 +3869,7 @@ void DeviceManager::identified(const QString& serial, const std::optional<adb::D
     }
     usbChanged();
     autoMirrorArrivals();
+    autoConnectDecide();
 }
 
 void DeviceManager::identify(Row& row)
@@ -3633,6 +3947,11 @@ void DeviceManager::setSession(const QString& serial, const session::SessionStat
     if (state.phase == session::SessionPhase::Streaming && !wasStreaming) {
         row.inputDropped.clear();
         row.inputMergedTold = false;
+        m_autoConnectWaiting.reset();
+        if (row.demo == nullptr && row.capture == nullptr && !isBoxRow(row)) {
+            const QString identity = identityOf(row);
+            m_settings.setLastPhone(identity.isEmpty() ? row.serial : identity);
+        }
     }
     const bool streaming = state.phase == session::SessionPhase::Streaming;
     const bool reconnecting = state.phase == session::SessionPhase::Reconnecting;
@@ -3658,11 +3977,13 @@ void DeviceManager::setSession(const QString& serial, const session::SessionStat
     if ((wasStreaming || wasReconnecting) && !active(state.phase)) {
         publishPhoneEvent(AppTopic::SessionEnded, row.serial, row.name(),
                           {{QStringLiteral("failed"), state.phase == session::SessionPhase::Failed}});
+        keepStill(row, true);
     }
     if (state.phase == session::SessionPhase::Streaming && !wasStreaming && row.controller != nullptr) {
         restartMeasures(row);
         identify(row);
         row.companionRetried = false;
+        rememberLastConnection(row, row.link);
     } else if (state.phase != session::SessionPhase::Streaming) {
         row.stats.clear();
         row.thumbnail = {};
@@ -3678,15 +3999,22 @@ void DeviceManager::setSession(const QString& serial, const session::SessionStat
     if (!active(state.phase)) {
         stopRecording(row, false);
     }
+    if (state.phase == session::SessionPhase::Streaming || state.phase == session::SessionPhase::Failed) {
+        row.switchingTransport = false;
+    }
     if (state.phase == session::SessionPhase::Streaming && row.mirror == nullptr && !row.headless) {
         openMirror(row);
+    } else if (state.phase == session::SessionPhase::Streaming && row.mirror != nullptr && !row.headless) {
+        aimAt(serial);
     } else if (!active(state.phase) && row.mirror != nullptr) {
         releaseInput(serial);
-        row.mirror->deleteLater();
-        row.mirror = nullptr;
-        emit mirrorsChanged();
+        if (!row.switchingTransport) {
+            row.mirror->deleteLater();
+            row.mirror = nullptr;
+            emit mirrorsChanged();
+        }
     }
-    if (!active(state.phase)) {
+    if (!active(state.phase) && !row.switchingTransport) {
         returnCapture(row);
         row.picture.reset();
     }
@@ -3725,7 +4053,7 @@ void DeviceManager::openMirror(Row& row)
     releaseMemoryAfter(*row.mirror);
     row.mirror->setSharpness(display.sharpness / 100.0);
     row.mirror->setTitleBarFixed(display.titleBar == settings::TitleBarMode::Fixed);
-    row.mirror->setToolbarPinned(display.toolbar == settings::ToolbarMode::Pinned);
+    row.mirror->setToolbarMode(display.toolbar);
     row.mirror->setFollowWindowSize(m_settings.effective(row.deviceId.toStdString()).independentDisplay.size ==
                                     settings::AppDisplayPreset::Window);
     row.filters.clear();
@@ -4560,6 +4888,163 @@ int DeviceManager::listRecordings(const QString& serial)
     return m_recordings->listRecordings(serial, phone);
 }
 
+RecordingListModel* DeviceManager::recordingsOf(const QString& serial)
+{
+    if (serial.isEmpty()) {
+        return nullptr;
+    }
+    RecordingListModel*& list = m_recordingLists[serial];
+    if (list == nullptr) {
+        list = new RecordingListModel(&m_settings, this);
+    }
+    const int index = indexOf(serial);
+    list->setPhone(serial, index >= 0 ? m_rows[static_cast<std::size_t>(index)].name() : QString());
+    return list;
+}
+
+QUrl DeviceManager::pictureOfGame(const QString& package) const
+{
+    return m_stills != nullptr ? m_stills->urlOf(package) : QUrl();
+}
+
+QString DeviceManager::gamePictureNote(const QString& package) const
+{
+    return m_stills != nullptr ? m_stills->noteOf(package) : QString();
+}
+
+bool DeviceManager::recordingOf(const QString& serial) const
+{
+    return m_recordings != nullptr && m_recordings->running(serial);
+}
+
+QString DeviceManager::recordWhyOf(const QString& serial) const
+{
+    const int index = indexOf(serial);
+    if (index < 0) {
+        return tr("This phone is not there any more");
+    }
+    const Row& row = m_rows[static_cast<std::size_t>(index)];
+    if (!streaming(row) && !serving(row)) {
+        return tr("Record from the mirror window: nothing is coming from this phone right now");
+    }
+    if (noPictureOf(row)) {
+        return tr("Record from the mirror window: there is no picture to record");
+    }
+    if (m_recordings == nullptr) {
+        return tr("The recorder is not ready");
+    }
+    return {};
+}
+
+QVariantMap DeviceManager::beginRecording(const QString& serial)
+{
+    return setRecordingOf(serial, true);
+}
+
+QVariantMap DeviceManager::stopRecordingOf(const QString& serial)
+{
+    return setRecordingOf(serial, false);
+}
+
+qint64 DeviceManager::recordingStartOf(const QString& serial) const
+{
+    return m_recordings != nullptr ? m_recordings->startedMs(serial) : 0;
+}
+
+QVariantMap DeviceManager::setRecordingOf(const QString& serial, bool on)
+{
+    const int index = indexOf(serial);
+    if (index < 0 || m_recordings == nullptr) {
+        return {{QStringLiteral("ok"), false}, {QStringLiteral("reason"), recordWhyOf(serial)}};
+    }
+    Row& row = m_rows[static_cast<std::size_t>(index)];
+    if (on) {
+        const QString why = recordWhyOf(serial);
+        if (!why.isEmpty()) {
+            return {{QStringLiteral("ok"), false}, {QStringLiteral("reason"), why}};
+        }
+        if (m_recordings->running(serial)) {
+            return {{QStringLiteral("ok"), true}, {QStringLiteral("already"), true}};
+        }
+        if (const ProblemText::Message problem = startRecording(row); !problem.summary.isEmpty()) {
+            qWarning("recording of %s did not start: %s", qUtf8Printable(serial),
+                     qUtf8Printable(problem.hasDetail() ? problem.detail : problem.summary));
+            return {{QStringLiteral("ok"), false},
+                    {QStringLiteral("reason"), problem.summary},
+                    {QStringLiteral("detail"), problem.detail}};
+        }
+        return {{QStringLiteral("ok"), true}, {QStringLiteral("startedMs"), QDateTime::currentMSecsSinceEpoch()}};
+    }
+    const QVariantMap info = stopRecording(row, false);
+    if (info.isEmpty()) {
+        return {{QStringLiteral("ok"), false}, {QStringLiteral("reason"), tr("This phone is not being recorded")}};
+    }
+    return {{QStringLiteral("ok"), true}, {QStringLiteral("info"), info}};
+}
+
+QUrl DeviceManager::stillOf(const QString& serial) const
+{
+    const int index = indexOf(serial);
+    if (index < 0) {
+        return {};
+    }
+    const Row& row = m_rows[static_cast<std::size_t>(index)];
+    return m_stills != nullptr ? m_stills->urlOf(row.foregroundApp) : QUrl();
+}
+
+QImage DeviceManager::stillPictureOf(const Row& row) const
+{
+    if (const CaptureFeed* feed = pictureFeedOf(row); feed != nullptr) {
+        const std::shared_ptr<const media::LumaSnapshot> shot = feed->snapshots()->capture(true);
+        return shot != nullptr ? pictureFromSnapshot(*shot) : QImage();
+    }
+    if (row.controller != nullptr) {
+        const std::shared_ptr<const media::LumaSnapshot> shot = row.controller->snapshots()->capture(true);
+        return shot != nullptr ? pictureFromSnapshot(*shot) : QImage();
+    }
+    if (row.demo != nullptr) {
+        const std::shared_ptr<const media::LumaSnapshot> shot = row.demo->snapshots()->capture(true);
+        return shot != nullptr ? pictureFromSnapshot(*shot) : QImage();
+    }
+    return {};
+}
+
+void DeviceManager::keepStill(Row& row, bool force)
+{
+    if (m_stills == nullptr || row.foregroundApp.isEmpty() || noPictureOf(row)) {
+        return;
+    }
+    const QString package = row.foregroundApp;
+    const QString serial = row.serial;
+    m_stills->offer(
+        package,
+        [this, serial] {
+            const int index = indexOf(serial);
+            return index >= 0 ? stillPictureOf(m_rows[static_cast<std::size_t>(index)]) : QImage();
+        },
+        QDateTime::currentMSecsSinceEpoch(), force);
+}
+
+void DeviceManager::refreshEditorStill(int index, const QString& package)
+{
+    if (index < 0 || index >= static_cast<int>(m_rows.size())) {
+        return;
+    }
+    Row& row = m_rows[static_cast<std::size_t>(index)];
+    ProfileEditor* editor = row.mirror != nullptr ? row.mirror->editor() : nullptr;
+    if (editor == nullptr || gameOfProfile(row.editingId) != package) {
+        return;
+    }
+    editor->setGamePicture(m_stills != nullptr ? m_stills->urlOf(package) : QUrl(),
+                           m_stills != nullptr ? m_stills->noteOf(package) : QString());
+}
+
+QString DeviceManager::gameOfProfile(const QString& id) const
+{
+    const ProfileEntry* entry = m_library != nullptr && !id.isEmpty() ? m_library->find(id) : nullptr;
+    return entry != nullptr ? entry->app : QString();
+}
+
 QString DeviceManager::testOnRecording(const QString& serial, const QString& profileId, const QString& recording)
 {
     ScriptWorkbench* bench = nullptr;
@@ -4690,9 +5175,11 @@ void DeviceManager::setProfileLibrary(ProfileLibrary* library)
     if (m_library != nullptr) {
         connect(m_library, &ProfileLibrary::entriesChanged, this,
                 [this](const QStringList& changed) { refreshRows(changed, false); });
+        connect(m_library, &ProfileLibrary::entriesChanged, this, &DeviceManager::rememberedProfilesChanged);
         connect(m_library, &ProfileLibrary::profileRemoved, this, &DeviceManager::forgetProfile);
         connect(m_library, &ProfileLibrary::scanProblemChanged, this,
                 [this] { libraryProblem(tr("The profiles could not be read"), m_library->scanProblem()); });
+        m_library->setApplier([this](const QString& serial, const QString& id) { return applyProfileById(serial, id); });
     }
     refreshRows({}, true);
 }
@@ -4740,6 +5227,20 @@ void DeviceManager::useProfile(const QString& serial, const QString& id)
     if (index >= 0) {
         selectProfile(m_rows[static_cast<std::size_t>(index)], id, true);
     }
+}
+
+ProfileApplyResult DeviceManager::applyProfileById(const QString& serial, const QString& id)
+{
+    ProfileApplyResult result;
+    const int index = indexOf(serial);
+    if (index < 0 || m_library == nullptr || (!id.isEmpty() && m_library->profile(id) == nullptr)) {
+        return result;
+    }
+    Row& row = m_rows[static_cast<std::size_t>(index)];
+    result.previous = row.profileId;
+    selectProfile(row, id, true);
+    result.ok = row.profileId == id;
+    return result;
 }
 
 QVariantMap DeviceManager::phoneDetails(const QString& deviceId) const
@@ -5185,6 +5686,7 @@ void DeviceManager::selectProfile(Row& row, const QString& id, bool chosenByUser
             device.apps[row.foregroundApp.toStdString()] = id.toStdString();
         }
         m_settings.setDevice(key, device);
+        emit rememberedProfilesChanged();
     }
     applyProfile(row);
     offerStart(row);
@@ -5198,6 +5700,150 @@ void DeviceManager::selectProfile(Row& row, const QString& id, bool chosenByUser
     }
 }
 
+QVariantList DeviceManager::applyProfile(const QStringList& serials, const QString& profileId)
+{
+    const QString missing = tr("This phone is no longer in the list");
+    const QString unknown = tr("This phone is not in the list");
+    std::vector<ProfileTarget> phones;
+    phones.reserve(m_rows.size());
+    for (const Row& row : m_rows) {
+        if (row.host.isEmpty()) {
+            phones.push_back({.serial = row.serial, .name = row.name(), .inList = true});
+        }
+    }
+    const std::vector<ProfileApplyStep> steps = planProfileApply(serials, phones, missing, unknown);
+    QVariantList results;
+    results.reserve(static_cast<qsizetype>(steps.size()));
+    const bool profileMissing = !profileId.isEmpty() && (m_library == nullptr || m_library->profile(profileId) == nullptr);
+    for (const ProfileApplyStep& step : steps) {
+        QString problem = step.problem;
+        if (problem.isEmpty() && profileMissing) {
+            problem = tr("This profile is gone");
+        }
+        if (problem.isEmpty()) {
+            if (const int at = indexOf(step.serial); at >= 0) {
+                selectProfile(m_rows[static_cast<std::size_t>(at)], profileId, true);
+            } else {
+                problem = missing;
+            }
+        }
+        results.append(QVariantMap{{QStringLiteral("serial"), step.serial},
+                                   {QStringLiteral("name"), step.name},
+                                   {QStringLiteral("ok"), problem.isEmpty()},
+                                   {QStringLiteral("problem"), problem}});
+        if (problem.isEmpty()) {
+            qInfo("profile %s applied to %s", qUtf8Printable(profileId), qUtf8Printable(step.serial));
+        }
+    }
+    return results;
+}
+
+QString DeviceManager::forgetPhone(const QString& serial)
+{
+    const int index = indexOf(serial);
+    if (index < 0) {
+        return {};
+    }
+    const Row& row = m_rows[static_cast<std::size_t>(index)];
+    if (row.demo != nullptr || row.capture != nullptr || row.provided || row.transported) {
+        return {};
+    }
+    const QString identity = identityOf(row);
+    const QString aoaSerial = aoaSerialOf(serial);
+    const QStringList candidates{identity, serial, aoaSerial, row.usbSerial};
+    ForgottenPhone record{.deviceId = identity};
+    for (const auto& [key, device] : m_settings.devices()) {
+        const QString id = QString::fromStdString(key);
+        const QString usb = QString::fromStdString(device.usbSerial);
+        if (!candidates.contains(id) && (usb.isEmpty() || !candidates.contains(usb))) {
+            continue;
+        }
+        record.keys.append(id);
+        record.records.insert_or_assign(id, device);
+    }
+    for (const QVariant& entry : m_settings.recentConnections()) {
+        const QVariantMap fields = entry.toMap();
+        const QString address = fields.value(QStringLiteral("address")).toString();
+        if (address.isEmpty() || !candidates.contains(address)) {
+            continue;
+        }
+        record.recentAddress = address;
+        record.recent = settings::RecentConnection{
+            .name = fields.value(QStringLiteral("name")).toString().toStdString(),
+            .lastUsed = fields.value(QStringLiteral("lastUsed")).toLongLong()};
+        break;
+    }
+    if (record.keys.isEmpty() && !record.recent) {
+        return {};
+    }
+    const QString recentAddress = record.recentAddress;
+    const QStringList stored = record.keys;
+    if (!identity.isEmpty() && m_settings.lastPhone() == identity) {
+        record.wasLastPhone = identity;
+    }
+    const QString token = m_forgotten.add(std::move(record));
+    for (const QString& key : stored) {
+        m_settings.setDevice(key.toStdString(), settings::DeviceSettings{});
+    }
+    if (!recentAddress.isEmpty()) {
+        m_settings.forgetConnection(recentAddress);
+    }
+    if (!identity.isEmpty() && m_settings.lastPhone() == identity) {
+        m_settings.setLastPhone({});
+    }
+    qInfo("forgot %s (%s): its own settings are gone", qUtf8Printable(row.name()), qUtf8Printable(serial));
+    rowChanged(index);
+    emit rememberedProfilesChanged();
+    return token;
+}
+
+QVariantMap DeviceManager::restoreForgottenPhone(const QString& undo)
+{
+    const std::optional<ForgottenPhone> record = m_forgotten.take(undo);
+    if (!record) {
+        return {{QStringLiteral("ok"), false},
+                {QStringLiteral("problem"), tr("This undo is no longer available")}};
+    }
+    for (const auto& [key, device] : record->records) {
+        if (m_settings.device(key.toStdString()) == settings::DeviceSettings{}) {
+            m_settings.setDevice(key.toStdString(), device);
+        }
+    }
+    if (record->recent && !record->recentAddress.isEmpty()) {
+        m_settings.rememberConnection(record->recentAddress);
+        m_settings.nameConnection(record->recentAddress, QString::fromStdString(record->recent->name));
+    }
+    if (!record->wasLastPhone.isEmpty()) {
+        m_settings.setLastPhone(record->wasLastPhone);
+    }
+    qInfo("restored %s: %lld record(s) back", qUtf8Printable(record->deviceId),
+          static_cast<long long>(record->records.size()));
+    for (std::size_t i = 0; i < m_rows.size(); ++i) {
+        if (!record->deviceId.isEmpty() && identityOf(m_rows[i]) == record->deviceId) {
+            rowChanged(static_cast<int>(i));
+        }
+    }
+    emit rememberedProfilesChanged();
+    return {{QStringLiteral("ok"), true},
+            {QStringLiteral("deviceId"), record->deviceId},
+            {QStringLiteral("restored"), static_cast<int>(record->records.size())}};
+}
+
+QVariantMap DeviceManager::rememberedProfiles() const
+{
+    QVariantMap byDevice;
+    for (const auto& [id, device] : m_settings.devices()) {
+        if (device.profile.empty()) {
+            continue;
+        }
+        const QString profileId = QString::fromStdString(device.profile);
+        byDevice.insert(QString::fromStdString(id),
+                        QVariantMap{{QStringLiteral("profileId"), profileId},
+                                    {QStringLiteral("profileName"), profileName(profileId)}});
+    }
+    return byDevice;
+}
+
 void DeviceManager::foregroundApp(const QString& serial, const QString& package, bool game)
 {
     const int index = indexOf(serial);
@@ -5208,6 +5854,7 @@ void DeviceManager::foregroundApp(const QString& serial, const QString& package,
     if (row.foregroundApp == package && row.foregroundGame == game) {
         return;
     }
+    keepStill(row, true);
     row.foregroundApp = package;
     row.foregroundGame = game;
     qInfo("foreground app on %s: %s%s", qUtf8Printable(row.name()), qUtf8Printable(package), game ? " (game)" : "");
@@ -5586,14 +6233,30 @@ void DeviceManager::logicRequest(const QString& serial, const QString& source, c
     const QJsonArray wrapped = QJsonDocument::fromJson(QStringLiteral("[%1]").arg(json).toUtf8()).array();
     const QJsonValue value = wrapped.isEmpty() ? QJsonValue() : wrapped.first();
     if (request == u"progress") {
-        if (row.mirror != nullptr) {
-            if (value.isObject()) {
-                const QJsonObject shown = value.toObject();
-                row.mirror->setScriptProgress(source, shown.value(QStringLiteral("title")).toString(),
-                                              shown.value(QStringLiteral("value")).toDouble());
-            } else {
+        QString folder = row.logic != nullptr ? QString::fromStdWString(row.logic->source().folder.wstring()) : QString();
+        if (source.startsWith(QStringLiteral("task:")) && m_tasks != nullptr) {
+            if (const TaskRun* run = taskRun(source.mid(5).toULongLong()); run != nullptr) {
+                if (const TaskEntry* entry = m_tasks->find(run->task); entry != nullptr) {
+                    folder = entry->folder;
+                }
+            }
+        }
+        if (value.isObject()) {
+            const QJsonObject shown = value.toObject();
+            const QString title = shown.value(QStringLiteral("title")).toString();
+            const double fraction = shown.value(QStringLiteral("value")).toDouble();
+            if (row.mirror != nullptr) {
+                row.mirror->setScriptProgress(source, title, fraction);
+            }
+            emit logicProgress(serial, folder,
+                               {{QStringLiteral("source"), source},
+                                {QStringLiteral("title"), title},
+                                {QStringLiteral("value"), fraction}});
+        } else {
+            if (row.mirror != nullptr) {
                 row.mirror->clearScriptProgress(source);
             }
+            emit logicProgress(serial, folder, {{QStringLiteral("source"), source}});
         }
         return;
     }
@@ -5650,18 +6313,39 @@ void DeviceManager::logicRequest(const QString& serial, const QString& source, c
                                  {{QStringLiteral("file"), state.value(QStringLiteral("file")).toString()},
                                   {QStringLiteral("line"), state.value(QStringLiteral("line")).toInt()},
                                   {QStringLiteral("node"), state.value(QStringLiteral("node")).toString()},
+                                  {QStringLiteral("machine"), state.value(QStringLiteral("machine")).toString()},
                                   {QStringLiteral("name"), state.value(QStringLiteral("name")).toString()},
                                   {QStringLiteral("state"), state.value(QStringLiteral("state")).toString()},
                                   {QStringLiteral("reason"), state.value(QStringLiteral("reason")).toString()},
                                   {QStringLiteral("since"), static_cast<double>(QDateTime::currentMSecsSinceEpoch())}});
     } else if (request == u"rotate") {
         setOrientation(serial, value.toInt());
+    } else if (request == u"taskStep") {
+        const QStringList parts = source.split(u':');
+        if (parts.size() == 2 && parts.front() == u"task") {
+            bool ok = false;
+            const quint64 number = parts.back().toULongLong(&ok);
+            if (ok) {
+                const QJsonObject step = value.toObject();
+                recordTaskStep(number, step.value(QStringLiteral("node")).toString(),
+                               step.value(QStringLiteral("name")).toString(),
+                               static_cast<qint64>(step.value(QStringLiteral("at")).toDouble()));
+            }
+        }
     }
 }
 
 void DeviceManager::showNotification(const QString& serial, const QString& title, const QString& text)
 {
-    showNotice(title, text, NoticeTarget{.kind = NoticeTarget::Kind::Phone, .serial = serial});
+    NoticeTarget target{.kind = NoticeTarget::Kind::Phone, .serial = serial};
+    if (Notifications* notices = Notifications::instance(); notices != nullptr) {
+        m_notices.remember(target);
+        if (notices->sendNotice(NoticeKind::Logic, title, text, target) == NoticeResult::Unavailable) {
+            qWarning("could not show the notification \"%s\"", qUtf8Printable(title));
+        }
+        return;
+    }
+    showNotice(title, text, std::move(target));
 }
 
 void DeviceManager::showTaskNotice(const QString& task, const QString& title, const QString& text)
@@ -5678,8 +6362,7 @@ void DeviceManager::showNotice(const QString& title, const QString& text, Notice
 {
     m_notices.remember(target);
     if (Notifications* notices = Notifications::instance(); notices != nullptr) {
-        if (notices->sendNotice(NoticeKind::Logic, title, text, target,
-                                QStringLiteral("logic:") + target.serial) == NoticeResult::Unavailable) {
+        if (notices->sendNotice(NoticeKind::General, title, text, target) == NoticeResult::Unavailable) {
             qWarning("could not show the notification \"%s\"", qUtf8Printable(title));
         }
         return;
@@ -6600,12 +7283,23 @@ void DeviceManager::setTaskLibrary(TaskLibrary* tasks)
         while (m_taskHistory.size() > kMostTaskHistory) {
             m_taskHistory.removeLast();
         }
+        if (m_records != nullptr) {
+            m_records->addLegacy(m_taskHistory);
+        }
     }
     m_scheduleClock.setSingleShot(true); // source-rule-allow R9: firing at the next due time is the behaviour of a task schedule
     connect(&m_scheduleClock, &QTimer::timeout, this, &DeviceManager::scheduleClockFired, Qt::UniqueConnection);
     connect(m_tasks, &TaskLibrary::tasksChanged, this, &DeviceManager::armScheduleClock, Qt::UniqueConnection);
     m_lastScheduleCheck = QDateTime::currentDateTime();
     armScheduleClock();
+}
+
+void DeviceManager::setTaskRecords(TaskRecords* records)
+{
+    m_records = records;
+    if (m_records != nullptr && m_tasks != nullptr) {
+        m_records->addLegacy(m_taskHistory);
+    }
 }
 
 QVariantList DeviceManager::taskRuns() const
@@ -6661,6 +7355,25 @@ QString DeviceManager::launchTask(const QString& id, const QString& serial, int 
     if (entry->wake && row.screenOff) {
         setScreenOff(serial, false);
     }
+    QString swappedFrom;
+    if (!entry->profile.isEmpty()) {
+        if (m_library == nullptr || m_library->profile(entry->profile) == nullptr) {
+            return tr("The profile %1 this task runs with is not there").arg(entry->profile);
+        }
+        const TaskRun* holder = nullptr;
+        for (const std::unique_ptr<TaskRun>& other : m_taskRuns) {
+            if (other->serial == serial && other->profileSwapped) {
+                holder = other.get();
+            }
+        }
+        if (holder != nullptr) {
+            return tr("%1 is already running with a profile of its own on this phone. This task switches profiles, so "
+                      "it has to wait until that one ends")
+                .arg(holder->name);
+        }
+        swappedFrom = row.profileId;
+        selectProfile(row, entry->profile, false);
+    }
     LogicSource source;
     source.folder = std::filesystem::path(entry->folder.toStdWString());
     source.entry = entry->entry.toStdString();
@@ -6694,6 +7407,11 @@ QString DeviceManager::launchTask(const QString& id, const QString& serial, int 
     run->attempt = attempt;
     run->scheduled = scheduled;
     run->woke = woke;
+    run->savedProfile = swappedFrom;
+    run->profileSwapped = !entry->profile.isEmpty();
+    if (m_records != nullptr) {
+        run->record = m_records->begin(id, entry->name, serial, row.name(), run->started.toMSecsSinceEpoch());
+    }
     run->runtime = std::make_unique<ScriptRuntime>(
         std::move(source),
         std::make_shared<TaskLane>(std::make_shared<ControllerLane>(*m_input, row.serial, channel)), m_scriptStore);
@@ -6704,6 +7422,7 @@ QString DeviceManager::launchTask(const QString& id, const QString& serial, int 
     run->runtime->setFocused(row.focused);
     const auto [profileId, profileShown] = profileInfoOf(row);
     run->runtime->setProfileFact(profileId, profileShown);
+    run->runtime->setRecordSteps(m_records != nullptr && !run->record.isEmpty());
     wireTask(*run);
     qInfo("task %s on %s: started", qUtf8Printable(run->name), qUtf8Printable(run->phone));
     m_taskRuns.push_back(std::move(run));
@@ -6725,6 +7444,18 @@ void DeviceManager::wireTask(TaskRun& run)
             emit taskRunsChanged();
         }
     });
+    connect(runtime, &ScriptRuntime::stepped, this, [this, number](const QVariantList& steps) {
+        for (const QVariant& step : steps) {
+            const QVariantMap each = step.toMap();
+            recordTaskStep(number, each.value(QStringLiteral("node")).toString(),
+                           each.value(QStringLiteral("name")).toString(), 0);
+        }
+    });
+    connect(runtime, &ScriptRuntime::codeStepped, this,
+            [this, number](const QString& file, int line, int column, const QString& function) {
+                static_cast<void>(column);
+                recordCodeStep(number, file, line, function, 0);
+            });
     connect(runtime, &ScriptRuntime::toast, this, [this, serial](const QString& text) {
         if (MirrorWindow* mirror = mirrorOf(serial)) {
             mirror->showToast(text, QStringLiteral("info"));
@@ -6789,10 +7520,116 @@ void DeviceManager::wireTask(TaskRun& run)
     connect(runtime, &ScriptRuntime::reported, this, [this, serial, number](const LogicReport& report) {
         m_logicConsole.append(serial, report);
         emit logicReported(serial, report);
-        if (TaskRun* found = taskRun(number); found != nullptr && found->reported) {
+        TaskRun* found = taskRun(number);
+        if (found == nullptr) {
+            return;
+        }
+        if (report.kind == script::ReportKind::TaskFailed || report.kind == script::ReportKind::TaskInterrupted ||
+            report.kind == script::ReportKind::UnhandledRejection || report.kind == script::ReportKind::MemoryLimit) {
+            found->errorFile = report.file;
+            found->errorLine = report.line;
+            found->errorCode = report.code;
+            found->errorMessage = report.summary.isEmpty() ? report.text : report.summary;
+        }
+        if (found->reported) {
             found->reported(report);
         }
     });
+}
+
+void DeviceManager::recordTaskStep(quint64 number, const QString& node, const QString& name, qint64 at)
+{
+    TaskRun* run = taskRun(number);
+    if (run == nullptr || run->record.isEmpty() || m_records == nullptr) {
+        return;
+    }
+    if (run->stepStarted != 0 && run->stepNode == node && run->stepName == name) {
+        return;
+    }
+    closeTaskStep(*run, QStringLiteral("done"), {}, {}, {});
+    run->stepKey = u"node:" + node;
+    run->stepStarted = at > 0 ? at : QDateTime::currentMSecsSinceEpoch();
+    run->stepName = name;
+    run->stepNode = node;
+    run->stepFile = QStringLiteral("task.gsbp");
+    run->stepLine = 0;
+    run->stepFunction = name;
+    takeTaskStepPicture(*run);
+}
+
+void DeviceManager::recordCodeStep(quint64 number, const QString& file, int line, const QString& function, qint64 at)
+{
+    TaskRun* run = taskRun(number);
+    if (run == nullptr || run->record.isEmpty() || m_records == nullptr || file.isEmpty()) {
+        return;
+    }
+    if (run->stepStarted != 0 && run->stepFile == file && run->stepLine == line) {
+        return;
+    }
+    closeTaskStep(*run, QStringLiteral("done"), {}, {}, {});
+    run->stepKey = QStringLiteral("line:%1:%2").arg(file).arg(line);
+    run->stepStarted = at > 0 ? at : QDateTime::currentMSecsSinceEpoch();
+    run->stepFile = file;
+    if (line > 0) {
+        run->stepLine = line;
+    }
+    if (!function.isEmpty()) {
+        run->stepFunction = function;
+    }
+    run->stepName = function.isEmpty() ? QFileInfo(file).fileName() : function;
+    run->stepNode.clear();
+    takeTaskStepPicture(*run);
+}
+
+void DeviceManager::takeTaskStepPicture(TaskRun& run)
+{
+    const std::shared_ptr<media::FrameSnapshots> shots = snapshotsOf(run.serial);
+    if (shots == nullptr) {
+        return;
+    }
+    const std::shared_ptr<const media::LumaSnapshot> shot = shots->capture(true);
+    if (shot == nullptr) {
+        return;
+    }
+    if (shot->colored()) {
+        run.pendingFrame = pictureOf(*shot);
+    }
+    if (run.pendingFrame.isNull()) {
+        const auto width = static_cast<std::size_t>(std::max(shot->width, 0));
+        if (width == 0 || shot->height <= 0 || shot->luma.size() < width * static_cast<std::size_t>(shot->height)) {
+            return;
+        }
+        QImage grey(shot->width, shot->height, QImage::Format_Grayscale8);
+        for (int y = 0; y < shot->height; ++y) {
+            std::memcpy(grey.scanLine(y), shot->luma.data() + static_cast<std::size_t>(y) * width, width);
+        }
+        run.pendingFrame = grey;
+    }
+}
+
+void DeviceManager::closeTaskStep(TaskRun& run, const QString& result, const QString& code, const QString& message,
+                                  const QStringList& args)
+{
+    if (run.record.isEmpty() || m_records == nullptr || run.stepStarted == 0) {
+        run.stepStarted = 0;
+        return;
+    }
+    TaskRunStep step;
+    step.name = run.stepName.isEmpty() ? run.stepFunction : run.stepName;
+    step.node = run.stepNode;
+    step.file = run.stepFile;
+    step.line = run.stepLine;
+    step.function = run.stepFunction;
+    step.startedMs = run.stepStarted;
+    step.result = result;
+    step.code = code;
+    step.message = message;
+    step.args = args;
+    static_cast<void>(m_records->step(run.record, std::move(step), run.pendingFrame));
+    run.pendingFrame = QImage();
+    run.stepStarted = 0;
+    run.stepName.clear();
+    run.stepNode.clear();
 }
 
 DeviceManager::TaskRun* DeviceManager::taskRun(quint64 number)
@@ -6823,6 +7660,7 @@ void DeviceManager::endTask(quint64 number, const QString& result, const QString
     const bool retry = result == u"failed" && entry != nullptr && entry->onError == u"retry" && run->attempt == 0;
     const ProblemText::Message scriptProblem = ProblemText::forScript(message);
     const QString shown = scriptProblem.summary.isEmpty() ? message : scriptProblem.summary;
+    finishTaskRecord(*run, result, shown, scriptProblem);
     qInfo("task %s on %s: %s%s%s", qUtf8Printable(run->name), qUtf8Printable(run->phone), qUtf8Printable(result),
           message.isEmpty() ? "" : ": ", qUtf8Printable(message));
     recordTaskRun(QVariantMap{{QStringLiteral("task"), run->task},
@@ -6848,6 +7686,7 @@ void DeviceManager::endTask(quint64 number, const QString& result, const QString
     const bool scheduled = run->scheduled;
     const bool woke = run->woke;
     const bool sleepAfter = entry != nullptr && entry->sleepAfter;
+    restoreTaskProfile(*run);
     run.reset();
     emit taskRunsChanged();
     QString reason = message;
@@ -6886,14 +7725,76 @@ void DeviceManager::stopTask(const QString& id, const QString& serial)
 
 void DeviceManager::clearTaskHistory()
 {
-    if (m_taskHistory.isEmpty()) {
+    if (m_taskHistory.isEmpty() && (m_records == nullptr || m_records->runs()->count() == 0)) {
         return;
     }
+    const QVariantList before = m_taskHistory;
     m_taskHistory.clear();
     if (m_tasks != nullptr) {
         m_tasks->saveHistory(m_taskHistory);
     }
+    if (m_records != nullptr) {
+        static_cast<void>(m_records->clearAll());
+    }
     emit taskRunsChanged();
+    if (UndoActions* undo = UndoActions::instance()) {
+        undo->record(QStringLiteral("clear-task-history"), tr("Cleared the recent runs"), [this, before] {
+            m_taskHistory = before;
+            if (m_tasks != nullptr) {
+                m_tasks->saveHistory(m_taskHistory);
+            }
+            emit taskRunsChanged();
+            return QString{};
+        });
+    }
+}
+
+void DeviceManager::restoreTaskProfile(TaskRun& run)
+{
+    if (!run.profileSwapped) {
+        return;
+    }
+    run.profileSwapped = false;
+    const int index = indexOf(run.serial);
+    if (index < 0) {
+        return;
+    }
+    Row& row = m_rows[static_cast<std::size_t>(index)];
+    if (row.profileId == run.savedProfile) {
+        return;
+    }
+    selectProfile(row, run.savedProfile, false);
+}
+
+void DeviceManager::finishTaskRecord(TaskRun& run, const QString& result, const QString& shown,
+                                     const ProblemText::Message& problem)
+{
+    if (m_records == nullptr || run.record.isEmpty()) {
+        return;
+    }
+    QString errorStep;
+    QStringList errorArgs;
+    const bool failed = result == u"failed";
+    if (failed) {
+        const QString code = problem.code.isEmpty() ? run.errorCode : problem.code;
+        const QString text = shown.isEmpty() ? run.errorMessage : shown;
+        errorStep = run.stepKey;
+        if (run.stepStarted != 0) {
+            closeTaskStep(run, QStringLiteral("failed"), code, text, {});
+            errorStep = run.stepKey;
+        }
+        if (errorStep.isEmpty()) {
+            errorStep = run.errorNode.isEmpty() ? run.errorFile : run.errorNode;
+        }
+        if (!code.isEmpty()) {
+            errorArgs = {text};
+        }
+        m_records->end(run.record, result, text, errorStep, code, errorArgs);
+    } else {
+        closeTaskStep(run, result == u"done" ? QStringLiteral("done") : QStringLiteral("stopped"), {}, {}, {});
+        m_records->end(run.record, result, shown, {}, {}, {});
+    }
+    run.record.clear();
 }
 
 void DeviceManager::stopTasksOn(const QString& serial, const QString& result)
@@ -7279,6 +8180,65 @@ QString DeviceManager::openTaskLogic(const QString& id)
     return {};
 }
 
+QString DeviceManager::openTaskStep(const QString& runId)
+{
+    if (m_records == nullptr) {
+        return tr("Run records are not open");
+    }
+    const QVariantMap summary = m_records->summaryOf(runId);
+    if (summary.isEmpty()) {
+        return tr("This run record is no longer there");
+    }
+    m_records->openRun(runId);
+    const QString task = summary.value(QStringLiteral("task")).toString();
+    const TaskEntry* entry = m_tasks != nullptr ? m_tasks->find(task) : nullptr;
+    if (entry == nullptr) {
+        return tr("This task is no longer there");
+    }
+    if (entry->readOnly) {
+        return tr("%1 comes with an extension: copy it to your tasks to change its logic").arg(entry->name);
+    }
+    ScriptWorkbench* bench = openWorkbench(entry->folder, entry->name);
+    if (bench == nullptr) {
+        return tr("The logic of %1 cannot be opened").arg(entry->name);
+    }
+    bench->setTask(task);
+    const QVariantMap place = taskStepPlace(runId);
+    const QString file = place.value(QStringLiteral("file")).toString();
+    const QString node = place.value(QStringLiteral("node")).toString();
+    if (!file.isEmpty() && !file.endsWith(QStringLiteral(".gsbp"), Qt::CaseInsensitive)) {
+        bench->reveal(QDir(entry->folder).filePath(file), place.value(QStringLiteral("line")).toInt(),
+                      place.value(QStringLiteral("column")).toInt());
+    } else if (!node.isEmpty() || !file.isEmpty()) {
+        bench->reveal(QDir(entry->folder).filePath(file.isEmpty() ? QStringLiteral("task.gsbp") : file), 0, 0);
+    }
+    return {};
+}
+
+QVariantMap DeviceManager::taskStepPlace(const QString& runId)
+{
+    if (m_records == nullptr) {
+        return {};
+    }
+    const QVariantMap summary = m_records->summaryOf(runId);
+    if (summary.isEmpty()) {
+        return {};
+    }
+    m_records->openRun(runId);
+    const TaskStepsModel* steps = m_records->steps();
+    if (steps->count() == 0) {
+        return {};
+    }
+    int at = steps->count() - 1;
+    for (int row = steps->count() - 1; row >= 0; --row) {
+        if (steps->stepAt(row).value(QStringLiteral("result")).toString() == u"failed") {
+            at = row;
+            break;
+        }
+    }
+    return steps->stepAt(at);
+}
+
 bool DeviceManager::syncable(const Row& row)
 {
     return row.mirror != nullptr && row.host.isEmpty() && channelOf(row) != nullptr;
@@ -7381,6 +8341,39 @@ void DeviceManager::stopSync(const QString& master)
     refreshSync();
 }
 
+QVariantMap DeviceManager::syncOptions(const QString& master) const
+{
+    const SyncActions actions = m_sync.actionsOf(master);
+    const QStringList followers = m_sync.followersOf(master);
+    QStringList names;
+    for (const QString& serial : followers) {
+        const int at = indexOf(serial);
+        names.append(at >= 0 ? m_rows[static_cast<std::size_t>(at)].name() : serial);
+    }
+    return {{QStringLiteral("syncing"), !followers.isEmpty()},
+            {QStringLiteral("touches"), actions.touches},
+            {QStringLiteral("keys"), actions.keys},
+            {QStringLiteral("followers"), names}};
+}
+
+QString DeviceManager::setSyncActions(const QString& master, bool touches, bool keys)
+{
+    if (!touches && !keys) {
+        return tr("Pick at least one thing to sync");
+    }
+    if (m_sync.followersOf(master).isEmpty()) {
+        return tr("No phone is following this one yet");
+    }
+    const bool changed = m_sync.setActions(master, {.touches = touches, .keys = keys});
+    if (!changed) {
+        return {};
+    }
+    qInfo("sync: %s now syncs %s%s", qUtf8Printable(master), touches ? "touches" : "",
+          keys ? (touches ? " and keys" : "keys") : "");
+    refreshSync();
+    return {};
+}
+
 void DeviceManager::refreshSync()
 {
     if (m_input == nullptr || m_batch == nullptr) {
@@ -7429,8 +8422,10 @@ void DeviceManager::pushFollowers()
                 continue;
             }
             const Row& row = m_rows[static_cast<std::size_t>(follower)];
-            pushed.followers.push_back(
-                {.serial = serial, .channel = channelOf(row), .profile = effectiveProfile(row)});
+            pushed.followers.push_back({.serial = serial,
+                                        .channel = channelOf(row),
+                                        .profile = effectiveProfile(row),
+                                        .actions = group.actions});
         }
         next.emplace(group.master, std::move(pushed));
     }
@@ -7457,7 +8452,8 @@ bool DeviceManager::PushedSync::sameAs(const PushedSync& other) const
     }
     for (const SyncFollower& follower : followers) {
         const auto found = std::ranges::find(other.followers, follower.serial, &SyncFollower::serial);
-        if (found == other.followers.end() || found->channel != follower.channel || found->profile != follower.profile) {
+        if (found == other.followers.end() || found->channel != follower.channel ||
+            found->profile != follower.profile || found->actions != follower.actions) {
             return false;
         }
     }
@@ -7485,6 +8481,9 @@ void DeviceManager::refreshBatchPhones()
 
 void DeviceManager::forwardScroll(const QString& serial, input::Vec2 position, int horizontal, int vertical)
 {
+    if (!m_sync.actionsOf(serial).touches) {
+        return;
+    }
     for (const QString& follower : m_sync.followersOf(serial)) {
         const int at = indexOf(follower);
         const std::shared_ptr<ControlChannel> channel =
@@ -9166,7 +10165,7 @@ void DeviceManager::applyLiveSettingsNow()
         if (row.mirror != nullptr) {
             row.mirror->setSharpness(effective.display.sharpness / 100.0);
             row.mirror->setTitleBarFixed(effective.display.titleBar == settings::TitleBarMode::Fixed);
-            row.mirror->setToolbarPinned(effective.display.toolbar == settings::ToolbarMode::Pinned);
+            row.mirror->setToolbarMode(effective.display.toolbar);
             followApp(row);
         }
         syncCompanion(row);
@@ -9720,6 +10719,10 @@ void DeviceManager::rowChanged(int index)
             }
         }
     }
+    if (!m_settingFacts.empty()) {
+        refreshSettingFacts();
+    }
+    publishDeviceOverrides();
     publishCounts();
 }
 
@@ -9729,6 +10732,71 @@ QString DeviceManager::identityOf(const Row& row) const
         return row.deviceId;
     }
     return row.aoaOnly ? deviceIdOf(refOf(row)) : QString();
+}
+
+ConnectionStage DeviceManager::connectionStageOf(const Row& row) const
+{
+    if (row.capture != nullptr || row.provided || row.transported || isBoxRow(row)) {
+        return {};
+    }
+    const bool pictureArrived = row.controller != nullptr ? row.controller->picturePresent()
+                                                          : row.session().phase == session::SessionPhase::Streaming;
+    return ConnectionStage::of(row.session().phase, row.session().failure, row.reach, row.state, pictureArrived);
+}
+
+QVariantList DeviceManager::fixesOf(const Row& row) const
+{
+    QVariantList listed;
+    for (const FixAction& action : fixActionsOf(row)) {
+        listed.append(action.toMap());
+    }
+    return listed;
+}
+
+std::vector<FixAction> DeviceManager::fixActionsOf(const Row& row) const
+{
+    if (row.capture != nullptr || row.provided || row.transported || isBoxRow(row) || !row.host.isEmpty()) {
+        return {};
+    }
+    if (row.aoaOnly) {
+        if (row.usb && row.usb->driver != platform::UsbDriver::Ready) {
+            return Fixes::driverGuide();
+        }
+        return {};
+    }
+    if (row.session().phase == session::SessionPhase::Failed && row.session().failure) {
+        return Fixes::forFailure(*row.session().failure);
+    }
+    if (row.refusals.topic() == protocol::NoticeTopic::Video && row.refusals.code() != protocol::ErrorCode::None &&
+        row.session().phase == session::SessionPhase::Streaming) {
+        const settings::Settings effective = m_settings.effective(identityOf(row).toStdString());
+        return Fixes::forVideoRefusal(row.refusals.code(), effective.video.displayId != 0);
+    }
+    return {};
+}
+
+LastConnection DeviceManager::lastConnectionOf(const Row& row) const
+{
+    if (row.demo != nullptr || row.capture != nullptr || row.provided || row.transported || isBoxRow(row)) {
+        return {};
+    }
+    return LastConnection::of(m_settings.device(identityOf(row).toStdString()));
+}
+
+void DeviceManager::rememberLastConnection(Row& row, std::optional<session::TransportKind> kind)
+{
+    const QString identity = identityOf(row);
+    if (identity.isEmpty() || row.demo != nullptr || row.transported || !row.host.isEmpty()) {
+        return;
+    }
+    const settings::LinkWay way = linkWayOf(kind, wirelessRow(row.source, row.serial));
+    const QString address = way == settings::LinkWay::Wireless ? row.serial : QString();
+    const auto now = std::chrono::system_clock::now().time_since_epoch();
+    const std::int64_t at = std::chrono::duration_cast<std::chrono::seconds>(now).count();
+    settings::DeviceSettings device = m_settings.device(identity.toStdString());
+    if (rememberConnected(device, way, address, at)) {
+        m_settings.setDevice(identity.toStdString(), device);
+    }
 }
 
 bool DeviceManager::carded(const Row& row) const
@@ -12807,6 +13875,85 @@ DeviceBackdrop* DeviceManager::backdropOf(const QString& serial)
         refreshBackdrops();
     }
     return backdrop;
+}
+
+DeviceSettingRows* DeviceManager::settingsOf(const QString& deviceId)
+{
+    if (deviceId.isEmpty()) {
+        return nullptr;
+    }
+    DeviceSettingRows*& rows = m_settingRows[deviceId];
+    if (rows == nullptr) {
+        rows = new DeviceSettingRows(m_settings, deviceId, this);
+    }
+    return rows;
+}
+
+DeviceSettingFacts* DeviceManager::settingFactsOf(const QString& deviceId)
+{
+    if (deviceId.isEmpty()) {
+        return nullptr;
+    }
+    DeviceSettingFacts*& facts = m_settingFacts[deviceId];
+    if (facts == nullptr) {
+        facts = new DeviceSettingFacts(deviceId, this);
+        facts->setValues(settingFactsValues(deviceId));
+    }
+    return facts;
+}
+
+DeviceSettingFacts::Values DeviceManager::settingFactsValues(const QString& deviceId) const
+{
+    DeviceSettingFacts::Values values;
+    const Row* row = nullptr;
+    for (const Row& candidate : m_rows) {
+        if (identityOf(candidate) != deviceId || candidate.capture != nullptr || candidate.transported ||
+            isBoxRow(candidate) || !serving(candidate) || candidate.screen.isEmpty()) {
+            continue;
+        }
+        row = &candidate;
+        break;
+    }
+    if (row == nullptr) {
+        return values;
+    }
+    const settings::Settings effective = m_settings.effective(deviceId.toStdString());
+    values.connected = true;
+    values.screen = row->screen;
+    values.video = mirrorVideoSize(row->screen, row->rotation, effective.video);
+    values.refreshHz = row->refreshHz;
+    values.codecs = row->codecs;
+    return values;
+}
+
+void DeviceManager::refreshSettingFacts()
+{
+    for (const auto& [deviceId, facts] : m_settingFacts) {
+        facts->setValues(settingFactsValues(deviceId));
+    }
+}
+
+void DeviceManager::publishDeviceOverrides()
+{
+    for (const Row& row : m_rows) {
+        if (row.capture != nullptr) {
+            continue;
+        }
+        const QString identity = identityOf(row);
+        if (!identity.isEmpty()) {
+            m_deviceNames.insert_or_assign(identity, row.name());
+        }
+    }
+    const QVariantMap index = overrideIndex(m_settings.devices(), [this](const std::string& id) {
+        const QString wanted = QString::fromStdString(id);
+        const auto known = m_deviceNames.find(wanted);
+        return known != m_deviceNames.end() ? known->second : QString();
+    });
+    if (index == m_deviceOverrides) {
+        return;
+    }
+    m_deviceOverrides = index;
+    emit deviceOverridesChanged();
 }
 
 void DeviceManager::forgetShots(Row& row)

@@ -1613,6 +1613,73 @@ TEST_CASE("when the master's window loses focus or another phone takes the keys,
     CHECK_FALSE(sinkC.frames.empty());
 }
 
+TEST_CASE("R12: a sync can carry only touches or only keys, and the follower gets nothing of the other kind")
+{
+    RecordingSink sinkA;
+    RecordingSink sinkB;
+    RecordingSink sinkC;
+    const auto a = streaming(sinkA, 7);
+    const auto b = streaming(sinkB, 3);
+    const auto c = streaming(sinkC, 5);
+    const auto profile = profileOf(kProfile);
+    InputHost host{{.pressedMouse = noButtons}};
+    host.setChannel(a, 0us);
+    host.setProfile(profile, 0us);
+    host.setActive(true, 0us);
+    REQUIRE(host.setFollowers(a,
+                              {{.channel = b, .profile = profile, .actions = {.touches = true, .keys = false}},
+                               {.channel = c, .profile = profile, .actions = {.touches = false, .keys = true}}},
+                              0us) == 2);
+
+    host.key(kSpace, 1000us);
+    CHECK(sinkA.frames.size() == 1);
+    CHECK(sinkB.frames.empty());
+    REQUIRE(sinkC.frames.size() == 1);
+    host.key(kSpaceUp, 2000us);
+    CHECK(sinkB.frames.empty());
+    CHECK(sinkC.frames.size() == 2);
+
+    host.mouse({.buttonFlags = input::rawmouse::kLeftDown}, 3000us);
+    REQUIRE(sinkB.frames.size() == 1);
+    CHECK(sinkC.frames.size() == 2);
+    host.mouse({.buttonFlags = input::rawmouse::kLeftUp}, 3500us);
+    REQUIRE(sinkB.frames.size() == 2);
+    CHECK(sinkC.frames.size() == 2);
+
+    host.cursor(input::CursorPhase::Down, {0.5, 0.5}, 4000us);
+    host.cursor(input::CursorPhase::Up, {0.5, 0.5}, 4500us);
+    CHECK(sinkB.frames.size() > 2);
+    CHECK(sinkC.frames.size() == 2);
+}
+
+TEST_CASE("R12: changing what a sync carries reaches the follower with the next input, without dropping the sync")
+{
+    RecordingSink sinkA;
+    RecordingSink sinkB;
+    const auto a = streaming(sinkA, 7);
+    const auto b = streaming(sinkB, 3);
+    const auto profile = profileOf(kProfile);
+    InputHost host{{.pressedMouse = noButtons}};
+    host.setChannel(a, 0us);
+    host.setProfile(profile, 0us);
+    host.setActive(true, 0us);
+    REQUIRE(host.setFollowers(a, {{.channel = b, .profile = profile, .actions = {.touches = false, .keys = true}}},
+                              0us) == 1);
+    host.key(kSpace, 1000us);
+    REQUIRE(sinkB.frames.size() == 1);
+    host.key(kSpaceUp, 1500us);
+
+    REQUIRE(host.setFollowers(a, {{.channel = b, .profile = profile, .actions = {.touches = true, .keys = false}}},
+                              2000us) == 1);
+    CHECK(host.leaderOf(b.get()) == a.get());
+    host.mouse({.buttonFlags = input::rawmouse::kLeftDown}, 3000us);
+    REQUIRE(sinkB.frames.back().points[0].action == protocol::TouchAction::Down);
+    host.mouse({.buttonFlags = input::rawmouse::kLeftUp}, 3500us);
+    const std::size_t after = sinkB.frames.size();
+    host.key(kSpace, 4000us);
+    CHECK(sinkB.frames.size() == after);
+}
+
 TEST_CASE("stopping the sync lets go on the followers, and the master's keys stay on the master (ADR-0096)")
 {
     RecordingSink sinkA;

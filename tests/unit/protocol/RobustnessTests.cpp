@@ -134,7 +134,7 @@ TEST_CASE("the encoder refuses to produce frames the decoder would reject")
     }
     SUBCASE("reserved capability bits")
     {
-        const auto result = encodeFrame(Welcome{.capabilities = 1U << 15U});
+        const auto result = encodeFrame(Welcome{.capabilities = 1U << 16U});
         REQUIRE_FALSE(result.has_value());
         CHECK(result.error() == EncodeError::ValueOutOfRange);
     }

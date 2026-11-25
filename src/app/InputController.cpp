@@ -476,7 +476,7 @@ void InputController::setFollowers(const QString& master, const std::shared_ptr<
             continue;
         }
         m_serials[follower.channel.get()] = follower.serial;
-        lanes.push_back({.channel = follower.channel, .profile = follower.profile});
+        lanes.push_back({.channel = follower.channel, .profile = follower.profile, .actions = follower.actions});
     }
     m_capture.post([host = &m_host, channel, lanes = std::move(lanes)] {
         static_cast<void>(host->setFollowers(channel, lanes, platform::InputCapture::now()));

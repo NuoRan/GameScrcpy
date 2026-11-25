@@ -22,43 +22,62 @@ bool sameFolder(const QString& first, const QString& second)
 
 void LogicConsole::append(const QString& serial, LogicReport report)
 {
-    std::deque<LogicReport>& lines = m_lines[serial];
-    lines.push_back(std::move(report));
-    while (lines.size() > kMostLines) {
-        lines.pop_front();
+    const QString key = folderKey(report.folder);
+    LogicLines& kept = m_kept[serial][key];
+    kept.lines.push_back(std::move(report));
+    while (kept.lines.size() > kMostLines) {
+        ++kept.dropped;
+        kept.lines.pop_front();
     }
 }
 
 std::vector<LogicReport> LogicConsole::lines(const QString& serial, const QString& folder) const
 {
     std::vector<LogicReport> shown;
-    const auto found = m_lines.find(serial);
-    if (found == m_lines.end()) {
+    const auto phone = m_kept.find(serial);
+    if (phone == m_kept.end()) {
         return shown;
     }
-    for (const LogicReport& report : found->second) {
-        if (sameFolder(report.folder, folder)) {
-            shown.push_back(report);
-        }
+    const auto kept = phone->second.find(folderKey(folder));
+    if (kept == phone->second.end()) {
+        return shown;
     }
+    shown.assign(kept->second.lines.begin(), kept->second.lines.end());
     return shown;
 }
 
 std::size_t LogicConsole::size(const QString& serial) const
 {
-    const auto found = m_lines.find(serial);
-    return found == m_lines.end() ? 0 : found->second.size();
+    const auto phone = m_kept.find(serial);
+    if (phone == m_kept.end()) {
+        return 0;
+    }
+    std::size_t total = 0;
+    for (const auto& [folder, kept] : phone->second) {
+        total += kept.lines.size();
+    }
+    return total;
+}
+
+std::size_t LogicConsole::dropped(const QString& serial, const QString& folder) const
+{
+    const auto phone = m_kept.find(serial);
+    if (phone == m_kept.end()) {
+        return 0;
+    }
+    const auto kept = phone->second.find(folderKey(folder));
+    return kept == phone->second.end() ? 0 : kept->second.dropped;
 }
 
 void LogicConsole::clear(const QString& serial, const QString& folder)
 {
-    const auto found = m_lines.find(serial);
-    if (found == m_lines.end()) {
+    const auto phone = m_kept.find(serial);
+    if (phone == m_kept.end()) {
         return;
     }
-    std::erase_if(found->second, [&folder](const LogicReport& report) { return sameFolder(report.folder, folder); });
-    if (found->second.empty()) {
-        m_lines.erase(found);
+    phone->second.erase(folderKey(folder));
+    if (phone->second.empty()) {
+        m_kept.erase(phone);
     }
 }
 

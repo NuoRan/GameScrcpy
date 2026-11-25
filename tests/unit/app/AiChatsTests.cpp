@@ -1,4 +1,5 @@
 #include "AiChats.h"
+#include "AiOptions.h"
 #include "AppSettings.h"
 #include "Commands.h"
 #include "DeviceCommands.h"
@@ -871,4 +872,134 @@ TEST_CASE("ADR-0099 02:4x: the connection log keeps only the lines about connect
     CHECK_FALSE(base.given.contains(u"contains"));
     AiChatTools lonely(nullptr, nullptr, {});
     CHECK(ran(lonely, u"read_connection_log"_s, {}).failed);
+}
+
+TEST_CASE("R12: conversations are searched by title and by what was said in them")
+{
+    gs::test::McpApplication application;
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    Rig rig(folder.path());
+    REQUIRE(rig.chats.send(u"Recoil drifts while firing"_s, {}));
+    rig.chats.newConversation();
+    REQUIRE(rig.chats.send(u"Where is the jump button?"_s, {}));
+    rig.chats.newConversation();
+    REQUIRE(rig.chats.send(u"Set up wireless debugging"_s, {}));
+
+    CHECK(rig.chats.search(u"   "_s).isEmpty());
+    const QVariantList recoil = rig.chats.search(u"recoil"_s);
+    REQUIRE(recoil.size() == 1);
+    CHECK(recoil.front().toMap().value(u"titleHit"_s).toBool());
+    CHECK(recoil.front().toMap().value(u"title"_s).toString() == u"Recoil drifts while firing");
+
+    const QVariantList jump = rig.chats.search(u"jump"_s);
+    REQUIRE(jump.size() == 1);
+    CHECK(jump.front().toMap().value(u"line"_s).toString().contains(u"jump"));
+
+    const QVariantList both = rig.chats.search(u"the"_s);
+    CHECK(both.size() >= 1);
+    CHECK(rig.chats.search(u"nothing-says-this"_s).isEmpty());
+}
+
+TEST_CASE("R12: deleting all conversations keeps them in a folder of their own and brings them back")
+{
+    gs::test::McpApplication application;
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    Rig rig(folder.path());
+    for (int question = 0; question < 3; ++question) {
+        rig.chats.newConversation();
+        REQUIRE(rig.chats.send(u"Question %1"_s.arg(question), {}));
+    }
+    REQUIRE(rig.chats.recent().size() == 3);
+    const QString newest = rig.chats.recent().front().toMap().value(u"id"_s).toString();
+
+    const QVariantMap done = rig.chats.clearAllWithUndo();
+    CHECK(done.value(u"count"_s).toInt() == 3);
+    CHECK(rig.chats.recent().isEmpty());
+    CHECK(jsonFiles(folder.path()) == 0);
+    CHECK(rig.chats.current().isEmpty());
+
+    const QString undo = done.value(u"undo"_s).toString();
+    REQUIRE(!undo.isEmpty());
+    CHECK(rig.chats.undoClearAll(undo).isEmpty());
+    CHECK(rig.chats.recent().size() == 3);
+    CHECK(jsonFiles(folder.path()) == 3);
+    CHECK(rig.chats.recent().front().toMap().value(u"id"_s).toString() == newest);
+
+    {
+        Rig reopened(folder.path());
+        CHECK(reopened.chats.recent().size() == 3);
+        REQUIRE(reopened.chats.open(newest));
+        CHECK(reopened.chats.conversation()->count() == 2);
+    }
+    CHECK_FALSE(rig.chats.undoClearAll(undo).isEmpty());
+}
+
+TEST_CASE("R12: the model a conversation uses can be changed in it and given back to the settings' default")
+{
+    gs::test::McpApplication application;
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    Rig rig(folder.path());
+    const QVariantMap older{{u"model"_s, u"claude-opus-4-5"_s}, {u"think"_s, true}};
+    CHECK(rig.chats.setConversationChoice(older));
+    CHECK(rig.chats.conversation()->choice().value(u"model"_s).toString() == u"claude-opus-4-5");
+    CHECK(rig.chats.conversation()->choice().value(u"think"_s).toBool());
+    CHECK_FALSE(rig.chats.setConversationChoice({}));
+
+    REQUIRE(rig.chats.send(u"Which model answers?"_s, {}));
+    REQUIRE(rig.log->choices.size() == 1);
+    CHECK(rig.log->choices[0].model == u"claude-opus-4-5");
+
+    rig.chats.newConversation();
+    CHECK(rig.chats.conversation()->choice().isEmpty());
+    REQUIRE(rig.chats.send(u"And now?"_s, {}));
+    REQUIRE(rig.log->choices.size() == 2);
+    CHECK(rig.log->choices[1].model.isEmpty());
+
+    rig.chats.useDefaultChoice();
+    CHECK(rig.chats.conversation()->choice().isEmpty());
+    CHECK_FALSE(rig.chats.makeConversationDefault());
+}
+
+TEST_CASE("R12: a model's options hold only what that model takes")
+{
+    gs::test::McpApplication application;
+    CHECK(gs::app::aiModelOptions(gs::app::AiModelTraits{}, QString()).size() == 1);
+    CHECK(gs::app::aiModelOptions(gs::app::AiModelTraits{}, u"plain"_s).size() == 1);
+    CHECK(gs::app::aiContextName(false) == u"128K");
+    CHECK(gs::app::aiContextName(true) == u"1M");
+
+    const gs::app::AiModelTraits claude =
+        gs::app::aiModelTraits(gs::app::AiKind::Anthropic, u"claude-sonnet-4-5-20250929"_s);
+    const QVariantMap options = gs::app::aiModelOptions(claude, u"claude-sonnet-4-5"_s);
+    CHECK(options.value(u"think"_s).toBool());
+    CHECK(options.value(u"efforts"_s).toStringList().front() == u"auto");
+    CHECK(options.value(u"contexts"_s).toStringList() == QStringList{u"128K"_s, u"1M"_s});
+
+    const gs::app::AiModelTraits gpt = gs::app::aiModelTraits(gs::app::AiKind::OpenAi, u"gpt-5"_s);
+    const QVariantMap gptOptions = gs::app::aiModelOptions(gpt, u"gpt-5"_s);
+    CHECK_FALSE(gptOptions.contains(u"contexts"_s));
+    CHECK_FALSE(gptOptions.contains(u"think"_s));
+    CHECK(gptOptions.contains(u"efforts"_s));
+}
+
+TEST_CASE("R12: a model list with reasoning fields tells what the service says the model takes")
+{
+    gs::test::McpApplication application;
+    const QByteArray listed = R"({"data": [
+        {"id": "alpha-1", "display_name": "Alpha One", "capabilities": {"reasoning": true},
+         "reasoning_efforts": [{"effort": "low"}, {"effort": "high"}], "context_window": 1000000},
+        {"id": "beta-1"}, {"id": "alpha-1"}
+    ]})";
+    const std::vector<gs::app::AiListedModel> models = gs::app::aiModelListOf(gs::app::AiKind::OpenAi, listed);
+    REQUIRE(models.size() == 2);
+    CHECK(models[0].id == u"alpha-1");
+    CHECK(models[0].name == u"Alpha One");
+    CHECK(models[0].traits.think);
+    CHECK(models[0].traits.efforts == QStringList{u"low"_s, u"high"_s});
+    CHECK(models[0].traits.longContext);
+    CHECK(models[1].id == u"beta-1");
+    CHECK_FALSE(models[1].traits.think);
 }

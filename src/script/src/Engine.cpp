@@ -68,6 +68,9 @@ constexpr std::string_view kDebugSource = R"js((() => {
             enter(position) {
                 return host.enter(file, position);
             },
+            named(position, name) {
+                host.step(file, position, String(name ?? ""));
+            },
             exit(depth) {
                 host.exit(depth);
             },
@@ -1042,7 +1045,8 @@ bool Engine::prepareDebug(JSContext* ctx)
     if (JS_IsException(host)) {
         return false;
     }
-    constexpr std::pair<const char*, int> kFunctions[] = {{"probe", 0}, {"pause", 1}, {"enter", 2}, {"exit", 3}};
+    constexpr std::pair<const char*, int> kFunctions[] = {{"probe", 0},  {"pause", 1}, {"enter", 2},
+                                                          {"exit", 3},   {"step", 4}};
     for (const auto& [name, which] : kFunctions) {
         JSValue function = JS_NewCFunctionMagic(ctx, &Engine::jsDebug, name, 3, JS_CFUNC_generic_magic, which);
         if (JS_IsException(function) || JS_SetPropertyStr(ctx, host, name, function) < 0) {
@@ -1202,13 +1206,19 @@ JSValue Engine::jsDebug(JSContext* ctx, JSValueConst, int argc, JSValueConst* ar
             state.frames.push_back(text(0) + "#" + text(1));
             return JS_NewInt64(ctx, static_cast<std::int64_t>(state.frames.size()));
         }
-        default: {
+        case 3: {
             std::int64_t depth = 0;
             if (argc > 0 && JS_ToInt64(ctx, &depth, argv[0]) == 0 && depth > 0) {
                 DebugTask& state = engine.m_debugTasks[engine.m_owner.task];
                 if (static_cast<std::size_t>(depth) <= state.frames.size()) {
                     state.frames.resize(static_cast<std::size_t>(depth - 1));
                 }
+            }
+            return JS_UNDEFINED;
+        }
+        default: {
+            if (engine.m_services != nullptr && engine.m_owner.task != 0) {
+                engine.m_services->stepped(text(0), text(1), text(2));
             }
             return JS_UNDEFINED;
         }

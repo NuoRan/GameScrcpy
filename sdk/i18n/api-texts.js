@@ -362,7 +362,7 @@ QT_TRANSLATE_NOOP("ScriptApi", "The phone: model name, Android version, screen s
 QT_TRANSLATE_NOOP("ScriptApi", "The 13 kinds of component.");
 QT_TRANSLATE_NOOP("ScriptApi", "A move to another state, made by to.<state>(reason) and returned from a state of machine().");
 QT_TRANSLATE_NOOP("ScriptApi", "What a state of machine() receives: one function per state that makes the move to it, with an optional reason the editor shows on the transition.");
-QT_TRANSLATE_NOOP("ScriptApi", "The name the editor shows for a state machine, and the state it starts in (the first one when left out).");
+QT_TRANSLATE_NOOP("ScriptApi", "The name the editor shows for a state machine, the state it starts in (the first one when left out), and the id of the blueprint state machine it comes from, which the editor uses to light up that machine.");
 QT_TRANSLATE_NOOP("ScriptApi", "An interface made with defineInterface(): its name, and all(), every component of the profile whose class lists it in static implements, so logic can tell each of them at once.");
 QT_TRANSLATE_NOOP("ScriptApi", "A built-in component class. A component of yours that extends it is placed as that built-in component and presses the screen just as it does; the event methods of O that the class writes run each time the event comes, as well. T is the type its components have in controls.");
 QT_TRANSLATE_NOOP("ScriptApi", "A control of the profile in use.");

@@ -1,7 +1,6 @@
 #include "WirelessController.h"
 
 #include "AppSettings.h"
-#include "DevicePresentation.h"
 #include "FailureAdvice.h"
 #include "LanHosts.h"
 #include "QrPicture.h"
@@ -28,7 +27,6 @@ namespace gs::app {
 
 namespace {
 
-constexpr std::chrono::milliseconds kDiscoveryInterval{2000};
 constexpr std::chrono::milliseconds kDeadlineCheck{250};
 constexpr std::chrono::milliseconds kProbeBudget{4000};
 constexpr std::chrono::minutes kNetworkSearch{5};
@@ -64,8 +62,10 @@ WirelessController::WirelessController(adb::AdbClient adb, AppSettings& settings
 {
     Q_ASSERT(s_instance == nullptr);
     s_instance = this;
-    m_discovery.setInterval(kDiscoveryInterval); // source-rule-allow R9: wireless adb services are looked up again; adb has no discovery event
-    connect(&m_discovery, &QTimer::timeout, this, &WirelessController::poll);
+    m_nearbyPhones = new NearbyPhones(makeNearbyBrowser, this);
+    m_nearbyPhones->setConnect([this](const QString& address) { connectTo(address); });
+    m_nearbyPhones->setPair([this](const QString& address, const QString& code) { pair(address, code); });
+    connect(m_nearbyPhones, &NearbyPhones::phonesChanged, this, &WirelessController::refreshNearby);
     m_networkRounds.setInterval(kDeadlineCheck); // source-rule-allow R9: the search watches its own deadline; probe results arrive on the socket signals
     connect(&m_networkRounds, &QTimer::timeout, this, &WirelessController::networkTick);
 }
@@ -76,10 +76,10 @@ WirelessController::~WirelessController()
         const std::lock_guard gate(m_postMutex);
         m_closing = true;
     }
-    m_discovery.stop();
     m_networkRounds.stop();
+    m_nearbyPhones->setDiscovering(false);
     dropProbes();
-    for (std::jthread* task : {&m_connecting, &m_pairingTask, &m_lookup, &m_networkTask, &m_identifyTask,
+    for (std::jthread* task : {&m_connecting, &m_pairingTask, &m_networkTask, &m_identifyTask,
                                &m_disconnecting}) {
         base::Reaper::shared().retireThread(*task, "a wireless adb call");
     }
@@ -309,64 +309,37 @@ void WirelessController::setDiscovering(bool discovering)
         return;
     }
     m_discovering = discovering;
-    if (discovering) {
-        poll();
-        m_discovery.start();
-    } else {
-        m_discovery.stop();
-        if (!m_nearby.isEmpty()) {
-            m_nearby.clear();
-            emit nearbyChanged();
-        }
+    m_nearbyPhones->setDiscovering(discovering);
+    if (!discovering && !m_nearby.isEmpty()) {
+        m_nearby.clear();
+        emit nearbyChanged();
     }
     emit discoveringChanged();
 }
 
-void WirelessController::poll()
+void WirelessController::setKnownPhones(QStringList serials)
 {
-    if (m_querying) {
-        return;
-    }
-    m_querying = true;
-    const std::uint64_t attempt = ++m_lookupAttempt;
-    base::Reaper::shared().retireThread(m_lookup, "looking for wireless adb services");
-    m_lookup = std::jthread([this, attempt, client = m_adb](const std::stop_token& stop) {
-        adb::AdbResult<std::vector<adb::WirelessService>> services = client.wirelessServices(stop);
-        if (stop.stop_requested()) {
-            return;
-        }
-        auto found = std::make_shared<adb::AdbResult<std::vector<adb::WirelessService>>>(std::move(services));
-        post([this, attempt, found] { discovered(attempt, *found); });
-    });
+    m_nearbyPhones->setKnown(std::move(serials));
 }
 
-void WirelessController::discovered(std::uint64_t attempt,
-                                    const adb::AdbResult<std::vector<adb::WirelessService>>& services)
+void WirelessController::refreshNearby()
 {
-    if (attempt != m_lookupAttempt) {
-        return;
-    }
-    m_querying = false;
-    if (!m_discovering) {
-        return;
-    }
     QVariantList nearby;
-    if (services) {
-        for (const adb::WirelessService& service : *services) {
-            if (service.kind != adb::WirelessService::Kind::Pairing) {
-                continue;
-            }
-            const QString name = QString::fromStdString(service.name);
-            nearby.append(QVariantMap{{QStringLiteral("name"), name},
-                                      {QStringLiteral("label"), DevicePresentation::serviceLabel(name)},
-                                      {QStringLiteral("address"), QString::fromStdString(service.address)}});
+    const QAbstractItemModel* phones = m_nearbyPhones;
+    for (int row = 0; row < phones->rowCount(); ++row) {
+        const QModelIndex index = phones->index(row, 0);
+        if (index.data(NearbyPhones::PairingRole).toBool()) {
+            nearby.append(QVariantMap{
+                {QStringLiteral("name"), index.data(NearbyPhones::InstanceRole)},
+                {QStringLiteral("label"), index.data(NearbyPhones::NameRole)},
+                {QStringLiteral("address"), index.data(NearbyPhones::AddressRole)},
+            });
         }
     }
     if (nearby != m_nearby) {
         m_nearby = std::move(nearby);
         emit nearbyChanged();
     }
-
     if (m_qrName.isEmpty()) {
         return;
     }

@@ -4437,8 +4437,9 @@ constexpr Type kTypes[] = {
     {"MachineTo<S>", "{ readonly [K in S & string]: (reason?: string) => MachineStep }",
      "What a state of machine() receives: one function per state that makes the move to it, with an optional reason "
      "the editor shows on the transition."},
-    {"MachineOptions<S>", "{ name?: string; start?: NoInfer<S & string> }",
-     "The name the editor shows for a state machine, and the state it starts in (the first one when left out)."},
+    {"MachineOptions<S>", "{ name?: string; start?: NoInfer<S & string>; machine?: string }",
+     "The name the editor shows for a state machine, the state it starts in (the first one when left out), and the "
+     "id of the blueprint state machine it comes from, which the editor uses to light up that machine."},
     {"Interface<T>", "{ readonly name: string; all(): (Component & T)[] }",
      "An interface made with defineInterface(): its name, and all(), every component of the profile whose class lists it "
      "in static implements, so logic can tell each of them at once."},

@@ -6,11 +6,13 @@
 #include "CompanionLan.h"
 #include "CompanionLink.h"
 #include "CompanionSync.h"
+#include "ConnectionFlow.h"
 #include "ControlChannel.h"
 #include "DeviceBatch.h"
 #include "DeviceCommands.h"
 #include "DeviceIdentity.h"
 #include "DeviceLinkFacts.h"
+#include "DeviceMemory.h"
 #include "DeviceReach.h"
 #include "FailureAdvice.h"
 #include "FileTransfers.h"
@@ -20,9 +22,11 @@
 #include "NoticeGate.h"
 #include "PictureTouch.h"
 #include "ProblemText.h"
+#include "ProfileApply.h"
 #include "ProvidedDevice.h"
 #include "ScriptWorkbenchConsole.h"
 #include "ScreenshotWaits.h"
+#include "SettingsPerDevice.h"
 #include "StatusProblem.h"
 #include "SyncGroups.h"
 #include "TransportPhones.h"
@@ -123,6 +127,8 @@ class ScriptWorkbench;
 struct ScriptJob;
 struct TaskEntry;
 class TaskLibrary;
+class TaskRecords;
+class TaskStepsModel;
 class ComponentLibrary;
 class SessionController;
 class SystemPanelService;
@@ -138,6 +144,9 @@ enum class CaptureEvent : std::uint8_t;
 enum class AoaState : std::uint8_t;
 class TouchBoxSession;
 class KeymapBackgrounds;
+class GameStills;
+class RecordingListModel;
+class ProfileEditSession;
 struct StoredBackground;
 struct DevicePresentation;
 struct MediaSourceDevice;
@@ -169,6 +178,8 @@ class DeviceManager : public QAbstractListModel
     Q_PROPERTY(QString captureDevicesProblem READ captureDevicesProblem NOTIFY capturesChanged FINAL)
     Q_PROPERTY(QVariantList hiddenCaptureCards READ hiddenCaptureCards NOTIFY capturesChanged FINAL)
     Q_PROPERTY(bool quitting READ quitting NOTIFY quittingChanged FINAL)
+    Q_PROPERTY(QVariantMap rememberedProfiles READ rememberedProfiles NOTIFY rememberedProfilesChanged FINAL)
+    Q_PROPERTY(QVariantMap deviceOverrides READ deviceOverrides NOTIFY deviceOverridesChanged FINAL)
 
 public:
     enum Role {
@@ -217,6 +228,11 @@ public:
         SourceRole,
         InstanceRole,
         SourceExtensionRole,
+        ProfileIdRole,
+        ProfileNameRole,
+        ConnectionStageRole,
+        FixesRole,
+        LastConnectionRole,
     };
     Q_ENUM(Role)
 
@@ -246,6 +262,9 @@ public:
     void openNoticeTarget(NoticeTarget target);
     bool showTrayNotice(const QString& title, const QString& text, NoticeTarget target);
     void requestMainWindow() { emit mainWindowWanted(); }
+    [[nodiscard]] QString streamingSerial() const;
+    [[nodiscard]] bool isStreaming(const QString& serial) const;
+    [[nodiscard]] QImage thumbnailOfSerial(const QString& serial) const;
     [[nodiscard]] QVariantMap leadDevice() const;
     [[nodiscard]] QVariantList mirrors() const;
     [[nodiscard]] std::vector<DeviceFacts> facts() const;
@@ -295,6 +314,7 @@ public:
 
     Q_INVOKABLE void retryAdb();
     Q_INVOKABLE void connectDevice(const QString& serial);
+    Q_INVOKABLE void reconnectDevice(const QString& serial);
     Q_INVOKABLE void connectWithoutWindow(const QString& serial);
     Q_INVOKABLE void disconnectDevice(const QString& serial);
     Q_INVOKABLE void pressKey(const QString& serial, int keycode);
@@ -309,6 +329,8 @@ public:
     void requestReboot(const QString& serial, int mode);
     Q_INVOKABLE void setOrientation(const QString& serial, int orientation);
     Q_INVOKABLE void setTransport(const QString& serial, int transport);
+    Q_INVOKABLE void switchTransport(const QString& serial, int transport);
+    Q_INVOKABLE bool applyFix(const QString& serial, const QString& fix);
     Q_INVOKABLE void showWindow(const QString& serial);
     Q_INVOKABLE void notifyMain(const QString& title, const QString& text);
     Q_INVOKABLE void showGrid();
@@ -320,6 +342,7 @@ public:
     Q_INVOKABLE bool saveEditing(const QString& serial);
     Q_INVOKABLE void finishEditing(const QString& serial, bool save);
     Q_INVOKABLE bool editProfile(const QString& serial, const QString& id);
+    Q_INVOKABLE gs::app::ProfileEditSession* editProfileAlone(const QString& id);
     bool editProfileIn(const QString& serial, const QString& id, QString* problem);
     Q_INVOKABLE bool openDraftPreview(const QString& target);
     Q_INVOKABLE void applyDraftPreview(const QString& serial);
@@ -336,6 +359,7 @@ public:
     Q_INVOKABLE void scrollPicture(const QString& serial, double dx, double dy);
     Q_INVOKABLE void focusPicture(const QString& serial);
     Q_INVOKABLE void useProfile(const QString& serial, const QString& id);
+    ProfileApplyResult applyProfileById(const QString& serial, const QString& id);
     Q_INVOKABLE void closeStart(const QString& serial, const QString& package);
     Q_INVOKABLE void answerPrompt(const QString& serial, quint64 request, const QString& json);
     Q_INVOKABLE void setPrompting(const QString& serial, bool on);
@@ -370,8 +394,19 @@ public:
     Q_INVOKABLE QString openLogicFor(const QString& serial);
     Q_INVOKABLE QString testOnRecording(const QString& serial, const QString& profileId, const QString& recording);
     Q_INVOKABLE int listRecordings(const QString& serial);
+    [[nodiscard]] bool recordingOf(const QString& serial) const;
+    [[nodiscard]] QString recordWhyOf(const QString& serial) const;
+    [[nodiscard]] QVariantMap beginRecording(const QString& serial);
+    [[nodiscard]] QVariantMap stopRecordingOf(const QString& serial);
+    [[nodiscard]] QVariantMap setRecordingOf(const QString& serial, bool on);
+    [[nodiscard]] qint64 recordingStartOf(const QString& serial) const;
+    [[nodiscard]] QUrl stillOf(const QString& serial) const;
+    [[nodiscard]] Q_INVOKABLE gs::app::RecordingListModel* recordingsOf(const QString& serial);
+    [[nodiscard]] Q_INVOKABLE QUrl pictureOfGame(const QString& package) const;
+    [[nodiscard]] Q_INVOKABLE QString gamePictureNote(const QString& package) const;
 
     void setTaskLibrary(TaskLibrary* tasks);
+    void setTaskRecords(TaskRecords* records);
     void setComponentLibrary(ComponentLibrary* components);
     [[nodiscard]] QVariantList taskRuns() const;
     [[nodiscard]] QVariantList taskHistory() const { return m_taskHistory; }
@@ -380,7 +415,11 @@ public:
     Q_INVOKABLE void stopTask(const QString& id, const QString& serial);
     Q_INVOKABLE void clearTaskHistory();
     Q_INVOKABLE QString openTaskLogic(const QString& id);
+    Q_INVOKABLE QString openTaskStep(const QString& runId);
+    [[nodiscard]] QVariantMap taskStepPlace(const QString& runId);
     Q_INVOKABLE QString openComponent(const QString& ref);
+
+    [[nodiscard]] QVariantMap deviceOverrides() const { return m_deviceOverrides; }
     Q_INVOKABLE QString mainWindowCloseAction();
     Q_INVOKABLE bool keepRunningInTray();
     Q_INVOKABLE void quitFromMainWindow();
@@ -392,7 +431,14 @@ public:
     [[nodiscard]] DeviceBatch* batch() const noexcept { return m_batch; }
     Q_INVOKABLE QVariantList syncCandidates(const QString& master) const;
     Q_INVOKABLE QString setSyncFollowers(const QString& master, const QStringList& followers);
+    Q_INVOKABLE QVariantMap syncOptions(const QString& master) const;
+    Q_INVOKABLE QString setSyncActions(const QString& master, bool touches, bool keys);
     Q_INVOKABLE void stopSync(const QString& master);
+
+    Q_INVOKABLE QVariantList applyProfile(const QStringList& serials, const QString& profileId);
+    Q_INVOKABLE QVariantMap rememberedProfiles() const;
+    Q_INVOKABLE QString forgetPhone(const QString& serial);
+    Q_INVOKABLE QVariantMap restoreForgottenPhone(const QString& undo);
 
     bool addDemoCapture(const QString& recording);
     [[nodiscard]] QVariantList otherVideoDevices() const { return m_otherVideoDevices; }
@@ -409,6 +455,8 @@ public:
     Q_INVOKABLE void autoCaptureCrop(const QString& serial);
 
     [[nodiscard]] Q_INVOKABLE gs::app::DeviceLinkFacts* linkFactsOf(const QString& deviceId);
+    [[nodiscard]] Q_INVOKABLE gs::app::DeviceSettingRows* settingsOf(const QString& deviceId);
+    [[nodiscard]] Q_INVOKABLE gs::app::DeviceSettingFacts* settingFactsOf(const QString& deviceId);
     Q_INVOKABLE QVariantList phonesForCapture(const QString& captureSerial) const;
     Q_INVOKABLE QString assignCapture(const QString& captureSerial, const QString& phoneDeviceId);
     Q_INVOKABLE int suggestPhoneForCapture(const QString& captureSerial);
@@ -442,6 +490,7 @@ signals:
     void installUpdated(const QVariantMap& job);
     void logicReported(const QString& serial, const gs::app::LogicReport& report);
     void machineStateChanged(const QString& serial, const QString& folder, const QVariantMap& state);
+    void logicProgress(const QString& serial, const QString& folder, const QVariantMap& progress);
     void logicDebugHits(const QString& serial, const QString& folder, const QVariantList& hits);
     void logicPaused(const QString& serial, const QString& folder, const QVariantMap& pause);
     void logicResumed(const QString& serial, const QString& folder, quint64 pause);
@@ -459,10 +508,13 @@ signals:
     void backgroundsChanged();
     void extensionStopped(const QString& name);
     void quittingChanged();
+    void rememberedProfilesChanged();
     void rebootRequested(const QString& serial, const QString& name, int mode);
     void phoneSuggested(int ticket, const QString& captureSerial, const QString& deviceId, double score);
     void captureProbeUnstable(int ticket, const QString& captureSerial);
     void captureProbeFailed(int ticket, const QString& captureSerial, const QString& reason);
+    void fixApplied(const QString& serial, const QString& fix, bool ok);
+    void deviceOverridesChanged();
 
 private:
     struct TaskRun {
@@ -479,6 +531,22 @@ private:
         std::function<void(const QString&, const QString&)> ended;
         bool scheduled = false;
         bool woke = false;
+        QString record;
+        QString stepKey;
+        qint64 stepStarted = 0;
+        QString stepName;
+        QString stepNode;
+        QString stepFile;
+        int stepLine = 0;
+        QString errorFile;
+        int errorLine = 0;
+        QString errorNode;
+        QString errorCode;
+        QString errorMessage;
+        QString savedProfile;
+        bool profileSwapped = false;
+        QString stepFunction;
+        QImage pendingFrame;
     };
 
     struct ScheduledStart {
@@ -505,6 +573,14 @@ private:
     void startScheduled(const ScheduledStart& start);
     void scheduledUnreachable(const ScheduledStart& start);
     void connectWireless(const QString& address, bool afterRestart = false);
+    void recordTaskStep(quint64 number, const QString& node, const QString& name, qint64 at);
+    void recordCodeStep(quint64 number, const QString& file, int line, const QString& function, qint64 at);
+    void closeTaskStep(TaskRun& run, const QString& result, const QString& code, const QString& message,
+                       const QStringList& args);
+    void takeTaskStepPicture(TaskRun& run);
+    void restoreTaskProfile(TaskRun& run);
+    void finishTaskRecord(TaskRun& run, const QString& result, const QString& shown,
+                          const ProblemText::Message& problem);
     void recordTaskRun(QVariantMap entry);
     void noticeTaskEnd(const QString& task, const QString& name, const QString& phone, const QString& result,
                        const QString& message);
@@ -647,6 +723,7 @@ private:
         std::uint32_t shotPending = 0;
         quint64 shotTicket = 0;
         quint64 shotAskedTicket = 0;
+        bool switchingTransport = false;
 
         [[nodiscard]] QString name() const;
 
@@ -722,6 +799,8 @@ private:
     void devicesChanged(const adb::TrackerUpdate& update);
     void offlineGraceExpired();
     void autoMirrorArrivals();
+    void autoConnectArrivals();
+    void autoConnectDecide();
     void sessionChanged(const QString& serial, const session::SessionState& state);
     void setSession(const QString& serial, const session::SessionState& state);
     void identify(Row& row);
@@ -797,6 +876,11 @@ private:
     void publishCounts();
     [[nodiscard]] QString identityOf(const Row& row) const;
     [[nodiscard]] bool carded(const Row& row) const;
+    [[nodiscard]] ConnectionStage connectionStageOf(const Row& row) const;
+    [[nodiscard]] std::vector<FixAction> fixActionsOf(const Row& row) const;
+    [[nodiscard]] QVariantList fixesOf(const Row& row) const;
+    [[nodiscard]] LastConnection lastConnectionOf(const Row& row) const;
+    void rememberLastConnection(Row& row, std::optional<session::TransportKind> kind);
     [[nodiscard]] QVariantList linksOf(const Row& row) const;
     void removeRow(int index);
     void refreshStats();
@@ -840,6 +924,10 @@ private:
     [[nodiscard]] ProblemText::Message startRecording(Row& row);
     QVariantMap stopRecording(Row& row, bool inMirror);
     [[nodiscard]] QImage recordingThumbnail(const QString& serial) const;
+    void refreshEditorStill(int index, const QString& package);
+    [[nodiscard]] QString gameOfProfile(const QString& id) const;
+    [[nodiscard]] QImage stillPictureOf(const Row& row) const;
+    void keepStill(Row& row, bool force);
     void recordingExported(const QString& serial, bool ok, const QString& text, const QString& shown);
     [[nodiscard]] bool filesOnline(const Row& row) const;
     void showDropNotice(const QString& serial, const DropNotice& notice);
@@ -911,6 +999,9 @@ private:
     void refreshBackdrops();
     void noteBackgroundChanged(const QString& key);
     void refreshLinkFacts();
+    void refreshSettingFacts();
+    void publishDeviceOverrides();
+    [[nodiscard]] DeviceSettingFacts::Values settingFactsValues(const QString& deviceId) const;
     void backgroundStored(Row& row, const StoredBackground& stored, bool fromPhone);
     void shotArrived(Row& row, const CompanionNotice& notice);
     void forgetShots(Row& row);
@@ -992,6 +1083,7 @@ private:
     LogicConsole m_logicConsole;
     std::map<QString, QPointer<QObject>> m_workbenches;
     QPointer<TaskLibrary> m_tasks;
+    QPointer<TaskRecords> m_records;
     QPointer<ComponentLibrary> m_components;
     std::vector<std::unique_ptr<TaskRun>> m_taskRuns;
     QVariantList m_taskHistory;
@@ -1010,9 +1102,14 @@ private:
     DeviceBatch* m_batch = nullptr;
     SyncGroups m_sync;
     std::map<QString, PushedSync> m_pushedSync;
+    ForgottenPhones m_forgotten;
+    std::optional<QStringList> m_autoConnectWaiting;
     std::unique_ptr<CaptureCardWatcher> m_captureWatcher;
     QVariantList m_otherVideoDevices;
     std::unique_ptr<KeymapBackgrounds> m_backgrounds;
+    std::unique_ptr<GameStills> m_stills;
+    std::map<QString, RecordingListModel*> m_recordingLists;
+    std::map<QString, ProfileEditSession*> m_editSessions;
     int m_publishedDevices = -1;
     int m_publishedMirroring = -1;
     QStringList m_publishedOnline;
@@ -1032,6 +1129,10 @@ private:
     CaptureMatcher* m_matcher = nullptr;
     std::map<QString, DeviceLinkFacts*> m_linkFacts;
     std::map<QString, DeviceBackdrop*> m_backdrops;
+    std::map<QString, DeviceSettingRows*> m_settingRows;
+    std::map<QString, DeviceSettingFacts*> m_settingFacts;
+    std::map<QString, QString> m_deviceNames;
+    QVariantMap m_deviceOverrides;
     std::map<QString, int> m_backgroundVersions;
     bool m_linksPending = false;
     bool m_liveSettingsPending = false;

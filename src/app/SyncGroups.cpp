@@ -6,7 +6,8 @@ namespace gs::app {
 
 bool SyncFollower::sameAs(const SyncFollower& other) const noexcept
 {
-    return serial == other.serial && channel == other.channel && profile == other.profile;
+    return serial == other.serial && channel == other.channel && profile == other.profile &&
+           actions == other.actions;
 }
 
 bool SyncGroups::setFollowers(const QString& master, const QStringList& followers)
@@ -36,6 +37,19 @@ bool SyncGroups::setFollowers(const QString& master, const QStringList& follower
         return true;
     }
     m_groups.push_back({.master = master, .followers = accepted, .tone = freeTone()});
+    return true;
+}
+
+bool SyncGroups::setActions(const QString& master, const SyncActions& actions)
+{
+    const auto found = std::ranges::find(m_groups, master, &SyncGroup::master);
+    if (found == m_groups.end()) {
+        return false;
+    }
+    if (found->actions == actions) {
+        return false;
+    }
+    found->actions = actions;
     return true;
 }
 
@@ -79,6 +93,12 @@ QStringList SyncGroups::followersOf(const QString& master) const
 {
     const auto found = std::ranges::find(m_groups, master, &SyncGroup::master);
     return found != m_groups.end() ? found->followers : QStringList();
+}
+
+SyncActions SyncGroups::actionsOf(const QString& master) const
+{
+    const auto found = std::ranges::find(m_groups, master, &SyncGroup::master);
+    return found != m_groups.end() ? found->actions : SyncActions{};
 }
 
 bool SyncGroups::leads(const QString& serial) const

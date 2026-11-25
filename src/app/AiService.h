@@ -160,6 +160,14 @@ public:
 [[nodiscard]] QUrl aiEndpoint(AiKind kind, const QString& address);
 [[nodiscard]] QUrl aiModelsEndpoint(AiKind kind, const QString& address);
 [[nodiscard]] QStringList aiModelsOf(const QByteArray& body);
+
+struct AiListedModel {
+    QString id;
+    QString name;
+    AiModelTraits traits;
+};
+
+[[nodiscard]] std::vector<AiListedModel> aiModelListOf(AiKind kind, const QByteArray& body);
 [[nodiscard]] AiModelTraits aiModelTraits(AiKind kind, const QString& model);
 [[nodiscard]] AiModelTraits aiTraitsOf(const QJsonObject& traits);
 [[nodiscard]] AiChoice aiFitted(AiKind kind, AiChoice choice);

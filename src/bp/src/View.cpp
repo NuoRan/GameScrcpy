@@ -721,14 +721,16 @@ Ordered Blueprint::graph(std::string_view page, const ViewState& state) const
                 type = canvasType(resolvedType(asset, graph, *source, wire.from.pin, context));
             }
         }
-        wires.push_back({{"key", wireKey(wire)},
+        const auto key = wireKey(wire);
+        wires.push_back({{"key", key},
                          {"from", wire.from.node},
                          {"fromPin", wire.from.pin},
                          {"to", wire.to.node},
                          {"toPin", wire.to.pin},
                          {"type", type},
                          {"label", wire.label},
-                         {"active", machine != nullptr && machine->wire == wireKey(wire)},
+                         {"active", machine != nullptr && machine->wire == key},
+                         {"walked", machine != nullptr && machine->walked.contains(key)},
                          {"dashed", false}});
     }
 

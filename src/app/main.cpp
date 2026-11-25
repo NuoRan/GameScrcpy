@@ -1,5 +1,6 @@
 #include "AiAssistant.h"
 #include "AiChats.h"
+#include "AiProfileDraft.h"
 #include "AiProviders.h"
 #include "AiScripts.h"
 #include "AppCatalog.h"
@@ -7,6 +8,7 @@
 #include "AppEvents.h"
 #include "AppSettings.h"
 #include "AppUpdates.h"
+#include "Backdrop.h"
 #include "Commands.h"
 #include "ComponentDefaults.h"
 #include "ComponentLibrary.h"
@@ -24,6 +26,7 @@
 #include "ExtensionServices.h"
 #include "FileAccess.h"
 #include "GlobalHotkeys.h"
+#include "GlobalSearch.h"
 #include "GridWindow.h"
 #include "HardwareAccess.h"
 #include "HardwareClaims.h"
@@ -47,13 +50,16 @@
 #include "Recordings.h"
 #include "OfflineNetwork.h"
 #include "ProfileLibrary.h"
+#include "ProfileExport.h"
 #include "TaskLibrary.h"
 #include "QtConversions.h"
 #include "SettingsCatalog.h"
 #include "ShortcutDispatcher.h"
 #include "SmokeQml.h"
 #include "SpeechEngines.h"
+#include "Trash.h"
 #include "UiStallProbe.h"
+#include "UndoActions.h"
 #include "VisionEngines.h"
 #include "WirelessController.h"
 
@@ -601,6 +607,8 @@ int main(int argc, char* argv[])
     gs::app::ComponentDefaults componentDefaults(data / "component-defaults.json");
     gs::app::LanguagePacks languagePacks(settings);
     gs::app::HelpLibrary help(settings);
+    gs::app::UndoActions undoActions;
+    gs::app::Trash trash(data / "trash", settings.trashKeepDays(), &undoActions);
     gs::app::ProfileLibrary profiles(data / "profiles");
     if (parser.isSet(smokeTest)) {
         prepareSmokeLogic(data);
@@ -608,6 +616,7 @@ int main(int argc, char* argv[])
     }
     gs::app::TaskLibrary tasks(data / "tasks");
     tasks.setExamplesFolder((QCoreApplication::applicationDirPath() + u"/tasks"_s).toStdWString());
+    gs::app::TaskRecords taskRecords(data);
     gs::app::InputReadGrants inputGrants(data / "input-read.json");
     inputGrants.follow(profiles, tasks);
     gs::app::ComponentLibrary components((QCoreApplication::applicationDirPath() + u"/components"_s).toStdWString(),
@@ -706,6 +715,7 @@ int main(int argc, char* argv[])
     extensionServices.offerServices();
     gs::app::Converters converters(nullptr);
     converters.follow(extensions);
+    gs::app::ProfileExport profileExport(profiles, converters);
 
     graphicsWatch.join();
     const std::unique_ptr<gs::render::GraphicsDevice> graphics = std::move(graphicsMade);
@@ -750,10 +760,35 @@ int main(int argc, char* argv[])
                      &gs::app::MediaSinks::windowsChanged);
     if (gs::app::Recordings* recordings = gs::app::Recordings::instance()) {
         recordings->watchExtensions(*extensions.native());
+        recordings->setKeep([&trash](const QString& path, const QString& name, const QString& owner) {
+            return trash.keep(path, QStringLiteral("recording"), name, owner).problem;
+        });
     }
+    profiles.setKeep([&trash](const QString& path, const QString& name, const QString& owner) {
+        return trash.keep(path, QStringLiteral("profile"), name, owner).problem;
+    });
+    tasks.setKeep([&trash](const QString& path, const QString& name, const QString& owner) {
+        return trash.keep(path, QStringLiteral("task"), name, owner).problem;
+    });
+    components.setKeep([&trash](const QString& path, const QString& name, const QString& owner) {
+        return trash.keep(path, QStringLiteral("component"), name, owner).problem;
+    });
+    QObject::connect(&settings, &gs::app::AppSettings::valuesChanged, &trash,
+                     [&settings, &trash] { trash.setKeepDays(settings.trashKeepDays()); });
     devices.setScriptStore(data / "script-store");
     devices.setProfileLibrary(&profiles);
     devices.setTaskLibrary(&tasks);
+    devices.setTaskRecords(&taskRecords);
+    const auto applyTaskRecords = [&settings, &taskRecords] {
+        const QVariantMap values = settings.values();
+        gs::app::TaskRetention retention;
+        retention.mode = values.value(QStringLiteral("taskRecords.keep"), QStringLiteral("days")).toString();
+        retention.days = values.value(QStringLiteral("taskRecords.keepDays"), 30).toInt();
+        retention.count = values.value(QStringLiteral("taskRecords.keepRuns"), 100).toInt();
+        taskRecords.setRetention(retention);
+    };
+    applyTaskRecords();
+    QObject::connect(&settings, &gs::app::AppSettings::valuesChanged, &taskRecords, applyTaskRecords);
     devices.setComponentLibrary(&components);
     gs::app::ExtensionLogic extensionLogic(data / "script-store");
     extensionLogic.setScripts(extensions.scripts());
@@ -848,6 +883,17 @@ int main(int argc, char* argv[])
     devices.setAppCatalog(&appCatalog);
     const auto detachCatalog = qScopeGuard([&devices] { devices.setAppCatalog(nullptr); });
     gs::app::WirelessController wireless(adb, settings);
+    const auto followKnownPhones = [&devices, &wireless] {
+        QStringList serials = devices.onlineSerials();
+        for (const gs::app::DeviceFacts& facts : devices.facts()) {
+            if (facts.wireless && !facts.serial.isEmpty()) {
+                serials.append(facts.serial);
+            }
+        }
+        wireless.setKnownPhones(std::move(serials));
+    };
+    QObject::connect(&devices, &gs::app::DeviceManager::countsChanged, &wireless, followKnownPhones);
+    followKnownPhones();
     gs::app::AppCommandHost commandHost(devices, wireless);
     gs::app::Commands commands(commandHost);
     commands.applyUserShortcuts(settings.shortcuts());
@@ -888,6 +934,29 @@ int main(int argc, char* argv[])
     });
     app.installEventFilter(&shortcutDispatcher);
     globalHotkeys.setCommands(&commands);
+    gs::app::GlobalSearch globalSearch;
+    globalSearch.setDevices([&devices] {
+        std::vector<gs::app::GlobalSearchDevice> phones;
+        const int rows = devices.rowCount();
+        phones.reserve(static_cast<std::size_t>(rows));
+        for (int row = 0; row < rows; ++row) {
+            const QModelIndex index = devices.index(row);
+            if (!devices.data(index, gs::app::DeviceManager::CardRole).toBool()) {
+                continue;
+            }
+            phones.push_back({.serial = devices.data(index, gs::app::DeviceManager::SerialRole).toString(),
+                              .name = devices.data(index, gs::app::DeviceManager::NameRole).toString(),
+                              .status = devices.data(index, gs::app::DeviceManager::PillRole).toString()});
+        }
+        return phones;
+    });
+    QObject::connect(&devices, &QAbstractItemModel::rowsInserted, &globalSearch, &gs::app::GlobalSearch::refresh);
+    QObject::connect(&devices, &QAbstractItemModel::rowsRemoved, &globalSearch, &gs::app::GlobalSearch::refresh);
+    QObject::connect(&devices, &QAbstractItemModel::modelReset, &globalSearch, &gs::app::GlobalSearch::refresh);
+    QObject::connect(&devices, &gs::app::DeviceManager::detailsChanged, &globalSearch,
+                     &gs::app::GlobalSearch::refresh);
+    QObject::connect(&devices, &gs::app::DeviceManager::countsChanged, &globalSearch,
+                     &gs::app::GlobalSearch::refresh);
     QObject::connect(&devices, &QAbstractItemModel::dataChanged, &commands,
                      [&commands](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
                          const bool pictureOnly = !roles.isEmpty() && std::ranges::all_of(roles, [](int role) {
@@ -937,6 +1006,7 @@ int main(int argc, char* argv[])
                      [&devices] { devices.requestMainWindow(); });
     gs::app::AiAssistant assistant(settings, aiKeyPrefix());
     assistant.setProviders(&aiProviders);
+    gs::app::AiProfileDraft aiProfileDraft;
     gs::app::AiChats chats(
         [&assistant](const gs::app::AiChoice& choice) { return assistant.provider(true, choice); },
         &assistant.tools(), &help, data / "ai-chats");
@@ -944,8 +1014,13 @@ int main(int argc, char* argv[])
         gs::app::aiScriptHooks(settings, assistant, extensions, gs::app::mcpDevicesOf(devices).frames), mcpClock);
     aiScripts.offerService();
 
+    gs::app::Backdrops backdrops;
+    backdrops.setDevices(&devices);
+    backdrops.setSettings(&settings);
+
     gs::app::OfflineNetworkFactory offlineNetwork;
     QQmlApplicationEngine engine;
+    engine.addImageProvider(QStringLiteral("backdrop"), new gs::app::BackdropImageProvider);
     devices.setQmlEngine(&engine);
     const auto closeMirrors = qScopeGuard([&devices] { devices.closeWindows(); });
     engine.setNetworkAccessManagerFactory(&offlineNetwork);
@@ -960,7 +1035,15 @@ int main(int argc, char* argv[])
                              }
                          });
     }
+    QObject::connect(&engine, &QQmlApplicationEngine::objectCreated, &app, [&backdrops](QObject* created, const QUrl&) {
+        if (auto* window = qobject_cast<QQuickWindow*>(created); window != nullptr) {
+            backdrops.attachWindow(window);
+        }
+    });
     engine.loadFromModule(u"GameScrcpy.App"_s, parser.isSet(gallery) ? u"Gallery"_s : u"Main"_s);
+    if (auto* catalog = engine.singletonInstance<gs::app::SettingsCatalog*>("GameScrcpy.App", "SettingsCatalog")) {
+        globalSearch.useCatalog(catalog);
+    }
     if (auto* hub = engine.rootObjects().isEmpty() ? nullptr
                                                    : qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst())) {
         if (parser.isSet(smokeTest)) {

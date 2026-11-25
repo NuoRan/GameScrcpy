@@ -121,7 +121,7 @@ struct Setup {
         const QJsonObject started = client.ask(hello(1, name));
         REQUIRE(started.contains(QStringLiteral("result")));
         if (server.approval() == name) {
-            server.approve(name, true, false);
+            server.approveOnce(name);
             REQUIRE(client.receive().value(QStringLiteral("method")).toString() == u"notifications/tools/list_changed");
         }
         return started;
@@ -252,7 +252,7 @@ TEST_CASE("a new client waits for the user: only initialize and ping work until 
     CHECK(client.ask(rpc(3, QStringLiteral("ping"))).contains(QStringLiteral("result")));
     CHECK(setup.tools.calls.empty());
 
-    setup.server.approve(QStringLiteral("Test client"), true, false);
+    setup.server.approveOnce(QStringLiteral("Test client"));
     CHECK(setup.server.approval().isEmpty());
     const QJsonObject changed = client.receive();
     CHECK(changed.value(QStringLiteral("method")).toString() == u"notifications/tools/list_changed");
@@ -278,7 +278,7 @@ TEST_CASE("a refused client gets GS-MCP-002, and a client that leaves while wait
     McpClient refused(setup.pipe);
     REQUIRE(refused.connected());
     CHECK(refused.ask(hello(1, QStringLiteral("Refused"))).contains(QStringLiteral("result")));
-    setup.server.approve(QStringLiteral("Refused"), false, true);
+    setup.server.refuseClient(QStringLiteral("Refused"));
     const QJsonObject answer = refused.ask(rpc(2, QStringLiteral("tools/call"),
                                                {{QStringLiteral("name"), QStringLiteral("echo")}}));
     CHECK(errorText(answer).startsWith(QStringLiteral("GS-MCP-002 ")));
@@ -294,17 +294,17 @@ TEST_CASE("a refused client gets GS-MCP-002, and a client that leaves while wait
     CHECK(gs::test::waitUntil([&setup] { return setup.server.approval().isEmpty(); }));
 }
 
-TEST_CASE("a remembered client connects without asking, and revoking it drops its connections at once")
+TEST_CASE("a client allowed until GameScrcpy closes connects without asking, and revoking it drops its connections at once")
 {
     Setup setup;
     setup.turn(true);
     McpClient first(setup.pipe);
     REQUIRE(first.connected());
     CHECK(first.ask(hello(1, QStringLiteral("Remembered"))).contains(QStringLiteral("result")));
-    setup.server.approve(QStringLiteral("Remembered"), true, true);
+    setup.server.approveForRun(QStringLiteral("Remembered"));
     CHECK(first.receive().value(QStringLiteral("method")).toString() == u"notifications/tools/list_changed");
     CHECK(setup.server.clients() == QStringList{QStringLiteral("Remembered")});
-    CHECK(setup.settings.mcpClients() == std::vector<std::string>{"Remembered"});
+    CHECK(setup.server.approvedClients().size() == 1);
 
     McpClient second(setup.pipe);
     REQUIRE(second.connected());
@@ -314,7 +314,7 @@ TEST_CASE("a remembered client connects without asking, and revoking it drops it
 
     setup.server.revoke(QStringLiteral("Remembered"));
     CHECK(setup.server.clients().isEmpty());
-    CHECK(setup.settings.mcpClients().empty());
+    CHECK(setup.server.approvedClients().isEmpty());
     CHECK(first.dropped());
     CHECK(second.dropped());
 }

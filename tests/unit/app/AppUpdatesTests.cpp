@@ -49,11 +49,11 @@ TEST_CASE("R12: a release the running version already has, or an older one, is n
     CHECK_FALSE(AppUpdates::readLatest(releaseJson("v0.0.1", "https://github.com/NuoRan/GameScrcpy/releases/tag/v0.0.1", "notes"),
                                        "2.2.1")
                     .has_value());
-    CHECK_FALSE(AppUpdates::readLatest(releaseJson("v2.2.10", "https://github.com/NuoRan/GameScrcpy/releases/tag/v2.2.10", "notes"),
-                                       "2.2.9")
+    CHECK_FALSE(AppUpdates::readLatest(releaseJson("v2.2.9", "https://github.com/NuoRan/GameScrcpy/releases/tag/v2.2.9", "notes"),
+                                       "2.2.10")
                     .has_value());
     CHECK(AppUpdates::readLatest(releaseJson("v2.2.10", "https://github.com/NuoRan/GameScrcpy/releases/tag/v2.2.10", "notes"),
-                                 "2.2.8")
+                                 "2.2.9")
               .has_value());
 }
 

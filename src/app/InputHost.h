@@ -2,6 +2,7 @@
 
 #include "ControlChannel.h"
 #include "GamepadPassthrough.h"
+#include "SyncGroups.h"
 
 #include <gs/input/DeviceEvents.h>
 #include <gs/input/MappingEngine.h>
@@ -82,6 +83,7 @@ public:
     struct Follower {
         std::shared_ptr<ControlChannel> channel;
         std::shared_ptr<const input::Profile> profile;
+        SyncActions actions;
     };
 
     explicit InputHost(Callbacks callbacks = {});
@@ -229,6 +231,7 @@ private:
 
     template <typename Events>
     void deliverAll(const Events& events, Microseconds now);
+    [[nodiscard]] static bool passes(const input::DeviceEvent& event, const SyncActions& actions) noexcept;
 
     Callbacks m_callbacks;
     std::function<void()> m_screenWake;

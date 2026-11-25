@@ -22,7 +22,7 @@ class AppSettings;
 class AppUpdates;
 class McpServer;
 
-enum class NoticeKind : std::uint8_t { Mcp, Recording, Logic, Update, Tray };
+enum class NoticeKind : std::uint8_t { Mcp, Recording, Logic, Update, Tray, General };
 
 enum class NoticeResult : std::uint8_t { Shown, Suppressed, Unavailable };
 

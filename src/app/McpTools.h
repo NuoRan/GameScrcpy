@@ -114,6 +114,8 @@ struct McpExtensionTool {
 
 [[nodiscard]] QString mcpExtensionToolName(const QString& extension, const QString& tool);
 
+[[nodiscard]] QString mcpProfileFormat();
+
 class McpTools final : public QObject, public McpToolHost
 {
     Q_OBJECT

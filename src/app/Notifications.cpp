@@ -17,6 +17,7 @@ constexpr QLatin1StringView kRecording("recording");
 constexpr QLatin1StringView kLogic("logic");
 constexpr QLatin1StringView kUpdate("update");
 constexpr QLatin1StringView kTray("tray");
+constexpr QLatin1StringView kGeneral("notice");
 
 QString tagOf(NoticeKind kind)
 {
@@ -29,10 +30,31 @@ QString tagOf(NoticeKind kind)
         return QString(kLogic);
     case NoticeKind::Update:
         return QString(kUpdate);
+    case NoticeKind::General:
+        return {};
     case NoticeKind::Tray:
         break;
     }
     return QString(kTray);
+}
+
+QString launchOf(NoticeKind kind, const NoticeTarget& target)
+{
+    if (kind == NoticeKind::Logic) {
+        return QString(kLogic) + u':' + target.serial;
+    }
+    if (kind != NoticeKind::General) {
+        return {};
+    }
+    switch (target.kind) {
+    case NoticeTarget::Kind::Phone:
+        return QString(kGeneral) + u":phone:" + target.serial;
+    case NoticeTarget::Kind::Task:
+        return QString(kGeneral) + u":task:" + target.task;
+    case NoticeTarget::Kind::Main:
+        break;
+    }
+    return QString(kGeneral) + u":main";
 }
 
 QString payloadOf(const QString& action)
@@ -58,6 +80,7 @@ bool noticeAllowed(const settings::NoticeSwitches& switches, NoticeKind kind) no
         return switches.logic;
     case NoticeKind::Update:
         return switches.update;
+    case NoticeKind::General:
     case NoticeKind::Tray:
         break;
     }
@@ -195,7 +218,7 @@ NoticeResult Notifications::sendNotice(NoticeKind kind, const QString& title, co
     notice.body = body;
     notice.tag = tagOf(kind);
     notice.target = target;
-    notice.launch = action;
+    notice.launch = action.isEmpty() ? launchOf(kind, target) : action;
     return send(notice);
 }
 
@@ -283,9 +306,22 @@ void Notifications::handleAction(const QString& action)
         return;
     }
     if (kind == kLogic) {
-        NoticeTarget target{.kind = NoticeTarget::Kind::Phone, .serial = verb};
-        if (verb.isEmpty()) {
+        const QString serial = action.section(u':', 1);
+        NoticeTarget target{.kind = NoticeTarget::Kind::Phone, .serial = serial};
+        if (serial.isEmpty()) {
             target = NoticeTarget{};
+        }
+        if (m_opener) {
+            m_opener(target);
+        }
+        return;
+    }
+    if (kind == kGeneral) {
+        NoticeTarget target;
+        if (verb == u"phone") {
+            target = NoticeTarget{.kind = NoticeTarget::Kind::Phone, .serial = payloadOf(action)};
+        } else if (verb == u"task") {
+            target = NoticeTarget{.kind = NoticeTarget::Kind::Task, .task = payloadOf(action)};
         }
         if (m_opener) {
             m_opener(target);

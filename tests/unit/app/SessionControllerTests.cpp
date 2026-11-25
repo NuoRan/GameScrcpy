@@ -795,6 +795,62 @@ private:
 
 }
 
+TEST_CASE("R12: the picture step closes only once the first frame is in, and a new session starts it over")
+{
+    const Application application;
+    Rig rig;
+    bool pictured = false;
+    QObject::connect(&rig.controller(), &SessionController::pictureArrived, &rig.controller(),
+                     [&pictured] { pictured = true; });
+    CHECK_FALSE(rig.controller().picturePresent());
+    rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+    CHECK_FALSE(rig.controller().picturePresent());
+    CHECK_FALSE(pictured);
+
+    for (const protocol::Bytes& packet : recordedVideo()) {
+        REQUIRE(rig.device().sendVideoBytes(packet));
+    }
+    REQUIRE(settle([&rig] { return rig.controller().picturePresent(); }, 10s));
+    CHECK(pictured);
+
+    rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(rig.device().waitForHandshakes(2, 20s));
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+    CHECK_FALSE(rig.controller().picturePresent());
+
+    CHECK(rig.stop());
+}
+
+TEST_CASE("R12: asking for another connection while mirroring queues it, and the new session starts by itself once "
+          "the old one has stopped")
+{
+    const Application application;
+    session::test::FakeDeviceServer device;
+    auto stops = std::make_shared<std::atomic<int>>(0);
+    std::size_t hosts = 0;
+    SessionController controller(gs::adb::AdbClient(1),
+                                 QString::fromLatin1(kSerial.data(), static_cast<qsizetype>(kSerial.size())),
+                                 fakePackage(), nullptr);
+    controller.setHostFactory([&] {
+        ++hosts;
+        return std::make_unique<HoldHost>(device, 0ms, stops);
+    });
+    controller.start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(settle([&controller] { return controller.phase() == session::SessionPhase::Streaming; }, 20s));
+
+    controller.start(session::TransportChoice::WifiDirect, wantedSettings());
+    CHECK(controller.restartQueued());
+    REQUIRE(settle([&] { return hosts == 2 && controller.phase() == session::SessionPhase::Streaming; }, 20s));
+    CHECK_FALSE(controller.restartQueued());
+    CHECK(device.waitForHandshakes(2, 20s));
+
+    controller.stop();
+    REQUIRE(settle([&controller] { return controller.phase() == session::SessionPhase::Stopped; }, 20s));
+    CHECK_FALSE(gs::base::Reaper::shared().drain(20s).has_value());
+    CHECK(stops->load() == 2);
+}
+
 TEST_CASE("R10: a connect asked for while a session is reconnecting starts a new session once it has stopped")
 {
     const Application application;

@@ -183,6 +183,8 @@ qt_add_qml_module(GameScrcpy
         AdbConsole.h
         AiAssistant.cpp
         AiAssistant.h
+        AiChange.cpp
+        AiChange.h
         AiChats.cpp
         AiChats.h
         AiConversation.cpp
@@ -191,6 +193,10 @@ qt_add_qml_module(GameScrcpy
         AiDrafts.h
         AiNetwork.cpp
         AiNetwork.h
+        AiProfileDraft.cpp
+        AiProfileDraft.h
+        AiOptions.cpp
+        AiOptions.h
         AiProviders.cpp
         AiProviders.h
         AiScripts.cpp
@@ -217,6 +223,13 @@ qt_add_qml_module(GameScrcpy
         AppSettings.h
         AutoMirror.cpp
         AutoMirror.h
+        Backdrop.cpp
+        Backdrop.h
+        BackdropSource.cpp
+        BackdropSource.h
+        BackdropWorker.cpp
+        BackdropWorker.h
+        Backdrops.cpp
         CaptureCards.cpp
         CaptureCards.h
         CaptureDemo.cpp
@@ -252,6 +265,8 @@ qt_add_qml_module(GameScrcpy
         ComponentDefaults.h
         ComponentLibrary.cpp
         ComponentLibrary.h
+        ConnectionFlow.cpp
+        ConnectionFlow.h
         ControlChannel.cpp
         ControlChannel.h
         CrashReport.cpp
@@ -276,6 +291,8 @@ qt_add_qml_module(GameScrcpy
         IdSpaces.h
         DeviceManager.cpp
         DeviceManager.h
+        DeviceMemory.cpp
+        DeviceMemory.h
         DevicePresentation.cpp
         DevicePresentation.h
         DeviceReach.h
@@ -285,6 +302,8 @@ qt_add_qml_module(GameScrcpy
         DiagnosticsOverlay.h
         DraftDiff.cpp
         DraftDiff.h
+        DraftPreview.cpp
+        DraftPreview.h
         ExtensionBisect.cpp
         ExtensionBisect.h
         ExtensionAdditions.cpp
@@ -322,10 +341,14 @@ qt_add_qml_module(GameScrcpy
         FileTransfers.h
         FilterBudget.cpp
         FilterBudget.h
+        GameStills.cpp
+        GameStills.h
         GamepadPassthrough.cpp
         GamepadPassthrough.h
         GlobalHotkeys.cpp
         GlobalHotkeys.h
+        GlobalSearch.cpp
+        GlobalSearch.h
         GridCells.cpp
         GridCells.h
         GridLayout.cpp
@@ -407,6 +430,10 @@ qt_add_qml_module(GameScrcpy
         NativeExtensions.h
         NativeJobs.cpp
         NativeJobs.h
+        NearbyPhones.cpp
+        NearbyPhones.h
+        NearbyWindows.cpp
+        NearbyWindows.h
         NetAccess.cpp
         NetAccess.h
         OfflineNetwork.cpp
@@ -423,12 +450,19 @@ qt_add_qml_module(GameScrcpy
         PictureZoom.h
         PointerMerge.cpp
         PointerMerge.h
+        ProfileApply.h
         ProfileEditor.cpp
         ProfileEditor.h
+        ProfileEditSession.cpp
+        ProfileEditSession.h
+        ProfileExport.cpp
+        ProfileExport.h
         ProfileForm.cpp
         ProfileForm.h
         ProfileLibrary.cpp
         ProfileLibrary.h
+        ProfileStats.cpp
+        ProfileStats.h
         ProblemText.cpp
         ProblemText.h
         ProblemTextDevices.cpp
@@ -438,6 +472,8 @@ qt_add_qml_module(GameScrcpy
         QtConversions.h
         RecordingConvert.cpp
         RecordingConvert.h
+        RecordingList.cpp
+        RecordingList.h
         Recordings.cpp
         Recordings.h
         Screenshots.cpp
@@ -463,6 +499,8 @@ qt_add_qml_module(GameScrcpy
         Settings.h
         SettingsCatalog.cpp
         SettingsCatalog.h
+        SettingsPerDevice.cpp
+        SettingsPerDevice.h
         SettingsSearch.cpp
         SettingsSearch.h
         SettingVariant.cpp
@@ -476,6 +514,8 @@ qt_add_qml_module(GameScrcpy
         SystemPanelService.h
         TaskLibrary.cpp
         TaskLibrary.h
+        TaskRecords.cpp
+        TaskRecords.h
         ShortcutDispatcher.cpp
         ShortcutDispatcher.h
         ShortcutModel.cpp
@@ -499,6 +539,10 @@ qt_add_qml_module(GameScrcpy
         TrayNotices.h
         Notifications.cpp
         Notifications.h
+        Trash.cpp
+        Trash.h
+        UndoActions.cpp
+        UndoActions.h
         UhidTouchSink.cpp
         UhidTouchSink.h
         UhidMouse.cpp
@@ -644,6 +688,7 @@ target_link_libraries(GameScrcpy PRIVATE
     gs::bp
     ws2_32
     iphlpapi
+    dnsapi
 )
 target_compile_definitions(GameScrcpy PRIVATE GS_BUILD_CONFIG="$<CONFIG>")
 gs_apply_compiler_policy(GameScrcpy)

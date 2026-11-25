@@ -29,6 +29,7 @@ namespace {
 constexpr const char* kContextText = "Blueprint";
 constexpr std::string_view kMachineNode = "flow.machine";
 constexpr std::size_t kMostTransitions = 50;
+constexpr std::size_t kMostRecentTransitions = 12;
 
 QString textOf(std::string_view text)
 {
@@ -164,6 +165,89 @@ QString transitionWire(const gs::bp::Graph& machine, const std::string& from, co
     return {};
 }
 
+const gs::bp::Graph* onlyMachineOf(const gs::bp::Asset& asset)
+{
+    const gs::bp::Graph* only = nullptr;
+    for (const gs::bp::Graph& graph : asset.graphs) {
+        if (graph.kind != gs::bp::GraphKind::Machine) {
+            continue;
+        }
+        if (only != nullptr) {
+            return nullptr;
+        }
+        only = &graph;
+    }
+    return only;
+}
+
+std::string stateIdIn(const gs::bp::Asset& asset, const gs::bp::Graph& machine, const std::string& stateName)
+{
+    for (const gs::bp::Node& node : machine.nodes) {
+        if (node.type != "machine.state" || !node.data.is_object()) {
+            continue;
+        }
+        const gs::bp::Graph* state = gs::bp::findGraph(asset, node.data.value("state", std::string()));
+        if (state != nullptr && state->name == stateName) {
+            return node.id;
+        }
+    }
+    return {};
+}
+
+const gs::bp::Graph* machineWithState(const gs::bp::Asset& asset, const std::string& stateName)
+{
+    if (stateName.empty()) {
+        return nullptr;
+    }
+    const gs::bp::Graph* found = nullptr;
+    for (const gs::bp::Graph& machine : asset.graphs) {
+        if (machine.kind != gs::bp::GraphKind::Machine || stateIdIn(asset, machine, stateName).empty()) {
+            continue;
+        }
+        if (found != nullptr) {
+            return nullptr;
+        }
+        found = &machine;
+    }
+    return found;
+}
+
+const gs::bp::Graph* machineGraphOf(const gs::bp::Asset& asset, const QString& key)
+{
+    if (key.isEmpty()) {
+        return nullptr;
+    }
+    const std::string wanted = key.toStdString();
+    if (const gs::bp::Graph* graph = gs::bp::findGraph(asset, wanted); graph != nullptr) {
+        return graph->kind == gs::bp::GraphKind::Machine ? graph : nullptr;
+    }
+    if (const gs::bp::Node* node = gs::bp::findNode(asset, wanted); node != nullptr) {
+        if (node->type != std::string(kMachineNode)) {
+            return nullptr;
+        }
+        const auto machine = node->data.find("machine");
+        if (machine != node->data.end() && machine->is_string()) {
+            const gs::bp::Graph* graph = gs::bp::findGraph(asset, machine->get<std::string>());
+            return graph != nullptr && graph->kind == gs::bp::GraphKind::Machine ? graph : nullptr;
+        }
+    }
+    const gs::bp::Graph* named = nullptr;
+    for (const gs::bp::Graph& graph : asset.graphs) {
+        if (graph.kind != gs::bp::GraphKind::Machine || graph.name != wanted) {
+            continue;
+        }
+        if (named != nullptr) {
+            return nullptr;
+        }
+        named = &graph;
+    }
+    if (named != nullptr) {
+        return named;
+    }
+    const bool numeric = !wanted.empty() && std::ranges::all_of(wanted, [](char c) { return c >= '0' && c <= '9'; });
+    return numeric ? onlyMachineOf(asset) : nullptr;
+}
+
 }
 
 }
@@ -198,6 +282,7 @@ void BlueprintModel::setDebugging(bool on)
     emit reachedChanged();
     emit pausedChanged();
     publish();
+    emit machineRunChanged();
 }
 
 void BlueprintModel::hit(const QString& position)
@@ -327,6 +412,7 @@ void BlueprintModel::settlePending()
     }
     applyMachines();
     m_settling = false;
+    emit machineRunChanged();
 }
 
 void BlueprintModel::applyMachines()
@@ -402,14 +488,15 @@ void BlueprintModel::clearMachines()
     m_machines.clear();
     m_view.machines.clear();
     publish();
+    emit machineRunChanged();
 }
 
-void BlueprintModel::machineState(const QString& machinePosition, const QString& state, const QString& reason,
+void BlueprintModel::machineState(const QString& machineKey, const QString& state, const QString& reason,
                                   double since, double at)
 {
     if (!loaded()) {
         QVariantMap pending;
-        pending.insert(QStringLiteral("machine"), machinePosition);
+        pending.insert(QStringLiteral("machine"), machineKey);
         pending.insert(QStringLiteral("state"), state);
         pending.insert(QStringLiteral("reason"), reason);
         pending.insert(QStringLiteral("since"), since);
@@ -417,7 +504,7 @@ void BlueprintModel::machineState(const QString& machinePosition, const QString&
         m_pendingMachineStates.push_back(pending);
         return;
     }
-    applyMachineState(machinePosition, state, reason, since, at);
+    applyMachineState(machineKey, state, reason, since, at);
 }
 
 void BlueprintModel::replayMachines(const QVariantList& states)
@@ -432,6 +519,7 @@ void BlueprintModel::replayMachines(const QVariantList& states)
     m_settling = true;
     applyMachines();
     m_settling = false;
+    emit machineRunChanged();
 }
 
 QVariantList BlueprintModel::machineStatesOf(const QVariantList& states) const
@@ -443,10 +531,12 @@ QVariantList BlueprintModel::machineStatesOf(const QVariantList& states) const
         if (state.value(QStringLiteral("file")).toString() != path) {
             continue;
         }
+        const QString machine = state.value(QStringLiteral("machine")).toString();
         const QString node = state.value(QStringLiteral("node")).toString();
         QVariantMap entry;
-        entry.insert(QStringLiteral("machine"),
-                     node.isEmpty() ? state.value(QStringLiteral("line")).toString() : node);
+        entry.insert(QStringLiteral("machine"), !machine.isEmpty() ? machine
+                                             : node.isEmpty() ? state.value(QStringLiteral("line")).toString()
+                                                              : node);
         entry.insert(QStringLiteral("state"), state.value(QStringLiteral("state")));
         entry.insert(QStringLiteral("reason"), state.value(QStringLiteral("reason")));
         entry.insert(QStringLiteral("since"), 0);
@@ -456,26 +546,22 @@ QVariantList BlueprintModel::machineStatesOf(const QVariantList& states) const
     return matching;
 }
 
-void BlueprintModel::applyMachineState(const QString& machinePosition, const QString& state, const QString& reason,
+void BlueprintModel::applyMachineState(const QString& machineId, const QString& state, const QString& reason,
                                        double since, double at)
 {
     const gs::bp::Blueprint* current = blueprint();
-    if (current == nullptr) {
+    if (current == nullptr || machineId.isEmpty()) {
         return;
     }
     const gs::bp::Asset& asset = current->asset();
-    const gs::bp::Node* node = gs::bp::findNode(asset, machinePosition.toStdString());
-    if (node == nullptr || node->type != std::string(kMachineNode)) {
-        return;
+    const gs::bp::Graph* machine = machineGraphOf(asset, machineId);
+    if (machine == nullptr) {
+        machine = machineWithState(asset, state.toStdString());
     }
-    const auto machineId = node->data.find("machine");
-    if (machineId == node->data.end() || !machineId->is_string()) {
-        return;
-    }
-    const gs::bp::Graph* machine = gs::bp::findGraph(asset, machineId->get<std::string>());
     if (machine == nullptr) {
         return;
     }
+    const QString machinePosition = textOf(machine->id);
     MachineRun& run = m_machines[machinePosition];
     gs::bp::MachineView& view = m_view.machines[machinePosition.toStdString()];
     if (state.isEmpty()) {
@@ -483,6 +569,8 @@ void BlueprintModel::applyMachineState(const QString& machinePosition, const QSt
         run.wire.clear();
         view.state.clear();
         view.wire.clear();
+        view.walked.clear();
+        run.recent.clear();
         publish();
         return;
     }
@@ -495,6 +583,9 @@ void BlueprintModel::applyMachineState(const QString& machinePosition, const QSt
     const QString wire = transitionWire(*machine, previousId, id);
     run.wire = wire;
     view.wire = wire.toStdString();
+    if (!wire.isEmpty()) {
+        view.walked.insert(wire.toStdString());
+    }
     run.state = state;
     view.state = id;
     run.since = since;
@@ -507,12 +598,89 @@ void BlueprintModel::applyMachineState(const QString& machinePosition, const QSt
             since > 0 ? QDateTime::fromMSecsSinceEpoch(static_cast<qint64>(since)).toString(QStringLiteral("HH:mm:ss"))
             : at >= 0 ? recordingClock(at)
                       : QString();
-        log.push_back({time, reason.isEmpty() ? state : reason + QStringLiteral(" → ") + state, QStringLiteral("neutral")});
+        log.push_back({time, reason.isEmpty() ? state : reason + QStringLiteral(" → ") + state, QStringLiteral("neutral"),
+                       previous, state});
         if (log.size() > kMostTransitions) {
             log.erase(log.begin(), log.begin() + static_cast<std::ptrdiff_t>(log.size() - kMostTransitions));
         }
+        run.recent.push_back({time, reason, QStringLiteral("neutral"), previous, state});
+        if (run.recent.size() > kMostRecentTransitions) {
+            run.recent.erase(run.recent.begin(),
+                             run.recent.begin() + static_cast<std::ptrdiff_t>(run.recent.size() - kMostRecentTransitions));
+        }
     }
     publish();
+    emit machineRunChanged();
+}
+
+QVariantMap BlueprintModel::machineRun() const
+{
+    QVariantMap shown{{QStringLiteral("running"), false},
+                      {QStringLiteral("machine"), QString()},
+                      {QStringLiteral("machineTitle"), QString()},
+                      {QStringLiteral("state"), QString()},
+                      {QStringLiteral("stateKey"), QString()},
+                      {QStringLiteral("since"), 0.0},
+                      {QStringLiteral("wire"), QString()},
+                      {QStringLiteral("walked"), QStringList()},
+                      {QStringLiteral("visited"), QStringList()},
+                      {QStringLiteral("transitions"), QVariantList()}};
+    const gs::bp::Blueprint* current = blueprint();
+    if (current == nullptr) {
+        return shown;
+    }
+    const gs::bp::Asset& asset = current->asset();
+    const gs::bp::Graph* page = gs::bp::findGraph(asset, m_page.toStdString());
+    const gs::bp::Graph* machine =
+        page != nullptr && page->kind == gs::bp::GraphKind::Machine ? page : onlyMachineOf(asset);
+    const auto found = machine != nullptr ? m_machines.find(textOf(machine->id)) : m_machines.end();
+    if (found == m_machines.end()) {
+        return shown;
+    }
+    const MachineRun& run = found->second;
+    const QString key = textOf(machine->id);
+    shown.insert(QStringLiteral("running"), !run.state.isEmpty());
+    shown.insert(QStringLiteral("machine"), key);
+    QString machineTitle;
+    for (const QVariant& value : std::as_const(m_pages)) {
+        const QVariantMap pageEntry = value.toMap();
+        if (pageEntry.value(QStringLiteral("key")).toString() == key) {
+            machineTitle = pageEntry.value(QStringLiteral("title")).toString();
+            break;
+        }
+    }
+    shown.insert(QStringLiteral("machineTitle"), machineTitle.isEmpty() ? textOf(machine->name) : machineTitle);
+    shown.insert(QStringLiteral("state"), run.state);
+    shown.insert(QStringLiteral("stateKey"), textOf(stateIdOf(asset, machine->id, run.state)));
+    shown.insert(QStringLiteral("since"), run.since);
+    shown.insert(QStringLiteral("wire"), run.wire);
+    QStringList walked;
+    const auto view = m_view.machines.find(machine->id);
+    if (view != m_view.machines.end()) {
+        for (const std::string& wire : view->second.walked) {
+            walked.push_back(textOf(wire));
+        }
+    }
+    shown.insert(QStringLiteral("walked"), walked);
+    QStringList visited;
+    for (const QString& state : run.visited) {
+        const std::string id = stateIdOf(asset, machine->id, state);
+        if (!id.empty()) {
+            visited.push_back(textOf(id));
+        }
+    }
+    shown.insert(QStringLiteral("visited"), visited);
+    QVariantList transitions;
+    for (const Transition& entry : run.recent) {
+        transitions.push_back(QVariantMap{{QStringLiteral("time"), entry.time},
+                                          {QStringLiteral("reason"), entry.text},
+                                          {QStringLiteral("from"), textOf(stateIdOf(asset, machine->id, entry.from))},
+                                          {QStringLiteral("fromName"), entry.from},
+                                          {QStringLiteral("to"), textOf(stateIdOf(asset, machine->id, entry.to))},
+                                          {QStringLiteral("toName"), entry.to}});
+    }
+    shown.insert(QStringLiteral("transitions"), transitions);
+    return shown;
 }
 
 QVariantList BlueprintModel::breakpointPositions() const

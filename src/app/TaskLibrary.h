@@ -17,6 +17,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <system_error>
 #include <vector>
@@ -52,6 +53,12 @@ struct TaskEntry {
     QString extensionId;
     QString extensionName;
     QString example;
+    QString profile;
+};
+
+struct TaskExampleParam {
+    QString name;
+    QString hint;
 };
 
 struct TaskExample {
@@ -64,6 +71,9 @@ struct TaskExample {
     QString time = QStringLiteral("08:00");
     QList<int> days;
     std::vector<TaskParamSpec> params;
+    QStringList steps;
+    QStringList materials;
+    std::vector<TaskExampleParam> paramHints;
 };
 
 inline constexpr qint64 kScheduleWindowMs = 300'000;
@@ -103,6 +113,8 @@ class TaskLibrary final : public QObject
     Q_PROPERTY(QString scanProblem READ scanProblem NOTIFY scanProblemChanged FINAL)
 
 public:
+    using Keep = std::function<QString(const QString& path, const QString& name, const QString& owner)>;
+
     explicit TaskLibrary(std::filesystem::path directory, QObject* parent = nullptr);
     ~TaskLibrary() override;
     TaskLibrary(const TaskLibrary&) = delete;
@@ -125,6 +137,7 @@ public:
     Q_INVOKABLE QString add(const QString& name, const QString& kind = {});
     QString addWithCode(const QString& name, const QString& code, const QString& declarations);
     Q_INVOKABLE bool remove(const QString& id);
+    void setKeep(Keep keep);
     Q_INVOKABLE bool rename(const QString& id, const QString& name);
     Q_INVOKABLE bool setPhones(const QString& id, const QStringList& serials);
     Q_INVOKABLE QStringList phonesToRun(const QStringList& ticked, const QStringList& mirroring) const;
@@ -134,6 +147,7 @@ public:
     [[nodiscard]] Q_INVOKABLE QString entryClashText() const;
     Q_INVOKABLE bool setValue(const QString& id, const QString& name, const QVariant& value);
     Q_INVOKABLE bool setOption(const QString& id, const QString& key, const QVariant& value);
+    Q_INVOKABLE bool setProfile(const QString& id, const QString& profileId);
     Q_INVOKABLE void reveal(const QString& id) const;
     Q_INVOKABLE void reload();
     bool markScheduled(const QString& id, const QString& day);
@@ -164,6 +178,7 @@ private:
     void setScanProblem(QString text);
 
     std::filesystem::path m_directory;
+    Keep m_keep;
     std::vector<ExtensionTask> m_extensionTasks;
     std::vector<TaskEntry> m_entries;
     QVariantList m_list;

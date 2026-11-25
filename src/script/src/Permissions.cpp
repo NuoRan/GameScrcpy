@@ -91,6 +91,7 @@ constexpr Named kAppRequests[] = {
     {"notify", {kNotify, false}},
     {"taskParams", {{}, false}},
     {"taskProgress", {{}, false}},
+    {"taskStep", {{}, false}},
     {"machineState", {{}, false}},
 };
 

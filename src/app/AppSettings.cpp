@@ -547,6 +547,11 @@ QString AppSettings::language() const
     return QString::fromStdString(m_file.document().general.language);
 }
 
+int AppSettings::trashKeepDays() const
+{
+    return m_file.document().trash.keepDays;
+}
+
 QString AppSettings::interfaceLanguage() const
 {
     const std::string& chosen = m_file.document().general.language;
@@ -687,6 +692,28 @@ bool AppSettings::autoMirrorOnUsb() const
     return m_file.document().connections.autoMirrorOnUsb;
 }
 
+bool AppSettings::autoConnectLast() const
+{
+    return m_file.document().connections.autoConnectLast;
+}
+
+QString AppSettings::lastPhone() const
+{
+    return QString::fromStdString(m_file.document().connections.lastPhone);
+}
+
+void AppSettings::setLastPhone(const QString& identity)
+{
+    std::string text = identity.toStdString();
+    if (text.size() > settings::Connections::kMaxPhoneIdentityLength ||
+        text == m_file.document().connections.lastPhone) {
+        return;
+    }
+    settings::Settings next = m_file.document();
+    next.connections.lastPhone = std::move(text);
+    m_file.update(next);
+}
+
 bool AppSettings::wirelessCollapsed() const
 {
     return m_file.document().wireless.collapsed;
@@ -821,20 +848,9 @@ bool AppSettings::mcpEnabled() const
     return m_file.document().mcp.enabled;
 }
 
-const std::vector<std::string>& AppSettings::mcpClients() const
+settings::McpApproval AppSettings::mcpApproval() const
 {
-    return m_file.document().mcp.clients;
-}
-
-void AppSettings::setMcpClients(const std::vector<std::string>& clients)
-{
-    if (clients == m_file.document().mcp.clients) {
-        return;
-    }
-    settings::Settings next = m_file.document();
-    next.mcp.clients = clients;
-    m_file.update(next);
-    emit mcpClientsChanged();
+    return m_file.document().mcp.approval;
 }
 
 bool AppSettings::mirrorToolbarHintShown() const

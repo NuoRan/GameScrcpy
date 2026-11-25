@@ -1,6 +1,8 @@
 #include "AiConversation.h"
 
 #include "AiAssistant.h"
+#include "AiChange.h"
+#include "AiDrafts.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -613,6 +615,8 @@ QVariant AiConversation::data(const QModelIndex& index, int role) const
         return m_phase == Phase::Deciding && index.row() == m_deciding;
     case DetailRole:
         return item.detail;
+    case PreviewRole:
+        return item.preview;
     default:
         return {};
     }
@@ -625,7 +629,7 @@ QHash<int, QByteArray> AiConversation::roleNames() const
             {RunningRole, "running"_ba}, {FailedRole, "failed"_ba},   {SecondsRole, "seconds"_ba},
             {ChangesRole, "changes"_ba}, {RunRole, "run"_ba},         {DecidedRole, "decided"_ba},
             {AwaitingRole, "awaiting"_ba},
-            {DetailRole, "detail"_ba}};
+            {DetailRole, "detail"_ba},   {PreviewRole, "preview"_ba}};
 }
 
 void AiConversation::setSerial(const QString& serial)
@@ -1000,6 +1004,52 @@ void AiConversation::readContext()
                  });
 }
 
+QString AiConversation::changePreviewOf(const AiToolCall& call) const
+{
+    AiAssistant* assistant = AiAssistant::instance();
+    if (assistant == nullptr) {
+        return {};
+    }
+    const QString target = changeTargetOf(call);
+    if (call.name == u"apply_draft") {
+        QVariantMap applied = assistant->drafts().lastChange();
+        if (applied.isEmpty() || applied.value(u"target"_s).toString() != target) {
+            return {};
+        }
+        applied.insert(u"applied"_s, true);
+        return applied;
+    }
+    if (call.name == u"discard_draft" || call.name == u"read_draft" || call.name == u"draft_diff") {
+        return {};
+    }
+    if (target.isEmpty()) {
+        return {};
+    }
+    return assistant->drafts().changePreview(target);
+}
+
+QString AiConversation::changeTargetOf(const AiToolCall& call) const
+{
+    static constexpr std::array<std::pair<QStringView, QStringView>, 4> kFields{{
+        {u"profile"_s, u"profile"_s},
+        {u"component"_s, u"component"_s},
+        {u"task"_s, u"task"_s},
+        {u"id"_s, u"profile"_s},
+    }};
+    for (const auto& [field, kind] : kFields) {
+        QString given = call.arguments.value(field.toString()).toString().trimmed();
+        if (given.isEmpty()) {
+            continue;
+        }
+        if (!given.contains(u':')) {
+            given = kind.toString() + u':' + given;
+        }
+        return given;
+    }
+    const QString target = call.arguments.value(u"target"_s).toString().trimmed();
+    return target.contains(u':') ? target : QString();
+}
+
 AiContext AiConversation::seenContext() const
 {
     AiContext seen = m_context;
@@ -1225,6 +1275,18 @@ void AiConversation::answered(AiReply reply)
     runNext();
 }
 
+void AiConversation::keepAppliedChange()
+{
+    AiAssistant* assistant = AiAssistant::instance();
+    if (assistant == nullptr || !m_beforeChange || m_beforeChange->beforeProfile.isEmpty()) {
+        m_beforeChange.reset();
+        return;
+    }
+    static_cast<void>(assistant->drafts().rememberChange(*m_beforeChange));
+    m_beforeChange.reset();
+    emit appliedChangeChanged();
+}
+
 void AiConversation::runNext()
 {
     if (m_next >= m_queue.size()) {
@@ -1275,7 +1337,25 @@ void AiConversation::runNext()
         changed(row, {RunningRole, DecidedRole, AwaitingRole});
         return;
     }
+    captureChange(call);
     execute(row);
+}
+
+void AiConversation::captureChange(const AiToolCall& call)
+{
+    m_beforeChange.reset();
+    if (call.name != u"apply_draft") {
+        return;
+    }
+    AiAssistant* assistant = AiAssistant::instance();
+    if (assistant == nullptr) {
+        return;
+    }
+    const QString target = changeTargetOf(call);
+    if (target.isEmpty()) {
+        return;
+    }
+    m_beforeChange = assistant->drafts().snapshot(target);
 }
 
 void AiConversation::execute(int row)
@@ -1311,6 +1391,7 @@ void AiConversation::allow(int row, bool always)
     item.decided = always ? QCoreApplication::translate("AiConversation", "Allowed, and for the rest of this question")
                           : QCoreApplication::translate("AiConversation", "Allowed");
     changed(row, {DecidedRole, AwaitingRole});
+    captureChange(m_queue[static_cast<std::size_t>(m_next)]);
     execute(row);
 }
 
@@ -1330,6 +1411,54 @@ void AiConversation::refuse(int row)
                     u"without asking; say what is left to do."_s));
 }
 
+QVariantMap AiConversation::appliedChange() const
+{
+    AiAssistant* assistant = AiAssistant::instance();
+    return assistant != nullptr ? assistant->drafts().lastChange() : QVariantMap();
+}
+
+QString AiConversation::undoAppliedChange()
+{
+    AiAssistant* assistant = AiAssistant::instance();
+    if (assistant == nullptr) {
+        return QCoreApplication::translate("AiConversation", "This change can no longer be undone.");
+    }
+    AiDraftStore& store = assistant->drafts();
+    const QString undoId = store.lastChange().value(u"undo"_s).toString();
+    if (undoId.isEmpty()) {
+        return QCoreApplication::translate("AiConversation", "There is no change to undo.");
+    }
+    const QString problem = store.undoChange(undoId);
+    if (problem.isEmpty()) {
+        emit appliedChangeChanged();
+    }
+    return problem;
+}
+
+QString AiConversation::undoChange(int row)
+{
+    if (row < 0 || row >= count() || at(row).kind != Item::Kind::Tool) {
+        return QCoreApplication::translate("AiConversation", "This row holds no change to undo.");
+    }
+    const QVariantMap shown = at(row).preview;
+    const QString undoId = shown.value(u"undo"_s).toString();
+    const QString target = shown.value(u"target"_s).toString();
+    AiAssistant* assistant = AiAssistant::instance();
+    if (assistant == nullptr) {
+        return QCoreApplication::translate("AiConversation", "This change can no longer be undone.");
+    }
+    AiDraftStore& store = assistant->drafts();
+    const QString problem = undoId.isEmpty() ? store.undoLatestChange(target) : store.undoChange(undoId);
+    if (!problem.isEmpty()) {
+        return problem;
+    }
+    Item& item = at(row);
+    item.preview.clear();
+    item.changes.clear();
+    changed(row, {PreviewRole, ChangesRole});
+    return {};
+}
+
 void AiConversation::ranTool(int row, const AiToolCall& call, McpOutcome outcome)
 {
     Item& item = at(row);
@@ -1343,7 +1472,15 @@ void AiConversation::ranTool(int row, const AiToolCall& call, McpOutcome outcome
                          .arg(said.section(u'\n', 0, 0).mid(2).trimmed());
     }
     item.changes = outcome.failed ? QString() : aiChangeSummary(said);
-    changed(row, {RunningRole, FailedRole, OutputRole, TitleRole, ChangesRole});
+    if (outcome.failed) {
+        item.preview.clear();
+    } else if (call.name == u"apply_draft") {
+        keepAppliedChange();
+        item.preview = changePreviewOf(call);
+    } else {
+        item.preview = changePreviewOf(call);
+    }
+    changed(row, {RunningRole, FailedRole, OutputRole, TitleRole, ChangesRole, PreviewRole});
     const bool failed = outcome.failed;
     m_round.results.push_back(
         AiToolResult{.id = call.id, .name = call.name, .content = std::move(outcome.content), .failed = failed});
@@ -1509,6 +1646,9 @@ QJsonObject AiConversation::saved() const
         if (!item.decided.isEmpty()) {
             entry.insert(u"decided"_s, item.decided);
         }
+        if (!item.preview.isEmpty()) {
+            entry.insert(u"preview"_s, QJsonObject::fromVariantMap(item.preview));
+        }
         items.append(entry);
     }
     QJsonArray turns;
@@ -1571,7 +1711,8 @@ void AiConversation::restore(const QJsonObject& saved)
                              .failed = entry.value(u"failed"_s).toBool(),
                              .seconds = entry.value(u"seconds"_s).toInt(),
                              .changes = entry.value(u"changes"_s).toString(),
-                             .decided = entry.value(u"decided"_s).toString()});
+                             .decided = entry.value(u"decided"_s).toString(),
+                             .preview = entry.value(u"preview"_s).toObject().toVariantMap()});
     }
     std::vector<AiTurn> turns;
     for (const QJsonValue& value : saved.value(u"history"_s).toArray()) {
