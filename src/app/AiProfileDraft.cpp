@@ -133,8 +133,9 @@ bool AiProfileDraft::configure(const QString& service, const QString& address, c
     const QString chosen = service.trimmed();
     const QString wanted = model.trimmed();
     const std::string serviceName = chosen.toStdString();
-    if (std::ranges::find(settings::kAiServiceNames, serviceName) == settings::kAiServiceNames.end() ||
-        wanted.isEmpty()) {
+    const bool known = std::ranges::any_of(settings::kAiServiceNames,
+                                          [&serviceName](std::string_view name) { return name == serviceName; });
+    if (!known || wanted.isEmpty()) {
         return false;
     }
     AppSettings* appSettings = AppSettings::instance();
