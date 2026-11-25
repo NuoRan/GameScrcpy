@@ -254,9 +254,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         if (clipboard != null) {
             capabilities |= Constants.CAPABILITY_CLIPBOARD;
         }
-        if (input.available()) {
-            capabilities |= Constants.CAPABILITY_INPUT | Constants.CAPABILITY_TEXT;
-        }
+        capabilities |= input.capabilities();
         if (uhid != null) {
             capabilities |= Constants.CAPABILITY_UHID | Constants.CAPABILITY_UHID_GAMEPAD;
         }
