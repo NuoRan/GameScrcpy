@@ -24,9 +24,9 @@ data class SyncValues(
         CompanionItem.HINT_OPACITY -> hintOpacity
         CompanionItem.IME -> flag(ime)
         CompanionItem.AUTO_CONNECT -> flag(autoConnect)
-        CompanionItem.CURSOR_SIZE -> cursorSize.ordinal
-        CompanionItem.CURSOR_STYLE -> cursorStyle.ordinal
-        CompanionItem.HINT_BAR -> hintBar.ordinal
+        CompanionItem.CURSOR_SIZE -> cursorSize.wire
+        CompanionItem.CURSOR_STYLE -> cursorStyle.wire
+        CompanionItem.HINT_BAR -> hintBar.wire
     }
 
     fun with(item: CompanionItem, value: Int): SyncValues = when (item) {
@@ -35,9 +35,9 @@ data class SyncValues(
         CompanionItem.HINT_OPACITY -> copy(hintOpacity = value.coerceIn(MIN_OPACITY, MAX_OPACITY))
         CompanionItem.IME -> copy(ime = value != 0)
         CompanionItem.AUTO_CONNECT -> copy(autoConnect = value != 0)
-        CompanionItem.CURSOR_SIZE -> copy(cursorSize = CursorSize.entries[value])
-        CompanionItem.CURSOR_STYLE -> copy(cursorStyle = CursorStyle.entries[value])
-        CompanionItem.HINT_BAR -> copy(hintBar = ImeBar.entries[value])
+        CompanionItem.CURSOR_SIZE -> copy(cursorSize = CursorSize.of(value))
+        CompanionItem.CURSOR_STYLE -> copy(cursorStyle = CursorStyle.of(value))
+        CompanionItem.HINT_BAR -> copy(hintBar = ImeBar.of(value))
     }
 
     companion object {
@@ -50,16 +50,16 @@ data class SyncValues(
             hintOpacity = message.hintOpacity,
             ime = message.ime,
             autoConnect = message.autoConnect,
-            cursorSize = CursorSize.entries[message.cursorSize.wireValue()],
-            cursorStyle = CursorStyle.entries[message.cursorStyle.wireValue()],
-            hintBar = ImeBar.entries[message.hintBar.wireValue()],
+            cursorSize = CursorSize.of(message.cursorSize.wireValue()),
+            cursorStyle = CursorStyle.of(message.cursorStyle.wireValue()),
+            hintBar = ImeBar.of(message.hintBar.wireValue()),
         )
 
         fun fits(item: CompanionItem, value: Int): Boolean = when (item) {
             CompanionItem.HINT_OPACITY -> value in MIN_OPACITY..MAX_OPACITY
-            CompanionItem.CURSOR_SIZE -> value in CursorSize.entries.indices
-            CompanionItem.CURSOR_STYLE -> value in CursorStyle.entries.indices
-            CompanionItem.HINT_BAR -> value in ImeBar.entries.indices
+            CompanionItem.CURSOR_SIZE -> CursorSize.entries.any { it.wire == value }
+            CompanionItem.CURSOR_STYLE -> CursorStyle.entries.any { it.wire == value }
+            CompanionItem.HINT_BAR -> ImeBar.entries.any { it.wire == value }
             else -> value == 0 || value == 1
         }
 
@@ -111,9 +111,9 @@ object SyncCodec {
             bit(it.values.autoConnect),
             it.lastSeen.toString(),
             it.pc,
-            it.values.cursorSize.ordinal.toString(),
-            it.values.cursorStyle.ordinal.toString(),
-            it.values.hintBar.ordinal.toString(),
+            it.values.cursorSize.wire.toString(),
+            it.values.cursorStyle.wire.toString(),
+            it.values.hintBar.wire.toString(),
         ).joinToString(",")
     }
 
@@ -164,17 +164,17 @@ object SyncCodec {
         val size = if (added) {
             fields[11].toIntOrNull()?.takeIf { SyncValues.fits(CompanionItem.CURSOR_SIZE, it) } ?: return null
         } else {
-            CursorSize.MEDIUM.ordinal
+            CursorSize.MEDIUM.wire
         }
         val style = if (added) {
             fields[12].toIntOrNull()?.takeIf { SyncValues.fits(CompanionItem.CURSOR_STYLE, it) } ?: return null
         } else {
-            CursorStyle.ARROW.ordinal
+            CursorStyle.ARROW.wire
         }
         val bar = if (added) {
             fields[13].toIntOrNull()?.takeIf { SyncValues.fits(CompanionItem.HINT_BAR, it) } ?: return null
         } else {
-            ImeBar.BOTTOM.ordinal
+            ImeBar.BOTTOM.wire
         }
         val values = SyncValues(
             cursor = flags[0] == 1,
@@ -182,9 +182,9 @@ object SyncCodec {
             hintOpacity = opacity,
             ime = flags[2] == 1,
             autoConnect = flags[3] == 1,
-            cursorSize = CursorSize.entries[size],
-            cursorStyle = CursorStyle.entries[style],
-            hintBar = ImeBar.entries[bar],
+            cursorSize = CursorSize.of(size),
+            cursorStyle = CursorStyle.of(style),
+            hintBar = ImeBar.of(bar),
         )
         return KnownComputer(fields[0], name, link, accent, values, lastSeen, pc)
     }

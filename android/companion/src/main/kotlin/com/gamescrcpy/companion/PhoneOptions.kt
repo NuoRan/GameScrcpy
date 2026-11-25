@@ -4,20 +4,35 @@ import android.content.Context
 import com.gamescrcpy.protocol.Enums.CompanionItem
 import java.util.concurrent.CopyOnWriteArrayList
 
-enum class CursorSize(val key: String, val scale: Float) {
-    SMALL("small", 1f),
-    MEDIUM("medium", 1.25f),
-    LARGE("large", 1.6f),
+enum class CursorSize(val key: String, val wire: Int, val scale: Float) {
+    SMALL("small", 0, 1f),
+    MEDIUM("medium", 1, 1.25f),
+    LARGE("large", 2, 1.6f),
+    ;
+
+    companion object {
+        fun of(wire: Int): CursorSize = entries.firstOrNull { it.wire == wire } ?: MEDIUM
+    }
 }
 
-enum class CursorStyle(val key: String) {
-    ARROW("arrow"),
-    DOT("dot"),
+enum class CursorStyle(val key: String, val wire: Int) {
+    ARROW("arrow", 0),
+    DOT("dot", 1),
+    ;
+
+    companion object {
+        fun of(wire: Int): CursorStyle = entries.firstOrNull { it.wire == wire } ?: ARROW
+    }
 }
 
-enum class ImeBar(val key: String) {
-    BOTTOM("bottom"),
-    TOP("top"),
+enum class ImeBar(val key: String, val wire: Int) {
+    BOTTOM("bottom", 0),
+    TOP("top", 1),
+    ;
+
+    companion object {
+        fun of(wire: Int): ImeBar = entries.firstOrNull { it.wire == wire } ?: BOTTOM
+    }
 }
 
 class PhoneOptions private constructor(private val sync: SettingsSync, private val legacy: SyncStore) {
@@ -54,15 +69,15 @@ class PhoneOptions private constructor(private val sync: SettingsSync, private v
     }
 
     fun chooseCursorSize(size: CursorSize) {
-        sync.change(CompanionItem.CURSOR_SIZE, size.ordinal)
+        sync.change(CompanionItem.CURSOR_SIZE, size.wire)
     }
 
     fun chooseCursorStyle(style: CursorStyle) {
-        sync.change(CompanionItem.CURSOR_STYLE, style.ordinal)
+        sync.change(CompanionItem.CURSOR_STYLE, style.wire)
     }
 
     fun chooseImeBar(bar: ImeBar) {
-        sync.change(CompanionItem.HINT_BAR, bar.ordinal)
+        sync.change(CompanionItem.HINT_BAR, bar.wire)
     }
 
     private fun lookChanged() {
@@ -79,13 +94,13 @@ class PhoneOptions private constructor(private val sync: SettingsSync, private v
         val style = CursorStyle.entries.firstOrNull { it.key == legacy.read(CURSOR_STYLE) }
         val bar = ImeBar.entries.firstOrNull { it.key == legacy.read(IME_BAR) }
         if (size != null) {
-            sync.change(CompanionItem.CURSOR_SIZE, size.ordinal)
+            sync.change(CompanionItem.CURSOR_SIZE, size.wire)
         }
         if (style != null) {
-            sync.change(CompanionItem.CURSOR_STYLE, style.ordinal)
+            sync.change(CompanionItem.CURSOR_STYLE, style.wire)
         }
         if (bar != null) {
-            sync.change(CompanionItem.HINT_BAR, bar.ordinal)
+            sync.change(CompanionItem.HINT_BAR, bar.wire)
         }
         if (legacy.read(CURSOR_SIZE) != null || legacy.read(CURSOR_STYLE) != null || legacy.read(IME_BAR) != null) {
             legacy.write(CURSOR_SIZE, null)

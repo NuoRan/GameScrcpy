@@ -59,11 +59,11 @@ class FeaturesPage(shell: Shell) : Page(shell, R.string.features_title, R.string
                 card.addView(ui.divider())
                 option(card, R.string.option_cursor_size, ui.segments(
                     listOf(R.string.option_small, R.string.option_medium, R.string.option_large),
-                    shell.options.cursorSize.ordinal,
+                    CursorSize.entries.indexOf(shell.options.cursorSize),
                 ) { shell.options.chooseCursorSize(CursorSize.entries[it]) })
                 option(card, R.string.option_cursor_style, ui.segments(
                     listOf(R.string.option_arrow, R.string.option_dot),
-                    shell.options.cursorStyle.ordinal,
+                    CursorStyle.entries.indexOf(shell.options.cursorStyle),
                 ) { shell.options.chooseCursorStyle(CursorStyle.entries[it]) })
             }
             Feature.HINTS -> {
@@ -80,7 +80,7 @@ class FeaturesPage(shell: Shell) : Page(shell, R.string.features_title, R.string
                 card.addView(ui.divider())
                 option(card, R.string.option_hint_bar, ui.segments(
                     listOf(R.string.option_bottom, R.string.option_top),
-                    shell.options.imeBar.ordinal,
+                    ImeBar.entries.indexOf(shell.options.imeBar),
                 ) { shell.options.chooseImeBar(ImeBar.entries[it]) })
                 card.addView(ui.text(Look.CAPTION, ui.palette.textTertiary, R.string.option_hint_bar_note))
             }
