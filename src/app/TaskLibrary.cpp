@@ -226,6 +226,17 @@ std::optional<TaskExample> exampleIn(const std::filesystem::path& folder)
                         .folder = pathText(folder),
                         .params = blueprint.text.isEmpty() ? taskParamsIn(code.text)
                                                            : blueprintParamsIn(blueprint.text.toStdString())};
+    const QJsonObject about = object.value(QStringLiteral("about")).toObject();
+    for (const QJsonValue& step : about.value(QStringLiteral("steps")).toArray()) {
+        example.steps.append(step.toString());
+    }
+    for (const QJsonValue& material : about.value(QStringLiteral("materials")).toArray()) {
+        example.materials.append(material.toString());
+    }
+    const QJsonObject hints = about.value(QStringLiteral("params")).toObject();
+    for (auto each = hints.constBegin(); each != hints.constEnd(); ++each) {
+        example.paramHints.push_back({.name = each.key(), .hint = each.value().toString()});
+    }
     if (const QString mode = schedule.value(QStringLiteral("mode")).toString(); knownMode(mode)) {
         example.schedule = mode;
     }
@@ -744,6 +755,16 @@ bool TaskLibrary::setOption(const QString& id, const QString& key, const QVarian
     return write(*entry);
 }
 
+bool TaskLibrary::setProfile(const QString& id, const QString& profileId)
+{
+    TaskEntry* entry = entryOf(id);
+    if (entry == nullptr || entry->profile == profileId) {
+        return entry != nullptr;
+    }
+    entry->profile = profileId;
+    return write(*entry);
+}
+
 QVariantList TaskLibrary::history() const
 {
     return QJsonDocument::fromJson(readText(m_directory.parent_path() / "task-history.json").text.toUtf8())
@@ -861,6 +882,9 @@ bool TaskLibrary::write(const TaskEntry& entry)
     if (!entry.example.isEmpty()) {
         object.insert(QStringLiteral("example"), entry.example);
     }
+    if (!entry.profile.isEmpty()) {
+        object.insert(QStringLiteral("profile"), entry.profile);
+    }
     if (!entry.entry.isEmpty()) {
         object.insert(QStringLiteral("entry"), entry.entry);
     }
@@ -917,6 +941,7 @@ void TaskLibrary::reload()
         entry.values = object.value(QStringLiteral("values")).toObject().toVariantMap();
         entry.lastScheduled = object.value(QStringLiteral("lastScheduled")).toString();
         entry.example = object.value(QStringLiteral("example")).toString();
+        entry.profile = object.value(QStringLiteral("profile")).toString();
         entry.entries = entriesIn(entry.folder);
         entry.entry = entryIn(entry.folder);
         entry.entryClash = entry.entries.size() > 1 && entry.entry.isEmpty();
@@ -1019,6 +1044,7 @@ void TaskLibrary::refreshList()
                                 {QStringLiteral("params"), params},
                                 {QStringLiteral("readOnly"), entry.readOnly},
                                 {QStringLiteral("extension"), entry.extensionName},
+                                {QStringLiteral("profile"), entry.profile},
                                 {QStringLiteral("exampleNote"), origin != nullptr ? origin->description : QString()}});
     }
     if (list != m_list) {
@@ -1088,12 +1114,19 @@ void TaskLibrary::setExamplesFolder(std::filesystem::path folder)
             }
             params.append(param);
         }
+        QVariantList paramHints;
+        for (const TaskExampleParam& hint : example.paramHints) {
+            paramHints.append(QVariantMap{{QStringLiteral("name"), hint.name}, {QStringLiteral("hint"), hint.hint}});
+        }
         list.append(QVariantMap{{QStringLiteral("id"), example.id},
                                 {QStringLiteral("name"), example.name},
                                 {QStringLiteral("description"), example.description},
                                 {QStringLiteral("icon"), example.icon},
                                 {QStringLiteral("schedule"), example.schedule},
                                 {QStringLiteral("time"), example.time},
+                                {QStringLiteral("steps"), example.steps},
+                                {QStringLiteral("materials"), example.materials},
+                                {QStringLiteral("paramHints"), paramHints},
                                 {QStringLiteral("params"), params}});
     }
     m_examples = std::move(shelf);

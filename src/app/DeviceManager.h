@@ -126,6 +126,8 @@ class ScriptWorkbench;
 struct ScriptJob;
 struct TaskEntry;
 class TaskLibrary;
+class TaskRecords;
+class TaskStepsModel;
 class ComponentLibrary;
 class SessionController;
 class SystemPanelService;
@@ -402,6 +404,7 @@ public:
     [[nodiscard]] Q_INVOKABLE QString gamePictureNote(const QString& package) const;
 
     void setTaskLibrary(TaskLibrary* tasks);
+    void setTaskRecords(TaskRecords* records);
     void setComponentLibrary(ComponentLibrary* components);
     [[nodiscard]] QVariantList taskRuns() const;
     [[nodiscard]] QVariantList taskHistory() const { return m_taskHistory; }
@@ -410,6 +413,8 @@ public:
     Q_INVOKABLE void stopTask(const QString& id, const QString& serial);
     Q_INVOKABLE void clearTaskHistory();
     Q_INVOKABLE QString openTaskLogic(const QString& id);
+    Q_INVOKABLE QString openTaskStep(const QString& runId);
+    [[nodiscard]] QVariantMap taskStepPlace(const QString& runId);
     Q_INVOKABLE QString openComponent(const QString& ref);
     Q_INVOKABLE QString mainWindowCloseAction();
     Q_INVOKABLE bool keepRunningInTray();
@@ -519,6 +524,22 @@ private:
         std::function<void(const QString&, const QString&)> ended;
         bool scheduled = false;
         bool woke = false;
+        QString record;
+        QString stepKey;
+        qint64 stepStarted = 0;
+        QString stepName;
+        QString stepNode;
+        QString stepFile;
+        int stepLine = 0;
+        QString errorFile;
+        int errorLine = 0;
+        QString errorNode;
+        QString errorCode;
+        QString errorMessage;
+        QString savedProfile;
+        bool profileSwapped = false;
+        QString stepFunction;
+        QImage pendingFrame;
     };
 
     struct ScheduledStart {
@@ -545,6 +566,14 @@ private:
     void startScheduled(const ScheduledStart& start);
     void scheduledUnreachable(const ScheduledStart& start);
     void connectWireless(const QString& address, bool afterRestart = false);
+    void recordTaskStep(quint64 number, const QString& node, const QString& name, qint64 at);
+    void recordCodeStep(quint64 number, const QString& file, int line, const QString& function, qint64 at);
+    void closeTaskStep(TaskRun& run, const QString& result, const QString& code, const QString& message,
+                       const QStringList& args);
+    void takeTaskStepPicture(TaskRun& run);
+    void restoreTaskProfile(TaskRun& run);
+    void finishTaskRecord(TaskRun& run, const QString& result, const QString& shown,
+                          const ProblemText::Message& problem);
     void recordTaskRun(QVariantMap entry);
     void noticeTaskEnd(const QString& task, const QString& name, const QString& phone, const QString& result,
                        const QString& message);
@@ -1044,6 +1073,7 @@ private:
     LogicConsole m_logicConsole;
     std::map<QString, QPointer<QObject>> m_workbenches;
     QPointer<TaskLibrary> m_tasks;
+    QPointer<TaskRecords> m_records;
     QPointer<ComponentLibrary> m_components;
     std::vector<std::unique_ptr<TaskRun>> m_taskRuns;
     QVariantList m_taskHistory;

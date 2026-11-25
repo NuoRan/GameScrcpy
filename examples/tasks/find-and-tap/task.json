@@ -5,5 +5,19 @@
     "schedule": {
         "mode": "manual",
         "time": "08:00"
+    },
+    "about": {
+        "steps": [
+            "Look for the picture on the phone",
+            "Tap where it showed up",
+            "Give up after the time you set"
+        ],
+        "materials": [
+            "A picture cut from the mirrored picture, in the task's res folder"
+        ],
+        "params": {
+            "picture": "The picture to look for.",
+            "searchMs": "How long to keep looking before giving up."
+        }
     }
 }

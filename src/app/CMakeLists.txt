@@ -504,6 +504,8 @@ qt_add_qml_module(GameScrcpy
         SystemPanelService.h
         TaskLibrary.cpp
         TaskLibrary.h
+        TaskRecords.cpp
+        TaskRecords.h
         ShortcutDispatcher.cpp
         ShortcutDispatcher.h
         ShortcutModel.cpp

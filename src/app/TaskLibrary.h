@@ -53,6 +53,12 @@ struct TaskEntry {
     QString extensionId;
     QString extensionName;
     QString example;
+    QString profile;
+};
+
+struct TaskExampleParam {
+    QString name;
+    QString hint;
 };
 
 struct TaskExample {
@@ -65,6 +71,9 @@ struct TaskExample {
     QString time = QStringLiteral("08:00");
     QList<int> days;
     std::vector<TaskParamSpec> params;
+    QStringList steps;
+    QStringList materials;
+    std::vector<TaskExampleParam> paramHints;
 };
 
 inline constexpr qint64 kScheduleWindowMs = 300'000;
@@ -138,6 +147,7 @@ public:
     [[nodiscard]] Q_INVOKABLE QString entryClashText() const;
     Q_INVOKABLE bool setValue(const QString& id, const QString& name, const QVariant& value);
     Q_INVOKABLE bool setOption(const QString& id, const QString& key, const QVariant& value);
+    Q_INVOKABLE bool setProfile(const QString& id, const QString& profileId);
     Q_INVOKABLE void reveal(const QString& id) const;
     Q_INVOKABLE void reload();
     bool markScheduled(const QString& id, const QString& day);

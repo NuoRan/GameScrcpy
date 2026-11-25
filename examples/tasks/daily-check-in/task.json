@@ -5,5 +5,23 @@
     "schedule": {
         "mode": "daily",
         "time": "09:00"
+    },
+    "about": {
+        "steps": [
+            "Open the app whose package name you set",
+            "Wait for the check-in button and tap it",
+            "Wait for the picture that shows it worked",
+            "Write the result to the log"
+        ],
+        "materials": [
+            "A picture of your game's check-in button, in place of res/check-in.png",
+            "A picture shown once checked in, in place of res/done.png"
+        ],
+        "params": {
+            "app": "The package name of the game or app to open.",
+            "button": "The picture the task waits for before tapping.",
+            "done": "The picture that shows the check-in went through.",
+            "waitMs": "How long each picture may take to show up."
+        }
     }
 }

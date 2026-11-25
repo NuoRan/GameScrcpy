@@ -56,10 +56,12 @@
 #include "SetupGuide.h"
 #include "SystemPanelService.h"
 #include "TaskLibrary.h"
+#include "TaskRecords.h"
 #include "TouchBoxSession.h"
 #include "TrayMenu.h"
 #include "UndoActions.h"
 #include "UsbPhones.h"
+#include "VisionSearch.h"
 #include "VisionWorkbench.h"
 
 #include <gs/adb/ServerLauncher.h>
@@ -6305,6 +6307,18 @@ void DeviceManager::logicRequest(const QString& serial, const QString& source, c
                                   {QStringLiteral("since"), static_cast<double>(QDateTime::currentMSecsSinceEpoch())}});
     } else if (request == u"rotate") {
         setOrientation(serial, value.toInt());
+    } else if (request == u"taskStep") {
+        const QStringList parts = source.split(u':');
+        if (parts.size() == 2 && parts.front() == u"task") {
+            bool ok = false;
+            const quint64 number = parts.back().toULongLong(&ok);
+            if (ok) {
+                const QJsonObject step = value.toObject();
+                recordTaskStep(number, step.value(QStringLiteral("node")).toString(),
+                               step.value(QStringLiteral("name")).toString(),
+                               static_cast<qint64>(step.value(QStringLiteral("at")).toDouble()));
+            }
+        }
     }
 }
 
@@ -7256,12 +7270,23 @@ void DeviceManager::setTaskLibrary(TaskLibrary* tasks)
         while (m_taskHistory.size() > kMostTaskHistory) {
             m_taskHistory.removeLast();
         }
+        if (m_records != nullptr) {
+            m_records->addLegacy(m_taskHistory);
+        }
     }
     m_scheduleClock.setSingleShot(true); // source-rule-allow R9: firing at the next due time is the behaviour of a task schedule
     connect(&m_scheduleClock, &QTimer::timeout, this, &DeviceManager::scheduleClockFired, Qt::UniqueConnection);
     connect(m_tasks, &TaskLibrary::tasksChanged, this, &DeviceManager::armScheduleClock, Qt::UniqueConnection);
     m_lastScheduleCheck = QDateTime::currentDateTime();
     armScheduleClock();
+}
+
+void DeviceManager::setTaskRecords(TaskRecords* records)
+{
+    m_records = records;
+    if (m_records != nullptr && m_tasks != nullptr) {
+        m_records->addLegacy(m_taskHistory);
+    }
 }
 
 QVariantList DeviceManager::taskRuns() const
@@ -7317,6 +7342,25 @@ QString DeviceManager::launchTask(const QString& id, const QString& serial, int 
     if (entry->wake && row.screenOff) {
         setScreenOff(serial, false);
     }
+    QString swappedFrom;
+    if (!entry->profile.isEmpty()) {
+        if (m_library == nullptr || m_library->profile(entry->profile) == nullptr) {
+            return tr("The profile %1 this task runs with is not there").arg(entry->profile);
+        }
+        const TaskRun* holder = nullptr;
+        for (const std::unique_ptr<TaskRun>& other : m_taskRuns) {
+            if (other->serial == serial && other->profileSwapped) {
+                holder = other.get();
+            }
+        }
+        if (holder != nullptr) {
+            return tr("%1 is already running with a profile of its own on this phone. This task switches profiles, so "
+                      "it has to wait until that one ends")
+                .arg(holder->name);
+        }
+        swappedFrom = row.profileId;
+        selectProfile(row, entry->profile, false);
+    }
     LogicSource source;
     source.folder = std::filesystem::path(entry->folder.toStdWString());
     source.entry = entry->entry.toStdString();
@@ -7350,6 +7394,11 @@ QString DeviceManager::launchTask(const QString& id, const QString& serial, int 
     run->attempt = attempt;
     run->scheduled = scheduled;
     run->woke = woke;
+    run->savedProfile = swappedFrom;
+    run->profileSwapped = !entry->profile.isEmpty();
+    if (m_records != nullptr) {
+        run->record = m_records->begin(id, entry->name, serial, row.name(), run->started.toMSecsSinceEpoch());
+    }
     run->runtime = std::make_unique<ScriptRuntime>(
         std::move(source),
         std::make_shared<TaskLane>(std::make_shared<ControllerLane>(*m_input, row.serial, channel)), m_scriptStore);
@@ -7360,6 +7409,7 @@ QString DeviceManager::launchTask(const QString& id, const QString& serial, int 
     run->runtime->setFocused(row.focused);
     const auto [profileId, profileShown] = profileInfoOf(row);
     run->runtime->setProfileFact(profileId, profileShown);
+    run->runtime->setRecordSteps(m_records != nullptr && !run->record.isEmpty());
     wireTask(*run);
     qInfo("task %s on %s: started", qUtf8Printable(run->name), qUtf8Printable(run->phone));
     m_taskRuns.push_back(std::move(run));
@@ -7381,6 +7431,18 @@ void DeviceManager::wireTask(TaskRun& run)
             emit taskRunsChanged();
         }
     });
+    connect(runtime, &ScriptRuntime::stepped, this, [this, number](const QVariantList& steps) {
+        for (const QVariant& step : steps) {
+            const QVariantMap each = step.toMap();
+            recordTaskStep(number, each.value(QStringLiteral("node")).toString(),
+                           each.value(QStringLiteral("name")).toString(), 0);
+        }
+    });
+    connect(runtime, &ScriptRuntime::codeStepped, this,
+            [this, number](const QString& file, int line, int column, const QString& function) {
+                static_cast<void>(column);
+                recordCodeStep(number, file, line, function, 0);
+            });
     connect(runtime, &ScriptRuntime::toast, this, [this, serial](const QString& text) {
         if (MirrorWindow* mirror = mirrorOf(serial)) {
             mirror->showToast(text, QStringLiteral("info"));
@@ -7445,10 +7507,116 @@ void DeviceManager::wireTask(TaskRun& run)
     connect(runtime, &ScriptRuntime::reported, this, [this, serial, number](const LogicReport& report) {
         m_logicConsole.append(serial, report);
         emit logicReported(serial, report);
-        if (TaskRun* found = taskRun(number); found != nullptr && found->reported) {
+        TaskRun* found = taskRun(number);
+        if (found == nullptr) {
+            return;
+        }
+        if (report.kind == script::ReportKind::TaskFailed || report.kind == script::ReportKind::TaskInterrupted ||
+            report.kind == script::ReportKind::UnhandledRejection || report.kind == script::ReportKind::MemoryLimit) {
+            found->errorFile = report.file;
+            found->errorLine = report.line;
+            found->errorCode = report.code;
+            found->errorMessage = report.summary.isEmpty() ? report.text : report.summary;
+        }
+        if (found->reported) {
             found->reported(report);
         }
     });
+}
+
+void DeviceManager::recordTaskStep(quint64 number, const QString& node, const QString& name, qint64 at)
+{
+    TaskRun* run = taskRun(number);
+    if (run == nullptr || run->record.isEmpty() || m_records == nullptr) {
+        return;
+    }
+    if (run->stepStarted != 0 && run->stepNode == node && run->stepName == name) {
+        return;
+    }
+    closeTaskStep(*run, QStringLiteral("done"), {}, {}, {});
+    run->stepKey = u"node:" + node;
+    run->stepStarted = at > 0 ? at : QDateTime::currentMSecsSinceEpoch();
+    run->stepName = name;
+    run->stepNode = node;
+    run->stepFile = QStringLiteral("task.gsbp");
+    run->stepLine = 0;
+    run->stepFunction = name;
+    takeTaskStepPicture(*run);
+}
+
+void DeviceManager::recordCodeStep(quint64 number, const QString& file, int line, const QString& function, qint64 at)
+{
+    TaskRun* run = taskRun(number);
+    if (run == nullptr || run->record.isEmpty() || m_records == nullptr || file.isEmpty()) {
+        return;
+    }
+    if (run->stepStarted != 0 && run->stepFile == file && run->stepLine == line) {
+        return;
+    }
+    closeTaskStep(*run, QStringLiteral("done"), {}, {}, {});
+    run->stepKey = QStringLiteral("line:%1:%2").arg(file).arg(line);
+    run->stepStarted = at > 0 ? at : QDateTime::currentMSecsSinceEpoch();
+    run->stepFile = file;
+    if (line > 0) {
+        run->stepLine = line;
+    }
+    if (!function.isEmpty()) {
+        run->stepFunction = function;
+    }
+    run->stepName = function.isEmpty() ? QFileInfo(file).fileName() : function;
+    run->stepNode.clear();
+    takeTaskStepPicture(*run);
+}
+
+void DeviceManager::takeTaskStepPicture(TaskRun& run)
+{
+    const std::shared_ptr<media::FrameSnapshots> shots = snapshotsOf(run.serial);
+    if (shots == nullptr) {
+        return;
+    }
+    const std::shared_ptr<const media::LumaSnapshot> shot = shots->capture(true);
+    if (shot == nullptr) {
+        return;
+    }
+    if (shot->colored()) {
+        run.pendingFrame = pictureOf(*shot);
+    }
+    if (run.pendingFrame.isNull()) {
+        const auto width = static_cast<std::size_t>(std::max(shot->width, 0));
+        if (width == 0 || shot->height <= 0 || shot->luma.size() < width * static_cast<std::size_t>(shot->height)) {
+            return;
+        }
+        QImage grey(shot->width, shot->height, QImage::Format_Grayscale8);
+        for (int y = 0; y < shot->height; ++y) {
+            std::memcpy(grey.scanLine(y), shot->luma.data() + static_cast<std::size_t>(y) * width, width);
+        }
+        run.pendingFrame = grey;
+    }
+}
+
+void DeviceManager::closeTaskStep(TaskRun& run, const QString& result, const QString& code, const QString& message,
+                                  const QStringList& args)
+{
+    if (run.record.isEmpty() || m_records == nullptr || run.stepStarted == 0) {
+        run.stepStarted = 0;
+        return;
+    }
+    TaskRunStep step;
+    step.name = run.stepName.isEmpty() ? run.stepFunction : run.stepName;
+    step.node = run.stepNode;
+    step.file = run.stepFile;
+    step.line = run.stepLine;
+    step.function = run.stepFunction;
+    step.startedMs = run.stepStarted;
+    step.result = result;
+    step.code = code;
+    step.message = message;
+    step.args = args;
+    static_cast<void>(m_records->step(run.record, std::move(step), run.pendingFrame));
+    run.pendingFrame = QImage();
+    run.stepStarted = 0;
+    run.stepName.clear();
+    run.stepNode.clear();
 }
 
 DeviceManager::TaskRun* DeviceManager::taskRun(quint64 number)
@@ -7479,6 +7647,7 @@ void DeviceManager::endTask(quint64 number, const QString& result, const QString
     const bool retry = result == u"failed" && entry != nullptr && entry->onError == u"retry" && run->attempt == 0;
     const ProblemText::Message scriptProblem = ProblemText::forScript(message);
     const QString shown = scriptProblem.summary.isEmpty() ? message : scriptProblem.summary;
+    finishTaskRecord(*run, result, shown, scriptProblem);
     qInfo("task %s on %s: %s%s%s", qUtf8Printable(run->name), qUtf8Printable(run->phone), qUtf8Printable(result),
           message.isEmpty() ? "" : ": ", qUtf8Printable(message));
     recordTaskRun(QVariantMap{{QStringLiteral("task"), run->task},
@@ -7504,6 +7673,7 @@ void DeviceManager::endTask(quint64 number, const QString& result, const QString
     const bool scheduled = run->scheduled;
     const bool woke = run->woke;
     const bool sleepAfter = entry != nullptr && entry->sleepAfter;
+    restoreTaskProfile(*run);
     run.reset();
     emit taskRunsChanged();
     QString reason = message;
@@ -7542,13 +7712,16 @@ void DeviceManager::stopTask(const QString& id, const QString& serial)
 
 void DeviceManager::clearTaskHistory()
 {
-    if (m_taskHistory.isEmpty()) {
+    if (m_taskHistory.isEmpty() && (m_records == nullptr || m_records->runs()->count() == 0)) {
         return;
     }
     const QVariantList before = m_taskHistory;
     m_taskHistory.clear();
     if (m_tasks != nullptr) {
         m_tasks->saveHistory(m_taskHistory);
+    }
+    if (m_records != nullptr) {
+        static_cast<void>(m_records->clearAll());
     }
     emit taskRunsChanged();
     if (UndoActions* undo = UndoActions::instance()) {
@@ -7561,6 +7734,54 @@ void DeviceManager::clearTaskHistory()
             return QString{};
         });
     }
+}
+
+void DeviceManager::restoreTaskProfile(TaskRun& run)
+{
+    if (!run.profileSwapped) {
+        return;
+    }
+    run.profileSwapped = false;
+    const int index = indexOf(run.serial);
+    if (index < 0) {
+        return;
+    }
+    Row& row = m_rows[static_cast<std::size_t>(index)];
+    if (row.profileId == run.savedProfile) {
+        return;
+    }
+    selectProfile(row, run.savedProfile, false);
+}
+
+void DeviceManager::finishTaskRecord(TaskRun& run, const QString& result, const QString& shown,
+                                     const ProblemText::Message& problem)
+{
+    if (m_records == nullptr || run.record.isEmpty()) {
+        return;
+    }
+    QString errorStep;
+    QStringList errorArgs;
+    const bool failed = result == u"failed";
+    if (failed) {
+        const QString code = problem.code.isEmpty() ? run.errorCode : problem.code;
+        const QString text = shown.isEmpty() ? run.errorMessage : shown;
+        errorStep = run.stepKey;
+        if (run.stepStarted != 0) {
+            closeTaskStep(run, QStringLiteral("failed"), code, text, {});
+            errorStep = run.stepKey;
+        }
+        if (errorStep.isEmpty()) {
+            errorStep = run.errorNode.isEmpty() ? run.errorFile : run.errorNode;
+        }
+        if (!code.isEmpty()) {
+            errorArgs = {text};
+        }
+        m_records->end(run.record, result, text, errorStep, code, errorArgs);
+    } else {
+        closeTaskStep(run, result == u"done" ? QStringLiteral("done") : QStringLiteral("stopped"), {}, {}, {});
+        m_records->end(run.record, result, shown, {}, {}, {});
+    }
+    run.record.clear();
 }
 
 void DeviceManager::stopTasksOn(const QString& serial, const QString& result)
@@ -7944,6 +8165,65 @@ QString DeviceManager::openTaskLogic(const QString& id)
     }
     bench->setTask(id);
     return {};
+}
+
+QString DeviceManager::openTaskStep(const QString& runId)
+{
+    if (m_records == nullptr) {
+        return tr("Run records are not open");
+    }
+    const QVariantMap summary = m_records->summaryOf(runId);
+    if (summary.isEmpty()) {
+        return tr("This run record is no longer there");
+    }
+    m_records->openRun(runId);
+    const QString task = summary.value(QStringLiteral("task")).toString();
+    const TaskEntry* entry = m_tasks != nullptr ? m_tasks->find(task) : nullptr;
+    if (entry == nullptr) {
+        return tr("This task is no longer there");
+    }
+    if (entry->readOnly) {
+        return tr("%1 comes with an extension: copy it to your tasks to change its logic").arg(entry->name);
+    }
+    ScriptWorkbench* bench = openWorkbench(entry->folder, entry->name);
+    if (bench == nullptr) {
+        return tr("The logic of %1 cannot be opened").arg(entry->name);
+    }
+    bench->setTask(task);
+    const QVariantMap place = taskStepPlace(runId);
+    const QString file = place.value(QStringLiteral("file")).toString();
+    const QString node = place.value(QStringLiteral("node")).toString();
+    if (!file.isEmpty() && !file.endsWith(QStringLiteral(".gsbp"), Qt::CaseInsensitive)) {
+        bench->reveal(QDir(entry->folder).filePath(file), place.value(QStringLiteral("line")).toInt(),
+                      place.value(QStringLiteral("column")).toInt());
+    } else if (!node.isEmpty() || !file.isEmpty()) {
+        bench->reveal(QDir(entry->folder).filePath(file.isEmpty() ? QStringLiteral("task.gsbp") : file), 0, 0);
+    }
+    return {};
+}
+
+QVariantMap DeviceManager::taskStepPlace(const QString& runId)
+{
+    if (m_records == nullptr) {
+        return {};
+    }
+    const QVariantMap summary = m_records->summaryOf(runId);
+    if (summary.isEmpty()) {
+        return {};
+    }
+    m_records->openRun(runId);
+    const TaskStepsModel* steps = m_records->steps();
+    if (steps->count() == 0) {
+        return {};
+    }
+    int at = steps->count() - 1;
+    for (int row = steps->count() - 1; row >= 0; --row) {
+        if (steps->stepAt(row).value(QStringLiteral("result")).toString() == u"failed") {
+            at = row;
+            break;
+        }
+    }
+    return steps->stepAt(at);
 }
 
 bool DeviceManager::syncable(const Row& row)

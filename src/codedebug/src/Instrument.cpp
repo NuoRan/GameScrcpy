@@ -384,6 +384,7 @@ private:
     void generate();
     void generateChain(const Chain& chain);
     [[nodiscard]] std::string probeText(std::uint32_t offset, bool async);
+    [[nodiscard]] std::string functionName(const Node* function) const;
     void add(std::size_t offset, int phase, int rank, std::string text);
 
     const Node* m_program = nullptr;
@@ -397,6 +398,7 @@ private:
     std::vector<const Node*> m_events;
     std::vector<Insertion> m_insertions;
     std::set<const Node*> m_wrapped;
+    std::string m_member;
     bool m_inClass = false;
 };
 
@@ -533,6 +535,7 @@ void Instrumenter::event(const Node* statement)
 void Instrumenter::classPage(const Node* classNode)
 {
     const bool saved = m_inClass;
+    const std::string savedMember = m_member;
     m_inClass = true;
     for (const Node* member : classNode->items) {
         if (member->kind != Kind::ClassMember || !member->has(flag::kMethod) || member->has(flag::kGetter)
@@ -546,8 +549,10 @@ void Instrumenter::classPage(const Node* classNode)
             setupPage(member->value);
             continue;
         }
+        m_member = name;
         functionPage(member->value);
     }
+    m_member = savedMember;
     m_inClass = saved;
 }
 
@@ -989,9 +994,11 @@ void Instrumenter::generateChain(const Chain& chain)
         }
         const Node* expression = chain.statements.front();
         const std::string where = m_lines.position(chain.function->start);
+        const std::string named = functionName(chain.function);
         m_result.probes.push_back({where, "entry", chain.async});
         add(expression->start, 1, chain.depth * 2,
-            "{const __gsf=__gs.enter(\"" + where + "\");try{" + probeText(expression->start, chain.async) + "return (");
+            "{" + named + "const __gsf=__gs.enter(\"" + where + "\");try{" + probeText(expression->start, chain.async) +
+                "return (");
         add(expression->end, 0, -chain.depth, ")}finally{__gs.exit(__gsf)}}");
         return;
     }
@@ -999,8 +1006,9 @@ void Instrumenter::generateChain(const Chain& chain)
         && m_wrapped.insert(chain.function).second) {
         const Node* body = chain.function->body;
         const std::string where = m_lines.position(chain.function->start);
+        const std::string named = functionName(chain.function);
         m_result.probes.push_back({where, "entry", chain.async});
-        add(body->start + 1, 1, chain.depth * 2, "const __gsf=__gs.enter(\"" + where + "\");try{");
+        add(body->start + 1, 1, chain.depth * 2, named + "const __gsf=__gs.enter(\"" + where + "\");try{");
         add(body->end - 1, 0, -chain.depth, "}finally{__gs.exit(__gsf)}");
     }
     if (chain.form == Form::Single) {
@@ -1024,6 +1032,26 @@ std::string Instrumenter::probeText(std::uint32_t offset, bool async)
     m_result.probes.push_back({where, "statement", async});
     return async ? "if(__gs.probe(\"" + where + "\"," + values + "))await __gs.pause(\"" + where + "\");"
                  : "__gs.probe(\"" + where + "\"," + values + ");";
+}
+
+std::string Instrumenter::functionName(const Node* function) const
+{
+    std::string name = m_member;
+    if (name.empty() && function != nullptr && function->target != nullptr &&
+        function->target->kind == Kind::Identifier) {
+        name = std::string(function->target->text);
+    }
+    if (name.empty() || function == nullptr) {
+        return {};
+    }
+    std::string quoted;
+    for (const char c : name) {
+        if (c == '"' || c == '\\') {
+            quoted += '\\';
+        }
+        quoted += c;
+    }
+    return "__gs.named(\"" + m_lines.position(function->start) + "\",\"" + quoted + "\");";
 }
 
 void Instrumenter::add(std::size_t offset, int phase, int rank, std::string text)
