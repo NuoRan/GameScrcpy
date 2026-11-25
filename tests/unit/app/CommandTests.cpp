@@ -60,6 +60,7 @@ public:
     }
     void disconnectDevice(const QString& serial) override { calls.append(QStringLiteral("disconnect ") + serial); }
     void showWindow(const QString& serial) override { calls.append(QStringLiteral("show ") + serial); }
+    void showAdbConsole(const QString& serial) override { calls.append(QStringLiteral("console ") + serial); }
     void setTransport(const QString& serial, int transport) override
     {
         calls.append(QStringLiteral("transport %1 %2").arg(serial).arg(transport));

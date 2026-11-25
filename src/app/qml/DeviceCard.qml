@@ -118,6 +118,7 @@ Card {
     DeviceCommand { id: networkCommand; command: "device.network" }
     DeviceCommand { id: settingsCommand; command: "device.settings" }
     DeviceCommand { id: appsCommand; command: "device.apps" }
+    DeviceCommand { id: adbConsoleCommand; command: "device.adbConsole" }
     DeviceCommand { id: desktopCommand; command: "device.desktop" }
     DeviceCommand { id: filesCommand; command: "device.files" }
     DeviceCommand { id: screenshotCommand; command: "device.screenshot" }
@@ -560,6 +561,7 @@ Card {
                                                      || followCommand.enabled || backCommand.enabled
                                                      || endWirelessCommand.enabled || networkCommand.enabled
                                                      || screenshotCommand.enabled || rebootCommand.enabled
+                                                     || adbConsoleCommand.enabled
                                                      || connectWithoutWindowCommand.enabled
                                                      || card.isCapture || card.menuActions.length > 0
 
@@ -624,6 +626,10 @@ Card {
                             commandState: screenshotCommand
                         }
                         CommandMenuItem {
+                            objectName: "deviceAdbConsole"
+                            commandState: adbConsoleCommand
+                        }
+                        CommandMenuItem {
                             objectName: "deviceScreenshotCopy"
                             commandState: screenshotCopyCommand
                         }
@@ -653,7 +659,7 @@ Card {
                         }
                         MenuSeparator {
                             visible: (appsCommand.enabled || filesCommand.enabled || screenshotCommand.enabled
-                                      || rebootCommand.enabled)
+                                      || rebootCommand.enabled || adbConsoleCommand.enabled)
                                      && (screenCommand.enabled || followCommand.enabled || backCommand.enabled)
                         }
                         CommandMenuItem { commandState: screenCommand }

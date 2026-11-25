@@ -97,6 +97,7 @@ enum class RowSource : std::uint8_t { Adb, Aoa, Capture, Provided, Transported, 
 
 class AppActions;
 enum class PackageAction : std::uint8_t;
+class AdbConsole;
 class AppCatalog;
 class AppSettings;
 class AoaSession;
@@ -311,6 +312,7 @@ public:
     Q_INVOKABLE void closeDraftPreview(const QString& serial);
     bool openDraftPreviewAt(const QString& target, const QString& serial, QString& problem);
     Q_INVOKABLE void showAssistant(const QString& serial);
+    Q_INVOKABLE void showAdbConsole(const QString& serial);
     Q_INVOKABLE bool saveEditingAs(const QString& serial, const QString& name);
     Q_INVOKABLE bool restoreEditing(const QString& serial);
     Q_INVOKABLE bool restoreProfile(const QString& id);
@@ -959,6 +961,7 @@ private:
     AppActions* m_appActions = nullptr;
     QPointer<QWindow> m_visionWindow;
     QPointer<VisionWorkbench> m_vision;
+    std::map<QString, QPointer<QWindow>> m_consoles;
     QString m_materialsClient;
     QPointer<GridWindow> m_grid;
     LogicConsole m_logicConsole;

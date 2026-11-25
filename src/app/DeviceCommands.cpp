@@ -155,6 +155,13 @@ void addDeviceCommands(CommandTable& table, DeviceCommandHost& host, const UiReq
          .icon = "monitor",
          .enabled = served,
          .run = [&host](const DeviceFacts& facts) { host.showWindow(facts.serial); }});
+    add(table, host,
+        {.id = "device.adbConsole",
+         .title = GS_TRANSLATE_NOOP("Commands", "ADB console…"),
+         .keywords = GS_TRANSLATE_NOOP("Commands", "adb shell terminal logcat log console command"),
+         .icon = "terminal",
+         .enabled = [](const DeviceFacts& facts) { return facts.adbConsole; },
+         .run = [&host](const DeviceFacts& facts) { host.showAdbConsole(facts.serial); }});
 
     struct Variant {
         const char* id;

@@ -749,6 +749,9 @@ Window {
                 rail.currentIndex = 0
                 devicesPage.showAppsForDisplay(target)
                 break
+            case "device.adbConsole":
+                DeviceManager.showAdbConsole(target)
+                break
             case "device.desktop":
                 DeviceManager.openDesktop(target)
                 break
