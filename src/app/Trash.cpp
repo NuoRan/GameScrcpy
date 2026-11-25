@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <functional>
 #include <system_error>
 
 namespace gs::app {
@@ -45,12 +46,15 @@ QString makeId(const QString& kind, const QDateTime& at, int serial)
 
 bool inside(const std::filesystem::path& path, const std::filesystem::path& folder)
 {
-    const std::filesystem::path relative = path.lexically_normal().lexically_relative(folder.lexically_normal());
-    if (relative.empty()) {
-        return true;
+    const std::filesystem::path cleaned = path.lexically_normal();
+    const std::filesystem::path root = folder.lexically_normal();
+    auto mine = cleaned.begin();
+    for (auto each = root.begin(); each != root.end(); ++each, ++mine) {
+        if (mine == cleaned.end() || *mine != *each) {
+            return false;
+        }
     }
-    const auto first = relative.begin();
-    return first == relative.end() || *first != "..";
+    return true;
 }
 
 bool moveAcrossVolumes(const std::filesystem::path& from, const std::filesystem::path& to, std::error_code& error)
@@ -86,10 +90,9 @@ QString freeNeighbour(const QString& path)
 {
     const QFileInfo info(path);
     const QString folder = info.absolutePath();
-    const QString base = info.isDir() ? info.fileName() : info.completeBaseName();
-    const QString suffix = info.isDir() ? QString() : QStringLiteral(".") + info.suffix();
+    const QString base = info.fileName();
     for (int copy = 2; copy < 10'000; ++copy) {
-        const QString candidate = QDir(folder).filePath(QStringLiteral("%1 (%2)%3").arg(base).arg(copy).arg(suffix));
+        const QString candidate = QDir(folder).filePath(QStringLiteral("%1 (%2)").arg(base).arg(copy));
         if (!QFileInfo::exists(candidate)) {
             return candidate;
         }

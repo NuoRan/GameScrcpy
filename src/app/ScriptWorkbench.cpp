@@ -11,6 +11,7 @@
 #include "ProfileLibrary.h"
 #include "QtConversions.h"
 #include "Recordings.h"
+#include "Trash.h"
 
 #include <gs/bp/Blueprint.h>
 #include <gs/bp/Folder.h>
@@ -1873,7 +1874,12 @@ QString ScriptWorkbench::deleteFile(const QString& path)
         }
         closeDocument(opened);
     }
-    if (!QFile::moveToTrash(file)) {
+    if (Trash* trash = Trash::instance()) {
+        const auto put = trash->keep(file, QStringLiteral("file"), QDir(m_folder).relativeFilePath(file), m_name);
+        if (!put.ok()) {
+            return tr("%1 could not be deleted").arg(clean);
+        }
+    } else if (!QFile::moveToTrash(file)) {
         return tr("%1 could not be deleted").arg(clean);
     }
     rescan();
