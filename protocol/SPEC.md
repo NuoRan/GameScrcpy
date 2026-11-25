@@ -373,6 +373,8 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
 
 21 用于设置本身不成立的参数：`ConfigureVideo` 的裁剪框放在这块显示器之外（含 `cropX + cropWidth` 超过自然宽度、`cropY + cropHeight` 超过自然高度、只有宽或只有高一项为 0）时回 `Notice(error, Video, InvalidParameter)`，服务端不夹紧、不裁剪、不开始采集，客户端把这句原因写在该手机的裁剪设置行上。
 
+"选中的显示器不在这台手机上了"与"点名的编码器不在这台手机上"都用 13 `NotFound`（`topic` 11）：客户端看 `Welcome.displays` 里有没有选中的编号来区分——没有就是显示器没了，有的就是编码器的问题。服务端两种情形都回 `Notice(error, Video, NotFound)`，不静默换回主显示器、不改设置、不开始采集。
+
 19、20 不是失败（ADR-0054）：链路比编码器能压到的最低输出还窄时，服务端降低视频的分辨率或帧率，每降一级发一条警告级的 `Notice(VideoReduced)`；逐级恢复到用户设定时发一条信息级的 `Notice(VideoRestored)`。`message` 是给日志看的英文说明，客户端按错误码显示本地化的轻提示，当前帧尺寸照常来自会话描述。
 
 `Notice` 的 `topic` 说明这条通知出自哪个操作，客户端据此分派（哪个操作失败决定了界面怎么处理），不得从 `message` 的英文正文推断：0 = 未指明（只按 `code` 处理）、1 = 带 `on` 的 `SetShowTouches`、2 = `SystemPanel`、3 = `StartHome`、4 = 带 `onVideoDisplay` 的 `StartApp`、5 = 剪贴板（`SetClipboard`、`GetClipboard` 与双方共有的文本）、6 = 输入注入（含 UHID 之外的手势、按键与文字）、7 = 保持唤醒（启动参数 `stayAwake`）、8 = `SetDisplayPower`、9 = `SetOrientation`、10 = 声音（`ConfigureAudio` 与音频通道）、11 = 画面（`ConfigureVideo`、编码器、画面优先与链路降级）。`code` 仍是失败的分类（同第 8 章），`topic` 与 `code` 一起确定客户端的行为：同一个 `topic` 下不同 `code` 的区别（例如 `permissionDenied` 与 `unsupportedAndroid`）照旧按错误码处理。新增失败路径时必须给出这两者，`message` 只作详情与日志。
