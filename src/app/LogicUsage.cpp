@@ -194,7 +194,11 @@ void LogicUsage::find(const QString& key)
 
 void LogicUsage::setCurrentFile(QString path)
 {
-    const QString clean = QDir::cleanPath(QDir::fromNativeSeparators(std::move(path)));
+    QString clean = QDir::cleanPath(QDir::fromNativeSeparators(std::move(path)));
+    const QString root = m_folder + u'/';
+    if (clean.startsWith(root, Qt::CaseInsensitive)) {
+        clean = clean.mid(root.size());
+    }
     if (clean == m_current) {
         return;
     }
