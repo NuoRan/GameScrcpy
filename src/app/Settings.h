@@ -616,6 +616,43 @@ struct Screenshots {
     friend bool operator==(const Screenshots&, const Screenshots&) = default;
 };
 
+enum class TaskRecordKeep : std::uint8_t { Days, Runs };
+inline constexpr std::array<std::string_view, 2> kTaskRecordKeepNames{"days", "runs"};
+
+struct TaskRecordRetention {
+    static constexpr std::int64_t kLongestKeepDays = 3650;
+    static constexpr std::int64_t kMostKeptRuns = 1000;
+
+    TaskRecordKeep keep = TaskRecordKeep::Days;
+    std::int64_t keepDays = 30;
+    std::int64_t keepRuns = 100;
+
+    template <typename V, typename Self>
+    static void visit(V& v, Self& m)
+    {
+        v.choice("keep", m.keep, kTaskRecordKeepNames,
+                 {.title = GS_TRANSLATE_NOOP("Settings", "Keep task run records for"),
+                  .description = GS_TRANSLATE_NOOP("Settings", "Each run of a task keeps its steps and a picture of "
+                                                               "each step. Older records are removed when GameScrcpy "
+                                                               "starts."),
+                  .keywords = GS_TRANSLATE_NOOP("Settings", "task run record history keep days expiry steps pictures "
+                                                            "disk"),
+                  .live = true});
+        v.integer("keepDays", m.keepDays, 1, kLongestKeepDays,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Days to keep task run records"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Used when they are kept by time."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "task run record days keep expiry history"),
+                   .live = true});
+        v.integer("keepRuns", m.keepRuns, 1, kMostKeptRuns,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Runs to keep for each task"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Used when they are kept by count."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "task run record count keep runs history"),
+                   .live = true});
+    }
+
+    friend bool operator==(const TaskRecordRetention&, const TaskRecordRetention&) = default;
+};
+
 struct Files {
     static constexpr std::size_t kMaxFolderLength = 256;
     static constexpr std::string_view kDefaultPushFolder = "/sdcard/Download";
@@ -1097,6 +1134,7 @@ struct Settings {
     Picture picture;
     Capture capture;
     Screenshots screenshots;
+    TaskRecordRetention taskRecords;
     Files files;
     Companion companion;
     WindowPlacement hubWindow;
@@ -1134,6 +1172,7 @@ struct Settings {
         v.object("picture", m.picture, Page::Input);
         v.object("capture", m.capture, Page::Video);
         v.object("screenshots", m.screenshots, Page::Video);
+        v.object("taskRecords", m.taskRecords, Page::Video);
         v.object("files", m.files, Page::General);
         v.object("companion", m.companion, Page::Input);
         v.object("hubWindow", m.hubWindow);

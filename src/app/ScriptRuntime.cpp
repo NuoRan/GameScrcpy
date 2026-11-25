@@ -2169,6 +2169,25 @@ public:
         GlobalBoard::instance().set(m_deviceKey, std::string(name), std::string(json));
     }
 
+    void stepped(std::string_view file, std::string_view position, std::string_view function) override
+    {
+        if (m_runtime == nullptr) {
+            return;
+        }
+        const QString where = QString::fromUtf8(file.data(), static_cast<qsizetype>(file.size()));
+        const QString point = QString::fromUtf8(position.data(), static_cast<qsizetype>(position.size()));
+        const QString named = QString::fromUtf8(function.data(), static_cast<qsizetype>(function.size()));
+        const QStringList parts = point.split(u':');
+        const int line = parts.value(0).toInt();
+        const int column = parts.value(1).toInt();
+        QMetaObject::invokeMethod(
+            m_runtime,
+            [runtime = m_runtime, where, line, column, named] {
+                emit runtime->codeStepped(where, line, column, named);
+            },
+            Qt::QueuedConnection);
+    }
+
     std::string app(std::string_view request, std::string_view json) override
     {
         if (!allowedApp(request)) {
@@ -2205,6 +2224,20 @@ public:
             const QString text = QJsonDocument::fromJson(wrapped).array().at(0).toString();
             QMetaObject::invokeMethod(
                 m_runtime, [runtime = m_runtime, text] { emit runtime->progressed(text); }, Qt::QueuedConnection);
+            return "true";
+        }
+        if (request == "taskStep") {
+            const QByteArray asked(json.data(), static_cast<qsizetype>(json.size()));
+            const QJsonObject step = QJsonDocument::fromJson(asked).object();
+            const QString node = step.value(QStringLiteral("node")).toString();
+            const QString name = step.value(QStringLiteral("name")).toString();
+            QMetaObject::invokeMethod(
+                m_runtime,
+                [runtime = m_runtime, node, name] {
+                    emit runtime->stepped(QVariantList{QVariantMap{{QStringLiteral("node"), node},
+                                                                   {QStringLiteral("name"), name}}});
+                },
+                Qt::QueuedConnection);
             return "true";
         }
         if (request == "hints") {
@@ -3093,6 +3126,15 @@ void ScriptRuntime::setDebugging(bool on)
     reload();
 }
 
+void ScriptRuntime::setRecordSteps(bool on)
+{
+    if (on == m_recordSteps) {
+        return;
+    }
+    m_recordSteps = on;
+    reload();
+}
+
 void ScriptRuntime::setBreakpoints(const QStringList& places)
 {
     m_breakpoints = places;
@@ -3173,7 +3215,7 @@ void ScriptRuntime::load()
         source.permissions = m_source.permissions;
         source.phone = m_lane->channel() != nullptr;
     }
-    if (m_debugging) {
+    if (m_debugging || m_recordSteps) {
         source.transform = [](const std::string& module, const std::string& code, std::string& problem) {
             return instrumentModule(module, code, problem);
         };

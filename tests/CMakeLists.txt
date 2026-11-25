@@ -640,6 +640,7 @@ if(GS_BUILD_APP)
             unit/app/SystemPanelServiceTests.cpp
             unit/app/TaskExamplesTests.cpp
             unit/app/TaskLibraryTests.cpp
+            unit/app/TaskRecordsTests.cpp
             unit/app/ThreadLifetimeTests.cpp
             unit/app/TouchBoxSessionTests.cpp
             unit/app/TouchSinkContractTests.cpp
@@ -940,6 +941,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/SystemPanelService.h"
             "${PROJECT_SOURCE_DIR}/src/app/TaskLibrary.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/TaskLibrary.h"
+            "${PROJECT_SOURCE_DIR}/src/app/TaskRecords.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/TaskRecords.h"
             "${PROJECT_SOURCE_DIR}/src/app/ThemeTokens.h"
             "${PROJECT_SOURCE_DIR}/src/app/TouchBoxSession.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/TouchBoxSession.h"

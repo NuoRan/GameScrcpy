@@ -5017,6 +5017,7 @@ inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
             error.gsNode = id;
             throw error;
         }
+        appCall("taskStep", { node: String(id), name: String(title === undefined ? id : title) });
     };
     const bpWait = (t) => {
         t.f.root.steps = 0;

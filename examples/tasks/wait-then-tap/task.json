@@ -5,5 +5,22 @@
     "schedule": {
         "mode": "manual",
         "time": "08:00"
+    },
+    "about": {
+        "steps": [
+            "Wait until the picture shows up",
+            "Tap where it is, or the place you chose",
+            "Write a line to the log when it does not show up in time"
+        ],
+        "materials": [
+            "A picture cut from the mirrored picture, in the task's res folder"
+        ],
+        "params": {
+            "picture": "The picture to wait for.",
+            "waitMs": "How long the picture may take to show up.",
+            "tapPicture": "Tap where the picture is, or a place of your own.",
+            "atX": "Where to tap across, when not tapping the picture.",
+            "atY": "Where to tap down, when not tapping the picture."
+        }
     }
 }

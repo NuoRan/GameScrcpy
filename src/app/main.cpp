@@ -580,6 +580,7 @@ int main(int argc, char* argv[])
     }
     gs::app::TaskLibrary tasks(data / "tasks");
     tasks.setExamplesFolder((QCoreApplication::applicationDirPath() + u"/tasks"_s).toStdWString());
+    gs::app::TaskRecords taskRecords(data);
     gs::app::InputReadGrants inputGrants(data / "input-read.json");
     inputGrants.follow(profiles, tasks);
     gs::app::ComponentLibrary components((QCoreApplication::applicationDirPath() + u"/components"_s).toStdWString(),
@@ -718,6 +719,17 @@ int main(int argc, char* argv[])
     devices.setScriptStore(data / "script-store");
     devices.setProfileLibrary(&profiles);
     devices.setTaskLibrary(&tasks);
+    devices.setTaskRecords(&taskRecords);
+    const auto applyTaskRecords = [&settings, &taskRecords] {
+        const QVariantMap values = settings.values();
+        gs::app::TaskRetention retention;
+        retention.mode = values.value(QStringLiteral("taskRecords.keep"), QStringLiteral("days")).toString();
+        retention.days = values.value(QStringLiteral("taskRecords.keepDays"), 30).toInt();
+        retention.count = values.value(QStringLiteral("taskRecords.keepRuns"), 100).toInt();
+        taskRecords.setRetention(retention);
+    };
+    applyTaskRecords();
+    QObject::connect(&settings, &gs::app::AppSettings::valuesChanged, &taskRecords, applyTaskRecords);
     devices.setComponentLibrary(&components);
     gs::app::ExtensionLogic extensionLogic(data / "script-store");
     extensionLogic.setScripts(extensions.scripts());

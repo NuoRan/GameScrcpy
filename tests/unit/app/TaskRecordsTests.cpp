@@ -1,0 +1,259 @@
+#include "TaskLibrary.h"
+#include "TaskRecords.h"
+
+#include <doctest/doctest.h>
+
+#include <QColor>
+#include <QDir>
+#include <QFile>
+#include <QImage>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QString>
+#include <QStringList>
+#include <QTemporaryDir>
+#include <QVariantList>
+#include <QVariantMap>
+
+#include <filesystem>
+#include <fstream>
+#include <utility>
+#include <vector>
+
+using gs::app::TaskEntry;
+using gs::app::TaskLibrary;
+using gs::app::TaskRecords;
+using gs::app::TaskRetention;
+using gs::app::TaskRunStep;
+
+namespace {
+
+std::filesystem::path pathOf(const QTemporaryDir& dir)
+{
+    return {dir.path().toStdWString()};
+}
+
+constexpr qint64 kDay = 24 * 60 * 60 * 1000;
+
+QImage smallPicture()
+{
+    QImage picture(8, 8, QImage::Format_RGB32);
+    picture.fill(QColor(40, 80, 160));
+    return picture;
+}
+
+QString startRun(TaskRecords& records, const QString& task, qint64 atMs)
+{
+    return records.begin(task, QStringLiteral("Farm"), QStringLiteral("gs-demo"), QStringLiteral("Demo"),
+                         atMs);
+}
+
+}
+
+TEST_CASE("R12: a run records every step with its name and a picture of that moment")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    TaskRecords records(pathOf(root));
+    const qint64 at = 1'790'000'000'000;
+    const QString run = startRun(records, QStringLiteral("farm"), at);
+    REQUIRE_FALSE(run.isEmpty());
+
+    TaskRunStep first;
+    first.name = QStringLiteral("进入大厅");
+    first.node = QStringLiteral("n2");
+    first.file = QStringLiteral("task.gsbp");
+    first.startedMs = at;
+    REQUIRE(records.step(run, first, smallPicture()));
+
+    TaskRunStep second;
+    second.name = QStringLiteral("选择副本");
+    second.node = QStringLiteral("n3");
+    second.file = QStringLiteral("task.gsbp");
+    second.startedMs = at + 1000;
+    REQUIRE(records.step(run, second, {}));
+
+    records.end(run, QStringLiteral("failed"), QStringLiteral("waited 60 s"), QStringLiteral("node:n3"),
+                QStringLiteral("GS-API-030"), {QStringLiteral("60")});
+
+    const QVariantList runs = records.summariesOf(QStringLiteral("farm"));
+    REQUIRE(runs.size() == 1);
+    const QVariantMap summary = runs.front().toMap();
+    CHECK(summary.value(QStringLiteral("result")).toString() == QStringLiteral("failed"));
+    CHECK(summary.value(QStringLiteral("errorStep")).toString() == QStringLiteral("node:n3"));
+    CHECK(summary.value(QStringLiteral("errorCode")).toString() == QStringLiteral("GS-API-030"));
+    CHECK(summary.value(QStringLiteral("stepCount")).toInt() == 2);
+
+    records.openRun(run);
+    REQUIRE(records.steps()->count() == 2);
+    const QVariantMap firstStep = records.steps()->stepAt(0);
+    CHECK(firstStep.value(QStringLiteral("name")).toString() == QStringLiteral("进入大厅"));
+    CHECK_FALSE(firstStep.value(QStringLiteral("frame")).toString().isEmpty());
+    CHECK(QFile::exists(firstStep.value(QStringLiteral("frame")).toString()));
+    const QVariantMap secondStep = records.steps()->stepAt(1);
+    CHECK(secondStep.value(QStringLiteral("code")).toString().isEmpty());
+
+    const TaskRecords reread(pathOf(root));
+    REQUIRE(reread.summariesOf(QStringLiteral("farm")).size() == 1);
+    const QVariantMap again = reread.summariesOf(QStringLiteral("farm")).front().toMap();
+    CHECK(again.value(QStringLiteral("stepCount")).toInt() == 2);
+    CHECK(again.value(QStringLiteral("runId")).toString() == run);
+    reread.openRun(run);
+    CHECK(reread.steps()->count() == 2);
+    CHECK(reread.steps()->stepAt(0).value(QStringLiteral("name")).toString() == QStringLiteral("进入大厅"));
+}
+
+TEST_CASE("R12: records older than the days kept are removed when they open, and a run still going stays")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const qint64 now = 1'790'000'000'000;
+    {
+        TaskRecords records(pathOf(root));
+        const QString old = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                          QStringLiteral("A"), now - 40 * kDay);
+        REQUIRE_FALSE(old.isEmpty());
+        records.end(old, QStringLiteral("done"), {}, {}, {}, {});
+        const QString fresh = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                            QStringLiteral("A"), now - 2 * kDay);
+        REQUIRE_FALSE(fresh.isEmpty());
+        records.end(fresh, QStringLiteral("done"), {}, {}, {}, {});
+        CHECK(records.runs()->count() == 2);
+    }
+    TaskRecords later(pathOf(root));
+    CHECK(later.runs()->count() == 2);
+    TaskRetention keep;
+    keep.mode = QStringLiteral("days");
+    keep.days = 30;
+    later.setRetention(keep, now);
+    const QVariantList runs = later.summariesOf({});
+    REQUIRE(runs.size() == 1);
+    CHECK(runs.front().toMap().value(QStringLiteral("startedMs")).toLongLong() == now - 2 * kDay);
+}
+
+TEST_CASE("R12: a run still going is not removed by the expiry pass")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const qint64 now = 1'790'000'000'000;
+    TaskRecords records(pathOf(root));
+    const QString old = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                      QStringLiteral("A"), now - 40 * kDay);
+    REQUIRE_FALSE(old.isEmpty());
+    TaskRetention keep;
+    keep.mode = QStringLiteral("days");
+    keep.days = 30;
+    records.setRetention(keep, now);
+    CHECK(records.summariesOf(QStringLiteral("farm")).size() == 1);
+}
+
+TEST_CASE("R12: keeping a number of runs drops the oldest of each task")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const qint64 now = 1'790'000'000'000;
+    TaskRecords records(pathOf(root));
+    for (int i = 0; i < 4; ++i) {
+        const QString run = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                          QStringLiteral("A"), now - (10 - i) * 1000);
+        records.end(run, QStringLiteral("done"), {}, {}, {}, {});
+    }
+    const QString other = records.begin(QStringLiteral("check-in"), QStringLiteral("Check-in"), QStringLiteral("a"),
+                                        QStringLiteral("A"), now - 5000);
+    records.end(other, QStringLiteral("done"), {}, {}, {}, {});
+    CHECK(records.runs()->count() == 5);
+    TaskRetention keep;
+    keep.mode = QStringLiteral("runs");
+    keep.count = 2;
+    records.setRetention(keep, now);
+    CHECK(records.summariesOf(QStringLiteral("farm")).size() == 2);
+    CHECK(records.summariesOf(QStringLiteral("check-in")).size() == 1);
+}
+
+TEST_CASE("R12: the old run history file is still read, and clearing a task drops only its own records")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const std::filesystem::path tasks = pathOf(root) / "tasks";
+    std::filesystem::create_directories(tasks);
+    {
+        std::ofstream file(tasks.parent_path() / "task-history.json");
+        file << R"([{"task":"farm","name":"Farm","phone":"Demo","result":"done","whenMs":1790000000000,)"
+             << R"("durationMs":4200},{"task":"check-in","name":"Check-in","result":"missed",)"
+             << R"("whenMs":1790000005000,"durationMs":0}])";
+    }
+    const TaskLibrary library(tasks);
+    REQUIRE(library.tasks().isEmpty());
+    const QVariantList history = library.history();
+    REQUIRE(history.size() == 2);
+
+    TaskRecords records(pathOf(root));
+    records.addLegacy(history);
+    CHECK(records.summariesOf(QStringLiteral("farm")).size() == 1);
+    CHECK(records.summariesOf(QStringLiteral("check-in")).size() == 1);
+    CHECK(records.summariesOf(QStringLiteral("farm")).front().toMap().value(QStringLiteral("message")).toString()
+              .isEmpty());
+
+    const QString run = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                      QStringLiteral("A"), 1'790'001'000'000);
+    records.end(run, QStringLiteral("done"), {}, {}, {}, {});
+    CHECK(records.clearTask(QStringLiteral("farm")));
+    CHECK(records.summariesOf(QStringLiteral("farm")).isEmpty());
+    CHECK(records.summariesOf(QStringLiteral("check-in")).size() == 1);
+}
+
+TEST_CASE("R12: a task remembers the profile it runs with, and the old task.json reads without one")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    TaskLibrary library(pathOf(root));
+    const QString id = library.add(QStringLiteral("Farm"));
+    REQUIRE_FALSE(id.isEmpty());
+    CHECK(library.find(id)->profile.isEmpty());
+    CHECK(library.setProfile(id, QStringLiteral("pubg-walk")));
+    CHECK(library.find(id)->profile == QStringLiteral("pubg-walk"));
+    CHECK(library.tasks().front().toMap().value(QStringLiteral("profile")).toString() == QStringLiteral("pubg-walk"));
+
+    const TaskLibrary reread(pathOf(root));
+    REQUIRE(reread.find(id) != nullptr);
+    CHECK(reread.find(id)->profile == QStringLiteral("pubg-walk"));
+    CHECK(reread.setProfile(id, {}));
+    CHECK(reread.find(id)->profile.isEmpty());
+
+    QFile file(QDir(reread.find(id)->folder).filePath(QStringLiteral("task.json")));
+    REQUIRE(file.open(QIODevice::ReadOnly));
+    const QJsonObject object = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    CHECK_FALSE(object.contains(QStringLiteral("profile")));
+}
+
+TEST_CASE("R12: an example explains its steps, the pictures it needs and what each setting does")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const std::filesystem::path examples = pathOf(root) / "examples";
+    const std::filesystem::path farm = examples / "daily-check-in";
+    std::filesystem::create_directories(farm / "res");
+    {
+        std::ofstream file(farm / "task.gsbp");
+        file << "{}";
+    }
+    {
+        std::ofstream file(farm / "task.json");
+        file << R"({"name":"Daily check-in","about":{"steps":["Open the app","Tap check-in"],)"
+             << R"("materials":["A picture of the button"],"params":{"app":"The package to open."}}})";
+    }
+    TaskLibrary library(pathOf(root) / "tasks");
+    library.setExamplesFolder(examples);
+    const QVariantList shelf = library.examples();
+    REQUIRE(shelf.size() == 1);
+    const QVariantMap example = shelf.front().toMap();
+    CHECK(example.value(QStringLiteral("steps")).toStringList()
+          == QStringList{QStringLiteral("Open the app"), QStringLiteral("Tap check-in")});
+    CHECK(example.value(QStringLiteral("materials")).toStringList() == QStringList{QStringLiteral("A picture of the button")});
+    const QVariantList hints = example.value(QStringLiteral("paramHints")).toList();
+    REQUIRE(hints.size() == 1);
+    CHECK(hints.front().toMap().value(QStringLiteral("name")).toString() == QStringLiteral("app"));
+    CHECK(hints.front().toMap().value(QStringLiteral("hint")).toString() == QStringLiteral("The package to open."));
+}

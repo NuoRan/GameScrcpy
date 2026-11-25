@@ -170,6 +170,7 @@ public:
     void reload();
     void setDebugging(bool on);
     [[nodiscard]] bool debugging() const noexcept { return m_debugging; }
+    void setRecordSteps(bool on);
     void setBreakpoints(const QStringList& places);
     void resumeDebug(quint64 pause, int mode);
     void answer(quint64 request, const QString& json);
@@ -204,6 +205,8 @@ signals:
     void saveWanted(quint64 request, const QVariantList& changes, std::shared_ptr<const gs::input::Profile> profile);
     void reported(const gs::app::LogicReport& report);
     void progressed(const QString& text);
+    void stepped(const QVariantList& steps);
+    void codeStepped(const QString& file, int line, int column, const QString& function);
     void ended(const QString& result, const QString& message);
     void debugHits(const QVariantList& hits);
     void debugPaused(const QVariantMap& pause);
@@ -247,6 +250,7 @@ private:
     QString m_lastError;
     QString m_shownError;
     bool m_sandboxed = false;
+    bool m_recordSteps = false;
 };
 
 }
