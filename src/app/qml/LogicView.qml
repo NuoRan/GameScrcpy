@@ -587,8 +587,14 @@ Item {
         for (const entry of blueprintModel.results ?? [])
             rows.push(entry)
         for (const entry of view.bench.problems ?? []) {
-            if (String(entry.source ?? "") !== "blueprint")
-                rows.push(entry)
+            if (String(entry.source ?? "") === "blueprint")
+                continue
+            const place = String(entry.file ?? "")
+            rows.push({ severity: String(entry.severity ?? ""),
+                        code: String(entry.code ?? ""),
+                        text: String(entry.message ?? ""),
+                        title: Number(entry.line ?? 0) > 0 ? place + ":" + Number(entry.line) : place,
+                        pageTitle: "", node: "", page: "", pin: "" })
         }
         compileResults.results = rows
         const at = compileChip.mapToItem(view, 0, compileChip.height)
