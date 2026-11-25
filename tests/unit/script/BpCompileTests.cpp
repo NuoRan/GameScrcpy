@@ -174,6 +174,14 @@ public:
         m_engine.frame();
     }
 
+    void touch(std::string_view id, bool down)
+    {
+        const char* frame = down ? R"({"touching":true,"stick":{"x":0,"y":0},"aiming":false,"walking":false,"cancelled":false,"cell":-1})"
+                                 : R"({"touching":false,"stick":{"x":0,"y":0},"aiming":false,"walking":false,"cancelled":false,"cell":-1})";
+        m_engine.event("status", std::string(id), frame);
+        m_engine.frame();
+    }
+
     void status(std::string_view id, std::string_view json)
     {
         m_engine.event("status", std::string(id), std::string(json));
@@ -2152,8 +2160,8 @@ TEST_CASE("R12: a default key file of a stick and a camera listens to the status
     cam.setControls({{.id = "camera", .name = "Look", .type = "Camera", .enabled = true, .props = "{}"}});
     cam.load(camera);
     cam.runTimers();
-    cam.component("camera", true);
-    cam.component("camera", false);
+    cam.touch("camera", true);
+    cam.touch("camera", false);
     cam.runTimers();
     CHECK_FALSE(cam.failed());
     CHECK(cam.presses().empty());
