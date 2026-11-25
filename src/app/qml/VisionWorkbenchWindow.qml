@@ -992,6 +992,7 @@ Window {
 
                     Tooltip {
                         text: root.bench.problem
+                        detail: root.bench.problemDetail
                         wanted: root.bench.problem !== "" && saveHover.hovered
                     }
 

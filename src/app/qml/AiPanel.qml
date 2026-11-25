@@ -789,7 +789,8 @@ Rectangle {
                 font.pixelSize: Theme.type.caption.size
 
                 Tooltip {
-                    text: entry.detail ?? ""
+                    text: entry.text
+                    detail: entry.detail ?? ""
                     wanted: (entry.detail ?? "") !== "" && noticeHover.hovered
                 }
 

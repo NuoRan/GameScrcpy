@@ -499,7 +499,6 @@ void McpServer::start()
     m_problemDetail.clear();
     if (pipeTaken(m_pipe)) {
         m_problem = ProblemText::of("mcp.pipe-taken", {m_pipe}).summary;
-        m_problemDetail = m_pipe;
         qWarning("mcp: the pipe %s is open in another program; not listening", qUtf8Printable(m_pipe));
         emit stateChanged();
         return;

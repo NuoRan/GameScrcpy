@@ -417,6 +417,7 @@ Card {
                 InlineAlert {
                     objectName: "cardProblemDetail"
                     Layout.fillWidth: true
+                    Layout.topMargin: Theme.space.xs
                     visible: card.problemDetail !== ""
                     tone: card.failed ? "bad" : "warn"
                     title: card.problem
