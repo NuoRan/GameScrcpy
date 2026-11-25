@@ -114,6 +114,7 @@ public:
 
     [[nodiscard]] session::SessionPhase phase() const noexcept { return m_phase; }
     [[nodiscard]] bool active() const noexcept;
+    [[nodiscard]] bool picturePresent() const noexcept { return m_pictureArrived.load(std::memory_order_relaxed); }
     [[nodiscard]] std::size_t controlBacklog() const noexcept;
     [[nodiscard]] std::size_t mergedInputs() const noexcept;
     [[nodiscard]] bool restartQueued() const noexcept { return m_restartTransport.has_value(); }
@@ -167,6 +168,7 @@ signals:
     void uhidStatus(quint16 id, int state, int vibration);
     void systemPanelFailed(bool unsupported);
     void restarted();
+    void pictureArrived();
     void videoRestarting();
     void videoDownsized(quint16 fromLongSide, quint16 toLongSide, bool encoderFailed);
 
@@ -212,6 +214,7 @@ private:
     const std::shared_ptr<render::FrameSlot> m_frames = std::make_shared<render::FrameSlot>();
     const std::shared_ptr<render::FrameSlot> m_benchFrames = std::make_shared<render::FrameSlot>();
     std::atomic<bool> m_benchFed{false};
+    std::atomic<bool> m_pictureArrived{false};
     const std::shared_ptr<media::FrameSnapshots> m_snapshots;
     SessionMetrics m_metrics;
     session::SessionPhase m_phase = session::SessionPhase::Idle;

@@ -939,6 +939,30 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
         return row.provided ? QString::fromStdString(row.provided->extension)
                : row.capture != nullptr ? QString::fromStdString(row.capture->sourceExtension)
                                         : QString();
+    case ConnectionStageRole: {
+        const ConnectionStage stage = connectionStageOf(row);
+        if (stage.empty()) {
+            return {};
+        }
+        return QVariantMap{{QStringLiteral("step"), stage.step},
+                           {QStringLiteral("done"), stage.done},
+                           {QStringLiteral("failed"), stage.failed},
+                           {QStringLiteral("waiting"), stage.waiting},
+                           {QStringLiteral("text"), stage.text},
+                           {QStringLiteral("steps"), stage.steps}};
+    }
+    case FixesRole:
+        return fixesOf(row);
+    case LastConnectionRole: {
+        const LastConnection last = lastConnectionOf(row);
+        if (last.way == settings::LinkWay::None) {
+            return {};
+        }
+        return QVariantMap{{QStringLiteral("way"), LastConnection::wayName(last.way)},
+                           {QStringLiteral("at"), static_cast<qint64>(last.at)},
+                           {QStringLiteral("text"), LastConnection::sentence(last)},
+                           {QStringLiteral("address"), last.address}};
+    }
     default:
         return {};
     }
@@ -2045,7 +2069,9 @@ QHash<int, QByteArray> DeviceManager::roleNames() const
             {ProvidedRole, "provided"},         {TransportedRole, "transported"},
             {WatchRole, "watchOnly"},           {UnavailableRole, "unavailableFeatures"},
             {SourceRole, "source"},             {InstanceRole, "instance"},
-            {SourceExtensionRole, "sourceExtension"}};
+            {SourceExtensionRole, "sourceExtension"},
+            {ConnectionStageRole, "connectionStage"}, {FixesRole, "fixes"},
+            {LastConnectionRole, "lastConnection"}};
 }
 
 void DeviceManager::connectDevice(const QString& serial)
@@ -2056,6 +2082,23 @@ void DeviceManager::connectDevice(const QString& serial)
 void DeviceManager::connectWithoutWindow(const QString& serial)
 {
     connectPhone(serial, true);
+}
+
+void DeviceManager::reconnectDevice(const QString& serial)
+{
+    const int index = indexOf(serial);
+    if (index < 0) {
+        return;
+    }
+    Row& row = m_rows[static_cast<std::size_t>(index)];
+    if (row.reach == DeviceReach::Online && row.state == adb::DeviceState::Device) {
+        connectDevice(serial);
+        return;
+    }
+    if (wirelessRow(row.source, row.serial) && !row.serial.contains(u"._adb-tls-connect._tcp")) {
+        qInfo("%s is offline; connecting to it again at %s", qUtf8Printable(row.name()), qUtf8Printable(row.serial));
+        connectWireless(row.serial);
+    }
 }
 
 void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
@@ -2151,6 +2194,13 @@ void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
             if (at >= 0) {
                 m_rows[static_cast<std::size_t>(at)].link = kind;
                 rowChanged(at);
+            }
+        });
+        connect(row.controller, &SessionController::pictureArrived, this, [this, serial] {
+            const int at = indexOf(serial);
+            if (at >= 0) {
+                const QModelIndex changed = index(at);
+                emit dataChanged(changed, changed, {ConnectionStageRole});
             }
         });
         connect(row.controller, &SessionController::foregroundAppChanged, this,
@@ -2779,6 +2829,80 @@ void DeviceManager::setTransport(const QString& serial, int transport)
         row.transportChosen = true;
     }
     rowChanged(index);
+}
+
+void DeviceManager::switchTransport(const QString& serial, int transport)
+{
+    const int index = indexOf(serial);
+    if (index < 0 || transport < 0 || transport > static_cast<int>(session::TransportChoice::Auto)) {
+        return;
+    }
+    Row& row = m_rows[static_cast<std::size_t>(index)];
+    if (row.demo != nullptr || row.capture != nullptr || row.aoaOnly || row.provided || row.transported ||
+        isBoxRow(row)) {
+        return;
+    }
+    if (static_cast<int>(row.transport) == transport && !active(row.session().phase)) {
+        return;
+    }
+    if (active(row.session().phase)) {
+        row.switchingTransport = true;
+        qInfo("%s switches its connection to %d while it is %s; the window stays open", qUtf8Printable(row.name()),
+              transport, qUtf8Printable(FailureAdvice::phase(row.session().phase)));
+    }
+    setTransport(serial, transport);
+    connectDevice(serial);
+    rowChanged(index);
+}
+
+bool DeviceManager::applyFix(const QString& serial, const QString& fix)
+{
+    const int index = indexOf(serial);
+    if (index < 0 || fix.isEmpty()) {
+        return false;
+    }
+    const std::vector<FixAction> actions = fixActionsOf(m_rows[static_cast<std::size_t>(index)]);
+    const auto found = std::ranges::find(actions, fix, &FixAction::id);
+    if (found == actions.end()) {
+        return false;
+    }
+    const FixAction action = *found;
+    Row& row = m_rows[static_cast<std::size_t>(index)];
+    const QString name = row.name();
+    const bool done = [&] {
+        switch (action.kind) {
+        case FixKind::Help:
+            qInfo("%s: the fix %s opens the help topic %s", qUtf8Printable(name), qUtf8Printable(fix),
+                  qUtf8Printable(action.helpTopic));
+            emit appCommandRequested(QStringLiteral("app.help"), action.helpTopic);
+            return true;
+        case FixKind::Transport:
+            switchTransport(serial, action.transport);
+            return true;
+        case FixKind::Setting: {
+            const QString identity = identityOf(row);
+            if (identity.isEmpty()) {
+                return false;
+            }
+            settings::DeviceSettings device = m_settings.device(identity.toStdString());
+            bool changed = false;
+            for (const FixChange& change : action.changes) {
+                changed = settings::setOverride(device, change.path.toStdString(), change.value) || changed;
+            }
+            if (!changed) {
+                return false;
+            }
+            qInfo("%s: the fix %s changes %lld of its own settings", qUtf8Printable(name), qUtf8Printable(fix),
+                  static_cast<long long>(action.changes.size()));
+            m_settings.setDevice(identity.toStdString(), device);
+            connectDevice(serial);
+            return true;
+        }
+        }
+        return false;
+    }();
+    emit fixApplied(serial, fix, done);
+    return done;
 }
 
 void DeviceManager::setDiagnostics(const QString& serial, bool shown)
@@ -3653,6 +3777,7 @@ void DeviceManager::setSession(const QString& serial, const session::SessionStat
         restartMeasures(row);
         identify(row);
         row.companionRetried = false;
+        rememberLastConnection(row, row.link);
     } else if (state.phase != session::SessionPhase::Streaming) {
         row.stats.clear();
         row.thumbnail = {};
@@ -3668,15 +3793,20 @@ void DeviceManager::setSession(const QString& serial, const session::SessionStat
     if (!active(state.phase)) {
         stopRecording(row, false);
     }
+    if (state.phase == session::SessionPhase::Streaming || state.phase == session::SessionPhase::Failed) {
+        row.switchingTransport = false;
+    }
     if (state.phase == session::SessionPhase::Streaming && row.mirror == nullptr && !row.headless) {
         openMirror(row);
     } else if (!active(state.phase) && row.mirror != nullptr) {
         releaseInput(serial);
-        row.mirror->deleteLater();
-        row.mirror = nullptr;
-        emit mirrorsChanged();
+        if (!row.switchingTransport) {
+            row.mirror->deleteLater();
+            row.mirror = nullptr;
+            emit mirrorsChanged();
+        }
     }
-    if (!active(state.phase)) {
+    if (!active(state.phase) && !row.switchingTransport) {
         returnCapture(row);
         row.picture.reset();
     }
@@ -9692,6 +9822,71 @@ QString DeviceManager::identityOf(const Row& row) const
         return row.deviceId;
     }
     return row.aoaOnly ? deviceIdOf(refOf(row)) : QString();
+}
+
+ConnectionStage DeviceManager::connectionStageOf(const Row& row) const
+{
+    if (row.capture != nullptr || row.provided || row.transported || isBoxRow(row)) {
+        return {};
+    }
+    const bool pictureArrived = row.controller != nullptr ? row.controller->picturePresent()
+                                                          : row.session().phase == session::SessionPhase::Streaming;
+    return ConnectionStage::of(row.session().phase, row.session().failure, row.reach, row.state, pictureArrived);
+}
+
+QVariantList DeviceManager::fixesOf(const Row& row) const
+{
+    QVariantList listed;
+    for (const FixAction& action : fixActionsOf(row)) {
+        listed.append(action.toMap());
+    }
+    return listed;
+}
+
+std::vector<FixAction> DeviceManager::fixActionsOf(const Row& row) const
+{
+    if (row.capture != nullptr || row.provided || row.transported || isBoxRow(row)) {
+        return {};
+    }
+    if (row.aoaOnly) {
+        if (row.usb && row.usb->driver != platform::UsbDriver::Ready) {
+            return Fixes::driverGuide();
+        }
+        return {};
+    }
+    if (row.session().phase == session::SessionPhase::Failed && row.session().failure) {
+        return Fixes::forFailure(*row.session().failure);
+    }
+    if (row.refusals.code() != protocol::ErrorCode::None &&
+        row.session().phase == session::SessionPhase::Streaming) {
+        const settings::Settings effective = m_settings.effective(row.deviceId.toStdString());
+        return Fixes::forVideoRefusal(row.refusals.code(), effective.video.displayId != 0);
+    }
+    return {};
+}
+
+LastConnection DeviceManager::lastConnectionOf(const Row& row) const
+{
+    if (row.demo != nullptr || row.capture != nullptr || row.provided || row.transported || isBoxRow(row)) {
+        return {};
+    }
+    return LastConnection::of(m_settings.device(identityOf(row).toStdString()));
+}
+
+void DeviceManager::rememberLastConnection(Row& row, std::optional<session::TransportKind> kind)
+{
+    const QString identity = identityOf(row);
+    if (identity.isEmpty() || row.demo != nullptr) {
+        return;
+    }
+    const settings::LinkWay way = linkWayOf(kind, wirelessRow(row.source, row.serial));
+    const QString address = way == settings::LinkWay::Wireless ? row.serial : QString();
+    const auto now = std::chrono::system_clock::now().time_since_epoch();
+    const std::int64_t at = std::chrono::duration_cast<std::chrono::seconds>(now).count();
+    settings::DeviceSettings device = m_settings.device(identity.toStdString());
+    if (rememberConnected(device, way, address, at)) {
+        m_settings.setDevice(identity.toStdString(), device);
+    }
 }
 
 bool DeviceManager::carded(const Row& row) const
