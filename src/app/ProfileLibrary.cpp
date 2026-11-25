@@ -1660,6 +1660,9 @@ void ProfileLibrary::requestStats()
         m_statsPending = true;
         return;
     }
+    if (QCoreApplication::instance() == nullptr) {
+        return;
+    }
     std::vector<ProfileStatJob> jobs;
     jobs.reserve(m_entries.size());
     for (const ProfileEntry& entry : m_entries) {
