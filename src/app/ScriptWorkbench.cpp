@@ -5,6 +5,7 @@
 #include "DeviceManager.h"
 #include "InputReadGrants.h"
 #include "LogicReferences.h"
+#include "ProblemText.h"
 #include "QtConversions.h"
 #include "Recordings.h"
 
@@ -727,7 +728,7 @@ QVariant ScriptConsoleModel::data(const QModelIndex& index, int role) const
     case TimeRole:
         return line.time.toString(QStringLiteral("HH:mm:ss"));
     case TextRole:
-        return line.text;
+        return line.summary.isEmpty() ? line.text : line.summary;
     case LevelRole:
         return levelName(line.level);
     case FileRole:
@@ -738,6 +739,8 @@ QVariant ScriptConsoleModel::data(const QModelIndex& index, int role) const
         return line.column;
     case PlaceRole:
         return placeOf(line.file, line.line, 0);
+    case DetailRole:
+        return line.summary.isEmpty() ? QString() : line.text;
     default:
         return {};
     }
@@ -745,8 +748,9 @@ QVariant ScriptConsoleModel::data(const QModelIndex& index, int role) const
 
 QHash<int, QByteArray> ScriptConsoleModel::roleNames() const
 {
-    return {{TimeRole, "time"}, {TextRole, "text"},     {LevelRole, "level"}, {FileRole, "file"},
-            {LineRole, "line"}, {ColumnRole, "column"}, {PlaceRole, "place"}};
+    return {{TimeRole, "time"},         {TextRole, "text"},   {LevelRole, "level"},
+            {FileRole, "file"},         {LineRole, "line"},   {ColumnRole, "column"},
+            {PlaceRole, "place"},       {DetailRole, "detail"}};
 }
 
 void ScriptConsoleModel::reset(std::vector<LogicReport> lines)
@@ -2286,6 +2290,7 @@ void ScriptWorkbench::rebuildProblems()
                                          {QStringLiteral("severity"), problem.severity},
                                          {QStringLiteral("code"), problem.code},
                                          {QStringLiteral("message"), problem.message},
+                                         {QStringLiteral("detail"), problem.detail},
                                          {QStringLiteral("source"), problem.source},
                                          {QStringLiteral("graph"), problem.graph},
                                          {QStringLiteral("node"), problem.node},
@@ -2437,6 +2442,10 @@ void ScriptWorkbench::refreshRun()
         if (uses && found->started) {
             state = found->halted ? QStringLiteral("failed") : QStringLiteral("running");
             error = found->error;
+            const ProblemText::Message script = ProblemText::forScript(error);
+            if (!script.summary.isEmpty()) {
+                error = script.summary;
+            }
         }
     }
     if (canRun == m_canRun && note == m_runNote && state == m_logicState && error == m_lastError) {
@@ -2496,7 +2505,8 @@ void ScriptWorkbench::reported(const QString& serial, const LogicReport& report)
         problem.column = report.column;
         problem.severity = QStringLiteral("error");
         problem.code = report.code;
-        problem.message = report.text;
+        problem.message = report.summary.isEmpty() ? report.text : report.summary;
+        problem.detail = report.summary.isEmpty() ? QString() : report.text;
         problem.source = QStringLiteral("run");
         m_runProblems.clear();
         m_runProblems.push_back(std::move(problem));

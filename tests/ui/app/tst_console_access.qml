@@ -32,8 +32,9 @@ Item {
             root.panel.showConsole()
             bench.consoleLines.clear()
             bench.consoleLines.append({ time: "17:52:34.608", text: "hello Ada", level: "info", file: "library.ts",
-                                   line: 13, place: "library.ts:13" })
-            bench.consoleLines.append({ time: "17:52:34.700", text: "5", level: "warning", file: "", line: 0, place: "" })
+                                   line: 13, place: "library.ts:13", detail: "" })
+            bench.consoleLines.append({ time: "17:52:34.700", text: "5", level: "warning", file: "", line: 0, place: "",
+                                   detail: "" })
         }
 
         function test_R10_eachConsoleLineIsAReadableListItem() {
@@ -96,6 +97,36 @@ Item {
             root.panel.blueprintProblems = []
             root.panel.blueprintMode = false
             root.panel.showConsole()
+        }
+
+        function test_R12_aScriptProblemRowShowsTheChineseSummaryAndKeepsTheEnglishInTheDetails() {
+            bench.problems = [{
+                file: "logic.ts", inside: true, line: 4, column: 9, severity: "error", code: "GS-API-011",
+                message: "脚本的参数类型不对", detail: "TypeError: GS-API-011 the text must be a string",
+                source: "run", graph: "", node: "", pin: "", title: "", pageTitle: "", place: "logic.ts:4"
+            }]
+            root.panel.showProblems()
+            const view = findChild(root.panel, "problems")
+            tryCompare(view, "count", 1)
+            tryVerify(() => findChild(view.contentItem, "problemLabel") !== null)
+            const label = findChild(view.contentItem, "problemLabel")
+            compare(label.text, "脚本的参数类型不对")
+            const row = findChild(view.contentItem, "problemRow")
+            verify(row.Accessible.description.indexOf("the text must be a string") >= 0)
+            verify(row.Accessible.description.indexOf("GS-API-011") >= 0)
+            bench.problems = []
+            root.panel.showConsole()
+        }
+
+        function test_R12_aConsoleLineWhoseTextIsAChineseSummaryKeepsTheEnglishAsItsDetail() {
+            bench.consoleLines.append({ time: "17:52:35.000", text: "脚本的参数类型不对", level: "error",
+                                   file: "logic.ts", line: 4, place: "logic.ts:4",
+                                   detail: "TypeError: GS-API-011 the text must be a string" })
+            const view = findChild(root.panel, "console")
+            tryCompare(view, "count", 3)
+            const line = findChild(view.contentItem, "consoleLine")
+            verify(line !== null)
+            verify(line.Accessible.description.indexOf("the text must be a string") >= 0)
         }
     }
 }

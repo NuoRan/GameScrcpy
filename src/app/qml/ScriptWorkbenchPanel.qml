@@ -156,6 +156,7 @@ Item {
             required property string file
             required property int line
             required property string place
+            required property string detail
 
             objectName: "consoleLine"
             width: ListView.view.width
@@ -163,7 +164,17 @@ Item {
 
             Accessible.role: Accessible.ListItem
             Accessible.name: entry.text
-            Accessible.description: [entry.time, entry.place].filter(part => part !== "").join(" \u00B7 ")
+            Accessible.description: [entry.time, entry.place, entry.detail].filter(part => part !== "").join(" \u00B7 ")
+
+            HoverHandler {
+                id: lineHover
+            }
+
+            Tooltip {
+                text: entry.text
+                detail: entry.detail
+                wanted: entry.detail !== "" && lineHover.hovered
+            }
 
             Rectangle {
                 anchors.fill: parent
@@ -301,8 +312,8 @@ Item {
             }
             readonly property string internalDetail: {
                 const parts = problem.codeRow
-                              ? [problem.modelData.code, problem.modelData.graph, problem.modelData.node,
-                                 problem.modelData.pin, problem.modelData.place]
+                              ? [problem.modelData.code, problem.modelData.detail, problem.modelData.graph,
+                                 problem.modelData.node, problem.modelData.pin, problem.modelData.place]
                               : [problem.modelData.detail, problem.modelData.place]
                 return parts.map(part => String(part ?? "")).filter(part => part !== "").join(" \u00B7 ")
             }

@@ -5,6 +5,7 @@
 #include "ComponentLibrary.h"
 #include "InputController.h"
 #include "NativeExtensions.h"
+#include "ProblemText.h"
 #include "VisionSearch.h"
 
 #include <gs/bp/Asset.h>
@@ -3440,11 +3441,18 @@ void ScriptRuntime::announce(const script::Report& report)
             text.remove(0, colon + 2);
         }
     }
+    QString shown;
+    ProblemText::Message scriptProblem;
+    if (failure) {
+        scriptProblem = ProblemText::forScript(text);
+        shown = scriptProblem.summary;
+    }
     emit reported(LogicReport{.kind = report.kind,
                               .level = failure ? log::Level::Error : report.level,
                               .stop = report.stop,
-                              .code = QString::fromStdString(report.code),
+                              .code = report.code.empty() ? scriptProblem.code : QString::fromStdString(report.code),
                               .text = text,
+                              .summary = shown,
                               .file = module,
                               .line = report.location.line,
                               .column = report.location.column,

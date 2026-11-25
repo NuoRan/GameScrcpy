@@ -5984,7 +5984,9 @@ void DeviceManager::logicFailed(const QString& serial, const QString& text, cons
         return;
     }
     if (row.mirror != nullptr) {
-        row.mirror->showToast(held > 0 ? tr("%1 (repeated %2 times)").arg(text).arg(held) : text,
+        const ProblemText::Message script = ProblemText::forScript(text);
+        const QString shown = script.summary.isEmpty() ? text : script.summary;
+        row.mirror->showToast(held > 0 ? tr("%1 (repeated %2 times)").arg(shown).arg(held) : shown,
                               QStringLiteral("triangle-alert"));
     }
 }
@@ -6566,6 +6568,8 @@ void DeviceManager::endTask(quint64 number, const QString& result, const QString
     }
     const TaskEntry* entry = m_tasks != nullptr ? m_tasks->find(run->task) : nullptr;
     const bool retry = result == u"failed" && entry != nullptr && entry->onError == u"retry" && run->attempt == 0;
+    const ProblemText::Message script = ProblemText::forScript(message);
+    const QString shown = script.summary.isEmpty() ? message : script.summary;
     qInfo("task %s on %s: %s%s%s", qUtf8Printable(run->name), qUtf8Printable(run->phone), qUtf8Printable(result),
           message.isEmpty() ? "" : ": ", qUtf8Printable(message));
     recordTaskRun(QVariantMap{{QStringLiteral("task"), run->task},
@@ -6573,13 +6577,14 @@ void DeviceManager::endTask(quint64 number, const QString& result, const QString
                               {QStringLiteral("name"), run->name},
                               {QStringLiteral("phone"), run->phone},
                               {QStringLiteral("result"), result},
-                              {QStringLiteral("message"), message},
+                              {QStringLiteral("message"), shown},
+                              {QStringLiteral("detail"), script.detail},
                               {QStringLiteral("retry"), retry},
                               {QStringLiteral("whenMs"), run->started.toMSecsSinceEpoch()},
                               {QStringLiteral("durationMs"), run->started.msecsTo(QDateTime::currentDateTime())}});
     if (result == u"failed") {
         if (MirrorWindow* mirror = mirrorOf(run->serial)) {
-            mirror->showToast(tr("Task %1 failed: %2").arg(run->name, message), QStringLiteral("triangle-alert"));
+            mirror->showToast(tr("Task %1 failed: %2").arg(run->name, shown), QStringLiteral("triangle-alert"));
         }
     }
     const QString task = run->task;
@@ -6979,7 +6984,9 @@ void DeviceManager::noticeTaskEnd(const QString& task, const QString& name, cons
     if (result != u"failed" && result != u"disconnected") {
         return;
     }
-    const QString reason = result == u"disconnected" ? tr("The phone disconnected") : message;
+    const ProblemText::Message script = ProblemText::forScript(message);
+    const QString reason = result == u"disconnected" ? tr("The phone disconnected")
+                                                     : (script.summary.isEmpty() ? message : script.summary);
     showTaskNotice(task, tr("Task failed"),
                    reason.isEmpty() ? tr("%1 failed on %2").arg(name, phone)
                                     : tr("%1 failed on %2: %3").arg(name, phone, reason));

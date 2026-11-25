@@ -555,6 +555,16 @@ Item {
                         elide: Text.ElideRight
                         color: page.warns(line.modelData) ? Theme.colors.warningText : Theme.colors.textSecondary
                         font.pixelSize: Theme.type.label.size
+
+                        HoverHandler {
+                            id: resultHover
+                        }
+
+                        Tooltip {
+                            text: page.resultText(line.modelData)
+                            detail: String(line.modelData.detail ?? "")
+                            wanted: String(line.modelData.detail ?? "") !== "" && resultHover.hovered
+                        }
                     }
 
                     Text {
