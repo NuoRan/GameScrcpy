@@ -637,6 +637,84 @@
         "message": "the phone refused to stay awake: no permission"
       },
       "hex": "84030000003402000c07002e7468652070686f6e65207265667573656420746f2073746179206177616b653a206e6f207065726d697373696f6e"
+    },
+    {
+      "name": "notice-part-clipboard",
+      "message": "Notice",
+      "channel": "control",
+      "direction": "toClient",
+      "fields": {
+        "level": "warning",
+        "code": "clipboardDenied",
+        "topic": "partClipboard",
+        "message": "the clipboard cannot be reached, so text beyond the keyboard is typed character by character and the clipboard is not shared"
+      },
+      "hex": "8403000000820100110c007c74686520636c6970626f6172642063616e6e6f7420626520726561636865642c20736f2074657874206265796f6e6420746865206b6579626f617264206973207479706564206368617261637465722062792063686172616374657220616e642074686520636c6970626f617264206973206e6f7420736861726564"
+    },
+    {
+      "name": "notice-part-screen-power",
+      "message": "Notice",
+      "channel": "control",
+      "direction": "toClient",
+      "fields": {
+        "level": "warning",
+        "code": "channelUnavailable",
+        "topic": "partScreenPower",
+        "message": "the screen cannot be turned off from the computer: no display power service"
+      },
+      "hex": "8403000000510100090d004b7468652073637265656e2063616e6e6f74206265207475726e6564206f66662066726f6d2074686520636f6d70757465723a206e6f20646973706c617920706f7765722073657276696365"
+    },
+    {
+      "name": "notice-part-settings",
+      "message": "Notice",
+      "channel": "control",
+      "direction": "toClient",
+      "fields": {
+        "level": "warning",
+        "code": "permissionDenied",
+        "topic": "partSettings",
+        "message": "the phone's settings cannot be read or written, so touches cannot be shown and the phone cannot be kept awake: no permission"
+      },
+      "hex": "84030000008201000c10007c7468652070686f6e6527732073657474696e67732063616e6e6f742062652072656164206f72207772697474656e2c20736f20746f75636865732063616e6e6f742062652073686f776e20616e64207468652070686f6e652063616e6e6f74206265206b657074206177616b653a206e6f207065726d697373696f6e"
+    },
+    {
+      "name": "notice-part-display",
+      "message": "Notice",
+      "channel": "control",
+      "direction": "toClient",
+      "fields": {
+        "level": "warning",
+        "code": "channelUnavailable",
+        "topic": "partDisplay",
+        "message": "the displays cannot be listed, so the picture's size and turn stay as they were: no display manager"
+      },
+      "hex": "84030000006901000917006374686520646973706c6179732063616e6e6f74206265206c69737465642c20736f20746865207069637475726527732073697a6520616e64207475726e2073746179206173207468657920776572653a206e6f20646973706c6179206d616e61676572"
+    },
+    {
+      "name": "notice-part-battery",
+      "message": "Notice",
+      "channel": "control",
+      "direction": "toClient",
+      "fields": {
+        "level": "warning",
+        "code": "channelUnavailable",
+        "topic": "partBattery",
+        "message": "the battery level and temperature cannot be read, so the phone status shows them as unknown: no battery service"
+      },
+      "hex": "84030000007501000916006f7468652062617474657279206c6576656c20616e642074656d70657261747572652063616e6e6f7420626520726561642c20736f207468652070686f6e65207374617475732073686f7773207468656d20617320756e6b6e6f776e3a206e6f20626174746572792073657276696365"
+    },
+    {
+      "name": "notice-part-system-panel",
+      "message": "Notice",
+      "channel": "control",
+      "direction": "toClient",
+      "fields": {
+        "level": "warning",
+        "code": "unsupportedAndroid",
+        "topic": "partSystemPanel",
+        "message": "the status bar service cannot be reached to open or close the notification shade: no status bar service"
+      },
+      "hex": "84030000006d010003180067746865207374617475732062617220736572766963652063616e6e6f74206265207265616368656420746f206f70656e206f7220636c6f736520746865206e6f74696669636174696f6e2073686164653a206e6f20737461747573206261722073657276696365"
     }
   ]
 }

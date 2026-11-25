@@ -213,6 +213,7 @@ public:
         ProvidedRole,
         TransportedRole,
         WatchRole,
+        UnavailableRole,
     };
     Q_ENUM(Role)
 
@@ -531,13 +532,10 @@ private:
         bool listed = true;
         [[nodiscard]] const session::SessionState& session() const noexcept { return m_session; }
         QString manufacturer;
-        QString refusalProblem;
-        QString refusalAction;
-        protocol::ErrorCode refusalCode = protocol::ErrorCode::None;
+        Refusals refusals;
         std::optional<protocol::AudioStatus> silenceStatus;
         std::optional<QString> soundChannelProblem;
         std::optional<QString> bulkChannelProblem;
-        protocol::NoticeTopic refusalTopic = protocol::NoticeTopic::None;
         bool silent = false;
         bool muted = false;
         double volume = 1.0;

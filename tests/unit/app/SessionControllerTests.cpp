@@ -321,6 +321,53 @@ TEST_CASE("R11: the words in a notice no longer decide which operation failed, o
     CHECK(rig.stop());
 }
 
+TEST_CASE("R12: a notice about a part this phone cannot use reaches the computer with its own topic and is not "
+          "taken for an operation that failed")
+{
+    const Application application;
+    session::test::FakeServerOptions options;
+    options.welcome.capabilities |= protocol::Welcome::kShowTouches;
+    Rig rig(std::move(options));
+    rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+
+    std::vector<protocol::NoticeTopic> topics;
+    QObject::connect(&rig.controller(), &SessionController::refused, &rig.controller(),
+                     [&topics](protocol::NoticeTopic topic, protocol::ErrorCode, const QString&) {
+                         topics.push_back(topic);
+                     });
+    bool systemPanelFailed = false;
+    QObject::connect(&rig.controller(), &SessionController::systemPanelFailed, &rig.controller(),
+                     [&systemPanelFailed](bool) { systemPanelFailed = true; });
+
+    REQUIRE(rig.controller().startLatencyTest());
+    REQUIRE(rig.device().waitForReceived<protocol::SetShowTouches>(1, 20s));
+
+    protocol::Notice apps;
+    apps.level = protocol::NoticeLevel::Warning;
+    apps.code = protocol::ErrorCode::ChannelUnavailable;
+    apps.topic = protocol::NoticeTopic::PartApps;
+    apps.message = "apps cannot be listed or started: no package manager";
+    REQUIRE(rig.device().sendControl(apps));
+
+    protocol::Notice battery;
+    battery.level = protocol::NoticeLevel::Warning;
+    battery.code = protocol::ErrorCode::ChannelUnavailable;
+    battery.topic = protocol::NoticeTopic::PartBattery;
+    battery.message = "the battery level and temperature cannot be read";
+    REQUIRE(rig.device().sendControl(battery));
+
+    REQUIRE(settle([&topics] { return topics.size() >= 2; }, 10s));
+    CHECK(topics[0] == protocol::NoticeTopic::PartApps);
+    CHECK(topics[1] == protocol::NoticeTopic::PartBattery);
+    CHECK_FALSE(systemPanelFailed);
+    const std::optional<gs::app::LatencyProgress>& progress = rig.controller().latencyTest();
+    REQUIRE(progress);
+    CHECK_FALSE(progress->touchesRefused);
+
+    CHECK(rig.stop());
+}
+
 TEST_CASE("ADR-0108: a phone whose picture comes from a capture card asks for a small paused video from the first "
           "handshake on, keeps it paused after a resumption and turns its sound off")
 {

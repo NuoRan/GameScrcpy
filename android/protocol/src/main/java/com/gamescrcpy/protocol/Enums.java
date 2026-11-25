@@ -171,7 +171,13 @@ public final class Enums {
         NONE(0, "none"), SHOW_TOUCHES(1, "showTouches"), SYSTEM_PANEL(2, "systemPanel"), DESKTOP(3, "desktop"),
         APPLICATION(4, "application"), CLIPBOARD(5, "clipboard"), INJECTION(6, "injection"),
         STAY_AWAKE(7, "stayAwake"), SCREEN_POWER(8, "screenPower"), ORIENTATION(9, "orientation"),
-        AUDIO(10, "audio"), VIDEO(11, "video");
+        AUDIO(10, "audio"), VIDEO(11, "video"),
+        PART_CLIPBOARD(12, "partClipboard"), PART_SCREEN_POWER(13, "partScreenPower"),
+        PART_SCREEN_STATE(14, "partScreenState"), PART_ORIENTATION_LOCK(15, "partOrientationLock"),
+        PART_SETTINGS(16, "partSettings"), PART_SHOW_TOUCHES(17, "partShowTouches"),
+        PART_STAY_AWAKE(18, "partStayAwake"), PART_FOREGROUND_APP(19, "partForegroundApp"),
+        PART_APPS(20, "partApps"), PART_SCREENSHOTS(21, "partScreenshots"), PART_BATTERY(22, "partBattery"),
+        PART_DISPLAY(23, "partDisplay"), PART_SYSTEM_PANEL(24, "partSystemPanel");
 
         public static final EnumCodec<NoticeTopic> CODEC = EnumCodec.u8(NoticeTopic.class);
         private final int value;
