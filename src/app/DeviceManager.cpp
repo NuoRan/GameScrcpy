@@ -402,7 +402,7 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
     Q_ASSERT(s_instance == nullptr);
     s_instance = this;
     m_identifier = std::make_unique<DeviceIdentifier>(
-        m_adb, [gate = m_gate](const std::string& serial, const adb::AdbResult<adb::DeviceInfo>& info) {
+        m_adb, [this, gate = m_gate](const std::string& serial, const adb::AdbResult<adb::DeviceInfo>& info) {
             gate->post([this, serial = QString::fromStdString(serial),
                         info = info ? std::optional<adb::DeviceInfo>(*info) : std::nullopt,
                         problem = info ? QString() : QString::fromStdString(info.error().message)] {
@@ -2555,7 +2555,7 @@ void DeviceManager::reboot(const QString& serial, int mode)
                                                : adb::RebootMode::Normal;
     qInfo("restarting %s (%s)", qUtf8Printable(name),
           mode == 1 ? "into recovery" : mode == 2 ? "into the bootloader" : "normally");
-    m_rebootTask.restart([serial, mode, chosen, client = m_adb, gate = m_gate] {
+    m_rebootTask.restart([this, serial, mode, chosen, client = m_adb, gate = m_gate] {
         const adb::AdbResult<void> restarted = client.reboot(serial.toStdString(), chosen);
         const QString problem = restarted ? QString() : QString::fromStdString(restarted.error().message);
         gate->post([this, serial, mode, problem] {
@@ -3012,7 +3012,7 @@ void DeviceManager::ensureAdb()
 {
     m_adbStarting = true;
     emit setupChanged();
-    m_starter.restart([adb = m_adb, executable = m_adbExecutable, gate = m_gate](const std::stop_token& stop) {
+    m_starter.restart([this, adb = m_adb, executable = m_adbExecutable, gate = m_gate](const std::stop_token& stop) {
         const auto version = adb::ensureServer(adb, executable, std::chrono::seconds(15), stop);
         if (stop.stop_requested()) {
             return;
@@ -3103,7 +3103,7 @@ void DeviceManager::serverReady(bool ready, const QString& detail)
         setAdbFailure(std::nullopt);
         if (!m_tracker) {
             m_tracker = std::make_unique<adb::DeviceTracker>(
-                m_adb.port(), [gate = m_gate](const adb::TrackerUpdate& update) {
+                m_adb.port(), [this, gate = m_gate](const adb::TrackerUpdate& update) {
                     gate->post([this, update] { devicesChanged(update); });
                 });
         }
@@ -6908,7 +6908,7 @@ void DeviceManager::connectWireless(const QString& address, bool afterRestart)
     }
     ThreadSlot& call =
         m_wirelessCalls.try_emplace(address, "connecting to a phone over the network").first->second;
-    call.restart([address, afterRestart, client = m_adb, gate = m_gate](const std::stop_token& stop) {
+    call.restart([this, address, afterRestart, client = m_adb, gate = m_gate](const std::stop_token& stop) {
         const adb::AdbResult<std::string> serial = client.connect(address.toStdString(), stop);
         if (stop.stop_requested()) {
             return;
