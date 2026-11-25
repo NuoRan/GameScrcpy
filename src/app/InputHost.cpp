@@ -706,6 +706,9 @@ bool InputHost::feed(const ControlChannel* channel, const input::DeviceEvent& ev
     input::deliver(event, *engine, now);
     tellScript(*lane, event);
     for (Lane* follower : followersOf(*lane)) {
+        if (!passes(event, follower->leaderActions)) {
+            continue;
+        }
         if (input::MappingEngine* following = engineOf(*follower, now)) {
             input::deliver(event, *following, now);
             tellScript(*follower, event);
