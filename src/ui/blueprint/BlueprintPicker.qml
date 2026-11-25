@@ -497,6 +497,24 @@ T.Popup {
                         font.pixelSize: Theme.type.label.size
                     }
 
+                    Loader {
+                        id: deprecatedMark
+
+                        objectName: row.kind === "item" ? "bpPickerDeprecated_" + (row.item.id ?? "") : ""
+                        anchors.verticalCenter: parent.verticalCenter
+                        active: row.kind === "item" && row.item.deprecated === true
+                        visible: active
+
+                        sourceComponent: Text {
+                            textFormat: Text.PlainText
+                            text: qsTr("Deprecated")
+                            color: Theme.colors.warningText
+                            font.pixelSize: Theme.type.micro.size
+                            font.weight: Font.Medium
+                        }
+                    }
+                }
+
                 Row {
                     id: folderRow
 
@@ -530,23 +548,6 @@ T.Popup {
                         elide: Text.ElideRight
                         color: row.current ? Theme.colors.textPrimary : Theme.colors.textSecondary
                         font.pixelSize: Theme.type.label.size
-                    }
-
-                    Loader {
-                        id: deprecatedMark
-
-                        objectName: row.kind === "item" ? "bpPickerDeprecated_" + (row.item.id ?? "") : ""
-                        anchors.verticalCenter: parent.verticalCenter
-                        active: row.kind === "item" && row.item.deprecated === true
-                        visible: active
-
-                        sourceComponent: Text {
-                            textFormat: Text.PlainText
-                            text: qsTr("Deprecated")
-                            color: Theme.colors.warningText
-                            font.pixelSize: Theme.type.micro.size
-                            font.weight: Font.Medium
-                        }
                     }
                 }
 
