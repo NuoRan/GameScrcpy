@@ -455,8 +455,8 @@ TEST_CASE("ADR-0112: the companion's settings snapshot and setting change stay i
     }
     CHECK(directionOf(static_cast<std::uint16_t>(MessageType::CompanionSettings)) == Direction::ToServer);
     CHECK(directionOf(static_cast<std::uint16_t>(MessageType::CompanionSettingChange)) == Direction::ToClient);
-    CHECK(kCompanionVersion == 3);
-    CHECK(CompanionHello{}.version == 3);
+    CHECK(kCompanionVersion == 4);
+    CHECK(CompanionHello{}.version == 4);
 
     const CompanionSettings defaults;
     CHECK(defaults.hintOpacity == kDefaultPhoneHintOpacity);
@@ -498,18 +498,30 @@ TEST_CASE("ADR-0112: the companion's settings snapshot and setting change stay i
     CHECK(encodeFrame(CompanionSettingChange{.change = 1, .item = CompanionItem::Cursor, .value = 1}).has_value());
     CHECK(encodeFrame(CompanionSettingChange{.change = 1, .item = CompanionItem::HintOpacity, .value = 10})
               .has_value());
+    CHECK(encodeFrame(CompanionSettingChange{.change = 1, .item = CompanionItem::CursorSize, .value = 2})
+              .has_value());
+    CHECK(encodeFrame(CompanionSettingChange{.change = 1, .item = CompanionItem::CursorStyle, .value = 1})
+              .has_value());
+    CHECK(encodeFrame(CompanionSettingChange{.change = 1, .item = CompanionItem::HintBar, .value = 1}).has_value());
     for (const CompanionSettingChange& wrong :
          {CompanionSettingChange{.change = 0, .item = CompanionItem::Cursor, .value = 1},
           CompanionSettingChange{.change = 1, .item = CompanionItem::Ime, .value = 2},
           CompanionSettingChange{.change = 1, .item = CompanionItem::AutoConnect, .value = 60},
           CompanionSettingChange{.change = 1, .item = CompanionItem::HintOpacity, .value = 9},
           CompanionSettingChange{.change = 1, .item = CompanionItem::HintOpacity, .value = 101},
-          CompanionSettingChange{.change = 1, .item = static_cast<CompanionItem>(5), .value = 1}}) {
+          CompanionSettingChange{.change = 1, .item = CompanionItem::CursorSize, .value = 3},
+          CompanionSettingChange{.change = 1, .item = CompanionItem::CursorStyle, .value = 2},
+          CompanionSettingChange{.change = 1, .item = CompanionItem::HintBar, .value = 2},
+          CompanionSettingChange{.change = 1, .item = static_cast<CompanionItem>(8), .value = 1}}) {
         const auto refused = encodeFrame(wrong);
         REQUIRE_FALSE(refused.has_value());
         CHECK(refused.error() == EncodeError::ValueOutOfRange);
     }
     CHECK(enumName(CompanionItem::HintOpacity) == "hintOpacity");
+    CHECK(enumName(CompanionItem::HintBar) == "hintBar");
+    CHECK(enumName(CursorSize::Large) == "large");
+    CHECK(enumName(CursorStyle::Dot) == "dot");
+    CHECK(enumName(HintBar::Top) == "top");
     CHECK(enumName(ComputerLink::Lan) == "lan");
 }
 

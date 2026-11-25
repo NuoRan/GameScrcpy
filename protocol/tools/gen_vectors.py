@@ -61,7 +61,10 @@ SHOT_CHUNKS_MAX = 274
 SHOT_TOTAL_MAX = 4 * 1024 * 1024
 assert (SHOT_CHUNKS_MAX - 1) * SHOT_CHUNK_MAX < SHOT_TOTAL_MAX <= SHOT_CHUNKS_MAX * SHOT_CHUNK_MAX
 COMPUTER_LINK = ["usb", "wireless", "lan"]
-COMPANION_ITEM = ["cursor", "hints", "hintOpacity", "ime", "autoConnect"]
+COMPANION_ITEM = ["cursor", "hints", "hintOpacity", "ime", "autoConnect", "cursorSize", "cursorStyle", "hintBar"]
+CURSOR_SIZE = ["small", "medium", "large"]
+CURSOR_STYLE = ["arrow", "dot"]
+HINT_BAR = ["bottom", "top"]
 COMPUTER_NAME_MAX = 64
 PHONE_HINT_OPACITY_MIN = 10
 PHONE_HINT_OPACITY_MAX = 100
@@ -661,11 +664,20 @@ def _companion_settings(w: Writer, f: dict) -> None:
     w.u8(f["hintOpacity"])
     w.boolean(f["ime"])
     w.boolean(f["autoConnect"])
+    w.u8(enum_value(CURSOR_SIZE, f["cursorSize"]))
+    w.u8(enum_value(CURSOR_STYLE, f["cursorStyle"]))
+    w.u8(enum_value(HINT_BAR, f["hintBar"]))
 
 
 def companion_item_range(item: str) -> tuple[int, int]:
     if item == "hintOpacity":
         return PHONE_HINT_OPACITY_MIN, PHONE_HINT_OPACITY_MAX
+    if item == "cursorSize":
+        return 0, len(CURSOR_SIZE) - 1
+    if item == "cursorStyle":
+        return 0, len(CURSOR_STYLE) - 1
+    if item == "hintBar":
+        return 0, len(HINT_BAR) - 1
     return 0, 1
 
 
@@ -1349,23 +1361,30 @@ def companion_vectors() -> list[dict]:
            {"requestId": 0xFFFFFFFF, "reason": "error", "message": "无法读取画面"}),
         ok("companion-hello-version-2", "CompanionHello", {"version": 2, "token": pattern(16, 0x20)}),
         ok("companion-hello-version-3", "CompanionHello", {"version": 3, "token": pattern(16, 0x30)}),
+        ok("companion-hello-version-4", "CompanionHello", {"version": 4, "token": pattern(16, 0x40)}),
         ok("companion-welcome-version-2", "CompanionWelcome",
            {"version": 2, "overlay": "granted", "width": 1080, "height": 2400, "rotation": 0}),
         ok("companion-welcome-version-3", "CompanionWelcome",
            {"version": 3, "overlay": "granted", "width": 1080, "height": 2400, "rotation": 0}),
+        ok("companion-welcome-version-4", "CompanionWelcome",
+           {"version": 4, "overlay": "granted", "width": 1080, "height": 2400, "rotation": 0}),
         ok("companion-settings-usb", "CompanionSettings",
            {"computer": pattern(16, 0xA0), "name": "DESKTOP-7Q2K1LM", "link": "usb", "accent": 0xFF6B3D,
-            "applied": 0, "cursor": False, "hints": False, "hintOpacity": 60, "ime": True, "autoConnect": True}),
+            "applied": 0, "cursor": False, "hints": False, "hintOpacity": 60, "ime": True, "autoConnect": True,
+            "cursorSize": "medium", "cursorStyle": "arrow", "hintBar": "bottom"}),
         ok("companion-settings-lan-applied", "CompanionSettings",
            {"computer": "ff" * 16, "name": "游戏电脑", "link": "lan", "accent": 0x22D3C5, "applied": 7,
-            "cursor": True, "hints": True, "hintOpacity": 10, "ime": False, "autoConnect": False}),
+            "cursor": True, "hints": True, "hintOpacity": 10, "ime": False, "autoConnect": False,
+            "cursorSize": "large", "cursorStyle": "dot", "hintBar": "top"}),
         ok("companion-settings-wireless-empty-name", "CompanionSettings",
            {"computer": "00" * 16, "name": "", "link": "wireless", "accent": 0, "applied": 1,
-            "cursor": False, "hints": True, "hintOpacity": 35, "ime": True, "autoConnect": False}),
+            "cursor": False, "hints": True, "hintOpacity": 35, "ime": True, "autoConnect": False,
+            "cursorSize": "small", "cursorStyle": "arrow", "hintBar": "top"}),
         ok("companion-settings-max", "CompanionSettings",
            {"computer": pattern(16, 0xF0), "name": "n" * COMPUTER_NAME_MAX, "link": "wireless",
             "accent": ACCENT_MAX, "applied": 0xFFFFFFFF, "cursor": True, "hints": True,
-            "hintOpacity": PHONE_HINT_OPACITY_MAX, "ime": True, "autoConnect": True}),
+            "hintOpacity": PHONE_HINT_OPACITY_MAX, "ime": True, "autoConnect": True,
+            "cursorSize": "large", "cursorStyle": "dot", "hintBar": "top"}),
         ok("companion-setting-change-cursor-on", "CompanionSettingChange",
            {"change": 1, "item": "cursor", "value": 1}),
         ok("companion-setting-change-hints-off", "CompanionSettingChange",
@@ -1378,6 +1397,16 @@ def companion_vectors() -> list[dict]:
            {"change": 5, "item": "ime", "value": 0}),
         ok("companion-setting-change-auto-connect-max", "CompanionSettingChange",
            {"change": 0xFFFFFFFF, "item": "autoConnect", "value": 1}),
+        ok("companion-setting-change-cursor-size-large", "CompanionSettingChange",
+           {"change": 6, "item": "cursorSize", "value": CURSOR_SIZE.index("large")}),
+        ok("companion-setting-change-cursor-size-least", "CompanionSettingChange",
+           {"change": 7, "item": "cursorSize", "value": 0}),
+        ok("companion-setting-change-cursor-style-dot", "CompanionSettingChange",
+           {"change": 8, "item": "cursorStyle", "value": CURSOR_STYLE.index("dot")}),
+        ok("companion-setting-change-hint-bar-top", "CompanionSettingChange",
+           {"change": 9, "item": "hintBar", "value": HINT_BAR.index("top")}),
+        ok("companion-setting-change-hint-bar-bottom", "CompanionSettingChange",
+           {"change": 10, "item": "hintBar", "value": HINT_BAR.index("bottom")}),
     ]
 
 
@@ -1388,7 +1417,8 @@ def key_hint(shape: str, x: int, y: int, label: str, width: int = 0, height: int
 def companion_settings_payload(name: bytes = b"PC", link: int = 0, accent: int = 0xFF6B3D, cursor: int = 0,
                                opacity: int = 60) -> bytes:
     return (bytes(range(16)) + struct.pack(">B", len(name)) + name
-            + struct.pack(">BIIBBBBB", link, accent, 0, cursor, 0, opacity, 1, 1))
+            + struct.pack(">BIIBBBBB", link, accent, 0, cursor, 0, opacity, 1, 1)
+            + struct.pack(">BBB", 1, 0, 0))
 
 
 def malformed_vectors() -> list[dict]:
@@ -1686,6 +1716,12 @@ def malformed_vectors() -> list[dict]:
             raw_frame(0x0608, companion_settings_payload() + b"\x00")),
         bad("companion-settings-wrong-direction", "companion", "toClient", "WrongDirection",
             raw_frame(0x0608, companion_settings_payload())),
+        bad("companion-settings-cursor-size-invalid", "companion", "toServer", "InvalidEnum",
+            raw_frame(0x0608, companion_settings_payload()[:-3] + struct.pack(">BBB", len(CURSOR_SIZE), 0, 0))),
+        bad("companion-settings-cursor-style-invalid", "companion", "toServer", "InvalidEnum",
+            raw_frame(0x0608, companion_settings_payload()[:-2] + struct.pack(">BB", len(CURSOR_STYLE), 0))),
+        bad("companion-settings-hint-bar-invalid", "companion", "toServer", "InvalidEnum",
+            raw_frame(0x0608, companion_settings_payload()[:-1] + struct.pack(">B", len(HINT_BAR)))),
         bad("companion-settings-on-control", "control", "toServer", "UnexpectedType",
             raw_frame(0x0608, companion_settings_payload())),
         bad("companion-setting-change-invalid-item", "companion", "toClient", "InvalidEnum",
@@ -1702,6 +1738,12 @@ def malformed_vectors() -> list[dict]:
         bad("companion-setting-change-opacity-too-high", "companion", "toClient", "OutOfRange",
             raw_frame(0x8606, struct.pack(">IBB", 1, COMPANION_ITEM.index("hintOpacity"),
                                           PHONE_HINT_OPACITY_MAX + 1))),
+        bad("companion-setting-change-cursor-size-too-high", "companion", "toClient", "OutOfRange",
+            raw_frame(0x8606, struct.pack(">IBB", 1, COMPANION_ITEM.index("cursorSize"), len(CURSOR_SIZE)))),
+        bad("companion-setting-change-cursor-style-too-high", "companion", "toClient", "OutOfRange",
+            raw_frame(0x8606, struct.pack(">IBB", 1, COMPANION_ITEM.index("cursorStyle"), len(CURSOR_STYLE)))),
+        bad("companion-setting-change-hint-bar-too-high", "companion", "toClient", "OutOfRange",
+            raw_frame(0x8606, struct.pack(">IBB", 1, COMPANION_ITEM.index("hintBar"), len(HINT_BAR)))),
         bad("companion-setting-change-truncated", "companion", "toClient", "Truncated",
             raw_frame(0x8606, struct.pack(">IB", 1, 0))),
         bad("companion-setting-change-trailing", "companion", "toClient", "TrailingBytes",

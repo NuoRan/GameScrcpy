@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 using gs::app::accentColor;
 using gs::app::clippedUtf8;
@@ -132,6 +133,91 @@ TEST_CASE("ADR-0112: each item from the phone maps to this phone's setting and a
     CHECK_FALSE(companionSettingValue({.change = 4, .item = protocol::CompanionItem::Ime, .value = 2}).has_value());
     CHECK_FALSE(
         companionSettingValue({.change = 5, .item = protocol::CompanionItem::HintOpacity, .value = 9}).has_value());
+}
+
+TEST_CASE("R12: the snapshot carries the cursor size, the cursor style and the hint bar position")
+{
+    settings::Companion companion;
+    const CompanionComputer computer = companionComputer("guid", "DESKTOP-1");
+    const protocol::CompanionSettings defaults =
+        companionSnapshot(companion, computer, protocol::ComputerLink::Usb, 0xFF6B3DU, 0);
+    CHECK(defaults.cursorSize == protocol::CursorSize::Medium);
+    CHECK(defaults.cursorStyle == protocol::CursorStyle::Arrow);
+    CHECK(defaults.hintBar == protocol::HintBar::Bottom);
+
+    companion.cursorSize = settings::CursorSize::Large;
+    companion.cursorStyle = settings::CursorStyle::Dot;
+    companion.hintBar = settings::HintBar::Top;
+    const protocol::CompanionSettings snapshot =
+        companionSnapshot(companion, computer, protocol::ComputerLink::Usb, 0xFF6B3DU, 0);
+    CHECK(snapshot.cursorSize == protocol::CursorSize::Large);
+    CHECK(snapshot.cursorStyle == protocol::CursorStyle::Dot);
+    CHECK(snapshot.hintBar == protocol::HintBar::Top);
+    CHECK(gs::protocol::encodePayload(snapshot).has_value());
+}
+
+TEST_CASE("R12: the three look items from the phone map to this phone's setting and a value of the right kind")
+{
+    CHECK(companionSettingPath(protocol::CompanionItem::CursorSize) == "companion.cursorSize");
+    CHECK(companionSettingPath(protocol::CompanionItem::CursorStyle) == "companion.cursorStyle");
+    CHECK(companionSettingPath(protocol::CompanionItem::HintBar) == "companion.hintBar");
+    for (const protocol::CompanionItem item :
+         {protocol::CompanionItem::CursorSize, protocol::CompanionItem::CursorStyle, protocol::CompanionItem::HintBar}) {
+        const settings::Entry* entry = settings::findSetting(companionSettingPath(item));
+        REQUIRE(entry != nullptr);
+        CHECK(entry->kind == settings::Kind::Choice);
+        CHECK(entry->facets.scope == settings::Scope::Device);
+        CHECK(entry->facets.live);
+        CHECK(entry->page == settings::Page::Input);
+    }
+    const settings::Entry* size = settings::findSetting("companion.cursorSize");
+    REQUIRE(size != nullptr);
+    CHECK(size->choices == std::vector<std::string_view>{"small", "medium", "large"});
+    CHECK(size->defaultValue == settings::Value(std::string("medium")));
+    const settings::Entry* style = settings::findSetting("companion.cursorStyle");
+    REQUIRE(style != nullptr);
+    CHECK(style->choices == std::vector<std::string_view>{"arrow", "dot"});
+    CHECK(style->defaultValue == settings::Value(std::string("arrow")));
+    const settings::Entry* bar = settings::findSetting("companion.hintBar");
+    REQUIRE(bar != nullptr);
+    CHECK(bar->choices == std::vector<std::string_view>{"bottom", "top"});
+    CHECK(bar->defaultValue == settings::Value(std::string("bottom")));
+
+    const auto large = companionSettingValue(
+        {.change = 1, .item = protocol::CompanionItem::CursorSize, .value = 2});
+    REQUIRE(large.has_value());
+    CHECK(*large == settings::Value(std::string("large")));
+    const auto dot = companionSettingValue(
+        {.change = 2, .item = protocol::CompanionItem::CursorStyle, .value = 1});
+    REQUIRE(dot.has_value());
+    CHECK(*dot == settings::Value(std::string("dot")));
+    const auto top = companionSettingValue({.change = 3, .item = protocol::CompanionItem::HintBar, .value = 1});
+    REQUIRE(top.has_value());
+    CHECK(*top == settings::Value(std::string("top")));
+    CHECK_FALSE(companionSettingValue({.change = 4, .item = protocol::CompanionItem::CursorSize, .value = 3})
+                    .has_value());
+    CHECK_FALSE(companionSettingValue({.change = 5, .item = protocol::CompanionItem::CursorStyle, .value = 2})
+                    .has_value());
+    CHECK_FALSE(
+        companionSettingValue({.change = 6, .item = protocol::CompanionItem::HintBar, .value = 2}).has_value());
+}
+
+TEST_CASE("R12: the cursor size, the cursor style and the hint bar position are this phone's settings")
+{
+    using namespace settings;
+    DeviceSettings device;
+    CHECK(setOverride(device, "companion.cursorSize", Value(std::string("large"))));
+    CHECK(setOverride(device, "companion.cursorStyle", Value(std::string("dot"))));
+    CHECK(setOverride(device, "companion.hintBar", Value(std::string("top"))));
+    CHECK_FALSE(setOverride(device, "companion.cursorSize", Value(std::string("huge"))));
+    CHECK_FALSE(setOverride(device, "companion.hintBar", Value(std::string("left"))));
+    const Settings mine = effectiveSettings(Settings{}, device);
+    CHECK(mine.companion.cursorSize == CursorSize::Large);
+    CHECK(mine.companion.cursorStyle == CursorStyle::Dot);
+    CHECK(mine.companion.hintBar == HintBar::Top);
+    CHECK(effectiveSettings(Settings{}, DeviceSettings{}).companion.cursorSize == CursorSize::Medium);
+    CHECK(effectiveSettings(Settings{}, DeviceSettings{}).companion.cursorStyle == CursorStyle::Arrow);
+    CHECK(effectiveSettings(Settings{}, DeviceSettings{}).companion.hintBar == HintBar::Bottom);
 }
 
 TEST_CASE("ADR-0112: the key hint opacity on the phone and connecting again over Wi-Fi are this phone's settings")

@@ -14,6 +14,9 @@ data class SyncValues(
     val hintOpacity: Int = Constants.DEFAULT_PHONE_HINT_OPACITY,
     val ime: Boolean = true,
     val autoConnect: Boolean = true,
+    val cursorSize: CursorSize = CursorSize.MEDIUM,
+    val cursorStyle: CursorStyle = CursorStyle.ARROW,
+    val hintBar: ImeBar = ImeBar.BOTTOM,
 ) {
     fun valueOf(item: CompanionItem): Int = when (item) {
         CompanionItem.CURSOR -> flag(cursor)
@@ -21,6 +24,9 @@ data class SyncValues(
         CompanionItem.HINT_OPACITY -> hintOpacity
         CompanionItem.IME -> flag(ime)
         CompanionItem.AUTO_CONNECT -> flag(autoConnect)
+        CompanionItem.CURSOR_SIZE -> cursorSize.ordinal
+        CompanionItem.CURSOR_STYLE -> cursorStyle.ordinal
+        CompanionItem.HINT_BAR -> hintBar.ordinal
     }
 
     fun with(item: CompanionItem, value: Int): SyncValues = when (item) {
@@ -29,6 +35,9 @@ data class SyncValues(
         CompanionItem.HINT_OPACITY -> copy(hintOpacity = value.coerceIn(MIN_OPACITY, MAX_OPACITY))
         CompanionItem.IME -> copy(ime = value != 0)
         CompanionItem.AUTO_CONNECT -> copy(autoConnect = value != 0)
+        CompanionItem.CURSOR_SIZE -> copy(cursorSize = CursorSize.entries[value])
+        CompanionItem.CURSOR_STYLE -> copy(cursorStyle = CursorStyle.entries[value])
+        CompanionItem.HINT_BAR -> copy(hintBar = ImeBar.entries[value])
     }
 
     companion object {
@@ -41,10 +50,18 @@ data class SyncValues(
             hintOpacity = message.hintOpacity,
             ime = message.ime,
             autoConnect = message.autoConnect,
+            cursorSize = CursorSize.entries[message.cursorSize.wireValue()],
+            cursorStyle = CursorStyle.entries[message.cursorStyle.wireValue()],
+            hintBar = ImeBar.entries[message.hintBar.wireValue()],
         )
 
-        fun fits(item: CompanionItem, value: Int): Boolean =
-            if (item == CompanionItem.HINT_OPACITY) value in MIN_OPACITY..MAX_OPACITY else value == 0 || value == 1
+        fun fits(item: CompanionItem, value: Int): Boolean = when (item) {
+            CompanionItem.HINT_OPACITY -> value in MIN_OPACITY..MAX_OPACITY
+            CompanionItem.CURSOR_SIZE -> value in CursorSize.entries.indices
+            CompanionItem.CURSOR_STYLE -> value in CursorStyle.entries.indices
+            CompanionItem.HINT_BAR -> value in ImeBar.entries.indices
+            else -> value == 0 || value == 1
+        }
 
         private fun flag(on: Boolean): Int = if (on) 1 else 0
     }
@@ -77,7 +94,8 @@ class PreferenceSyncStore(context: Context, file: String) : SyncStore {
 }
 
 object SyncCodec {
-    private const val FIELDS = 11
+    private const val FIELDS = 14
+    private const val OLD_FIELDS = 11
     private const val ID_LENGTH = Constants.COMPANION_COMPUTER_ID_SIZE * 2
 
     fun encodeComputers(computers: Collection<KnownComputer>): String = computers.joinToString("\n") {
@@ -93,6 +111,9 @@ object SyncCodec {
             bit(it.values.autoConnect),
             it.lastSeen.toString(),
             it.pc,
+            it.values.cursorSize.ordinal.toString(),
+            it.values.cursorStyle.ordinal.toString(),
+            it.values.hintBar.ordinal.toString(),
         ).joinToString(",")
     }
 
@@ -124,7 +145,9 @@ object SyncCodec {
 
     private fun decodeComputer(line: String): KnownComputer? {
         val fields = line.split(',')
-        if (fields.size != FIELDS || fields[0].length != ID_LENGTH || Hex.decode(fields[0]) == null) {
+        if ((fields.size != FIELDS && fields.size != OLD_FIELDS) || fields[0].length != ID_LENGTH ||
+            Hex.decode(fields[0]) == null
+        ) {
             return null
         }
         val name = Hex.decode(fields[1])?.toString(StandardCharsets.UTF_8) ?: return null
@@ -137,12 +160,31 @@ object SyncCodec {
         }
         val lastSeen = fields[9].toLongOrNull() ?: return null
         val pc = fields[10].takeIf { it.isEmpty() || (it.length == ID_LENGTH && Hex.decode(it) != null) } ?: return null
+        val added = fields.size == FIELDS
+        val size = if (added) {
+            fields[11].toIntOrNull()?.takeIf { SyncValues.fits(CompanionItem.CURSOR_SIZE, it) } ?: return null
+        } else {
+            CursorSize.MEDIUM.ordinal
+        }
+        val style = if (added) {
+            fields[12].toIntOrNull()?.takeIf { SyncValues.fits(CompanionItem.CURSOR_STYLE, it) } ?: return null
+        } else {
+            CursorStyle.ARROW.ordinal
+        }
+        val bar = if (added) {
+            fields[13].toIntOrNull()?.takeIf { SyncValues.fits(CompanionItem.HINT_BAR, it) } ?: return null
+        } else {
+            ImeBar.BOTTOM.ordinal
+        }
         val values = SyncValues(
             cursor = flags[0] == 1,
             hints = flags[1] == 1,
             hintOpacity = opacity,
             ime = flags[2] == 1,
             autoConnect = flags[3] == 1,
+            cursorSize = CursorSize.entries[size],
+            cursorStyle = CursorStyle.entries[style],
+            hintBar = ImeBar.entries[bar],
         )
         return KnownComputer(fields[0], name, link, accent, values, lastSeen, pc)
     }

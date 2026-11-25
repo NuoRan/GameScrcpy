@@ -546,7 +546,7 @@ class RobustnessTest {
         }
         assertEquals(Direction.TO_SERVER, MessageType.COMPANION_SETTINGS.direction());
         assertEquals(Direction.TO_CLIENT, MessageType.COMPANION_SETTING_CHANGE.direction());
-        assertEquals(3, Constants.COMPANION_VERSION);
+        assertEquals(4, Constants.COMPANION_VERSION);
         assertEquals(3, new Messages.CompanionHello().version);
 
         final Messages.CompanionSettings longest = new Messages.CompanionSettings();

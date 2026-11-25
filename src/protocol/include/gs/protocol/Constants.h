@@ -22,7 +22,7 @@ inline constexpr std::uint32_t kAudioPayloadLimit = 64U * 1024U;
 
 inline constexpr std::uint8_t kMaxPointerId = 31;
 
-inline constexpr std::uint16_t kCompanionVersion = 3;
+inline constexpr std::uint16_t kCompanionVersion = 4;
 inline constexpr std::size_t kCompanionTokenSize = 16;
 inline constexpr std::size_t kCompanionTextLimit = 4096;
 inline constexpr std::size_t kMaxKeyHints = 192;

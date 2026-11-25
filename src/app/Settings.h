@@ -109,6 +109,15 @@ inline constexpr std::array<std::string_view, 3> kThemeModeNames{"dark", "light"
 enum class Accent : std::uint8_t { Ember, Teal, Azure, Lime, Rose, Amber };
 inline constexpr std::array<std::string_view, 6> kAccentNames{"ember", "teal", "azure", "lime", "rose", "amber"};
 
+enum class CursorSize : std::uint8_t { Small, Medium, Large };
+inline constexpr std::array<std::string_view, 3> kCursorSizeNames{"small", "medium", "large"};
+
+enum class CursorStyle : std::uint8_t { Arrow, Dot };
+inline constexpr std::array<std::string_view, 2> kCursorStyleNames{"arrow", "dot"};
+
+enum class HintBar : std::uint8_t { Bottom, Top };
+inline constexpr std::array<std::string_view, 2> kHintBarNames{"bottom", "top"};
+
 enum class SystemToggle : std::uint8_t { System, On, Off };
 inline constexpr std::array<std::string_view, 3> kSystemToggleNames{"system", "on", "off"};
 
@@ -658,6 +667,9 @@ struct Companion {
     bool hints = false;
     std::int32_t hintOpacity = 60;
     bool autoConnect = true;
+    CursorSize cursorSize = CursorSize::Medium;
+    CursorStyle cursorStyle = CursorStyle::Arrow;
+    HintBar hintBar = HintBar::Bottom;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -692,6 +704,22 @@ struct Companion {
                                                              "phone"),
                    .scope = Scope::Device,
                    .live = true});
+        v.choice("cursorSize", m.cursorSize, kCursorSizeNames,
+                 {.title = GS_TRANSLATE_NOOP("Settings", "Size of the cursor on the phone"),
+                  .keywords = GS_TRANSLATE_NOOP("Settings", "cursor pointer arrow size small medium large companion"),
+                  .scope = Scope::Device,
+                  .live = true});
+        v.choice("cursorStyle", m.cursorStyle, kCursorStyleNames,
+                 {.title = GS_TRANSLATE_NOOP("Settings", "Look of the cursor on the phone"),
+                  .keywords = GS_TRANSLATE_NOOP("Settings", "cursor pointer arrow dot look style companion"),
+                  .scope = Scope::Device,
+                  .live = true});
+        v.choice("hintBar", m.hintBar, kHintBarNames,
+                 {.title = GS_TRANSLATE_NOOP("Settings", "Where the typing hint sits on the phone"),
+                  .description = GS_TRANSLATE_NOOP("Settings", "At the top it needs Display over other apps."),
+                  .keywords = GS_TRANSLATE_NOOP("Settings", "typing hint bar keyboard input method top bottom companion"),
+                  .scope = Scope::Device,
+                  .live = true});
     }
 
     friend bool operator==(const Companion&, const Companion&) = default;

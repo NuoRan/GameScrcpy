@@ -508,7 +508,7 @@ control（通道 0）与 bulk（通道 3）各是一条双向的可靠字节流�
 
 ## 11. 伴侣 App 连接（ADR-0086、ADR-0023 修订）
 
-> 状态：2026-11-02 补充（CMP-001～004）。四条消息的格式由金标准向量 `vectors/companion.json` 与 `vectors/malformed.json` 锁定。2026-11-06 补充第二批（ADR-0104，CMP-005～007）：输入法与键位提示的五条消息（0x0603～0x0606、0x8603）与局域网连接（11.7 节，握手、密钥与加密记录由 `vectors/companion/lan.json` 锁定）；仍在发布前，不升版本号。同日补充截图（ADR-0105 第 5 节，HID-008）：三条消息（0x0607、0x8604、0x8605）与 11.8 节，向量在 `vectors/companion.json` 与 `vectors/malformed.json`。2026-11-11 补充版本 2（ADR-0112 第 5.2 节）：版本协商（11.2 节）、两条消息（0x0608、0x8606）与设置同步（11.9 节），向量同样在 `vectors/companion.json` 与 `vectors/malformed.json`。2026-11-24 补充版本 3：`overlay` 的 `failed` 与一条消息（0x8607），向量同上；同日起两端只说同一个版本，版本不同即回 `VersionMismatch`，不再协商、降级或以版本 1 重试（S-257）。
+> 状态：2026-11-02 补充（CMP-001～004）。四条消息的格式由金标准向量 `vectors/companion.json` 与 `vectors/malformed.json` 锁定。2026-11-06 补充第二批（ADR-0104，CMP-005～007）：输入法与键位提示的五条消息（0x0603～0x0606、0x8603）与局域网连接（11.7 节，握手、密钥与加密记录由 `vectors/companion/lan.json` 锁定）；仍在发布前，不升版本号。同日补充截图（ADR-0105 第 5 节，HID-008）：三条消息（0x0607、0x8604、0x8605）与 11.8 节，向量在 `vectors/companion.json` 与 `vectors/malformed.json`。2026-11-11 补充版本 2（ADR-0112 第 5.2 节）：版本协商（11.2 节）、两条消息（0x0608、0x8606）与设置同步（11.9 节），向量同样在 `vectors/companion.json` 与 `vectors/malformed.json`。2026-11-24 补充版本 3：`overlay` 的 `failed` 与一条消息（0x8607），向量同上；同日起两端只说同一个版本，版本不同即回 `VersionMismatch`，不再协商、降级或以版本 1 重试（S-257）。2026-11-26 补充版本 4（N90～N93，ADR-0160 修订）：`CompanionSettings` 末尾追加 `cursorSize`、`cursorStyle`、`hintBar` 三项，`CompanionItem` 加三个值（5 `cursorSize`、6 `cursorStyle`、7 `hintBar`），11.9 节说明这三项也两边同步；伴侣协议版本从 3 升到 4，版本 3 的伴侣与电脑互连时照 11.2 节第 4 步回 `VersionMismatch`（两端一起更新）。
 
 伴侣 App（包名 `com.gamescrcpy.companion`）是装在手机上的普通应用，与服务端无关：它自己起前台服务、自己监听，电脑经 adb 转发直接连它。第一批只有手机上的光标；第二批加上输入法（识别输入框、接收电脑打的字）、手机上的键位提示，以及没有 adb 时经局域网扫码连接（11.7 节）；没有画面时编辑键位用的手机截图见 11.8 节。
 
@@ -522,9 +522,9 @@ control（通道 0）与 bulk（通道 3）各是一条双向的可靠字节流�
 ### 11.2 连接与开局
 
 1. 服务在抽象命名空间 socket `gamescrcpy-companion` 上监听；客户端经 `adb forward tcp:0 localabstract:gamescrcpy-companion` 连接。帧格式同 3.1 节，上下文为"伴侣连接"（负载上限 16 KiB，允许的类型见 3.1 节的表）。没有 `ServerHello`。
-2. 客户端连上后先发 `CompanionHello`，`version` 是客户端说的协议版本（当前为 3）。伴侣 5 秒内没收到它即关闭连接。
+2. 客户端连上后先发 `CompanionHello`，`version` 是客户端说的协议版本（当前为 4）。伴侣 5 秒内没收到它即关闭连接。
 3. `version` 与伴侣说的版本相同、令牌与当前令牌相同（常量时间比较）：伴侣回 `CompanionWelcome`，其中 `version` 就是这个版本；连接进入工作状态。两端只说同一个版本，没有协商，也不降级。
-4. 否则伴侣回 `Goodbye`（0x8402）：`version` 与伴侣说的版本不同为 `VersionMismatch`（先于令牌检查），`message` 写明双方版本；令牌不符为 `AuthenticationFailed`；开局前收到其他消息为 `UnexpectedMessage`；帧解码失败按第 7 章的对应错误码（`FrameTooLarge`、`UnknownType`、`WrongDirection`、`UnexpectedMessage`，其余为 `MalformedFrame`）。之后照第 7 章"结束"读到对端关闭（最多 5 秒）再关闭。工作状态下的解码失败同样处理。2.0.0 的伴侣只说版本 1，对版本 3 的 `CompanionHello` 同样回 `VersionMismatch`。
+4. 否则伴侣回 `Goodbye`（0x8402）：`version` 与伴侣说的版本不同为 `VersionMismatch`（先于令牌检查），`message` 写明双方版本；令牌不符为 `AuthenticationFailed`；开局前收到其他消息为 `UnexpectedMessage`；帧解码失败按第 7 章的对应错误码（`FrameTooLarge`、`UnknownType`、`WrongDirection`、`UnexpectedMessage`，其余为 `MalformedFrame`）。之后照第 7 章"结束"读到对端关闭（最多 5 秒）再关闭。工作状态下的解码失败同样处理。2.0.0 的伴侣只说版本 1，对版本 4 的 `CompanionHello` 同样回 `VersionMismatch`。
 5. 伴侣同一时间只服务一条通过认证的连接：新连接认证通过后，伴侣直接关闭旧连接（客户端断线重连时旧连接可能还没被察觉）。
 6. 客户端收到 `VersionMismatch` 时不重试、不降级：这条连接失败，原因写明手机上的伴侣与电脑上的 GameScrcpy 说的版本不同、要更新哪一边。`CompanionWelcome.version` 与客户端发出的版本不同时，客户端同样当作开局失败。局域网上（11.7 节）版本不同的连接直接断开并记入日志，不当作这台手机已连上。
 
@@ -532,7 +532,7 @@ control（通道 0）与 bulk（通道 3）各是一条双向的可靠字节流�
 
 | 类型 | 名称 | 方向 | 负载 |
 |---|---|---|---|
-| 0x0601 | CompanionHello | 电脑 → 伴侣 | `version u16`（客户端说的协议版本，当前为 3，见 11.2 节）· `token blob8（≤ 16）`（客户端总是发 16 字节；长度不对等同令牌不符） |
+| 0x0601 | CompanionHello | 电脑 → 伴侣 | `version u16`（客户端说的协议版本，当前为 4，见 11.2 节）· `token blob8（≤ 16）`（客户端总是发 16 字节；长度不对等同令牌不符） |
 | 0x0602 | CursorState | 电脑 → 伴侣 | `x u16` · `y u16` · `flags u8`（位 0 = `visible` 显示；位 1 = `pressed` 按下；其余保留） |
 | 0x8601 | CompanionWelcome | 伴侣 → 电脑 | `version u16`（与 `CompanionHello` 相同）· `overlay u8`（0 = `granted` 已授权，1 = `noPermission` 没有悬浮窗权限，2 = `failed` 有权限但窗口加不上）· `width u16` · `height u16` · `rotation u8（0–3）` |
 | 0x8602 | OverlayChanged | 伴侣 → 电脑 | `overlay u8`（同上）· `width u16` · `height u16` · `rotation u8（0–3）` |
@@ -544,8 +544,8 @@ control（通道 0）与 bulk（通道 3）各是一条双向的可靠字节流�
 | 0x0607 | ScreenshotRequest | 电脑 → 伴侣 | `requestId u32` · `maxSide u16`（截图的长边最多这么多像素，不放大；0 = 伴侣默认的 1920）· `quality u8（1–100）`（JPEG 质量） |
 | 0x8604 | ScreenshotChunk | 伴侣 → 电脑 | `requestId u32` · `index u16` · `total u16（1–274）` · `data blob16（≤ 15360）`；`index` 必须小于 `total` |
 | 0x8605 | ScreenshotFailed | 伴侣 → 电脑 | `requestId u32` · `reason u8`（`ScreenshotProblem`，见下）· `message str16（≤ 1024）`（给日志看的英文说明，可为空） |
-| 0x0608 | CompanionSettings | 电脑 → 伴侣 | `computer bytes[16]` · `name str8（≤ 64）` · `link u8`（`ComputerLink`，见下）· `accent u32`（`0x00RRGGBB`，高 8 位保留为 0）· `applied u32` · `cursor bool` · `hints bool` · `hintOpacity u8（10–100）` · `ime bool` · `autoConnect bool`（11.9 节） |
-| 0x8606 | CompanionSettingChange | 伴侣 → 电脑 | `change u32`（不为 0）· `item u8`（`CompanionItem`，见下）· `value u8`（开关项为 0 或 1，`hintOpacity` 为 10–100）（11.9 节） |
+| 0x0608 | CompanionSettings | 电脑 → 伴侣 | `computer bytes[16]` · `name str8（≤ 64）` · `link u8`（`ComputerLink`，见下）· `accent u32`（`0x00RRGGBB`，高 8 位保留为 0）· `applied u32` · `cursor bool` · `hints bool` · `hintOpacity u8（10–100）` · `ime bool` · `autoConnect bool` · `cursorSize u8`（`CursorSize`，见下）· `cursorStyle u8`（`CursorStyle`，见下）· `hintBar u8`（`HintBar`，见下）（11.9 节） |
+| 0x8606 | CompanionSettingChange | 伴侣 → 电脑 | `change u32`（不为 0）· `item u8`（`CompanionItem`，见下）· `value u8`（开关项为 0 或 1，`hintOpacity` 为 10–100，`cursorSize`、`cursorStyle`、`hintBar` 为该枚举的取值）（11.9 节） |
 | 0x8607 | OverlayProblem | 伴侣 → 电脑 | `problem str8（≤ 128）`（窗口加不上的原因：伴侣记下的异常类与消息，英文） |
 
 伴侣连接里另外沿用 `Ping`（0x0401）、`Goodbye`（0x0402）、`Pong`（0x8401）与 `Goodbye`（0x8402）。
@@ -554,13 +554,18 @@ control（通道 0）与 bulk（通道 3）各是一条双向的可靠字节流�
 - **`ScreenshotProblem`**（u8）：0 `refused` 用户在手机上拒绝了录屏授权；1 `unsupported` 手机做不了截图（系统不让这个应用录屏、或没有可截的画面）；2 `busy` 上一张还没截完；3 `error` 其它错误（`message` 写明）。
 - **`KeyHintShape`**（u8，照投屏窗口键位提示的形状，ADR-0077、设计系统 KeyHint）：0 `tap` 圆标、1 `hold` 按住（外圈整圈）、2 `longPress` 长按（外圈进度弧）、3 `turbo` 连发（右上残影）、4 `camera` 视角（准星短线）、5 `aim` 技能施法（外圈虚线）、6 `freeLook` 自由视角（眼形）、7 `swipe` 滑动（向右的虚线箭头）、8 `key` 小方键帽（摇杆环上的方向键、环里的其余键）、9 `ring` 摇杆或方向轮盘的圆环（没有文字）、10 `unbound` 没填键（虚线圈，写组件名）。
 - **`ComputerLink`**（u8）：0 `usb` 经 USB 调试的 adb；1 `wireless` 经无线调试的 adb；2 `lan` 局域网直连（11.7 节）。
-- **`CompanionItem`**（u8，括号里是电脑上这台手机的设置）：0 `cursor` 手机上的光标（`companion.cursor`）；1 `hints` 手机上的键位提示（`companion.hints`）；2 `hintOpacity` 手机上的键位提示淡化后的不透明度，10–100（`companion.hintOpacity`）；3 `ime` 用电脑键盘打字（`companion.ime`）；4 `autoConnect` 自动连接（`companion.autoConnect`）。
+- **`CursorSize`**（u8）：0 `small` 小；1 `medium` 中；2 `large` 大。
+- **`CursorStyle`**（u8）：0 `arrow` 箭头；1 `dot` 圆点。
+- **`HintBar`**（u8）：0 `bottom` 提示条在屏幕底部（键盘上方）；1 `top` 提示条在屏幕顶部。
+- **`CompanionItem`**（u8，括号里是电脑上这台手机的设置）：0 `cursor` 手机上的光标（`companion.cursor`）；1 `hints` 手机上的键位提示（`companion.hints`）；2 `hintOpacity` 手机上的键位提示淡化后的不透明度，10–100（`companion.hintOpacity`）；3 `ime` 用电脑键盘打字（`companion.ime`）；4 `autoConnect` 自动连接（`companion.autoConnect`）；5 `cursorSize` 手机上的光标大小（`companion.cursorSize`）；6 `cursorStyle` 手机上的光标样子（`companion.cursorStyle`）；7 `hintBar` 手机上的键位提示条位置（`companion.hintBar`）。
 
 ### 11.4 语义
 
 - **坐标**：`x`、`y` 是相对手机主显示器整个画面（当前方向）的归一化定点数，含义同 1.2 节（0 = 左 / 上边缘，65535 = 右 / 下边缘）；客户端由投屏画面上的指针位置换算。投屏画面不是主显示器（独立显示器，第 7 章）时客户端不显示光标。
 - **映射**：伴侣把归一化坐标换算到主显示器当前方向的像素：`px = x · W / 65535`（`W` 为显示器当前方向的宽度），夹到 `[0, W − 1]`，再减去覆盖视图在屏幕上的原点并夹到视图之内（`y` 同理）。覆盖层铺满整个屏幕并延伸到刘海区，这时 `W` 就是覆盖视图自身的宽度、原点为 0，所以横竖屏、旋转、刘海机型都不偏移；系统没让覆盖层铺满时（例如 Android 9、10 横屏时刘海所在的长边）减去原点后同样不偏移。
 - **最新值**：客户端只发最新的光标状态，最多每秒 120 条，与上次发出的相同则不发；伴侣读线程只保留最新值，在下一个 Choreographer 帧里平移光标，不重新布局。
+- **光标的样子**：伴侣按 `cursorSize`（`small` / `medium` / `large` 依次放大）与 `cursorStyle`（`arrow` 箭头 / `dot` 圆点）画光标，按下时略缩小；这两项是这台手机的设置（11.9 节），在伴侣里改。
+- **提示条的位置**：`hintBar` 为 `top` 时伴侣的输入法提示条画在屏幕顶部、不把游戏顶上去（需要悬浮窗权限），为 `bottom` 时照旧在键盘上方；这一项也是这台手机的设置（11.9 节）。
 - **隐藏**：指针离开画面、锁定视角、投屏窗口不在前台时，客户端发 `visible` = 0。连接结束时伴侣隐藏光标。
 - **覆盖层信息**：`width`、`height` 为覆盖视图当前的像素尺寸（没有悬浮窗权限或尚未铺好时为 0），`rotation` 为主显示器旋转的 90° 份数。`overlay` 为 `granted`（覆盖层已显示）、`noPermission`（没有悬浮窗权限）或 `failed`（有权限，但窗口加不上去）。`overlay` 为 `failed` 的 `CompanionWelcome` 或 `OverlayChanged` 之后，伴侣紧接着发 `OverlayProblem` 说明原因；电脑据此指出原因，只在 `noPermission` 时引导用户去打开悬浮窗权限。尺寸、方向、授权或原因变化时伴侣发 `OverlayChanged`（`failed` 时连同 `OverlayProblem`），与上次发出的完全相同则不发。
 - **心跳**：同第 7 章：客户端至少每 2 秒发一次 `Ping`，伴侣回 `Pong`（`serverTimeUs` 为手机单调时钟）；伴侣 6 秒内没收到任何帧即关闭连接；客户端 6 秒内没收到 `Pong` 即判定连接失效。
@@ -637,7 +642,7 @@ control（通道 0）与 bulk（通道 3）各是一条双向的可靠字节流�
 
 ### 11.9 设置同步（ADR-0112 第 5.2 节）
 
-手机上的光标、手机上的键位提示（显示与淡化后的不透明度）、用电脑键盘打字与自动连接在电脑上和伴侣里都能开关，两边保持一致。它们是电脑上这台手机自己的设置（`CompanionItem` 括号里的设置，按设备保存）：电脑上的值是存档，伴侣记着每台电脑最后发来的一份。
+手机上的光标（大小与样子）、手机上的键位提示（显示与淡化后的不透明度、提示条的位置）、用电脑键盘打字与自动连接在电脑上和伴侣里都能开关，两边保持一致。它们是电脑上这台手机自己的设置（`CompanionItem` 括号里的设置，按设备保存）：电脑上的值是存档，伴侣记着每台电脑最后发来的一份。
 
 - **快照**（`CompanionSettings`）：连接进入工作状态后电脑先发一份；之后这些项、电脑的名字、强调色或 `applied` 变了再发完整的一份，与上次发出的完全相同则不发。
   - `computer`：电脑的编号，同一台电脑经 USB、无线调试与局域网都相同，伴侣按它分开记每台电脑。电脑把 ASCII `GameScrcpy companion computer`、一个 0 字节与 Windows 的机器编号（读不到时用计算机名）连起来做 SHA-256，取前 16 字节，不直接发出机器编号。它与局域网配对的 `pc`（11.7 节）无关。
@@ -648,3 +653,4 @@ control（通道 0）与 bulk（通道 3）各是一条双向的可靠字节流�
 - **没连着时改**：伴侣把改动记下来（重启手机也在）并显示在开关上；连上一台电脑、收到它的第一份快照后，把与快照不同的项逐项发出，相同的直接作废。发出后连接断了、没等到回执的，下次连上再发。
 - **伴侣记的**：每台电脑（按 `computer`）的名字、连接方式、强调色、最后一份快照与最后连上的时间。没连着时开关显示最近连过的那台电脑的值，再加上还没发出的改动。
 - **自动连接**（`autoConnect`）：关掉时伴侣不在后台重连局域网上配对过的电脑（11.7 节"重连"：断开后、网络变化时都不再自己去连），只在用户点"现在连接"或扫码时连一次；经 adb 的连接由电脑发起，不受影响。电脑只保存这一项。
+- **光标与提示条的样子**（`cursorSize`、`cursorStyle`、`hintBar`）：伴侣按这三项画手机上的光标与输入法提示条（11.4 节）；电脑只存档，改不了手机上的绘制。这三项在 `CompanionSettings` 与 `CompanionSettingChange` 里的携带方式与其余各项相同，默认值分别是中、箭头、底部。
