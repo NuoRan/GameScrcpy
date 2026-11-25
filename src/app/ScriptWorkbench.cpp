@@ -1329,17 +1329,19 @@ int ScriptWorkbench::openKeyFile(const QString& control)
     }
     const gs::bp::FolderState folder = gs::bp::readFolder(toPath(m_folder), &loaded.profile);
     for (const gs::bp::FolderFile& file : folder.files) {
-        if (file.role == gs::bp::FileRole::Key && !file.file.empty() &&
-            gs::bp::roleOfFile(file.file) == gs::bp::FileRole::Key &&
-            gs::bp::controlOfKeyFile(toPath(m_folder), file.file) == control.toStdString()) {
-            const int index = open(toQString(file.file));
-            if (index >= 0) {
-                if (ScriptDocument* document = m_documents.at(index); document != nullptr) {
-                    document->setKeyControl(control);
-                }
-            }
-            return index;
+        if (file.role != gs::bp::FileRole::Key && file.role != gs::bp::FileRole::Legacy) {
+            continue;
         }
+        if (file.file.empty() || gs::bp::controlOfKeyFile(toPath(m_folder), file.file) != control.toStdString()) {
+            continue;
+        }
+        const int index = open(toQString(file.file));
+        if (index >= 0) {
+            if (ScriptDocument* document = m_documents.at(index); document != nullptr) {
+                document->setKeyControl(control);
+            }
+        }
+        return index;
     }
     const gs::bp::FolderPlan plan =
         gs::bp::planKeyFile(toPath(m_folder), loaded.profile, *environment, control.toStdString());
