@@ -2276,3 +2276,37 @@ TEST_CASE("R12: a recording replays its state machine onto the page")
     CHECK(replayed.value(QStringLiteral("transitions")).toList().size() == 1);
     CHECK(replayed.value(QStringLiteral("walked")).toStringList() == QStringList{QStringLiteral("n2:out>n3:in")});
 }
+
+TEST_CASE("R12: a state's own transition log still lists what moved it there")
+{
+    const Application application;
+    const FakeText text(kMachine, QStringLiteral("logic.gsbp"));
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    model.setPage(QStringLiteral("m1"));
+    model.setSelection({QStringLiteral("n3")});
+
+    model.machineState(QStringLiteral("m1"), QStringLiteral("Idle"), QString(), 1000.0);
+    model.machineState(QStringLiteral("m1"), QStringLiteral("Firing"), QStringLiteral("saw the target"), 2000.0);
+
+    CHECK(model.selection() == QStringList{QStringLiteral("n3")});
+    const QVariantMap details = model.details();
+    QVariantList texts;
+    bool foundLog = false;
+    for (const QVariant& value : details.value(QStringLiteral("groups")).toList()) {
+        for (const QVariant& field : value.toMap().value(QStringLiteral("fields")).toList()) {
+            const QVariantMap shown = field.toMap();
+            if (shown.value(QStringLiteral("name")).toString() != QStringLiteral("log")) {
+                continue;
+            }
+            foundLog = true;
+            for (const QVariant& row : shown.value(QStringLiteral("entries")).toList()) {
+                texts.push_back(row.toMap().value(QStringLiteral("text")));
+            }
+        }
+    }
+    REQUIRE(foundLog);
+    REQUIRE(texts.size() == 1);
+    CHECK(texts.front().toString() == QStringLiteral("saw the target → Firing"));
+}

@@ -791,6 +791,10 @@ QString machineStateKey(const bp::Asset& asset, const QString& machine, const QS
 {
     const bp::Graph* graph = nullptr;
     if (bp::findNode(asset, utf8(machine), &graph) == nullptr || graph == nullptr) {
+        const bp::Graph* found = bp::findGraph(asset, utf8(machine));
+        graph = found != nullptr && found->kind == bp::GraphKind::Machine ? found : nullptr;
+    }
+    if (graph == nullptr) {
         return {};
     }
     for (const bp::Node& node : graph->nodes) {

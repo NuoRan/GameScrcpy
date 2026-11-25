@@ -962,6 +962,8 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
 void ScriptWorkbench::prepare()
 {
     m_opening.insert(QStringLiteral("step"), m_hasLogic ? QStringLiteral("reading") : QString());
+    m_opening.insert(QStringLiteral("index"), m_hasLogic ? 1 : 3);
+    m_opening.insert(QStringLiteral("count"), 3);
     m_opening.insert(QStringLiteral("done"), !m_hasLogic);
     m_opening.insert(QStringLiteral("name"), m_name);
     m_openingComplete = !m_hasLogic;
@@ -997,6 +999,7 @@ void ScriptWorkbench::noteOpening()
                                       : QString();
     const QString phone = linked ? running->name : QString();
     const bool done = step.isEmpty();
+    const int index = reading ? 1 : compiling ? 2 : connecting ? 3 : 3;
     if (m_opening.value(QStringLiteral("step")).toString() == step &&
         m_opening.value(QStringLiteral("done")).toBool() == done &&
         m_opening.value(QStringLiteral("phone")).toString() == phone &&
@@ -1004,6 +1007,8 @@ void ScriptWorkbench::noteOpening()
         return;
     }
     m_opening.insert(QStringLiteral("step"), step);
+    m_opening.insert(QStringLiteral("index"), index);
+    m_opening.insert(QStringLiteral("count"), 3);
     m_opening.insert(QStringLiteral("done"), done);
     m_opening.insert(QStringLiteral("phone"), phone);
     m_opening.insert(QStringLiteral("name"), m_name);
