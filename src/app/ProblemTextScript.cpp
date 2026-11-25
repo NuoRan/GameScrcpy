@@ -2,12 +2,10 @@
 
 #include <gs/script/ApiFiles.h>
 
-#include <QCoreApplication>
 #include <QRegularExpression>
 #include <QRegularExpressionMatch>
 
 #include <algorithm>
-#include <array>
 #include <iterator>
 #include <span>
 #include <string_view>
