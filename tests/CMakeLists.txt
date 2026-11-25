@@ -73,6 +73,7 @@ gs_add_unit_test(gs_platform_tests
         unit/platform/TextReaderTests.cpp
         unit/platform/UdpSocketTests.cpp
         unit/platform/UsbTests.cpp
+        unit/platform/WindowFrameTests.cpp
     LIBRARIES
         gs::platform
         gdi32

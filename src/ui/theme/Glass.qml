@@ -8,7 +8,6 @@ QtObject {
 
     final readonly property string backdrop: solid ? "" : dark ? "acrylic" : "mica"
     final readonly property color frame: dark ? "#1C1E24" : "#E7EAEE"
-    final readonly property color frameTint: dark ? "#260E1016" : "#00FFFFFF"
 
     final readonly property color island: solid ? (dark ? "#131418" : "#F5F6F8") : (dark ? "#5C101117" : "#80FFFFFF")
     final readonly property color card: solid ? (dark ? "#202126" : "#FFFFFF") : (dark ? "#0FFFFFFF" : "#CCFFFFFF")

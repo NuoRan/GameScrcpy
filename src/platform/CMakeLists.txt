@@ -21,6 +21,7 @@ add_library(gs_platform STATIC
     include/gs/platform/TrayNotice.h
     include/gs/platform/UdpSocket.h
     include/gs/platform/Usb.h
+    include/gs/platform/WindowFrame.h
     src/Accessibility.cpp
     src/AtomicFile.cpp
     src/CrashHandler.cpp
@@ -40,6 +41,7 @@ add_library(gs_platform STATIC
     src/TrayNotice.cpp
     src/UdpSocket.cpp
     src/Usb.cpp
+    src/WindowFrame.cpp
 )
 add_library(gs::platform ALIAS gs_platform)
 

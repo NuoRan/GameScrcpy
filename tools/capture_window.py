@@ -1,9 +1,12 @@
 """Saves screenshots of GameScrcpy windows as PNG and drives them with posted messages, without ever
 reading the screen.
 
-The window draws itself into a bitmap (PrintWindow with PW_RENDERFULLCONTENT), which is cropped to
-the visible frame (DWMWA_EXTENDED_FRAME_BOUNDS). Reading the screen is forbidden: with the window
-in the background it would record whatever else the user has open.
+"shot" has the window draw itself into a bitmap (PrintWindow with PW_RENDERFULLCONTENT), which is
+cropped to the visible frame (DWMWA_EXTENDED_FRAME_BOUNDS). "grab" takes the window as the desktop
+window manager composes it (Windows.Graphics.Capture on that window alone), so a system backdrop
+(Mica, Acrylic) is in the picture with what it blurs; it captures the window even while other
+windows cover it, without the capture border and the pointer. Reading the screen is forbidden:
+with the window in the background it would record whatever else the user has open.
 
     python tools/capture_window.py --launch build/msvc-debug/bin/GameScrcpy.exe --out build/smoke/app.png
     python tools/capture_window.py --pid 1234 --out shot.png
@@ -41,9 +44,7 @@ does for a real double click; two "click" steps in a row are not taken as a doub
 and foreground window are not involved. In a native dialog (a file or folder picker) they go to its
 focused control, such as the file name box. A window that was never activated has no focused item, so a
 click on a text field does not give it the keyboard; "focus" posts WM_SETFOCUS, after which Qt treats
-the window as focused (Windows' own keyboard focus and foreground window stay where they are).
-"activelook" also sends WM_NCACTIVATE, so the desktop window manager draws the frame and the system
-backdrop (Mica, Acrylic) as for the active window, while the foreground window stays where it is. Qt
+the window as focused (Windows' own keyboard focus and foreground window stay where they are). Qt
 takes the next character message in the queue as the text of each key press, so a "key" step eats
 the characters of a "type" step queued right after it: put a "wait" between them. A plain posted key holds no modifier
 (the thread's key state stays as it is); "key:Ctrl+V" or "key:Ctrl+Shift+Z" attaches to the window's thread
@@ -77,8 +78,6 @@ user32.ClientToScreen.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
 user32.ScreenToClient.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
 user32.GetCursorPos.argtypes = [ctypes.POINTER(wintypes.POINT)]
 user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
-user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
-user32.SendMessageW.restype = wintypes.LPARAM
 user32.MapVirtualKeyW.argtypes = [wintypes.UINT, wintypes.UINT]
 user32.MapVirtualKeyW.restype = wintypes.UINT
 user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
@@ -120,7 +119,6 @@ DIB_RGB_COLORS = 0
 BI_RGB = 0
 WM_SETFOCUS = 0x0007
 WM_CLOSE = 0x0010
-WM_NCACTIVATE = 0x0086
 WM_KEYDOWN = 0x0100
 WM_KEYUP = 0x0101
 WM_CHAR = 0x0102
@@ -159,7 +157,7 @@ VIRTUAL_KEYS = {"Backspace": 0x08, "Tab": 0x09, "Return": 0x0D, "Escape": 0x1B, 
                 **{str(digit): 0x30 + digit for digit in range(10)}}
 MODIFIER_KEYS = {"Ctrl": (0x11, 0xA2), "Shift": (0x10, 0xA0)}
 EXTENDED_KEYS = {0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2E}
-PLAIN_STEPS = {"leave", "lower", "rect", "close", "windows", "type", "focus", "activelook"}
+PLAIN_STEPS = {"leave", "lower", "rect", "close", "windows", "type", "focus"}
 
 
 class StepError(Exception):
@@ -320,6 +318,201 @@ def capture(hwnd: int, client_only: bool = False) -> tuple[int, int, bytes]:
         rgb[0::3], rgb[1::3], rgb[2::3] = row[2::4], row[1::4], row[0::4]
         rows.append(b"\x00" + bytes(rgb))
     return crop_width, crop_height, b"".join(rows)
+
+
+class GUID(ctypes.Structure):
+    _fields_ = [("Data1", wintypes.DWORD), ("Data2", wintypes.WORD), ("Data3", wintypes.WORD),
+                ("Data4", ctypes.c_ubyte * 8)]
+
+    @classmethod
+    def of(cls, text: str) -> "GUID":
+        parts = text.split("-")
+        tail = bytes.fromhex(parts[3] + parts[4])
+        return cls(int(parts[0], 16), int(parts[1], 16), int(parts[2], 16), (ctypes.c_ubyte * 8)(*tail))
+
+
+class SizeInt32(ctypes.Structure):
+    _fields_ = [("Width", ctypes.c_int32), ("Height", ctypes.c_int32)]
+
+
+class DXGI_SAMPLE_DESC(ctypes.Structure):
+    _fields_ = [("Count", wintypes.UINT), ("Quality", wintypes.UINT)]
+
+
+class D3D11_TEXTURE2D_DESC(ctypes.Structure):
+    _fields_ = [("Width", wintypes.UINT), ("Height", wintypes.UINT), ("MipLevels", wintypes.UINT),
+                ("ArraySize", wintypes.UINT), ("Format", wintypes.UINT), ("SampleDesc", DXGI_SAMPLE_DESC),
+                ("Usage", wintypes.UINT), ("BindFlags", wintypes.UINT), ("CPUAccessFlags", wintypes.UINT),
+                ("MiscFlags", wintypes.UINT)]
+
+
+class D3D11_MAPPED_SUBRESOURCE(ctypes.Structure):
+    _fields_ = [("pData", ctypes.c_void_p), ("RowPitch", wintypes.UINT), ("DepthPitch", wintypes.UINT)]
+
+
+IID_GRAPHICS_CAPTURE_ITEM_INTEROP = GUID.of("3628E81B-3CAC-4C60-B7F4-23CE0E0C3356")
+IID_GRAPHICS_CAPTURE_ITEM = GUID.of("79C3F95B-31F7-4EC2-A464-632EF5D30760")
+IID_FRAME_POOL_STATICS2 = GUID.of("589B103F-6BBC-5DF5-A991-02E28B3B66D5")
+IID_CAPTURE_SESSION2 = GUID.of("2C39AE40-7D2E-5044-804E-8B6799D4CF9E")
+IID_CAPTURE_SESSION3 = GUID.of("F2CDD966-22AE-5EA1-9596-3A289344C3BE")
+IID_CLOSABLE = GUID.of("30D5A829-7FA4-4026-83BB-D75BAE4EA99E")
+IID_DIRECT3D_DEVICE = GUID.of("A37624AB-8D5F-4650-9D3E-9EAE3D9BC670")
+IID_DXGI_INTERFACE_ACCESS = GUID.of("A9B3D012-3DF2-4EE3-B8D1-8695F457D3C1")
+IID_DXGI_DEVICE = GUID.of("54EC77FA-1377-44E6-8C32-88FD5F44C84C")
+IID_D3D11_TEXTURE2D = GUID.of("6F15AAF2-D208-4E89-9AB4-489535D34F9C")
+D3D_DRIVER_TYPE_HARDWARE = 1
+D3D11_CREATE_DEVICE_BGRA_SUPPORT = 0x20
+D3D11_SDK_VERSION = 7
+D3D11_USAGE_STAGING = 3
+D3D11_CPU_ACCESS_READ = 0x20000
+D3D11_MAP_READ = 1
+DXGI_FORMAT_B8G8R8A8_UNORM = 87
+RO_INIT_MULTITHREADED = 1
+
+
+class Com:
+    def __init__(self) -> None:
+        self.held: list[ctypes.c_void_p] = []
+
+    @staticmethod
+    def call(interface: ctypes.c_void_p, index: int, restype, argtypes: list, *args):
+        table = ctypes.cast(interface, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+        return ctypes.WINFUNCTYPE(restype, ctypes.c_void_p, *argtypes)(table[index])(interface, *args)
+
+    def keep(self, interface: ctypes.c_void_p) -> ctypes.c_void_p:
+        if not interface:
+            raise StepError("Windows.Graphics.Capture returned no object")
+        self.held.append(interface)
+        return interface
+
+    def query(self, interface: ctypes.c_void_p, iid: GUID) -> ctypes.c_void_p:
+        result = ctypes.c_void_p()
+        self.call(interface, 0, ctypes.HRESULT, [ctypes.POINTER(GUID), ctypes.POINTER(ctypes.c_void_p)],
+                  ctypes.byref(iid), ctypes.byref(result))
+        return self.keep(result)
+
+    def factory(self, name: str, iid: GUID) -> ctypes.c_void_p:
+        text = ctypes.c_void_p()
+        combase.WindowsCreateString(name, len(name), ctypes.byref(text))
+        try:
+            result = ctypes.c_void_p()
+            combase.RoGetActivationFactory(text, ctypes.byref(iid), ctypes.byref(result))
+            return self.keep(result)
+        finally:
+            combase.WindowsDeleteString(text)
+
+    def close(self, interface: ctypes.c_void_p) -> None:
+        self.call(self.query(interface, IID_CLOSABLE), 6, ctypes.HRESULT, [])
+
+    def release(self) -> None:
+        for interface in reversed(self.held):
+            self.call(interface, 2, wintypes.ULONG, [])
+        self.held.clear()
+
+
+combase = ctypes.WinDLL("combase")
+combase.RoInitialize.argtypes = [ctypes.c_int]
+combase.RoInitialize.restype = ctypes.c_long
+combase.WindowsCreateString.argtypes = [wintypes.LPCWSTR, ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p)]
+combase.WindowsCreateString.restype = ctypes.HRESULT
+combase.WindowsDeleteString.argtypes = [ctypes.c_void_p]
+combase.RoGetActivationFactory.argtypes = [ctypes.c_void_p, ctypes.POINTER(GUID), ctypes.POINTER(ctypes.c_void_p)]
+combase.RoGetActivationFactory.restype = ctypes.HRESULT
+d3d11 = ctypes.WinDLL("d3d11")
+d3d11.D3D11CreateDevice.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, wintypes.UINT, ctypes.c_void_p,
+                                    wintypes.UINT, wintypes.UINT, ctypes.POINTER(ctypes.c_void_p),
+                                    ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_void_p)]
+d3d11.D3D11CreateDevice.restype = ctypes.HRESULT
+d3d11.CreateDirect3D11DeviceFromDXGIDevice.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+d3d11.CreateDirect3D11DeviceFromDXGIDevice.restype = ctypes.HRESULT
+
+
+def grab(hwnd: int, timeout: float) -> tuple[int, int, bytes]:
+    combase.RoInitialize(RO_INIT_MULTITHREADED)
+    com = Com()
+    try:
+        interop = com.factory("Windows.Graphics.Capture.GraphicsCaptureItem", IID_GRAPHICS_CAPTURE_ITEM_INTEROP)
+        item = ctypes.c_void_p()
+        com.call(interop, 3, ctypes.HRESULT, [wintypes.HWND, ctypes.POINTER(GUID), ctypes.POINTER(ctypes.c_void_p)],
+                 hwnd, ctypes.byref(IID_GRAPHICS_CAPTURE_ITEM), ctypes.byref(item))
+        com.keep(item)
+        size = SizeInt32()
+        com.call(item, 7, ctypes.HRESULT, [ctypes.POINTER(SizeInt32)], ctypes.byref(size))
+
+        device, context, level = ctypes.c_void_p(), ctypes.c_void_p(), ctypes.c_int()
+        d3d11.D3D11CreateDevice(None, D3D_DRIVER_TYPE_HARDWARE, None, D3D11_CREATE_DEVICE_BGRA_SUPPORT, None, 0,
+                                D3D11_SDK_VERSION, ctypes.byref(device), ctypes.byref(level), ctypes.byref(context))
+        com.keep(device)
+        com.keep(context)
+        inspectable = ctypes.c_void_p()
+        d3d11.CreateDirect3D11DeviceFromDXGIDevice(com.query(device, IID_DXGI_DEVICE), ctypes.byref(inspectable))
+        direct3d = com.query(com.keep(inspectable), IID_DIRECT3D_DEVICE)
+
+        statics = com.factory("Windows.Graphics.Capture.Direct3D11CaptureFramePool", IID_FRAME_POOL_STATICS2)
+        pool = ctypes.c_void_p()
+        com.call(statics, 6, ctypes.HRESULT, [ctypes.c_void_p, ctypes.c_int, ctypes.c_int32, SizeInt32,
+                                              ctypes.POINTER(ctypes.c_void_p)],
+                 direct3d, DXGI_FORMAT_B8G8R8A8_UNORM, 1, size, ctypes.byref(pool))
+        com.keep(pool)
+        session = ctypes.c_void_p()
+        com.call(pool, 10, ctypes.HRESULT, [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)], item,
+                 ctypes.byref(session))
+        com.keep(session)
+        com.call(com.query(session, IID_CAPTURE_SESSION2), 7, ctypes.HRESULT, [wintypes.BOOLEAN], False)
+        com.call(com.query(session, IID_CAPTURE_SESSION3), 7, ctypes.HRESULT, [wintypes.BOOLEAN], False)
+        com.call(session, 6, ctypes.HRESULT, [])
+
+        frame = ctypes.c_void_p()
+        deadline = time.monotonic() + timeout
+        while not frame and time.monotonic() < deadline:
+            com.call(pool, 7, ctypes.HRESULT, [ctypes.POINTER(ctypes.c_void_p)], ctypes.byref(frame))
+            if not frame:
+                time.sleep(0.02)
+        if not frame:
+            raise StepError(f"no frame from Windows.Graphics.Capture within {timeout:g} s")
+        com.keep(frame)
+        content = SizeInt32()
+        com.call(frame, 8, ctypes.HRESULT, [ctypes.POINTER(SizeInt32)], ctypes.byref(content))
+        surface = ctypes.c_void_p()
+        com.call(frame, 6, ctypes.HRESULT, [ctypes.POINTER(ctypes.c_void_p)], ctypes.byref(surface))
+        access = com.query(com.keep(surface), IID_DXGI_INTERFACE_ACCESS)
+        texture = ctypes.c_void_p()
+        com.call(access, 3, ctypes.HRESULT, [ctypes.POINTER(GUID), ctypes.POINTER(ctypes.c_void_p)],
+                 ctypes.byref(IID_D3D11_TEXTURE2D), ctypes.byref(texture))
+        com.keep(texture)
+
+        desc = D3D11_TEXTURE2D_DESC()
+        com.call(texture, 10, None, [ctypes.POINTER(D3D11_TEXTURE2D_DESC)], ctypes.byref(desc))
+        desc.MipLevels, desc.ArraySize, desc.SampleDesc = 1, 1, DXGI_SAMPLE_DESC(1, 0)
+        desc.Usage, desc.BindFlags, desc.CPUAccessFlags, desc.MiscFlags = D3D11_USAGE_STAGING, 0, D3D11_CPU_ACCESS_READ, 0
+        staging = ctypes.c_void_p()
+        com.call(device, 5, ctypes.HRESULT, [ctypes.POINTER(D3D11_TEXTURE2D_DESC), ctypes.c_void_p,
+                                             ctypes.POINTER(ctypes.c_void_p)],
+                 ctypes.byref(desc), None, ctypes.byref(staging))
+        com.keep(staging)
+        com.call(context, 47, None, [ctypes.c_void_p, ctypes.c_void_p], staging, texture)
+        mapped = D3D11_MAPPED_SUBRESOURCE()
+        com.call(context, 14, ctypes.HRESULT, [ctypes.c_void_p, wintypes.UINT, ctypes.c_int, wintypes.UINT,
+                                               ctypes.POINTER(D3D11_MAPPED_SUBRESOURCE)],
+                 staging, 0, D3D11_MAP_READ, 0, ctypes.byref(mapped))
+        width = min(content.Width, desc.Width)
+        height = min(content.Height, desc.Height)
+        try:
+            pixels = ctypes.string_at(mapped.pData, mapped.RowPitch * height)
+        finally:
+            com.call(context, 15, None, [ctypes.c_void_p, wintypes.UINT], staging, 0)
+        com.close(session)
+        com.close(pool)
+    finally:
+        com.release()
+
+    rows = []
+    for y in range(height):
+        row = pixels[y * mapped.RowPitch:y * mapped.RowPitch + width * 4]
+        rgb = bytearray(width * 3)
+        rgb[0::3], rgb[1::3], rgb[2::3] = row[2::4], row[1::4], row[0::4]
+        rows.append(b"\x00" + bytes(rgb))
+    return width, height, b"".join(rows)
 
 
 def describe(hwnd: int) -> None:
@@ -532,10 +725,10 @@ def check(step: str) -> None:
     elif kind == "key" and (split_key(value)[1] not in VIRTUAL_KEYS
                             or any(modifier not in MODIFIER_KEYS for modifier in split_key(value)[0])):
         raise StepError(f"unknown key; one of {', '.join(VIRTUAL_KEYS)}, optionally after Ctrl+ or Shift+")
-    elif kind in ("shot", "window") and not value.strip():
-        raise StepError("needs a file name" if kind == "shot" else "needs title text, or main")
-    elif kind not in PLAIN_STEPS | {"key", "shot", "window", "wheel", "drag", "dblclick", "rclick", "press", "hold",
-                                    "release"}:
+    elif kind in ("shot", "grab", "window") and not value.strip():
+        raise StepError("needs title text, or main" if kind == "window" else "needs a file name")
+    elif kind not in PLAIN_STEPS | {"key", "shot", "grab", "window", "wheel", "drag", "dblclick", "rclick", "press",
+                                    "hold", "release"}:
         raise StepError("unknown step")
 
 
@@ -553,6 +746,10 @@ def perform(step: str, targets: Targets, args: argparse.Namespace) -> None:
     hwnd = targets.current()
     if kind == "shot":
         width, height, rows = capture(hwnd, args.client)
+        write_png(value, width, height, rows)
+        print(f"{value}: {width}x{height}")
+    elif kind == "grab":
+        width, height, rows = grab(hwnd, args.timeout)
         write_png(value, width, height, rows)
         print(f"{value}: {width}x{height}")
     elif kind == "click":
@@ -592,10 +789,6 @@ def perform(step: str, targets: Targets, args: argparse.Namespace) -> None:
     elif kind == "focus":
         user32.PostMessageW(hwnd, WM_SETFOCUS, 0, 0)
         print("posted WM_SETFOCUS")
-    elif kind == "activelook":
-        user32.SendMessageW(hwnd, WM_NCACTIVATE, 1, 0)
-        user32.PostMessageW(hwnd, WM_SETFOCUS, 0, 0)
-        print("sent WM_NCACTIVATE and posted WM_SETFOCUS")
 
 
 def run(steps: list[str], targets: Targets, args: argparse.Namespace) -> int:
@@ -651,8 +844,8 @@ def build_parser() -> argparse.ArgumentParser:
                                         'hover:<x>,<y> (mouse moves without buttons), '
                                         'leave (WM_MOUSELEAVE), type:<text> (into the focused item), '
                                         f'key:<{"|".join(VIRTUAL_KEYS)}> (pressed and released), focus (Qt treats '
-                                        'the window as focused; Windows focus unchanged), activelook (focus, and the '
-                                       'window manager draws the frame and system backdrop as active), lower, close, '
+                                        'the window as focused; Windows focus unchanged), grab:<png> (as the window '
+                                        'manager composes it, system backdrop included), lower, close, '
                                         'rect (print the window rectangles), move:<x>,<y>,<width>,<height> '
                                         '(the window rectangle, physical pixels; does not activate it), '
                                         'window:<title text> or window:main (the target of the steps after it), '

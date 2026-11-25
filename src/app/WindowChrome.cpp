@@ -1,5 +1,8 @@
 #include "WindowChrome.h"
 
+#include <gs/platform/WindowFrame.h>
+
+#include <QCoreApplication>
 #include <QEvent>
 #include <QLoggingCategory>
 #include <QPlatformSurfaceEvent>
@@ -30,7 +33,12 @@ WindowChrome::WindowChrome(QObject* parent)
 {
 }
 
-WindowChrome::~WindowChrome() = default;
+WindowChrome::~WindowChrome()
+{
+    if (QCoreApplication* application = QCoreApplication::instance()) {
+        application->removeNativeEventFilter(this);
+    }
+}
 
 bool WindowChrome::attach()
 {
@@ -68,6 +76,20 @@ bool WindowChrome::attach()
     applyTitleBar();
     applySystemButtons();
     applyBackdrop();
+    QCoreApplication::instance()->installNativeEventFilter(this);
+    return true;
+}
+
+bool WindowChrome::nativeEventFilter(const QByteArray& eventType, void* message, qintptr* result)
+{
+    if (!m_backdropActive || result == nullptr || eventType != "windows_generic_MSG") {
+        return false;
+    }
+    const std::optional<std::intptr_t> kept = platform::keepFrameActive(message, m_handle);
+    if (!kept) {
+        return false;
+    }
+    *result = *kept;
     return true;
 }
 
@@ -77,6 +99,8 @@ bool WindowChrome::eventFilter(QObject* watched, QEvent* event)
         const auto* surface = static_cast<QPlatformSurfaceEvent*>(event);
         if (surface->surfaceEventType() == QPlatformSurfaceEvent::SurfaceCreated) {
             refreshBackdropActive();
+        } else if (surface->surfaceEventType() == QPlatformSurfaceEvent::SurfaceAboutToBeDestroyed) {
+            m_handle = 0;
         }
     }
     return QObject::eventFilter(watched, event);
@@ -228,8 +252,16 @@ void WindowChrome::applyBackdrop()
 
 void WindowChrome::refreshBackdropActive()
 {
-    const bool active = m_agent != nullptr && m_window != nullptr && m_window->handle() != nullptr
-                        && !m_appliedBackdrop.isEmpty() && m_agent->windowAttribute(m_appliedBackdrop).toBool();
+    const std::uintptr_t handle = m_window != nullptr && m_window->handle() != nullptr
+                                      ? static_cast<std::uintptr_t>(m_window->winId())
+                                      : 0;
+    const bool active = m_agent != nullptr && handle != 0 && !m_appliedBackdrop.isEmpty() &&
+                        m_agent->windowAttribute(m_appliedBackdrop).toBool();
+    const bool frameStale = handle != m_handle || active != m_backdropActive;
+    m_handle = handle;
+    if (frameStale) {
+        platform::showFrameActivation(m_handle, active);
+    }
     if (m_backdropActive == active) {
         return;
     }

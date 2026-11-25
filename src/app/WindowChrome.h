@@ -1,10 +1,13 @@
 #pragma once
 
+#include <QAbstractNativeEventFilter>
 #include <QObject>
 #include <QPointer>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QtQml/qqmlregistration.h>
+
+#include <cstdint>
 
 namespace QWK {
 class QuickWindowAgent;
@@ -12,7 +15,7 @@ class QuickWindowAgent;
 
 namespace gs::app {
 
-class WindowChrome : public QObject
+class WindowChrome : public QObject, private QAbstractNativeEventFilter
 {
     Q_OBJECT
     QML_ELEMENT
@@ -77,6 +80,7 @@ signals:
     void backdropActiveChanged();
 
 private:
+    bool nativeEventFilter(const QByteArray& eventType, void* message, qintptr* result) override;
     void applyTitleBar();
     void applySystemButtons();
     void applyDarkMode();
@@ -91,6 +95,7 @@ private:
     bool m_darkMode = true;
     bool m_translucent = false;
     bool m_backdropActive = false;
+    std::uintptr_t m_handle = 0;
     QString m_backdrop;
     QString m_appliedBackdrop;
     QWK::QuickWindowAgent* m_agent = nullptr;
