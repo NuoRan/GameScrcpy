@@ -1028,6 +1028,51 @@ Item {
             compare(spy.count, 0)
         }
 
+        function test_R12_aNumberFieldThrowsAwayATypedNumberThatItsValueReplaced() {
+            const { field, spy } = numberField()
+            field.forceActiveFocus(Qt.TabFocusReason)
+            field.selectAll()
+            keyClick(Qt.Key_9)
+            compare(field.text, "9")
+            field.value = 120
+            keyClick(Qt.Key_Return)
+            compare(spy.count, 0)
+            compare(field.text, "120")
+            compare(field.errorText, "")
+        }
+
+        function test_R12_aNumberFieldThrowsAwayATypedNumberWhenItLosesFocusAfterTheValueMoved() {
+            const { field, spy } = numberField()
+            field.forceActiveFocus(Qt.TabFocusReason)
+            field.selectAll()
+            keyClick(Qt.Key_8)
+            compare(field.text, "8")
+            field.value = 30
+            root.forceActiveFocus()
+            compare(spy.count, 0)
+            compare(field.text, "30")
+            compare(field.errorText, "")
+        }
+
+        function test_R12_aNumberFieldTakesTheNumberTypedAfterAReplace() {
+            const { field, spy } = numberField()
+            field.forceActiveFocus(Qt.TabFocusReason)
+            field.selectAll()
+            keyClick(Qt.Key_9)
+            field.value = 120
+            keyClick(Qt.Key_Return)
+            compare(field.text, "120")
+            field.forceActiveFocus(Qt.TabFocusReason)
+            field.selectAll()
+            keyClick(Qt.Key_1)
+            keyClick(Qt.Key_0)
+            keyClick(Qt.Key_5)
+            keyClick(Qt.Key_Return)
+            compare(spy.count, 1)
+            compare(spy.signalArguments[0][0], 105)
+            compare(field.errorText, "")
+        }
+
         function test_R10_numberFieldClampsATypedNumberIntoTheRange() {
             const field = createTemporaryQmlObject('import GameScrcpy.Controls\nNumberField { x: 40; y: 120; unit: "fps"; value: 60; clampInput: true; numbers: NumberScale { minimum: 0; maximum: 240 } }', root)
             const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "submitted" }', root)

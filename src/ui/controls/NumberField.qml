@@ -10,21 +10,21 @@ TextFieldBase {
     property bool automatic: false
     property string word
     property bool clampInput: false
-    property bool editing: false
+    property bool typed: false
+    property bool replaced: false
 
     readonly property string shownText: word !== "" ? word : numbers.text(value)
 
     signal submitted(real value)
 
     function syncText() {
-        if (control.editing)
-            return
         if (text !== control.shownText)
             text = control.shownText
     }
 
     function revert() {
-        control.editing = false
+        control.typed = false
+        control.replaced = false
         errorText = ""
         control.syncText()
     }
@@ -43,6 +43,10 @@ TextFieldBase {
     }
 
     function submit() {
+        if (control.replaced) {
+            revert()
+            return
+        }
         if (text === shownText || text.trim() === "") {
             revert()
             return
@@ -76,17 +80,29 @@ TextFieldBase {
     inputMethodHints: Qt.ImhFormattedNumbersOnly
     color: automatic && !activeFocus ? Theme.colors.textSecondary : Theme.colors.textPrimary
     Component.onCompleted: control.syncText()
-    onShownTextChanged: control.syncText()
-    onTextEdited: control.editing = true
+    onShownTextChanged: {
+        if (!control.activeFocus || !control.typed) {
+            control.replaced = false
+            control.syncText()
+            return
+        }
+        control.replaced = true
+    }
+    onTextEdited: control.typed = true
     onEditingFinished: submit()
     onActiveFocusChanged: {
         if (activeFocus) {
             if (word !== "") {
-                control.editing = true
+                control.typed = true
                 if (text !== "")
                     text = ""
             }
             return
+        }
+        control.typed = false
+        if (control.replaced) {
+            control.replaced = false
+            control.syncText()
         }
         if (text.trim() === "")
             revert()
