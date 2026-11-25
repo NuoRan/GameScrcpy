@@ -337,6 +337,7 @@ public:
         }
         m_mergedInputs += merged;
         m_mergedNotified.store(m_mergedInputs, std::memory_order_relaxed);
+        log::debug(kLog, "[{}] {} input message(s) merged away, {} so far", m_id, merged, m_mergedInputs);
     }
 
     bool coalesceKeyLocked(const SendKeep& keep, std::span<const std::uint8_t> frame)
