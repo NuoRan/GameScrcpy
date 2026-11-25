@@ -1,5 +1,6 @@
 #include "AiService.h"
 
+#include "ProblemText.h"
 #include "QtConversions.h"
 #include "Settings.h"
 
@@ -1602,8 +1603,7 @@ AiReply aiProviderReply(const QByteArray& json, const QString& streamedText, con
     parsed.usage = usageOf(root.value(u"usage"_s).toObject(), u"input"_s, u"output"_s);
     const QString problem = tidy(root.value(u"problem"_s).toString());
     if (!problem.isEmpty()) {
-        parsed.problem =
-            QCoreApplication::translate("AiService", "The AI provider stopped with an error.");
+        parsed.problem = ProblemText::of("ai.provider-stopped").summary;
         parsed.detail = problem;
         parsed.status = root.value(u"status"_s).toInt();
         parsed.code = root.value(u"code"_s).toString();
@@ -1975,7 +1975,7 @@ void AiStream::fail(const QJsonValue& error)
     } else {
         message = tidy(error.toString());
     }
-    m_problem = QCoreApplication::translate("AiService", "The service stopped with an error.");
+    m_problem = ProblemText::of("ai.service-stopped").summary;
     m_problemDetail = message;
 }
 

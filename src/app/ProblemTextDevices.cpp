@@ -21,6 +21,7 @@ constexpr Template kDeviceTemplates[] = {
      1},
     {"mcp.listen-failed", QT_TRANSLATE_NOOP("Problem", "AI clients cannot connect"), 0},
     {"ai.provider-failed", QT_TRANSLATE_NOOP("Problem", "The AI provider %1 failed"), 1},
+    {"ai.provider-stopped", QT_TRANSLATE_NOOP("Problem", "The AI provider stopped with an error"), 0},
     {"ai.service-stopped", QT_TRANSLATE_NOOP("Problem", "The service stopped with an error"), 0},
 };
 

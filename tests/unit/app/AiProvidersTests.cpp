@@ -9,6 +9,7 @@
 #include "McpTestSupport.h"
 #include "NativeExtensions.h"
 #include "NativeJobs.h"
+#include "ProblemText.h"
 #include "Settings.h"
 
 #include "unit/ext/TestFiles.h"
@@ -21,7 +22,6 @@
 #include <doctest/doctest.h>
 #include <nlohmann/json.hpp>
 
-#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -496,7 +496,7 @@ TEST_CASE("ADR-0112: a provider gets the turns, tool calls, results and pictures
     CHECK(reply.calls[0].arguments == QJsonObject{{u"topic"_s, u"x"_s}});
     CHECK(reply.calls[1].name == u"bad");
     CHECK_FALSE(reply.calls[1].problem.isEmpty());
-    CHECK(reply.problem == QCoreApplication::translate("AiService", "The AI provider stopped with an error."));
+    CHECK(reply.problem == gs::app::ProblemText::of("ai.provider-stopped").summary);
     CHECK(reply.detail == u"Too many requests");
     CHECK(reply.status == 429);
     CHECK(reply.code == u"rate");

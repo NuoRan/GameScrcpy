@@ -4,6 +4,7 @@
 #include "ExtensionHost.h"
 #include "NativeExtensions.h"
 #include "NativeJobs.h"
+#include "ProblemText.h"
 
 #include <gs/exthost/Module.h>
 #include <gs/platform/AtomicFile.h>
@@ -247,8 +248,8 @@ private:
 
     [[nodiscard]] AiReply failure(const QString& why) const
     {
-        return AiReply{.problem = QCoreApplication::translate("AiProviders", "The AI provider %1 failed").arg(m_declared.title),
-                       .detail = why};
+        const ProblemText::Message message = ProblemText::of("ai.provider-failed", {m_declared.title}, why);
+        return AiReply{.problem = message.summary, .detail = message.detail};
     }
 
     void finishWith(AiReply answer)
