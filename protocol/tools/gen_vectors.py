@@ -694,8 +694,12 @@ def encode_media(name: str, fields: dict) -> bytes:
     if name == "MediaConfig":
         return media_header(1, 0, session, 0, len(payload)) + payload
     assert name == "MediaFrame"
-    flags = (1 if fields["keyFrame"] else 0) | (2 if fields["discardable"] else 0)
+    repeated = fields.get("repeated", False)
+    flags = (1 if fields["keyFrame"] else 0) | (2 if fields["discardable"] else 0) | (4 if repeated else 0)
     assert 0 <= fields["encodeDelayUs"] <= 0xFFFFFFFF
+    if repeated:
+        assert not fields["keyFrame"] and fields["discardable"] and fields["payload"] == ""
+        assert fields["encodeDelayUs"] == 0
     return media_header(2, flags, session, int(fields["ptsUs"]), len(payload), fields["encodeDelayUs"]) + payload
 
 
@@ -1142,6 +1146,10 @@ def media_vectors() -> list[dict]:
         ok("video-frame-max-pts", "MediaFrame", {"session": 0xFFFF, "keyFrame": True,
                                                  "discardable": True, "ptsUs": str(2**63 - 1),
                                                  "encodeDelayUs": 0xFFFFFFFF, "payload": ""},
+           channel="video"),
+        ok("video-frame-repeated", "MediaFrame", {"session": 1, "keyFrame": False, "discardable": True,
+                                                  "repeated": True, "ptsUs": "100000",
+                                                  "encodeDelayUs": 0, "payload": ""},
            channel="video"),
     ]
 
@@ -1591,7 +1599,15 @@ def malformed_vectors() -> list[dict]:
         bad("media-invalid-kind", "video", "toClient", "InvalidEnum",
             media_header(3, 0, 1, 0, 0)),
         bad("media-frame-reserved-flags", "video", "toClient", "ReservedBitsSet",
-            media_header(2, 0x04, 1, 0, 0)),
+            media_header(2, 0x08, 1, 0, 0)),
+        bad("media-repeated-with-payload", "video", "toClient", "OutOfRange",
+            media_header(2, 0x06, 1, 1000, 4) + b"\x00\x00\x01\x41"),
+        bad("media-repeated-key-frame", "video", "toClient", "OutOfRange",
+            media_header(2, 0x07, 1, 1000, 0)),
+        bad("media-repeated-without-discardable", "video", "toClient", "OutOfRange",
+            media_header(2, 0x04, 1, 1000, 0)),
+        bad("media-repeated-on-config", "video", "toClient", "ReservedBitsSet",
+            media_header(1, 0x04, 1, 0, 0)),
         bad("media-config-discardable-flag", "video", "toClient", "ReservedBitsSet",
             media_header(1, 0x02, 1, 0, 0)),
         bad("media-session-key-flag", "video", "toClient", "ReservedBitsSet",

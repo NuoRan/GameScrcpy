@@ -24,7 +24,8 @@ std::vector<std::uint8_t> packetBytes(const protocol::MediaPacket& packet)
     const std::span<std::uint8_t> out{bytes};
     const protocol::MediaHeader& header = packet.header;
     out[0] = static_cast<std::uint8_t>(header.kind);
-    out[1] = static_cast<std::uint8_t>((header.keyFrame ? 0x01U : 0x00U) | (header.discardable ? 0x02U : 0x00U));
+    out[1] = static_cast<std::uint8_t>((header.keyFrame ? 0x01U : 0x00U) | (header.discardable ? 0x02U : 0x00U) |
+                                       (header.repeated ? 0x04U : 0x00U));
     storeBigEndian<std::uint16_t>(header.session, out.subspan<2, 2>());
     storeBigEndian<std::uint64_t>(std::bit_cast<std::uint64_t>(header.ptsUs), out.subspan<4, 8>());
     storeBigEndian<std::uint32_t>(header.encodeDelayUs, out.subspan<12, 4>());

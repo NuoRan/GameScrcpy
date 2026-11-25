@@ -61,8 +61,9 @@ Expected<Bytes, EncodeError> packMedia(MediaChannel channel, MediaKind kind, Med
                                        std::uint16_t session, std::int64_t ptsUs, std::uint32_t encodeDelayUs,
                                        std::span<const std::uint8_t> payload)
 {
-    const bool hasFlags = flags.keyFrame || flags.discardable;
-    if (session == 0 || (kind != MediaKind::Frame && (hasFlags || ptsUs != 0 || encodeDelayUs != 0))) {
+    const bool hasFlags = flags.keyFrame || flags.discardable || flags.repeated;
+    if (session == 0 || (kind != MediaKind::Frame && (hasFlags || ptsUs != 0 || encodeDelayUs != 0)) ||
+        (flags.repeated && (flags.keyFrame || !flags.discardable || encodeDelayUs != 0 || !payload.empty()))) {
         return makeUnexpected(EncodeError::ValueOutOfRange);
     }
     if (payload.size() > payloadLimit(channel)) {
@@ -72,7 +73,8 @@ Expected<Bytes, EncodeError> packMedia(MediaChannel channel, MediaKind kind, Med
     const std::span<std::uint8_t> out{packet};
     out[0] = static_cast<std::uint8_t>(kind);
     out[1] = static_cast<std::uint8_t>((flags.keyFrame ? 0x01U : 0x00U) |
-                                       (flags.discardable ? 0x02U : 0x00U));
+                                       (flags.discardable ? 0x02U : 0x00U) |
+                                       (flags.repeated ? 0x04U : 0x00U));
     storeBigEndian<std::uint16_t>(session, out.subspan<2, 2>());
     storeBigEndian<std::uint64_t>(std::bit_cast<std::uint64_t>(ptsUs), out.subspan<4, 8>());
     storeBigEndian<std::uint32_t>(encodeDelayUs, out.subspan<12, 4>());
@@ -160,7 +162,7 @@ Expected<MediaHeader, DecodeError> decodeMediaHeader(MediaChannel channel,
     }
     const auto kind = static_cast<MediaKind>(rawKind);
     const std::uint8_t flags = bytes[1];
-    const std::uint8_t allowedFlags = kind == MediaKind::Frame ? 0x03U : 0x00U;
+    const std::uint8_t allowedFlags = kind == MediaKind::Frame ? 0x07U : 0x00U;
     if ((flags & ~allowedFlags) != 0) {
         return makeUnexpected(DecodeError::ReservedBitsSet);
     }
@@ -168,6 +170,7 @@ Expected<MediaHeader, DecodeError> decodeMediaHeader(MediaChannel channel,
         .kind = kind,
         .keyFrame = (flags & 0x01U) != 0U,
         .discardable = (flags & 0x02U) != 0U,
+        .repeated = (flags & 0x04U) != 0U,
         .session = loadBigEndian<std::uint16_t>(bytes.subspan<2, 2>()),
         .ptsUs = std::bit_cast<std::int64_t>(loadBigEndian<std::uint64_t>(bytes.subspan<4, 8>())),
         .encodeDelayUs = loadBigEndian<std::uint32_t>(bytes.subspan<12, 4>()),
@@ -177,6 +180,10 @@ Expected<MediaHeader, DecodeError> decodeMediaHeader(MediaChannel channel,
         return makeUnexpected(DecodeError::OutOfRange);
     }
     if (kind != MediaKind::Frame && (header.ptsUs != 0 || header.encodeDelayUs != 0)) {
+        return makeUnexpected(DecodeError::OutOfRange);
+    }
+    if (header.repeated &&
+        (header.keyFrame || !header.discardable || header.size != 0 || header.encodeDelayUs != 0)) {
         return makeUnexpected(DecodeError::OutOfRange);
     }
     if (header.size > payloadLimit(channel)) {

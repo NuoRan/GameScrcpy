@@ -8,6 +8,7 @@ public final class Media {
 
     public static final int FLAG_KEY_FRAME = 0x01;
     public static final int FLAG_DISCARDABLE = 0x02;
+    public static final int FLAG_REPEATED = 0x04;
 
     private Media() {
     }
@@ -16,6 +17,7 @@ public final class Media {
         public MediaKind kind = MediaKind.FRAME;
         public boolean keyFrame;
         public boolean discardable;
+        public boolean repeated;
         public int session;
         public long ptsUs;
         public long encodeDelayUs;
@@ -53,10 +55,13 @@ public final class Media {
 
     public static void writeHeader(byte[] out, int offset, MediaChannel channel, MediaKind kind,
                                    int flags, int session, long ptsUs, long encodeDelayUs, int size) {
-        final int allowedFlags = kind == MediaKind.FRAME ? FLAG_KEY_FRAME | FLAG_DISCARDABLE : 0;
+        final int allowedFlags = kind == MediaKind.FRAME ? FLAG_KEY_FRAME | FLAG_DISCARDABLE | FLAG_REPEATED : 0;
+        final boolean repeated = (flags & FLAG_REPEATED) != 0;
         if (session < 1 || session > 0xFFFF || (flags & ~allowedFlags) != 0
                 || encodeDelayUs < 0 || encodeDelayUs > 0xFFFF_FFFFL
-                || (kind != MediaKind.FRAME && (ptsUs != 0 || encodeDelayUs != 0)) || size < 0) {
+                || (kind != MediaKind.FRAME && (ptsUs != 0 || encodeDelayUs != 0)) || size < 0
+                || (repeated && ((flags & FLAG_KEY_FRAME) != 0 || (flags & FLAG_DISCARDABLE) == 0
+                        || encodeDelayUs != 0 || size != 0))) {
             throw new EncodeException(EncodeError.VALUE_OUT_OF_RANGE);
         }
         if (size > channel.payloadLimit()) {
@@ -96,7 +101,7 @@ public final class Media {
             throw new DecodeException(DecodeError.INVALID_ENUM);
         }
         final int flags = ByteOrder.readU8(buffer, offset + 1);
-        final int allowedFlags = kind == MediaKind.FRAME ? FLAG_KEY_FRAME | FLAG_DISCARDABLE : 0;
+        final int allowedFlags = kind == MediaKind.FRAME ? FLAG_KEY_FRAME | FLAG_DISCARDABLE | FLAG_REPEATED : 0;
         if ((flags & ~allowedFlags) != 0) {
             throw new DecodeException(DecodeError.RESERVED_BITS_SET);
         }
@@ -104,6 +109,7 @@ public final class Media {
         header.kind = kind;
         header.keyFrame = (flags & FLAG_KEY_FRAME) != 0;
         header.discardable = (flags & FLAG_DISCARDABLE) != 0;
+        header.repeated = (flags & FLAG_REPEATED) != 0;
         header.session = ByteOrder.readU16(buffer, offset + 2);
         header.ptsUs = ByteOrder.readU64(buffer, offset + 4);
         header.encodeDelayUs = ByteOrder.readU32(buffer, offset + 12);
@@ -112,6 +118,9 @@ public final class Media {
             throw new DecodeException(DecodeError.OUT_OF_RANGE);
         }
         if (kind != MediaKind.FRAME && (header.ptsUs != 0 || header.encodeDelayUs != 0)) {
+            throw new DecodeException(DecodeError.OUT_OF_RANGE);
+        }
+        if (header.repeated && (header.keyFrame || !header.discardable || header.encodeDelayUs != 0 || size != 0)) {
             throw new DecodeException(DecodeError.OUT_OF_RANGE);
         }
         if (size > channel.payloadLimit()) {
