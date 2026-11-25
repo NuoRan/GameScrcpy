@@ -540,8 +540,19 @@ TEST_CASE("R12: the files page asks how much room the phone has and lists the pl
     CHECK_FALSE(files.canGoUp());
 
     files.storageFailed(11);
+    CHECK(files.storage().size() == 1);
+
+    online = false;
+    files.refreshAvailability();
+    CHECK(files.storage().isEmpty());
+    online = true;
+    files.refreshAvailability();
+    CHECK(asked == std::vector<std::uint32_t>{11U, 11U});
+    files.storageFailed(11);
     CHECK(files.storage().isEmpty());
     CHECK(files.storageText().isEmpty());
+    files.storageArrived(11, {{.kind = 0, .totalBytes = 1024, .freeBytes = 512}});
+    CHECK(files.storage().isEmpty());
 }
 
 TEST_CASE("R12: a new folder is made once, and a name already there is refused before the phone is asked")

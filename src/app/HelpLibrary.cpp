@@ -736,7 +736,7 @@ QVariantMap HelpLibrary::home(const QString& language) const
 QString HelpLibrary::articleFor(const QString& context) const
 {
     ensureLoaded();
-    const QString wanted = context.section(u':', 0, 0).trimmed();
+    const QString wanted = context.trimmed().section(QRegularExpression(QStringLiteral("[:\\s]")), 0, 0);
     const auto found = m_contexts.find(wanted);
     if (found == m_contexts.end()) {
         return {};

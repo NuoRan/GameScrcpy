@@ -53,7 +53,7 @@ TEST_CASE("R12: the details of an extension list the panels, menus, themes and s
 {
     const Manifest manifest = parsed(R"({
         "schemaVersion": 1, "id": "alice.reader", "version": "1.0.0", "name": "Reader", "license": "MIT",
-        "requires": {"panel": "^1.0", "theme": "^1.0"},
+        "requires": {"panel": "^1.0", "script": "^1.0", "theme": "^1.0"},
         "contributes": {
             "panels": [
                 {"name": "reader", "title": "Reading panel", "where": "mirror", "script": "main"},
@@ -62,7 +62,7 @@ TEST_CASE("R12: the details of an extension list the panels, menus, themes and s
             ],
             "themes": [{"name": "paper", "dark": {"bg": "#101010"}}]
         },
-        "settings": [{"key": "speed", "type": "number", "title": "Reading speed"}]
+        "settings": [{"key": "speed", "type": "number", "title": "Reading speed", "default": 1}]
     })");
     const QVariantList additions = gs::app::extensionAdditionList(manifest, QStringLiteral("en"));
     REQUIRE(additions.size() == 5);
@@ -115,7 +115,7 @@ TEST_CASE("R12: an installed extension answers what it adds, and an unknown one 
     const fs::path folder = user / "alice.reader" / "1.0.0";
     gs::ext::test::writeFile(folder / "manifest.json", R"({
         "schemaVersion": 1, "id": "alice.reader", "version": "1.0.0", "name": "Reader", "license": "MIT",
-        "requires": {"panel": "^1.0"},
+        "requires": {"panel": "^1.0", "script": "^1.0"},
         "contributes": {"panels": [{"name": "reader", "title": "Reading panel", "where": "mirror", "script": "main"}]}
     })");
 

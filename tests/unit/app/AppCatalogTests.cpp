@@ -871,6 +871,7 @@ TEST_CASE("R12: the app's own settings page is opened on the phone, and a failur
     CHECK(reports.size() == 1);
 
     phone.availability.online = false;
+    catalog.availabilityChanged(QStringLiteral("A"));
     CHECK_FALSE(catalog.showAppInfo(QStringLiteral("com.example.game")));
     CHECK(phone.infos.size() == 1);
     CHECK_FALSE(catalog.showAppInfo(QString()));

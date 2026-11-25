@@ -263,10 +263,14 @@ struct Fixture {
     fs::path user = scratch / "user";
 
     [[nodiscard]] fs::path package(std::string_view stem, const std::string& manifestText,
-                                   const gs::ext::MinisignSecretKey* key = nullptr) const
+                                   const gs::ext::MinisignSecretKey* key = nullptr,
+                                   const std::map<std::string, std::string>& files = {}) const
     {
         const fs::path folder = scratch / ("theme-" + std::string(stem));
         writeFile(folder / "manifest.json", manifestText);
+        for (const auto& [name, text] : files) {
+            writeFile(folder / name, text);
+        }
         const fs::path archive = scratch / (std::string(stem) + ".gsext");
         const std::vector<gs::ext::Diagnostic> problems = key != nullptr
                                                               ? gs::ext::packSigned(folder, archive, *key, "test")
@@ -338,9 +342,9 @@ struct Bench {
     }
 
     void install(std::string_view stem, const std::string& manifestText,
-                 const gs::ext::MinisignSecretKey* key = nullptr)
+                 const gs::ext::MinisignSecretKey* key = nullptr, const std::map<std::string, std::string>& files = {})
     {
-        const gs::ext::InstalledExtension installed = host.install(fixture.package(stem, manifestText, key));
+        const gs::ext::InstalledExtension installed = host.install(fixture.package(stem, manifestText, key, files));
         INFO(listed(installed.diagnostics));
         REQUIRE(installed.ok());
     }
@@ -766,8 +770,14 @@ TEST_CASE("ADR-0112: the install dialog for an update lists what it adds and dro
 TEST_CASE("R12: an offered update says which version it replaces and which permissions it brings that are new")
 {
     Bench bench;
-    bench.install("ember-1.0.0", themeManifest("alice.ember", "1.0.0",
-                                               R"(, "permissions": [{"name": "device.screen", "reason": "Reads the screen."}])"));
+    bench.install("ember-1.0.0",
+                  R"({"schemaVersion": 1, "id": "alice.ember", "version": "1.0.0", "name": "Ember", "license": "MIT",
+                      "requires": {"script": "^1.0"},
+                      "contributes": {"scripts": [{"name": "reader", "entry": "reader.js", "run": "app"}]},
+                      "updates": {"index": ")" +
+                      std::string(kIndexUrl) +
+                      R"("}, "permissions": [{"name": "device.screen", "reason": "Reads the screen."}]})",
+                  nullptr, {{"reader.js", "log.info(\"reader\");\n"}});
     bench.open();
     Json next = listedAt("1.3.0");
     next["notes"] = "Reads the screen aloud.\nThe panel sits on the right.";
