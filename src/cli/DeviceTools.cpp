@@ -357,7 +357,14 @@ int listPhones(const Options& options)
     std::vector<adb::DeviceEntry> entries = *listed;
     if (!options.serial.empty()) {
         std::erase_if(entries, [&options](const adb::DeviceEntry& entry) { return entry.serial != options.serial; });
+        if (entries.empty()) {
+            return reportFail(options.json,
+                              {"phone-not-found", "no phone with the serial " + options.serial + " is connected"});
+        }
     }
+    const int ready = static_cast<int>(std::ranges::count_if(entries, [](const adb::DeviceEntry& entry) {
+        return entry.state == adb::DeviceState::Device;
+    }));
     if (options.json) {
         Json rows = Json::array();
         for (const adb::DeviceEntry& entry : entries) {
@@ -373,7 +380,7 @@ int listPhones(const Options& options)
             }
             rows.push_back(std::move(row));
         }
-        printJson(Json{{"ok", true}, {"devices", std::move(rows)}});
+        printJson(Json{{"ok", true}, {"ready", ready}, {"devices", std::move(rows)}});
     } else if (entries.empty()) {
         printText("no phones are connected\n");
     } else {
@@ -384,6 +391,9 @@ int listPhones(const Options& options)
                 text += "  " + entry.model;
             }
             text += "\n";
+        }
+        if (ready == 0) {
+            text += "no phone is ready for adb\n";
         }
         printText(text);
     }

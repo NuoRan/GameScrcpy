@@ -260,6 +260,7 @@ private:
         connection.write("OKAY");
         const std::string service = connection.readRequest();
         if (service == "sync:") {
+            connection.write("OKAY");
             sync(connection);
             return;
         }
@@ -349,7 +350,7 @@ private:
     std::unique_ptr<Environment> m_environment;
     mutable std::mutex m_mutex;
     std::string m_devices =
-        "emulator-5556          device product:p model:Pixel 8 device:d transport_id:4\n";
+        "emulator-5556          device product:p model:Pixel_8 device:d transport_id:4\n";
     std::string m_pullContent = "pulled bytes";
     int m_shellExit = 0;
     std::string m_shellOut = "hello\n";
@@ -399,24 +400,40 @@ TEST_CASE("R12: gs device list writes the phones as JSON and exits 0")
     const Call call = run({"list", "--json"});
     CHECK(call.exit == 0);
     CHECK(contains(call.output, "\"ok\": true"));
+    CHECK(contains(call.output, "\"ready\": 1"));
     CHECK(contains(call.output, "\"serial\": \"emulator-5556\""));
     CHECK(contains(call.output, "\"state\": \"device\""));
-    CHECK(contains(call.output, "\"model\": \"Pixel 8\""));
+    CHECK(contains(call.output, "\"model\": \"Pixel_8\""));
 }
 
-TEST_CASE("R12: gs device list says why there is no phone, as JSON, and exits 1")
+TEST_CASE("R12: gs device list still lists phones that are not ready, and says how many are")
 {
     FakePhone phone;
     phone.setDevices("R58M\tunauthorized transport_id:5\n");
     const Call call = run({"list", "--json"});
-    CHECK(call.exit == 1);
-    CHECK(contains(call.output, "\"ok\": false"));
+    CHECK(call.exit == 0);
+    CHECK(contains(call.output, "\"ok\": true"));
+    CHECK(contains(call.output, "\"ready\": 0"));
     CHECK(contains(call.output, "\"devices\": ["));
     CHECK(contains(call.output, "\"state\": \"unauthorized\""));
 
     const Call missing = run({"push", "nope.bin", "/sdcard/nope.bin", "--json"});
     CHECK(missing.exit == 1);
     CHECK(contains(missing.output, "\"code\": \"local-file\""));
+}
+
+TEST_CASE("R12: gs device list with a serial that is not there fails, as does a command that needs one")
+{
+    FakePhone phone;
+    phone.setDevices("R58M\tunauthorized transport_id:5\n");
+    const Call asked = run({"list", "--serial", "emulator-5556", "--json"});
+    CHECK(asked.exit == 1);
+    CHECK(contains(asked.output, "\"code\": \"phone-not-found\""));
+
+    const TempFile file("pushed bytes");
+    const Call push = run({"push", file.path(), "/sdcard/x.bin", "--serial", "emulator-5556", "--json"});
+    CHECK(push.exit == 1);
+    CHECK(contains(push.output, "\"code\": \"phone-not-found\""));
 }
 
 TEST_CASE("R12: gs device push sends the local file and reports it as JSON")
