@@ -207,6 +207,7 @@ public:
     [[nodiscard]] int dropped() const noexcept { return m_dropped; }
     void reset(std::vector<LogicReport> lines, int dropped = 0);
     void append(LogicReport line);
+    void setDropped(int dropped);
 
 signals:
     void droppedChanged();

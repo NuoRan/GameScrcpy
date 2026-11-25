@@ -810,30 +810,29 @@ void ScriptConsoleModel::reset(std::vector<LogicReport> lines, int dropped)
         m_lines.push_back(std::move(lines[i]));
     }
     endResetModel();
-    const int shown = static_cast<int>(static_cast<std::size_t>(std::max(0, dropped)) + skipped);
-    if (m_dropped != shown) {
-        m_dropped = shown;
-        emit droppedChanged();
-    }
+    setDropped(dropped + static_cast<int>(skipped));
 }
 
 void ScriptConsoleModel::append(LogicReport line)
 {
-    bool removed = false;
     if (m_lines.size() >= LogicConsole::kMostLines) {
         beginRemoveRows({}, 0, 0);
         m_lines.pop_front();
         endRemoveRows();
-        removed = true;
     }
     const int row = static_cast<int>(m_lines.size());
     beginInsertRows({}, row, row);
     m_lines.push_back(std::move(line));
     endInsertRows();
-    if (removed) {
-        ++m_dropped;
-        emit droppedChanged();
+}
+
+void ScriptConsoleModel::setDropped(int dropped)
+{
+    if (m_dropped == dropped) {
+        return;
     }
+    m_dropped = dropped;
+    emit droppedChanged();
 }
 
 ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString name, QObject* parent)
@@ -2419,6 +2418,7 @@ void ScriptWorkbench::clearConsole()
 {
     m_devices.logicConsole().clear(m_phone, m_folder);
     m_console.reset({});
+    m_console.setDropped(0);
 }
 
 void ScriptWorkbench::setColors(const QVariantMap& colors)
@@ -2864,6 +2864,7 @@ void ScriptWorkbench::reported(const QString& serial, const LogicReport& report)
         refreshPhones();
     }
     m_console.append(report);
+    m_console.setDropped(static_cast<int>(m_devices.logicConsole().dropped(m_phone, m_folder)));
     if (report.kind == script::ReportKind::ScriptLoaded) {
         if (!m_runProblems.empty()) {
             m_runProblems.clear();
