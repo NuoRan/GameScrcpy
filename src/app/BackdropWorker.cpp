@@ -94,12 +94,11 @@ void WallpaperWorker::deliver(const Job& job)
         return;
     }
     const qreal brightness = brightestLuma(made);
-    const QRect area(facts.monitor.left, facts.monitor.top, facts.monitor.width, facts.monitor.height);
     const quint64 generation = job.generation;
     const std::uintptr_t monitorId = job.monitor;
-    static_cast<void>(m_gate->post([generation, monitorId, made, area, brightness] {
+    static_cast<void>(m_gate->post([generation, monitorId, made, brightness] {
         if (Backdrops* backdrops = Backdrops::instance(); backdrops != nullptr) {
-            backdrops->wallpaperArrived(generation, monitorId, made, area, brightness);
+            backdrops->wallpaperArrived(generation, monitorId, made, brightness);
         }
     }));
 }

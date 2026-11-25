@@ -326,7 +326,7 @@ void Backdrops::showWallpaper(Backdrop& backdrop)
     }
     const auto found = m_wallpapers.find(monitor);
     if (found != m_wallpapers.end() && found->second.ready) {
-        backdrop.apply(BackdropKind::Wallpaper, found->second.url, found->second.monitor, found->second.brightness,
+        backdrop.apply(BackdropKind::Wallpaper, found->second.url, screenRect(backdrop), found->second.brightness,
                        windowSerial(backdrop));
         return;
     }
@@ -367,8 +367,7 @@ void Backdrops::askWallpaper(std::uintptr_t monitor)
     m_worker->request(m_wallpaperGeneration, monitor, *facts);
 }
 
-void Backdrops::wallpaperArrived(quint64 generation, std::uintptr_t monitor, QImage image, QRect monitorRect,
-                                 qreal brightness)
+void Backdrops::wallpaperArrived(quint64 generation, std::uintptr_t monitor, QImage image, qreal brightness)
 {
     if (generation != m_wallpaperGeneration) {
         return;
@@ -377,7 +376,6 @@ void Backdrops::wallpaperArrived(quint64 generation, std::uintptr_t monitor, QIm
     BackdropImageProvider::publish(key, image);
     Wallpaper& entry = m_wallpapers[monitor];
     entry.url = QUrl(QStringLiteral("image://backdrop/") + key);
-    entry.monitor = monitorRect;
     entry.brightness = brightness;
     entry.ready = true;
     entry.asked = true;

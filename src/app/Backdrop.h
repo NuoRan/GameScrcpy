@@ -125,7 +125,6 @@ private:
 
     struct Wallpaper {
         QUrl url;
-        QRect monitor;
         qreal brightness = 0.0;
         bool ready = false;
         bool asked = false;
@@ -139,8 +138,7 @@ private:
     void forgetWallpapers();
     void publishStudio();
     void askWallpaper(std::uintptr_t monitor);
-    void wallpaperArrived(quint64 generation, std::uintptr_t monitor, QImage image, QRect monitorRect,
-                          qreal brightness);
+    void wallpaperArrived(quint64 generation, std::uintptr_t monitor, QImage image, qreal brightness);
 
     [[nodiscard]] QString windowSerial(const Backdrop& backdrop) const;
     [[nodiscard]] QRect screenRect(const Backdrop& backdrop) const;
