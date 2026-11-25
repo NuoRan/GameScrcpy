@@ -1355,3 +1355,201 @@ TEST_CASE("R10: the usage map names every profile that uses a component, keyed b
     CHECK_FALSE(usage.contains(QStringLiteral("mine/other")));
     CHECK(usage.size() == 2);
 }
+
+namespace {
+
+constexpr const char* kDuplicateName = R"({"format":"gamescrcpy.profile","version":3,
+    "meta":{"name":"Shooter","app":"com.example.shooter"},"controls":[]})";
+
+}
+
+TEST_CASE("R12: profiles whose names match get a number in the name they show and keep their own names on disk")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    write(dir.filePath(QStringLiteral("first.json")), kDuplicateName);
+    write(dir.filePath(QStringLiteral("second.json")), kDuplicateName);
+    QStringList discarded;
+    const ProfileLibrary library(dir.path().toStdWString(), deleting(discarded));
+
+    const QVariantList entries = library.entries();
+    REQUIRE(entries.size() == 2);
+    CHECK(entries[0].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Shooter"));
+    CHECK(entries[0].toMap().value(QStringLiteral("displayName")).toString() == QStringLiteral("Shooter"));
+    CHECK(entries[1].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Shooter"));
+    CHECK(entries[1].toMap().value(QStringLiteral("displayName")).toString() == QStringLiteral("Shooter (2)"));
+    CHECK(library.find(QStringLiteral("first"))->name == QStringLiteral("Shooter"));
+    CHECK(library.find(QStringLiteral("second"))->name == QStringLiteral("Shooter"));
+}
+
+TEST_CASE("R12: a profile whose JSON has a mistake says which line and keeps the parser's words as the detail")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    write(dir.filePath(QStringLiteral("comma.json")), "{\n  \"format\": \"gamescrcpy.profile\",\n  \"version\": 3\n"
+                                                    "  \"meta\": {\"name\": \"Broken\"}\n}\n");
+    QStringList discarded;
+    const ProfileLibrary library(dir.path().toStdWString(), deleting(discarded));
+
+    const ProfileEntry* entry = library.find(QStringLiteral("comma"));
+    REQUIRE(entry != nullptr);
+    CHECK(entry->error.startsWith(QStringLiteral("The file has a mistake in line ")));
+    CHECK(entry->error.endsWith(QStringLiteral("4")));
+    CHECK_FALSE(entry->errorDetail.isEmpty());
+    CHECK(library.profile(QStringLiteral("comma")) == nullptr);
+    CHECK(library.entries().front().toMap().value(QStringLiteral("errorDetail")).toString() == entry->errorDetail);
+}
+
+TEST_CASE("R12: the library gives the statistics of a profile once it has scanned it")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QDir root(dir.path());
+    REQUIRE(root.mkpath(QStringLiteral("demo/res")));
+    write(root.filePath(QStringLiteral("demo/profile.json")), kShooter);
+    write(root.filePath(QStringLiteral("demo/logic.ts")), "export function go(): void {}\n");
+    write(root.filePath(QStringLiteral("demo/res/resources.json")),
+          R"({"format":"gamescrcpy.resources","version":1,
+              "points":[{"name":"start","at":[0.5,0.5]}],"colors":[{"name":"red","color":"#ff0000"}]})");
+    write(root.filePath(QStringLiteral("demo/notes.txt")), "{}");
+    QStringList discarded;
+    ProfileLibrary library(pathOf(root.path()), deletingFolders(discarded));
+    const auto settle = [&library] {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (library.stats().isEmpty() && std::chrono::steady_clock::now() < deadline) {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        }
+        return library.stats();
+    };
+    const QVariantMap all = settle();
+    REQUIRE(all.contains(QStringLiteral("stats")));
+    const QVariantMap stats = all.value(QStringLiteral("stats")).toMap();
+    CHECK(stats.value(QStringLiteral("controls")).toInt() == 2);
+    CHECK(stats.value(QStringLiteral("conflicts")).toInt() == 0);
+    CHECK(stats.value(QStringLiteral("logicFiles")).toInt() == 1);
+    CHECK(stats.value(QStringLiteral("logicChanged")).toInt() == 1);
+    CHECK(stats.value(QStringLiteral("resources")).toInt() == 2);
+    CHECK(stats.value(QStringLiteral("patchEdits")).toInt() == 0);
+}
+
+TEST_CASE("R12: the menu of a game puts this game's profiles first and marks them")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    write(dir.filePath(QStringLiteral("shooter.json")), kShooter);
+    write(dir.filePath(QStringLiteral("driving.json")), kDriving);
+    write(dir.filePath(QStringLiteral("racer.json")), kRacer);
+    QStringList discarded;
+    const ProfileLibrary library(dir.path().toStdWString(), deleting(discarded));
+
+    const QVariantList menu = library.profilesForGame(QStringLiteral("com.example.shooter"));
+    REQUIRE(menu.size() == 3);
+    const QVariantMap first = menu[0].toMap();
+    const QVariantMap second = menu[1].toMap();
+    const QVariantMap third = menu[2].toMap();
+    CHECK(first.value(QStringLiteral("thisGame")).toBool());
+    CHECK(second.value(QStringLiteral("thisGame")).toBool());
+    CHECK_FALSE(third.value(QStringLiteral("thisGame")).toBool());
+    CHECK(QStringList{first.value(QStringLiteral("name")).toString(),
+                      second.value(QStringLiteral("name")).toString()} ==
+          QStringList{QStringLiteral("Driving"), QStringLiteral("Shooter")});
+    CHECK(third.value(QStringLiteral("name")).toString() == QStringLiteral("Racer"));
+    CHECK(library.profilesForGame(QString()).isEmpty());
+}
+
+TEST_CASE("R12: a profile created for a phone is left for that phone to pick up, and the caller can put the old one back")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    QStringList discarded;
+    ProfileLibrary library(dir.path().toStdWString(), deleting(discarded));
+    QString appliedTo;
+    QString last;
+    library.setApplier([&appliedTo, &last](const QString& serial, const QString& id) {
+        last = id;
+        gs::app::ProfileApplyResult result;
+        result.ok = true;
+        result.previous = appliedTo;
+        appliedTo = id;
+        return result;
+    });
+    const QVariantMap made = library.createAndApply(QStringLiteral("blank"), QStringLiteral("New one"),
+                                                    QStringLiteral("com.example.shooter"), false,
+                                                    QStringLiteral("SERIAL"));
+    const QString id = made.value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(id.isEmpty());
+    CHECK(made.value(QStringLiteral("applied")).toBool());
+    CHECK(appliedTo == id);
+    CHECK(made.value(QStringLiteral("previous")).toString().isEmpty());
+
+    const QString next = library.createAndApply(QStringLiteral("blank"), QStringLiteral("Another"),
+                                               QStringLiteral("com.example.shooter"), false,
+                                               QStringLiteral("SERIAL"))
+                             .value(QStringLiteral("id"))
+                             .toString();
+    REQUIRE_FALSE(next.isEmpty());
+    CHECK(appliedTo == next);
+    REQUIRE(library.undoApply(QStringLiteral("SERIAL"), next, id));
+    CHECK(appliedTo == id);
+    CHECK(last == id);
+    CHECK_FALSE(library.undoApply(QStringLiteral("SERIAL"), QString(), QString()));
+}
+
+TEST_CASE("R12: exporting a profile can leave out the logic and the vision resources")
+{
+    const Application app;
+    QTemporaryDir dir;
+    QTemporaryDir out;
+    REQUIRE(dir.isValid());
+    REQUIRE(out.isValid());
+    const QDir root(dir.path());
+    REQUIRE(root.mkpath(QStringLiteral("demo/res")));
+    write(root.filePath(QStringLiteral("demo/profile.json")), kShooter);
+    write(root.filePath(QStringLiteral("demo/logic.ts")), "export function go(): void {}\n");
+    write(root.filePath(QStringLiteral("demo/res/a.png")), "picture");
+    QStringList discarded;
+    ProfileLibrary library(pathOf(root.path()), deletingFolders(discarded));
+
+    const QVariantList choices = library.exportChoices(QStringLiteral("demo"));
+    REQUIRE(choices.size() == 2);
+    CHECK(choices[0].toMap().value(QStringLiteral("format")).toString() == QStringLiteral("profile"));
+    CHECK(choices[1].toMap().value(QStringLiteral("format")).toString() == QStringLiteral("extension"));
+
+    const QUrl everything = QUrl::fromLocalFile(out.filePath(QStringLiteral("everything.gsprofile")));
+    const QVariantMap whole = library.exportWith(QStringLiteral("demo"), QStringLiteral("profile"), everything, true, true);
+    CHECK(whole.value(QStringLiteral("ok")).toBool());
+    const std::vector<std::string> names = archived(out.filePath(QStringLiteral("everything.gsprofile")));
+    CHECK(std::ranges::find(names, "logic.ts") != names.end());
+    CHECK(std::ranges::find(names, "res/a.png") != names.end());
+
+    const QUrl leanTarget = QUrl::fromLocalFile(out.filePath(QStringLiteral("lean.gsprofile")));
+    const QVariantMap lean = library.exportWith(QStringLiteral("demo"), QStringLiteral("profile"), leanTarget, false, false);
+    CHECK(lean.value(QStringLiteral("ok")).toBool());
+    const std::vector<std::string> leanNames = archived(out.filePath(QStringLiteral("lean.gsprofile")));
+    CHECK(std::ranges::find(leanNames, "logic.ts") == leanNames.end());
+    CHECK(std::ranges::find(leanNames, "res/a.png") == leanNames.end());
+    CHECK(std::ranges::find(leanNames, "profile.json") != leanNames.end());
+}
+
+TEST_CASE("R12: exporting as an unknown format names the problem instead of writing a file")
+{
+    const Application app;
+    QTemporaryDir dir;
+    QTemporaryDir out;
+    REQUIRE(dir.isValid());
+    REQUIRE(out.isValid());
+    write(dir.filePath(QStringLiteral("demo.json")), kShooter);
+    QStringList discarded;
+    ProfileLibrary library(dir.path().toStdWString(), deleting(discarded));
+    const QVariantMap result = library.exportWith(QStringLiteral("demo"), QStringLiteral("nothing"),
+                                                  QUrl::fromLocalFile(out.filePath(QStringLiteral("x.bin"))),
+                                                  true, true);
+    CHECK_FALSE(result.value(QStringLiteral("ok")).toBool());
+    CHECK_FALSE(result.value(QStringLiteral("problem")).toString().isEmpty());
+    CHECK_FALSE(QFile::exists(out.filePath(QStringLiteral("x.bin"))));
+}
