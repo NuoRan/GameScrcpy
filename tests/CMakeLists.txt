@@ -523,6 +523,7 @@ if(GS_BUILD_APP)
         SOURCES
             unit/app/main.cpp
             unit/adb/FakeAdbServer.h
+            unit/app/AdbConsoleTests.cpp
             unit/app/AiAssistantTests.cpp
             unit/app/AiChatsTests.cpp
             unit/app/AiConversationTests.cpp
@@ -657,6 +658,8 @@ if(GS_BUILD_APP)
             unit/app/ExtensionUpdatesTests.cpp
             unit/app/ConvertersTests.cpp
             unit/ext/PeImage.h
+            "${PROJECT_SOURCE_DIR}/src/app/AdbConsole.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/AdbConsole.h"
             "${PROJECT_SOURCE_DIR}/src/app/AiAssistant.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/AiAssistant.h"
             "${PROJECT_SOURCE_DIR}/src/app/AiChats.cpp"

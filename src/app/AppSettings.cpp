@@ -612,7 +612,9 @@ bool AppSettings::placeWindow(QWindow* window, const QString& which)
         }
     }
     const settings::WindowPlacement saved =
-        which == u"assistant" ? m_file.document().assistantWindow : m_file.document().hubWindow;
+        which == u"assistant" ? m_file.document().assistantWindow
+        : which == u"adbConsole" ? m_file.document().adbConsoleWindow
+                                  : m_file.document().hubWindow;
     const QSize designed = window->size();
     window->create();
     window->setGeometry(fitWindow(saved, screens, designed, window->minimumSize()));
@@ -1159,7 +1161,9 @@ void AppSettings::capture(const QString& which)
         return;
     }
     settings::Settings next = m_file.document();
-    settings::WindowPlacement& placement = which == u"assistant" ? next.assistantWindow : next.hubWindow;
+    settings::WindowPlacement& placement = which == u"assistant" ? next.assistantWindow
+                                          : which == u"adbConsole" ? next.adbConsoleWindow
+                                                                   : next.hubWindow;
     if (states & Qt::WindowMaximized) {
         placement.maximized = true;
     } else {

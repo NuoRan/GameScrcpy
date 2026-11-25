@@ -60,6 +60,7 @@ public:
     }
     void disconnectDevice(const QString& serial) override { calls.append(QStringLiteral("disconnect ") + serial); }
     void showWindow(const QString& serial) override { calls.append(QStringLiteral("show ") + serial); }
+    void showAdbConsole(const QString& serial) override { calls.append(QStringLiteral("console ") + serial); }
     void setTransport(const QString& serial, int transport) override
     {
         calls.append(QStringLiteral("transport %1 %2").arg(serial).arg(transport));
@@ -269,6 +270,24 @@ TEST_CASE("device commands are available as the device's state allows, and act o
     CHECK_FALSE(commands.trigger(QStringLiteral("device.back"), QStringLiteral("A")));
     CHECK(host.calls == QStringList{QStringLiteral("connect A"), QStringLiteral("key B 4"), QStringLiteral("key B 3"),
                                     QStringLiteral("key B 187")});
+}
+
+TEST_CASE("R12: the ADB console is offered for a phone that adb can reach, and it opens that phone's console")
+{
+    FakeHost host;
+    DeviceFacts& phone = host.add(QStringLiteral("A"));
+    phone.adbConsole = true;
+    Commands commands(host);
+    CHECK(commands.isEnabled(QStringLiteral("device.adbConsole"), QStringLiteral("A")));
+    CHECK_FALSE(commands.isEnabled(QStringLiteral("device.adbConsole"), QStringLiteral("missing")));
+    CHECK(commands.trigger(QStringLiteral("device.adbConsole"), QStringLiteral("A")));
+    CHECK(host.calls == QStringList{QStringLiteral("console A")});
+
+    host.calls.clear();
+    host.list.front().adbConsole = false;
+    CHECK_FALSE(commands.isEnabled(QStringLiteral("device.adbConsole"), QStringLiteral("A")));
+    CHECK_FALSE(commands.trigger(QStringLiteral("device.adbConsole"), QStringLiteral("A")));
+    CHECK(host.calls.isEmpty());
 }
 
 TEST_CASE("R12: a phone can connect without mirroring, and a headless session counts as served but not as mirroring")

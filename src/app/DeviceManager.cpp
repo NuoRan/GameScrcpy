@@ -1,5 +1,6 @@
 #include "DeviceManager.h"
 
+#include "AdbConsole.h"
 #include "AoaSession.h"
 #include "AppActions.h"
 #include "AppCatalog.h"
@@ -1152,6 +1153,7 @@ DeviceFacts DeviceManager::factsOf(const Row& row) const
     facts.profiles = m_library != nullptr ? m_library->usableCount() : 0;
     facts.apps = row.host.isEmpty() && hasCapability(row, protocol::Welcome::kApps) && row.demo == nullptr;
     facts.files = filesOnline(row);
+    facts.adbConsole = filesOnline(row);
     facts.independent = row.host.isEmpty() && row.demo == nullptr &&
                         hasCapability(row, protocol::Welcome::kIndependentDisplay);
     facts.noPicture = noPictureOf(row);
@@ -1497,6 +1499,60 @@ bool DeviceManager::editProfileIn(const QString& serial, const QString& id, QStr
 void DeviceManager::showAssistant(const QString& serial)
 {
     emit assistantWanted(serial);
+}
+
+void DeviceManager::showAdbConsole(const QString& serial)
+{
+    const int index = indexOf(serial);
+    if (index < 0) {
+        return;
+    }
+    const Row& row = m_rows[static_cast<std::size_t>(index)];
+    if (!filesOnline(row)) {
+        return;
+    }
+    if (const QPointer<QWindow> open = m_consoles[serial]; open != nullptr) {
+        open->setWindowStates(open->windowStates() & ~Qt::WindowMinimized);
+        open->show();
+        open->raise();
+        open->requestActivate();
+        return;
+    }
+    if (m_engine.isNull() || m_graphics == nullptr) {
+        return;
+    }
+    const QString name = row.name();
+    auto* console = new AdbConsole(m_adb, serial, name, [this, serial] {
+        const int at = indexOf(serial);
+        return at >= 0 && filesOnline(m_rows[static_cast<std::size_t>(at)]);
+    });
+    QQmlEngine::setObjectOwnership(console, QQmlEngine::CppOwnership);
+    QQmlComponent component(m_engine, QStringLiteral("GameScrcpy.App"), QStringLiteral("AdbConsoleWindow"));
+    QObject* created = component.beginCreate(m_engine->rootContext());
+    auto* window = qobject_cast<QQuickWindow*>(created);
+    if (window == nullptr) {
+        qWarning("the ADB console of %s did not open: %s", qUtf8Printable(name),
+                 qUtf8Printable(component.errorString()));
+        if (created != nullptr) {
+            component.completeCreate();
+        }
+        delete created;
+        delete console;
+        return;
+    }
+    component.setInitialProperties(window, {{QStringLiteral("adb"), QVariant::fromValue(console)}});
+    component.completeCreate();
+    console->setParent(window);
+    m_graphics->share(*window);
+    releaseMemoryAfter(*window);
+    m_consoles[serial] = window;
+    connect(window, &QObject::destroyed, this, [this, serial] { m_consoles.erase(serial); });
+    connect(this, &QAbstractItemModel::dataChanged, console, [console] { console->refreshAvailability(); });
+    connect(this, &QAbstractItemModel::rowsInserted, console, [console] { console->refreshAvailability(); });
+    connect(this, &QAbstractItemModel::rowsRemoved, console, [console] { console->refreshAvailability(); });
+    connect(this, &QAbstractItemModel::modelReset, console, [console] { console->refreshAvailability(); });
+    connect(this, &DeviceManager::setupChanged, console, [console] { console->refreshAvailability(); });
+    qInfo("the ADB console of %s is open", qUtf8Printable(name));
 }
 
 bool DeviceManager::openDraftPreviewAt(const QString& target, const QString& serial, QString& problem)
@@ -1875,6 +1931,13 @@ void DeviceManager::closeWindows()
         m_recordings->stopAll();
     }
     closeVisionWorkbench(true);
+    const std::map<QString, QPointer<QWindow>> consoles = std::exchange(m_consoles, {});
+    for (const auto& console : consoles) {
+        if (QWindow* window = console.second.data(); window != nullptr) {
+            disconnect(window, nullptr, this, nullptr);
+            delete window;
+        }
+    }
     const std::map<QString, QPointer<QObject>> workbenches = std::exchange(m_workbenches, {});
     for (const auto& workbench : workbenches) {
         delete workbench.second.data();

@@ -175,6 +175,8 @@ qt_add_qml_module(GameScrcpy
         qml/ConvertExportDialog.qml
         qml/ConvertMenuItems.qml
     SOURCES
+        AdbConsole.cpp
+        AdbConsole.h
         AiAssistant.cpp
         AiAssistant.h
         AiChats.cpp

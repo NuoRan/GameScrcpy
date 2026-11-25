@@ -50,6 +50,11 @@ void AppCommandHost::showWindow(const QString& serial)
     m_devices.showWindow(serial);
 }
 
+void AppCommandHost::showAdbConsole(const QString& serial)
+{
+    m_devices.showAdbConsole(serial);
+}
+
 void AppCommandHost::setTransport(const QString& serial, int transport)
 {
     m_devices.setTransport(serial, transport);
