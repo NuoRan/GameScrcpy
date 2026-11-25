@@ -530,6 +530,7 @@ void BlueprintModel::setDocument(QObject* document)
     m_details.clear();
     m_viewState.clear();
     m_view = gs::bp::ViewState{};
+    emit machineRunChanged();
     if (m_documentObject != nullptr) {
         const QMetaObject* meta = m_documentObject->metaObject();
         if (meta->indexOfSignal("textChanged()") >= 0) {

@@ -1074,7 +1074,7 @@ export async function run() {
         return states[index].find(text) != std::string::npos;
     };
     CHECK(has(0, R"({"file":"main.js","line":)"));
-    CHECK(has(0, R"("name":"farm","state":"lobby","reason":""})"));
+    CHECK(has(0, R"("name":"farm","machine":"","state":"lobby","reason":""})"));
     CHECK(has(1, R"("state":"queue","reason":"tapped start"})"));
     CHECK(has(2, R"("state":"lobby","reason":"timed out"})"));
     CHECK(has(4, R"("state":"game","reason":""})"));

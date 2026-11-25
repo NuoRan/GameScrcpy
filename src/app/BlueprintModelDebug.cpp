@@ -375,6 +375,7 @@ void BlueprintModel::settlePending()
     }
     applyMachines();
     m_settling = false;
+    emit machineRunChanged();
 }
 
 void BlueprintModel::applyMachines()

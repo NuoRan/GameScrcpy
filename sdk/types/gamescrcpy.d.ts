@@ -44,7 +44,7 @@ type MachineStep = { readonly state: string; readonly reason: string };
 type MachineTo<S> = { readonly [K in S & string]: (reason?: string) => MachineStep };
 
 /** The name the editor shows for a state machine, and the state it starts in (the first one when left out). */
-type MachineOptions<S> = { name?: string; start?: NoInfer<S & string> };
+type MachineOptions<S> = { name?: string; start?: NoInfer<S & string>; machine?: string };
 
 /** An interface made with defineInterface(): its name, and all(), every component of the profile whose class lists it in static implements, so logic can tell each of them at once. */
 type Interface<T> = { readonly name: string; all(): (Component & T)[] };

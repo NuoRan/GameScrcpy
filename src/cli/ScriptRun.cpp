@@ -188,6 +188,7 @@ int runReplayCommand(const std::vector<std::wstring_view>& args)
                                 {"file", state.file},
                                 {"line", state.line},
                                 {"name", state.name},
+                                {"machine", state.machine},
                                 {"state", state.state},
                                 {"reason", state.reason}});
         }
