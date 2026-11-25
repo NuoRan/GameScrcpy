@@ -29,6 +29,7 @@ enum class CaptionHover : std::uint8_t { Unrelated, Over, Off };
 [[nodiscard]] std::optional<ScreenArea> clientArea(std::uintptr_t window) noexcept;
 [[nodiscard]] std::optional<ScreenPoint> cursorPosition() noexcept;
 [[nodiscard]] std::optional<ScreenArea> pinnedArea(const ScreenArea& client, double x, double y) noexcept;
+[[nodiscard]] bool clipMatches(const ScreenArea& area) noexcept;
 [[nodiscard]] bool pinCursorInClientArea(std::uintptr_t window, double x, double y) noexcept;
 void releaseCursorClip() noexcept;
 [[nodiscard]] CaptionHover captionHoverOf(const void* message, std::uintptr_t window) noexcept;

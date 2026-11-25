@@ -50,18 +50,26 @@ bool pinCursorInClientArea(std::uintptr_t window, double x, double y) noexcept
     if (!pin) {
         return false;
     }
-    const RECT area{pin->x, pin->y, pin->x + pin->width, pin->y + pin->height};
-    RECT current{};
-    if (GetClipCursor(&current) && current.left == area.left && current.top == area.top &&
-        current.right == area.right && current.bottom == area.bottom) {
+    if (clipMatches(*pin)) {
         return true;
     }
+    const RECT area{pin->x, pin->y, pin->x + pin->width, pin->y + pin->height};
     return ClipCursor(&area) != FALSE;
 }
 
 void releaseCursorClip() noexcept
 {
     ClipCursor(nullptr);
+}
+
+bool clipMatches(const ScreenArea& area) noexcept
+{
+    RECT current{};
+    if (!GetClipCursor(&current)) {
+        return false;
+    }
+    return current.left == area.x && current.top == area.y && current.right == area.x + area.width &&
+           current.bottom == area.y + area.height;
 }
 
 CaptionHover captionHoverOf(const void* message, std::uintptr_t window) noexcept

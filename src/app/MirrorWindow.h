@@ -195,6 +195,7 @@ private:
     void applyScreenAsleep();
     [[nodiscard]] bool pinCursor(std::uintptr_t window) const;
     void restoreClip();
+    void repinClipIfGone();
     void applyClaims();
     [[nodiscard]] std::vector<input::Chord> liveClaims() const;
     void centerCursor();
