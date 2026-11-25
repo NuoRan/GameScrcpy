@@ -1,11 +1,14 @@
 #pragma once
 
 #include <gs/base/Expected.h>
+#include <gs/protocol/Messages.h>
 
 #include <cstdint>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace gs::record {
@@ -26,13 +29,29 @@ struct ExportedVideo {
     bool truncated = false;
 };
 
+struct ExportError {
+    std::string code;
+    std::string english;
+
+    [[nodiscard]] static ExportError plain(std::string text)
+    {
+        ExportError error;
+        error.english = std::move(text);
+        return error;
+    }
+
+    operator std::string() const { return english; }
+};
+
 [[nodiscard]] std::string_view containerExtension(Container container, bool audioOnly) noexcept;
 [[nodiscard]] std::string_view containerName(Container container) noexcept;
 
 [[nodiscard]] std::vector<std::uint8_t> opusSilencePacket(int channels);
 
-[[nodiscard]] Expected<std::vector<ExportedVideo>, std::string> exportMedia(const std::filesystem::path& recording,
+[[nodiscard]] bool mp4HoldsSound(const protocol::AudioSessionInfo& info, std::span<const std::uint8_t> configuration);
+
+[[nodiscard]] Expected<std::vector<ExportedVideo>, ExportError> exportMedia(const std::filesystem::path& recording,
                                                                             ExportOptions options);
-[[nodiscard]] Expected<std::vector<ExportedVideo>, std::string> exportMp4(const std::filesystem::path& recording);
+[[nodiscard]] Expected<std::vector<ExportedVideo>, ExportError> exportMp4(const std::filesystem::path& recording);
 
 }

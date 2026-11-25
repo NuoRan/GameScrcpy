@@ -73,6 +73,7 @@ constexpr Template kTemplates[] = {
     {"record.start-failed", QT_TRANSLATE_NOOP("Problem", "The recording could not start"), 0},
     {"record.failed", QT_TRANSLATE_NOOP("Problem", "The recording failed"), 0},
     {"record.read-failed", QT_TRANSLATE_NOOP("Problem", "This recording cannot be read: %1"), 1},
+    {"record.mp4-cannot-hold-sound", QT_TRANSLATE_NOOP("Problem", "MP4 cannot hold this kind of sound; export it as MKV instead"), 0},
     {"GS-CHECK-005", QT_TRANSLATE_NOOP("Problem", "The profile has a problem at %1: %2"), 2},
     {"GS-CHECK-007", QT_TRANSLATE_NOOP("Problem", "The resources file has a problem at %1: %2"), 2},
     {"GS-CHECK-001", QT_TRANSLATE_NOOP("Problem", "The TypeScript compiler is missing next to gs.exe (typescript/tsc.exe); reinstall GameScrcpy"), 0},

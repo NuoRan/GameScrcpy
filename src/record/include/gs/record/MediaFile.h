@@ -15,8 +15,11 @@ namespace gs::record {
 inline constexpr std::uint8_t kRecordedAac = 0x41;
 inline constexpr std::size_t kAudioSessionSize = 6;
 
+enum class SoundCodec : std::uint8_t { Opus, Aac, Flac, Raw };
+
 [[nodiscard]] std::vector<std::uint8_t> packetBytes(const protocol::MediaPacket& packet);
 [[nodiscard]] bool isRecordedAac(const protocol::AudioSessionInfo& info) noexcept;
+[[nodiscard]] SoundCodec soundCodecOf(const protocol::AudioSessionInfo& info) noexcept;
 [[nodiscard]] std::vector<std::uint8_t> aacSessionPayload(std::uint32_t sampleRate, std::uint8_t channels);
 [[nodiscard]] protocol::AudioSessionInfo aacSessionInfo(std::uint32_t sampleRate, std::uint8_t channels) noexcept;
 [[nodiscard]] std::optional<protocol::MediaPacket> decodeRecorded(protocol::MediaChannel channel,
