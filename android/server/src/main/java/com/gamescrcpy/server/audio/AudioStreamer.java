@@ -49,15 +49,21 @@ final class AudioStreamer {
 
     @SuppressLint("InlinedApi")
     void start() throws AudioException, IOException {
-        capture = new AudioCapture(microphone, duplicate);
+        try {
+            capture = new AudioCapture(microphone, duplicate);
+        } catch (RuntimeException e) {
+            throw AudioCapture.failureFor(microphone, e);
+        }
         try {
             if (!choice.raw()) {
                 codec = openEncoder();
             }
-        } catch (AudioException | RuntimeException e) {
+        } catch (AudioException e) {
             release();
-            throw e instanceof AudioException audio ? audio
-                    : new AudioException(ErrorCode.ENCODER_FAILURE, "the audio encoder cannot be started", e);
+            throw e;
+        } catch (RuntimeException e) {
+            release();
+            throw new AudioException(ErrorCode.ENCODER_FAILURE, "the audio encoder cannot be started", e);
         }
         final AudioSessionInfo info = new AudioSessionInfo();
         info.codec = choice.codec();
