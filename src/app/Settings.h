@@ -1027,6 +1027,7 @@ struct Settings {
     Companion companion;
     WindowPlacement hubWindow;
     WindowPlacement assistantWindow;
+    WindowPlacement adbConsoleWindow;
     Wireless wireless;
     OtherVideo otherVideo;
     Palette palette;
@@ -1060,6 +1061,7 @@ struct Settings {
         v.object("companion", m.companion, Page::Input);
         v.object("hubWindow", m.hubWindow);
         v.object("assistantWindow", m.assistantWindow);
+        v.object("adbConsoleWindow", m.adbConsoleWindow);
         v.object("wireless", m.wireless);
         v.object("otherVideo", m.otherVideo);
         v.object("palette", m.palette);
