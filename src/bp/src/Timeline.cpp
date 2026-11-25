@@ -112,6 +112,12 @@ TimelineIssue issue(std::string key, std::string english, std::string first = {}
     made.english = std::move(english);
     made.first = std::move(first);
     made.second = std::move(second);
+    if (!made.first.empty()) {
+        made.args.push_back(made.first);
+    }
+    if (!made.second.empty()) {
+        made.args.push_back(made.second);
+    }
     return made;
 }
 
@@ -345,6 +351,20 @@ std::string timelineIssueText(const Labels* labels, const TimelineIssue& problem
     replaceMark(text, "%1", problem.first);
     replaceMark(text, "%2", problem.second);
     return text;
+}
+
+std::string timelineIssueCode(const TimelineIssue& issue)
+{
+    constexpr std::string_view kPrefix = "reason:timeline";
+    if (issue.key.starts_with(kPrefix)) {
+        return "bp.timeline" + issue.key.substr(kPrefix.size());
+    }
+    return issue.key;
+}
+
+std::vector<std::string> timelineIssueArgs(const TimelineIssue& issue)
+{
+    return issue.args;
 }
 
 bool timelineGraphAllowed(GraphKind kind) noexcept

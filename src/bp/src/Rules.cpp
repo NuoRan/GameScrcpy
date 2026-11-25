@@ -7,6 +7,7 @@
 
 #include "gs/bp/Api.h"
 #include "gs/bp/Nodes.h"
+#include "gs/bp/RuleText.h"
 #include "gs/bp/Types.h"
 
 #include <nlohmann/json.hpp>
@@ -192,10 +193,9 @@ struct Facts
 }
 
 void add(std::vector<Diagnostic>& list, Severity severity, std::string_view code, std::string_view graph,
-         std::string_view node, std::string_view pin, std::string body)
+         std::string_view node, std::string_view pin, std::vector<std::string> args)
 {
-    list.push_back(Diagnostic{severity, std::string(code), std::string(graph), std::string(node), std::string(pin),
-                              std::move(body)});
+    list.push_back(ruleProblem(severity, code, graph, node, pin, std::move(args)));
 }
 
 [[nodiscard]] Facts gather(const Asset& asset, const Graph& graph, const Context& context)
@@ -538,15 +538,15 @@ namespace {
     return false;
 }
 
-void checkReferences(const Asset& asset, const Graph& graph, const Node& node, const Context& context, const Say& say,
+void checkReferences(const Asset& asset, const Graph& graph, const Node& node, const Context& context,
                      std::vector<Diagnostic>& out)
 {
     const std::string& type = node.type;
     const nlohmann::json& data = node.data;
     const std::string graphId = graph.id;
     const std::string nodeId = node.id;
-    const auto missing = [&out, &graphId, &nodeId](std::string_view code, std::string body) {
-        add(out, Severity::Error, code, graphId, nodeId, {}, std::move(body));
+    const auto missing = [&out, &graphId, &nodeId](std::string_view code, std::vector<std::string> args) {
+        add(out, Severity::Error, code, graphId, nodeId, {}, std::move(args));
     };
 
     if (type == "event.control" || type == "call.control" || type == "get.control" || type == "set.control") {
@@ -554,12 +554,11 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string controlId = control.empty() ? context.ownControl : control;
         const bool own = control.empty() && asset.kind == AssetKind::Component;
         if (controlId.empty() && !own) {
-            missing("bp.missingControl", say.text("diag:noControl", "Choose the component this block works on"));
+            missing("bp.missingControl", {});
             return;
         }
         if (!own && !controlExists(context, controlId)) {
-            missing("bp.missingControl",
-                    say.fill("diag:missingControl", "The component “%1” does not exist", controlId));
+            missing("bp.missingControl", {controlId});
             return;
         }
         const std::string shape = own ? baseShapeOf(context) : controlShape(context, controlId);
@@ -588,29 +587,27 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
                 }
             }
             if (!found) {
-                missing("bp.missingMember", say.fill("diag:missingMember", "“%1” does not exist", prop));
+                missing("bp.missingMember", {prop});
             }
             return;
         }
         const std::string member = type == "event.control" ? textField(data, "event") : textField(data, "member");
         if (member.empty()) {
-            missing("bp.missingExternal", say.text("diag:noChoice", "Choose a value"));
+            missing("bp.missingExternal", {});
         } else if (!memberExists(context, shape, member)) {
-            missing("bp.missingExternal", say.fill("diag:missingExternal", "“%1” does not exist", member));
+            missing("bp.missingExternal", {member});
         }
         return;
     }
     if (type == "event.override") {
         const std::string name = textField(data, "event");
         if (name.empty()) {
-            missing("bp.missingEvent", say.text("diag:noChoice", "Choose a value"));
+            missing("bp.missingEvent", {});
             return;
         }
         if (const CodeMethod* method = findCodeMethod(context, name); method != nullptr) {
             if (!method->returnType.empty()) {
-                add(out, Severity::Error, "bp.overrideReturns", graphId, nodeId, {},
-                    say.fill("diag:overrideReturns", "“%1” returns a value, so it is overridden as a function page",
-                             name));
+                add(out, Severity::Error, "bp.overrideReturns", graphId, nodeId, {}, {name});
             }
             return;
         }
@@ -619,7 +616,7 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         }
         if (context.api->member(baseShapeOf(context), name) == nullptr
             && context.api->member("Component", name) == nullptr) {
-            missing("bp.missingExternal", say.fill("diag:missingExternal", "“%1” does not exist", name));
+            missing("bp.missingExternal", {name});
         }
         return;
     }
@@ -627,14 +624,11 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string name = textField(data, "method");
         const CodeMethod* method = name.empty() ? nullptr : findCodeMethod(context, name);
         if (method == nullptr) {
-            missing("bp.missingExternal",
-                    name.empty() ? say.text("diag:noChoice", "Choose a value")
-                                 : say.fill("diag:missingExternal", "“%1” does not exist", name));
+            missing("bp.missingExternal", name.empty() ? std::vector<std::string>{} : std::vector<std::string>{name});
             return;
         }
         if (!method->hasDefault) {
-            missing("bp.superNoDefault",
-                    say.fill("diag:superNoDefault", "“%1” has no default implementation to call", name));
+            missing("bp.superNoDefault", {name});
             return;
         }
         bool inside = graph.kind == GraphKind::Function && codeOverrideOf(graph) == name;
@@ -647,8 +641,7 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
             }
         }
         if (!inside) {
-            add(out, Severity::Error, "bp.superOutsideOverride", graphId, nodeId, {},
-                say.fill("diag:superOutsideOverride", "Call Parent works only inside an override of “%1”", name));
+            add(out, Severity::Error, "bp.superOutsideOverride", graphId, nodeId, {}, {name});
         }
         return;
     }
@@ -657,12 +650,9 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         if (!variable.empty()) {
             const Variable* found = findVariable(asset, variable, nullptr);
             if (found == nullptr) {
-                missing("bp.missingVariable", say.fill("diag:missingVariable", "The variable “%1” does not exist",
-                                                       variable));
+                missing("bp.missingVariable", {variable});
             } else if (found->type != "key") {
-                missing("bp.missingVariable",
-                        say.text("diag:keyVariable", "This event takes its key from a variable, and that variable is not "
-                                                     "a variable of type Key"));
+                missing("bp.keyVariable", {});
             }
         }
         return;
@@ -674,8 +664,7 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string global = textField(data, "globalVar");
         if (!variable.empty()) {
             if (findVariable(asset, variable, nullptr) == nullptr) {
-                missing("bp.missingVariable", say.fill("diag:missingVariable", "The variable “%1” does not exist",
-                                                       variable));
+                missing("bp.missingVariable", {variable});
             }
             return;
         }
@@ -687,8 +676,7 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
                                                   })
                                    : context.blueprintVars.end();
             if (found == context.blueprintVars.end()) {
-                missing("bp.missingBlueprintVariable",
-                        say.fill("diag:missingBlueprintVariable", "The shared variable “%1” no longer exists", shared));
+                missing("bp.missingBlueprintVariable", {shared});
             }
             return;
         }
@@ -705,24 +693,21 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
                 }
             }
             if (!found) {
-                missing("bp.missingVariable", say.fill("diag:missingVariable", "The variable “%1” does not exist",
-                                                       profile));
+                missing("bp.missingVariable", {profile});
             }
             return;
         }
         if (!global.empty()) {
             return;
         }
-        missing("bp.missingVariable", say.text("diag:noChoice", "Choose a value"));
+        missing("bp.missingVariable", {});
         return;
     }
     if (type == "call.interface" || type == "interface.implements") {
         const std::string name = textField(data, "interface");
         const InterfaceInfo* info = name.empty() ? nullptr : findInterface(context, name);
         if (info == nullptr) {
-            missing("bp.missingInterface",
-                    name.empty() ? say.text("diag:noChoice", "Choose a value")
-                                 : say.fill("diag:missingInterface", "The blueprint interface “%1” does not exist", name));
+            missing("bp.missingInterface", name.empty() ? std::vector<std::string>{} : std::vector<std::string>{name});
             return;
         }
         if (type == "interface.implements") {
@@ -731,8 +716,7 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string function = textField(data, "function");
         if (function.empty() || findInterfaceFunction(*info, function) == nullptr) {
             missing("bp.missingFunction",
-                    function.empty() ? say.text("diag:noChoice", "Choose a value")
-                                     : say.fill("diag:missingFunction", "The function “%1” does not exist", function));
+                    function.empty() ? std::vector<std::string>{} : std::vector<std::string>{function});
         }
         return;
     }
@@ -740,9 +724,7 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string id = textField(data, "function");
         const Graph* target = id.empty() ? nullptr : findGraph(asset, id);
         if (target == nullptr || target->kind != GraphKind::Function) {
-            missing("bp.missingFunction",
-                    id.empty() ? say.text("diag:noChoice", "Choose a value")
-                               : say.fill("diag:missingFunction", "The function “%1” does not exist", id));
+            missing("bp.missingFunction", id.empty() ? std::vector<std::string>{} : std::vector<std::string>{id});
         }
         return;
     }
@@ -752,9 +734,8 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const Graph* target = id.empty() ? nullptr : detail::nestedGraphOf(asset, context, node);
         if (target == nullptr || target->kind != GraphKind::Macro) {
             missing("bp.missingMacro",
-                    id.empty() ? say.text("diag:noChoice", "Choose a value")
-                               : say.fill("diag:missingMacro", "The macro “%1” does not exist",
-                                          file.empty() ? id : file + " · " + id));
+                    id.empty() ? std::vector<std::string>{}
+                               : std::vector<std::string>{file.empty() ? id : file + " · " + id});
         }
         return;
     }
@@ -762,9 +743,7 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string id = textField(data, "graph");
         const Graph* target = id.empty() ? nullptr : findGraph(asset, id);
         if (target == nullptr || target->kind != GraphKind::Collapsed) {
-            missing("bp.missingCollapsed",
-                    id.empty() ? say.text("diag:noChoice", "Choose a value")
-                               : say.fill("diag:missingCollapsed", "The collapsed graph “%1” does not exist", id));
+            missing("bp.missingCollapsed", id.empty() ? std::vector<std::string>{} : std::vector<std::string>{id});
         }
         return;
     }
@@ -772,28 +751,25 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string id = textField(data, "event");
         const Node* target = id.empty() ? nullptr : findNode(asset, id);
         if (target == nullptr || target->type != "event.custom") {
-            missing("bp.missingEvent",
-                    id.empty() ? say.text("diag:noChoice", "Choose a value")
-                               : say.fill("diag:missingEvent", "The event “%1” does not exist", id));
+            missing("bp.missingEvent", id.empty() ? std::vector<std::string>{} : std::vector<std::string>{id});
         }
         return;
     }
     if (type.starts_with("dispatcher.")) {
         const std::string id = textField(data, "dispatcher");
         if (id.empty()) {
-            missing("bp.missingDispatcher", say.text("diag:noChoice", "Choose a value"));
+            missing("bp.missingDispatcher", {});
         } else if (findDispatcher(asset, id) == nullptr) {
-            missing("bp.missingDispatcher",
-                    say.fill("diag:missingDispatcher", "The event dispatcher “%1” does not exist", id));
+            missing("bp.missingDispatcher", {id});
         }
         return;
     }
     if (type == "struct.make" || type == "struct.break") {
         const std::string id = textField(data, "struct");
         if (id.empty()) {
-            missing("bp.missingType", say.text("diag:noChoice", "Choose a value"));
+            missing("bp.missingType", {});
         } else if (findStruct(context, asset, id) == nullptr) {
-            missing("bp.missingType", say.fill("diag:missingType", "The type “%1” does not exist", id));
+            missing("bp.missingType", {id});
         }
         return;
     }
@@ -801,16 +777,14 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string id = textField(data, "enum");
         const EnumDef* found = id.empty() ? nullptr : findEnum(context, asset, id);
         if (found == nullptr) {
-            missing("bp.missingType",
-                    id.empty() ? say.text("diag:noChoice", "Choose a value")
-                               : say.fill("diag:missingType", "The type “%1” does not exist", id));
+            missing("bp.missingType", id.empty() ? std::vector<std::string>{} : std::vector<std::string>{id});
             return;
         }
         const std::string option = textField(data, "option");
         if (option.empty()) {
-            missing("bp.missingType", say.text("diag:noChoice", "Choose a value"));
+            missing("bp.missingType", {});
         } else if (std::find(found->options.begin(), found->options.end(), option) == found->options.end()) {
-            missing("bp.missingType", say.fill("diag:missingOption", "The option “%1” does not exist", option));
+            missing("bp.missingOption", {option});
         }
         return;
     }
@@ -818,9 +792,7 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string id = textField(data, "machine");
         const Graph* target = id.empty() ? nullptr : findGraph(asset, id);
         if (target == nullptr || target->kind != GraphKind::Machine) {
-            missing("bp.missingMachine",
-                    id.empty() ? say.text("diag:noChoice", "Choose a value")
-                               : say.fill("diag:missingMachine", "The state machine “%1” does not exist", id));
+            missing("bp.missingMachine", id.empty() ? std::vector<std::string>{} : std::vector<std::string>{id});
         }
         return;
     }
@@ -828,9 +800,7 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string id = textField(data, "state");
         const Graph* target = id.empty() ? nullptr : findGraph(asset, id);
         if (target == nullptr || target->kind != GraphKind::State) {
-            missing("bp.missingState",
-                    id.empty() ? say.text("diag:noChoice", "Choose a value")
-                               : say.fill("diag:missingState", "The state “%1” does not exist", id));
+            missing("bp.missingState", id.empty() ? std::vector<std::string>{} : std::vector<std::string>{id});
         }
         return;
     }
@@ -838,7 +808,7 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string file = textField(data, "file");
         const std::string name = textField(data, "name");
         if (name.empty()) {
-            missing("bp.missingExternal", say.text("diag:noChoice", "Choose a value"));
+            missing("bp.missingExternal", {});
             return;
         }
         bool found = false;
@@ -866,22 +836,21 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
             found = assetHasMember(asset, name);
         }
         if (!found) {
-            missing("bp.missingExternal", say.fill("diag:missingExternal", "“%1” does not exist", name));
+            missing("bp.missingExternal", {name});
             return;
         }
         if (hit != nullptr) {
             const std::string shown = hit->signature.displayName.empty() ? hit->name : hit->signature.displayName;
             if (hit->signature.deprecated) {
-                const std::string note =
-                    hit->signature.deprecatedNote.empty()
-                        ? say.fill("diag:deprecatedNoNote", "“%1” is deprecated", shown)
-                        : say.fill("diag:deprecated", "“%1” is deprecated: %2", shown,
-                                   hit->signature.deprecatedNote);
-                add(out, Severity::Warning, "bp.deprecated", graphId, nodeId, {}, note);
+                if (hit->signature.deprecatedNote.empty()) {
+                    add(out, Severity::Warning, "bp.deprecatedNoNote", graphId, nodeId, {}, {shown});
+                } else {
+                    add(out, Severity::Warning, "bp.deprecated", graphId, nodeId, {},
+                        {shown, hit->signature.deprecatedNote});
+                }
             }
             if (hit->signature.pureIgnored) {
-                add(out, Severity::Warning, "bp.pureLatent", graphId, nodeId, {},
-                    say.fill("diag:pureLatent", "“%1” waits, so it cannot be pure", shown));
+                add(out, Severity::Warning, "bp.pureLatent", graphId, nodeId, {}, {shown});
             }
         }
         return;
@@ -889,9 +858,9 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
     if (type == "call.api" || type == "get.api" || type == "set.api" || type == "event.api") {
         const std::string member = textField(data, "member");
         if (member.empty()) {
-            missing("bp.missingExternal", say.text("diag:noChoice", "Choose a value"));
+            missing("bp.missingExternal", {});
         } else if (!apiMemberExists(context, member)) {
-            missing("bp.missingExternal", say.fill("diag:missingExternal", "“%1” does not exist", member));
+            missing("bp.missingExternal", {member});
         }
         return;
     }
@@ -899,68 +868,64 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string on = textField(data, "on");
         const std::optional<Type> parsed = parseType(on);
         if (parsed.has_value() && parsed->base == Base::Enum && findEnum(context, asset, parsed->name) == nullptr) {
-            missing("bp.missingType", say.fill("diag:missingType", "The type “%1” does not exist", parsed->name));
+            missing("bp.missingType", {parsed->name});
         }
         return;
     }
 }
 
-void declareName(std::vector<Diagnostic>& out, const Say& say, std::set<std::string, std::less<>>& scope,
-                 std::string_view name, std::string_view graphId, std::string_view nodeId)
+void declareName(std::vector<Diagnostic>& out, std::set<std::string, std::less<>>& scope, std::string_view name,
+                 std::string_view graphId, std::string_view nodeId)
 {
     if (name.empty() || !validName(name)) {
-        add(out, Severity::Error, "bp.badName", graphId, nodeId, {},
-            say.fill("diag:badName", "“%1” is not a usable name", name));
+        add(out, Severity::Error, "bp.badName", graphId, nodeId, {}, {std::string(name)});
     } else if (!scope.insert(std::string(name)).second) {
-        add(out, Severity::Error, "bp.duplicateName", graphId, nodeId, {},
-            say.fill("diag:duplicateName", "Something is already named “%1”", name));
+        add(out, Severity::Error, "bp.duplicateName", graphId, nodeId, {}, {std::string(name)});
     }
 }
 
-void checkAssetNames(const Asset& asset, const Say& say, std::set<std::string, std::less<>>& moduleNames,
+void checkAssetNames(const Asset& asset, std::set<std::string, std::less<>>& moduleNames,
                      std::vector<Diagnostic>& out)
 {
     for (const Variable& variable : asset.variables) {
-        declareName(out, say, moduleNames, variable.name, {}, {});
+        declareName(out, moduleNames, variable.name, {}, {});
     }
     for (const StructDef& structure : asset.structs) {
-        declareName(out, say, moduleNames, structure.name, {}, {});
+        declareName(out, moduleNames, structure.name, {}, {});
         std::set<std::string, std::less<>> fields;
         for (const Param& field : structure.fields) {
-            declareName(out, say, fields, field.name, {}, {});
+            declareName(out, fields, field.name, {}, {});
         }
     }
     for (const EnumDef& enumeration : asset.enums) {
-        declareName(out, say, moduleNames, enumeration.name, {}, {});
+        declareName(out, moduleNames, enumeration.name, {}, {});
         std::set<std::string, std::less<>> options;
         for (const std::string& option : enumeration.options) {
-            declareName(out, say, options, option, {}, {});
+            declareName(out, options, option, {}, {});
         }
     }
     for (const Dispatcher& dispatcher : asset.dispatchers) {
-        declareName(out, say, moduleNames, dispatcher.name, {}, {});
+        declareName(out, moduleNames, dispatcher.name, {}, {});
         std::set<std::string, std::less<>> params;
         for (const Param& param : dispatcher.params) {
-            declareName(out, say, params, param.name, {}, {});
+            declareName(out, params, param.name, {}, {});
         }
     }
 }
 
-void checkWires(const Asset& asset, const Graph& graph, const Facts& facts, const Context& context, const Say& say,
+void checkWires(const Asset& asset, const Graph& graph, const Facts& facts, const Context& context,
                 std::vector<Diagnostic>& out)
 {
-    const std::string missingPin = say.text("diag:missingPin", "This wire is attached to a pin that does not exist");
-    const std::string badWire = say.text("diag:badWire", "This wire joins pins that do not fit");
     for (const Wire& wire : graph.wires) {
         const Node* source = findNode(graph, wire.from.node);
         const Node* target = findNode(graph, wire.to.node);
         if (source == nullptr || target == nullptr) {
             const std::string& gone = source == nullptr ? wire.from.node : wire.to.node;
-            add(out, Severity::Error, "bp.missingPin", graph.id, gone, {}, missingPin);
+            add(out, Severity::Error, "bp.missingPin", graph.id, gone, {}, {});
             continue;
         }
         if (source->id == target->id) {
-            add(out, Severity::Error, "bp.badWire", graph.id, target->id, {}, badWire);
+            add(out, Severity::Error, "bp.badWire", graph.id, target->id, {}, {});
             continue;
         }
         const auto sourceSpec = facts.specs.find(source->id);
@@ -977,16 +942,16 @@ void checkWires(const Asset& asset, const Graph& graph, const Facts& facts, cons
             const bool reversed = inputPin(sourceSpec->second, wire.from.pin) != nullptr
                                || outputPin(targetSpec->second, wire.to.pin) != nullptr;
             if (reversed) {
-                add(out, Severity::Error, "bp.badWire", graph.id, target->id, {}, badWire);
+                add(out, Severity::Error, "bp.badWire", graph.id, target->id, {}, {});
             } else if (outPin == nullptr) {
-                add(out, Severity::Error, "bp.missingPin", graph.id, source->id, wire.from.pin, missingPin);
+                add(out, Severity::Error, "bp.missingPin", graph.id, source->id, wire.from.pin, {});
             } else {
-                add(out, Severity::Error, "bp.missingPin", graph.id, target->id, wire.to.pin, missingPin);
+                add(out, Severity::Error, "bp.missingPin", graph.id, target->id, wire.to.pin, {});
             }
             continue;
         }
         if (outPin->exec != inPin->exec) {
-            add(out, Severity::Error, "bp.badWire", graph.id, target->id, wire.to.pin, badWire);
+            add(out, Severity::Error, "bp.badWire", graph.id, target->id, wire.to.pin, {});
             continue;
         }
         if (outPin->exec) {
@@ -1002,13 +967,12 @@ void checkWires(const Asset& asset, const Graph& graph, const Facts& facts, cons
         }
         if (fit(fromType, toType, context.api.get()) == Fit::None) {
             add(out, Severity::Error, "bp.typeMismatch", graph.id, target->id, wire.to.pin,
-                say.fill("diag:typeMismatch", "The types of this wire differ: %1 and %2",
-                         typeTitle(asset, context, fromType), typeTitle(asset, context, toType)));
+                {typeTitle(asset, context, fromType), typeTitle(asset, context, toType)});
         }
     }
 }
 
-void checkGraph(const Asset& asset, const Graph& graph, const Context& context, const Say& say,
+void checkGraph(const Asset& asset, const Graph& graph, const Context& context,
                 std::set<std::string, std::less<>>& moduleNames, std::vector<Diagnostic>& out)
 {
     Facts facts = gather(asset, graph, context);
@@ -1025,9 +989,7 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context, 
             }
         }
         if (count != std::size_t{1}) {
-            add(out, Severity::Error, "bp.entryCount", graph.id, {}, {},
-                say.fill("diag:entryCount", "This graph needs exactly one entry block; it has %1",
-                         std::to_string(count)));
+            add(out, Severity::Error, "bp.entryCount", graph.id, {}, {}, {std::to_string(count)});
         }
     }
     if (graph.kind == GraphKind::Macro) {
@@ -1036,32 +998,30 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context, 
                                                           [](const Param& param) { return param.type == "exec"; }));
         };
         if (execPins(graph.inputs) == 0 || execPins(graph.outputs) == 0) {
-            add(out, Severity::Error, "bp.macroShape", graph.id, {}, {},
-                say.text("diag:macroShape", "A macro needs at least one execution input and one execution output"));
+            add(out, Severity::Error, "bp.macroShape", graph.id, {}, {}, {});
         }
     }
     if (graph.kind == GraphKind::Macro || graph.kind == GraphKind::Collapsed) {
         for (const Node& node : graph.nodes) {
             const auto spec = facts.specs.find(node.id);
             if (spec != facts.specs.end() && spec->second.event) {
-                add(out, Severity::Error, "bp.eventInNested", graph.id, node.id, {},
-                    say.text("diag:eventInNested", "A macro or a collapsed graph cannot hold events"));
+                add(out, Severity::Error, "bp.eventInNested", graph.id, node.id, {}, {});
             }
         }
     }
     if (graph.kind == GraphKind::Function) {
-        declareName(out, say, moduleNames, graph.name, graph.id, {});
+        declareName(out, moduleNames, graph.name, graph.id, {});
     }
     if (graph.kind == GraphKind::Function || graph.kind == GraphKind::Macro) {
         std::set<std::string, std::less<>> names;
         for (const Param& input : graph.inputs) {
-            declareName(out, say, names, input.name, graph.id, {});
+            declareName(out, names, input.name, graph.id, {});
         }
         for (const Param& output : graph.outputs) {
-            declareName(out, say, names, output.name, graph.id, {});
+            declareName(out, names, output.name, graph.id, {});
         }
         for (const Variable& local : graph.locals) {
-            declareName(out, say, names, local.name, graph.id, {});
+            declareName(out, names, local.name, graph.id, {});
         }
     }
     std::set<std::string, std::less<>> body;
@@ -1104,16 +1064,16 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context, 
             continue;
         }
         const NodeSpec& nodeSpec = spec->second;
-        checkReferences(asset, graph, node, context, say, out);
+        checkReferences(asset, graph, node, context, out);
         if (node.type == "event.custom") {
-            declareName(out, say, moduleNames, textField(node.data, "name"), graph.id, node.id);
+            declareName(out, moduleNames, textField(node.data, "name"), graph.id, node.id);
             std::set<std::string, std::less<>> params;
             if (node.data.is_object()) {
                 const auto found = node.data.find("params");
                 if (found != node.data.end() && found->is_array()) {
                     for (const nlohmann::json& item : *found) {
                         if (item.is_object()) {
-                            declareName(out, say, params, textField(item, "name"), graph.id, node.id);
+                            declareName(out, params, textField(item, "name"), graph.id, node.id);
                         }
                     }
                 }
@@ -1121,13 +1081,11 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context, 
             const std::string exposed = textField(node.data, "name");
             if (asset.kind == AssetKind::Component && flagField(node.data, "public") && context.api != nullptr
                 && !exposed.empty() && context.api->member(baseShapeOf(context), exposed) != nullptr) {
-                add(out, Severity::Error, "bp.duplicateName", graph.id, node.id, {},
-                    say.fill("diag:duplicateName", "Something is already named “%1”", exposed));
+                add(out, Severity::Error, "bp.duplicateName", graph.id, node.id, {}, {exposed});
             }
         }
         if (!nodeSpec.known) {
-            add(out, Severity::Error, "bp.unknownNode", graph.id, node.id, {},
-                say.fill("diag:unknownNode", "This version does not know the node “%1”", node.type));
+            add(out, Severity::Error, "bp.unknownNode", graph.id, node.id, {}, {node.type});
             continue;
         }
         for (const PinSpec& pin : nodeSpec.inputs) {
@@ -1141,8 +1099,7 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context, 
                 continue;
             }
             const std::string label = pin.label.empty() ? pin.id : pin.label;
-            add(out, Severity::Error, "bp.requiredPin", graph.id, node.id, pin.id,
-                say.fill("diag:requiredPin", "“%1” needs a value or a wire", label));
+            add(out, Severity::Error, "bp.requiredPin", graph.id, node.id, pin.id, {label});
         }
         if (node.type == "default.action") {
             const Node* source = nullptr;
@@ -1153,63 +1110,53 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context, 
                 }
             }
             if (source == nullptr || source->type != "event.control") {
-                add(out, Severity::Error, "bp.defaultActionNotFirst", graph.id, node.id, {},
-                    say.text("diag:defaultActionNotFirst", "Default Action must come right after its event"));
+                add(out, Severity::Error, "bp.defaultActionNotFirst", graph.id, node.id, {}, {});
             }
         }
         const bool pureFunction = graph.kind == GraphKind::Function && graph.pure;
         if (pureFunction && node.type != "function.return" && isImpure(nodeSpec, node)) {
-            add(out, Severity::Error, "bp.impureInPure", graph.id, node.id, {},
-                say.fill("diag:impureInPure", "A pure function cannot contain “%1”", titleOf(nodeSpec, node)));
+            add(out, Severity::Error, "bp.impureInPure", graph.id, node.id, {}, {titleOf(nodeSpec, node)});
         }
         if (node.type == "flow.break" && !body.contains(node.id)) {
-            add(out, Severity::Error, "bp.breakOutsideLoop", graph.id, node.id, {},
-                say.text("diag:breakOutsideLoop", "Break is not inside a loop"));
+            add(out, Severity::Error, "bp.breakOutsideLoop", graph.id, node.id, {}, {});
         }
         if (node.type == "task.progress" && asset.kind != AssetKind::Task) {
-            add(out, Severity::Error, "bp.taskOnly", graph.id, node.id, {},
-                say.text("diag:taskOnly", "This block only works in a task"));
+            add(out, Severity::Error, "bp.taskOnly", graph.id, node.id, {}, {});
         }
         if (node.type == "flow.timeline") {
             if (!detail::timelineGraphAllowed(graph.kind)) {
-                add(out, Severity::Error, "bp.timelineHere", graph.id, node.id, {},
-                    say.text("diag:timelineHere", "A timeline works only in an event graph"));
+                add(out, Severity::Error, "bp.timelineHere", graph.id, node.id, {}, {});
             }
             if (const std::optional<TimelineIssue> problem = detail::timelineIssue(node.data)) {
-                add(out, Severity::Error, "bp.timelineData", graph.id, node.id, {},
-                    detail::timelineIssueText(context.labels, *problem));
+                add(out, Severity::Error, detail::timelineIssueCode(*problem), graph.id, node.id, {},
+                    detail::timelineIssueArgs(*problem));
             }
             const std::string name = node.data.is_object() && node.data.contains("name")
                                          && node.data["name"].is_string()
                                          ? node.data["name"].get<std::string>()
                                          : std::string();
             if (!name.empty() && detail::timelineNameUsed(asset, name, node.id)) {
-                add(out, Severity::Error, "bp.timelineNameTwice", graph.id, node.id, {},
-                    say.fill("diag:timelineNameTwice", "Another timeline is already called “%1”", name));
+                add(out, Severity::Error, "bp.timelineNameTwice", graph.id, node.id, {}, {name});
             }
         }
     }
     for (const Node& node : graph.nodes) {
         detail::familyCheck(asset, graph, node, context, out);
     }
-    checkWires(asset, graph, facts, context, say, out);
+    checkWires(asset, graph, facts, context, out);
 }
 
-void checkInterfaces(const Asset& asset, const Context& context, const Say& say, std::vector<Diagnostic>& out)
+void checkInterfaces(const Asset& asset, const Context& context, std::vector<Diagnostic>& out)
 {
     if (asset.kind == AssetKind::Interface) {
         for (const Graph& graph : asset.graphs) {
             if (graph.kind != GraphKind::Function) {
-                add(out, Severity::Error, "bp.interfaceBody", graph.id, {}, {},
-                    say.text("diag:interfaceBody",
-                             "A blueprint interface can hold only functions with an entry and a return"));
+                add(out, Severity::Error, "bp.interfaceBody", graph.id, {}, {}, {});
                 continue;
             }
             for (const Node& node : graph.nodes) {
                 if (node.type != "function.entry" && node.type != "function.return") {
-                    add(out, Severity::Error, "bp.interfaceBody", graph.id, node.id, {},
-                        say.text("diag:interfaceBody",
-                                 "A blueprint interface can hold only functions with an entry and a return"));
+                    add(out, Severity::Error, "bp.interfaceBody", graph.id, node.id, {}, {});
                 }
             }
         }
@@ -1219,25 +1166,20 @@ void checkInterfaces(const Asset& asset, const Context& context, const Say& say,
         return;
     }
     if (asset.kind != AssetKind::Control && asset.kind != AssetKind::Component) {
-        add(out, Severity::Error, "bp.interfaceKind", {}, {}, {},
-            say.text("diag:interfaceKind",
-                     "Only a component blueprint or a control blueprint can implement blueprint interfaces"));
+        add(out, Severity::Error, "bp.interfaceKind", {}, {}, {}, {});
     }
     std::set<std::string, std::less<>> names;
     for (const std::string& name : asset.interfaces) {
         if (!validName(name)) {
-            add(out, Severity::Error, "bp.badName", {}, {}, {},
-                say.fill("diag:badName", "“%1” is not a usable name", name));
+            add(out, Severity::Error, "bp.badName", {}, {}, {}, {name});
             continue;
         }
         if (!names.insert(name).second) {
-            add(out, Severity::Error, "bp.duplicateName", {}, {}, {},
-                say.fill("diag:duplicateName", "Something is already named “%1”", name));
+            add(out, Severity::Error, "bp.duplicateName", {}, {}, {}, {name});
             continue;
         }
         if (findInterface(context, name) == nullptr) {
-            add(out, Severity::Error, "bp.missingInterface", {}, {}, {},
-                say.fill("diag:missingInterface", "The blueprint interface “%1” does not exist", name));
+            add(out, Severity::Error, "bp.missingInterface", {}, {}, {}, {name});
         }
     }
     std::set<std::pair<std::string, std::string>> implementations;
@@ -1246,21 +1188,17 @@ void checkInterfaces(const Asset& asset, const Context& context, const Say& say,
             continue;
         }
         if (!names.contains(graph.interfaceName)) {
-            add(out, Severity::Error, "bp.missingInterface", graph.id, {}, {},
-                say.fill("diag:missingInterface", "The blueprint interface “%1” does not exist",
-                         graph.interfaceName));
+            add(out, Severity::Error, "bp.missingInterface", graph.id, {}, {}, {graph.interfaceName});
             continue;
         }
         if (!implementations.emplace(graph.interfaceName, graph.name).second) {
             add(out, Severity::Error, "bp.duplicateImplementation", graph.id, {}, {},
-                say.fill("diag:duplicateImplementation",
-                         "“%2” of the blueprint interface “%1” is implemented twice", graph.interfaceName,
-                         graph.name));
+                {graph.interfaceName, graph.name});
         }
     }
 }
 
-void checkGlobalScope(const Asset& asset, const Say& say, std::vector<Diagnostic>& out)
+void checkGlobalScope(const Asset& asset, std::vector<Diagnostic>& out)
 {
     if (asset.scope != Scope::Global) {
         return;
@@ -1271,9 +1209,7 @@ void checkGlobalScope(const Asset& asset, const Say& say, std::vector<Diagnostic
         }
         for (const Node& node : graph.nodes) {
             if (node.type == "event.key" || node.type == "event.control") {
-                add(out, Severity::Error, "bp.globalKeyEvent", graph.id, node.id, {},
-                    say.text("diag:globalKeyEvent",
-                             "A global file cannot listen for a key or a component; put this in a key file"));
+                add(out, Severity::Error, "bp.globalKeyEvent", graph.id, node.id, {}, {});
             }
         }
     }
@@ -1286,17 +1222,15 @@ std::vector<Diagnostic> validate(const Asset& source, const Context& context)
     const std::optional<Asset> plain = hasGhosts(source) ? std::optional<Asset>(withoutGhosts(source)) : std::nullopt;
     const Asset& asset = plain.has_value() ? *plain : source;
     std::vector<Diagnostic> out;
-    const Say say(context.labels);
     if (asset.kind == AssetKind::Component && !context.baseProblem.empty()) {
-        add(out, Severity::Error, "bp.unknownBase", {}, {}, {},
-            say.fill("diag:unknownBase", "The base component “%1” does not exist", context.baseProblem));
+        add(out, Severity::Error, "bp.unknownBase", {}, {}, {}, {context.baseProblem});
     }
     std::set<std::string, std::less<>> moduleNames;
-    checkAssetNames(asset, say, moduleNames, out);
-    checkInterfaces(asset, context, say, out);
-    checkGlobalScope(asset, say, out);
+    checkAssetNames(asset, moduleNames, out);
+    checkInterfaces(asset, context, out);
+    checkGlobalScope(asset, out);
     for (const Graph& graph : asset.graphs) {
-        checkGraph(asset, graph, context, say, moduleNames, out);
+        checkGraph(asset, graph, context, moduleNames, out);
     }
     static_cast<void>(detail::expandNested(asset, context, out));
     return out;

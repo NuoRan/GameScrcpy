@@ -23,6 +23,7 @@ struct Diagnostic {
     std::string node;
     std::string pin;
     std::string text;
+    std::vector<std::string> args;
 };
 
 enum class Join : std::uint8_t { Refused, Plain, Convert };

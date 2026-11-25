@@ -7,6 +7,7 @@ add_library(gs_bp STATIC
     include/gs/bp/Literals.h
     include/gs/bp/Nodes.h
     include/gs/bp/References.h
+    include/gs/bp/RuleText.h
     include/gs/bp/Rules.h
     include/gs/bp/Folder.h
     include/gs/bp/Migrate.h
@@ -47,6 +48,7 @@ add_library(gs_bp STATIC
     src/Members.cpp
     src/Nodes.cpp
     src/References.cpp
+    src/RuleTexts.cpp
     src/Rules.cpp
     src/Starter.cpp
     src/Folder.cpp

@@ -39,6 +39,7 @@ struct TimelineIssue {
     std::string english;
     std::string first;
     std::string second;
+    std::vector<std::string> args;
 };
 
 namespace detail {
@@ -47,9 +48,11 @@ inline constexpr int kMostTimelineTracks = 64;
 inline constexpr int kMostTimelineKeys = 512;
 
 [[nodiscard]] TimelineSpec timelineOf(const nlohmann::json& data);
-[[nodiscard]] nlohmann::json timelineJson(const TimelineSpec& spec);
-[[nodiscard]] std::optional<TimelineIssue> timelineIssue(const nlohmann::json& data);
-[[nodiscard]] std::string timelineIssueText(const Labels* labels, const TimelineIssue& issue);
+    [[nodiscard]] nlohmann::json timelineJson(const TimelineSpec& spec);
+    [[nodiscard]] std::optional<TimelineIssue> timelineIssue(const nlohmann::json& data);
+    [[nodiscard]] std::string timelineIssueText(const Labels* labels, const TimelineIssue& issue);
+    [[nodiscard]] std::string timelineIssueCode(const TimelineIssue& issue);
+    [[nodiscard]] std::vector<std::string> timelineIssueArgs(const TimelineIssue& issue);
 [[nodiscard]] bool timelineGraphAllowed(GraphKind kind) noexcept;
 [[nodiscard]] bool timelineNameUsed(const Asset& asset, std::string_view name, std::string_view exceptNode);
 [[nodiscard]] std::string nextTimelineName(const Asset& asset);
