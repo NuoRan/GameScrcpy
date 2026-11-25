@@ -36,6 +36,7 @@
 #include "MirrorWindow.h"
 #include "NativeExtensions.h"
 #include "NativeJobs.h"
+#include "Notifications.h"
 #include "PhoneFiles.h"
 #include "PhoneStatus.h"
 #include "PhoneVendors.h"
@@ -4477,6 +4478,9 @@ QVariantMap DeviceManager::stopRecording(Row& row, bool inMirror)
         row.mirror->showRecording(info);
     } else {
         emit recordingFinished(info);
+        if (Notifications* notices = Notifications::instance(); notices != nullptr) {
+            static_cast<void>(notices->sendRecording(info));
+        }
     }
     rowChanged(indexOf(row.serial));
     return info;
@@ -5663,18 +5667,31 @@ void DeviceManager::notifyMain(const QString& title, const QString& text)
 
 void DeviceManager::showNotice(const QString& title, const QString& text, NoticeTarget target)
 {
-    const bool shown = m_notices.show(title, text, std::move(target),
-                                      [this](const QString& balloonTitle, const QString& balloonText) {
-                                          return tray().show(balloonTitle.toStdWString(), balloonText.toStdWString());
-                                      });
-    if (!shown) {
-        qWarning("could not show the notification \"%s\"", qUtf8Printable(title));
+    m_notices.remember(target);
+    if (Notifications* notices = Notifications::instance(); notices != nullptr &&
+        notices->sendNotice(NoticeKind::Logic, title, text, target,
+                            QStringLiteral("logic:") + target.serial) != NoticeResult::Unavailable) {
+        return;
     }
+    if (tray().show(title.toStdWString(), text.toStdWString())) {
+        return;
+    }
+    qWarning("could not show the notification \"%s\"", qUtf8Printable(title));
+}
+
+bool DeviceManager::showTrayNotice(const QString& title, const QString& text, NoticeTarget target)
+{
+    m_notices.remember(std::move(target));
+    return tray().show(title.toStdWString(), text.toStdWString());
 }
 
 void DeviceManager::openNotice()
 {
-    const NoticeTarget target = m_notices.target();
+    openNoticeTarget(m_notices.target());
+}
+
+void DeviceManager::openNoticeTarget(NoticeTarget target)
+{
     switch (target.kind) {
     case NoticeTarget::Kind::Task:
         emit tasksPageWanted(target.task);
@@ -5831,9 +5848,13 @@ bool DeviceManager::keepRunningInTray()
     QGuiApplication::setQuitOnLastWindowClosed(false);
     refreshTrayTip();
     if (!std::exchange(m_trayNoticeShown, true)) {
-        showNotice(QStringLiteral("GameScrcpy"),
-                   tr("GameScrcpy is still running in the notification area; mirror windows and scheduled tasks go on"),
-                   NoticeTarget{});
+        if (Notifications* notices = Notifications::instance(); notices != nullptr) {
+            static_cast<void>(notices->sendStillInTray());
+        } else {
+            showNotice(QStringLiteral("GameScrcpy"),
+                       tr("GameScrcpy is still running in the notification area; mirror windows and scheduled tasks go on"),
+                       NoticeTarget{});
+        }
     }
     qInfo("main window hidden to the tray");
     return true;

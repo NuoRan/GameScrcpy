@@ -23,6 +23,7 @@ public:
     using Balloon = std::function<bool(const QString& title, const QString& text)>;
 
     bool show(const QString& title, const QString& text, NoticeTarget target, const Balloon& balloon);
+    void remember(NoticeTarget target) { m_target = std::move(target); }
     [[nodiscard]] const NoticeTarget& target() const noexcept { return m_target; }
 
 private:
