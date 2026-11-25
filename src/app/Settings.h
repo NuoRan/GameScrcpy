@@ -309,7 +309,8 @@ struct Display {
                                                                 "phone's own setting comes back when the session ends."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "show touches touch dots circles pointer tap display "
                                                              "recording tutorial"),
-                   .scope = Scope::Device});
+                   .scope = Scope::Device,
+                   .live = true});
         v.choice("closeWhileEditing", m.closeWhileEditing, kEditingCloseNames,
                  {.title = GS_TRANSLATE_NOOP("Settings", "Closing while editing keys"),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "close window edit editing key mapping exit leave ask "

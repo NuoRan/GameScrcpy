@@ -1191,26 +1191,6 @@ void MirrorWindow::restoreClip()
     }
 }
 
-void MirrorWindow::repinClipIfGone()
-{
-    if (!m_clipped || !m_foreground || width() <= 0 || height() <= 0 ||
-        windowStates().testFlag(Qt::WindowMinimized)) {
-        return;
-    }
-    const auto window = static_cast<std::uintptr_t>(winId());
-    if (!platform::isInFront(window)) {
-        return;
-    }
-    const QPointF center = pictureInWindow().center();
-    const std::optional<platform::ScreenArea> client = platform::clientArea(window);
-    const std::optional<platform::ScreenArea> pin =
-        client ? platform::pinnedArea(*client, center.x() / width(), center.y() / height()) : std::nullopt;
-    if (pin && platform::clipMatches(*pin)) {
-        return;
-    }
-    m_clipped = pinCursor(window);
-}
-
 bool MirrorWindow::handleEscape()
 {
     if (m_overlay != nullptr) {
@@ -1477,14 +1457,14 @@ bool MirrorWindow::event(QEvent* event)
         m_hoverPressed = mouse->buttons().testFlag(Qt::LeftButton);
         reportPhoneCursor();
         if (type == QEvent::MouseMove) {
-            repinClipIfGone();
+            restoreClip();
         }
     } else if (type == QEvent::Leave) {
         m_hover.reset();
         m_hoverPressed = false;
         reportPhoneCursor();
     } else if (type == QEvent::Enter) {
-        repinClipIfGone();
+        restoreClip();
     }
     return QQuickWindow::event(event);
 }
