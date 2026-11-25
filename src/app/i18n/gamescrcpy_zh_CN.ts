@@ -555,10 +555,6 @@
         <translation>服务没有接收这些图片，助手改为不带图片再问一次。</translation>
     </message>
     <message>
-        <source>%1 It said: %2</source>
-        <translation>%1它说：%2</translation>
-    </message>
-    <message>
         <source>Allowed, and for the rest of this question</source>
         <translation>已允许，这个问题后面也都允许</translation>
     </message>
@@ -1101,10 +1097,6 @@
         <translation>AI 服务提供者 %1 没有及时回答，请再试一次。</translation>
     </message>
     <message>
-        <source>The AI provider %1 failed: %2</source>
-        <translation>AI 服务提供者 %1 出错：%2</translation>
-    </message>
-    <message>
         <source>The extension did not give a list of models.</source>
         <translation>扩展没有给出模型列表。</translation>
     </message>
@@ -1140,6 +1132,18 @@
         <translation>模型服务繁忙或额度已用完（HTTP 429）。请稍等，或检查你的套餐。</translation>
     </message>
     <message>
+        <source>No secure connection to %1</source>
+        <translation>无法与 %1 建立安全连接</translation>
+    </message>
+    <message>
+        <source>The proxy did not let the connection to %1 through</source>
+        <translation>代理没有放行到 %1 的连接</translation>
+    </message>
+    <message>
+        <source>The connection to %1 failed</source>
+        <translation>连接 %1 失败</translation>
+    </message>
+    <message>
         <source>The service did not accept the API key (HTTP 401). Check the key in Settings &gt; AI.</source>
         <translation>服务没有接受这个 API 密钥（HTTP 401）。请检查“设置 &gt; AI”里的密钥。</translation>
     </message>
@@ -1160,10 +1164,6 @@
         <translation>模型服务返回了 HTTP %1。</translation>
     </message>
     <message>
-        <source>The service says: %1</source>
-        <translation>服务的说明：%1</translation>
-    </message>
-    <message>
         <source>Cannot find %1. Check the address and the network.</source>
         <translation>找不到 %1。请检查地址和网络。</translation>
     </message>
@@ -1180,18 +1180,6 @@
         <translation>%1 没有及时响应。请再试一次。</translation>
     </message>
     <message>
-        <source>No secure connection to %1: %2</source>
-        <translation>无法与 %1 建立安全连接：%2</translation>
-    </message>
-    <message>
-        <source>The proxy did not let the connection to %1 through: %2</source>
-        <translation>代理没有放行到 %1 的连接：%2</translation>
-    </message>
-    <message>
-        <source>The connection to %1 failed: %2</source>
-        <translation>连接 %1 失败：%2</translation>
-    </message>
-    <message>
         <source>The service sent an answer that GameScrcpy cannot read.</source>
         <translation>模型服务返回的内容 GameScrcpy 无法读取。</translation>
     </message>
@@ -1206,14 +1194,6 @@
     <message>
         <source>%1 event(s) of the answer could not be read and were left out.</source>
         <translation>回答里有 %1 个事件读不出来，已略过。</translation>
-    </message>
-    <message>
-        <source>The service stopped with an error.</source>
-        <translation>模型服务出错，回答中止。</translation>
-    </message>
-    <message>
-        <source>The service stopped with an error: %1</source>
-        <translation>模型服务出错，回答中止：%1</translation>
     </message>
     <message>
         <source>The answer is too long, so GameScrcpy stopped reading it.</source>
@@ -1642,6 +1622,10 @@
         <translation>在独立显示器上打开桌面</translation>
     </message>
     <message>
+        <source>Connect without mirroring</source>
+        <translation>连接但不投屏</translation>
+    </message>
+    <message>
         <source>Opens in its own window</source>
         <translation>在单独的窗口里打开</translation>
     </message>
@@ -1676,10 +1660,6 @@
     <message>
         <source>System</source>
         <translation>系统</translation>
-    </message>
-    <message>
-        <source>Start mirroring</source>
-        <translation>开始投屏</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -2066,10 +2046,6 @@
         <translation>“%1”不是事件</translation>
     </message>
     <message>
-        <source>“%1” is a function, not a value</source>
-        <translation>“%1”是函数，不是值</translation>
-    </message>
-    <message>
         <source>Make JSON</source>
         <translation>创建 JSON</translation>
     </message>
@@ -2084,10 +2060,6 @@
     <message>
         <source>“%1” is not a data shape of the script API</source>
         <translation>“%1”不是脚本 API 的数据结构</translation>
-    </message>
-    <message>
-        <source>Choose the type this block works with</source>
-        <translation>选择这个方块使用的类型</translation>
     </message>
     <message>
         <source>Is Valid</source>
@@ -2112,10 +2084,6 @@
     <message>
         <source>Fallback</source>
         <translation>备用值</translation>
-    </message>
-    <message>
-        <source>The value and the fallback are of different types</source>
-        <translation>值和备用值的类型不同</translation>
     </message>
     <message>
         <source>Timers</source>
@@ -2178,10 +2146,6 @@
         <translation>已用</translation>
     </message>
     <message>
-        <source>A timer needs a time above 0 seconds</source>
-        <translation>定时器的时间必须大于 0 秒</translation>
-    </message>
-    <message>
         <source>Create Event %1</source>
         <translation>创建事件 %1</translation>
     </message>
@@ -2192,14 +2156,6 @@
     <message>
         <source>None</source>
         <translation>无</translation>
-    </message>
-    <message>
-        <source>Choose the function or custom event the delegate calls</source>
-        <translation>选择委托调用的函数或自定义事件</translation>
-    </message>
-    <message>
-        <source>“%1” does not exist any more, or this blueprint cannot see it</source>
-        <translation>“%1”已经不在了，或者这份蓝图看不到它</translation>
     </message>
     <message>
         <source>Compare</source>
@@ -2322,10 +2278,6 @@
         <translation>个数要在 %1 到 %2 之间</translation>
     </message>
     <message>
-        <source>Points, regions and colors can only be compared for equality</source>
-        <translation>点位、区域和颜色只能比较是否相等</translation>
-    </message>
-    <message>
         <source>Append</source>
         <translation>追加</translation>
     </message>
@@ -2432,10 +2384,6 @@
     <message>
         <source>Event Dispatcher</source>
         <translation>事件分派器</translation>
-    </message>
-    <message>
-        <source>Choose the event dispatcher</source>
-        <translation>选择事件分派器</translation>
     </message>
     <message>
         <source>Date &amp; Time</source>
@@ -3962,10 +3910,6 @@
         <translation>这个设置只能是开或关</translation>
     </message>
     <message>
-        <source>This print shows nothing; turn on the screen or the log</source>
-        <translation>这样打印什么都看不到：把画面或日志打开</translation>
-    </message>
-    <message>
         <source>Make Array</source>
         <translation>创建列表</translation>
     </message>
@@ -4143,10 +4087,6 @@
         <translation>这个值必须是数字</translation>
     </message>
     <message>
-        <source>The index must be 0 or more</source>
-        <translation>下标必须大于或等于 0</translation>
-    </message>
-    <message>
         <source>Points and regions</source>
         <translation>点位与区域</translation>
     </message>
@@ -4265,14 +4205,6 @@
     <message>
         <source>For Each Enum</source>
         <translation>遍历枚举</translation>
-    </message>
-    <message>
-        <source>Choose the enum to loop over</source>
-        <translation>选择要遍历的枚举</translation>
-    </message>
-    <message>
-        <source>The enum “%1” does not exist</source>
-        <translation>枚举“%1”不存在</translation>
     </message>
     <message>
         <source>Choose an enum</source>
@@ -5330,102 +5262,6 @@
     <message>
         <source>“%1” does not take this value</source>
         <translation>“%1”不接受这个值</translation>
-    </message>
-    <message>
-        <source>A timeline works only in an event graph</source>
-        <translation>时间轴只能用在事件图表里</translation>
-    </message>
-    <message>
-        <source>The timeline&apos;s settings cannot be read</source>
-        <translation>读不到时间轴的设置</translation>
-    </message>
-    <message>
-        <source>A timeline needs a name</source>
-        <translation>时间轴要有名字</translation>
-    </message>
-    <message>
-        <source>Another timeline is already called “%1”</source>
-        <translation>已经有一个时间轴叫“%1”了</translation>
-    </message>
-    <message>
-        <source>The timeline&apos;s length must be more than 0 seconds</source>
-        <translation>时间轴的时长必须大于 0 秒</translation>
-    </message>
-    <message>
-        <source>There is a key at %1 s, past the new length %2 s</source>
-        <translation>%1 秒处有关键点，超出了新的时长 %2 秒</translation>
-    </message>
-    <message>
-        <source>“%1” must be on or off</source>
-        <translation>“%1”只能是开或关</translation>
-    </message>
-    <message>
-        <source>The tracks of the timeline cannot be read</source>
-        <translation>读不到时间轴的轨道</translation>
-    </message>
-    <message>
-        <source>A track of the timeline cannot be read</source>
-        <translation>有一条轨道读不到</translation>
-    </message>
-    <message>
-        <source>A track needs an id like k1</source>
-        <translation>轨道要有一个像 k1 这样的 id</translation>
-    </message>
-    <message>
-        <source>“%1” is not a track id</source>
-        <translation>“%1”不是轨道 id</translation>
-    </message>
-    <message>
-        <source>Two tracks have the id “%1”</source>
-        <translation>有两条轨道的 id 都是“%1”</translation>
-    </message>
-    <message>
-        <source>A track name must be text</source>
-        <translation>轨道名字必须是文字</translation>
-    </message>
-    <message>
-        <source>The track “%1” has an unknown kind “%2”</source>
-        <translation>轨道“%1”的类型“%2”不认识</translation>
-    </message>
-    <message>
-        <source>A timeline can have at most %1 tracks</source>
-        <translation>一个时间轴最多有 %1 条轨道</translation>
-    </message>
-    <message>
-        <source>The keys of “%1” cannot be read</source>
-        <translation>读不到“%1”的关键点</translation>
-    </message>
-    <message>
-        <source>A track can have at most %1 keys</source>
-        <translation>一条轨道最多有 %1 个关键点</translation>
-    </message>
-    <message>
-        <source>A key of “%1” cannot be read</source>
-        <translation>读不到“%1”的一个关键点</translation>
-    </message>
-    <message>
-        <source>The key at %1 s is outside 0 to %2 s</source>
-        <translation>%1 秒处的关键点不在 0 到 %2 秒之间</translation>
-    </message>
-    <message>
-        <source>The keys of “%1” are not in time order</source>
-        <translation>“%1”的关键点没有按时间排好</translation>
-    </message>
-    <message>
-        <source>“%1” is not an interpolation this version knows</source>
-        <translation>“%1”不是这个版本认识的插值方式</translation>
-    </message>
-    <message>
-        <source>The key at %1 s of “%2” needs a value</source>
-        <translation>“%2”在 %1 秒处的关键点要有值</translation>
-    </message>
-    <message>
-        <source>The key at %1 s of “%2” needs x and y</source>
-        <translation>“%2”在 %1 秒处的关键点要有 x 和 y</translation>
-    </message>
-    <message>
-        <source>An event key cannot have a value</source>
-        <translation>事件关键点不能有值</translation>
     </message>
     <message>
         <source>The default action always comes first in its event</source>
@@ -6720,38 +6556,6 @@
         <translation>类型</translation>
     </message>
     <message>
-        <source>The shared variable “%1” no longer exists</source>
-        <translation>共享变量“%1”已不存在</translation>
-    </message>
-    <message>
-        <source>A global file cannot listen for a key or a component; put this in a key file</source>
-        <translation>全局文件不能监听按键或组件；请把它放到按键文件里</translation>
-    </message>
-    <message>
-        <source>The base component “%1” does not exist</source>
-        <translation>基础组件“%1”不存在</translation>
-    </message>
-    <message>
-        <source>This blueprint cannot be compiled without the script API</source>
-        <translation>没有脚本 API，这个蓝图无法编译</translation>
-    </message>
-    <message>
-        <source>The start index must be from %1 to %2</source>
-        <translation>起始下标必须在 %1 到 %2 之间</translation>
-    </message>
-    <message>
-        <source>“%1” waits, so it cannot be pure</source>
-        <translation>“%1”会等待，不能是纯函数</translation>
-    </message>
-    <message>
-        <source>“%1” is deprecated: %2</source>
-        <translation>“%1”已弃用：%2</translation>
-    </message>
-    <message>
-        <source>“%1” is deprecated</source>
-        <translation>“%1”已弃用</translation>
-    </message>
-    <message>
         <source>From %1</source>
         <translation>来自 %1</translation>
     </message>
@@ -6817,26 +6621,6 @@
         <translation>接口函数里只有入口和返回，不能放别的方块</translation>
     </message>
     <message>
-        <source>A blueprint interface can hold only functions with an entry and a return</source>
-        <translation>蓝图接口里只能放带入口和返回的函数</translation>
-    </message>
-    <message>
-        <source>Only a component blueprint or a control blueprint can implement blueprint interfaces</source>
-        <translation>只有组件蓝图或控件蓝图才能实现蓝图接口</translation>
-    </message>
-    <message>
-        <source>The blueprint interface “%1” does not exist</source>
-        <translation>蓝图接口“%1”不存在</translation>
-    </message>
-    <message>
-        <source>“%2” of the blueprint interface “%1” is implemented twice</source>
-        <translation>蓝图接口“%1”的“%2”被实现了两次</translation>
-    </message>
-    <message>
-        <source>The blueprint interface “%1” no longer has “%2”; this function is now private</source>
-        <translation>蓝图接口“%1”已经没有“%2”了，这个函数现在是私有的</translation>
-    </message>
-    <message>
         <source>%1 reference(s) in the pasted blocks are not in this blueprint; they are marked as missing</source>
         <translation>贴进来的方块里有 %1 处引用不在这份蓝图里，已经标成找不到</translation>
     </message>
@@ -6875,18 +6659,6 @@
     <message>
         <source>“%1” has no default implementation to call</source>
         <translation>“%1”没有可调用的默认实现</translation>
-    </message>
-    <message>
-        <source>“%1” returns a value, so it is overridden as a function page</source>
-        <translation>“%1”有返回值，所以在函数页里重写</translation>
-    </message>
-    <message>
-        <source>“%1” is no longer a code method, so this page is a plain function</source>
-        <translation>“%1”已经不是代码里的方法了，这一页成了普通函数</translation>
-    </message>
-    <message>
-        <source>Call Parent works only inside an override of “%1”</source>
-        <translation>“调用父类”只能用在“%1”的重写里</translation>
     </message>
     <message>
         <source>Local Variables</source>
@@ -7089,22 +6861,6 @@
         <translation>折叠图不能复制，先展开</translation>
     </message>
     <message>
-        <source>A macro or a collapsed graph cannot hold events</source>
-        <translation>宏或折叠图里不能放事件</translation>
-    </message>
-    <message>
-        <source>“%1” uses itself, directly or through another macro</source>
-        <translation>“%1”直接或通过别的宏用到了自己</translation>
-    </message>
-    <message>
-        <source>The macro “%1” does not exist</source>
-        <translation>宏“%1”不存在</translation>
-    </message>
-    <message>
-        <source>The collapsed graph “%1” does not exist</source>
-        <translation>折叠图“%1”不存在</translation>
-    </message>
-    <message>
         <source>Put the breakpoint inside the macro or the collapsed graph</source>
         <translation>把断点打在宏或折叠图里面</translation>
     </message>
@@ -7221,66 +6977,6 @@
         <translation>这里像是死循环：停在了“%1”</translation>
     </message>
     <message>
-        <source>“%1” needs a value or a wire</source>
-        <translation>“%1”需要填值或连线</translation>
-    </message>
-    <message>
-        <source>The component “%1” does not exist</source>
-        <translation>组件“%1”不存在</translation>
-    </message>
-    <message>
-        <source>The variable “%1” does not exist</source>
-        <translation>变量“%1”不存在</translation>
-    </message>
-    <message>
-        <source>The function “%1” does not exist</source>
-        <translation>函数“%1”不存在</translation>
-    </message>
-    <message>
-        <source>The event “%1” does not exist</source>
-        <translation>事件“%1”不存在</translation>
-    </message>
-    <message>
-        <source>The event dispatcher “%1” does not exist</source>
-        <translation>事件分派器“%1”不存在</translation>
-    </message>
-    <message>
-        <source>The type “%1” does not exist</source>
-        <translation>类型“%1”不存在</translation>
-    </message>
-    <message>
-        <source>The library function “%1” does not exist</source>
-        <translation>库函数“%1”不存在</translation>
-    </message>
-    <message>
-        <source>This version does not know the node “%1”</source>
-        <translation>这个版本不认识方块“%1”</translation>
-    </message>
-    <message>
-        <source>The types of this wire differ: %1 and %2</source>
-        <translation>这条线两端的类型不同：%1 和 %2</translation>
-    </message>
-    <message>
-        <source>A pure function cannot contain “%1”</source>
-        <translation>纯函数里不能放“%1”</translation>
-    </message>
-    <message>
-        <source>Break is not inside a loop</source>
-        <translation>“跳出循环”不在循环里</translation>
-    </message>
-    <message>
-        <source>Default Action must come right after its event</source>
-        <translation>默认动作必须紧跟在它的事件后面</translation>
-    </message>
-    <message>
-        <source>A state needs exactly one State Entry</source>
-        <translation>一个状态必须有且只有一个状态入口</translation>
-    </message>
-    <message>
-        <source>A function needs exactly one Function Entry</source>
-        <translation>一个函数必须有且只有一个函数入口</translation>
-    </message>
-    <message>
         <source>Event Graph</source>
         <translation>事件图表</translation>
     </message>
@@ -7344,38 +7040,6 @@
     <message>
         <source>This page no longer exists</source>
         <translation>这一页已经不在了</translation>
-    </message>
-    <message>
-        <source>This event takes its key from a variable, and that variable is not a variable of type Key</source>
-        <translation>这个事件的按键来自变量，而那个变量不是类型为按键的变量</translation>
-    </message>
-    <message>
-        <source>Choose the component this block works on</source>
-        <translation>选择这个方块处理的组件</translation>
-    </message>
-    <message>
-        <source>The state machine “%1” does not exist</source>
-        <translation>状态机“%1”不存在</translation>
-    </message>
-    <message>
-        <source>The option “%1” does not exist</source>
-        <translation>选项“%1”不存在</translation>
-    </message>
-    <message>
-        <source>The state “%1” does not exist</source>
-        <translation>状态“%1”不存在</translation>
-    </message>
-    <message>
-        <source>This wire is attached to a pin that does not exist</source>
-        <translation>这根线接在一个不存在的引脚上</translation>
-    </message>
-    <message>
-        <source>This wire joins pins that do not fit</source>
-        <translation>这根线两端的引脚对不上</translation>
-    </message>
-    <message>
-        <source>This graph needs exactly one entry block; it has %1</source>
-        <translation>这个图表要有且只有一个入口方块，现在有 %1 个</translation>
     </message>
     <message>
         <source>NewEvent</source>
@@ -8509,6 +8173,417 @@
     </message>
 </context>
 <context>
+    <name>BlueprintRules</name>
+    <message>
+        <source>This version does not understand the expression “{0}”</source>
+        <translation>这个版本无法识别表达式“{0}”</translation>
+    </message>
+    <message>
+        <source>“{0}” is not a usable name</source>
+        <translation>“{0}”不是能用的名字</translation>
+    </message>
+    <message>
+        <source>A timer needs a time above 0 seconds</source>
+        <translation>定时器的时间必须大于 0 秒</translation>
+    </message>
+    <message>
+        <source>This version does not know the key event “{0}”</source>
+        <translation>这个版本不认识按键事件“{0}”</translation>
+    </message>
+    <message>
+        <source>This wire joins pins that do not fit</source>
+        <translation>这根线两端的引脚对不上</translation>
+    </message>
+    <message>
+        <source>Break is not inside a loop</source>
+        <translation>“跳出循环”不在循环里</translation>
+    </message>
+    <message>
+        <source>The index must be 0 or more</source>
+        <translation>下标必须大于或等于 0</translation>
+    </message>
+    <message>
+        <source>Points, regions and colors can only be compared for equality</source>
+        <translation>点位、区域和颜色只能比较是否相等</translation>
+    </message>
+    <message>
+        <source>The details of this component have not arrived yet; the blueprint shows its events once they do</source>
+        <translation>这个组件的信息还没收到；收到后蓝图会显示它的事件</translation>
+    </message>
+    <message>
+        <source>The count must be from {0} to {1}</source>
+        <translation>个数必须在 {0} 到 {1} 之间</translation>
+    </message>
+    <message>
+        <source>Default Action must come right after its event</source>
+        <translation>默认动作必须紧跟在它的事件后面</translation>
+    </message>
+    <message>
+        <source>“{0}” does not exist any more, or this blueprint cannot see it</source>
+        <translation>“{0}”已经不在了，或者这份蓝图看不到它</translation>
+    </message>
+    <message>
+        <source>Choose the function or custom event the delegate calls</source>
+        <translation>选择委托调用的函数或自定义事件</translation>
+    </message>
+    <message>
+        <source>“{0}” is deprecated: {1}</source>
+        <translation>“{0}”已弃用：{1}</translation>
+    </message>
+    <message>
+        <source>“{0}” is deprecated</source>
+        <translation>“{0}”已弃用</translation>
+    </message>
+    <message>
+        <source>“{1}” of the blueprint interface “{0}” is implemented twice</source>
+        <translation>蓝图接口“{0}”的“{1}”被实现了两次</translation>
+    </message>
+    <message>
+        <source>Something is already named “{0}”</source>
+        <translation>名字“{0}”已被占用</translation>
+    </message>
+    <message>
+        <source>This graph needs exactly one entry block; it has {0}</source>
+        <translation>这个图表要有且只有一个入口方块，现在有 {0} 个</translation>
+    </message>
+    <message>
+        <source>A macro or a collapsed graph cannot hold events</source>
+        <translation>宏或折叠图里不能放事件</translation>
+    </message>
+    <message>
+        <source>A global file cannot listen for a key or a component; put this in a key file</source>
+        <translation>全局文件不能监听按键或组件；请把它放到按键文件里</translation>
+    </message>
+    <message>
+        <source>A pure function cannot contain “{0}”</source>
+        <translation>纯函数里不能放“{0}”</translation>
+    </message>
+    <message>
+        <source>A blueprint interface can hold only functions with an entry and a return</source>
+        <translation>蓝图接口里只能放带入口和返回的函数</translation>
+    </message>
+    <message>
+        <source>The blueprint interface “{0}” no longer has “{1}”; this function is now private</source>
+        <translation>蓝图接口“{0}”已经没有“{1}”了，这个函数现在是私有的</translation>
+    </message>
+    <message>
+        <source>Only a component blueprint or a control blueprint can implement blueprint interfaces</source>
+        <translation>只有组件蓝图或控件蓝图才能实现蓝图接口</translation>
+    </message>
+    <message>
+        <source>This event takes its key from a variable, and that variable is not a variable of type Key</source>
+        <translation>这个事件的按键来自变量，而那个变量不是类型为按键的变量</translation>
+    </message>
+    <message>
+        <source>“{0}” uses itself, directly or through another macro</source>
+        <translation>“{0}”直接或通过别的宏用到了自己</translation>
+    </message>
+    <message>
+        <source>A macro needs at least one execution input and one execution output</source>
+        <translation>宏至少要有一个执行输入和一个执行输出</translation>
+    </message>
+    <message>
+        <source>This state machine has no states</source>
+        <translation>这个状态机没有状态</translation>
+    </message>
+    <message>
+        <source>The shared variable “{0}” no longer exists</source>
+        <translation>共享变量“{0}”已不存在</translation>
+    </message>
+    <message>
+        <source>The collapsed graph “{0}” does not exist</source>
+        <translation>折叠图“{0}”不存在</translation>
+    </message>
+    <message>
+        <source>The component “{0}” does not exist</source>
+        <translation>组件“{0}”不存在</translation>
+    </message>
+    <message>
+        <source>The event dispatcher “{0}” does not exist</source>
+        <translation>事件分派器“{0}”不存在</translation>
+    </message>
+    <message>
+        <source>The enum “{0}” does not exist</source>
+        <translation>枚举“{0}”不存在</translation>
+    </message>
+    <message>
+        <source>The event “{0}” does not exist</source>
+        <translation>事件“{0}”不存在</translation>
+    </message>
+    <message>
+        <source>“{0}” does not exist</source>
+        <translation>“{0}”不存在</translation>
+    </message>
+    <message>
+        <source>The function “{0}” does not exist</source>
+        <translation>函数“{0}”不存在</translation>
+    </message>
+    <message>
+        <source>“{0}” cannot be imported</source>
+        <translation>“{0}”无法导入</translation>
+    </message>
+    <message>
+        <source>The blueprint interface “{0}” does not exist</source>
+        <translation>蓝图接口“{0}”不存在</translation>
+    </message>
+    <message>
+        <source>The state machine “{0}” does not exist</source>
+        <translation>状态机“{0}”不存在</translation>
+    </message>
+    <message>
+        <source>The macro “{0}” does not exist</source>
+        <translation>宏“{0}”不存在</translation>
+    </message>
+    <message>
+        <source>The option “{0}” does not exist</source>
+        <translation>选项“{0}”不存在</translation>
+    </message>
+    <message>
+        <source>This wire is attached to a pin that does not exist</source>
+        <translation>这根线接在一个不存在的引脚上</translation>
+    </message>
+    <message>
+        <source>The type “{0}” is not a data shape of this version</source>
+        <translation>类型“{0}”不是这个版本的数据结构</translation>
+    </message>
+    <message>
+        <source>The state “{0}” does not exist</source>
+        <translation>状态“{0}”不存在</translation>
+    </message>
+    <message>
+        <source>The type “{0}” does not exist</source>
+        <translation>类型“{0}”不存在</translation>
+    </message>
+    <message>
+        <source>The variable “{0}” does not exist</source>
+        <translation>变量“{0}”不存在</translation>
+    </message>
+    <message>
+        <source>“{0}” is not a member of “{1}” this version can see</source>
+        <translation>这个版本在“{1}”里找不到成员“{0}”</translation>
+    </message>
+    <message>
+        <source>This block has no component yet</source>
+        <translation>这个方块还没有指定组件</translation>
+    </message>
+    <message>
+        <source>“{0}” belongs to an object, and a blueprint cannot hold that object yet</source>
+        <translation>“{0}”属于某个对象，蓝图目前还不能保存这种对象</translation>
+    </message>
+    <message>
+        <source>This blueprint cannot be compiled without the script API</source>
+        <translation>没有脚本 API，这个蓝图无法编译</translation>
+    </message>
+    <message>
+        <source>Choose a value</source>
+        <translation>选择一个值</translation>
+    </message>
+    <message>
+        <source>Choose the event dispatcher</source>
+        <translation>选择事件分派器</translation>
+    </message>
+    <message>
+        <source>Choose the component this block works on</source>
+        <translation>选择这个方块处理的组件</translation>
+    </message>
+    <message>
+        <source>Choose the enum to loop over</source>
+        <translation>选择要遍历的枚举</translation>
+    </message>
+    <message>
+        <source>Choose the event of the base component this overrides</source>
+        <translation>选择要重写的基础组件事件</translation>
+    </message>
+    <message>
+        <source>Choose the variable to read</source>
+        <translation>选择要读取的变量</translation>
+    </message>
+    <message>
+        <source>Choose the variable to write</source>
+        <translation>选择要写入的变量</translation>
+    </message>
+    <message>
+        <source>Choose the component this call works on, since nothing here implements “{0}”</source>
+        <translation>这里没有实现“{0}”的对象，请选择这个调用作用的组件</translation>
+    </message>
+    <message>
+        <source>Choose the type this block works with</source>
+        <translation>选择这个方块使用的类型</translation>
+    </message>
+    <message>
+        <source>“{0}” is not an event</source>
+        <translation>“{0}”不是事件</translation>
+    </message>
+    <message>
+        <source>“{0}” is a value, not a function</source>
+        <translation>“{0}”是值，不是函数</translation>
+    </message>
+    <message>
+        <source>“{0}” is a function, not a value</source>
+        <translation>“{0}”是函数，不是值</translation>
+    </message>
+    <message>
+        <source>“{0}” is no longer a code method, so this page is a plain function</source>
+        <translation>“{0}”已经不是代码里的方法了，这一页成了普通函数</translation>
+    </message>
+    <message>
+        <source>“{0}” returns a value, so it is overridden as a function page</source>
+        <translation>“{0}”有返回值，所以在函数页里重写</translation>
+    </message>
+    <message>
+        <source>This print shows nothing; turn on the screen or the log</source>
+        <translation>这次打印什么都不会显示；请打开屏幕或日志输出</translation>
+    </message>
+    <message>
+        <source>“{0}” waits, so it cannot be pure</source>
+        <translation>“{0}”会等待，不能是纯函数</translation>
+    </message>
+    <message>
+        <source>“{0}” cannot be changed</source>
+        <translation>“{0}”不能修改</translation>
+    </message>
+    <message>
+        <source>“{0}” needs a value or a wire</source>
+        <translation>“{0}”需要填值或连线</translation>
+    </message>
+    <message>
+        <source>Self only exists inside a component or control blueprint</source>
+        <translation>自身只能在组件蓝图或控件蓝图里用</translation>
+    </message>
+    <message>
+        <source>The start index must be from {0} to {1}</source>
+        <translation>起始下标必须在 {0} 到 {1} 之间</translation>
+    </message>
+    <message>
+        <source>“{0}” has no default implementation to call</source>
+        <translation>“{0}”没有可调用的默认实现</translation>
+    </message>
+    <message>
+        <source>Call Parent works only inside an override of “{0}”</source>
+        <translation>“调用父类”只能用在“{0}”的重写里</translation>
+    </message>
+    <message>
+        <source>This block only works in a task</source>
+        <translation>这个方块只能用在任务里</translation>
+    </message>
+    <message>
+        <source>The timeline&apos;s settings cannot be read</source>
+        <translation>读不到时间轴的设置</translation>
+    </message>
+    <message>
+        <source>An event key cannot have a value</source>
+        <translation>事件关键点不能有值</translation>
+    </message>
+    <message>
+        <source>“{0}” must be on or off</source>
+        <translation>“{0}”只能是开或关</translation>
+    </message>
+    <message>
+        <source>A timeline works only in an event graph</source>
+        <translation>时间轴只能用在事件图表里</translation>
+    </message>
+    <message>
+        <source>“{0}” is not an interpolation this version knows</source>
+        <translation>“{0}”不是这个版本认识的插值方式</translation>
+    </message>
+    <message>
+        <source>A key of “{0}” cannot be read</source>
+        <translation>读不到“{0}”的一个关键点</translation>
+    </message>
+    <message>
+        <source>The keys of “{0}” are not in time order</source>
+        <translation>“{0}”的关键点没有按时间排好</translation>
+    </message>
+    <message>
+        <source>The key at {0} s of “{1}” needs x and y</source>
+        <translation>“{1}”在 {0} 秒处的关键点要有 x 和 y</translation>
+    </message>
+    <message>
+        <source>The key at {0} s is outside 0 to {1} s</source>
+        <translation>{0} 秒处的关键点不在 0 到 {1} 秒之间</translation>
+    </message>
+    <message>
+        <source>The key at {0} s of “{1}” needs a value</source>
+        <translation>“{1}”在 {0} 秒处的关键点要有值</translation>
+    </message>
+    <message>
+        <source>The keys of “{0}” cannot be read</source>
+        <translation>读不到“{0}”的关键点</translation>
+    </message>
+    <message>
+        <source>The timeline&apos;s length must be more than 0 seconds</source>
+        <translation>时间轴的时长必须大于 0 秒</translation>
+    </message>
+    <message>
+        <source>There is a key at {0} s, past the new length {1} s</source>
+        <translation>{0} 秒处有关键点，超出了新的时长 {1} 秒</translation>
+    </message>
+    <message>
+        <source>A timeline can have at most {0} tracks</source>
+        <translation>一个时间轴最多有 {0} 条轨道</translation>
+    </message>
+    <message>
+        <source>A track can have at most {0} keys</source>
+        <translation>一条轨道最多有 {0} 个关键点</translation>
+    </message>
+    <message>
+        <source>A timeline needs a name</source>
+        <translation>时间轴要有名字</translation>
+    </message>
+    <message>
+        <source>Another timeline is already called “{0}”</source>
+        <translation>已经有一个时间轴叫“{0}”了</translation>
+    </message>
+    <message>
+        <source>A track of the timeline cannot be read</source>
+        <translation>读不到时间轴的一条轨道</translation>
+    </message>
+    <message>
+        <source>A track needs an id like k1</source>
+        <translation>轨道要有一个像 k1 这样的 id</translation>
+    </message>
+    <message>
+        <source>“{0}” is not a track id</source>
+        <translation>“{0}”不是轨道 id</translation>
+    </message>
+    <message>
+        <source>Two tracks have the id “{0}”</source>
+        <translation>有两条轨道的 id 都是“{0}”</translation>
+    </message>
+    <message>
+        <source>The track “{0}” has an unknown kind “{1}”</source>
+        <translation>轨道“{0}”的类型“{1}”无法识别</translation>
+    </message>
+    <message>
+        <source>A track name must be text</source>
+        <translation>轨道名字必须是文字</translation>
+    </message>
+    <message>
+        <source>The tracks of the timeline cannot be read</source>
+        <translation>读不到时间轴的轨道</translation>
+    </message>
+    <message>
+        <source>The types of this wire differ: {0} and {1}</source>
+        <translation>这条线两端的类型不同：{0} 和 {1}</translation>
+    </message>
+    <message>
+        <source>The base component “{0}” does not exist</source>
+        <translation>基础组件“{0}”不存在</translation>
+    </message>
+    <message>
+        <source>“{0}” is not an event this version can listen to</source>
+        <translation>“{0}”不是这个版本能监听的事件</translation>
+    </message>
+    <message>
+        <source>This version does not know the node “{0}”</source>
+        <translation>这个版本不认识方块“{0}”</translation>
+    </message>
+    <message>
+        <source>The value and the fallback are of different types</source>
+        <translation>值和备用值的类型不同</translation>
+    </message>
+</context>
+<context>
     <name>BlueprintSidebar</name>
     <message>
         <source>My blueprint</source>
@@ -8916,18 +8991,6 @@
         <source>The format %1 is not offered right now, so the automatic one is used: %2</source>
         <translation>现在不提供 %1 格式，改用自动选择的格式：%2</translation>
     </message>
-    <message>
-        <source>The card does not say which device it is, so its sound cannot be found</source>
-        <translation>采集卡没有说明自己是哪个设备，找不到它的声音</translation>
-    </message>
-    <message>
-        <source>The sound devices cannot be listed: %1</source>
-        <translation>列不出声音设备：%1</translation>
-    </message>
-    <message>
-        <source>No sound device of its own was found</source>
-        <translation>没有找到它自己的声音设备</translation>
-    </message>
 </context>
 <context>
     <name>CommandPalette</name>
@@ -9003,6 +9066,14 @@
         <translation>连接 开始 投屏 屏幕</translation>
     </message>
     <message>
+        <source>Connect without mirroring</source>
+        <translation>连接但不投屏</translation>
+    </message>
+    <message>
+        <source>connect apps files no window headless without picture</source>
+        <translation>连接 应用 文件 无窗口 不投屏 无画面 后台 headless</translation>
+    </message>
+    <message>
         <source>Cancel connecting</source>
         <translation>取消连接</translation>
     </message>
@@ -9025,6 +9096,14 @@
     <message>
         <source>raise focus mirror</source>
         <translation>置前 切换 投屏窗口</translation>
+    </message>
+    <message>
+        <source>ADB console…</source>
+        <translation>ADB 控制台…</translation>
+    </message>
+    <message>
+        <source>adb shell terminal logcat log console command</source>
+        <translation>adb shell 终端 logcat 日志 控制台 命令</translation>
     </message>
     <message>
         <source>Connect through the adb tunnel</source>
@@ -9463,6 +9542,14 @@
         <translation>ai 小助手 助手 对话 聊天 提问 问题 帮助 气泡</translation>
     </message>
     <message>
+        <source>Show or hide the main window</source>
+        <translation>显示或隐藏主窗口</translation>
+    </message>
+    <message>
+        <source>show open hide main window hub bring forward</source>
+        <translation>显示 打开 隐藏 主窗口 主页 带到前面</translation>
+    </message>
+    <message>
         <source>View all phones in a grid</source>
         <translation>宫格查看所有手机</translation>
     </message>
@@ -9477,6 +9564,14 @@
     <message>
         <source>tile arrange windows side by side layout screen</source>
         <translation>平铺 排列 窗口 并排 布局 屏幕</translation>
+    </message>
+    <message>
+        <source>Fit the grid to its cells</source>
+        <translation>宫格窗口贴合格子</translation>
+    </message>
+    <message>
+        <source>grid fit size cells window resize back reset layout</source>
+        <translation>宫格 贴合 适应 大小 格子 窗口 调整 还原 重置 布局</translation>
     </message>
     <message>
         <source>Start adb again</source>
@@ -9997,6 +10092,10 @@
         <translation>%1 已完成</translation>
     </message>
     <message>
+        <source>Watch only, no control</source>
+        <translation>仅观看，不控制</translation>
+    </message>
+    <message>
         <source>Which phone is this the picture of?</source>
         <translation>这是哪台手机的画面？</translation>
     </message>
@@ -10085,6 +10184,10 @@
     <message>
         <source>Unavailable</source>
         <translation>不可用</translation>
+    </message>
+    <message>
+        <source>Connected, not mirroring</source>
+        <translation>已连接，未投屏</translation>
     </message>
     <message>
         <source>Needs a driver</source>
@@ -11346,6 +11449,22 @@
         <translation>触控和独立显示器都需要它。请先投屏一次，然后再试。</translation>
     </message>
     <message>
+        <source>The picture stayed stuck</source>
+        <translation>画面一直卡住</translation>
+    </message>
+    <message>
+        <source>The phone rebuilt its encoder and the picture still did not come back, so the mirroring stopped. Connect again; if it happens again, lower the maximum resolution or choose another video format.</source>
+        <translation>手机重建了编码器，画面仍没回来，投屏已停止。请重新连接；如果再发生，请降低最大分辨率或换一种视频格式。</translation>
+    </message>
+    <message>
+        <source>This phone&apos;s adb shell answers in a form GameScrcpy cannot read</source>
+        <translation>这台手机的 adb shell 返回的格式 GameScrcpy 无法识别</translation>
+    </message>
+    <message>
+        <source>Other adb commands may still work; the phone&apos;s shell service behaves differently on this system. Export the diagnostics and report it so it can be looked at.</source>
+        <translation>其他 adb 命令可能仍然可用；这个系统上的 shell 服务行为不同。请导出诊断信息并反馈，以便排查。</translation>
+    </message>
+    <message>
         <source>Check the cable or the network. GameScrcpy reconnects by itself once the device is back.</source>
         <translation>请检查数据线或网络，设备恢复后会自动重新连接。</translation>
     </message>
@@ -11386,6 +11505,74 @@
         <translation>为保持低延迟，已降低分辨率或帧率；网络恢复后会自动恢复。</translation>
     </message>
     <message>
+        <source>The phone&apos;s microphone cannot be captured</source>
+        <translation>无法采集手机的麦克风</translation>
+    </message>
+    <message>
+        <source>The picture works without sound. Choose the phone&apos;s sound as the source.</source>
+        <translation>画面照常，只是没有声音。请把声音来源改为“手机声音”。</translation>
+    </message>
+    <message>
+        <source>The phone does not allow its microphone to be captured</source>
+        <translation>手机不允许采集它的麦克风</translation>
+    </message>
+    <message>
+        <source>Check the microphone access in the phone&apos;s privacy settings, then connect again.</source>
+        <translation>请在手机的隐私设置里检查麦克风权限，然后重新连接。</translation>
+    </message>
+    <message>
+        <source>The phone does not allow its sound to be captured</source>
+        <translation>手机不允许采集它播放的声音</translation>
+    </message>
+    <message>
+        <source>The picture works without sound.</source>
+        <translation>画面照常，只是没有声音。</translation>
+    </message>
+    <message>
+        <source>This phone cannot share its microphone</source>
+        <translation>这台手机无法共享麦克风</translation>
+    </message>
+    <message>
+        <source>Choose the phone&apos;s sound as the source.</source>
+        <translation>请把声音来源改为“手机声音”。</translation>
+    </message>
+    <message>
+        <source>The phone&apos;s sound encoder did not start</source>
+        <translation>手机的音频编码器没有启动</translation>
+    </message>
+    <message>
+        <source>That display is no longer on this phone</source>
+        <translation>这台手机上已经没有那块显示器了</translation>
+    </message>
+    <message>
+        <source>Choose the main display or another one in the video settings, then connect again.</source>
+        <translation>在视频设置里选择主显示器或另一块显示器，然后重新连接。</translation>
+    </message>
+    <message>
+        <source>The video encoder chosen for this phone is not on it</source>
+        <translation>为这台手机选的视频编码器在手机上不存在</translation>
+    </message>
+    <message>
+        <source>Choose Automatic in the video encoder setting, or an encoder from its list.</source>
+        <translation>请在视频编码器设置里选“自动”，或从列表里选一个编码器。</translation>
+    </message>
+    <message>
+        <source>The crop does not fit the display</source>
+        <translation>裁剪区域超出了显示器</translation>
+    </message>
+    <message>
+        <source>The left and top edges plus the width and height are larger than the display. Change the crop in the video settings.</source>
+        <translation>左边距、上边距加上宽高超出了显示器的大小。请在视频设置里修改裁剪。</translation>
+    </message>
+    <message>
+        <source>This phone cannot send touches to another display</source>
+        <translation>这台手机无法把触控发到其他显示器</translation>
+    </message>
+    <message>
+        <source>Touches and keys only reach the main display below Android 10. Choose the main display in the video settings, then connect again.</source>
+        <translation>Android 10 以下，触控与按键只能发到主显示器。请在视频设置里选择主显示器，然后重新连接。</translation>
+    </message>
+    <message>
         <source>No sound from this phone</source>
         <translation>这台手机没有声音</translation>
     </message>
@@ -11424,6 +11611,96 @@
     <message>
         <source>Such as 192.168.1.5:5555.</source>
         <translation>例如 192.168.1.5:5555。</translation>
+    </message>
+    <message>
+        <source>The clipboard is not shared</source>
+        <translation>剪贴板无法共享</translation>
+    </message>
+    <message>
+        <source>The screen cannot be turned off or on from the computer</source>
+        <translation>无法从电脑关闭或点亮手机屏幕</translation>
+    </message>
+    <message>
+        <source>Whether the phone&apos;s screen is on cannot be followed</source>
+        <translation>无法得知手机屏幕是否亮着</translation>
+    </message>
+    <message>
+        <source>The screen&apos;s orientation cannot be locked from the computer</source>
+        <translation>无法从电脑锁定屏幕方向</translation>
+    </message>
+    <message>
+        <source>The phone&apos;s settings cannot be read or written</source>
+        <translation>无法读写手机的系统设置</translation>
+    </message>
+    <message>
+        <source>Touches cannot be shown on the phone</source>
+        <translation>无法在手机上显示触摸点</translation>
+    </message>
+    <message>
+        <source>The phone cannot be kept awake while it is plugged in</source>
+        <translation>无法在充电时保持手机常亮</translation>
+    </message>
+    <message>
+        <source>The app on the phone&apos;s screen cannot be told</source>
+        <translation>无法得知手机前台的应用</translation>
+    </message>
+    <message>
+        <source>Apps cannot be listed or started from the computer</source>
+        <translation>无法从电脑列出或启动应用</translation>
+    </message>
+    <message>
+        <source>Lossless screenshots cannot be taken</source>
+        <translation>无法截取无损截图</translation>
+    </message>
+    <message>
+        <source>The battery level and temperature cannot be read</source>
+        <translation>无法读取电量和电池温度</translation>
+    </message>
+    <message>
+        <source>The picture&apos;s size and turn cannot follow the phone&apos;s displays</source>
+        <translation>画面的尺寸与方向无法跟随手机显示器</translation>
+    </message>
+    <message>
+        <source>The notification shade cannot be opened or closed from the computer</source>
+        <translation>无法从电脑展开或收起通知栏</translation>
+    </message>
+    <message>
+        <source>permission denied</source>
+        <translation>权限被拒绝</translation>
+    </message>
+    <message>
+        <source>this Android version does not support it</source>
+        <translation>这个 Android 版本不支持</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1（%2）</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n feature(s) are unavailable on this phone</source>
+        <translation>
+            <numerusform>这台手机上有 %n 项功能不可用</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Point at this line to see which and why</source>
+        <translation>指向这一行可查看是哪些功能及原因</translation>
+    </message>
+    <message>
+        <source>The phone could not type the text</source>
+        <translation>手机无法输入这段文字</translation>
+    </message>
+    <message>
+        <source>The phone could not turn its screen on or off</source>
+        <translation>手机无法打开或关闭屏幕</translation>
+    </message>
+    <message>
+        <source>The phone could not change the way its screen turns</source>
+        <translation>手机无法改变屏幕的旋转方式</translation>
+    </message>
+    <message>
+        <source>Some parts of the phone&apos;s system cannot be used, so some features will not work</source>
+        <translation>手机系统的某些部分无法使用，所以有些功能不能用</translation>
     </message>
     <message>
         <source>The phone did not accept this computer</source>
@@ -11542,6 +11819,14 @@
     <message>
         <source>New folder</source>
         <translation>新建文件夹</translation>
+    </message>
+    <message>
+        <source>Files dropped on a mirror window now go to %1</source>
+        <translation>拖到投屏窗口的文件现在会存到 %1</translation>
+    </message>
+    <message>
+        <source>The folder %1 cannot be used</source>
+        <translation>无法使用文件夹 %1</translation>
     </message>
     <message>
         <source>Download to…</source>
@@ -11698,6 +11983,10 @@
         <translation>新建文件夹…</translation>
     </message>
     <message>
+        <source>Use This Folder for Dropped Files</source>
+        <translation>拖放的文件存到这个文件夹</translation>
+    </message>
+    <message>
         <source>Create</source>
         <translation>创建</translation>
     </message>
@@ -11779,6 +12068,21 @@
     </message>
 </context>
 <context>
+    <name>GlobalHotkeys</name>
+    <message>
+        <source>Another program is already using these keys</source>
+        <translation>这组按键已被其他程序占用</translation>
+    </message>
+    <message>
+        <source>These keys cannot be a global shortcut</source>
+        <translation>这组按键不能用作全局快捷键</translation>
+    </message>
+    <message>
+        <source>Mouse buttons cannot be global shortcuts</source>
+        <translation>鼠标按键不能用作全局快捷键</translation>
+    </message>
+</context>
+<context>
     <name>GridOverlay</name>
     <message>
         <source>Keys and mouse go to: %1</source>
@@ -11809,6 +12113,10 @@
     <message>
         <source>Open in its own window</source>
         <translation>在单独窗口打开</translation>
+    </message>
+    <message>
+        <source>Fit the grid to its cells</source>
+        <translation>宫格窗口贴合格子</translation>
     </message>
     <message>
         <source>In its own window · double-click to bring it back</source>
@@ -15188,6 +15496,10 @@
         <source>How the phone is held</source>
         <translation>手机怎么拿</translation>
     </message>
+    <message>
+        <source>Watch only, no control</source>
+        <translation>仅观看，不控制</translation>
+    </message>
     <message numerus="yes">
         <source>Converting %n file(s)…</source>
         <translation>
@@ -16232,6 +16544,14 @@
         <translation>读不出蓝图文件</translation>
     </message>
     <message>
+        <source>This profile&apos;s logic was not moved to one file per component</source>
+        <translation>这个方案的逻辑没有迁移成每个组件一个文件</translation>
+    </message>
+    <message>
+        <source>The profile&apos;s old logic files could not all be put back</source>
+        <translation>方案的旧逻辑文件没能全部放回</translation>
+    </message>
+    <message>
         <source>This phone is being recorded already</source>
         <translation>这台手机已经在录制了</translation>
     </message>
@@ -16252,6 +16572,18 @@
         <translation>录像无法写入磁盘</translation>
     </message>
     <message>
+        <source>One session file holds no more events or operations</source>
+        <translation>一个会话文件放不下更多事件或操作了</translation>
+    </message>
+    <message>
+        <source>It reached the length it was set to stop at</source>
+        <translation>已到设定的停止时长</translation>
+    </message>
+    <message>
+        <source>Only the sound cannot be recorded: this session has no sound to record</source>
+        <translation>无法只录制声音：这次会话没有可录的声音</translation>
+    </message>
+    <message>
         <source>The recording&apos;s session file cannot be written</source>
         <translation>无法写入录像的会话文件</translation>
     </message>
@@ -16270,6 +16602,10 @@
     <message>
         <source>This recording cannot be read: %1</source>
         <translation>读不出这段录像：%1</translation>
+    </message>
+    <message>
+        <source>MP4 cannot hold this kind of sound; export it as MKV instead</source>
+        <translation>MP4 不支持这种声音格式，请改用 MKV 导出</translation>
     </message>
     <message>
         <source>The profile has a problem at %1: %2</source>
@@ -16378,6 +16714,258 @@
     <message>
         <source>The operation did not finish</source>
         <translation>操作没有完成</translation>
+    </message>
+    <message>
+        <source>The capture card&apos;s decoder stopped</source>
+        <translation>采集卡的解码器已停止</translation>
+    </message>
+    <message>
+        <source>The capture card does not say which sound device belongs to it</source>
+        <translation>采集卡没有说明它对应哪个声音设备</translation>
+    </message>
+    <message>
+        <source>The sound devices cannot be listed</source>
+        <translation>无法列出声音设备</translation>
+    </message>
+    <message>
+        <source>No sound device of its own was found</source>
+        <translation>没有找到采集卡自带的声音设备</translation>
+    </message>
+    <message>
+        <source>Bluetooth scanning could not start</source>
+        <translation>无法开始蓝牙扫描</translation>
+    </message>
+    <message>
+        <source>The resources file has a problem, so changes are not saved until it is fixed</source>
+        <translation>资源文件有问题，修好之前改动不会保存</translation>
+    </message>
+    <message>
+        <source>Another program already uses the connection point %1, so AI clients cannot reach GameScrcpy</source>
+        <translation>另一个程序已经占用了连接点 %1，AI 客户端连不上 GameScrcpy</translation>
+    </message>
+    <message>
+        <source>AI clients cannot connect</source>
+        <translation>AI 客户端无法连接</translation>
+    </message>
+    <message>
+        <source>The AI provider %1 failed</source>
+        <translation>AI 服务提供者 %1 出错</translation>
+    </message>
+    <message>
+        <source>The AI provider stopped with an error</source>
+        <translation>AI 服务提供者出错，已停止</translation>
+    </message>
+    <message>
+        <source>The service stopped with an error</source>
+        <translation>服务出错，已停止</translation>
+    </message>
+    <message>
+        <source>A position, size or region is outside the picture or is missing</source>
+        <translation>位置、大小或区域超出了画面，或者没有给出</translation>
+    </message>
+    <message>
+        <source>A time, duration or timeout is outside the range this function takes</source>
+        <translation>时间、时长或超时超出了这个函数接受的范围</translation>
+    </message>
+    <message>
+        <source>Something that has to be a function is not one</source>
+        <translation>该是函数的地方不是函数</translation>
+    </message>
+    <message>
+        <source>An argument has the wrong type: not text, not an object, not a list, a set or a dictionary</source>
+        <translation>参数类型不对：不是文字、不是对象，或不是列表、集合、字典</translation>
+    </message>
+    <message>
+        <source>A number, ratio, count or choice is outside what this function takes</source>
+        <translation>数字、比例、个数或选项超出了这个函数接受的范围</translation>
+    </message>
+    <message>
+        <source>There is no template, region or colour with that name in res/resources.json</source>
+        <translation>res/resources.json 里没有这个名字的模板、区域或颜色</translation>
+    </message>
+    <message>
+        <source>match is neither color nor grey, or the colour is not written as #RRGGBB or a name</source>
+        <translation>match 既不是 color 也不是 grey，或者颜色没有写成 #RRGGBB 或颜色名</translation>
+    </message>
+    <message>
+        <source>scope is neither task nor logic, or no new picture came within the timeout</source>
+        <translation>scope 既不是 task 也不是 logic，或者超时前没有新画面</translation>
+    </message>
+    <message>
+        <source>Only a property that can be bound, such as enabled, can be bound</source>
+        <translation>只有可以绑定的属性（例如 enabled）才能绑定</translation>
+    </message>
+    <message>
+        <source>A binding&apos;s compute must give its value at once, not a Promise</source>
+        <translation>绑定的 compute 必须立即给出值，不能是 Promise</translation>
+    </message>
+    <message>
+        <source>The finger was not down, or was lifted already</source>
+        <translation>手指没有按下，或者已经抬起</translation>
+    </message>
+    <message>
+        <source>A task needs its own run()</source>
+        <translation>任务需要有自己的 run()</translation>
+    </message>
+    <message>
+        <source>A built-in component comes from the profile, or has no finger of its own</source>
+        <translation>内置组件来自方案，或者没有自己的手指</translation>
+    </message>
+    <message>
+        <source>The image could not be saved into res/</source>
+        <translation>图片没能存进 res/</translation>
+    </message>
+    <message>
+        <source>No extension that is on offers this node, or the extension was turned off or did not load</source>
+        <translation>没有开启的扩展提供这个节点，或者扩展已关闭、没有加载</translation>
+    </message>
+    <message>
+        <source>A value passed to an extension node is of the wrong type</source>
+        <translation>传给扩展节点的值类型不对</translation>
+    </message>
+    <message>
+        <source>The extension&apos;s node failed; the message says why</source>
+        <translation>扩展的节点出错，原因见消息</translation>
+    </message>
+    <message>
+        <source>The extension lacks the permission this node needs</source>
+        <translation>扩展缺少这个节点需要的权限</translation>
+    </message>
+    <message>
+        <source>The extension&apos;s node took longer than it may</source>
+        <translation>扩展的节点用时超过了上限</translation>
+    </message>
+    <message>
+        <source>The extension&apos;s job failed; the message says why</source>
+        <translation>扩展的任务出错，原因见消息</translation>
+    </message>
+    <message>
+        <source>The extension&apos;s job was cancelled</source>
+        <translation>扩展的任务被取消了</translation>
+    </message>
+    <message>
+        <source>The extension runs as many of its jobs as it may; wait for one to end</source>
+        <translation>扩展同时运行的任务已到上限；请等其中一个结束</translation>
+    </message>
+    <message>
+        <source>No part of GameScrcpy offers this service</source>
+        <translation>GameScrcpy 没有提供这个服务</translation>
+    </message>
+    <message>
+        <source>What is sent to a service is over 1 MiB of JSON</source>
+        <translation>发给服务的 JSON 超过了 1 MiB</translation>
+    </message>
+    <message>
+        <source>The extension&apos;s manifest does not ask for the permission this call needs</source>
+        <translation>扩展的清单没有申请这个调用需要的权限</translation>
+    </message>
+    <message>
+        <source>This logic has no phone to take a picture from, such as an extension&apos;s app script</source>
+        <translation>这份逻辑没有可以取画面的手机，例如扩展的 app 脚本</translation>
+    </message>
+    <message>
+        <source>GameScrcpy ran out of memory while drawing this panel</source>
+        <translation>GameScrcpy 绘制这个面板时内存不足</translation>
+    </message>
+    <message>
+        <source>GameScrcpy failed while drawing this panel</source>
+        <translation>GameScrcpy 绘制这个面板时出错</translation>
+    </message>
+    <message>
+        <source>The hardware device is not open</source>
+        <translation>硬件设备没有打开</translation>
+    </message>
+    <message>
+        <source>An argument of a hardware call is not valid, or a limit on devices or requests is reached</source>
+        <translation>硬件调用的参数无效，或者设备数、请求数已到上限</translation>
+    </message>
+    <message>
+        <source>The list of allowed devices cannot be read</source>
+        <translation>读不到允许使用的设备列表</translation>
+    </message>
+    <message>
+        <source>There is no such speech engine, voice or command list</source>
+        <translation>没有这个语音引擎、声音或命令列表</translation>
+    </message>
+    <message>
+        <source>An argument of a speech call is out of range, or a limit on listeners or lines is reached</source>
+        <translation>语音调用的参数超出范围，或者监听数、待读的句数已到上限</translation>
+    </message>
+    <message>
+        <source>The speech engine failed; the message says why</source>
+        <translation>语音引擎出错，原因见消息</translation>
+    </message>
+    <message>
+        <source>The name of the service is not valid, or the extension does not declare it</source>
+        <translation>服务名无效，或者扩展没有声明它</translation>
+    </message>
+    <message>
+        <source>No extension that is on offers this service</source>
+        <translation>没有开启的扩展提供这个服务</translation>
+    </message>
+    <message>
+        <source>This extension does not depend on the one that offers the service</source>
+        <translation>这个扩展没有依赖提供该服务的扩展</translation>
+    </message>
+    <message>
+        <source>The arguments or the answer do not match the service&apos;s schemas, or are over 252 KiB</source>
+        <translation>参数或回应不符合服务的 Schema，或者超过了 252 KiB</translation>
+    </message>
+    <message>
+        <source>The service failed, took longer than 10 seconds, or the extension is stopping</source>
+        <translation>服务出错、用时超过 10 秒，或者扩展正在停止</translation>
+    </message>
+    <message>
+        <source>An argument of a network call is not valid: an address, method, header, body or close code is wrong</source>
+        <translation>网络调用的参数无效：地址、方法、请求头、正文或关闭代码不对</translation>
+    </message>
+    <message>
+        <source>A request or message is over its size limit, or too many are open at once</source>
+        <translation>请求或消息超过了大小上限，或者同时打开的太多</translation>
+    </message>
+    <message>
+        <source>The host could not be reached, its certificate is not valid, the connection broke or no answer came in time</source>
+        <translation>连不上主机、证书无效、连接中断，或者没有按时回应</translation>
+    </message>
+    <message>
+        <source>The socket is closed</source>
+        <translation>连接已关闭</translation>
+    </message>
+    <message>
+        <source>The extension&apos;s manifest does not ask for the permission this file call needs, or does not name the folder</source>
+        <translation>扩展的清单没有申请这个文件调用需要的权限，或者没有写出文件夹的名字</translation>
+    </message>
+    <message>
+        <source>An argument of a file call is not valid: the filters, suggested name, folder name or what is written</source>
+        <translation>文件调用的参数无效：筛选条件、建议的文件名、文件夹名或写入的内容不对</translation>
+    </message>
+    <message>
+        <source>The file changed while it was read, or Windows could not read it</source>
+        <translation>读取时文件被改动了，或者 Windows 读不了它</translation>
+    </message>
+    <message>
+        <source>The converter&apos;s script exports no function named convert and no default function</source>
+        <translation>转换器的脚本没有导出名为 convert 的函数，也没有默认导出函数</translation>
+    </message>
+    <message>
+        <source>The converter&apos;s result is not something GameScrcpy can write</source>
+        <translation>转换器的结果不是 GameScrcpy 能写出的内容</translation>
+    </message>
+    <message>
+        <source>The converter&apos;s result is larger than 32 MiB</source>
+        <translation>转换器的结果超过了 32 MiB</translation>
+    </message>
+    <message>
+        <source>The converter asked for a part of the file that is not there</source>
+        <translation>转换器要读的那部分文件不存在</translation>
+    </message>
+    <message>
+        <source>The list of folders this logic may use cannot be read</source>
+        <translation>读不到这份逻辑可以使用的文件夹列表</translation>
+    </message>
+    <message>
+        <source>An argument of a vision call is not valid: the engine id, kind, language or params</source>
+        <translation>识图调用的参数无效：引擎 id、种类、语言或参数不对</translation>
     </message>
 </context>
 <context>
@@ -17411,6 +17999,10 @@
         <translation>存为测试…</translation>
     </message>
     <message>
+        <source>Save the sound only…</source>
+        <translation>只保存声音…</translation>
+    </message>
+    <message>
         <source>Export as %1…</source>
         <translation>导出为 %1…</translation>
     </message>
@@ -17488,6 +18080,12 @@
         <source>%n more operation(s) did not fit in the session file and were not saved</source>
         <translation>
             <numerusform>还有 %n 个操作放不进会话文件，没有保存</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n line(s) at the end of the recording&apos;s journal were cut short and are not in the session</source>
+        <translation>
+            <numerusform>录像日志末尾有 %n 行没写完整，没有收进会话</numerusform>
         </translation>
     </message>
 </context>
@@ -22900,6 +23498,18 @@
         <translation>编码器 格式 h264 h265 hevc av1</translation>
     </message>
     <message>
+        <source>Video encoder</source>
+        <translation>视频编码器</translation>
+    </message>
+    <message>
+        <source>Automatic picks the first encoder of the phone that works; a named one is used alone, and a missing or failing one is reported.</source>
+        <translation>“自动”会选手机上第一个能用的编码器；指定编码器时只用它，它不存在或出错时会提示。</translation>
+    </message>
+    <message>
+        <source>encoder codec hardware software media codec name</source>
+        <translation>编码器 编解码器 硬件 软件 媒体编码 名称 codec</translation>
+    </message>
+    <message>
         <source>Picture priority</source>
         <translation>画面优先</translation>
     </message>
@@ -22920,8 +23530,60 @@
         <translation>码率 画质 带宽 mbps</translation>
     </message>
     <message>
+        <source>Display</source>
+        <translation>显示器</translation>
+    </message>
+    <message>
+        <source>Touches and keys go to this display too.</source>
+        <translation>触控与按键也会发到这块显示器。</translation>
+    </message>
+    <message>
+        <source>display screen monitor second external dex desktop</source>
+        <translation>显示器 屏幕 副屏 第二屏 外接 dex 桌面</translation>
+    </message>
+    <message>
+        <source>Crop left edge</source>
+        <translation>裁剪左边距</translation>
+    </message>
+    <message>
+        <source>crop cut left edge x offset</source>
+        <translation>裁剪 剪切 左边 边距 x 偏移</translation>
+    </message>
+    <message>
+        <source>Crop top edge</source>
+        <translation>裁剪上边距</translation>
+    </message>
+    <message>
+        <source>crop cut top edge y offset</source>
+        <translation>裁剪 剪切 上边 边距 y 偏移</translation>
+    </message>
+    <message>
+        <source>Cropped width</source>
+        <translation>裁剪宽度</translation>
+    </message>
+    <message>
+        <source>Zero shows the whole screen.</source>
+        <translation>为 0 时显示整个屏幕。</translation>
+    </message>
+    <message>
+        <source>crop cut width part of the screen</source>
+        <translation>裁剪 剪切 宽度 屏幕的一部分</translation>
+    </message>
+    <message>
+        <source>Cropped height</source>
+        <translation>裁剪高度</translation>
+    </message>
+    <message>
+        <source>crop cut height part of the screen</source>
+        <translation>裁剪 剪切 高度 屏幕的一部分</translation>
+    </message>
+    <message>
         <source>Independent display resolution</source>
         <translation>独立显示器分辨率</translation>
+    </message>
+    <message>
+        <source>independent display virtual screen resolution size computer screen aspect ratio full screen fill stretch 720p 1080p 1440p window follow resizable</source>
+        <translation>独立显示器 虚拟屏幕 分辨率 尺寸 电脑屏幕 长宽比 比例 全屏 铺满 拉伸 黑边 720p 1080p 1440p 窗口 跟随 可调大小</translation>
     </message>
     <message>
         <source>Independent display width</source>
@@ -23016,6 +23678,18 @@
         <translation>stay awake keep awake screen on sleep long session charging idle afk 唤醒 保持唤醒 亮屏 休眠 长时间 充电 挂机</translation>
     </message>
     <message>
+        <source>Show touches on the phone</source>
+        <translation>在手机上显示触摸点</translation>
+    </message>
+    <message>
+        <source>The phone draws a dot wherever it is touched; the phone&apos;s own setting comes back when the session ends.</source>
+        <translation>手机在每次触摸的位置画一个点；会话结束时恢复手机原来的设置。</translation>
+    </message>
+    <message>
+        <source>show touches touch dots circles pointer tap display recording tutorial</source>
+        <translation>显示 触摸 触摸点 圆点 指针 点按 录像 教程 show touches</translation>
+    </message>
+    <message>
         <source>Closing while editing keys</source>
         <translation>编辑键位时点关闭</translation>
     </message>
@@ -23030,6 +23704,30 @@
     <message>
         <source>audio sound volume</source>
         <translation>音频 声音 音量 audio</translation>
+    </message>
+    <message>
+        <source>Sound source</source>
+        <translation>声音来源</translation>
+    </message>
+    <message>
+        <source>The microphone records the sound around the phone, such as your voice, instead of what the phone plays.</source>
+        <translation>麦克风录的是手机周围的声音（例如你的说话声），而不是手机播放的声音。</translation>
+    </message>
+    <message>
+        <source>microphone mic record voice audio source sound narrate</source>
+        <translation>麦克风 话筒 录音 人声 音频 来源 声音 解说 mic</translation>
+    </message>
+    <message>
+        <source>Play the sound on the phone too</source>
+        <translation>手机上也播放声音</translation>
+    </message>
+    <message>
+        <source>Android 13 and later. Apps that do not allow their sound to be captured stay silent on this computer.</source>
+        <translation>需要 Android 13 及以上。不允许采集声音的应用在这台电脑上没有声音。</translation>
+    </message>
+    <message>
+        <source>phone speaker keep playing duplicate audio dup device sound</source>
+        <translation>手机 扬声器 继续播放 同时 外放 音频 声音 dup</translation>
     </message>
     <message>
         <source>Sound bit rate</source>
@@ -23172,6 +23870,54 @@
         <translation>recording record video folder location save path mp4 录像 录制 视频 文件夹 位置 保存 路径</translation>
     </message>
     <message>
+        <source>Recording format</source>
+        <translation>录像格式</translation>
+    </message>
+    <message>
+        <source>MKV keeps a recording readable even if the program or the computer stops in the middle of it.</source>
+        <translation>用 MKV 时，即使程序或电脑在录制中途停下，录像也能打开。</translation>
+    </message>
+    <message>
+        <source>recording format container mkv matroska mp4 video file</source>
+        <translation>录像 格式 封装 容器 mkv matroska mp4 视频 文件</translation>
+    </message>
+    <message>
+        <source>Record only the sound</source>
+        <translation>只录制声音</translation>
+    </message>
+    <message>
+        <source>Leaves the picture out of the recording; needs a session with sound.</source>
+        <translation>录像里不含画面；需要有声音的会话。</translation>
+    </message>
+    <message>
+        <source>recording sound only audio no picture music</source>
+        <translation>录像 只录声音 音频 没有画面 音乐</translation>
+    </message>
+    <message>
+        <source>Stop recording after</source>
+        <translation>录制时长上限</translation>
+    </message>
+    <message>
+        <source>A recording that reaches this length stops and says why.</source>
+        <translation>录像达到这个时长就停止，并提示原因。</translation>
+    </message>
+    <message>
+        <source>recording stop limit minutes duration length time limit</source>
+        <translation>录像 停止 上限 分钟 时长 长度 时间限制</translation>
+    </message>
+    <message>
+        <source>Minutes until the recording stops</source>
+        <translation>录制多少分钟后停止</translation>
+    </message>
+    <message>
+        <source>Used when the length above is Custom.</source>
+        <translation>上面的时长选“自定义”时使用。</translation>
+    </message>
+    <message>
+        <source>recording limit custom minutes length duration</source>
+        <translation>录像 上限 自定义 分钟 长度 时长</translation>
+    </message>
+    <message>
         <source>Screenshot location</source>
         <translation>截图位置</translation>
     </message>
@@ -23182,6 +23928,18 @@
     <message>
         <source>screenshot picture image png folder location save path</source>
         <translation>screenshot picture image png folder location save path 截图 图片 png 文件夹 位置 保存 路径</translation>
+    </message>
+    <message>
+        <source>Folder on the phone for files sent from this computer</source>
+        <translation>手机上存放电脑发来文件的文件夹</translation>
+    </message>
+    <message>
+        <source>Files dropped on a mirror window or sent to several phones at once go here. Uploads in Files go to the folder you have open.</source>
+        <translation>拖到投屏窗口或同时发给多台手机的文件存到这里。在“文件”页上传的文件存到当前打开的文件夹。</translation>
+    </message>
+    <message>
+        <source>push upload send folder destination sdcard download drop transfer</source>
+        <translation>推送 上传 发送 文件夹 目录 目标 sdcard 下载 拖放 传输</translation>
     </message>
     <message>
         <source>Show the cursor on the phone</source>
@@ -23398,10 +24156,6 @@
     <message>
         <source>Lowered by itself when the network gets worse.</source>
         <translation>网络变差时自动调低。</translation>
-    </message>
-    <message>
-        <source>independent display virtual screen resolution size computer screen aspect ratio full screen fill stretch 720p 1080p 1440p</source>
-        <translation>独立显示器 虚拟屏幕 分辨率 尺寸 电脑屏幕 长宽比 比例 全屏 铺满 拉伸 黑边 720p 1080p 1440p</translation>
     </message>
     <message>
         <source>The least delay, with occasional tearing.</source>
@@ -23922,6 +24676,10 @@
         <translation>最多 16 指；独立显示器上仍用普通方式。</translation>
     </message>
     <message>
+        <source>Playing the sound on the phone too needs Android 13 or later.</source>
+        <translation>手机上同时播放声音需要 Android 13 及以上。</translation>
+    </message>
+    <message>
         <source>Balanced</source>
         <translation>均衡</translation>
     </message>
@@ -23942,8 +24700,44 @@
         <translation>独立显示器上的应用按电脑屏幕的形状显示，全屏时铺满屏幕且不拉伸。</translation>
     </message>
     <message>
+        <source>MP4</source>
+        <translation>MP4</translation>
+    </message>
+    <message>
+        <source>MKV</source>
+        <translation>MKV</translation>
+    </message>
+    <message>
+        <source>5 minutes</source>
+        <translation>5 分钟</translation>
+    </message>
+    <message>
+        <source>10 minutes</source>
+        <translation>10 分钟</translation>
+    </message>
+    <message>
+        <source>30 minutes</source>
+        <translation>30 分钟</translation>
+    </message>
+    <message>
+        <source>1 hour</source>
+        <translation>1 小时</translation>
+    </message>
+    <message>
+        <source>min</source>
+        <translation>分钟</translation>
+    </message>
+    <message>
         <source>Screenshots</source>
         <translation>截图</translation>
+    </message>
+    <message>
+        <source>The phone&apos;s sound</source>
+        <translation>手机声音</translation>
+    </message>
+    <message>
+        <source>Microphone</source>
+        <translation>麦克风</translation>
     </message>
     <message>
         <source>A touch screen, mouse and keyboard on the USB cable that work even without USB debugging. On Windows USB debugging cannot be used while AOA is, so the picture comes over wireless debugging when the phone has it, otherwise there is no picture. Needs the WinUSB driver.</source>
@@ -24173,6 +24967,14 @@
     <message>
         <source>Its keys no longer work in “%1”.</source>
         <translation>它的按键在“%1”里已经不起作用。</translation>
+    </message>
+    <message>
+        <source>Global</source>
+        <translation>全局</translation>
+    </message>
+    <message>
+        <source>Works even when GameScrcpy is not in front.</source>
+        <translation>GameScrcpy 不在前台时也有效。</translation>
     </message>
     <message>
         <source>Recording a shortcut</source>
@@ -25786,6 +26588,25 @@
     </message>
 </context>
 <context>
+    <name>VideoEncoderSetting</name>
+    <message>
+        <source>Automatic</source>
+        <translation>自动</translation>
+    </message>
+    <message>
+        <source>%1 is not an encoder of this phone</source>
+        <translation>%1 不是这台手机的编码器</translation>
+    </message>
+    <message>
+        <source>%1 (hardware)</source>
+        <translation>%1（硬件）</translation>
+    </message>
+    <message>
+        <source>%1 (software)</source>
+        <translation>%1（软件）</translation>
+    </message>
+</context>
+<context>
     <name>VisionWorkbenchWindow</name>
     <message numerus="yes">
         <source>%1: found %n place(s) in %2 ms</source>
@@ -26370,6 +27191,57 @@
     </message>
 </context>
 <context>
+    <name>gs::app::AdbConsole</name>
+    <message>
+        <source>The phone restarts now.</source>
+        <translation>手机会立刻重启。</translation>
+    </message>
+    <message>
+        <source>These files or folders are deleted for good.</source>
+        <translation>这些文件或文件夹会被永久删除。</translation>
+    </message>
+    <message>
+        <source>All data of this app is wiped.</source>
+        <translation>会清除这个应用的全部数据。</translation>
+    </message>
+    <message>
+        <source>This app is removed from the phone.</source>
+        <translation>会把这个应用从手机上卸载。</translation>
+    </message>
+    <message>
+        <source>The phone&apos;s data is erased.</source>
+        <translation>手机上的数据会被抹掉。</translation>
+    </message>
+    <message>
+        <source>This storage is formatted, and everything on it is erased.</source>
+        <translation>会格式化这块存储，上面的内容全部清空。</translation>
+    </message>
+    <message>
+        <source>This writes raw bytes over a disk or a file.</source>
+        <translation>会直接往磁盘或文件上写原始字节。</translation>
+    </message>
+    <message>
+        <source>This setting stays on the phone after a restart.</source>
+        <translation>这项设置会在手机重启后仍然保留。</translation>
+    </message>
+    <message>
+        <source>This switches the phone off or restarts it.</source>
+        <translation>会让手机关机或重启。</translation>
+    </message>
+    <message>
+        <source>The command wrote more output than the console can show</source>
+        <translation>这条命令的输出超过了控制台能显示的量</translation>
+    </message>
+    <message>
+        <source>Exit code %1</source>
+        <translation>退出码 %1</translation>
+    </message>
+    <message>
+        <source>The phone stopped sending its log</source>
+        <translation>手机已停止发送日志</translation>
+    </message>
+</context>
+<context>
     <name>gs::app::AiChats</name>
     <message>
         <source>This conversation could not be read: %1</source>
@@ -26618,8 +27490,8 @@
         <translation>卸载</translation>
     </message>
     <message>
-        <source>Start mirroring to see the app list. Installing APKs works without it.</source>
-        <translation>开始投屏后才能看到应用列表。不投屏也能安装 APK。</translation>
+        <source>Connect without mirroring to see the app list. Installing APKs works without it.</source>
+        <translation>选择“连接但不投屏”即可查看应用列表；安装 APK 不需要连接。</translation>
     </message>
     <message>
         <source>Connect this phone with USB debugging or wireless debugging to see its apps</source>
@@ -27154,6 +28026,18 @@
         <translation>已还原 %1 的原版</translation>
     </message>
     <message>
+        <source>The picture is stuck; the phone&apos;s encoder is being rebuilt</source>
+        <translation>画面卡住了，正在重建手机上的编码器</translation>
+    </message>
+    <message>
+        <source>The phone&apos;s encoder failed at a long side of %1 px; the picture now uses %2 px</source>
+        <translation>手机的编码器在长边 %1 像素下失败了，画面改用 %2 像素</translation>
+    </message>
+    <message>
+        <source>The picture stayed stuck; the picture now uses %1 px instead of %2</source>
+        <translation>画面仍然卡住，改用 %1 像素（原为 %2）</translation>
+    </message>
+    <message>
         <source>Show %1</source>
         <translation>显示 %1</translation>
     </message>
@@ -27528,22 +28412,6 @@
         <translation>USB 触摸屏没有接收部分输入</translation>
     </message>
     <message>
-        <source>The phone could not type the text</source>
-        <translation>手机无法输入这段文字</translation>
-    </message>
-    <message>
-        <source>The phone could not turn its screen on or off</source>
-        <translation>手机无法打开或关闭屏幕</translation>
-    </message>
-    <message>
-        <source>The phone could not change the way its screen turns</source>
-        <translation>手机无法改变屏幕的旋转方式</translation>
-    </message>
-    <message>
-        <source>Some parts of the phone&apos;s system cannot be used, so some features will not work</source>
-        <translation>手机系统的某些部分无法使用，所以有些功能不能用</translation>
-    </message>
-    <message>
         <source>The clipboard is %1 bytes, more than the %2 the phone takes, so only its beginning was shared</source>
         <translation>剪贴板有 %1 字节，超过手机能接收的 %2，所以只共享了开头部分</translation>
     </message>
@@ -27598,6 +28466,14 @@
     <message>
         <source>Restarting into the bootloader</source>
         <translation>正在重启进入 Bootloader</translation>
+    </message>
+    <message>
+        <source>The connection is behind, so the input was merged; some steps may be lost</source>
+        <translation>链路跟不上，输入已按种类合并，中间的步骤可能丢失</translation>
+    </message>
+    <message>
+        <source>The picture stood still: %1 repeated frames per second, sent instead of encoding it again</source>
+        <translation>画面静止：每秒 %1 个重复帧，不再重复编码同一画面</translation>
     </message>
     <message>
         <source>Frames whose screen time could not be matched: %1 per second (the measurement keeps 16)</source>
@@ -28733,10 +29609,6 @@
 <context>
     <name>gs::app::HardwareAccess</name>
     <message>
-        <source>Bluetooth scanning could not start: %1</source>
-        <translation>蓝牙扫描无法开始：%1</translation>
-    </message>
-    <message>
         <source>your logic</source>
         <translation>你的逻辑</translation>
     </message>
@@ -28766,14 +29638,6 @@
     <message>
         <source>Could not write the skill for %1.</source>
         <translation>没能为 %1 写入技能说明。</translation>
-    </message>
-    <message>
-        <source>Another program already uses the connection point %1, so AI clients cannot reach GameScrcpy</source>
-        <translation>另一个程序已经占用了连接点 %1，AI 客户端连不上 GameScrcpy</translation>
-    </message>
-    <message>
-        <source>AI clients cannot connect: %1</source>
-        <translation>AI 客户端无法连接：%1</translation>
     </message>
 </context>
 <context>
@@ -29169,8 +30033,20 @@
 <context>
     <name>gs::app::Recordings</name>
     <message>
+        <source>This recording is nearly at the most events one session file holds, so it stops when it reaches that many</source>
+        <translation>这段录像的事件数快到一个会话文件的上限了，到达上限时会停止</translation>
+    </message>
+    <message>
+        <source>This recording is nearly at the most operations one session file holds, so it stops when it reaches that many</source>
+        <translation>这段录像的操作数快到一个会话文件的上限了，到达上限时会停止</translation>
+    </message>
+    <message>
         <source>The video was not exported: %1</source>
         <translation>视频没有导出：%1</translation>
+    </message>
+    <message>
+        <source>Saved the sound %1</source>
+        <translation>已保存声音 %1</translation>
     </message>
     <message>
         <source>Saved the video %1</source>
@@ -29344,6 +30220,30 @@
     <message>
         <source>the file cannot be written</source>
         <translation>文件无法写入</translation>
+    </message>
+    <message>
+        <source>New Function</source>
+        <translation>新函数</translation>
+    </message>
+    <message>
+        <source>The old files are kept; nothing was moved.</source>
+        <translation>原来的文件都保留着，没有移动任何文件。</translation>
+    </message>
+    <message>
+        <source>The old files are in a backup next to the profile; “Undo the move” puts them back.</source>
+        <translation>原来的文件备份在方案旁边；用“撤销迁移”可以放回去。</translation>
+    </message>
+    <message>
+        <source>This file belongs to no component</source>
+        <translation>这个文件不属于任何组件</translation>
+    </message>
+    <message>
+        <source>Open the key mapping editor first</source>
+        <translation>请先打开键位编辑器</translation>
+    </message>
+    <message>
+        <source>The key mapping editor of %1 could not be opened</source>
+        <translation>打不开“%1”的键位编辑器</translation>
     </message>
     <message>
         <source>%1 is not a file of this profile</source>
@@ -29526,10 +30426,6 @@
     <message>
         <source>This template cannot be matched: its picture is empty, transparent or a single color</source>
         <translation>这个模板没法比较：图片是空的、全透明或只有一种颜色</translation>
-    </message>
-    <message>
-        <source>res/resources.json has a problem, so changes are not saved until it is fixed: %1</source>
-        <translation>res/resources.json 有问题，修好之前改动不会保存：%1</translation>
     </message>
     <message>
         <source>No phone is mirroring, so there is no picture to freeze</source>

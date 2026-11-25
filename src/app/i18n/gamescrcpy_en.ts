@@ -309,6 +309,16 @@
     </message>
 </context>
 <context>
+    <name>FailureAdvice</name>
+    <message numerus="yes">
+        <source>%n feature(s) are unavailable on this phone</source>
+        <translation>
+            <numerusform>%n feature is unavailable on this phone</numerusform>
+            <numerusform>%n features are unavailable on this phone</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>FilesPage</name>
     <message numerus="yes">
         <source>%n selected</source>
@@ -713,6 +723,13 @@
         <translation>
             <numerusform>%n more operation did not fit in the session file and was not saved</numerusform>
             <numerusform>%n more operations did not fit in the session file and were not saved</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n line(s) at the end of the recording&apos;s journal were cut short and are not in the session</source>
+        <translation>
+            <numerusform>%n line at the end of the recording&apos;s journal was cut short and is not in the session</numerusform>
+            <numerusform>%n lines at the end of the recording&apos;s journal were cut short and are not in the session</numerusform>
         </translation>
     </message>
 </context>
