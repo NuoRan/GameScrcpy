@@ -142,7 +142,7 @@ void writeRecordingInfo(const QString& folder, const RecordingStart& start)
     }
 }
 
-record::Container containerOf(const QJsonObject& recorded, const settings::Settings& settings)
+record::Container containerOf(const QJsonObject& recorded, const settings::Settings& chosen)
 {
     const QString named = recorded.value(QStringLiteral("container")).toString();
     if (named == u"matroska" || named == u"mkv") {
@@ -151,8 +151,8 @@ record::Container containerOf(const QJsonObject& recorded, const settings::Setti
     if (named == u"mp4") {
         return record::Container::Mp4;
     }
-    return settings.capture.container == settings::RecordingContainer::Mkv ? record::Container::Mkv
-                                                                          : record::Container::Mp4;
+    return chosen.capture.container == settings::RecordingContainer::Mkv ? record::Container::Mkv
+                                                                        : record::Container::Mp4;
 }
 
 QJsonObject readRecordingInfo(const QString& folder)
