@@ -44,6 +44,23 @@ struct PhoneEntry {
 struct FilesAvailability {
     QString name;
     bool online = false;
+    bool storage = false;
+};
+
+struct PhoneLocation {
+    QString name;
+    QString path;
+};
+
+struct PlaceGroup {
+    QString name;
+    QStringList paths;
+};
+
+struct StorageAmount {
+    int kind = 0;
+    quint64 totalBytes = 0;
+    quint64 freeBytes = 0;
 };
 
 enum class NameProblem : std::uint8_t { None, Empty, Slash, Dots, TooLong, Taken };
@@ -51,8 +68,13 @@ enum class NameProblem : std::uint8_t { None, Empty, Slash, Dots, TooLong, Taken
 [[nodiscard]] QString filesRoot();
 [[nodiscard]] QString pushFolderFor(const QString& folder);
 [[nodiscard]] std::optional<QString> phoneFolder(const QString& path);
+[[nodiscard]] std::optional<QString> phoneFolderIn(const QStringList& roots, const QString& path);
+[[nodiscard]] QString rootOf(const QStringList& roots, const QString& folder);
 [[nodiscard]] QVariantList folderCrumbs(const QString& folder);
+[[nodiscard]] QVariantList folderCrumbsIn(const QStringList& roots, const QString& folder);
 [[nodiscard]] QString fileSizeText(quint64 bytes);
+[[nodiscard]] std::vector<PlaceGroup> placeGroups(const QString& root, const QString& cardName);
+[[nodiscard]] QString sdCardRoot(const adb::AdbClient& adb, const std::string& serial);
 [[nodiscard]] NameProblem checkName(const QString& name, const QStringList& taken, const QString& current = {});
 
 class PhoneFileModel final : public QAbstractListModel
@@ -147,6 +169,7 @@ class PhoneFiles final : public QObject
     Q_PROPERTY(bool online READ online NOTIFY stateChanged FINAL)
     Q_PROPERTY(QString folder READ folder NOTIFY folderChanged FINAL)
     Q_PROPERTY(QVariantList crumbs READ crumbs NOTIFY folderChanged FINAL)
+    Q_PROPERTY(QVariantList places READ places NOTIFY placesChanged FINAL)
     Q_PROPERTY(bool canGoUp READ canGoUp NOTIFY folderChanged FINAL)
     Q_PROPERTY(QAbstractItemModel* entries READ entries CONSTANT FINAL)
     Q_PROPERTY(QAbstractItemModel* transfers READ transfers CONSTANT FINAL)
@@ -167,6 +190,9 @@ class PhoneFiles final : public QObject
     Q_PROPERTY(int dragCount READ dragCount NOTIFY dragChanged FINAL)
     Q_PROPERTY(QStringList dragUrls READ dragUrls NOTIFY dragChanged FINAL)
     Q_PROPERTY(QUrl downloadsFolder READ downloadsFolder CONSTANT FINAL)
+    Q_PROPERTY(QVariantList storage READ storage NOTIFY storageChanged FINAL)
+    Q_PROPERTY(QVariantList places READ places NOTIFY placesChanged FINAL)
+    Q_PROPERTY(QString storageText READ storageText NOTIFY storageChanged FINAL)
 
 public:
     static constexpr qint64 kDragLimit = 200LL * 1024 * 1024;
@@ -178,6 +204,8 @@ public:
         std::function<FilesAvailability(const QString& serial)> availability;
         std::function<QString()> lastFolder;
         std::function<void(const QString& folder)> rememberFolder;
+        std::function<std::uint32_t()> next;
+        std::function<bool(const QString& serial, std::uint32_t requestId)> storage;
     };
 
     PhoneFiles(adb::AdbClient adb, FileTransfers& transfers, Source source, std::filesystem::path dragFolder,
@@ -195,7 +223,8 @@ public:
     [[nodiscard]] QString phoneName() const { return m_availability.name; }
     [[nodiscard]] bool online() const noexcept { return !m_serial.isEmpty() && m_availability.online; }
     [[nodiscard]] const QString& folder() const noexcept { return m_folder; }
-    [[nodiscard]] QVariantList crumbs() const { return folderCrumbs(m_folder); }
+    [[nodiscard]] QStringList roots() const;
+    [[nodiscard]] QVariantList crumbs() const { return folderCrumbsIn(roots(), m_folder); }
     [[nodiscard]] bool canGoUp() const;
     [[nodiscard]] QAbstractItemModel* entries() { return &m_model; }
     [[nodiscard]] QAbstractItemModel* transfers() { return &m_transferModel; }
@@ -218,6 +247,9 @@ public:
     [[nodiscard]] int dragCount() const noexcept { return static_cast<int>(m_dragOrder.size()); }
     [[nodiscard]] QStringList dragUrls() const { return m_dragUrls; }
     [[nodiscard]] QUrl downloadsFolder() const;
+    [[nodiscard]] QVariantList storage() const;
+    [[nodiscard]] QVariantList places() const;
+    [[nodiscard]] QString storageText() const;
 
     Q_INVOKABLE void open(const QString& serial);
     Q_INVOKABLE void close();
@@ -243,6 +275,8 @@ public:
     Q_INVOKABLE QString sizeText(double bytes) const;
 
     void refreshAvailability();
+    void storageArrived(std::uint32_t requestId, const std::vector<StorageAmount>& amounts);
+    void storageFailed(std::uint32_t requestId);
 
 signals:
     void openedChanged();
@@ -251,6 +285,8 @@ signals:
     void selectionChanged();
     void transfersChanged();
     void dragChanged();
+    void storageChanged();
+    void placesChanged();
     void notice(const QString& text, const QString& tone);
 
 private:
@@ -265,6 +301,10 @@ private:
     void dragUpdated(const TransferJob& job);
     void resetDrag();
     void cleanDragFolders() const;
+    void madeFolder(const QString& serial, bool ok, const QString& text);
+    void askStorage();
+    void probePlaces();
+    void probeAgain();
 
     static inline PhoneFiles* s_instance = nullptr;
 
@@ -292,6 +332,12 @@ private:
     std::map<qint64, QString> m_dragFiles;
     double m_dragTotal = 0;
     QStringList m_dragUrls;
+    std::uint32_t m_storageRequest = 0;
+    bool m_placesBusy = false;
+    bool m_placesAgain = false;
+    std::vector<StorageAmount> m_storage;
+    std::vector<PhoneLocation> m_places;
+    QString m_sdCardRoot;
     std::mutex m_mutex;
     std::condition_variable_any m_wake;
     std::deque<std::function<void()>> m_tasks;

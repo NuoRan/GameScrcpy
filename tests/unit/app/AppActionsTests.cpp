@@ -339,6 +339,35 @@ TEST_CASE("a package action runs one command and turns the answer into a reason"
     CHECK(phone.commands.size() == sent);
 }
 
+TEST_CASE("R12: an app is opened on its own settings page, and a refusal is explained")
+{
+    CHECK(gs::app::appInfoCommand(QStringLiteral("com.example.game")).value_or("") ==
+          "am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:com.example.game");
+    CHECK_FALSE(gs::app::appInfoCommand(QStringLiteral("com.example;reboot")).has_value());
+    CHECK_FALSE(gs::app::appInfoCommand(QString()).has_value());
+
+    FakePhone phone;
+    const auto opened = gs::app::runAppInfo(phone.access(), QStringLiteral("A"), QStringLiteral("com.example.game"), {});
+    CHECK(opened.ok);
+    CHECK(opened.reason.isEmpty());
+    CHECK(phone.commands ==
+          std::vector<std::string>{"A: am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d "
+                                   "package:com.example.game"});
+
+    phone.answer = [](const std::string&) -> adb::AdbResult<adb::ShellResult> {
+        return said("", 1, "Error: Activity not started, unable to resolve Intent\n");
+    };
+    const auto refused = gs::app::runAppInfo(phone.access(), QStringLiteral("A"), QStringLiteral("com.example.game"), {});
+    CHECK_FALSE(refused.ok);
+    CHECK(refused.reason == AppActions::tr("The phone did not open the app's settings"));
+    CHECK(refused.detail == QStringLiteral("Error: Activity not started, unable to resolve Intent"));
+
+    phone.answer = [](const std::string&) { return unreachable(); };
+    const auto lost = gs::app::runAppInfo(phone.access(), QStringLiteral("A"), QStringLiteral("com.example.game"), {});
+    CHECK_FALSE(lost.ok);
+    CHECK(lost.reason == AppActions::tr("The phone did not answer"));
+}
+
 TEST_CASE("an install copies the APK, installs it, removes the copy and reports each step")
 {
     QTemporaryDir dir;

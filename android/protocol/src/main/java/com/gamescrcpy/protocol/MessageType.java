@@ -40,6 +40,7 @@ public enum MessageType {
     SET_SHOW_TOUCHES(0x030A, "SetShowTouches", Messages.SetShowTouches::new),
     SUBSCRIBE_STATUS(0x030B, "SubscribeStatus", Messages.SubscribeStatus::new),
     START_HOME(0x030C, "StartHome", Messages.StartHome::new),
+    REQUEST_STORAGE(0x030D, "RequestStorage", Messages.RequestStorage::new),
 
     PING(0x0401, "Ping", Messages.Ping::new),
     GOODBYE(0x0402, "Goodbye", Messages.Goodbye::new),
@@ -75,6 +76,7 @@ public enum MessageType {
     APP_ICON(0x8502, "AppIcon", Messages.AppIcon::new),
     SCREENSHOT(0x8503, "Screenshot", Messages.Screenshot::new),
     REQUEST_FAILED(0x8504, "RequestFailed", Messages.RequestFailed::new),
+    STORAGE(0x8505, "Storage", Messages.Storage::new),
 
     COMPANION_WELCOME(0x8601, "CompanionWelcome", Messages.CompanionWelcome::new),
     OVERLAY_CHANGED(0x8602, "OverlayChanged", Messages.OverlayChanged::new),

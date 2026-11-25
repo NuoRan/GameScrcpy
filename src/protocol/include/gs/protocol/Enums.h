@@ -91,6 +91,7 @@ enum class NoticeTopic : std::uint8_t {
 enum class AudioStatus : std::uint8_t { Available = 0, UnsupportedAndroid = 1, CaptureFailed = 2 };
 enum class ChannelId : std::uint8_t { Video = 1, Audio = 2, Bulk = 3 };
 enum class ScreenshotFormat : std::uint8_t { Png = 0 };
+enum class StorageKind : std::uint8_t { Internal = 0, Removable = 1 };
 enum class MediaKind : std::uint8_t { Session = 0, Config = 1, Frame = 2 };
 enum class OverlayStatus : std::uint8_t { Granted = 0, NoPermission = 1, Failed = 2 };
 enum class ImeAction : std::uint8_t {
@@ -310,6 +311,14 @@ template <>
 struct EnumTraits<ScreenshotFormat> {
     static constexpr std::array<EnumEntry<ScreenshotFormat>, 1> entries{{
         {ScreenshotFormat::Png, "png"},
+    }};
+};
+
+template <>
+struct EnumTraits<StorageKind> {
+    static constexpr std::array<EnumEntry<StorageKind>, 2> entries{{
+        {StorageKind::Internal, "internal"},
+        {StorageKind::Removable, "removable"},
     }};
 };
 

@@ -80,6 +80,7 @@ public:
     bool requestAppList(std::uint32_t requestId);
     bool requestAppIcon(std::uint32_t requestId, const QString& package, int sizePx);
     bool requestScreenshot(std::uint32_t requestId, std::uint32_t displayId = 0);
+    bool requestStorage(std::uint32_t requestId);
     bool startApp(const QString& package, bool forceStop = false);
     bool startHome();
     bool resizeAppDisplay(const QSize& size);
@@ -154,6 +155,7 @@ signals:
     void appsListed(std::uint32_t requestId, const std::vector<gs::protocol::AppEntry>& apps);
     void appIconArrived(std::uint32_t requestId, const QString& package, const QByteArray& png);
     void screenshotArrived(std::uint32_t requestId, const QImage& image);
+    void storageArrived(std::uint32_t requestId, const std::vector<gs::protocol::StorageVolume>& volumes);
     void bulkRequestFailed(std::uint32_t requestId, gs::protocol::ErrorCode code, const QString& message);
     void touchUnavailable();
     void inputRefused(const QString& problem);

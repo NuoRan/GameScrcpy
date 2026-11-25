@@ -65,8 +65,10 @@ struct InstallJob {
 [[nodiscard]] QString packageActionName(PackageAction action);
 [[nodiscard]] bool actionAllowed(PackageAction action, bool system, bool enabled);
 [[nodiscard]] std::optional<std::string> packageCommand(PackageAction action, const QString& package);
+[[nodiscard]] std::optional<std::string> appInfoCommand(const QString& package);
 [[nodiscard]] std::string remoteApkPath(quint64 job);
 [[nodiscard]] std::string installCommand(std::string_view remote);
+[[nodiscard]] std::string removeCommand(std::string_view remote);
 [[nodiscard]] std::string removeCommand(std::string_view remote);
 [[nodiscard]] PmResult parsePmResult(std::string_view out, std::string_view err);
 [[nodiscard]] PmResult judgeAction(PackageAction action, const adb::ShellResult& result);
@@ -75,6 +77,8 @@ struct InstallJob {
                                         double done, double total, const QString& message);
 [[nodiscard]] ActionOutcome runPackageAction(const PhoneAccess& phone, const QString& serial, PackageAction action,
                                              const QString& package, const std::stop_token& stop);
+[[nodiscard]] ActionOutcome runAppInfo(const PhoneAccess& phone, const QString& serial, const QString& package,
+                                       const std::stop_token& stop);
 void runInstall(const PhoneAccess& phone, const InstallJob& job, const std::function<void(const QVariantMap&)>& report,
                 const std::stop_token& stop);
 [[nodiscard]] PhoneAccess phoneAccess(adb::AdbClient adb);
@@ -88,6 +92,7 @@ public:
     ~AppActions() override;
 
     quint64 act(const QString& serial, PackageAction action, const QString& package);
+    quint64 openInfo(const QString& serial, const QString& package);
     quint64 install(const QString& serial, const QString& apkPath);
     quint64 refuse(const QString& serial, const QString& apkPath, const QString& message);
     quint64 refuseAction(const QString& serial, PackageAction action, const QString& package, const QString& reason);
@@ -95,6 +100,7 @@ public:
 
 signals:
     void actionFinished(quint64 id, const QString& serial, const QString& package, bool ok, const QString& reason);
+    void infoOpened(quint64 id, const QString& serial, const QString& package, bool ok, const QString& reason);
     void installUpdated(const QVariantMap& job);
 
 private:
@@ -102,6 +108,7 @@ private:
         quint64 id = 0;
         QString serial;
         bool install = false;
+        bool info = false;
         PackageAction action = PackageAction::ForceStop;
         QString package;
         std::filesystem::path apk;

@@ -719,6 +719,78 @@
         "message": "the bulk channel is not open"
       },
       "hex": "850400000024000000070009001c7468652062756c6b206368616e6e656c206973206e6f74206f70656e"
+    },
+    {
+      "name": "storage-internal-and-removable",
+      "message": "Storage",
+      "channel": "bulk",
+      "direction": "toClient",
+      "fields": {
+        "requestId": 1,
+        "volumes": [
+          {
+            "kind": "internal",
+            "totalBytes": "255443812352",
+            "freeBytes": "103079215104"
+          },
+          {
+            "kind": "removable",
+            "totalBytes": "127865454592",
+            "freeBytes": "63872719253"
+          }
+        ]
+      },
+      "hex": "8505000000270000000102000000003b79a340000000001800000000010000001dc56000000000000edf1c5995"
+    },
+    {
+      "name": "storage-internal-only",
+      "message": "Storage",
+      "channel": "bulk",
+      "direction": "toClient",
+      "fields": {
+        "requestId": 2,
+        "volumes": [
+          {
+            "kind": "internal",
+            "totalBytes": "0",
+            "freeBytes": "0"
+          }
+        ]
+      },
+      "hex": "85050000001600000002010000000000000000000000000000000000"
+    },
+    {
+      "name": "storage-empty",
+      "message": "Storage",
+      "channel": "bulk",
+      "direction": "toClient",
+      "fields": {
+        "requestId": 3,
+        "volumes": []
+      },
+      "hex": "8505000000050000000300"
+    },
+    {
+      "name": "storage-extremes",
+      "message": "Storage",
+      "channel": "bulk",
+      "direction": "toClient",
+      "fields": {
+        "requestId": 4294967295,
+        "volumes": [
+          {
+            "kind": "internal",
+            "totalBytes": "18446744073709551615",
+            "freeBytes": "18446744073709551614"
+          },
+          {
+            "kind": "removable",
+            "totalBytes": "1",
+            "freeBytes": "0"
+          }
+        ]
+      },
+      "hex": "850500000027ffffffff0200fffffffffffffffffffffffffffffffe0100000000000000010000000000000000"
     }
   ]
 }

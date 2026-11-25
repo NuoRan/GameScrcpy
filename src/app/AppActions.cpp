@@ -178,6 +178,14 @@ std::string remoteApkPath(quint64 job)
     return std::format("/data/local/tmp/gs-install-{}.apk", job);
 }
 
+std::optional<std::string> appInfoCommand(const QString& package)
+{
+    if (!validPackageName(package)) {
+        return std::nullopt;
+    }
+    return "am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:" + package.toStdString();
+}
+
 std::string installCommand(std::string_view remote)
 {
     return std::format("pm install -r -t {}", remote);
@@ -274,6 +282,30 @@ ActionOutcome runPackageAction(const PhoneAccess& phone, const QString& serial, 
     return {.ok = judged.ok, .reason = judged.ok ? QString() : failureReason(judged.code), .detail = detailOf(*result)};
 }
 
+ActionOutcome runAppInfo(const PhoneAccess& phone, const QString& serial, const QString& package,
+                         const std::stop_token& stop)
+{
+    const std::optional<std::string> command = appInfoCommand(package);
+    if (!command) {
+        return {.ok = false, .reason = AppActions::tr("Not a valid package name"), .detail = package};
+    }
+    if (!phone.run) {
+        return {.ok = false, .reason = AppActions::tr("The phone did not answer"), .detail = {}};
+    }
+    const adb::AdbResult<adb::ShellResult> result = phone.run(serial.toStdString(), *command, stop);
+    if (!result) {
+        return {.ok = false,
+                .reason = AppActions::tr("The phone did not answer"),
+                .detail = QString::fromStdString(result.error().message)};
+    }
+    if (result->exitCode != 0) {
+        return {.ok = false,
+                .reason = AppActions::tr("The phone did not open the app's settings"),
+                .detail = detailOf(*result)};
+    }
+    return {.ok = true, .reason = {}, .detail = detailOf(*result)};
+}
+
 void runInstall(const PhoneAccess& phone, const InstallJob& job, const std::function<void(const QVariantMap&)>& report,
                 const std::stop_token& stop)
 {
@@ -365,6 +397,14 @@ quint64 AppActions::act(const QString& serial, PackageAction action, const QStri
     return enqueue({.serial = serial, .install = false, .action = action, .package = package});
 }
 
+quint64 AppActions::openInfo(const QString& serial, const QString& package)
+{
+    if (serial.isEmpty() || !validPackageName(package)) {
+        return 0;
+    }
+    return enqueue({.serial = serial, .info = true, .package = package});
+}
+
 quint64 AppActions::install(const QString& serial, const QString& apkPath)
 {
     if (serial.isEmpty()) {
@@ -420,7 +460,9 @@ void AppActions::start(Job job)
                     },
                     stop);
             } else {
-                ActionOutcome outcome = runPackageAction(phone, job.serial, job.action, job.package, stop);
+                ActionOutcome outcome = job.info
+                                            ? runAppInfo(phone, job.serial, job.package, stop)
+                                            : runPackageAction(phone, job.serial, job.action, job.package, stop);
                 QMetaObject::invokeMethod(
                     this, [this, job, outcome = std::move(outcome)] { acted(job, outcome); }, Qt::QueuedConnection);
             }
@@ -430,6 +472,16 @@ void AppActions::start(Job job)
 
 void AppActions::acted(const Job& job, const ActionOutcome& outcome)
 {
+    if (job.info) {
+        if (outcome.ok) {
+            qInfo("the settings of %s are open on %s", qUtf8Printable(job.package), qUtf8Printable(job.serial));
+        } else {
+            qWarning("the settings of %s could not be opened on %s: %s (%s)", qUtf8Printable(job.package),
+                     qUtf8Printable(job.serial), qUtf8Printable(outcome.reason), qUtf8Printable(outcome.detail));
+        }
+        emit infoOpened(job.id, job.serial, job.package, outcome.ok, outcome.reason);
+        return;
+    }
     if (outcome.ok) {
         qInfo("%s %s on %s", qUtf8Printable(packageActionName(job.action)), qUtf8Printable(job.package),
               qUtf8Printable(job.serial));

@@ -282,6 +282,7 @@ public:
     [[nodiscard]] AppAvailability appAvailability(const QString& serial) const;
     bool requestApps(const QString& serial, std::uint32_t requestId);
     bool requestAppIcon(const QString& serial, std::uint32_t requestId, const QString& package, int sizePx);
+    bool requestStorage(const QString& serial, std::uint32_t requestId);
     [[nodiscard]] std::uint32_t nextBulkRequest();
     void launchApp(const QString& serial, const QString& package, const QString& label, bool independent,
                    const QString& target = {});
@@ -805,6 +806,7 @@ private:
     [[nodiscard]] QString adbRefusal(const QString& serial) const;
     quint64 installOn(const QString& serial, const QString& apkPath);
     quint64 startAppAction(const QString& serial, PackageAction action, const QString& package);
+    quint64 openAppInfo(const QString& serial, const QString& package);
     void finishScreenshot(std::uint32_t requestId, const QImage& image);
     void dropScreenshots(SessionController* controller, const QString& problem);
     void openAppDisplay(const Row& phone, const QString& package, const QString& label, bool desktop = false);

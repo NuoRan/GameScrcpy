@@ -17,6 +17,8 @@ constexpr Template kTemplates[] = {
     {"files.not-connected", QT_TRANSLATE_NOOP("Problem", "Connect this phone with USB debugging or wireless debugging to see its files"), 0},
     {"files.folder-unreadable", QT_TRANSLATE_NOOP("Problem", "This folder could not be read"), 0},
     {"files.make-folder-failed", QT_TRANSLATE_NOOP("Problem", "The folder %1 could not be made"), 1},
+    {"files.folder-taken", QT_TRANSLATE_NOOP("Problem", "The folder %1 is already there"), 1},
+    {"files.folder-not-permitted", QT_TRANSLATE_NOOP("Problem", "The folder %1 cannot be made here"), 1},
     {"files.rename-failed", QT_TRANSLATE_NOOP("Problem", "%1 could not be renamed"), 1},
     {"files.delete-failed", QT_TRANSLATE_NOOP("Problem", "The selected items could not be deleted"), 0},
     {"files.upload-failed-why", QT_TRANSLATE_NOOP("Problem", "%1 could not be uploaded: %2"), 2},

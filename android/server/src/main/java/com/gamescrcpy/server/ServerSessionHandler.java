@@ -20,6 +20,7 @@ import com.gamescrcpy.protocol.Messages.RequestAppList;
 import com.gamescrcpy.protocol.Messages.RequestFailed;
 import com.gamescrcpy.protocol.Messages.RequestKeyFrame;
 import com.gamescrcpy.protocol.Messages.RequestScreenshot;
+import com.gamescrcpy.protocol.Messages.RequestStorage;
 import com.gamescrcpy.protocol.Messages.ResizeDisplay;
 import com.gamescrcpy.protocol.Messages.RestartVideo;
 import com.gamescrcpy.protocol.Messages.Scroll;
@@ -56,6 +57,7 @@ import com.gamescrcpy.server.device.ScreenStateReporter;
 import com.gamescrcpy.server.device.ScreenshotService;
 import com.gamescrcpy.server.device.ShowTouches;
 import com.gamescrcpy.server.device.StayAwake;
+import com.gamescrcpy.server.device.StorageService;
 import com.gamescrcpy.server.device.SystemPanels;
 import com.gamescrcpy.server.device.DisplaySnapshot;
 import com.gamescrcpy.server.input.InjectionReports;
@@ -86,6 +88,7 @@ import com.gamescrcpy.server.wrappers.ScreenStateWatcher;
 import com.gamescrcpy.server.wrappers.Screenshots;
 import com.gamescrcpy.server.wrappers.StatusBar;
 import com.gamescrcpy.server.wrappers.SystemSettings;
+import com.gamescrcpy.server.wrappers.Volumes;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -111,6 +114,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
     private final UhidManager uhid;
     private final BulkRequests bulkRequests;
     private final ScreenshotService screenshots;
+    private final StorageService storage;
     private final DeviceStatusSampler status;
     private final SystemPanels panels;
     private final Map<Integer, DisplaySnapshot> reported = new HashMap<>();
@@ -243,6 +247,13 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
                     "lossless screenshots cannot be taken: " + e.getMessage(), e);
         }
         this.screenshots = screenshotService;
+        StorageService storageService = null;
+        try {
+            storageService = new StorageService(Volumes.create(), bulkRequests);
+        } catch (PlatformException e) {
+            Log.w("the storage amounts cannot be read: " + e.getMessage(), e);
+        }
+        this.storage = storageService;
         final DeviceStatusSampler.Battery batteryReading = batteryBroadcast();
         this.status = new DeviceStatusSampler(batteryReading != null ? batteryReading : () -> null,
                 DeviceStatusSampler::readProcStat, this::send);
@@ -290,6 +301,9 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         }
         if (screenshots != null) {
             capabilities |= Constants.CAPABILITY_SCREENSHOT;
+        }
+        if (storage != null) {
+            capabilities |= Constants.CAPABILITY_STORAGE;
         }
         capabilities |= Constants.CAPABILITY_DEVICE_STATUS;
         return capabilities;
@@ -488,6 +502,12 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
             } else {
                 answerUnavailable(request.requestId, "lossless screenshots cannot be taken on this phone");
             }
+        } else if (message instanceof RequestStorage request) {
+            if (storage != null) {
+                storage.read(request);
+            } else {
+                answerUnavailable(request.requestId, "the storage amounts of this phone cannot be read");
+            }
         } else if (message instanceof StartApp start) {
             if (apps != null) {
                 apps.start(start);
@@ -630,6 +650,9 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         }
         if (screenshots != null) {
             screenshots.close();
+        }
+        if (storage != null) {
+            storage.close();
         }
         status.close();
         bulkRequests.close();

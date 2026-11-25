@@ -20,6 +20,7 @@ import com.gamescrcpy.protocol.Enums.OrientationMode;
 import com.gamescrcpy.protocol.Enums.OverlayStatus;
 import com.gamescrcpy.protocol.Enums.ScreenshotFormat;
 import com.gamescrcpy.protocol.Enums.ScreenshotProblem;
+import com.gamescrcpy.protocol.Enums.StorageKind;
 import com.gamescrcpy.protocol.Enums.SystemPanelAction;
 import com.gamescrcpy.protocol.Enums.TouchAction;
 import com.gamescrcpy.protocol.Enums.VideoCodec;
@@ -701,6 +702,17 @@ public final class Messages {
         }
     }
 
+    public static final class RequestStorage implements Message {
+        public long requestId;
+
+        @Override public MessageType type() { return MessageType.REQUEST_STORAGE; }
+
+        @Override
+        public void visit(FieldVisitor v) {
+            requestId = v.u32("requestId", requestId);
+        }
+    }
+
     public static final class Ping implements Message {
         public long nonce;
         public long clientTimeUs;
@@ -988,6 +1000,46 @@ public final class Messages {
             requestId = v.u32("requestId", requestId);
             code = v.enumeration("code", code, ErrorCode.CODEC);
             message = v.str16("message", message, Constants.MAX_MESSAGE);
+        }
+    }
+
+    public static final class StorageVolume implements Struct {
+        public StorageKind kind = StorageKind.INTERNAL;
+        public long totalBytes;
+        public long freeBytes;
+
+        @Override
+        public void visit(FieldVisitor v) {
+            kind = v.enumeration("kind", kind, StorageKind.CODEC);
+            totalBytes = v.u64("totalBytes", totalBytes);
+            freeBytes = v.u64("freeBytes", freeBytes);
+        }
+    }
+
+    public static final class Storage implements Message {
+        public static final int MAX_VOLUMES = 2;
+
+        public long requestId;
+        public final StructList<StorageVolume> volumes = new StructList<>(StorageVolume::new);
+
+        @Override public MessageType type() { return MessageType.STORAGE; }
+
+        @Override
+        public void visit(FieldVisitor v) {
+            requestId = v.u32("requestId", requestId);
+            v.list8("volumes", volumes, 0, MAX_VOLUMES);
+        }
+
+        @Override
+        public boolean isValid() {
+            for (int i = 0; i < volumes.size(); ++i) {
+                for (int j = i + 1; j < volumes.size(); ++j) {
+                    if (volumes.get(i).kind == volumes.get(j).kind) {
+                        return false;
+                    }
+                }
+            }
+            return true;
         }
     }
 

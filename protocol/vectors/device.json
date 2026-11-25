@@ -385,6 +385,26 @@
       "direction": "toServer",
       "fields": {},
       "hex": "030c00000000"
+    },
+    {
+      "name": "request-storage-typical",
+      "message": "RequestStorage",
+      "channel": "control",
+      "direction": "toServer",
+      "fields": {
+        "requestId": 1
+      },
+      "hex": "030d0000000400000001"
+    },
+    {
+      "name": "request-storage-max",
+      "message": "RequestStorage",
+      "channel": "control",
+      "direction": "toServer",
+      "fields": {
+        "requestId": 4294967295
+      },
+      "hex": "030d00000004ffffffff"
     }
   ]
 }

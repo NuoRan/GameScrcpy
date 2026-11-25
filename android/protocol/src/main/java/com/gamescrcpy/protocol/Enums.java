@@ -151,6 +151,22 @@ public final class Enums {
         @Override public String specName() { return name; }
     }
 
+    public enum StorageKind implements WireEnum {
+        INTERNAL(0, "internal"), REMOVABLE(1, "removable");
+
+        public static final EnumCodec<StorageKind> CODEC = EnumCodec.u8(StorageKind.class);
+        private final int value;
+        private final String name;
+
+        StorageKind(int value, String name) {
+            this.value = value;
+            this.name = name;
+        }
+
+        @Override public int wireValue() { return value; }
+        @Override public String specName() { return name; }
+    }
+
     public enum NoticeLevel implements WireEnum {
         INFO(0, "info"), WARNING(1, "warning"), ERROR(2, "error");
 
