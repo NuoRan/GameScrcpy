@@ -468,7 +468,6 @@ private:
     QString m_replayNote;
     QString m_replayName;
     LogicTests m_tests;
-    LogicUsage m_usage;
     QTimer m_checkDelay;
     QTimer m_settle;
     QFileSystemWatcher m_watcher;
@@ -491,6 +490,7 @@ private:
     QString m_lastError;
     QImage m_thumbnail;
     ScriptConsoleModel m_console;
+    LogicUsage m_usage;
     QTimer m_live;
     DebugRecord m_record;
     QTimer m_debugFrames;
