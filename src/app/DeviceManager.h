@@ -20,6 +20,7 @@
 #include "NoticeGate.h"
 #include "PictureTouch.h"
 #include "ProblemText.h"
+#include "ProfileApply.h"
 #include "ProvidedDevice.h"
 #include "ScriptWorkbenchConsole.h"
 #include "ScreenshotWaits.h"
@@ -332,6 +333,7 @@ public:
     Q_INVOKABLE void scrollPicture(const QString& serial, double dx, double dy);
     Q_INVOKABLE void focusPicture(const QString& serial);
     Q_INVOKABLE void useProfile(const QString& serial, const QString& id);
+    ProfileApplyResult applyProfileById(const QString& serial, const QString& id);
     Q_INVOKABLE void closeStart(const QString& serial, const QString& package);
     Q_INVOKABLE void answerPrompt(const QString& serial, quint64 request, const QString& json);
     Q_INVOKABLE void setPrompting(const QString& serial, bool on);

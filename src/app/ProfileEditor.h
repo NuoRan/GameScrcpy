@@ -76,6 +76,8 @@ public:
     void markSaved();
     void setLogic(QString folder, QString blocked, LogicFolder ensure);
     [[nodiscard]] QString logicBlocked() const { return m_logicBlocked; }
+    [[nodiscard]] QVariantMap unsavedSummary() const;
+    Q_INVOKABLE QVariantMap unsavedChanges() const { return unsavedSummary(); }
     [[nodiscard]] bool logicShown() const noexcept { return m_logicShown; }
     [[nodiscard]] QObject* logic() const noexcept { return m_logic.data(); }
     void attachLogic(QObject* logic);

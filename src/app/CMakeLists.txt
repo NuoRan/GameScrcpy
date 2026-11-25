@@ -415,12 +415,17 @@ qt_add_qml_module(GameScrcpy
         PictureZoom.h
         PointerMerge.cpp
         PointerMerge.h
+        ProfileApply.h
         ProfileEditor.cpp
         ProfileEditor.h
+        ProfileExport.cpp
+        ProfileExport.h
         ProfileForm.cpp
         ProfileForm.h
         ProfileLibrary.cpp
         ProfileLibrary.h
+        ProfileStats.cpp
+        ProfileStats.h
         ProblemText.cpp
         ProblemText.h
         ProblemTextDevices.cpp
