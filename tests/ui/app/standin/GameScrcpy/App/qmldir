@@ -1,6 +1,7 @@
 module GameScrcpy.App
 singleton AppInfo 1.0 AppInfo.qml
 singleton AppSettings 1.0 AppSettings.qml
+AdbConsole 1.0 AdbConsole.qml
 singleton AiAssistant 1.0 AiAssistant.qml
 singleton AiChats 1.0 AiChats.qml
 singleton AiConversation 1.0 AiConversation.qml

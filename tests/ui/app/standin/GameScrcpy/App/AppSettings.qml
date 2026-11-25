@@ -6,6 +6,7 @@ QtObject {
     property var values: ({})
     property var overrides: ({})
     property var deviceValues: ({})
+    property var calls: []
     property int globalWrites: 0
     property int deviceWrites: 0
 
@@ -72,6 +73,7 @@ QtObject {
     }
 
     function placeWindow(window, which) {
+        calls = calls.concat([{ call: "placeWindow", which: which }])
         return false
     }
 

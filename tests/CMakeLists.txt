@@ -520,6 +520,7 @@ if(GS_BUILD_APP)
         SOURCES
             unit/app/main.cpp
             unit/adb/FakeAdbServer.h
+            unit/app/AdbConsoleTests.cpp
             unit/app/AiAssistantTests.cpp
             unit/app/AiChatsTests.cpp
             unit/app/AiConversationTests.cpp
@@ -652,6 +653,8 @@ if(GS_BUILD_APP)
             unit/app/ExtensionUpdatesTests.cpp
             unit/app/ConvertersTests.cpp
             unit/ext/PeImage.h
+            "${PROJECT_SOURCE_DIR}/src/app/AdbConsole.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/AdbConsole.h"
             "${PROJECT_SOURCE_DIR}/src/app/AiAssistant.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/AiAssistant.h"
             "${PROJECT_SOURCE_DIR}/src/app/AiChats.cpp"
@@ -1129,7 +1132,7 @@ if(GS_BUILD_APP)
                                    ui/app/tst_device_card.qml ui/app/tst_settings_scope.qml
                                    ui/app/tst_component_settings.qml ui/app/tst_tasks_page.qml ui/app/tst_extension_page.qml
                                    ui/app/tst_speech_settings.qml ui/app/tst_device_facts.qml ui/app/tst_scroll_reveal.qml
-                                   ui/app/tst_ai_window.qml)
+                                   ui/app/tst_ai_window.qml ui/app/tst_adb_console.qml)
     target_link_libraries(gs_app_ui_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin
