@@ -66,6 +66,8 @@ public:
     void forceTouchBackend(std::optional<TouchBackend> backend) noexcept { m_forcedTouch = backend; }
     void setPictureSource(settings::PictureSource source) noexcept { m_pictureSource = source; }
     [[nodiscard]] settings::PictureSource pictureSource() const noexcept { return m_pictureSource; }
+    void setHeadless(bool headless) noexcept { m_headless = headless; }
+    [[nodiscard]] bool headless() const noexcept { return m_headless; }
     void setTouchMethods(TouchMethodSource* methods) noexcept { m_touchMethods = methods; }
     [[nodiscard]] const QString& extensionTouchProblem() const noexcept { return m_extensionTouchProblem; }
     void setUsbPhone(std::optional<platform::UsbPhone> phone) { m_usbPhone = std::move(phone); }
@@ -248,6 +250,7 @@ private:
     std::optional<TouchBackend> m_forcedTouch;
     TouchBackend m_touchBackend = TouchBackend::Injection;
     settings::PictureSource m_pictureSource = settings::PictureSource::Phone;
+    bool m_headless = false;
     std::unique_ptr<NoTouchSink> m_noTouch;
     bool m_touchNoted = false;
     bool m_touchMissing = false;

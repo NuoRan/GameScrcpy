@@ -65,6 +65,11 @@ DevicePresentation DevicePresentation::of(SessionPhase phase, const std::optiona
     }
 }
 
+DevicePresentation DevicePresentation::withoutWindow()
+{
+    return {tr("Connected, not mirroring"), Tone::Ok, -1, false, 0};
+}
+
 QString DevicePresentation::toneName(Tone tone)
 {
     switch (tone) {

@@ -54,6 +54,10 @@ public:
 
     void retryAdb() override { calls.append(QStringLiteral("retry")); }
     void connectDevice(const QString& serial) override { calls.append(QStringLiteral("connect ") + serial); }
+    void connectWithoutWindow(const QString& serial) override
+    {
+        calls.append(QStringLiteral("connect-headless ") + serial);
+    }
     void disconnectDevice(const QString& serial) override { calls.append(QStringLiteral("disconnect ") + serial); }
     void showWindow(const QString& serial) override { calls.append(QStringLiteral("show ") + serial); }
     void setTransport(const QString& serial, int transport) override
@@ -265,6 +269,41 @@ TEST_CASE("device commands are available as the device's state allows, and act o
     CHECK_FALSE(commands.trigger(QStringLiteral("device.back"), QStringLiteral("A")));
     CHECK(host.calls == QStringList{QStringLiteral("connect A"), QStringLiteral("key B 4"), QStringLiteral("key B 3"),
                                     QStringLiteral("key B 187")});
+}
+
+TEST_CASE("R12: a phone can connect without mirroring, and a headless session counts as served but not as mirroring")
+{
+    FakeHost host;
+    DeviceFacts& phone = host.add(QStringLiteral("A"));
+    phone.canConnectWithoutWindow = true;
+    Commands commands(host);
+    CHECK(commands.isEnabled(QStringLiteral("device.connectWithoutWindow"), QStringLiteral("A")));
+    CHECK_FALSE(commands.isEnabled(QStringLiteral("device.connectWithoutWindow"), QStringLiteral("missing")));
+    CHECK(commands.trigger(QStringLiteral("device.connectWithoutWindow"), QStringLiteral("A")));
+    CHECK(host.calls == QStringList{QStringLiteral("connect-headless A")});
+
+    host.calls.clear();
+    host.list.front().canConnectWithoutWindow = false;
+    CHECK_FALSE(commands.isEnabled(QStringLiteral("device.connectWithoutWindow"), QStringLiteral("A")));
+
+    DeviceFacts headless;
+    headless.serial = QStringLiteral("B");
+    headless.headless = true;
+    headless.apps = true;
+    headless.files = true;
+    headless.screenshot = true;
+    headless.screenControl = true;
+    headless.rotationControl = true;
+    headless.systemPanel = true;
+    host.list.push_back(headless);
+    CHECK_FALSE(commands.isEnabled(QStringLiteral("device.mirror"), QStringLiteral("B")));
+    CHECK_FALSE(commands.isEnabled(QStringLiteral("device.connectWithoutWindow"), QStringLiteral("B")));
+    CHECK(commands.isEnabled(QStringLiteral("device.apps"), QStringLiteral("B")));
+    CHECK(commands.isEnabled(QStringLiteral("device.files"), QStringLiteral("B")));
+    CHECK(commands.isEnabled(QStringLiteral("device.screenshot"), QStringLiteral("B")));
+    CHECK(commands.isEnabled(QStringLiteral("device.screenOff"), QStringLiteral("B")));
+    CHECK(commands.isEnabled(QStringLiteral("device.home"), QStringLiteral("B")) == false);
+    CHECK(commands.isEnabled(QStringLiteral("mirror.record"), QStringLiteral("B")) == false);
 }
 
 TEST_CASE("toggles report their state and name what they will do")

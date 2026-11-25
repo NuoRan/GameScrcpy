@@ -100,6 +100,19 @@ TEST_CASE("a phone seen only over AOA is ready with its driver, asks for it with
     CHECK(DevicePresentation::ofAoa(SessionPhase::Failed, failure, DeviceReach::Online, true).failed);
 }
 
+TEST_CASE("R12: a session without a window says so, and is ready and live-toned without a stage")
+{
+    const auto shown = DevicePresentation::withoutWindow();
+    CHECK(shown.tone == Tone::Ok);
+    CHECK(shown.pill == QStringLiteral("Connected, not mirroring"));
+    CHECK(shown.stage == -1);
+    CHECK_FALSE(shown.failed);
+    CHECK(shown.rank == 0);
+    CHECK(shown.pill != DevicePresentation::of(SessionPhase::Streaming, std::nullopt, DeviceReach::Online,
+                                               DeviceState::Device)
+                           .pill);
+}
+
 TEST_CASE("a device goes by its market name, else by its manufacturer and model")
 {
     CHECK(DevicePresentation::nameOf("Redmi K70", "Xiaomi", "23113RKC6C") == "Redmi K70");

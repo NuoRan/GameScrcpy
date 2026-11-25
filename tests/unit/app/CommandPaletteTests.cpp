@@ -61,6 +61,10 @@ public:
     {
         calls.append(QStringLiteral("connect ") + serial);
     }
+    void connectWithoutWindow(const QString& serial) override
+    {
+        calls.append(QStringLiteral("connect-headless ") + serial);
+    }
     void disconnectDevice(const QString& serial) override
     {
         calls.append(QStringLiteral("disconnect ") + serial);

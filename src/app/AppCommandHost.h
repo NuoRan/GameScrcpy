@@ -18,6 +18,7 @@ public:
 
     void retryAdb() override;
     void connectDevice(const QString& serial) override;
+    void connectWithoutWindow(const QString& serial) override;
     void disconnectDevice(const QString& serial) override;
     void showWindow(const QString& serial) override;
     void setTransport(const QString& serial, int transport) override;

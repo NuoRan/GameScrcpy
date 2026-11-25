@@ -17,7 +17,10 @@ struct DeviceFacts {
     QString name;
     QString deviceId;
     bool canConnect = false;
+    bool canConnectWithoutWindow = false;
     bool connected = false;
+    bool serving = false;
+    bool headless = false;
     bool busy = false;
     bool reconnecting = false;
     bool audio = false;
@@ -65,6 +68,7 @@ public:
 
     virtual void retryAdb() = 0;
     virtual void connectDevice(const QString& serial) = 0;
+    virtual void connectWithoutWindow(const QString&) {}
     virtual void disconnectDevice(const QString& serial) = 0;
     virtual void showWindow(const QString& serial) = 0;
     virtual void setTransport(const QString& serial, int transport) = 0;

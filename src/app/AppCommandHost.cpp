@@ -35,6 +35,11 @@ void AppCommandHost::connectDevice(const QString& serial)
     m_devices.connectDevice(serial);
 }
 
+void AppCommandHost::connectWithoutWindow(const QString& serial)
+{
+    m_devices.connectWithoutWindow(serial);
+}
+
 void AppCommandHost::disconnectDevice(const QString& serial)
 {
     m_devices.disconnectDevice(serial);

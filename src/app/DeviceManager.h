@@ -282,6 +282,7 @@ public:
 
     Q_INVOKABLE void retryAdb();
     Q_INVOKABLE void connectDevice(const QString& serial);
+    Q_INVOKABLE void connectWithoutWindow(const QString& serial);
     Q_INVOKABLE void disconnectDevice(const QString& serial);
     Q_INVOKABLE void pressKey(const QString& serial, int keycode);
     Q_INVOKABLE void setMuted(const QString& serial, bool muted);
@@ -569,6 +570,7 @@ private:
         bool unsavedPhoneStatus = false;
         QString phoneStatusText;
         PhoneInputBox inputBox;
+        bool headless = false;
         bool enterToCompanion = false;
         bool companionCursor = false;
         std::uint32_t companionApplied = 0;
@@ -632,8 +634,10 @@ private:
     };
 
     [[nodiscard]] bool canConnect(const Row& row) const;
+    [[nodiscard]] bool canServe(const Row& row) const;
     [[nodiscard]] static bool syncable(const Row& row);
     [[nodiscard]] static bool streaming(const Row& row);
+    [[nodiscard]] static bool serving(const Row& row);
     [[nodiscard]] static bool connecting(const Row& row);
     [[nodiscard]] static QString vendorOf(const Row& row);
     [[nodiscard]] static QString guideOf(const Row& row);
@@ -770,6 +774,7 @@ private:
     void removeRow(int index);
     void refreshStats();
     void connectApps(const QString& serial, SessionController* controller);
+    void connectPhone(const QString& serial, bool connectHeadless);
     [[nodiscard]] AppActions& appActions();
     [[nodiscard]] QString adbRefusal(const QString& serial) const;
     quint64 installOn(const QString& serial, const QString& apkPath);

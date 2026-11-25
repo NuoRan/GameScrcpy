@@ -979,6 +979,51 @@ TEST_CASE("without asking for it a session opens no bulk channel")
     CHECK(rig.listener.bulkOpenings() == 0);
 }
 
+TEST_CASE("R12: a session with no video opens no video channel and asks for no encoder, and still sends input")
+{
+    FakeServerOptions server = streamingServer();
+    SessionOptions options = fastOptions();
+    options.bulk = true;
+    Rig rig(server, options);
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(rig.server.waitForBulkOpens(1));
+    CHECK(rig.server.videoOpens() == 0);
+    CHECK(rig.listener.videoOpenings() == 0);
+    CHECK(rig.server.received<protocol::ConfigureVideo>().empty());
+
+    protocol::Key key;
+    key.keycode = 4;
+    CHECK(rig.session->send(key));
+    REQUIRE(rig.server.waitForReceived<protocol::Key>(1));
+    CHECK(rig.server.received<protocol::Key>()[0].keycode == 4);
+
+    rig.session->stop();
+    REQUIRE(rig.listener.waitForEnd());
+    CHECK(rig.server.videoOpens() == 0);
+    CHECK(rig.listener.welcomes().size() == 1);
+}
+
+TEST_CASE("R12: a session with audio but no video opens the audio channel alone")
+{
+    FakeServerOptions server = audioServer();
+    SessionOptions options = fastOptions();
+    protocol::ConfigureAudio audio;
+    audio.enabled = true;
+    audio.bitrate = 128'000;
+    options.audio = audio;
+    Rig rig(server, options);
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(rig.listener.waitForAudio(3));
+    CHECK(rig.server.videoOpens() == 0);
+    CHECK(rig.listener.videoOpenings() == 0);
+    CHECK(rig.server.received<protocol::ConfigureVideo>().empty());
+
+    rig.session->stop();
+    REQUIRE(rig.listener.waitForEnd());
+}
+
 TEST_CASE("resumption waits for the device instead of retrying, and resumes when it is back")
 {
     Rig rig;

@@ -100,6 +100,7 @@ Card {
     }
 
     DeviceCommand { id: mirrorCommand; command: "device.mirror" }
+    DeviceCommand { id: connectWithoutWindowCommand; command: "device.connectWithoutWindow" }
     DeviceCommand { id: cancelCommand; command: "device.cancel" }
     DeviceCommand { id: transportCommand; command: "device.transport.adb" }
     DeviceCommand { id: muteCommand; command: "device.mute" }
@@ -559,6 +560,7 @@ Card {
                                                      || followCommand.enabled || backCommand.enabled
                                                      || endWirelessCommand.enabled || networkCommand.enabled
                                                      || screenshotCommand.enabled || rebootCommand.enabled
+                                                     || connectWithoutWindowCommand.enabled
                                                      || card.isCapture || card.menuActions.length > 0
 
                     objectName: "deviceMore"
@@ -601,6 +603,10 @@ Card {
                             onObjectRemoved: (index, object) => more.removeItem(object as Item)
                         }
 
+                        CommandMenuItem {
+                            objectName: "deviceConnectWithoutWindow"
+                            commandState: connectWithoutWindowCommand
+                        }
                         CommandMenuItem {
                             objectName: "deviceApps"
                             commandState: appsCommand

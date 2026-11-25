@@ -24,6 +24,7 @@ struct DevicePresentation {
     [[nodiscard]] static DevicePresentation of(session::SessionPhase phase,
                                                const std::optional<session::SessionFailure>& failure, DeviceReach reach,
                                                adb::DeviceState state);
+    [[nodiscard]] static DevicePresentation withoutWindow();
     [[nodiscard]] static DevicePresentation ofAoa(session::SessionPhase phase,
                                                   const std::optional<session::SessionFailure>& failure,
                                                   DeviceReach reach, bool driverReady);
