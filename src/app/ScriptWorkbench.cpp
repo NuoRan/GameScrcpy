@@ -2442,9 +2442,9 @@ void ScriptWorkbench::refreshRun()
         if (uses && found->started) {
             state = found->halted ? QStringLiteral("failed") : QStringLiteral("running");
             error = found->error;
-            const ProblemText::Message script = ProblemText::forScript(error);
-            if (!script.summary.isEmpty()) {
-                error = script.summary;
+            const ProblemText::Message scriptProblem = ProblemText::forScript(error);
+            if (!scriptProblem.summary.isEmpty()) {
+                error = scriptProblem.summary;
             }
         }
     }
