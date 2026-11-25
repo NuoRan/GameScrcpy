@@ -3,6 +3,8 @@
 
 #include <doctest/doctest.h>
 
+#include <QStringList>
+
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -272,4 +274,163 @@ TEST_CASE("quality given up for a slow network is explained, and its return need
     CHECK(reduced->problem.contains(QStringLiteral("network")));
     CHECK(reduced->action.contains(QStringLiteral("comes back by itself")));
     CHECK_FALSE(FailureAdvice::forRefusal(protocol::ErrorCode::VideoRestored, "Google"));
+}
+
+TEST_CASE("R12: a part of the phone that cannot be used says which feature is lost, and the same part is noted once")
+{
+    using gs::app::isPartTopic;
+    using gs::app::partSentence;
+    using gs::app::UnavailableParts;
+    using protocol::ErrorCode;
+    using protocol::NoticeTopic;
+
+    CHECK_FALSE(isPartTopic(NoticeTopic::None));
+    CHECK_FALSE(isPartTopic(NoticeTopic::Video));
+    CHECK_FALSE(isPartTopic(NoticeTopic::Injection));
+    CHECK(isPartTopic(NoticeTopic::PartClipboard));
+    CHECK(isPartTopic(NoticeTopic::PartSystemPanel));
+
+    UnavailableParts parts;
+    CHECK(parts.empty());
+    CHECK_FALSE(parts.note(NoticeTopic::Video, ErrorCode::EncoderFailure));
+    CHECK(parts.empty());
+    CHECK(parts.note(NoticeTopic::PartApps, ErrorCode::ChannelUnavailable));
+    CHECK(parts.note(NoticeTopic::PartBattery, ErrorCode::ChannelUnavailable));
+    CHECK_FALSE(parts.note(NoticeTopic::PartApps, ErrorCode::ChannelUnavailable));
+    CHECK(parts.count() == 2);
+    CHECK(parts.parts().front().topic == NoticeTopic::PartApps);
+
+    const QStringList sentences = parts.sentences();
+    REQUIRE(sentences.size() == 2);
+    CHECK(sentences[0].contains(QStringLiteral("Apps")));
+    CHECK(sentences[1].contains(QStringLiteral("battery")));
+    CHECK(sentences[0] != sentences[1]);
+
+    parts.clear();
+    CHECK(parts.empty());
+    CHECK(parts.sentences().isEmpty());
+}
+
+TEST_CASE("R12: a part's sentence carries the reason when the phone denied a permission or is too old, and no "
+          "English from the phone")
+{
+    using gs::app::partSentence;
+    using protocol::ErrorCode;
+    using protocol::NoticeTopic;
+
+    const QString denied = partSentence(NoticeTopic::PartClipboard, ErrorCode::ClipboardDenied);
+    CHECK(denied.contains(QStringLiteral("clipboard")));
+    CHECK(denied.contains(QStringLiteral("permission denied")));
+
+    const QString old = partSentence(NoticeTopic::PartScreenshots, ErrorCode::UnsupportedAndroid);
+    CHECK(old.contains(QStringLiteral("creenshot")));
+    CHECK(old.contains(QStringLiteral("Android version")));
+
+    const QString plain = partSentence(NoticeTopic::PartDisplay, ErrorCode::ChannelUnavailable);
+    CHECK(plain.contains(QStringLiteral("displays")));
+    CHECK_FALSE(plain.contains(QStringLiteral("permission")));
+
+    const QString removedPermission = partSentence(NoticeTopic::PartSettings, ErrorCode::PermissionDenied);
+    CHECK(removedPermission.contains(QStringLiteral("settings")));
+    CHECK(removedPermission.contains(QStringLiteral("permission denied")));
+
+    CHECK(partSentence(NoticeTopic::Video, ErrorCode::PermissionDenied).isEmpty());
+}
+
+TEST_CASE("R12: the line for parts says how many are lost and never stands in for a real problem")
+{
+    using gs::app::unavailablePartsAdvice;
+    using gs::app::UnavailableParts;
+    using protocol::ErrorCode;
+    using protocol::NoticeTopic;
+
+    UnavailableParts none;
+    CHECK_FALSE(unavailablePartsAdvice(none));
+
+    UnavailableParts parts;
+    parts.note(NoticeTopic::PartApps, ErrorCode::ChannelUnavailable);
+    parts.note(NoticeTopic::PartBattery, ErrorCode::ChannelUnavailable);
+    const auto advice = unavailablePartsAdvice(parts);
+    REQUIRE(advice);
+    CHECK(advice->problem.contains(QStringLiteral("2")));
+    CHECK(advice->problem.contains(QStringLiteral("unavailable")));
+    CHECK(advice->action.contains(QStringLiteral("which and why")));
+}
+
+TEST_CASE("R12: two parts and a refused input leave the refused input on the row, and the parts say what they drop")
+{
+    using gs::app::RefusalContext;
+    using gs::app::Refusals;
+    using protocol::ErrorCode;
+    using protocol::NoticeTopic;
+
+    Refusals row;
+    RefusalContext context;
+    context.manufacturer = QStringLiteral("Xiaomi");
+    const auto apps = row.receive(NoticeTopic::PartApps, ErrorCode::ChannelUnavailable, context);
+    CHECK(apps.changed);
+    CHECK_FALSE(apps.warnInput);
+    CHECK(apps.toast.isEmpty());
+    CHECK(row.refusalEmpty());
+    CHECK(row.partSentences().size() == 1);
+
+    const auto battery = row.receive(NoticeTopic::PartBattery, ErrorCode::ChannelUnavailable, context);
+    CHECK(battery.changed);
+    CHECK(row.partSentences().size() == 2);
+
+    const auto refused = row.receive(NoticeTopic::Injection, ErrorCode::InjectionDenied, context);
+    CHECK(refused.changed);
+    CHECK(refused.warnInput);
+    CHECK_FALSE(row.refusalEmpty());
+    CHECK(row.problem().contains(QStringLiteral("simulated input")));
+    CHECK(row.partSentences().size() == 2);
+
+    const auto shown = row.refusal();
+    REQUIRE(shown);
+    CHECK(shown->problem == row.problem());
+    CHECK(shown->action.startsWith(QStringLiteral("In Developer options")));
+}
+
+TEST_CASE("R12: a part told twice is one part, and the session that ends drops them all")
+{
+    using gs::app::RefusalContext;
+    using gs::app::Refusals;
+    using protocol::ErrorCode;
+    using protocol::NoticeTopic;
+
+    Refusals row;
+    const RefusalContext context;
+    CHECK(row.receive(NoticeTopic::PartApps, ErrorCode::ChannelUnavailable, context).changed);
+    CHECK_FALSE(row.receive(NoticeTopic::PartApps, ErrorCode::ChannelUnavailable, context).changed);
+    CHECK(row.partSentences().size() == 1);
+
+    row.clear();
+    CHECK(row.partSentences().isEmpty());
+    CHECK(row.refusalEmpty());
+    CHECK_FALSE(row.refusal());
+}
+
+TEST_CASE("R12: the parts line only shows while the phone mirrors, and a real problem comes first")
+{
+    using gs::app::RefusalContext;
+    using gs::app::Refusals;
+    using protocol::ErrorCode;
+    using protocol::NoticeTopic;
+
+    Refusals row;
+    const RefusalContext context;
+    CHECK(row.receive(NoticeTopic::PartDisplay, ErrorCode::ChannelUnavailable, context).changed);
+    CHECK_FALSE(row.partsAdvice(session::SessionPhase::Idle));
+    CHECK_FALSE(row.partsAdvice(session::SessionPhase::Connecting));
+    const auto streaming = row.partsAdvice(session::SessionPhase::Streaming);
+    REQUIRE(streaming);
+    CHECK(streaming->problem.contains(QStringLiteral("1")));
+
+    CHECK(row.receive(NoticeTopic::ScreenPower, ErrorCode::InternalError, context).toast.contains(
+        QStringLiteral("screen on or off")));
+    CHECK(row.refusalEmpty());
+    CHECK(row.receive(NoticeTopic::Video, ErrorCode::VideoReduced, context).changed);
+    CHECK(row.problem().contains(QStringLiteral("network")));
+    CHECK(row.receive(NoticeTopic::Video, ErrorCode::VideoRestored, context).changed);
+    CHECK(row.refusalEmpty());
 }
