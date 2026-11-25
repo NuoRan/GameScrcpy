@@ -297,8 +297,18 @@ SettingCard {
             iconName: "trash-2"
             text: qsTr("Delete all")
             enabled: AiChats.recent.length > 0
-            onClicked: AiChats.clearAll()
+            onClicked: {
+                const problem = AiChats.clearAll()
+                if (problem !== "")
+                    notice.show(problem, "bad")
+            }
         }
+    }
+
+    Toast {
+        id: notice
+
+        objectName: "aiHistoryNotice"
     }
 
     component TextRow: SettingRow {

@@ -410,7 +410,11 @@ Item {
                 danger: true
                 iconName: "trash-2"
                 text: qsTr("Delete all conversations")
-                onTriggered: AiChats.clearAll()
+                onTriggered: {
+                    const problem = AiChats.clearAll()
+                    if (problem !== "")
+                        notice.show(problem, "bad")
+                }
             }
         }
     }
@@ -419,6 +423,12 @@ Item {
         id: assistantCommand
 
         command: "app.assistant"
+    }
+
+    Toast {
+        id: notice
+
+        objectName: "aiCornerNotice"
     }
 
     TourOverlay {
