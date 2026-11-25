@@ -385,7 +385,7 @@ Expected<void, std::string> AudioPlayer::push(const protocol::MediaPacket& packe
         if (info == nullptr) {
             return makeUnexpected(std::string("a session description without audio parameters"));
         }
-        if (decoderName(info->codec) == nullptr) {
+        if (info->codec != protocol::AudioCodec::Raw && decoderName(info->codec) == nullptr) {
             return makeUnexpected(std::format("unsupported audio codec {}", protocol::enumName(info->codec)));
         }
         state.closeDecoder();

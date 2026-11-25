@@ -80,8 +80,8 @@ final class AudioPolicySink {
 
             final Method register = AudioManager.class.getDeclaredMethod("registerAudioPolicyStatic", policyClass);
             register.setAccessible(true);
-            final int result = (int) register.invoke(null, built);
-            if (result != 0) {
+            final Integer result = (Integer) register.invoke(null, built);
+            if (result == null || result != 0) {
                 throw new AudioException(ErrorCode.AUDIO_CAPTURE_FAILED,
                         "the system refused the audio policy for capturing the sound (" + result + ")");
             }
