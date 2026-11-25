@@ -930,6 +930,8 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
         return transportedState(row);
     case WatchRole:
         return watchOnly(row.serial);
+    case UnavailableRole:
+        return row.refusals.partSentences();
     default:
         return {};
     }
@@ -944,8 +946,8 @@ std::optional<Advice> DeviceManager::adviceOf(const Row& row)
     if (phase == session::SessionPhase::Reconnecting && row.session().failure) {
         return FailureAdvice::forReconnecting(*row.session().failure);
     }
-    if (!row.refusalProblem.isEmpty() && phase == session::SessionPhase::Streaming) {
-        return Advice{row.refusalProblem, row.refusalAction};
+    if (const auto refusal = row.refusals.refusal(); refusal && phase == session::SessionPhase::Streaming) {
+        return refusal;
     }
     if (row.soundChannelProblem && phase == session::SessionPhase::Streaming) {
         return Advice{tr("The phone did not open its sound channel"),
@@ -970,7 +972,7 @@ std::optional<Advice> DeviceManager::adviceOf(const Row& row)
         return Advice{tr("GameScrcpy could not read this phone's identity (%1)").arg(row.identifyProblem),
                       tr("Its own settings are not in use until it can; choose Mirror to try again")};
     }
-    return std::nullopt;
+    return row.refusals.partsAdvice(phase);
 }
 
 QString DeviceManager::vendorOf(const Row& row)
@@ -985,7 +987,7 @@ QString DeviceManager::vendorOf(const Row& row)
 QString DeviceManager::guideOf(const Row& row)
 {
     const session::SessionPhase phase = row.session().phase;
-    if (phase == session::SessionPhase::Streaming && row.refusalCode == protocol::ErrorCode::InjectionDenied) {
+    if (phase == session::SessionPhase::Streaming && row.refusals.code() == protocol::ErrorCode::InjectionDenied) {
         return vendorOf(row) + QStringLiteral("/input");
     }
     if (row.reach == DeviceReach::Online && row.state == adb::DeviceState::Unauthorized) {
@@ -2030,7 +2032,8 @@ QHash<int, QByteArray> DeviceManager::roleNames() const
             {LinksRole, "links"},               {HelpRole, "help"},
             {CaptureRole, "capture"},           {PictureRole, "picture"},
             {ProvidedRole, "provided"},         {TransportedRole, "transported"},
-            {WatchRole, "watchOnly"}};
+            {WatchRole, "watchOnly"},
+            {UnavailableRole, "unavailableFeatures"}};
 }
 
 void DeviceManager::connectDevice(const QString& serial)
@@ -2236,62 +2239,18 @@ void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
                         return;
                     }
                     Row& refused = m_rows[static_cast<std::size_t>(at)];
-                    if (code == protocol::ErrorCode::VideoRestored) {
-                        if (refused.refusalCode == protocol::ErrorCode::VideoReduced) {
-                            refused.refusalProblem.clear();
-                            refused.refusalAction.clear();
-                            refused.refusalCode = protocol::ErrorCode::None;
-                            refused.refusalTopic = protocol::NoticeTopic::None;
-                            rowChanged(at);
-                        }
-                        return;
+                    RefusalContext context;
+                    const settings::Settings effective = m_settings.effective(refused.deviceId.toStdString());
+                    context.displayChosen = effective.video.displayId != 0;
+                    context.microphone = effective.audio.source == settings::SoundSource::Microphone;
+                    context.manufacturer = refused.manufacturer;
+                    const NoticeOutcome outcome = refused.refusals.receive(topic, code, context);
+                    if (!outcome.toast.isEmpty() && refused.mirror != nullptr) {
+                        refused.mirror->showToast(outcome.toast, QStringLiteral("triangle-alert"));
                     }
-                    if (code == protocol::ErrorCode::InternalError) {
-                        QString said;
-                        switch (topic) {
-                        case protocol::NoticeTopic::Injection:
-                            said = tr("The phone could not type the text");
-                            break;
-                        case protocol::NoticeTopic::ScreenPower:
-                            said = tr("The phone could not turn its screen on or off");
-                            break;
-                        case protocol::NoticeTopic::Orientation:
-                            said = tr("The phone could not change the way its screen turns");
-                            break;
-                        case protocol::NoticeTopic::None:
-                            said = tr("Some parts of the phone's system cannot be used, so some features will not work");
-                            break;
-                        default:
-                            break;
-                        }
-                        if (refused.mirror != nullptr && !said.isEmpty()) {
-                            refused.mirror->showToast(said, QStringLiteral("triangle-alert"));
-                        }
-                        return;
-                    }
-                    if (const auto video = topic == protocol::NoticeTopic::Video
-                                       ? FailureAdvice::forVideoRefusal(
-                                             code, m_settings.effective(refused.deviceId.toStdString())
-                                                           .video.displayId != 0)
-                                       : std::nullopt;
-                        video) {
-                        refused.refusalProblem = video->problem;
-                        refused.refusalAction = video->action;
-                        refused.refusalCode = code;
-                        refused.refusalTopic = topic;
+                    if (outcome.changed) {
                         rowChanged(at);
-                    } else if (const auto advice = topic == protocol::NoticeTopic::Audio
-                                    ? FailureAdvice::forAudioRefusal(
-                                          code, m_settings.effective(refused.deviceId.toStdString()).audio.source ==
-                                                    settings::SoundSource::Microphone)
-                                    : FailureAdvice::forRefusal(code, refused.manufacturer.toStdString())) {
-                        const bool fresh = refused.refusalCode != code;
-                        refused.refusalProblem = advice->problem;
-                        refused.refusalAction = advice->action;
-                        refused.refusalCode = code;
-                        refused.refusalTopic = topic;
-                        rowChanged(at);
-                        if (fresh && code == protocol::ErrorCode::InjectionDenied) {
+                        if (outcome.warnInput) {
                             warnInputRefused(refused);
                         }
                     }
@@ -2325,10 +2284,7 @@ void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
                     Row& silent = m_rows[static_cast<std::size_t>(at)];
                     silent.silent = true;
                     silent.silenceStatus = status;
-                    silent.refusalProblem = advice->problem;
-                    silent.refusalAction = advice->action;
-                    silent.refusalCode = protocol::ErrorCode::None;
-                    silent.refusalTopic = protocol::NoticeTopic::None;
+                    silent.refusals.show(*advice);
                     rowChanged(at);
                 });
         connect(row.controller, &SessionController::audioChannelUnavailable, this, [this, serial](const QString& reason) {
@@ -2404,12 +2360,10 @@ void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
             }
             Row& refused = m_rows[static_cast<std::size_t>(at)];
             refused.screenOff = false;
-            refused.refusalProblem = tr("The phone did not turn its screen off while mirroring");
-            refused.refusalAction = tr("Turn the screen off on the phone itself, or choose another phone");
-            refused.refusalCode = protocol::ErrorCode::None;
-            refused.refusalTopic = protocol::NoticeTopic::None;
+            const QString problem = tr("The phone did not turn its screen off while mirroring");
+            refused.refusals.show({problem, tr("Turn the screen off on the phone itself, or choose another phone")});
             if (refused.mirror != nullptr) {
-                refused.mirror->showToast(refused.refusalProblem, QStringLiteral("triangle-alert"));
+                refused.mirror->showToast(problem, QStringLiteral("triangle-alert"));
                 refused.mirror->setScreenAsleep(false);
             }
             rowChanged(at);
@@ -2445,10 +2399,7 @@ void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
         row.controller->start(row.transport, chosen);
         return;
     }
-    row.refusalProblem.clear();
-    row.refusalAction.clear();
-    row.refusalCode = protocol::ErrorCode::None;
-    row.refusalTopic = protocol::NoticeTopic::None;
+    row.refusals.clear();
     row.soundChannelProblem.reset();
     row.bulkChannelProblem.reset();
     row.silent = false;
@@ -3199,30 +3150,13 @@ void DeviceManager::retranslate()
     setAdbFailure(m_adbFailure);
     describeRendering();
     for (Row& row : m_rows) {
-        if (row.refusalProblem.isEmpty()) {
-            continue;
-        }
-        std::optional<Advice> advice;
-        if (row.refusalTopic == protocol::NoticeTopic::Audio) {
-            advice = FailureAdvice::forAudioRefusal(
-                row.refusalCode,
-                m_settings.effective(row.deviceId.toStdString()).audio.source == settings::SoundSource::Microphone);
-        } else if (const auto video = row.refusalTopic == protocol::NoticeTopic::Video
-                                          ? FailureAdvice::forVideoRefusal(
-                                                row.refusalCode,
-                                                m_settings.effective(row.deviceId.toStdString()).video.displayId != 0)
-                                          : std::nullopt;
-                   video) {
-            advice = video;
-        } else if (row.refusalCode != protocol::ErrorCode::None) {
-            advice = FailureAdvice::forRefusal(row.refusalCode, row.manufacturer.toStdString());
-        } else if (row.silenceStatus) {
-            advice = FailureAdvice::forAudioStatus(*row.silenceStatus);
-        }
-        if (advice) {
-            row.refusalProblem = advice->problem;
-            row.refusalAction = advice->action;
-        }
+        const settings::Settings effective = m_settings.effective(row.deviceId.toStdString());
+        RefusalContext context;
+        context.displayChosen = effective.video.displayId != 0;
+        context.microphone = effective.audio.source == settings::SoundSource::Microphone;
+        context.silenceStatus = row.silenceStatus;
+        context.manufacturer = row.manufacturer;
+        row.refusals.retranslate(context);
     }
     for (const auto& [key, window] : m_workbenches) {
         if (window == nullptr) {
@@ -3712,10 +3646,7 @@ void DeviceManager::setSession(const QString& serial, const session::SessionStat
         row.headless = false;
     }
     if (state.phase != session::SessionPhase::Streaming) {
-        row.refusalProblem.clear();
-        row.refusalAction.clear();
-        row.refusalCode = protocol::ErrorCode::None;
-        row.refusalTopic = protocol::NoticeTopic::None;
+        row.refusals.clear();
     }
     if (!active(state.phase)) {
         stopRecording(row, false);
@@ -4817,14 +4748,14 @@ QVariantMap DeviceManager::phoneDetails(const QString& deviceId) const
 QString DeviceManager::videoProblem(const QString& deviceId) const
 {
     for (const Row& row : m_rows) {
-        if (identityOf(row) != deviceId || row.refusalTopic != protocol::NoticeTopic::Video) {
+        if (identityOf(row) != deviceId || row.refusals.topic() != protocol::NoticeTopic::Video) {
             continue;
         }
-        const bool aboutVideoSetup = row.refusalCode == protocol::ErrorCode::NotFound ||
-                                     row.refusalCode == protocol::ErrorCode::InvalidParameter ||
-                                     row.refusalCode == protocol::ErrorCode::UnsupportedAndroid;
+        const bool aboutVideoSetup = row.refusals.code() == protocol::ErrorCode::NotFound ||
+                                     row.refusals.code() == protocol::ErrorCode::InvalidParameter ||
+                                     row.refusals.code() == protocol::ErrorCode::UnsupportedAndroid;
         if (aboutVideoSetup) {
-            return row.refusalProblem;
+            return row.refusals.problem();
         }
     }
     return {};

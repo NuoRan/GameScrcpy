@@ -637,6 +637,45 @@ class RobustnessTest {
     }
 
     @Test
+    @DisplayName("R12: a notice names a part this phone cannot use apart from an operation that failed")
+    void r12ANoticeNamesAPartThatCannotBeUsedApartFromAnOperationThatFailed() {
+        assertEquals(11, Enums.NoticeTopic.VIDEO.wireValue());
+        final List<Enums.NoticeTopic> parts = List.of(Enums.NoticeTopic.PART_CLIPBOARD,
+                Enums.NoticeTopic.PART_SCREEN_POWER, Enums.NoticeTopic.PART_SCREEN_STATE,
+                Enums.NoticeTopic.PART_ORIENTATION_LOCK, Enums.NoticeTopic.PART_SETTINGS,
+                Enums.NoticeTopic.PART_SHOW_TOUCHES, Enums.NoticeTopic.PART_STAY_AWAKE,
+                Enums.NoticeTopic.PART_FOREGROUND_APP, Enums.NoticeTopic.PART_APPS,
+                Enums.NoticeTopic.PART_SCREENSHOTS, Enums.NoticeTopic.PART_BATTERY,
+                Enums.NoticeTopic.PART_DISPLAY, Enums.NoticeTopic.PART_SYSTEM_PANEL);
+        final List<String> names = List.of("partClipboard", "partScreenPower", "partScreenState",
+                "partOrientationLock", "partSettings", "partShowTouches", "partStayAwake", "partForegroundApp",
+                "partApps", "partScreenshots", "partBattery", "partDisplay", "partSystemPanel");
+        assertEquals(parts.size(), names.size());
+        assertEquals(12, parts.get(0).wireValue());
+        assertEquals(24, parts.get(parts.size() - 1).wireValue());
+        for (int i = 0; i < parts.size(); ++i) {
+            final Enums.NoticeTopic part = parts.get(i);
+            assertEquals(names.get(i), part.specName());
+            assertEquals(part, Enums.NoticeTopic.CODEC.fromWire(12 + i));
+            final Messages.Notice sent = new Messages.Notice();
+            sent.level = Enums.NoticeLevel.WARNING;
+            sent.code = ErrorCode.PERMISSION_DENIED;
+            sent.topic = part;
+            sent.message = "the part cannot be used";
+            final byte[] frame = Codec.encodeFrame(sent);
+            final Messages.Notice decoded = assertInstanceOf(Messages.Notice.class,
+                    Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_CLIENT, frame, 0, frame.length));
+            assertEquals(part, decoded.topic);
+            assertEquals(sent.message, decoded.message);
+        }
+
+        final byte[] unknown = Json.fromHex("840300000006010000190000");
+        final DecodeException refused = assertThrows(DecodeException.class,
+                () -> Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_CLIENT, unknown, 0, unknown.length));
+        assertEquals(DecodeError.INVALID_ENUM, refused.error());
+    }
+
+    @Test
     void utf8ValidationIsStrict() {
         assertTrue(validHex("706c61696e"));
         assertTrue(validHex("e4bda0e5a5bd"));

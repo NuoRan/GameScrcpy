@@ -552,6 +552,53 @@ TEST_CASE("R10: the picture priority message is one byte on the control channel 
     CHECK_FALSE(decodeToServerFrame(FrameContext::Bulk, *onBulk).has_value());
 }
 
+TEST_CASE("R12: a notice names a part that cannot be used on this phone apart from an operation that failed")
+{
+    const std::array<std::pair<NoticeTopic, std::string_view>, 13> parts{{
+        {NoticeTopic::PartClipboard, "partClipboard"},
+        {NoticeTopic::PartScreenPower, "partScreenPower"},
+        {NoticeTopic::PartScreenState, "partScreenState"},
+        {NoticeTopic::PartOrientationLock, "partOrientationLock"},
+        {NoticeTopic::PartSettings, "partSettings"},
+        {NoticeTopic::PartShowTouches, "partShowTouches"},
+        {NoticeTopic::PartStayAwake, "partStayAwake"},
+        {NoticeTopic::PartForegroundApp, "partForegroundApp"},
+        {NoticeTopic::PartApps, "partApps"},
+        {NoticeTopic::PartScreenshots, "partScreenshots"},
+        {NoticeTopic::PartBattery, "partBattery"},
+        {NoticeTopic::PartDisplay, "partDisplay"},
+        {NoticeTopic::PartSystemPanel, "partSystemPanel"},
+    }};
+    CHECK(static_cast<std::uint8_t>(NoticeTopic::Video) == 11);
+    CHECK(static_cast<std::uint8_t>(parts.front().first) == 12);
+    CHECK(static_cast<std::uint8_t>(parts.back().first) == 24);
+    for (const auto& [topic, name] : parts) {
+        CAPTURE(static_cast<int>(topic));
+        CHECK(enumName(topic) == name);
+        const Notice sent{.level = NoticeLevel::Warning,
+                          .code = ErrorCode::PermissionDenied,
+                          .topic = topic,
+                          .message = "the part cannot be used"};
+        const auto frame = encodeFrame(sent);
+        REQUIRE(frame.has_value());
+        CHECK(frame->size() == kFrameHeaderSize + 1 + 2 + 1 + 2 + sent.message.size());
+        const auto decoded = decodeToClientFrame(FrameContext::Control, *frame);
+        REQUIRE(decoded.has_value());
+        const auto* got = std::get_if<Notice>(&*decoded);
+        REQUIRE(got != nullptr);
+        CHECK(got->topic == topic);
+        CHECK(*got == sent);
+    }
+
+    const Notice beyond{.level = NoticeLevel::Warning,
+                        .code = ErrorCode::PermissionDenied,
+                        .topic = static_cast<NoticeTopic>(25),
+                        .message = "no such part"};
+    const auto refused = encodeFrame(beyond);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error() == EncodeError::ValueOutOfRange);
+}
+
 TEST_CASE("R12: the sound message names its source and whether the phone keeps playing")
 {
     for (const auto& [source, microphone] : {std::pair{AudioSource::System, false},
