@@ -150,6 +150,15 @@ std::optional<Advice> FailureAdvice::forRefusal(protocol::ErrorCode code, std::s
     }
 }
 
+std::optional<Advice> FailureAdvice::forVideoRefusal(protocol::ErrorCode code)
+{
+    if (code == protocol::ErrorCode::NotFound) {
+        return Advice{tr("The video encoder chosen for this phone is not on it"),
+                      tr("Choose Automatic in the video encoder setting, or an encoder from its list.")};
+    }
+    return std::nullopt;
+}
+
 std::optional<Advice> FailureAdvice::forAudioStatus(protocol::AudioStatus status)
 {
     switch (status) {

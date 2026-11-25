@@ -2142,7 +2142,15 @@ void DeviceManager::connectDevice(const QString& serial)
                         }
                         return;
                     }
-                    if (const auto advice = FailureAdvice::forRefusal(code, refused.manufacturer.toStdString())) {
+                    if (const auto video = topic == protocol::NoticeTopic::Video ? FailureAdvice::forVideoRefusal(code)
+                                                                : std::nullopt;
+                        video) {
+                        refused.refusalProblem = video->problem;
+                        refused.refusalAction = video->action;
+                        refused.refusalCode = code;
+                        rowChanged(at);
+                    } else if (const auto advice =
+                                   FailureAdvice::forRefusal(code, refused.manufacturer.toStdString())) {
                         const bool fresh = refused.refusalCode != code;
                         refused.refusalProblem = advice->problem;
                         refused.refusalAction = advice->action;

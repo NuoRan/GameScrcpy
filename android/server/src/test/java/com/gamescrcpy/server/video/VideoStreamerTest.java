@@ -636,6 +636,7 @@ class VideoStreamerTest {
                 FakeEncoding.ENCODERS, false);
 
         final String notice = listener.nextNotice();
+        assertTrue(notice.startsWith("error notFound: "), notice);
         assertTrue(notice.contains("the encoder the video settings name is not on this phone"), notice);
         assertTrue(notice.contains("avc.missing"), notice);
         assertTrue(factory.attempts.isEmpty(), "no other encoder is tried when one is named");

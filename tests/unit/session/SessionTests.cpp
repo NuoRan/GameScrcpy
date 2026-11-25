@@ -1829,6 +1829,28 @@ TEST_CASE("R12: a small picture never falls below a long side of 480 px")
     REQUIRE(listener.waitForEnd());
 }
 
+TEST_CASE("R12: a video notice that is not an encoder failure lowers nothing")
+{
+    Rig rig(streamingServer(), withVideo());
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(rig.listener.waitForVideo(4));
+
+    protocol::Notice missing;
+    missing.level = protocol::NoticeLevel::Error;
+    missing.code = protocol::ErrorCode::NotFound;
+    missing.topic = protocol::NoticeTopic::Video;
+    missing.message = "the encoder the video settings name is not on this phone";
+    REQUIRE(rig.server.sendControl(missing));
+    REQUIRE(rig.listener.waitForMessages(1, 5s));
+    std::this_thread::sleep_for(300ms);
+    CHECK(rig.listener.downsizes().empty());
+    CHECK(rig.server.received<protocol::ConfigureVideo>().size() == 1);
+
+    rig.session->stop();
+    REQUIRE(rig.listener.waitForEnd());
+}
+
 TEST_CASE("R12: an encoder failure reported by the phone lowers the size once, and a second one does not")
 {
     Rig rig(streamingServer(), withVideo());

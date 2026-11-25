@@ -66,6 +66,20 @@ TEST_CASE("a missing server package asks for a reinstall, not for anything on th
     CHECK(advice.action.contains(QStringLiteral("Reinstall")));
 }
 
+TEST_CASE("R12: an encoder the phone does not have has advice of its own, and no other video code has any")
+{
+    const auto missing = FailureAdvice::forVideoRefusal(protocol::ErrorCode::NotFound);
+    REQUIRE(missing);
+    CHECK(missing->problem.contains(QStringLiteral("encoder")));
+    CHECK(missing->problem.contains(QStringLiteral("not on it")));
+    CHECK(missing->action.contains(QStringLiteral("Automatic")));
+    CHECK(missing->action.contains(QStringLiteral("encoder setting")));
+
+    CHECK_FALSE(FailureAdvice::forVideoRefusal(protocol::ErrorCode::EncoderFailure));
+    CHECK_FALSE(FailureAdvice::forVideoRefusal(protocol::ErrorCode::VideoReduced));
+    CHECK_FALSE(FailureAdvice::forVideoRefusal(protocol::ErrorCode::None));
+}
+
 TEST_CASE("a failed wireless connection is told by the reason adb gave, not by the words in its answer (UI-005)")
 {
     const auto rejected = [](gs::adb::AdbFailureReason reason, std::string message = {}) {

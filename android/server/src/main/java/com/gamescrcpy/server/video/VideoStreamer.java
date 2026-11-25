@@ -201,10 +201,10 @@ public final class VideoStreamer implements Runnable {
                 final EncoderLadder.Attempt attempt = ladder.current(display.width(), display.height());
                 if (attempt == null) {
                     final String skipped = ladder.skippedSizes();
-                    final String why = ladder.namesMissingEncoder()
-                            ? "the encoder the video settings name is not on this phone"
-                            : "no video encoder works on this device";
-                    listener.notice(NoticeLevel.ERROR, ErrorCode.ENCODER_FAILURE,
+                    final boolean missing = ladder.namesMissingEncoder();
+                    final String why = missing ? "the encoder the video settings name is not on this phone"
+                                               : "no video encoder works on this device";
+                    listener.notice(NoticeLevel.ERROR, missing ? ErrorCode.NOT_FOUND : ErrorCode.ENCODER_FAILURE,
                             why + (lastFailure.isEmpty() ? "" : "; last failure: " + lastFailure)
                                     + (skipped.isEmpty() ? "" : "; " + skipped));
                     return;
