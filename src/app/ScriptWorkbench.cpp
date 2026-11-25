@@ -9,6 +9,7 @@
 #include "Recordings.h"
 
 #include <gs/bp/Blueprint.h>
+#include <gs/bp/Migrate.h>
 #include <gs/input/Profile.h>
 #include <gs/media/FrameSnapshot.h>
 #include <gs/platform/AtomicFile.h>
@@ -1543,6 +1544,7 @@ QString ScriptWorkbench::renameFile(const QString& path, const QString& name)
         rescan();
         return tr("%1 could not be renamed").arg(clean);
     }
+    static_cast<void>(gs::bp::renameMigratedFile(toPath(m_folder), clean.toStdString(), target.toStdString()));
     if (opened >= 0) {
         ScriptDocument* document = m_documents.at(opened);
         document->retarget(target);

@@ -1038,4 +1038,19 @@ bool restoreMigration(const std::filesystem::path& folder, std::string& problem)
     return true;
 }
 
+bool renameMigratedFile(const std::filesystem::path& folder, std::string_view from, std::string_view to)
+{
+    const MigrationState state = migrationState(folder);
+    if (!state.done || from == to || !writtenFileName(from) || !writtenFileName(to)) {
+        return false;
+    }
+    const auto found = std::ranges::find(state.written, from);
+    if (found == state.written.end()) {
+        return false;
+    }
+    MigrationState next = state;
+    *std::ranges::find(next.written, from) = std::string(to);
+    return writeRecord(folder, kStateDone, next);
+}
+
 }
