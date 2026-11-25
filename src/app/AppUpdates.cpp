@@ -6,6 +6,7 @@
 
 #include <gs/base/BuildInfo.h>
 
+#include <QDateTime>
 #include <QDesktopServices>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -80,19 +81,22 @@ void AppUpdates::setRoute(Route route)
 
 void AppUpdates::checkWhenDue()
 {
-    if (m_reply != nullptr) {
+    if (m_reply != nullptr || !m_settings.effective({}).updates.app) {
         return;
     }
+    const QString last = m_settings.lastUpdateCheck();
+    const QDateTime when = QDateTime::fromString(last, Qt::ISODate);
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    if (when.isValid() && when.secsTo(now) < std::chrono::seconds(kCheckEvery).count() && when <= now) {
+        return;
+    }
+    m_settings.setLastUpdateCheck(now.toString(Qt::ISODate));
     check();
 }
 
 void AppUpdates::check()
 {
-    if (m_reply != nullptr) {
-        return;
-    }
-    const settings::Settings settings = m_settings.effective({});
-    if (!settings.updates.app) {
+    if (m_reply != nullptr || !m_settings.effective({}).updates.app) {
         return;
     }
     if (m_network == nullptr) {

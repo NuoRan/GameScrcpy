@@ -38,6 +38,7 @@ struct General {
 
     std::string language = std::string(kLanguageNames.front());
     std::string lastVersion;
+    std::string lastUpdateCheck;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -47,6 +48,7 @@ struct General {
                     .keywords = GS_TRANSLATE_NOOP("Settings", "language chinese english locale"),
                     .live = true});
         v.text("lastVersion", m.lastVersion, kMaxVersionLength);
+        v.text("lastUpdateCheck", m.lastUpdateCheck, kMaxVersionLength);
     }
 
     friend bool operator==(const General&, const General&) = default;

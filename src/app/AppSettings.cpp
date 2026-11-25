@@ -1109,6 +1109,22 @@ void AppSettings::setLastVersion(const QString& version)
     m_file.update(next);
 }
 
+QString AppSettings::lastUpdateCheck() const
+{
+    return QString::fromStdString(m_file.document().general.lastUpdateCheck);
+}
+
+void AppSettings::setLastUpdateCheck(const QString& when)
+{
+    const std::string text = when.toStdString();
+    if (text.size() > settings::General::kMaxVersionLength || text == m_file.document().general.lastUpdateCheck) {
+        return;
+    }
+    settings::Settings next = m_file.document();
+    next.general.lastUpdateCheck = text;
+    m_file.update(next);
+}
+
 void AppSettings::flush()
 {
     m_file.flush();
