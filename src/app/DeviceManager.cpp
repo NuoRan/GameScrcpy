@@ -3620,6 +3620,9 @@ void DeviceManager::identified(const QString& serial, const std::optional<adb::D
     autoMirrorArrivals();
     autoConnectDecide();
 }
+
+void DeviceManager::identify(Row& row)
+{
     if (row.demo != nullptr || row.reach != DeviceReach::Online || row.state != adb::DeviceState::Device ||
         !row.deviceId.isEmpty() || row.identifying) {
         return;
