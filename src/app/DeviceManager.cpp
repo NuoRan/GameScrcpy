@@ -648,6 +648,8 @@ DeviceManager::~DeviceManager()
         m_extensionLogic->endSessions();
     }
     m_taskRuns.clear();
+    m_shown.clear();
+    m_bulk.clear();
     for (Row& row : m_rows) {
         row.logic.reset();
     }
@@ -1955,6 +1957,8 @@ void DeviceManager::closeWindows()
         m_extensionLogic->endSessions();
     }
     m_taskRuns.clear();
+    m_shown.clear();
+    m_bulk.clear();
     if (GridWindow* grid = m_grid.data(); grid != nullptr) {
         disconnect(grid, nullptr, this, nullptr);
         delete grid;
@@ -6870,6 +6874,8 @@ void DeviceManager::endTask(quint64 number, const QString& result, const QString
     }
     std::unique_ptr<TaskRun> run = std::move(*found);
     m_taskRuns.erase(found);
+    dropShown(ShownKind::TaskPrompt, number);
+    dropShown(ShownKind::TaskDrawing, number);
     if (run->ended) {
         qInfo("script %s on %s: %s%s%s", qUtf8Printable(run->name), qUtf8Printable(run->phone), qUtf8Printable(result),
               message.isEmpty() ? "" : ": ", qUtf8Printable(message));
