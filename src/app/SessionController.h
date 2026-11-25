@@ -24,6 +24,7 @@
 #include <QString>
 #include <QStringList>
 #include <QTimer>
+#include <QVariantList>
 
 #include <atomic>
 #include <chrono>
@@ -129,6 +130,7 @@ signals:
     void welcomed(const QString& manufacturer, const QString& model);
     void screenDescribed(const QSize& size, double refreshHz, int rotation);
     void codecsDescribed(const QStringList& codecs);
+    void encodersDescribed(const QVariantList& encoders);
     void refused(gs::protocol::NoticeTopic topic, gs::protocol::ErrorCode code, const QString& message);
     void audioUnavailable(gs::protocol::AudioStatus status);
     void audioChannelUnavailable(const QString& reason);
@@ -154,6 +156,8 @@ signals:
     void uhidStatus(quint16 id, int state, int vibration);
     void systemPanelFailed(bool unsupported);
     void restarted();
+    void videoRestarting();
+    void videoDownsized(quint16 fromLongSide, quint16 toLongSide, bool encoderFailed);
 
 private:
     class Bridge;

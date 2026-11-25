@@ -153,9 +153,12 @@ enum class PicturePriority : std::uint8_t { Balanced, Quality, Latency };
 inline constexpr std::array<std::string_view, 3> kPicturePriorityNames{"balanced", "quality", "latency"};
 
 struct Video {
+    static constexpr std::size_t kMaxEncoderNameLength = 128;
+
     std::int32_t maxSize = 0;
     std::int32_t maxFps = 0;
     Codec codec = Codec::H264;
+    std::string encoder;
     std::int32_t bitrateKbps = 8000;
     PicturePriority priority = PicturePriority::Balanced;
 
@@ -176,6 +179,11 @@ struct Video {
                   .description = GS_TRANSLATE_NOOP("Settings", "H.265 and AV1 need less bandwidth; H.264 works on every phone."),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "h264 h265 hevc av1 encoder format"),
                   .scope = Scope::Device});
+        v.text("encoder", m.encoder, kMaxEncoderNameLength,
+               {.title = GS_TRANSLATE_NOOP("Settings", "Video encoder"),
+                .description = GS_TRANSLATE_NOOP("Settings", "Automatic picks the first encoder of the phone that works; a named one is used alone, and a missing or failing one is reported."),
+                .keywords = GS_TRANSLATE_NOOP("Settings", "encoder codec hardware software media codec name"),
+                .scope = Scope::Device});
         v.choice("priority", m.priority, kPicturePriorityNames,
                  {.title = GS_TRANSLATE_NOOP("Settings", "Picture priority"),
                   .description = GS_TRANSLATE_NOOP("Settings", "Picture quality keeps the bit rate steady and drops fewer frames, so a weak network adds delay instead of blur. Low latency drops frames sooner to stay current."),

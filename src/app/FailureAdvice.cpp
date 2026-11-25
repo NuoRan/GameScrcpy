@@ -101,6 +101,10 @@ Advice FailureAdvice::forFailure(const session::SessionFailure& failure, bool wi
     case FailureKind::DisplaySizeUnknown:
         return {tr("This phone's screen size is not known yet"),
                 tr("Touches and independent displays need it. Mirror the phone's screen once, then try again.")};
+    case FailureKind::VideoStuck:
+        return {tr("The picture stayed stuck"),
+                tr("The phone rebuilt its encoder and the picture still did not come back, so the mirroring stopped. "
+                   "Connect again; if it happens again, lower the maximum resolution or choose another video format.")};
     }
     return {};
 }

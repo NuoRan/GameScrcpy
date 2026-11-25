@@ -1991,6 +1991,28 @@ void DeviceManager::connectDevice(const QString& serial)
                 [this, serial](const session::SessionState& state) { sessionChanged(serial, state); });
         connect(row.controller, &SessionController::restarted, this,
                 [this, serial] { resetInputAfterRestart(serial); });
+        connect(row.controller, &SessionController::videoRestarting, this, [this, serial] {
+            if (const int at = indexOf(serial); at >= 0 && m_rows[static_cast<std::size_t>(at)].mirror != nullptr) {
+                m_rows[static_cast<std::size_t>(at)].mirror->showToast(
+                    tr("The picture is stuck; the phone's encoder is being rebuilt"), QStringLiteral("rotate-cw"));
+            }
+        });
+        connect(row.controller, &SessionController::videoDownsized, this,
+                [this, serial](quint16 fromLongSide, quint16 toLongSide, bool encoderFailed) {
+                    const int at = indexOf(serial);
+                    if (at < 0 || m_rows[static_cast<std::size_t>(at)].mirror == nullptr) {
+                        return;
+                    }
+                    m_rows[static_cast<std::size_t>(at)].mirror->showToast(
+                        encoderFailed
+                            ? tr("The phone's encoder failed at a long side of %1 px; the picture now uses %2 px")
+                                  .arg(fromLongSide)
+                                  .arg(toLongSide)
+                            : tr("The picture stayed stuck; the picture now uses %1 px instead of %2")
+                                  .arg(toLongSide)
+                                  .arg(fromLongSide),
+                        QStringLiteral("triangle-alert"));
+                });
         connect(row.controller, &SessionController::transportUsed, this, [this, serial](session::TransportKind kind) {
             const int at = indexOf(serial);
             if (at >= 0) {
@@ -2073,6 +2095,14 @@ void DeviceManager::connectDevice(const QString& serial)
                 emit detailsChanged();
             }
         });
+        connect(row.controller, &SessionController::encodersDescribed, this,
+                [this, serial](const QVariantList& encoders) {
+                    const int at = indexOf(serial);
+                    if (at >= 0) {
+                        m_rows[static_cast<std::size_t>(at)].encoders = encoders;
+                        emit detailsChanged();
+                    }
+                });
         connect(row.controller, &SessionController::refused, this,
                 [this, serial](protocol::NoticeTopic topic, protocol::ErrorCode code, const QString&) {
                     const int at = indexOf(serial);
@@ -4551,7 +4581,8 @@ QVariantMap DeviceManager::phoneDetails(const QString& deviceId) const
         if (identityOf(row) != deviceId || (row.screen.isEmpty() && row.codecs.isEmpty())) {
             continue;
         }
-        QVariantMap details{{QStringLiteral("codecs"), row.codecs}};
+        QVariantMap details{{QStringLiteral("codecs"), row.codecs},
+                            {QStringLiteral("encoders"), row.encoders}};
         if (!row.screen.isEmpty()) {
             details.insert(QStringLiteral("longSide"), std::max(row.screen.width(), row.screen.height()));
             details.insert(QStringLiteral("shortSide"), std::min(row.screen.width(), row.screen.height()));
