@@ -51,7 +51,7 @@ The PC application, the phone-side server and the protocol of GameScrcpy 2.x are
 - **Vision**: image and color search on the phone's screen, and text recognition with the OCR built into Windows.
 - **Tasks**: automations that run on a schedule or on demand.
 - **Debugging**: breakpoints, stepping and variable inspection, with recordings in place of a phone.
-- **`gs` command-line tool**: profile scaffolding, type checking and replay tests.
+- **`gs` command-line tool**: profile scaffolding, type checking and replay tests; `gs device` also works a phone without mirroring (list, screenshot, install, push and pull, shell, logcat, battery, recording, a windowless session), all with `--json`.
 
 ### Extensions
 

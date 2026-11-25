@@ -378,6 +378,29 @@ A blueprint has no **Parallel** block: to run several paths at once, start them 
 
 A profile folder made with `gs new` holds an `AGENTS.md` file that explains these commands.
 
+## Using a phone without mirroring
+
+The same `gs.exe` also works a phone directly, with no GameScrcpy window and no mirror window:
+
+| Command | What it does |
+|---|---|
+| `.\gs.exe device list` | Lists the connected phones with their state and model. |
+| `.\gs.exe device mirror --no-window` | Connects to the phone without showing a picture; press Ctrl+C to end it. Add `--record <file>` to record as well. |
+| `.\gs.exe device record <file> [--time-limit <seconds>]` | Records the picture and the sound, then writes an MP4 when it ends. |
+| `.\gs.exe device shot <file>` | Takes a screenshot and saves it as a PNG. |
+| `.\gs.exe device install <apk>` | Installs an APK. |
+| `.\gs.exe device push <local> <remote>` | Puts a file on the phone. |
+| `.\gs.exe device pull <remote> <local>` | Brings a file from the phone back. |
+| `.\gs.exe device shell <command…>` | Runs a command on the phone and prints what it wrote. |
+| `.\gs.exe device logcat` | Prints the phone's log; press Ctrl+C to end it. |
+| `.\gs.exe device battery` | Shows the battery percentage. |
+
+- With several phones connected, choose one with `--serial <serial>`; with one phone it is used by itself.
+- With `--json` each command writes a single JSON object, also when it fails (with a code and an English message), which makes it easy to call from another program.
+- The exit code is 0 for success, 1 for a failure and 2 for a command line that is not understood.
+- Recording and `mirror --no-window` need the server on the phone, `gs-server.apk` next to `gs.exe` (the GameScrcpy installer brings it). The other commands go through adb alone.
+- `mirror` without `--no-window` cannot open a window: `gs.exe` has no interface; use GameScrcpy for a picture.
+
 ## Learn the script API
 
 The reference is made from the program itself, so it always matches your version of GameScrcpy.

@@ -378,6 +378,29 @@ await parallel(async () => {
 
 用 `gs new` 建的方案文件夹里有 `AGENTS.md`，写着这些命令的说明。
 
+## 不投屏也能用
+
+同一个 `gs.exe` 还能直接操作手机，不需要打开 GameScrcpy，也不需要投屏窗口：
+
+| 命令 | 作用 |
+|---|---|
+| `.\gs.exe device list` | 列出连着的手机、状态和型号。 |
+| `.\gs.exe device mirror --no-window` | 连上手机但不显示画面：按住 Ctrl+C 结束。加上 `--record <文件>` 时同时录像。 |
+| `.\gs.exe device record <文件> [--time-limit <秒>]` | 录一段画面和声音，结束时存成 MP4。 |
+| `.\gs.exe device shot <文件>` | 截一张图存成 PNG。 |
+| `.\gs.exe device install <apk>` | 安装一个 APK。 |
+| `.\gs.exe device push <本地> <远端>` | 把文件放到手机上。 |
+| `.\gs.exe device pull <远端> <本地>` | 把手机上的文件取回来。 |
+| `.\gs.exe device shell <命令…>` | 在手机上运行一条命令，原样打印它的输出。 |
+| `.\gs.exe device logcat` | 打印手机日志，按 Ctrl+C 结束。 |
+| `.\gs.exe device battery` | 显示电量百分比。 |
+
+- 连着多台手机时，用 `--serial <序列号>` 选一台；只连一台时自动用它。
+- 加 `--json` 时每条命令只输出一个 JSON 对象，出错时也是（带错误码和英文说明），方便别的程序调用。
+- 退出码：0 成功，1 失败，2 命令写错了。
+- 录像与 `mirror --no-window` 要手机上的服务端，也就是 `gs.exe` 旁边的 `gs-server.apk`（GameScrcpy 的安装包里自带）。其余命令只经 adb。
+- `mirror` 不带 `--no-window` 时打不开窗口：`gs.exe` 里面没有界面，要画面请用 GameScrcpy。
+
 ## 学习脚本接口
 
 接口文档由程序本身生成，所以总是和你用的 GameScrcpy 版本一致。说明是中文的；函数名、参数名和示例保持写进代码时的样子。

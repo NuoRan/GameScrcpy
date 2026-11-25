@@ -153,6 +153,30 @@ gs ext alice.board flash --port COM9 --json
 - Progress prints line by line (`[ 40%] text`), logs print indented, and the result prints as JSON at the end; `--json` writes a report instead. Ctrl+C cancels the job. `--hosted` runs the DLL in `gs-exthost.exe`.
 - The exit code is 0 when the job worked, 1 when it failed and 2 when the extension cannot be loaded or the command line is wrong.
 
+## A phone: `gs device`
+
+`gs.exe` also works a phone directly, with no GameScrcpy window and no mirror window:
+
+```powershell
+gs device list
+gs device mirror --no-window
+gs device record .\game.mp4 --time-limit 60
+gs device shot .\screen.png
+gs device install .\app.apk
+gs device push .\notes.txt /sdcard/Download/
+gs device pull /sdcard/Download/log.txt .\log.txt
+gs device shell getprop ro.product.model
+gs device logcat
+gs device battery
+```
+
+- Global options: `--serial <serial>` chooses one of several phones (a single phone is used by itself); with `--json` each command writes one JSON object, also when it fails (`{"ok": false, "error": {"code": …, "message": …}}`), which suits another program calling it.
+- The exit code is 0 for success, 1 for a failure and 2 for a command line that is not understood.
+- It uses `adb/adb.exe` next to `gs.exe` (else `ANDROID_HOME/platform-tools/adb.exe`, or an adb server that is already running) on the port `ANDROID_ADB_SERVER_PORT` names, and never reads or parses human-readable output such as `dumpsys` or `wm`.
+- `mirror --no-window` connects to a phone without a picture: no video channel is opened, so the phone encodes nothing unless it is recording, and Ctrl+C ends it; with `--record <file>` it records as well. `record` takes the picture and the sound and writes an MP4 when it ends; `--time-limit` stops it in time. Both need `gs-server.apk` next to `gs.exe` (the installer brings it).
+- `shot` takes one PNG with `screencap -p`; `install` copies the APK to `/data/local/tmp`, runs `pm install -r -t` and removes the copy; `battery` reads `/sys/class/power_supply/battery/capacity`.
+- `mirror` without `--no-window` fails: `gs.exe` has no interface and opens no mirror window; use GameScrcpy for a picture.
+
 ## Trying it in GameScrcpy
 
 1. Pack it with `gs pack <folder>` (see [Packing and publishing](publishing.en.md)), install it with "Install from file…" on the Extensions page, turn it on and allow its permissions.
