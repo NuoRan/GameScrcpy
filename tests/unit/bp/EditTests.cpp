@@ -1107,6 +1107,128 @@ TEST_CASE("R10: duplicating puts a copy down and right")
     CHECK_FALSE(current.blueprint.duplicate("g1", {}).ok());
 }
 
+TEST_CASE("R12: a block picked on an execution wire is placed between and connected on both sides")
+{
+    Session current = session(bp_test::parse(chainJson()));
+    const Wire wire{.from = PinRef{.node = "n2", .pin = "then"}, .to = PinRef{.node = "n3", .pin = "exec"}};
+    const Outcome inserted = current.blueprint.insertBlockOnWire(wireKey(wire), "flow.doOnce");
+    REQUIRE_MESSAGE(inserted.ok(), inserted.reason);
+    REQUIRE(inserted.asset != nullptr);
+    const Asset& after = *inserted.asset;
+    const Node* placed = findNode(after, inserted.key);
+    REQUIRE(placed != nullptr);
+    CHECK(placed->type == "flow.doOnce");
+    CHECK(placed->x > findNode(after, "n2")->x);
+    CHECK(placed->x < findNode(after, "n3")->x);
+    CHECK(hasWire(after, "g1", "n2", "then", inserted.key, "exec"));
+    CHECK(hasWire(after, "g1", inserted.key, "then", "n3", "exec"));
+    CHECK_FALSE(hasWire(after, "g1", "n2", "then", "n3", "exec"));
+}
+
+TEST_CASE("R12: a block picked on a data wire connects only the pins whose types fit")
+{
+    const Asset start = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "variables": [ { "id": "v1", "name": "label", "type": "text", "default": "" } ],
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "var.get", "x": 40, "y": 240, "data": { "variable": "v1" }, "values": {}, "comment": "" },
+        { "id": "n3", "type": "text.print", "x": 560, "y": 240, "data": {}, "values": {}, "comment": "" }
+      ], "wires": [
+        { "from": [ "n1", "then" ], "to": [ "n3", "exec" ] },
+        { "from": [ "n2", "value" ], "to": [ "n3", "text" ] }
+      ], "comments": [] }
+  ]
+})");
+    Session current = session(start);
+    const Wire wire{.from = PinRef{.node = "n2", .pin = "value"}, .to = PinRef{.node = "n3", .pin = "text"}};
+    const Outcome inserted = current.blueprint.insertBlockOnWire(wireKey(wire), "text.reverse");
+    REQUIRE_MESSAGE(inserted.ok(), inserted.reason);
+    REQUIRE(inserted.asset != nullptr);
+    const Asset& after = *inserted.asset;
+    const Node* placed = findNode(after, inserted.key);
+    REQUIRE(placed != nullptr);
+    CHECK(placed->type == "text.reverse");
+    CHECK(hasWire(after, "g1", "n2", "value", inserted.key, "text"));
+    CHECK(hasWire(after, "g1", inserted.key, "result", "n3", "text"));
+    CHECK_FALSE(hasWire(after, "g1", "n2", "value", "n3", "text"));
+
+    const Outcome number = current.blueprint.insertBlockOnWire(wireKey(wire), "math.sqrt");
+    REQUIRE_MESSAGE(number.ok(), number.reason);
+    const Node* other = findNode(*number.asset, number.key);
+    REQUIRE(other != nullptr);
+    CHECK(other->type == "math.sqrt");
+    CHECK_FALSE(hasWire(*number.asset, "g1", "n2", "value", number.key, "value"));
+    CHECK_FALSE(hasWire(*number.asset, "g1", number.key, "result", "n3", "text"));
+    CHECK(hasWire(*number.asset, "g1", "n2", "value", "n3", "text"));
+}
+
+TEST_CASE("R12: deleting a middle block keeps the blocks after it and their wires")
+{
+    Session current = session(bp_test::parse(chainJson()));
+    const Outcome removed = current.blueprint.remove("g1", {"n3"});
+    REQUIRE_MESSAGE(removed.ok(), removed.reason);
+    const Asset& after = *removed.asset;
+    CHECK(findNode(after, "n3") == nullptr);
+    CHECK(findNode(after, "n4") != nullptr);
+    CHECK(hasWire(after, "g1", "n2", "then", "n4", "exec"));
+    CHECK(findNode(after, "n4")->x == 820);
+}
+
+TEST_CASE("R12: deleting and reconnecting joins the execution wire and the data wire that fits")
+{
+    const Asset start = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "variables": [ { "id": "v1", "name": "label", "type": "text", "default": "" } ],
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "var.set", "x": 300, "y": 60, "data": { "variable": "v1" }, "values": {}, "comment": "" },
+        { "id": "n3", "type": "text.print", "x": 560, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n4", "type": "var.get", "x": 40, "y": 240, "data": { "variable": "v1" }, "values": {}, "comment": "" }
+      ], "wires": [
+        { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] },
+        { "from": [ "n2", "then" ], "to": [ "n3", "exec" ] },
+        { "from": [ "n4", "value" ], "to": [ "n2", "value" ] },
+        { "from": [ "n2", "result" ], "to": [ "n3", "text" ] }
+      ], "comments": [] }
+  ]
+})");
+    Session current = session(start);
+    const Outcome removed = current.blueprint.removeAndReconnect("g1", {"n2"});
+    REQUIRE_MESSAGE(removed.ok(), removed.reason);
+    const Asset& after = *removed.asset;
+    CHECK(findNode(after, "n2") == nullptr);
+    CHECK(hasWire(after, "g1", "n1", "then", "n3", "exec"));
+    CHECK(hasWire(after, "g1", "n4", "value", "n3", "text"));
+    CHECK(findNode(after, "n3") != nullptr);
+    CHECK(findNode(after, "n4") != nullptr);
+    CHECK_FALSE(hasWire(after, "g1", "n4", "value", "n3", "exec"));
+}
+
+TEST_CASE("R12: deleting without reconnecting keeps the wires of the blocks that stay apart")
+{
+    Session current = session(bp_test::parse(chainJson()));
+    const Outcome removed = current.blueprint.remove("g1", {"n3"});
+    REQUIRE_MESSAGE(removed.ok(), removed.reason);
+    CHECK(findNode(*removed.asset, "n3") == nullptr);
+    CHECK(findNode(*removed.asset, "n4") != nullptr);
+    CHECK(findNode(*removed.asset, "n4")->x == 820);
+    CHECK_FALSE(current.blueprint.removeAndReconnect("g1", {"missing"}).asset != nullptr);
+}
+
+TEST_CASE("R12: a wire that already holds a spliced block is gone, so a second block does not go on it")
+{
+    Session current = session(bp_test::parse(chainJson()));
+    const Wire wire{.from = PinRef{.node = "n2", .pin = "then"}, .to = PinRef{.node = "n3", .pin = "exec"}};
+    const Outcome inserted = current.blueprint.insertBlockOnWire(wireKey(wire), "flow.doOnce");
+    REQUIRE_MESSAGE(inserted.ok(), inserted.reason);
+    const Blueprint spliced(inserted.asset, current.context);
+    CHECK(spliced.insertBlockOnWire(wireKey(wire), "flow.doOnce").reason == "reason:notFound");
+    CHECK(spliced.insertOnWire(wireKey(wire), inserted.key).reason == "reason:notFound");
+}
+
 TEST_CASE("R10: a node dropped on a wire sits between and pushes what overlaps")
 {
     Session current = session(bp_test::parse(chainJson()));

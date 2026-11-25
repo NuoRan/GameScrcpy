@@ -116,7 +116,10 @@ public:
     [[nodiscard]] Outcome drop(std::string_view page, const nlohmann::json& item, double x, double y,
                                std::string_view node, std::string_view pin) const;
     [[nodiscard]] Outcome insertOnWire(std::string_view wire, std::string_view node) const;
+    [[nodiscard]] Outcome insertBlockOnWire(std::string_view wire, std::string_view block) const;
     [[nodiscard]] Outcome remove(std::string_view page, const std::vector<std::string>& keys) const;
+    [[nodiscard]] Outcome removeAndReconnect(std::string_view page,
+                                             const std::vector<std::string>& keys) const;
     [[nodiscard]] Outcome paste(std::string_view page, std::string_view text, double x, double y) const;
     [[nodiscard]] Outcome duplicate(std::string_view page, const std::vector<std::string>& keys) const;
     [[nodiscard]] Outcome replaceControl(std::string_view node, std::string_view from, std::string_view to) const;

@@ -2116,6 +2116,74 @@ TEST_CASE("R10: BP-APP-128 a block placed on one page survives page changes and 
     CHECK_FALSE(model.canUndo());
 }
 
+TEST_CASE("R12: BP-APP-190 a block added on a wire is one undo step, and delete-and-reconnect is another")
+{
+    const Application application;
+    FakeText text(kBlueprint);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    REQUIRE(model.page() == QStringLiteral("g1"));
+    REQUIRE(nodeCount(model) == 2);
+
+    const QVariantMap placed =
+        model.insertBlockOnWire(QStringLiteral("n1:then>n2:exec"), QStringLiteral("flow.doOnce"));
+    CHECK(placed.value(QStringLiteral("problem")).toString().isEmpty());
+    const QString key = placed.value(QStringLiteral("key")).toString();
+    REQUIRE_FALSE(key.isEmpty());
+    CHECK(text.edits() == 1);
+    REQUIRE(nodeCount(model) == 3);
+    CHECK_FALSE(nodeKeyed(model, QStringLiteral("n2")).isEmpty());
+
+    CHECK(model.undo());
+    QCoreApplication::processEvents();
+    CHECK(text.text() == kBlueprint);
+    CHECK(nodeCount(model) == 2);
+    CHECK(model.canRedo());
+
+    CHECK(model.redo());
+    QCoreApplication::processEvents();
+    REQUIRE(nodeCount(model) == 3);
+    CHECK_FALSE(nodeKeyed(model, key).isEmpty());
+
+    CHECK(model.removeAndReconnect(QStringList{key}).isEmpty());
+    CHECK(text.edits() == 2);
+    REQUIRE(nodeCount(model) == 2);
+    CHECK(nodeKeyed(model, key).isEmpty());
+    CHECK(model.undo());
+    QCoreApplication::processEvents();
+    REQUIRE(nodeCount(model) == 3);
+    CHECK_FALSE(nodeKeyed(model, key).isEmpty());
+}
+
+TEST_CASE("R12: BP-APP-191 deleting a middle block through the model keeps the block after it")
+{
+    const Application application;
+    FakeText text(kBlueprint);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    REQUIRE(model.page() == QStringLiteral("g1"));
+    REQUIRE(nodeCount(model) == 2);
+
+    const QVariantMap tail = model.add(QStringLiteral("flow.stop"), 560, 60, QString(), QString());
+    REQUIRE(tail.value(QStringLiteral("problem")).toString().isEmpty());
+    const QString tailKey = tail.value(QStringLiteral("key")).toString();
+    REQUIRE_FALSE(tailKey.isEmpty());
+    CHECK(model.connectPins(QStringLiteral("n2"), QStringLiteral("then"), tailKey, QStringLiteral("exec")).isEmpty());
+    REQUIRE(nodeCount(model) == 3);
+
+    CHECK(model.remove(QStringList{QStringLiteral("n2")}).isEmpty());
+    REQUIRE(nodeCount(model) == 2);
+    CHECK(nodeKeyed(model, QStringLiteral("n2")).isEmpty());
+    CHECK_FALSE(nodeKeyed(model, tailKey).isEmpty());
+
+    CHECK(model.undo());
+    QCoreApplication::processEvents();
+    REQUIRE(nodeCount(model) == 3);
+    CHECK_FALSE(nodeKeyed(model, QStringLiteral("n2")).isEmpty());
+}
+
 TEST_CASE("R10: BP-APP-129 the value pins of a math block are shown even before they are filled")
 {
     const Application application;
