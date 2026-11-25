@@ -279,7 +279,7 @@ QString DeviceSettingFacts::factFor(const QString& path) const
     if (!m_values.connected) {
         return {};
     }
-    if (path == u"video.maxSize") {
+    if (path == QStringLiteral("video.maxSize")) {
         if (m_values.screen.isEmpty() || m_values.video.isEmpty()) {
             return {};
         }
@@ -289,18 +289,18 @@ QString DeviceSettingFacts::factFor(const QString& path) const
             .arg(m_values.video.width())
             .arg(m_values.video.height());
     }
-    if (path == u"video.maxFps") {
+    if (path == QStringLiteral("video.maxFps")) {
         if (m_values.refreshHz <= 0.0) {
             return {};
         }
         return QCoreApplication::translate("Settings", "Now %1 Hz")
             .arg(QString::number(m_values.refreshHz, 'g', 4));
     }
-    if (path == u"video.codec") {
+    if (path == QStringLiteral("video.codec")) {
         if (m_values.codecs.isEmpty()) {
             return {};
         }
-        return QCoreApplication::translate("Settings", "Supports %1").arg(m_values.codecs.join(u" · "));
+        return QCoreApplication::translate("Settings", "Supports %1").arg(m_values.codecs.join(QStringLiteral(" · ")));
     }
     return {};
 }

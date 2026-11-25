@@ -152,11 +152,11 @@ TEST_CASE("R12: this phone's settings say for each key whether it follows the gl
     CHECK(size.value(QStringLiteral("kind")).toString() == QStringLiteral("integer"));
     CHECK_FALSE(size.value(QStringLiteral("title")).toString().isEmpty());
 
-    const QVariantMap toolbar = rowOf(rows, "display.screenOffWhileMirroring");
-    REQUIRE_FALSE(toolbar.isEmpty());
-    CHECK_FALSE(toolbar.value(QStringLiteral("own")).toBool());
-    CHECK_FALSE(toolbar.value(QStringLiteral("value")).toBool());
-    CHECK(toolbar.value(QStringLiteral("kind")).toString() == QStringLiteral("boolean"));
+    const QVariantMap screenOff = rowOf(rows, "display.screenOffWhileMirroring");
+    REQUIRE_FALSE(screenOff.isEmpty());
+    CHECK_FALSE(screenOff.value(QStringLiteral("own")).toBool());
+    CHECK_FALSE(screenOff.value(QStringLiteral("value")).toBool());
+    CHECK(screenOff.value(QStringLiteral("kind")).toString() == QStringLiteral("boolean"));
 
     const QVariantMap codec = rowOf(rows, "video.codec");
     REQUIRE_FALSE(codec.isEmpty());
