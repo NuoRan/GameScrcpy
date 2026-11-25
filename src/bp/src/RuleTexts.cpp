@@ -92,8 +92,7 @@ constexpr Entry kEntries[] = {
     {"bp.notEvent", RULE_TEXT("“{0}” is not an event"), 1},
     {"bp.notMethod", RULE_TEXT("“{0}” is a value, not a function"), 1},
     {"bp.notProperty", RULE_TEXT("“{0}” is a function, not a value"), 1},
-    {"bp.overrideGone",
-     RULE_TEXT("“{0}” is no longer a code method, so this page is a plain function"), 1},
+    {"bp.overrideGone", RULE_TEXT("“{0}” is no longer a code method, so this page is a plain function"), 1},
     {"bp.overrideReturns", RULE_TEXT("“{0}” returns a value, so it is overridden as a function page"), 1},
     {"bp.printSilent", RULE_TEXT("This print shows nothing; turn on the screen or the log"), 0},
     {"bp.pureLatent", RULE_TEXT("“{0}” waits, so it cannot be pure"), 1},
@@ -147,26 +146,6 @@ std::string_view ruleTemplate(std::string_view code) noexcept
     return {};
 }
 
-std::string_view ruleTemplate(std::string_view code, std::size_t argumentCount) noexcept
-{
-    const auto matches = [&code, argumentCount](const Entry& entry) {
-        return code == entry.code && entry.args == static_cast<int>(argumentCount);
-    };
-    const auto found = std::find_if(std::begin(kEntries), std::end(kEntries), matches);
-    return found == std::end(kEntries) ? std::string_view() : std::string_view(found->text);
-}
-
-std::vector<std::string_view> ruleCodes()
-{
-    std::vector<std::string_view> codes;
-    for (const Entry& entry : kEntries) {
-        if (std::find(codes.begin(), codes.end(), std::string_view(entry.code)) == codes.end()) {
-            codes.emplace_back(entry.code);
-        }
-    }
-    return codes;
-}
-
 int ruleArgumentCount(std::string_view code) noexcept
 {
     for (const Entry& entry : kEntries) {
@@ -175,6 +154,16 @@ int ruleArgumentCount(std::string_view code) noexcept
         }
     }
     return -1;
+}
+
+std::vector<std::string_view> ruleCodes()
+{
+    std::vector<std::string_view> codes;
+    codes.reserve(std::size(kEntries));
+    for (const Entry& entry : kEntries) {
+        codes.emplace_back(entry.code);
+    }
+    return codes;
 }
 
 std::string fillRuleText(std::string_view pattern, const std::vector<std::string>& args)
@@ -193,7 +182,7 @@ std::string fillRuleText(std::string_view pattern, const std::vector<std::string
 
 std::string ruleSentence(std::string_view code, const std::vector<std::string>& args)
 {
-    const std::string_view english = ruleTemplate(code, args.size());
+    const std::string_view english = ruleTemplate(code);
     return fillRuleText(english.empty() ? std::string_view(code) : english, args);
 }
 
@@ -204,7 +193,7 @@ std::string ruleText(const Labels* labels, std::string_view code, const std::vec
         pattern = labels->rule(code);
     }
     if (pattern.empty()) {
-        const std::string_view english = ruleTemplate(code, args.size());
+        const std::string_view english = ruleTemplate(code);
         pattern = english.empty() ? std::string(code) : std::string(english);
     }
     return fillRuleText(pattern, args);
@@ -219,8 +208,8 @@ Diagnostic ruleProblem(Severity severity, std::string_view code, std::string_vie
     made.graph = std::string(graph);
     made.node = std::string(node);
     made.pin = std::string(pin);
-    made.text = ruleSentence(code, args);
     made.args = std::move(args);
+    made.text = ruleSentence(made.code, made.args);
     return made;
 }
 

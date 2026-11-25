@@ -1,5 +1,7 @@
 #include "BlueprintLabels.h"
 
+#include <gs/bp/RuleText.h>
+
 #include <QCoreApplication>
 #include <QString>
 #include <QTranslator>
@@ -31,6 +33,8 @@ struct Application {
 class FakeTranslator final : public QTranslator
 {
 public:
+    explicit FakeTranslator(const char* only = nullptr) : m_only(only) {}
+
     void add(const char* source, const QString& text, const char* disambiguation = nullptr)
     {
         m_entries.push_back({QString::fromUtf8(disambiguation == nullptr ? "" : disambiguation),
@@ -41,7 +45,10 @@ public:
                                     int n) const override
     {
         Q_UNUSED(n);
-        if (QString::fromUtf8(context) != QStringLiteral("Blueprint")) {
+        if (m_only != nullptr && QString::fromUtf8(context) != QString::fromUtf8(m_only)) {
+            return {};
+        }
+        if (m_only == nullptr && QString::fromUtf8(context) != QStringLiteral("Blueprint")) {
             return {};
         }
         const QString hint = QString::fromUtf8(disambiguation == nullptr ? "" : disambiguation);
@@ -61,6 +68,7 @@ private:
         QString text;
     };
 
+    const char* m_only;
     std::vector<Entry> m_entries;
 };
 
@@ -95,9 +103,7 @@ TEST_CASE("R10 BP-APP-125 every blueprint key the editor shows has a text of its
         "reason:insertShape", "reason:kind", "reason:noEntry", "reason:promoteNoThen",
         "reason:pureBreakpoint", "reason:stateName", "reason:stateTaken",
         "reason:transitionExists", "reason:unknownNode", "reason:valueConnected",
-        "reason:wrongPage", "diag:missingPin", "diag:badWire", "diag:defaultActionNotFirst",
-        "diag:noControl", "diag:missingExternal", "diag:missingMachine", "diag:missingOption",
-        "diag:missingState", "diag:entryCount", "diag:controlNotReady",
+        "reason:wrongPage",
     };
 
     for (const char* key : keys) {
@@ -110,6 +116,27 @@ TEST_CASE("R10 BP-APP-125 every blueprint key the editor shows has a text of its
         CHECK(shown == labels.english(key));
         CHECK(shown != tailOf(key));
     }
+}
+
+TEST_CASE("R12: a rule sentence is the same English template the interface translates, with its arguments filled")
+{
+    const Application application;
+    const BlueprintLabels labels;
+    for (const std::string_view code : gs::bp::ruleCodes()) {
+        CAPTURE(code);
+        const std::string_view english = gs::bp::ruleTemplate(code);
+        REQUIRE_FALSE(english.empty());
+        CHECK(labels.rule(code) == english);
+    }
+
+    FakeTranslator translator("BlueprintRules");
+    translator.add("“{0}” needs a value or a wire", QStringLiteral("“{0}”需要一个值或连线"));
+    REQUIRE(QCoreApplication::installTranslator(&translator));
+    CHECK(labels.rule("bp.requiredPin") == "“{0}”需要一个值或连线");
+    CHECK(gs::bp::ruleText(&labels, "bp.requiredPin", {"Image"}) == "“Image”需要一个值或连线");
+    CHECK(gs::bp::ruleProblem(gs::bp::Severity::Error, "bp.requiredPin", "g1", "n2", {}, {"Image"}).text
+          == "“Image” needs a value or a wire");
+    QCoreApplication::removeTranslator(&translator);
 }
 
 TEST_CASE("R10: the extension services and key events the picker lists read their labels")

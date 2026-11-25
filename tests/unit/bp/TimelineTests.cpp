@@ -266,7 +266,7 @@ TEST_CASE("R10: a timeline with broken settings shows the first problem and refu
     const NodeSpec spec = specOf(asset, *graph, graph->nodes.back(), *makeContext());
     CHECK(spec.known);
     CHECK_FALSE(spec.problem.empty());
-    CHECK(hasDiagnostic(validate(asset, *makeContext()), "bp.timelineData"));
+    CHECK(hasDiagnostic(validate(asset, *makeContext()), "bp.timelineLength"));
 
     Json unsorted = fullTracks();
     unsorted[0]["keys"] = keysAt({{1.0, 1.0}, {0.0, 0.0}});
@@ -276,12 +276,12 @@ TEST_CASE("R10: a timeline with broken settings shows the first problem and refu
     secondNodes.push_back(node("n2", "flow.timeline", second));
     const Asset ordered = parse(fileJson(Json::array({graphJson("g1", "event", std::move(secondNodes))})).dump());
     const std::vector<Diagnostic> diagnostics = validate(ordered, *makeContext());
-    CHECK(hasDiagnostic(diagnostics, "bp.timelineData"));
     const auto found = std::ranges::find_if(diagnostics, [](const Diagnostic& item) {
-        return item.code == "bp.timelineData";
+        return item.code == "bp.timelineKeyOrder";
     });
     REQUIRE(found != diagnostics.end());
     CHECK_FALSE(found->text.empty());
+    CHECK(found->text == "The keys of “Speed” are not in time order");
 }
 
 TEST_CASE("R10: a timeline is refused outside an event graph")

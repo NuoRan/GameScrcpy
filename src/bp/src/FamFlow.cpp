@@ -171,9 +171,8 @@ bool flowSpec(const Asset& asset, const Graph& graph, const Node& node, const Co
         s.outputs.push_back(execPinOf("completed", nodeText(context, "pin:completed", "Completed")));
         if (def == nullptr) {
             const std::string chosen = textData(node, "enum");
-            s.problem = chosen.empty()
-                            ? nodeText(context, "diag:noEnumChosen", "Choose the enum to loop over")
-                            : fillTemplate(nodeText(context, "reason:unknownTarget", "“%1” does not exist"), chosen);
+            s.problem = chosen.empty() ? ruleText(context.labels, "bp.noEnumChosen", {})
+                                       : ruleText(context.labels, "bp.missingEnum", {chosen});
         }
         s.latent = loopBodyLatent(asset, graph, node.id, context, 0);
         return true;
@@ -385,9 +384,9 @@ bool flowExec(Build& b, const Graph& graph, const Node& node, std::string_view r
         if (def == nullptr) {
             const std::string chosen = textData(node, "enum");
             if (chosen.empty()) {
-                errorAt(b, "bp.missingEnum", graph.id, node.id, "", "Choose the enum to loop over");
+                errorAt(b, "bp.missingEnum", graph.id, node.id, "", {});
             } else {
-                errorAt(b, "bp.missingEnum", graph.id, node.id, "", "The enum “{0}” does not exist", chosen);
+                errorAt(b, "bp.missingEnum", graph.id, node.id, "", {chosen});
             }
             emitEnd(b);
             return true;

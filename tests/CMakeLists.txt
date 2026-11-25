@@ -1435,6 +1435,7 @@ gs_add_unit_test(gs_bp_tests
         unit/bp/NodeTests.cpp
         unit/bp/ReferenceTests.cpp
         unit/bp/RuleTests.cpp
+        unit/bp/RuleTextTests.cpp
         unit/bp/ScriptErrorTests.cpp
         unit/bp/TimelineTests.cpp
         unit/bp/TaskCompileTests.cpp

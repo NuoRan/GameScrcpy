@@ -24,6 +24,8 @@ struct Diagnostic {
     std::string pin;
     std::string text;
     std::vector<std::string> args;
+    std::string title;
+    std::string pageTitle;
 };
 
 enum class Join : std::uint8_t { Refused, Plain, Convert };
@@ -51,5 +53,7 @@ struct Analysis {
 [[nodiscard]] Analysis analyse(const Asset& asset, const Graph& graph, const Context& context);
 [[nodiscard]] std::vector<Diagnostic> validate(const Asset& asset, const Context& context);
 [[nodiscard]] bool hasErrors(const std::vector<Diagnostic>& diagnostics) noexcept;
+
+void nameDiagnostics(const Asset& asset, const Context& context, std::vector<Diagnostic>& diagnostics);
 
 }

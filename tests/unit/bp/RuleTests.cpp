@@ -522,22 +522,17 @@ TEST_CASE("R10: a deprecated code function warns where it is used and an ignored
     waitThen.signature.latent = true;
     waitThen.signature.pureIgnored = true;
     context->external = {old, older, waitThen};
-    TestLabels labels;
-    labels.texts["diag:deprecated"] = "OLD %1 %2";
-    labels.texts["diag:deprecatedNoNote"] = "BARE %1";
-    labels.texts["diag:pureLatent"] = "WAITS %1";
-    context->labels = &labels;
 
     const std::vector<gs::bp::Diagnostic> list = gs::bp::validate(made, *context);
     const gs::bp::Diagnostic* note = findCode(list, "bp.deprecated");
     REQUIRE(note != nullptr);
     CHECK(note->severity == gs::bp::Severity::Warning);
     CHECK(note->node == "n1");
-    CHECK(note->text == "OLD old use fresh instead");
+    CHECK(note->text == "“old” is deprecated: use fresh instead");
     bool bare = false;
     for (const gs::bp::Diagnostic& item : list) {
-        if (item.code == "bp.deprecated" && item.node == "n2") {
-            bare = item.text == "BARE older";
+        if (item.code == "bp.deprecatedNoNote" && item.node == "n2") {
+            bare = item.text == "“older” is deprecated";
         }
     }
     CHECK(bare);
@@ -545,7 +540,7 @@ TEST_CASE("R10: a deprecated code function warns where it is used and an ignored
     REQUIRE(waits != nullptr);
     CHECK(waits->severity == gs::bp::Severity::Warning);
     CHECK(waits->node == "n3");
-    CHECK(waits->text == "WAITS waitThen");
+    CHECK(waits->text == "“waitThen” waits, so it cannot be pure");
 }
 
 TEST_CASE("R10: a one-line @deprecated note reaches the warning of the block that uses it")
@@ -560,9 +555,6 @@ TEST_CASE("R10: a one-line @deprecated note reaches the warning of the block tha
         "\n"
         "/** Adds. */\n"
         "export function addTwo(): number { return 2; }\n");
-    TestLabels labels;
-    labels.texts["diag:deprecated"] = "DEP %1 %2";
-    context->labels = &labels;
 
     const std::vector<gs::bp::Diagnostic> list = gs::bp::validate(make(document({sheet})), *context);
     REQUIRE_FALSE(hasCode(list, "bp.missingExternal"));
@@ -570,7 +562,7 @@ TEST_CASE("R10: a one-line @deprecated note reaches the warning of the block tha
     REQUIRE(note != nullptr);
     CHECK(note->severity == gs::bp::Severity::Warning);
     CHECK(note->node == "n1");
-    CHECK(note->text == "DEP oldAdd Use Add Two.");
+    CHECK(note->text == "“oldAdd” is deprecated: Use Add Two.");
     for (const gs::bp::Diagnostic& item : list) {
         CHECK(item.node != "n2");
     }
@@ -807,7 +799,7 @@ TEST_CASE("R10: diagnostics keep graph and node order")
     CHECK(list[2].node == "n4");
 }
 
-TEST_CASE("R10: diagnostic texts come from the labels")
+TEST_CASE("R12: a rule sentence comes from the template table, not from a label table")
 {
     Json sheet = graph("g1");
     addNode(sheet, node("n1", "event.load"));
@@ -815,13 +807,12 @@ TEST_CASE("R10: diagnostic texts come from the labels")
     addWire(sheet, wire("n1", "then", "n2", "exec"));
     const gs::bp::Asset made = make(document({sheet}));
     auto context = bp_test::context();
-    TestLabels labels;
-    labels.texts["diag:requiredPin"] = "MISSING";
-    context->labels = &labels;
     const std::vector<gs::bp::Diagnostic> list = gs::bp::validate(made, *context);
     const gs::bp::Diagnostic* found = findCode(list, "bp.requiredPin");
     REQUIRE(found != nullptr);
-    CHECK(found->text == "MISSING");
+    CHECK(found->text == "“Image” needs a value or a wire");
+    REQUIRE(found->args.size() == std::size_t{1});
+    CHECK(found->args.front() == "Image");
 }
 
 }

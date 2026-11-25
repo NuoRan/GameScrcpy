@@ -5,6 +5,7 @@
 #include "gs/bp/Api.h"
 #include "gs/bp/Asset.h"
 #include "gs/bp/Blueprint.h"
+#include "gs/bp/RuleText.h"
 
 #include <gs/tsstrip/Strip.h>
 #include <gs/tsstrip/Tokens.h>
@@ -497,18 +498,8 @@ Asset syncCodeOverrides(const Asset& asset, const Context& context, std::vector<
             if (!name.empty() && graph.extra.is_object()) {
                 graph.extra.erase("override");
                 if (problems != nullptr) {
-                    Diagnostic made;
-                    made.severity = Severity::Warning;
-                    made.code = "bp.overrideGone";
-                    made.graph = graph.id;
-                    const std::string said =
-                        context.labels != nullptr ? context.labels->text("diag:overrideGone") : std::string();
-                    made.text = said.empty() || said == "diag:overrideGone"
-                                    ? "“" + name + "” is no longer a code method, so this page is a plain function"
-                                    : said;
-                    if (made.text.find("%1") != std::string::npos) {
-                        made.text.replace(made.text.find("%1"), 2, name);
-                    }
+                    Diagnostic made = ruleProblem(Severity::Warning, "bp.overrideGone", graph.id, {}, {}, {name});
+                    made.text = ruleText(context.labels, "bp.overrideGone", made.args);
                     problems->push_back(std::move(made));
                 }
             }

@@ -1,5 +1,7 @@
 #include "Families.h"
 
+#include "gs/bp/RuleText.h"
+
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -206,18 +208,6 @@ void collectTargets(const Asset& asset, const Context& context, std::vector<Targ
     return {};
 }
 
-void addDiagnostic(std::vector<Diagnostic>& out, std::string_view code, std::string_view graph, std::string_view node,
-                   std::string text)
-{
-    Diagnostic made;
-    made.severity = Severity::Error;
-    made.code = std::string(code);
-    made.graph = std::string(graph);
-    made.node = std::string(node);
-    made.text = std::move(text);
-    out.push_back(std::move(made));
-}
-
 [[nodiscard]] bool createSpec(const Asset& asset, const Graph&, const Node& node, const Context& context,
                              NodeSpec& spec)
 {
@@ -245,10 +235,8 @@ void addDiagnostic(std::vector<Diagnostic>& out, std::string_view code, std::str
         spec.subtitle = target.file;
         break;
     case TargetKind::None:
-        spec.problem = encoded.empty()
-                           ? shownText(context, "diag:delegateTarget", "Choose the function or custom event the delegate calls")
-                           : fillTemplate(shownText(context, "diag:delegateMissing", "“%1” does not exist any more"),
-                                          encoded);
+        spec.problem = encoded.empty() ? ruleText(context.labels, "bp.delegateTarget", {})
+                                       : ruleText(context.labels, "bp.delegateMissing", {encoded});
         break;
     }
     spec.outputs.push_back(dataPinOf("delegate", nodeText(context, "pin:delegate", "Delegate"), "object:Delegate",
@@ -304,8 +292,7 @@ FamilyEdit createEdit(Asset& asset, Graph&, Node& node, const std::string& field
     result.handled = true;
     const std::string encoded = value.is_string() ? value.get<std::string>() : std::string();
     if (!encoded.empty() && resolveTarget(asset, context, encoded).kind == TargetKind::None) {
-        result.reason = fillTemplate(shownText(context, "diag:delegateMissing", "“%1” does not exist any more"),
-                                     encoded);
+        result.reason = ruleText(context.labels, "bp.delegateMissing", {encoded});
         return result;
     }
     if (!node.data.is_object()) {
@@ -327,8 +314,7 @@ bool createPure(Build& b, const Graph& graph, const Node& node)
             errorAt(b, "bp.delegateTarget", graph.id, node.id, "",
                     "Choose the function or custom event the delegate calls");
         } else {
-            errorAt(b, "bp.delegateMissing", graph.id, node.id, "",
-                    "“%1” does not exist any more, or it is not something this blueprint can see", encoded);
+            errorAt(b, "bp.delegateMissing", graph.id, node.id, "", {encoded});
         }
         put(b, "return { delegate: null };");
         return true;
@@ -343,7 +329,7 @@ bool createPure(Build& b, const Graph& graph, const Node& node)
     if (target.kind == TargetKind::Function) {
         const Graph* owner = findGraph(b.asset, target.node);
         if (owner == nullptr) {
-            errorAt(b, "bp.delegateMissing", graph.id, node.id, "", "“%1” does not exist any more", encoded);
+            errorAt(b, "bp.delegateMissing", graph.id, node.id, "", {encoded});
             put(b, "return { delegate: null };");
             return true;
         }
@@ -352,7 +338,7 @@ bool createPure(Build& b, const Graph& graph, const Node& node)
     } else {
         const auto found = b.imports.find(target.file);
         if (found == b.imports.end()) {
-            errorAt(b, "bp.missingMember", graph.id, node.id, "", "“%1” cannot be imported", target.file);
+            errorAt(b, "bp.missingImport", graph.id, node.id, "", {target.file});
             put(b, "return { delegate: null };");
             return true;
         }
@@ -378,18 +364,17 @@ bool createPure(Build& b, const Graph& graph, const Node& node)
 void createCheck(const Asset& asset, const Graph& graph, const Node& node, const Context& context,
                  std::vector<Diagnostic>& out)
 {
+    static_cast<void>(context);
     if (node.type != "delegate.create") {
         return;
     }
     const std::string encoded = textData(node, "target");
     if (encoded.empty()) {
-        addDiagnostic(out, "bp.delegateTarget", graph.id, node.id,
-                      shownText(context, "diag:delegateTarget", "Choose the function or custom event the delegate calls"));
+        out.push_back(ruleProblem(Severity::Error, "bp.delegateTarget", graph.id, node.id, {}, {}));
         return;
     }
     if (resolveTarget(asset, context, encoded).kind == TargetKind::None) {
-        addDiagnostic(out, "bp.delegateMissing", graph.id, node.id,
-                      fillTemplate(shownText(context, "diag:delegateMissing", "“%1” does not exist any more"), encoded));
+        out.push_back(ruleProblem(Severity::Error, "bp.delegateMissing", graph.id, node.id, {}, {encoded}));
     }
 }
 

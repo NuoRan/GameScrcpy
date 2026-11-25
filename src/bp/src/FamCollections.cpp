@@ -53,8 +53,7 @@ bool countOutOfRange(const Node& node, int least, int most)
 
 std::string countRangeText(const Context& context, int least, int most)
 {
-    static_cast<void>(context);
-    return ruleSentence("bp.countRange", {std::to_string(least), std::to_string(most)});
+    return ruleText(context.labels, "bp.countRange", {std::to_string(least), std::to_string(most)});
 }
 
 bool ourNode(const Node& node)

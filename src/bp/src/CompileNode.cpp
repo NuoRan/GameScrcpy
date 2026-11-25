@@ -332,14 +332,12 @@ std::string propertyPath(Build& b, const Graph& graph, const Node& node, std::st
     const Api* api = b.context.api.get();
     const ApiMember* member = api == nullptr || label.empty() ? nullptr : api->find(label);
     if (member == nullptr) {
-        errorAt(b, "bp.missingMember", graph.id, node.id, "", "Cannot find “%1”",
-                std::string(label));
+        errorAt(b, "bp.missingMember", graph.id, node.id, "", {std::string(label)});
         return std::string();
     }
     if (!member->owner.empty()) {
         if (api->space(member->owner) == nullptr) {
-            errorAt(b, "bp.needReceiver", graph.id, node.id, "",
-                    "“{0}” belongs to an object, and a blueprint cannot hold that object yet", member->label);
+            errorAt(b, "bp.needReceiver", graph.id, node.id, "", {member->label});
             return std::string();
         }
         return "globalThis." + member->owner + "." + member->name;
@@ -357,7 +355,7 @@ std::string controlPath(Build& b, const Graph& graph, const Node& node, std::str
         if (b.asset.kind == AssetKind::Component) {
             return "__f.self." + std::string(member);
         }
-        errorAt(b, "bp.needControl", graph.id, node.id, "", "This block has no component yet");
+        errorAt(b, "bp.needControl", graph.id, node.id, "", {});
         return std::string();
     }
     return "globalThis.controls[" + jsString(control) + "]." + std::string(member);
@@ -403,14 +401,13 @@ Plan planApi(Build& b, const Graph& graph, const Node& node)
     const Api* api = b.context.api.get();
     const ApiMember* member = api == nullptr || label.empty() ? nullptr : api->find(label);
     if (member == nullptr) {
-        errorAt(b, "bp.missingMember", graph.id, node.id, "", "Cannot find “%1”", label);
+        errorAt(b, "bp.missingMember", graph.id, node.id, "", {label});
         return plan;
     }
     std::string callee;
     if (!member->owner.empty()) {
         if (api->space(member->owner) == nullptr) {
-            errorAt(b, "bp.needReceiver", graph.id, node.id, "",
-                    "“{0}” belongs to an object, and a blueprint cannot hold that object yet", member->label);
+            errorAt(b, "bp.needReceiver", graph.id, node.id, "", {member->label});
             return plan;
         }
         callee = "globalThis." + member->owner + "." + member->name;
@@ -533,7 +530,7 @@ Plan planFunction(Build& b, const Graph& graph, const Node& node)
     Plan plan;
     const Graph* target = findGraph(b.asset, textData(node, "function"));
     if (target == nullptr || target->kind != GraphKind::Function) {
-        errorAt(b, "bp.missingFunction", graph.id, node.id, "", "This function no longer exists");
+        errorAt(b, "bp.missingFunction", graph.id, node.id, "", {});
         return plan;
     }
     std::set<std::string, std::less<>> visiting;
@@ -563,13 +560,12 @@ Plan planExternal(Build& b, const Graph& graph, const Node& node)
     const std::string name = textData(node, "name");
     const External* external = externalOf(b, file, name);
     if (external == nullptr) {
-        errorAt(b, "bp.missingMember", graph.id, node.id, "",
-                "“{0}” is not a member of “{1}” this version can see", name, file);
+        errorAt(b, "bp.nestedMember", graph.id, node.id, "", {name, file});
         return plan;
     }
     const auto found = b.imports.find(file);
     if (found == b.imports.end()) {
-        errorAt(b, "bp.missingMember", graph.id, node.id, "", "“{0}” cannot be imported", file);
+        errorAt(b, "bp.missingImport", graph.id, node.id, "", {file});
         return plan;
     }
     std::string text = found->second + "[" + jsString(name) + "](";
@@ -618,7 +614,7 @@ Plan planOf(Build& b, const Graph& graph, const Node& node)
             std::string holder;
             if (control.empty()) {
                 if (b.asset.kind != AssetKind::Component) {
-                    errorAt(b, "bp.needControl", graph.id, node.id, "", "This block has no component yet");
+                    errorAt(b, "bp.needControl", graph.id, node.id, "", {});
                     return plan;
                 }
                 holder = "__f.self.props";
@@ -961,7 +957,7 @@ void emitAssign(Build& b, const Graph& graph, const Node& node, const std::strin
         put(b, "globalThis.globals.set(" + jsString(global) + ", __v);");
         return;
     }
-    errorAt(b, "bp.missingVariable", graph.id, node.id, "", "Choose the variable to write");
+    errorAt(b, "bp.missingVariable", graph.id, node.id, "", {});
     put(b, "const __v = " + value + ";");
 }
 
@@ -1257,7 +1253,7 @@ std::string inExpr(Build& b, const Graph& graph, const Node& node, std::string_v
                     control = b.context.ownControl;
                 }
                 if (control.empty()) {
-                    errorAt(b, "bp.needControl", graph.id, node.id, pin, "This block has no component yet");
+                    errorAt(b, "bp.needControl", graph.id, node.id, pin, {});
                     return defaultOf(b, type);
                 }
                 return "globalThis.controls[" + jsString(control) + "].position";
@@ -1296,13 +1292,13 @@ std::string varRead(Build& b, const Graph& graph, const Node& node)
         if (!global.empty()) {
             return "globalThis.globals.get(" + jsString(global) + ")";
         }
-        errorAt(b, "bp.missingVariable", graph.id, node.id, "", "Choose the variable to read");
+        errorAt(b, "bp.missingVariable", graph.id, node.id, "", {});
         return "null";
     }
     const Graph* owner = nullptr;
     const Variable* found = findVariable(b.asset, variable, &owner);
     if (found == nullptr || !validName(found->name)) {
-        errorAt(b, "bp.missingVariable", graph.id, node.id, "", "This variable no longer exists");
+        errorAt(b, "bp.missingVariable", graph.id, node.id, "", {});
         return "null";
     }
     if (b.instance && owner == nullptr) {
@@ -1329,7 +1325,7 @@ std::string varTarget(Build& b, const Graph& graph, const Node& node)
     const Graph* owner = nullptr;
     const Variable* found = findVariable(b.asset, variable, &owner);
     if (found == nullptr || !validName(found->name)) {
-        errorAt(b, "bp.missingVariable", graph.id, node.id, "", "This variable no longer exists");
+        errorAt(b, "bp.missingVariable", graph.id, node.id, "", {});
         return std::string();
     }
     if (b.instance && owner == nullptr) {
@@ -1443,7 +1439,7 @@ void emitPureBody(Build& b, const Graph& graph, const Node& node)
     if (node.type == "struct.make") {
         const StructDef* def = findStruct(b.context, b.asset, textData(node, "struct"));
         if (def == nullptr) {
-            errorAt(b, "bp.missingType", graph.id, node.id, "", "This struct no longer exists");
+            errorAt(b, "bp.missingType", graph.id, node.id, "", {});
             put(b, "return {};");
             return;
         }
@@ -1457,7 +1453,7 @@ void emitPureBody(Build& b, const Graph& graph, const Node& node)
     if (node.type == "struct.break") {
         const StructDef* def = findStruct(b.context, b.asset, textData(node, "struct"));
         if (def == nullptr) {
-            errorAt(b, "bp.missingType", graph.id, node.id, "", "This struct no longer exists");
+            errorAt(b, "bp.missingType", graph.id, node.id, "", {});
             put(b, "return {};");
             return;
         }
@@ -1489,8 +1485,7 @@ void emitPureBody(Build& b, const Graph& graph, const Node& node)
         MathParser parser(b, graph, node, expression);
         Part result;
         if (!parser.parse(result)) {
-            errorAt(b, "bp.badExpression", graph.id, node.id, "",
-                    "This version does not understand the expression “{0}”", expression);
+            errorAt(b, "bp.badExpression", graph.id, node.id, "", {expression});
             put(b, "return { result: 0 };");
             return;
         }
@@ -1502,7 +1497,7 @@ void emitPureBody(Build& b, const Graph& graph, const Node& node)
         emitPureCall(b, graph, node, planOf(b, graph, node));
         return;
     }
-    errorAt(b, "bp.unknownNode", graph.id, node.id, "", "This version cannot compile “{0}”", node.type);
+    errorAt(b, "bp.unknownNode", graph.id, node.id, "", {node.type});
     put(b, "return {};");
 }
 
@@ -1621,7 +1616,7 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
         const std::string method = textData(node, "method");
         const CodeMethod* found = method.empty() ? nullptr : findCodeMethod(b.context, method);
         if (found == nullptr) {
-            errorAt(b, "bp.missingExternal", graph.id, node.id, "", "“%1” does not exist", method);
+            errorAt(b, "bp.missingExternal", graph.id, node.id, "", {method});
             emitEnd(b);
         } else {
             std::string arguments;
@@ -1817,7 +1812,7 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
         const std::string machineId = textData(node, "machine");
         const Graph* machine = findGraph(b.asset, machineId);
         if (machine == nullptr || machine->kind != GraphKind::Machine) {
-            errorAt(b, "bp.missingMachine", graph.id, node.id, "", "This state machine no longer exists");
+            errorAt(b, "bp.missingMachine", graph.id, node.id, "", {});
             emitEnd(b);
         } else {
             std::string start;
@@ -1835,7 +1830,7 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
                 start = stateNameOf(b, *machine, textData(*states.front(), "state"));
             }
             if (states.empty()) {
-                errorAt(b, "bp.missingMachine", graph.id, node.id, "", "This state machine has no states");
+                errorAt(b, "bp.missingMachine", graph.id, node.id, "", {});
                 emitEnd(b);
             } else {
                 if (b.awaiting) {
@@ -1848,7 +1843,7 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
                     const Graph* target = findGraph(b.asset, state);
                     const Node* entry = target == nullptr ? nullptr : entryOf(*target);
                     if (target == nullptr || entry == nullptr) {
-                        errorAt(b, "bp.missingState", machine->id, each->id, "", "This state no longer exists");
+                        errorAt(b, "bp.missingState", machine->id, each->id, "", {});
                         continue;
                     }
                     put(b, jsString(stateNameOf(b, *machine, state)) + ": (__to) => {");
@@ -1869,7 +1864,7 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
         const std::string state = textData(node, "state");
         const std::string name = stateNameOf(b, graph, state);
         if (name.empty() || findGraph(b.asset, state) == nullptr) {
-            errorAt(b, "bp.missingState", graph.id, node.id, "", "This state no longer exists");
+            errorAt(b, "bp.missingState", graph.id, node.id, "", {});
             put(b, leave);
         } else {
             put(b, "return __f.to[" + jsString(name) + "](" + inExpr(b, graph, node, "reason") + ");");
@@ -1897,8 +1892,7 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
         const InterfaceInfo* info = findInterface(b.context, iface);
         const InterfaceFunction* target = info != nullptr ? findInterfaceFunction(*info, function) : nullptr;
         if (target == nullptr) {
-            errorAt(b, "bp.missingInterface", graph.id, node.id, "",
-                    "Cannot find the blueprint interface “%1”", iface);
+            errorAt(b, "bp.missingInterface", graph.id, node.id, "", {iface});
             emitEnd(b);
         } else {
             std::string call = "__bp.interfaceCall(";
@@ -1918,8 +1912,7 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
                     chosen = interfaceTargetsOf(b.asset, b.context, iface).fallback;
                 }
                 if (chosen.empty()) {
-                    errorAt(b, "bp.noInterfaceTarget", graph.id, node.id, "target",
-                            "Choose the component this call works on, since nothing here implements “%1”", iface);
+                    errorAt(b, "bp.noInterfaceTarget", graph.id, node.id, "target", {iface});
                     emitEnd(b);
                     chosenMissing = true;
                 } else {
@@ -1951,7 +1944,7 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
         const std::string event = textData(node, "event");
         const Node* target = findNode(b.asset, event);
         if (target == nullptr || target->type != "event.custom") {
-            errorAt(b, "bp.missingEvent", graph.id, node.id, "", "This event no longer exists");
+            errorAt(b, "bp.missingEvent", graph.id, node.id, "", {});
             emitEnd(b);
         } else {
             std::string args = "[";
@@ -2013,7 +2006,7 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
             emitNext(b, graph, node, "then");
         }
     } else {
-        errorAt(b, "bp.unknownNode", graph.id, node.id, "", "This version cannot compile “{0}”", node.type);
+        errorAt(b, "bp.unknownNode", graph.id, node.id, "", {node.type});
         emitEnd(b);
     }
     --b.depth;

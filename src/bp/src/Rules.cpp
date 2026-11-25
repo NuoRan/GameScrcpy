@@ -1233,6 +1233,7 @@ std::vector<Diagnostic> validate(const Asset& source, const Context& context)
         checkGraph(asset, graph, context, moduleNames, out);
     }
     static_cast<void>(detail::expandNested(asset, context, out));
+    nameDiagnostics(asset, context, out);
     return out;
 }
 
@@ -1240,5 +1241,28 @@ bool hasErrors(const std::vector<Diagnostic>& diagnostics) noexcept
 {
     return std::any_of(diagnostics.begin(), diagnostics.end(),
                        [](const Diagnostic& item) { return item.severity == Severity::Error; });
+}
+
+void nameDiagnostics(const Asset& asset, const Context& context, std::vector<Diagnostic>& diagnostics)
+{
+    for (Diagnostic& each : diagnostics) {
+        const Graph* graph = each.graph.empty() ? nullptr : findGraph(asset, each.graph);
+        if (graph == nullptr) {
+            continue;
+        }
+        each.pageTitle = graph->name;
+        if (each.node.empty()) {
+            continue;
+        }
+        const Node* node = findNode(*graph, each.node);
+        if (node == nullptr) {
+            continue;
+        }
+        each.title = specOf(asset, *graph, *node, context).title;
+        if (each.title.empty()) {
+            const std::string unknown = context.labels != nullptr ? context.labels->text("node:unknown") : std::string();
+            each.title = unknown.empty() || unknown == "node:unknown" ? "Unknown Node" : unknown;
+        }
+    }
 }
 }

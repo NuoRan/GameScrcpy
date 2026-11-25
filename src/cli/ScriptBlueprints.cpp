@@ -157,6 +157,9 @@ BlueprintBuild buildBlueprints(const std::filesystem::path& folder, bool debug)
                                     .pin = diagnostic.pin,
                                     .code = diagnostic.code,
                                     .text = diagnostic.text,
+                                    .arguments = diagnostic.args,
+                                    .title = diagnostic.title,
+                                    .pageTitle = diagnostic.pageTitle,
                                     .error = diagnostic.severity == bp::Severity::Error});
         }
     }

@@ -1,5 +1,7 @@
 #include "Families.h"
 
+#include "gs/bp/RuleText.h"
+
 #include <algorithm>
 #include <charconv>
 #include <cstdint>
@@ -307,8 +309,7 @@ bool mathSpec(const Asset& asset, const Graph& graph, const Node& node, const Co
         const bool inRange = given >= 2 && given <= 8;
         const int count = inRange ? given : 2;
         if (!inRange) {
-            spec.problem = fillTemplate(nodeText(context, "diag:countRange", "The count must be from %1 to %2"), "2",
-                                        "8");
+            spec.problem = ruleText(context.labels, "bp.countRange", {"2", "8"});
         }
         for (int index = 0; index < count; ++index) {
             const auto at = static_cast<std::size_t>(index);
@@ -548,14 +549,7 @@ void mathCheck(const Asset&, const Graph& graph, const Node& node, const Context
     if (given.is_number() && count >= 2 && count <= 8) {
         return;
     }
-    Diagnostic made;
-    made.severity = Severity::Error;
-    made.code = "bp.countRange";
-    made.graph = graph.id;
-    made.node = node.id;
-    made.text =
-        fillTemplate(nodeText(context, "diag:countRange", "The count must be from %1 to %2"), "2", "8");
-    out.push_back(std::move(made));
+    out.push_back(ruleProblem(Severity::Error, "bp.countRange", graph.id, node.id, {}, {"2", "8"}));
 }
 
 bool mathHidesApi(std::string_view member)

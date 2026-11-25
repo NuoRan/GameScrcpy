@@ -2,6 +2,8 @@
 
 #include "CompileShared.h"
 
+#include "gs/bp/RuleText.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <map>
@@ -17,27 +19,6 @@ struct Sub {
     std::map<std::string, std::vector<PinRef>, std::less<>> entryTargets;
     std::map<std::string, std::vector<PinRef>, std::less<>> exitSources;
 };
-
-std::string filled(std::string text, std::string_view first)
-{
-    const std::size_t at = text.find("%1");
-    if (at != std::string::npos) {
-        text.replace(at, 2, first);
-    }
-    return text;
-}
-
-std::string said(const Context& context, std::string_view key, std::string_view english, std::string_view first)
-{
-    std::string text;
-    if (context.labels != nullptr) {
-        text = context.labels->text(key);
-    }
-    if (text.empty() || text == key) {
-        text = std::string(english);
-    }
-    return filled(std::move(text), first);
-}
 
 struct Expander {
     const Asset& asset;
@@ -97,13 +78,9 @@ struct Expander {
                 const std::string file = node.type == "call.macro" ? textData(node, "file") : std::string();
                 const std::string key = file + "#" + target->id;
                 if (depth >= 32 || visiting.contains(key)) {
-                    Diagnostic made;
-                    made.severity = Severity::Error;
-                    made.code = "bp.macroRecursion";
-                    made.graph = graph.id;
-                    made.node = node.id;
-                    made.text = said(context, "diag:macroRecursion",
-                                     "“%1” uses itself, directly or through another macro", target->name);
+                    Diagnostic made = ruleProblem(Severity::Error, "bp.macroRecursion", graph.id, node.id, {},
+                                                  {target->name});
+                    made.text = ruleText(context.labels, "bp.macroRecursion", made.args);
                     problems.push_back(std::move(made));
                     continue;
                 }

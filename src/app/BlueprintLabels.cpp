@@ -5,6 +5,7 @@
 #include "PreviousNames.h"
 #include "QtConversions.h"
 
+#include <gs/bp/RuleText.h>
 #include <gs/input/InputSource.h>
 
 #include <QCoreApplication>
@@ -970,12 +971,6 @@ constexpr Entry kEntries[] = {
     {"reason:collapseHere", QT_TRANSLATE_NOOP("Blueprint", "Blocks of a state machine cannot be collapsed into a graph or a macro")},
     {"reason:notCollapsed", QT_TRANSLATE_NOOP("Blueprint", "Only a collapsed graph can be expanded")},
     {"reason:collapsedCopy", QT_TRANSLATE_NOOP("Blueprint", "A collapsed graph cannot be copied; expand it first")},
-    {"diag:macroShape", QT_TRANSLATE_NOOP("Blueprint", "A macro needs at least one execution input and one execution output")},
-    {"diag:eventInNested", QT_TRANSLATE_NOOP("Blueprint", "A macro or a collapsed graph cannot hold events")},
-    {"diag:macroRecursion", QT_TRANSLATE_NOOP("Blueprint", "“%1” uses itself, directly or through another macro")},
-    {"diag:missingMacro", QT_TRANSLATE_NOOP("Blueprint", "The macro “%1” does not exist")},
-    {"diag:missingCollapsed", QT_TRANSLATE_NOOP("Blueprint", "The collapsed graph “%1” does not exist")},
-    {"diag:noChoice", QT_TRANSLATE_NOOP("Blueprint", "Choose a value")},
     {"reason:nestedBreakpoint",
      QT_TRANSLATE_NOOP("Blueprint", "Put the breakpoint inside the macro or the collapsed graph")},
 
@@ -1110,51 +1105,6 @@ constexpr Entry kEntries[] = {
     {"bookmark:default", QT_TRANSLATE_NOOP("Blueprint", "Bookmark %1")},
     {"bookmark:gone", QT_TRANSLATE_NOOP("Blueprint", "This page no longer exists")},
 
-    {"diag:requiredPin", QT_TRANSLATE_NOOP("Blueprint", "“%1” needs a value or a wire")},
-    {"diag:missingControl", QT_TRANSLATE_NOOP("Blueprint", "The component “%1” does not exist")},
-    {"diag:missingVariable", QT_TRANSLATE_NOOP("Blueprint", "The variable “%1” does not exist")},
-    {"diag:missingBlueprintVariable", QT_TRANSLATE_NOOP("Blueprint", "The shared variable “%1” no longer exists")},
-    {"diag:globalKeyEvent",
-     QT_TRANSLATE_NOOP("Blueprint", "A global file cannot listen for a key or a component; put this in a key file")},
-    {"diag:missingFunction", QT_TRANSLATE_NOOP("Blueprint", "The function “%1” does not exist")},
-    {"diag:missingEvent", QT_TRANSLATE_NOOP("Blueprint", "The event “%1” does not exist")},
-    {"diag:missingDispatcher", QT_TRANSLATE_NOOP("Blueprint", "The event dispatcher “%1” does not exist")},
-    {"diag:missingType", QT_TRANSLATE_NOOP("Blueprint", "The type “%1” does not exist")},
-    {"diag:missingLibrary", QT_TRANSLATE_NOOP("Blueprint", "The library function “%1” does not exist")},
-    {"diag:missingMember", QT_TRANSLATE_NOOP("Blueprint", "“%1” does not exist")},
-    {"diag:unknownBase", QT_TRANSLATE_NOOP("Blueprint", "The base component “%1” does not exist")},
-    {"diag:noApi", QT_TRANSLATE_NOOP("Blueprint", "This blueprint cannot be compiled without the script API")},
-    {"diag:countRange", QT_TRANSLATE_NOOP("Blueprint", "The count must be from %1 to %2")},
-    {"diag:controlNotReady",
-     QT_TRANSLATE_NOOP("Blueprint",
-                       "The details of this component have not arrived yet; the blueprint shows its events once they do")},
-    {"diag:startIndexRange", QT_TRANSLATE_NOOP("Blueprint", "The start index must be from %1 to %2")},
-    {"diag:unknownNode", QT_TRANSLATE_NOOP("Blueprint", "This version does not know the node “%1”")},
-    {"diag:typeMismatch", QT_TRANSLATE_NOOP("Blueprint", "The types of this wire differ: %1 and %2")},
-    {"diag:impureInPure", QT_TRANSLATE_NOOP("Blueprint", "A pure function cannot contain “%1”")},
-    {"diag:breakOutsideLoop", QT_TRANSLATE_NOOP("Blueprint", "Break is not inside a loop")},
-    {"diag:taskOnly", QT_TRANSLATE_NOOP("Blueprint", "This block only works in a task")},
-    {"diag:defaultActionNotFirst", QT_TRANSLATE_NOOP("Blueprint", "Default Action must come right after its event")},
-    {"diag:keyVariable",
-     QT_TRANSLATE_NOOP("Blueprint", "This event takes its key from a variable, and that variable is not a variable of "
-                                    "type Key")},
-    {"diag:badName", QT_TRANSLATE_NOOP("Blueprint", "“%1” is not a usable name")},
-    {"diag:duplicateName", QT_TRANSLATE_NOOP("Blueprint", "Something is already named “%1”")},
-    {"diag:stateEntry", QT_TRANSLATE_NOOP("Blueprint", "A state needs exactly one State Entry")},
-    {"diag:functionEntry", QT_TRANSLATE_NOOP("Blueprint", "A function needs exactly one Function Entry")},
-    {"diag:timelineHere", QT_TRANSLATE_NOOP("Blueprint", "A timeline works only in an event graph")},
-    {"diag:timelineNameTwice", QT_TRANSLATE_NOOP("Blueprint", "Another timeline is already called “%1”")},
-    {"diag:noControl", QT_TRANSLATE_NOOP("Blueprint", "Choose the component this block works on")},
-    {"diag:missingExternal", QT_TRANSLATE_NOOP("Blueprint", "“%1” does not exist")},
-    {"diag:missingMachine", QT_TRANSLATE_NOOP("Blueprint", "The state machine “%1” does not exist")},
-    {"diag:missingOption", QT_TRANSLATE_NOOP("Blueprint", "The option “%1” does not exist")},
-    {"diag:missingState", QT_TRANSLATE_NOOP("Blueprint", "The state “%1” does not exist")},
-    {"diag:missingPin", QT_TRANSLATE_NOOP("Blueprint", "This wire is attached to a pin that does not exist")},
-    {"diag:badWire", QT_TRANSLATE_NOOP("Blueprint", "This wire joins pins that do not fit")},
-    {"diag:entryCount", QT_TRANSLATE_NOOP("Blueprint", "This graph needs exactly one entry block; it has %1")},
-    {"diag:pureLatent", QT_TRANSLATE_NOOP("Blueprint", "“%1” waits, so it cannot be pure")},
-    {"diag:deprecated", QT_TRANSLATE_NOOP("Blueprint", "“%1” is deprecated: %2")},
-    {"diag:deprecatedNoNote", QT_TRANSLATE_NOOP("Blueprint", "“%1” is deprecated")},
     {"hint:fromCode", QT_TRANSLATE_NOOP("Blueprint", "From %1")},
 
     {"name:eventGraph", QT_TRANSLATE_NOOP("Blueprint", "Event Graph")},
@@ -1200,16 +1150,6 @@ constexpr Entry kEntries[] = {
     {"reason:interfaceBody",
      QT_TRANSLATE_NOOP("Blueprint", "An interface function has only its entry and its return; it cannot hold other "
                                     "blocks")},
-    {"diag:interfaceBody",
-     QT_TRANSLATE_NOOP("Blueprint", "A blueprint interface can hold only functions with an entry and a return")},
-    {"diag:interfaceKind",
-     QT_TRANSLATE_NOOP("Blueprint", "Only a component blueprint or a control blueprint can implement blueprint "
-                                    "interfaces")},
-    {"diag:missingInterface", QT_TRANSLATE_NOOP("Blueprint", "The blueprint interface “%1” does not exist")},
-    {"diag:duplicateImplementation",
-     QT_TRANSLATE_NOOP("Blueprint", "“%2” of the blueprint interface “%1” is implemented twice")},
-    {"diag:interfaceFunctionGone",
-     QT_TRANSLATE_NOOP("Blueprint", "The blueprint interface “%1” no longer has “%2”; this function is now private")},
     {"notice:pasteMissing",
      QT_TRANSLATE_NOOP("Blueprint", "%1 reference(s) in the pasted blocks are not in this blueprint; they are marked "
                                     "as missing")},
@@ -1226,13 +1166,6 @@ constexpr Entry kEntries[] = {
     {"reason:overrideEvent",
      QT_TRANSLATE_NOOP("Blueprint", "“%1” has no return value: override it with an Override event")},
     {"reason:noDefault", QT_TRANSLATE_NOOP("Blueprint", "“%1” has no default implementation to call")},
-    {"diag:overrideReturns",
-     QT_TRANSLATE_NOOP("Blueprint", "“%1” returns a value, so it is overridden as a function page")},
-    {"diag:overrideGone",
-     QT_TRANSLATE_NOOP("Blueprint", "“%1” is no longer a code method, so this page is a plain function")},
-    {"diag:superNoDefault", QT_TRANSLATE_NOOP("Blueprint", "“%1” has no default implementation to call")},
-    {"diag:superOutsideOverride",
-     QT_TRANSLATE_NOOP("Blueprint", "Call Parent works only inside an override of “%1”")},
 };
 
 struct Tables {
@@ -1298,6 +1231,15 @@ std::string BlueprintLabels::keyName(std::string_view key) const
 std::string BlueprintLabels::earlierNames(std::string_view name) const
 {
     return earlierNamesOf(name);
+}
+
+std::string BlueprintLabels::rule(std::string_view code) const
+{
+    const std::string_view english = bp::ruleTemplate(code);
+    if (english.empty()) {
+        return {};
+    }
+    return QCoreApplication::translate("BlueprintRules", english.data()).toStdString();
 }
 
 }
