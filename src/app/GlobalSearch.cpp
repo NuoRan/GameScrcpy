@@ -88,6 +88,7 @@ GlobalSearch::GlobalSearch(QObject* parent) : QAbstractListModel(parent)
         connect(help, &HelpLibrary::languageChanged, this, stale);
         connect(help, &HelpLibrary::contentsChanged, this, stale);
     }
+    rebuild();
 }
 
 GlobalSearch::~GlobalSearch()

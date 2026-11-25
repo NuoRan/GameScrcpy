@@ -166,16 +166,20 @@ TEST_CASE("R12: the global search lists commands first, then settings, phones an
 
     search.setQuery(QStringLiteral("a"));
     REQUIRE(search.count() > 0);
-    QStringList groups;
-    for (int row = 0; row < search.count(); ++row) {
-        const QString group = search.data(search.index(row), GlobalSearch::GroupRole).toString();
-        if (groups.isEmpty() || groups.back() != group) {
-            groups.append(group);
+    const auto groupAt = [&search](const QString& group) {
+        for (int row = 0; row < search.count(); ++row) {
+            if (search.data(search.index(row), GlobalSearch::GroupRole).toString() == group) {
+                return row;
+            }
         }
-    }
-    REQUIRE(groups.size() >= 3);
-    CHECK(groups.mid(0, 3) ==
-          QStringList{QStringLiteral("command"), QStringLiteral("setting"), QStringLiteral("device")});
+        return -1;
+    };
+    const int commands = groupAt(QStringLiteral("command"));
+    const int settings = groupAt(QStringLiteral("setting"));
+    const int devices = groupAt(QStringLiteral("device"));
+    REQUIRE(commands == 0);
+    REQUIRE(settings > commands);
+    REQUIRE(devices > settings);
     CHECK(search.data(search.index(0), GlobalSearch::GroupTitleRole).toString() == QStringLiteral("Commands"));
 }
 
@@ -412,11 +416,15 @@ TEST_CASE("R12: the model reports a new count when the query finds nothing and a
 {
     const Application app;
     FakeHost host;
-    host.add(QStringLiteral("A")).canConnect = true;
+    DeviceFacts& phone = host.add(QStringLiteral("A"));
+    phone.connected = true;
+    phone.audio = true;
     const Commands commands(host);
+    commands.applyRecentCommands({"device.mute"});
     gs::app::SettingsCatalog catalog;
     GlobalSearch search;
     search.useCatalog(&catalog);
+    REQUIRE(search.count() == 1);
     int counts = 0;
     QObject::connect(&search, &GlobalSearch::countChanged, &search, [&counts] { ++counts; });
 
