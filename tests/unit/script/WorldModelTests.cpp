@@ -982,6 +982,38 @@ TEST_CASE("SCR-011: the resource names of the profile are typed, so a misspelt n
     CHECK(gs::script::profileTypes({}, {}, {}) == "interface Controls {\n}\n\ninterface Vars {\n}\n");
 }
 
+TEST_CASE("R12: a state machine that names its blueprint machine keeps that name for the editor")
+{
+    ScriptFolder folder;
+    folder.write("main.js", R"js(
+export async function play() {
+    await machine({
+        async idle(to) {
+            return to.busy("saw the target");
+        },
+        async busy() {},
+    }, { name: "Farm", machine: "m1" });
+}
+)js");
+    ManualClock clock;
+    RecordingServices services(clock, DeviceInfo{.model = "Pixel", .android = 15, .width = 1080, .height = 2400, .rotation = 0}, {}, {});
+    const ScriptHost::Sink sink = [](const Report&) {};
+    ReplayOptions options;
+    options.source = folder.source();
+    options.events = {run(0, "play")};
+    options.until = Microseconds{1'000'000};
+    static_cast<void>(replay(options, services, clock, sink));
+    const std::vector<ReplayMachineState>& states = services.machineStates();
+    REQUIRE(states.size() == 3);
+    CHECK(states[0].machine == "m1");
+    CHECK(states[0].state == "idle");
+    CHECK(states[1].machine == "m1");
+    CHECK(states[1].state == "busy");
+    CHECK(states[1].reason == "saw the target");
+    CHECK(states[2].machine == "m1");
+    CHECK(states[2].state.empty());
+}
+
 TEST_CASE("SCR-015: a state machine run against a recording leaves each state and its reason in the transcript")
 {
     ScriptFolder folder;
@@ -1026,6 +1058,7 @@ export async function play() {
     CHECK(states[1].state == "queue");
     CHECK(states[1].reason == "tapped start");
     CHECK(states[1].name == "afk");
+    CHECK(states[1].machine.empty());
     CHECK(states[1].file == "main.js");
     CHECK(states[1].line > 0);
     CHECK(states[2].state == "game");
