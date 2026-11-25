@@ -1,11 +1,14 @@
 #include "AiAssistant.h"
 
 #include "AiNetwork.h"
+#include "AiOptions.h"
 #include "AppSettings.h"
 #include "McpDrafts.h"
 #include "McpServer.h"
+#include "ProfileLibrary.h"
 #include "QtConversions.h"
 
+#include <gs/input/Profile.h>
 #include <gs/platform/Credentials.h>
 
 #include <QCoreApplication>
@@ -149,6 +152,59 @@ public:
         if (m_drafts != nullptr) {
             m_drafts->discard(QString(kAiClient), target);
         }
+    }
+
+    [[nodiscard]] std::optional<AiDraftSnapshot> snapshot(const QString& target) const override
+    {
+        if (m_drafts == nullptr) {
+            return std::nullopt;
+        }
+        AiDraftSnapshot found{.target = target, .name = m_drafts->nameOf(target)};
+        for (const McpDraftFile& file : m_drafts->diff(QString(kAiClient), target)) {
+            found.files.push_back(AiDraftFile{.path = file.path,
+                                              .state = file.state,
+                                              .added = file.added,
+                                              .removed = file.removed,
+                                              .conflict = file.conflict});
+        }
+        if (const std::optional<McpDraftPreview> preview = m_drafts->preview(QString(kAiClient), target)) {
+            found.beforeProfile = preview->liveText;
+            found.afterProfile = preview->profileText;
+            found.name = preview->name;
+        }
+        return found;
+    }
+
+    bool restore(const AiDraftSnapshot& snapshot, QString& problem) override
+    {
+        problem.clear();
+        if (snapshot.target.section(u':', 0, 0) != u"profile" || snapshot.beforeProfile.isEmpty()) {
+            problem = QCoreApplication::translate("AiAssistant", "Only a change to a profile can be undone.");
+            return false;
+        }
+        const QString id = snapshot.target.section(u':', 1);
+        ProfileLibrary* profiles = ProfileLibrary::instance();
+        const ProfileEntry* entry = profiles != nullptr ? profiles->find(id) : nullptr;
+        if (entry == nullptr || entry->readOnly() || entry->profile == nullptr) {
+            problem = QCoreApplication::translate("AiAssistant", "The profile is not open for changes.");
+            return false;
+        }
+        const input::LoadResult live = input::loadProfile(snapshot.afterProfile.toStdString());
+        if (!live.ok() || live.profile != *entry->profile) {
+            problem = QCoreApplication::translate(
+                "AiAssistant", "The profile changed after this change was applied, so it is left as it is.");
+            return false;
+        }
+        const input::LoadResult before = input::loadProfile(snapshot.beforeProfile.toStdString());
+        if (!before.ok()) {
+            problem = QCoreApplication::translate("AiAssistant", "The copy of the profile kept for undo cannot be read.");
+            return false;
+        }
+        if (!profiles->save(id, before.profile)) {
+            problem = QCoreApplication::translate("AiAssistant", "The profile could not be written back.");
+            return false;
+        }
+        return true;
     }
 
 private:
@@ -445,6 +501,7 @@ bool AiAssistant::saveKey(const QString& key)
     m_keyProblem.clear();
     readKey();
     m_models.clear();
+    m_listedTraits.clear();
     m_modelsState.clear();
     m_modelsProblem.clear();
     emit modelsChanged();
@@ -466,6 +523,7 @@ bool AiAssistant::forgetKey()
     m_keyProblem.clear();
     readKey();
     m_models.clear();
+    m_listedTraits.clear();
     m_modelsState.clear();
     m_modelsProblem.clear();
     emit modelsChanged();
@@ -521,6 +579,7 @@ void AiAssistant::fetchModels()
         m_models.clear();
         m_modelNames.clear();
         m_providerTraits.clear();
+        m_listedTraits.clear();
         for (const AiProviderModel& model : listed.models) {
             m_models.append(model.id);
             m_providerTraits.insert_or_assign(model.id, model.traits);
@@ -583,7 +642,17 @@ void AiAssistant::fetchModels()
                                                      reply->errorString())
                                         .problem;
         } else {
-            m_models = aiModelsOf(body);
+            m_models.clear();
+            m_modelNames.clear();
+            m_providerTraits.clear();
+            m_listedTraits.clear();
+            for (const AiListedModel& listed : aiModelListOf(chosen, body)) {
+                m_models.append(listed.id);
+                m_listedTraits.insert_or_assign(listed.id, listed.traits);
+                if (listed.name != listed.id) {
+                    m_modelNames.insert(listed.id, listed.name);
+                }
+            }
             if (m_models.isEmpty()) {
                 m_modelsState = u"failed"_s;
                 m_modelsProblem = QCoreApplication::translate(
@@ -637,7 +706,7 @@ std::optional<AiConnection> AiAssistant::connection() const
 
 QVariantMap AiAssistant::traits(const QString& model) const
 {
-    const AiModelTraits found = external(setup()) ? providerTraits(model) : aiModelTraits(kind(), model);
+    const AiModelTraits found = traitsOf(model);
     return {{u"think"_s, found.think},
             {u"alwaysThinks"_s, found.alwaysThinks},
             {u"efforts"_s, found.efforts},
@@ -645,6 +714,20 @@ QVariantMap AiAssistant::traits(const QString& model) const
             {u"longContext"_s, found.longContext},
             {u"topEffortsThink"_s, found.topEffortsThink},
             {u"millionContext"_s, found.millionContext}};
+}
+
+QVariantMap AiAssistant::options(const QString& model) const
+{
+    return aiModelOptions(traitsOf(model), model.trimmed());
+}
+
+AiModelTraits AiAssistant::traitsOf(const QString& model) const
+{
+    const auto listed = m_listedTraits.find(model.trimmed());
+    if (listed != m_listedTraits.end()) {
+        return listed->second;
+    }
+    return external(setup()) ? providerTraits(model) : aiModelTraits(kind(), model);
 }
 
 void AiAssistant::makeDefault(const QVariantMap& choice)
@@ -769,6 +852,7 @@ void AiAssistant::settingsChanged()
         m_models.clear();
         m_modelNames.clear();
         m_providerTraits.clear();
+        m_listedTraits.clear();
         m_modelsState.clear();
         m_modelsProblem.clear();
         emit modelsChanged();
