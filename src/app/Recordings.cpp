@@ -456,6 +456,13 @@ QString sessionOmittedNote(std::size_t events, std::size_t operations)
     return parts.join(u' ');
 }
 
+QString journalCutNote(std::size_t lost)
+{
+    return QCoreApplication::translate(
+        "Recordings", "%n line(s) at the end of the recording's journal were cut short and are not in the session", "",
+        static_cast<int>(std::min<std::size_t>(lost, 1'000'000)));
+}
+
 QString recordingNotes(std::uint64_t dropped, std::size_t omittedEvents, std::size_t omittedOperations)
 {
     QStringList parts;
@@ -506,7 +513,14 @@ QVariantMap describeFolder(const QFileInfo& info, const QJsonObject& recorded, c
         entry.insert(QStringLiteral("width"), session.device.width.value_or(0));
         entry.insert(QStringLiteral("height"), session.device.height.value_or(0));
         entry.insert(QStringLiteral("operations"), static_cast<int>(session.operations.size()));
-        entry.insert(QStringLiteral("note"), recordingNotes(0, session.omittedEvents, session.omittedOperations));
+        QString note = recordingNotes(0, session.omittedEvents, session.omittedOperations);
+        if (session.journalEntriesLost > 0) {
+            if (!note.isEmpty()) {
+                note += u' ';
+            }
+            note += journalCutNote(session.journalEntriesLost);
+        }
+        entry.insert(QStringLiteral("note"), note);
         const bool filmed = !opened->video.empty();
         entry.insert(QStringLiteral("video"), filmed);
         entry.insert(QStringLiteral("sound"), !opened->audio.empty());
