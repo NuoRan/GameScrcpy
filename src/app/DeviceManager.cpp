@@ -6066,7 +6066,7 @@ void DeviceManager::answerPrompt(const QString& serial, quint64 shown, const QSt
     const int index = indexOf(serial);
     if (index >= 0 && m_rows[static_cast<std::size_t>(index)].logic != nullptr) {
         Row& row = m_rows[static_cast<std::size_t>(index)];
-        if (row.pendingSave && row.pendingSave->request == shown) {
+        if (row.pendingSave && row.pendingShown == shown) {
             finishSave(row, json == u"true");
             return;
         }
