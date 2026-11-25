@@ -637,6 +637,12 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
     connect(&m_settings, &AppSettings::valuesChanged, this, &DeviceManager::bumpLinks);
     connect(&m_settings, &AppSettings::devicesChanged, this, &DeviceManager::bumpLinks);
     connect(&m_settings, &AppSettings::devicesChanged, this, &DeviceManager::rememberedProfilesChanged);
+    connect(&m_settings, &AppSettings::devicesChanged, this, &DeviceManager::publishDeviceOverrides);
+    connect(&m_settings, &AppSettings::valuesChanged, this, &DeviceManager::refreshSettingFacts);
+    connect(&m_settings, &AppSettings::devicesChanged, this, &DeviceManager::refreshSettingFacts);
+    connect(this, &DeviceManager::detailsChanged, this, &DeviceManager::refreshSettingFacts);
+    connect(this, &DeviceManager::detailsChanged, this, &DeviceManager::publishDeviceOverrides);
+    publishDeviceOverrides();
     prepareTray();
 }
 
@@ -2746,8 +2752,9 @@ bool DeviceManager::captureScreenshot(const QString& serial, bool copy,
         return false;
     }
     const QString phone = row.name();
-    const bool asked = requestScreenshot(serial, [this, phone, copy, finish](const QImage& image,
-                                                                            const QString& problem) {
+    const bool copyAfter = m_settings.effective(row.deviceId.toStdString()).screenshots.copyToClipboard;
+    const bool asked = requestScreenshot(serial, [this, phone, copy, copyAfter, finish](const QImage& image,
+                                                                                        const QString& problem) {
         if (image.isNull()) {
             if (finish) {
                 finish(false, problem.isEmpty() ? tr("The screenshot from the phone did not arrive. Try again")
@@ -2769,6 +2776,9 @@ bool DeviceManager::captureScreenshot(const QString& serial, bool copy,
                 finish(false, tr("The screenshot could not be saved in %1").arg(QDir::toNativeSeparators(folder)));
             }
             return;
+        }
+        if (copyAfter) {
+            QGuiApplication::clipboard()->setImage(image);
         }
         if (finish) {
             finish(true, path);
@@ -3428,6 +3438,9 @@ void DeviceManager::retranslate()
             bench->retranslate();
         }
     }
+    for (const auto& entry : m_settingRows) {
+        entry.second->retranslate();
+    }
     for (const Row& row : m_rows) {
         if (row.mirror != nullptr && row.mirror->editor() != nullptr) {
             row.mirror->editor()->retranslate();
@@ -4040,7 +4053,7 @@ void DeviceManager::openMirror(Row& row)
     releaseMemoryAfter(*row.mirror);
     row.mirror->setSharpness(display.sharpness / 100.0);
     row.mirror->setTitleBarFixed(display.titleBar == settings::TitleBarMode::Fixed);
-    row.mirror->setToolbarPinned(display.toolbar == settings::ToolbarMode::Pinned);
+    row.mirror->setToolbarMode(display.toolbar);
     row.mirror->setFollowWindowSize(m_settings.effective(row.deviceId.toStdString()).independentDisplay.size ==
                                     settings::AppDisplayPreset::Window);
     row.filters.clear();
@@ -10152,7 +10165,7 @@ void DeviceManager::applyLiveSettingsNow()
         if (row.mirror != nullptr) {
             row.mirror->setSharpness(effective.display.sharpness / 100.0);
             row.mirror->setTitleBarFixed(effective.display.titleBar == settings::TitleBarMode::Fixed);
-            row.mirror->setToolbarPinned(effective.display.toolbar == settings::ToolbarMode::Pinned);
+            row.mirror->setToolbarMode(effective.display.toolbar);
             followApp(row);
         }
         syncCompanion(row);
@@ -10706,6 +10719,10 @@ void DeviceManager::rowChanged(int index)
             }
         }
     }
+    if (!m_settingFacts.empty()) {
+        refreshSettingFacts();
+    }
+    publishDeviceOverrides();
     publishCounts();
 }
 
@@ -13858,6 +13875,85 @@ DeviceBackdrop* DeviceManager::backdropOf(const QString& serial)
         refreshBackdrops();
     }
     return backdrop;
+}
+
+DeviceSettingRows* DeviceManager::settingsOf(const QString& deviceId)
+{
+    if (deviceId.isEmpty()) {
+        return nullptr;
+    }
+    DeviceSettingRows*& rows = m_settingRows[deviceId];
+    if (rows == nullptr) {
+        rows = new DeviceSettingRows(m_settings, deviceId, this);
+    }
+    return rows;
+}
+
+DeviceSettingFacts* DeviceManager::settingFactsOf(const QString& deviceId)
+{
+    if (deviceId.isEmpty()) {
+        return nullptr;
+    }
+    DeviceSettingFacts*& facts = m_settingFacts[deviceId];
+    if (facts == nullptr) {
+        facts = new DeviceSettingFacts(deviceId, this);
+        facts->setValues(settingFactsValues(deviceId));
+    }
+    return facts;
+}
+
+DeviceSettingFacts::Values DeviceManager::settingFactsValues(const QString& deviceId) const
+{
+    DeviceSettingFacts::Values values;
+    const Row* row = nullptr;
+    for (const Row& candidate : m_rows) {
+        if (identityOf(candidate) != deviceId || candidate.capture != nullptr || candidate.transported ||
+            isBoxRow(candidate) || !serving(candidate) || candidate.screen.isEmpty()) {
+            continue;
+        }
+        row = &candidate;
+        break;
+    }
+    if (row == nullptr) {
+        return values;
+    }
+    const settings::Settings effective = m_settings.effective(deviceId.toStdString());
+    values.connected = true;
+    values.screen = row->screen;
+    values.video = mirrorVideoSize(row->screen, row->rotation, effective.video);
+    values.refreshHz = row->refreshHz;
+    values.codecs = row->codecs;
+    return values;
+}
+
+void DeviceManager::refreshSettingFacts()
+{
+    for (const auto& [deviceId, facts] : m_settingFacts) {
+        facts->setValues(settingFactsValues(deviceId));
+    }
+}
+
+void DeviceManager::publishDeviceOverrides()
+{
+    for (const Row& row : m_rows) {
+        if (row.capture != nullptr) {
+            continue;
+        }
+        const QString identity = identityOf(row);
+        if (!identity.isEmpty()) {
+            m_deviceNames.insert_or_assign(identity, row.name());
+        }
+    }
+    const QVariantMap index = overrideIndex(m_settings.devices(), [this](const std::string& id) {
+        const QString wanted = QString::fromStdString(id);
+        const auto known = m_deviceNames.find(wanted);
+        return known != m_deviceNames.end() ? known->second : QString();
+    });
+    if (index == m_deviceOverrides) {
+        return;
+    }
+    m_deviceOverrides = index;
+    emit deviceOverridesChanged();
 }
 
 void DeviceManager::forgetShots(Row& row)

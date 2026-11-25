@@ -26,6 +26,7 @@
 #include "ProvidedDevice.h"
 #include "ScriptWorkbenchConsole.h"
 #include "ScreenshotWaits.h"
+#include "SettingsPerDevice.h"
 #include "StatusProblem.h"
 #include "SyncGroups.h"
 #include "TransportPhones.h"
@@ -178,6 +179,7 @@ class DeviceManager : public QAbstractListModel
     Q_PROPERTY(QVariantList hiddenCaptureCards READ hiddenCaptureCards NOTIFY capturesChanged FINAL)
     Q_PROPERTY(bool quitting READ quitting NOTIFY quittingChanged FINAL)
     Q_PROPERTY(QVariantMap rememberedProfiles READ rememberedProfiles NOTIFY rememberedProfilesChanged FINAL)
+    Q_PROPERTY(QVariantMap deviceOverrides READ deviceOverrides NOTIFY deviceOverridesChanged FINAL)
 
 public:
     enum Role {
@@ -416,6 +418,8 @@ public:
     Q_INVOKABLE QString openTaskStep(const QString& runId);
     [[nodiscard]] QVariantMap taskStepPlace(const QString& runId);
     Q_INVOKABLE QString openComponent(const QString& ref);
+
+    [[nodiscard]] QVariantMap deviceOverrides() const { return m_deviceOverrides; }
     Q_INVOKABLE QString mainWindowCloseAction();
     Q_INVOKABLE bool keepRunningInTray();
     Q_INVOKABLE void quitFromMainWindow();
@@ -451,6 +455,8 @@ public:
     Q_INVOKABLE void autoCaptureCrop(const QString& serial);
 
     [[nodiscard]] Q_INVOKABLE gs::app::DeviceLinkFacts* linkFactsOf(const QString& deviceId);
+    [[nodiscard]] Q_INVOKABLE gs::app::DeviceSettingRows* settingsOf(const QString& deviceId);
+    [[nodiscard]] Q_INVOKABLE gs::app::DeviceSettingFacts* settingFactsOf(const QString& deviceId);
     Q_INVOKABLE QVariantList phonesForCapture(const QString& captureSerial) const;
     Q_INVOKABLE QString assignCapture(const QString& captureSerial, const QString& phoneDeviceId);
     Q_INVOKABLE int suggestPhoneForCapture(const QString& captureSerial);
@@ -508,6 +514,7 @@ signals:
     void captureProbeUnstable(int ticket, const QString& captureSerial);
     void captureProbeFailed(int ticket, const QString& captureSerial, const QString& reason);
     void fixApplied(const QString& serial, const QString& fix, bool ok);
+    void deviceOverridesChanged();
 
 private:
     struct TaskRun {
@@ -992,6 +999,9 @@ private:
     void refreshBackdrops();
     void noteBackgroundChanged(const QString& key);
     void refreshLinkFacts();
+    void refreshSettingFacts();
+    void publishDeviceOverrides();
+    [[nodiscard]] DeviceSettingFacts::Values settingFactsValues(const QString& deviceId) const;
     void backgroundStored(Row& row, const StoredBackground& stored, bool fromPhone);
     void shotArrived(Row& row, const CompanionNotice& notice);
     void forgetShots(Row& row);
@@ -1119,6 +1129,10 @@ private:
     CaptureMatcher* m_matcher = nullptr;
     std::map<QString, DeviceLinkFacts*> m_linkFacts;
     std::map<QString, DeviceBackdrop*> m_backdrops;
+    std::map<QString, DeviceSettingRows*> m_settingRows;
+    std::map<QString, DeviceSettingFacts*> m_settingFacts;
+    std::map<QString, QString> m_deviceNames;
+    QVariantMap m_deviceOverrides;
     std::map<QString, int> m_backgroundVersions;
     bool m_linksPending = false;
     bool m_liveSettingsPending = false;

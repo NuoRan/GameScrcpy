@@ -640,6 +640,7 @@ if(GS_BUILD_APP)
             unit/app/ScreenshotWaitsTests.cpp
             unit/app/SessionMetricsTests.cpp
             unit/app/SettingsCatalogExtensionTests.cpp
+            unit/app/SettingsPerDeviceTests.cpp
             unit/app/SettingsSearchTests.cpp
             unit/app/SettingsRestoreTests.cpp
             unit/app/SettingsTests.cpp
@@ -964,6 +965,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/Settings.h"
             "${PROJECT_SOURCE_DIR}/src/app/SettingsCatalog.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/SettingsCatalog.h"
+            "${PROJECT_SOURCE_DIR}/src/app/SettingsPerDevice.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/SettingsPerDevice.h"
             "${PROJECT_SOURCE_DIR}/src/app/SettingsSearch.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/SettingsSearch.h"
             "${PROJECT_SOURCE_DIR}/src/app/SettingVariant.cpp"
