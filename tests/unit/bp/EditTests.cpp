@@ -436,6 +436,23 @@ TEST_CASE("R11: an untouched key file says it is the default, and a changed one 
     CHECK_FALSE(waiting.canRestoreDefault());
 }
 
+TEST_CASE("R12: every event of the default logic names the component it belongs to")
+{
+    for (const std::string& module : {"controls/holdF.gsbp", "controls/tapG.gsbp", "controls/turboMouseLeft.gsbp",
+                                      "controls/moveWASD.gsbp", "controls/camera.gsbp"}) {
+        std::shared_ptr<Context> each = context(module);
+        const Asset made = Blueprint::starter(AssetKind::Control, *each);
+        REQUIRE(made.graphs.size() == 1);
+        for (const Node& node : made.graphs.front().nodes) {
+            if (node.type != "event.control") {
+                continue;
+            }
+            REQUIRE(node.data.contains("control"));
+            CHECK(node.data["control"] == each->ownControl);
+        }
+    }
+}
+
 TEST_CASE("R11: a control blueprint made before its component is known fills in its default logic when it arrives")
 {
     std::shared_ptr<Context> blind = context("controls/camera.gsbp");

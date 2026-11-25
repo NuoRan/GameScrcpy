@@ -757,6 +757,7 @@ bool writeRecord(const std::filesystem::path& folder, std::string_view status, c
     root["backup"] = state.backup;
     root["written"] = state.written;
     root["removed"] = state.removed;
+    root["noticeSeen"] = state.noticeSeen;
     return writeText(statePathOf(folder),
                      root.dump(2, ' ', false, nlohmann::json::error_handler_t::replace) + "\n");
 }
@@ -871,6 +872,10 @@ MigrationState migrationState(const std::filesystem::path& folder)
         state.backup = textIn(root, "backup");
         state.written = textsIn(root, "written");
         state.removed = textsIn(root, "removed");
+        if (root.is_object()) {
+            const auto seen = root.find("noticeSeen");
+            state.noticeSeen = seen != root.end() && seen->is_boolean() && seen->get<bool>();
+        }
         if (!known || !plainName(state.backup) || !std::ranges::all_of(state.written, writtenFileName)
             || !std::ranges::all_of(state.removed, removedFileName)) {
             forget(state);
@@ -1050,6 +1055,17 @@ bool renameMigratedFile(const std::filesystem::path& folder, std::string_view fr
     }
     MigrationState next = state;
     *std::ranges::find(next.written, from) = std::string(to);
+    return writeRecord(folder, kStateDone, next);
+}
+
+bool markMigrationNoticeSeen(const std::filesystem::path& folder)
+{
+    const MigrationState state = migrationState(folder);
+    if (!state.done || state.noticeSeen) {
+        return state.done;
+    }
+    MigrationState next = state;
+    next.noticeSeen = true;
     return writeRecord(folder, kStateDone, next);
 }
 

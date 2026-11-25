@@ -416,6 +416,14 @@ Item {
             onObjectAdded: (index, object) => newMenu.insertItem(index, object)
             onObjectRemoved: (index, object) => newMenu.removeItem(object)
         }
+
+        MenuItem {
+            objectName: "newFileMenu_libraryFile"
+            iconName: "layers"
+            text: qsTr("Blueprint function file…")
+            description: qsTr("One function, in the function library folder")
+            onTriggered: tree.bench.newLibraryFile()
+        }
     }
 
     Menu {

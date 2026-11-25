@@ -11,6 +11,7 @@ struct MigrationState {
     bool needed = false;
     bool done = false;
     bool partial = false;
+    bool noticeSeen = false;
     std::string backup;
     std::string problem;
     std::vector<std::string> written;
@@ -24,5 +25,6 @@ struct MigrationState {
 [[nodiscard]] bool restoreMigration(const std::filesystem::path& folder, std::string& problem);
 [[nodiscard]] bool renameMigratedFile(const std::filesystem::path& folder, std::string_view from,
                                       std::string_view to);
+[[nodiscard]] bool markMigrationNoticeSeen(const std::filesystem::path& folder);
 
 }

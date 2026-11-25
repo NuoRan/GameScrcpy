@@ -60,6 +60,8 @@ constexpr Template kTemplates[] = {
     {"blueprint.kind-unknown", QT_TRANSLATE_NOOP("Problem", "The blueprint has an unknown kind"), 0},
     {"blueprint.member", QT_TRANSLATE_NOOP("Problem", "A member of the blueprint has a value of the wrong shape"), 0},
     {"blueprint.invalid", QT_TRANSLATE_NOOP("Problem", "The blueprint file cannot be read"), 0},
+    {"blueprint.migrate-failed", QT_TRANSLATE_NOOP("Problem", "This profile's logic was not moved to one file per component"), 0},
+    {"blueprint.undo-migration-failed", QT_TRANSLATE_NOOP("Problem", "The profile's old logic files could not all be put back"), 0},
     {"record.already-running", QT_TRANSLATE_NOOP("Problem", "This phone is being recorded already"), 0},
     {"record.folder-exists", QT_TRANSLATE_NOOP("Problem", "A folder with the recording's name is in the way"), 0},
     {"record.folder-unwritable", QT_TRANSLATE_NOOP("Problem", "The recording folder cannot be made"), 0},

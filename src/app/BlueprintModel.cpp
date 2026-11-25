@@ -700,6 +700,9 @@ void BlueprintModel::applyEnvironment(const EnvironmentRead& read)
     context->labels = &m_labels;
     context->extensions = extensionEntries();
     context->readOnly = m_documentObject != nullptr && m_documentObject->property("readOnly").toBool();
+    if (context->ownControl.empty() && m_documentObject != nullptr) {
+        context->ownControl = utf8(m_documentObject->property("keyControl").toString());
+    }
     if (m_bench != nullptr) {
         const QVariantMap gone = m_bench->property("goneControls").toMap();
         if (!gone.isEmpty()) {

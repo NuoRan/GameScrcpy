@@ -154,6 +154,7 @@ Asset controlStarter(const Context& environment, std::string_view control)
         const std::string actionId = "n" + std::to_string(index * 2 + 2);
         const double y = 60 + kRowGap * static_cast<double>(index);
         Node event = makeNode(eventId, "event.control", kEventX, y);
+        event.data["control"] = std::string(control);
         event.data["event"] = events[index];
         canvas.nodes.push_back(std::move(event));
         Node action = makeNode(actionId, "default.action", kActionX, y);

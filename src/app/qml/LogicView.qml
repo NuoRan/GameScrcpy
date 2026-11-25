@@ -60,6 +60,14 @@ Item {
             return 0
         return (blueprintModel.breakpointRows ?? []).filter(row => row.enabled === true).length
     }
+    readonly property var migrationNotice: view.bench.migration ?? ({})
+    readonly property bool migrationShown: view.blueprint && view.migrationNotice.notice === true
+    readonly property string migrationProblem: String(view.migrationNotice.problem ?? "")
+    readonly property string currentKeyControl: {
+        const document = view.blueprintDocument
+        return document !== null ? String(document.keyControl ?? "") : ""
+    }
+    property string keymapControl: ""
     readonly property var codeColors: ({
         keyword: Theme.colors.accentText,
         string: Theme.colors.successText,
@@ -136,6 +144,32 @@ Item {
         const index = view.bench.openControlBlueprint(id)
         if (index >= 0)
             view.bench.current = index
+    }
+
+    function openControlFile(control: string) {
+        if (control === "")
+            return
+        const index = view.bench.openKeyFile(control)
+        if (index >= 0)
+            view.bench.current = index
+    }
+
+    function currentControl(): string {
+        const document = view.blueprintDocument
+        return document !== null ? String(document.keyControl ?? "") : ""
+    }
+
+    function restoreDefault(file: string) {
+        if (file === "")
+            return
+        if (view.blueprintDocument === null || view.blueprintDocument.path !== file) {
+            const opened = view.bench.open(file)
+            if (opened < 0)
+                return
+            view.bench.current = opened
+        }
+        if (!view.bench.restoreKeyDefault(file))
+            view.report(qsTr("This file has no default logic to go back to"))
     }
 
     function closeTab(index: int) {
@@ -911,6 +945,25 @@ Item {
         bottomOpen: true
 
         leftContent: [
+            BlueprintFileTree {
+                id: blueprintFileTree
+
+                objectName: "blueprintFileTree"
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                height: Math.round(parent.height * 0.45)
+                visible: view.blueprint
+                files: view.blueprint ? view.bench.folderFiles() : []
+                current: view.blueprintDocument !== null ? view.blueprintDocument.path : ""
+                onFileChosen: file => {
+                    const index = view.bench.open(file)
+                    if (index >= 0)
+                        view.bench.current = index
+                }
+                onRestoreRequested: file => view.restoreDefault(file)
+                onLocateRequested: view.bench.locateKeyInKeymap()
+            },
             ScriptWorkbenchTree {
                 anchors.fill: parent
                 visible: !view.blueprint
@@ -921,7 +974,11 @@ Item {
                 id: blueprintSidebar
 
                 objectName: "blueprintSidebar"
-                anchors.fill: parent
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: blueprintFileTree.bottom
+                anchors.bottom: parent.bottom
+                anchors.topMargin: view.blueprint ? Theme.space.xs : 0
                 visible: view.blueprint
                 sections: blueprintModel.sidebar
                 model: blueprintModel
@@ -1337,7 +1394,9 @@ Item {
             objectName: "logicBlueprint"
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.top: missingNotice.visible ? missingNotice.bottom + Theme.space.sm : tabStrip.bottom
+            anchors.top: missingNotice.visible ? missingNotice.bottom + Theme.space.sm
+                                              : migrationNotice.visible ? migrationNotice.bottom + Theme.space.sm
+                                                                        : tabStrip.bottom
             anchors.bottom: timelineBar.top
             visible: view.blueprint && view.blueprintDocument !== null
             graph: blueprintModel.graph
@@ -1416,12 +1475,50 @@ Item {
         }
 
         InlineAlert {
+            id: migrationNotice
+
+            objectName: "logicMigrationNotice"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: tabStrip.bottom
+            anchors.leftMargin: Theme.space.md
+            anchors.rightMargin: Theme.space.md
+            anchors.topMargin: Theme.space.xs
+            tone: view.migrationProblem !== "" ? "warn" : "info"
+            visible: view.migrationShown && view.blueprintDocument !== null
+            title: view.migrationProblem !== "" ? view.migrationProblem
+                                                : qsTr("Each component now has a blueprint file of its own")
+            detail: view.migrationProblem !== ""
+                    ? qsTr("The old files are kept; nothing was moved.")
+                    : qsTr("The old files are in a backup next to the profile; “Undo the move” puts them back.")
+            actionText: view.migrationProblem !== "" ? "" : qsTr("Undo the move")
+            onActionTriggered: {
+                const result = view.bench.undoMigration()
+                if (String(result.problem ?? "") !== "")
+                    view.report(String(result.problem))
+                view.bench.dismissMigrationNotice()
+            }
+
+            Button {
+                objectName: "logicMigrationClose"
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: Theme.space.sm
+                small: true
+                tone: "ghost"
+                iconName: "x"
+                description: qsTr("Close")
+                onClicked: view.bench.dismissMigrationNotice()
+            }
+        }
+
+        InlineAlert {
             id: missingNotice
 
             objectName: "missingComponents"
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.top: tabStrip.bottom
+            anchors.top: migrationNotice.visible ? migrationNotice.bottom + Theme.space.xs : tabStrip.bottom
             anchors.leftMargin: Theme.space.md
             anchors.rightMargin: Theme.space.md
             anchors.topMargin: Theme.space.xs
@@ -1451,6 +1548,22 @@ Item {
             detail: names.length > 6
                     ? names.slice(0, 5).join("\n") + "\n" + qsTr("and %n more", "", names.length - 5)
                     : names.join("\n")
+        }
+
+        BlueprintKeymap {
+            id: keymap
+
+            objectName: "logicKeymap"
+            anchors.right: parent.right
+            anchors.bottom: timelineBar.top
+            anchors.rightMargin: Theme.space.md
+            anchors.bottomMargin: Theme.space.md
+            width: Theme.size.bpKeymap
+            height: implicitHeight
+            visible: view.blueprint && view.blueprintDocument !== null && view.currentKeyControl !== ""
+            hints: view.bench.keymapHints()
+            current: view.currentKeyControl
+            onControlChosen: control => view.openControlFile(control)
         }
 
         Text {
