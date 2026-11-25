@@ -3,6 +3,8 @@
 #include "Settings.h"
 
 #include <QAbstractListModel>
+#include <QByteArray>
+#include <QHash>
 #include <QObject>
 #include <QSize>
 #include <QString>
@@ -23,7 +25,7 @@ class AppSettings;
 inline constexpr int kVideoSizeAlignment = 8;
 
 [[nodiscard]] QSize fittedVideoSize(QSize picture, int maxSize);
-[[nodiscard]] QSize mirrorVideoSize(QSize shownScreen, int rotation, const settings::Video& video);
+[[nodiscard]] QSize mirrorVideoSize(QSize naturalScreen, const settings::Video& video);
 [[nodiscard]] QVariantMap overrideIndex(const settings::DeviceMap& devices,
                                         const std::function<QString(const std::string&)>& nameOfDevice);
 

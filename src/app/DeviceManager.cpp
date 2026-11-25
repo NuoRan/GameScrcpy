@@ -613,7 +613,6 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
     connect(&m_settings, &AppSettings::devicesChanged, this, &DeviceManager::refreshSettingFacts);
     connect(this, &DeviceManager::detailsChanged, this, &DeviceManager::refreshSettingFacts);
     connect(this, &DeviceManager::detailsChanged, this, &DeviceManager::publishDeviceOverrides);
-    connect(this, &DeviceManager::countsChanged, this, &DeviceManager::publishDeviceOverrides);
     publishDeviceOverrides();
     prepareTray();
 }
@@ -12777,9 +12776,10 @@ DeviceSettingFacts::Values DeviceManager::settingFactsValues(const QString& devi
         return values;
     }
     const settings::Settings effective = m_settings.effective(deviceId.toStdString());
+    const QSize natural = naturalScreenOf(row->screen, row->rotation);
     values.connected = true;
-    values.screen = row->screen;
-    values.video = mirrorVideoSize(row->screen, row->rotation, effective.video);
+    values.screen = natural;
+    values.video = mirrorVideoSize(natural, effective.video);
     values.refreshHz = row->refreshHz;
     values.codecs = row->codecs;
     return values;

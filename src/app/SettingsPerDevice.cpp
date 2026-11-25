@@ -46,16 +46,13 @@ QSize fittedVideoSize(QSize picture, int maxSize)
     return {align(picture.width() * scale), align(picture.height() * scale)};
 }
 
-QSize mirrorVideoSize(QSize shownScreen, int rotation, const settings::Video& video)
+QSize mirrorVideoSize(QSize naturalScreen, const settings::Video& video)
 {
-    if (shownScreen.width() <= 0 || shownScreen.height() <= 0) {
+    if (naturalScreen.width() <= 0 || naturalScreen.height() <= 0) {
         return {};
     }
-    QSize picture = shownScreen;
-    if (video.cropWidth > 0 && video.cropHeight > 0) {
-        picture = (rotation & 1) != 0 ? QSize(video.cropHeight, video.cropWidth)
-                                      : QSize(video.cropWidth, video.cropHeight);
-    }
+    const QSize picture = video.cropWidth > 0 && video.cropHeight > 0 ? QSize(video.cropWidth, video.cropHeight)
+                                                                     : naturalScreen;
     return fittedVideoSize(picture, video.maxSize);
 }
 
@@ -64,12 +61,18 @@ QVariantMap overrideIndex(const settings::DeviceMap& devices,
 {
     QVariantMap byPath;
     for (const auto& [id, device] : devices) {
+        const QString deviceKey = QString::fromStdString(id);
         for (const auto& [path, value] : device.overrides) {
-            QVariantList rows = byPath.value(QString::fromStdString(path)).toList();
-            rows.append(QVariantMap{{QStringLiteral("deviceId"), QString::fromStdString(id)},
-                                    {QStringLiteral("name"), nameOfDevice ? nameOfDevice(id) : QString::fromStdString(id)},
+            QString name = nameOfDevice ? nameOfDevice(id) : QString();
+            if (name.isEmpty()) {
+                name = deviceKey;
+            }
+            const QString key = QString::fromStdString(path);
+            QVariantList rows = byPath.value(key).toList();
+            rows.append(QVariantMap{{QStringLiteral("deviceId"), deviceKey},
+                                    {QStringLiteral("name"), name},
                                     {QStringLiteral("value"), toVariant(value)}});
-            byPath.insert(QString::fromStdString(path), rows);
+            byPath.insert(key, rows);
         }
     }
     return byPath;

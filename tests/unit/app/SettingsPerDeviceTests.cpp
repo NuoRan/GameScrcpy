@@ -64,21 +64,21 @@ TEST_CASE("R12: the size the phone sends is the picture limited on its long side
     CHECK(fittedVideoSize(QSize(), 1920).isEmpty());
 }
 
-TEST_CASE("R12: a cropped picture is sent at its own size, turned with the phone")
+TEST_CASE("R12: a cropped picture is sent at its own size")
 {
     gs::app::settings::Video video;
     video.maxSize = 1920;
-    CHECK(mirrorVideoSize(QSize(2400, 1080), 0, video) == QSize(1920, 864));
+    CHECK(mirrorVideoSize(QSize(2400, 1080), video) == QSize(1920, 864));
 
     video.cropX = 0;
     video.cropY = 0;
     video.cropWidth = 1600;
     video.cropHeight = 900;
-    CHECK(mirrorVideoSize(QSize(2400, 1080), 0, video) == QSize(1600, 904));
-    CHECK(mirrorVideoSize(QSize(1080, 2400), 1, video) == QSize(904, 1600));
+    CHECK(mirrorVideoSize(QSize(2400, 1080), video) == QSize(1600, 904));
 
     video.maxSize = 800;
-    CHECK(mirrorVideoSize(QSize(2400, 1080), 0, video) == QSize(800, 448));
+    CHECK(mirrorVideoSize(QSize(2400, 1080), video) == QSize(800, 448));
+    CHECK(mirrorVideoSize(QSize(), video).isEmpty());
 }
 
 TEST_CASE("R12: the overrides say which phones set a key on their own, with the name of each")
