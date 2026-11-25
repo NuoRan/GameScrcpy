@@ -44,17 +44,14 @@ QString makeId(const QString& kind, const QDateTime& at, int serial)
                                           QString::number(serial));
 }
 
-bool inside(const std::filesystem::path& path, const std::filesystem::path& folder)
+bool inside(const QString& path, const std::filesystem::path& folder)
 {
-    const std::filesystem::path cleaned = path.lexically_normal();
-    const std::filesystem::path root = folder.lexically_normal();
-    auto mine = cleaned.begin();
-    for (auto each = root.begin(); each != root.end(); ++each, ++mine) {
-        if (mine == cleaned.end() || *mine != *each) {
-            return false;
-        }
+    const QString root = QDir::cleanPath(QDir::fromNativeSeparators(pathText(folder)));
+    const QString cleaned = QDir::cleanPath(QDir::fromNativeSeparators(path));
+    if (cleaned.compare(root, Qt::CaseInsensitive) == 0) {
+        return true;
     }
-    return true;
+    return cleaned.startsWith(root.endsWith(u'/') ? root : root + u'/', Qt::CaseInsensitive);
 }
 
 bool moveAcrossVolumes(const std::filesystem::path& from, const std::filesystem::path& to,
@@ -227,7 +224,7 @@ TrashPut Trash::keep(const QString& path, const QString& kind, const QString& na
         return outcome;
     }
     const std::filesystem::path source = toPath(clean);
-    if (inside(source, m_root)) {
+    if (inside(clean, m_root)) {
         outcome.problem = ProblemText::of("trash.item-in-trash").summary;
         setLastProblem(outcome.problem);
         return outcome;
