@@ -6036,7 +6036,7 @@ std::vector<LogicPhone> DeviceManager::logicPhones() const
             phone.started = true;
             phone.halted = row.logic->halted();
             phone.running = row.logic->running() && !phone.halted;
-            phone.error = row.logic->lastError();
+            phone.error = row.logic->shownError();
         }
         phones.push_back(std::move(phone));
     }

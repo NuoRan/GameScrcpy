@@ -5,7 +5,6 @@
 #include "DeviceManager.h"
 #include "InputReadGrants.h"
 #include "LogicReferences.h"
-#include "ProblemText.h"
 #include "QtConversions.h"
 #include "Recordings.h"
 
@@ -2442,10 +2441,6 @@ void ScriptWorkbench::refreshRun()
         if (uses && found->started) {
             state = found->halted ? QStringLiteral("failed") : QStringLiteral("running");
             error = found->error;
-            const ProblemText::Message scriptProblem = ProblemText::forScript(error);
-            if (!scriptProblem.summary.isEmpty()) {
-                error = scriptProblem.summary;
-            }
         }
     }
     if (canRun == m_canRun && note == m_runNote && state == m_logicState && error == m_lastError) {

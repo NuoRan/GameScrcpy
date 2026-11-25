@@ -3367,7 +3367,7 @@ void ScriptRuntime::handle(const script::Report& report)
     }
 }
 
-QString problemTextOf(const script::Report& report, bool sandboxed)
+QString problemTextOf(const script::Report& report, bool sandboxed, bool localized)
 {
     if (report.kind == script::ReportKind::MemoryLimit) {
         return ScriptRuntime::tr("Logic error: it used too much memory and was stopped");
@@ -3386,6 +3386,11 @@ QString problemTextOf(const script::Report& report, bool sandboxed)
             name = QString::fromStdString(named);
         }
         message = ScriptRuntime::tr("The blueprint %1 could not be compiled").arg(name);
+    } else if (localized) {
+        const ProblemText::Message scriptProblem = ProblemText::forScript(message);
+        if (!scriptProblem.summary.isEmpty()) {
+            message = scriptProblem.summary;
+        }
     }
     if (message.size() > kMostProblemChars) {
         message = message.left(kMostProblemChars - 1) + QChar(0x2026);
@@ -3430,9 +3435,11 @@ void ScriptRuntime::announce(const script::Report& report)
     if (report.kind == script::ReportKind::ScriptLoaded) {
         m_halted = false;
         m_lastError.clear();
+        m_shownError.clear();
     } else if (failure) {
         m_halted = m_halted || stops;
         m_lastError = problemOf(report);
+        m_shownError = problemTextOf(report, m_sandboxed, true);
     }
     QString text = QString::fromStdString(script::describe(report));
     const QString module = QString::fromStdString(report.location.module);
