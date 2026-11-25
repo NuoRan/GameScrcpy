@@ -602,6 +602,7 @@ struct Screenshots {
     static constexpr std::size_t kMaxFolderLength = 1024;
 
     std::string folder;
+    bool copyToClipboard = false;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -611,6 +612,10 @@ struct Screenshots {
                 .description = GS_TRANSLATE_NOOP("Settings", "Empty uses GameScrcpy in your Pictures folder."),
                 .keywords = GS_TRANSLATE_NOOP("Settings", "screenshot picture image png folder location save path"),
                 .live = true});
+        v.boolean("copyToClipboard", m.copyToClipboard,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Copy screenshots to the clipboard"),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "screenshot copy clipboard paste image png"),
+                   .live = true});
     }
 
     friend bool operator==(const Screenshots&, const Screenshots&) = default;

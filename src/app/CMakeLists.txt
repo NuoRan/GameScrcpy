@@ -455,6 +455,8 @@ qt_add_qml_module(GameScrcpy
         Settings.h
         SettingsCatalog.cpp
         SettingsCatalog.h
+        SettingsPerDevice.cpp
+        SettingsPerDevice.h
         SettingsSearch.cpp
         SettingsSearch.h
         SettingVariant.cpp

@@ -275,7 +275,8 @@ void MirrorWindow::titleRested()
 {
     m_restingOnTitle = false;
     if (m_overlay != nullptr && handle() != nullptr && m_titleFixed && !m_fullScreen && !m_mini &&
-        m_editor == nullptr && !m_locked && platform::pointerOnCaption(static_cast<std::uintptr_t>(winId()))) {
+        m_editor == nullptr && !m_locked && m_toolbarMode != settings::ToolbarMode::Shortcut &&
+        platform::pointerOnCaption(static_cast<std::uintptr_t>(winId()))) {
         QMetaObject::invokeMethod(m_overlay.data(), "revealFromTitle");
     }
 }
@@ -1099,6 +1100,12 @@ void MirrorWindow::setToolbarPinned(bool pinned)
     updateHints();
 }
 
+void MirrorWindow::setToolbarMode(settings::ToolbarMode mode)
+{
+    m_toolbarMode = mode;
+    setToolbarPinned(mode == settings::ToolbarMode::Pinned);
+}
+
 void MirrorWindow::setTitleBarFixed(bool fixed)
 {
     if (fixed == m_titleFixed) {
@@ -1469,7 +1476,8 @@ bool MirrorWindow::event(QEvent* event)
             hide();
             return true;
         }
-    } else if (type == QEvent::NonClientAreaMouseMove && m_overlay != nullptr && !m_locked && !m_mini) {
+    } else if (type == QEvent::NonClientAreaMouseMove && m_overlay != nullptr && !m_locked && !m_mini &&
+               m_toolbarMode != settings::ToolbarMode::Shortcut) {
         QMetaObject::invokeMethod(m_overlay.data(), "revealToolbar");
     } else if (type == QEvent::Move) {
         applyPointer();

@@ -1,0 +1,245 @@
+#include "SettingsPerDevice.h"
+
+#include "AppSettings.h"
+#include "QtConversions.h"
+#include "SettingVariant.h"
+
+#include <QCoreApplication>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <optional>
+#include <ranges>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace gs::app {
+
+namespace {
+
+constexpr std::array<std::string_view, 4> kKindNames{"choice", "integer", "boolean", "text"};
+
+QString translated(std::string_view text)
+{
+    return text.empty() ? QString() : QCoreApplication::translate("Settings", std::string(text).c_str());
+}
+
+}
+
+QSize fittedVideoSize(QSize picture, int maxSize)
+{
+    if (picture.width() <= 0 || picture.height() <= 0) {
+        return {};
+    }
+    const int longSide = std::max(picture.width(), picture.height());
+    const double scale = maxSize > 0 && longSide > maxSize ? static_cast<double>(maxSize) / longSide : 1.0;
+    const auto align = [maxSize](double value) {
+        int aligned = static_cast<int>(std::lround(value / kVideoSizeAlignment)) * kVideoSizeAlignment;
+        if (maxSize > 0 && aligned > maxSize) {
+            aligned = maxSize / kVideoSizeAlignment * kVideoSizeAlignment;
+        }
+        return std::max(kVideoSizeAlignment, aligned);
+    };
+    return {align(picture.width() * scale), align(picture.height() * scale)};
+}
+
+QSize mirrorVideoSize(QSize shownScreen, int rotation, const settings::Video& video)
+{
+    if (shownScreen.width() <= 0 || shownScreen.height() <= 0) {
+        return {};
+    }
+    QSize picture = shownScreen;
+    if (video.cropWidth > 0 && video.cropHeight > 0) {
+        picture = (rotation & 1) != 0 ? QSize(video.cropHeight, video.cropWidth)
+                                      : QSize(video.cropWidth, video.cropHeight);
+    }
+    return fittedVideoSize(picture, video.maxSize);
+}
+
+QVariantMap overrideIndex(const settings::DeviceMap& devices,
+                          const std::function<QString(const std::string&)>& nameOfDevice)
+{
+    QVariantMap byPath;
+    for (const auto& [id, device] : devices) {
+        for (const auto& [path, value] : device.overrides) {
+            QVariantList rows = byPath.value(QString::fromStdString(path)).toList();
+            rows.append(QVariantMap{{QStringLiteral("deviceId"), QString::fromStdString(id)},
+                                    {QStringLiteral("name"), nameOfDevice ? nameOfDevice(id) : QString::fromStdString(id)},
+                                    {QStringLiteral("value"), toVariant(value)}});
+            byPath.insert(QString::fromStdString(path), rows);
+        }
+    }
+    return byPath;
+}
+
+DeviceSettingRows::DeviceSettingRows(AppSettings& settings, QString deviceId, QObject* parent)
+    : QAbstractListModel(parent), m_settings(settings), m_deviceId(std::move(deviceId))
+{
+    connect(&m_settings, &AppSettings::valuesChanged, this, [this] {
+        refresh();
+        emit changed();
+    });
+    connect(&m_settings, &AppSettings::devicesChanged, this, [this] {
+        refresh();
+        emit changed();
+    });
+    refresh();
+}
+
+int DeviceSettingRows::ownCount() const
+{
+    return static_cast<int>(std::count_if(m_rows.begin(), m_rows.end(), [](const Row& row) { return row.own; }));
+}
+
+int DeviceSettingRows::rowCount(const QModelIndex& parent) const
+{
+    return parent.isValid() ? 0 : static_cast<int>(m_rows.size());
+}
+
+QVariant DeviceSettingRows::data(const QModelIndex& index, int role) const
+{
+    if (!index.isValid() || index.row() < 0 || index.row() >= static_cast<int>(m_rows.size())) {
+        return {};
+    }
+    const Row& row = m_rows[static_cast<std::size_t>(index.row())];
+    switch (role) {
+    case PathRole:
+        return row.path;
+    case TitleRole:
+        return row.title;
+    case DescriptionRole:
+        return row.description;
+    case KindRole:
+        return row.kind;
+    case ChoicesRole:
+        return row.choices;
+    case MinimumRole:
+        return row.minimum;
+    case MaximumRole:
+        return row.maximum;
+    case DefaultValueRole:
+        return row.defaultValue;
+    case GlobalValueRole:
+        return row.globalValue;
+    case ValueRole:
+        return row.value;
+    case OwnRole:
+        return row.own;
+    default:
+        return {};
+    }
+}
+
+QHash<int, QByteArray> DeviceSettingRows::roleNames() const
+{
+    return {{PathRole, "path"},           {TitleRole, "title"},
+            {DescriptionRole, "description"}, {KindRole, "kind"},
+            {ChoicesRole, "choices"},     {MinimumRole, "minimum"},
+            {MaximumRole, "maximum"},     {DefaultValueRole, "defaultValue"},
+            {GlobalValueRole, "globalValue"}, {ValueRole, "value"},
+            {OwnRole, "own"}};
+}
+
+QVariantMap DeviceSettingRows::resetToGlobal(const QString& path)
+{
+    const settings::DeviceSettings before = m_settings.device(m_deviceId.toStdString());
+    const auto found = before.overrides.find(path.toStdString());
+    if (found == before.overrides.end()) {
+        return {};
+    }
+    const QVariant old = toVariant(found->second);
+    m_settings.resetDeviceValue(m_deviceId, path);
+    return {{QStringLiteral("path"), path}, {QStringLiteral("old"), old}};
+}
+
+QVariantMap DeviceSettingRows::resetAllToGlobal()
+{
+    const settings::DeviceSettings before = m_settings.device(m_deviceId.toStdString());
+    QVariantMap snapshot;
+    for (const auto& [path, value] : before.overrides) {
+        snapshot.insert(QString::fromStdString(path), toVariant(value));
+        m_settings.resetDeviceValue(m_deviceId, QString::fromStdString(path));
+    }
+    return snapshot;
+}
+
+bool DeviceSettingRows::restoreAll(const QVariantMap& snapshot)
+{
+    bool ok = true;
+    for (auto each = snapshot.constBegin(); each != snapshot.constEnd(); ++each) {
+        if (!m_settings.setDeviceValue(m_deviceId, each.key(), each.value())) {
+            ok = false;
+        }
+    }
+    return ok;
+}
+
+void DeviceSettingRows::refresh()
+{
+    const settings::Settings global = m_settings.effective({});
+    const settings::Settings effective = m_settings.effective(m_deviceId.toStdString());
+    const settings::DeviceSettings device = m_settings.device(m_deviceId.toStdString());
+    std::vector<Row> rows;
+    for (const settings::Entry& entry : settings::catalog()) {
+        if (entry.facets.scope != settings::Scope::Device || entry.facets.title.empty()) {
+            continue;
+        }
+        Row row;
+        row.path = QString::fromStdString(entry.path);
+        row.title = translated(entry.facets.title);
+        row.description = translated(entry.facets.description);
+        row.kind = toQString(kKindNames[static_cast<std::size_t>(entry.kind)]);
+        for (const std::string_view choice : entry.choices) {
+            row.choices.append(toQString(choice));
+        }
+        row.minimum = static_cast<qint64>(entry.min);
+        row.maximum = static_cast<qint64>(entry.max);
+        row.defaultValue = toVariant(entry.defaultValue);
+        const std::optional<settings::Value> globalValue = settings::valueOf(global, entry.path);
+        const std::optional<settings::Value> value = settings::valueOf(effective, entry.path);
+        row.globalValue = toVariant(globalValue ? *globalValue : entry.defaultValue);
+        row.value = toVariant(value ? *value : entry.defaultValue);
+        row.own = device.overrides.contains(entry.path);
+        rows.push_back(std::move(row));
+    }
+    const auto same = [](const Row& left, const Row& right) {
+        return left.path == right.path && left.title == right.title && left.description == right.description &&
+               left.kind == right.kind && left.choices == right.choices && left.minimum == right.minimum &&
+               left.maximum == right.maximum && left.defaultValue == right.defaultValue &&
+               left.globalValue == right.globalValue && left.value == right.value && left.own == right.own;
+    };
+    if (m_rows.size() == rows.size() && std::ranges::equal(m_rows, rows, same)) {
+        return;
+    }
+    beginResetModel();
+    m_rows = std::move(rows);
+    endResetModel();
+}
+
+DeviceSettingFacts::DeviceSettingFacts(QString deviceId, QObject* parent)
+    : QObject(parent), m_deviceId(std::move(deviceId))
+{
+}
+
+void DeviceSettingFacts::setDeviceId(const QString& deviceId)
+{
+    if (deviceId == m_deviceId) {
+        return;
+    }
+    m_deviceId = deviceId;
+    emit deviceIdChanged();
+}
+
+void DeviceSettingFacts::setValues(const Values& values)
+{
+    if (values == m_values) {
+        return;
+    }
+    m_values = values;
+    emit changed();
+}
+
+}

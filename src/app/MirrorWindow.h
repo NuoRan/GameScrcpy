@@ -2,6 +2,7 @@
 
 #include "MirrorInputItem.h"
 #include "ProfileEditor.h"
+#include "Settings.h"
 
 #include <gs/input/Profile.h>
 #include <gs/protocol/Messages.h>
@@ -74,6 +75,8 @@ public:
     void scrollPicture(QPointF delta);
     void setToolbarPinned(bool pinned);
     [[nodiscard]] bool toolbarPinned() const noexcept { return m_toolbarPinned; }
+    void setToolbarMode(settings::ToolbarMode mode);
+    [[nodiscard]] settings::ToolbarMode toolbarMode() const noexcept { return m_toolbarMode; }
     void setTitleBarFixed(bool fixed);
     void toggleToolbar();
     void setStatus(double framesPerSecond, double latencyMs, const QString& transport, const QString& problem);
@@ -216,6 +219,7 @@ private:
     qreal m_aspect = 0;
     bool m_fullScreen = false;
     bool m_toolbarPinned = false;
+    settings::ToolbarMode m_toolbarMode = settings::ToolbarMode::Pinned;
     int m_pinnedBar = 0;
     bool m_titleFixed = true;
     int m_titleHeight = 40;
