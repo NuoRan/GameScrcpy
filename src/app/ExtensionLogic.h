@@ -1,7 +1,6 @@
 #pragma once
 
 #include "ExtensionContent.h"
-#include "InputHost.h"
 #include "ScriptRuntime.h"
 
 #include <gs/base/Clock.h>
