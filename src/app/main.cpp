@@ -6,6 +6,7 @@
 #include "AppCommandHost.h"
 #include "AppEvents.h"
 #include "AppSettings.h"
+#include "Backdrop.h"
 #include "Commands.h"
 #include "ComponentDefaults.h"
 #include "ComponentLibrary.h"
@@ -898,8 +899,13 @@ int main(int argc, char* argv[])
         gs::app::aiScriptHooks(settings, assistant, extensions, gs::app::mcpDevicesOf(devices).frames), mcpClock);
     aiScripts.offerService();
 
+    gs::app::Backdrops backdrops;
+    backdrops.setDevices(&devices);
+    backdrops.setSettings(&settings);
+
     gs::app::OfflineNetworkFactory offlineNetwork;
     QQmlApplicationEngine engine;
+    engine.addImageProvider(QStringLiteral("backdrop"), new gs::app::BackdropImageProvider);
     devices.setQmlEngine(&engine);
     const auto closeMirrors = qScopeGuard([&devices] { devices.closeWindows(); });
     engine.setNetworkAccessManagerFactory(&offlineNetwork);
@@ -914,6 +920,11 @@ int main(int argc, char* argv[])
                              }
                          });
     }
+    QObject::connect(&engine, &QQmlApplicationEngine::objectCreated, &app, [&backdrops](QObject* created, const QUrl&) {
+        if (auto* window = qobject_cast<QQuickWindow*>(created); window != nullptr) {
+            backdrops.attachWindow(window);
+        }
+    });
     engine.loadFromModule(u"GameScrcpy.App"_s, parser.isSet(gallery) ? u"Gallery"_s : u"Main"_s);
     if (auto* hub = engine.rootObjects().isEmpty() ? nullptr
                                                    : qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst())) {

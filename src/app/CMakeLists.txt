@@ -213,6 +213,13 @@ qt_add_qml_module(GameScrcpy
         AppSettings.h
         AutoMirror.cpp
         AutoMirror.h
+        Backdrop.cpp
+        Backdrop.h
+        BackdropSource.cpp
+        BackdropSource.h
+        BackdropWorker.cpp
+        BackdropWorker.h
+        Backdrops.cpp
         CaptureCards.cpp
         CaptureCards.h
         CaptureDemo.cpp
