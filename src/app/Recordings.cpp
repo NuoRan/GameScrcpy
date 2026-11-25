@@ -826,9 +826,17 @@ void Recordings::exportAs(const QString& folder, const QString& serial, record::
                 }
                 self->m_exporting.remove(clean);
                 if (!made) {
-                    const QString reason = QString::fromStdString(made.error());
-                    qWarning("exporting %s: %s", qUtf8Printable(QDir::toNativeSeparators(clean)), qUtf8Printable(reason));
-                    emit self->exported(serial, false, tr("The video was not exported: %1").arg(reason), {});
+                    const QString reason = QString::fromStdString(made.error().english);
+                    const QString code = QString::fromStdString(made.error().code);
+                    const QString logged = code.isEmpty() ? reason : reason + QStringLiteral(" (") + code + u')';
+                    qWarning("exporting %s: %s", qUtf8Printable(QDir::toNativeSeparators(clean)),
+                             qUtf8Printable(logged));
+                    const ProblemText::Message message =
+                        code.isEmpty() ? ProblemText::Message{} : ProblemText::of(made.error().code, {}, reason);
+                    const QString summary = message.summary.isEmpty()
+                                                ? tr("The video was not exported: %1").arg(reason)
+                                                : message.summary;
+                    emit self->exported(serial, false, summary, {});
                     return;
                 }
                 const QString first = QString::fromStdWString(made->front().file.wstring());
@@ -922,9 +930,18 @@ void Recordings::exportWith(const QString& folder, const QString& serial, const 
                 }
                 if (!made) {
                     self->m_exporting.remove(run->folder);
-                    emit self->exported(
-                        run->serial, false,
-                        tr("The recording was not exported: %1").arg(QString::fromStdString(made.error())), {});
+                    const QString reason = QString::fromStdString(made.error().english);
+                    const QString code = QString::fromStdString(made.error().code);
+                    const QString logged = code.isEmpty() ? reason : reason + QStringLiteral(" (") + code + u')';
+                    qWarning("exporting %s: %s", qUtf8Printable(QDir::toNativeSeparators(run->folder)),
+                             qUtf8Printable(logged));
+                    const ProblemText::Message message =
+                        code.isEmpty() ? ProblemText::Message{} : ProblemText::of(made.error().code, {}, reason);
+                    emit self->exported(run->serial, false,
+                                        message.summary.isEmpty()
+                                            ? tr("The recording was not exported: %1").arg(reason)
+                                            : message.summary,
+                                        {});
                     return;
                 }
                 const QFileInfo chosen(output);

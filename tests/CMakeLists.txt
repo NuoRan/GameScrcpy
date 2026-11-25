@@ -442,6 +442,7 @@ gs_add_unit_test(gs_media_tests
         unit/media/FrameUploaderTests.cpp
         unit/media/LumaSamplerTests.cpp
         unit/media/PendingArrivalsTests.cpp
+        unit/media/RecordedCodecTests.cpp
         unit/media/RecordingTests.cpp
         unit/media/ThumbnailerTests.cpp
         unit/media/VideoDecoderTests.cpp

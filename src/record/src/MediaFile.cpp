@@ -39,6 +39,21 @@ bool isRecordedAac(const protocol::AudioSessionInfo& info) noexcept
     return static_cast<std::uint8_t>(info.codec) == kRecordedAac;
 }
 
+SoundCodec soundCodecOf(const protocol::AudioSessionInfo& info) noexcept
+{
+    const auto codec = static_cast<std::uint8_t>(info.codec);
+    if (codec == kRecordedAac || codec == static_cast<std::uint8_t>(protocol::AudioCodec::Aac)) {
+        return SoundCodec::Aac;
+    }
+    if (codec == static_cast<std::uint8_t>(protocol::AudioCodec::Flac)) {
+        return SoundCodec::Flac;
+    }
+    if (codec == static_cast<std::uint8_t>(protocol::AudioCodec::Raw)) {
+        return SoundCodec::Raw;
+    }
+    return SoundCodec::Opus;
+}
+
 std::vector<std::uint8_t> aacSessionPayload(std::uint32_t sampleRate, std::uint8_t channels)
 {
     std::vector<std::uint8_t> payload(kAudioSessionSize, 0);
