@@ -412,17 +412,16 @@ QVariantMap ExtensionUpdates::states() const
 
 QString ExtensionUpdates::installedVersionOf(const std::string& id) const
 {
-    QString found;
+    const ext::Manifest* newest = nullptr;
     for (const ExtensionHost::Extension& extension : m_host.extensions()) {
         if (!extension.usable() || extension.builtin || extension.manifest->id != id) {
             continue;
         }
-        const QString version = QString::fromStdString(extension.manifest->version.text());
-        if (found.isEmpty() || found < version) {
-            found = version;
+        if (newest == nullptr || newest->version < extension.manifest->version) {
+            newest = &*extension.manifest;
         }
     }
-    return found;
+    return newest != nullptr ? QString::fromStdString(newest->version.text()) : QString();
 }
 
 QVariantMap ExtensionUpdates::newPermissionsOf(const std::string& id, const std::vector<std::string>& listed) const
