@@ -68,6 +68,8 @@ Item {
         return document !== null ? String(document.keyControl ?? "") : ""
     }
     property string keymapControl: ""
+    readonly property int checkErrorCount: (view.bench.problems ?? []).filter(row => (row.severity ?? "") === "error").length
+    readonly property int checkWarningCount: (view.bench.problems ?? []).filter(row => (row.severity ?? "") === "warning").length
     readonly property var codeColors: ({
         keyword: Theme.colors.accentText,
         string: Theme.colors.successText,
@@ -574,7 +576,14 @@ Item {
     }
 
     function showResults() {
-        compileResults.results = blueprintModel.results
+        const rows = []
+        for (const entry of blueprintModel.results ?? [])
+            rows.push(entry)
+        for (const entry of view.bench.problems ?? []) {
+            if (String(entry.source ?? "") !== "blueprint")
+                rows.push(entry)
+        }
+        compileResults.results = rows
         const at = compileChip.mapToItem(view, 0, compileChip.height)
         compileResults.x = Math.max(Theme.space.sm, Math.min(view.width - compileResults.width - Theme.space.sm,
                                                              at.x + compileChip.width - compileResults.width))
@@ -1295,9 +1304,11 @@ Item {
                 anchors.rightMargin: Theme.space.sm
                 y: (Theme.size.tab - height) / 2
                 visible: view.blueprint && !blueprintModel.loading
-                status: blueprintModel.compileState
-                errorCount: blueprintModel.errorCount
-                warningCount: blueprintModel.warningCount
+                status: view.checkErrorCount > 0 ? "errors"
+                        : (blueprintModel.errorCount > 0 ? "errors"
+                           : (view.checkWarningCount + blueprintModel.warningCount > 0 ? "warnings" : "ok"))
+                errorCount: blueprintModel.errorCount + view.checkErrorCount
+                warningCount: blueprintModel.warningCount + view.checkWarningCount
                 onClicked: view.showResults()
             }
 
@@ -1563,7 +1574,10 @@ Item {
             visible: view.blueprint && view.blueprintDocument !== null && view.currentKeyControl !== ""
             hints: view.bench.keymapHints()
             current: view.currentKeyControl
-            onControlChosen: control => view.openControlFile(control)
+            onControlChosen: control => {
+                if (control !== "" && control !== view.currentKeyControl)
+                    view.openControlFile(control)
+            }
         }
 
         Text {

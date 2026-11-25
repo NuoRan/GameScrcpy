@@ -13,6 +13,14 @@ QtObject {
     property int cancelChecks: 0
     property bool hasLogic: true
     property string phone: ""
+    property var migration: ({ needed: false, done: false, partial: false, notice: false, backup: "", problem: "",
+                               written: [], removed: [], skipped: [], problems: [] })
+    property var folderEntries: []
+    property var keymapItems: []
+    property int locateCalls: 0
+    property var restoredFiles: []
+    property int libraryFiles: 0
+    property var migrationUndone: 0
     property var renameCalls: []
     property var createdFiles: []
     property var deletedFiles: []
@@ -83,5 +91,45 @@ QtObject {
 
     function cancelCheck() {
         bench.cancelChecks += 1
+    }
+
+    function folderFiles() {
+        return bench.folderEntries
+    }
+
+    function openKeyFile(control) {
+        bench.currentPath = "按键/" + control + ".gsbp"
+        return 0
+    }
+
+    function newLibraryFile() {
+        bench.libraryFiles += 1
+        return -1
+    }
+
+    function locateKeyInKeymap() {
+        bench.locateCalls += 1
+    }
+
+    function keymapHints() {
+        return bench.keymapItems
+    }
+
+    function restoreKeyDefault(path) {
+        bench.restoredFiles = bench.restoredFiles.concat([path])
+        return true
+    }
+
+    function migrate() {
+        return bench.migration
+    }
+
+    function undoMigration() {
+        bench.migrationUndone += 1
+        return bench.migration
+    }
+
+    function dismissMigrationNotice() {
+        bench.migration = Object.assign({}, bench.migration, { notice: false })
     }
 }

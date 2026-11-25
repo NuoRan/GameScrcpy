@@ -13,9 +13,13 @@ T.AbstractButton {
 
     readonly property bool failed: status === "errors"
     readonly property bool warned: status === "warnings"
-    readonly property color tone: failed ? Theme.colors.dangerText
-                                         : warned ? Theme.colors.warningText : Theme.colors.successText
+    readonly property bool checking: status === "checking"
+    readonly property color tone: checking ? Theme.colors.accentText
+                                         : failed ? Theme.colors.dangerText
+                                                  : warned ? Theme.colors.warningText : Theme.colors.successText
     readonly property string summary: {
+        if (checking)
+            return qsTr("Checking…")
         const errors = qsTr("%n error(s)", "", errorCount)
         const warnings = qsTr("%n warning(s)", "", warningCount)
         if (failed)
@@ -37,7 +41,9 @@ T.AbstractButton {
 
     background: Rectangle {
         radius: Theme.radius.md
-        color: chip.failed ? Theme.colors.dangerSubtle : chip.warned ? Theme.colors.warningSubtle : "transparent"
+        color: chip.failed ? Theme.colors.dangerSubtle
+                            : chip.warned ? Theme.colors.warningSubtle
+                                          : chip.checking ? Theme.colors.accentSubtle : "transparent"
 
         StateLayer {
             anchors.fill: parent
@@ -57,7 +63,9 @@ T.AbstractButton {
 
         Icon {
             anchors.verticalCenter: parent.verticalCenter
-            name: chip.failed ? "circle-x" : chip.warned ? "triangle-alert" : "circle-check"
+            name: chip.failed ? "circle-x"
+                                     : chip.warned ? "triangle-alert"
+                                                   : chip.checking ? "refresh-cw" : "circle-check"
             size: Theme.size.iconSmall
             color: chip.tone
         }
@@ -67,7 +75,7 @@ T.AbstractButton {
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
             text: chip.summary
-            color: chip.failed || chip.warned ? chip.tone : Theme.colors.textSecondary
+            color: chip.failed || chip.warned || chip.checking ? chip.tone : Theme.colors.textSecondary
             font.pixelSize: Theme.type.caption.size
             font.weight: Font.Medium
         }

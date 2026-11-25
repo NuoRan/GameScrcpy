@@ -12,12 +12,12 @@ Rectangle {
 
     signal controlChosen(string control)
 
-    readonly property real picture: Math.min(width - 2 * Theme.space.sm,
-                                            height - caption.height - 2 * Theme.space.sm)
+    readonly property real picture: Math.max(0, width - 2 * Theme.space.sm)
+    readonly property real screenHeight: Math.round(Theme.size.bpKeymap * 0.47)
 
     objectName: "bpKeymap"
     implicitWidth: Theme.size.bpKeymap
-    implicitHeight: caption.height + map.picture + 2 * Theme.space.sm
+    implicitHeight: caption.implicitHeight + map.screenHeight + 3 * Theme.space.sm
     radius: Theme.radius.lg
     color: Theme.colors.bgOverlay
     border.width: Theme.size.stroke
@@ -42,8 +42,8 @@ Rectangle {
 
         x: Theme.space.sm
         y: caption.y + caption.height + Theme.space.xs
-        width: map.picture * 9 / 16
-        height: map.picture
+        width: map.picture
+        height: map.screenHeight
         radius: Theme.radius.sm
         color: Theme.colors.bgBase
         border.width: Theme.size.stroke
