@@ -812,6 +812,17 @@ int main(int argc, char* argv[])
     devices.setAppCatalog(&appCatalog);
     const auto detachCatalog = qScopeGuard([&devices] { devices.setAppCatalog(nullptr); });
     gs::app::WirelessController wireless(adb, settings);
+    const auto followKnownPhones = [&devices, &wireless] {
+        QStringList serials = devices.onlineSerials();
+        for (const gs::app::DeviceFacts& facts : devices.facts()) {
+            if (facts.wireless && !facts.serial.isEmpty()) {
+                serials.append(facts.serial);
+            }
+        }
+        wireless.setKnownPhones(std::move(serials));
+    };
+    QObject::connect(&devices, &gs::app::DeviceManager::countsChanged, &wireless, followKnownPhones);
+    followKnownPhones();
     gs::app::AppCommandHost commandHost(devices, wireless);
     gs::app::Commands commands(commandHost);
     commands.applyUserShortcuts(settings.shortcuts());

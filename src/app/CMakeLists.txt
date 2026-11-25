@@ -399,6 +399,10 @@ qt_add_qml_module(GameScrcpy
         NativeExtensions.h
         NativeJobs.cpp
         NativeJobs.h
+        NearbyPhones.cpp
+        NearbyPhones.h
+        NearbyWindows.cpp
+        NearbyWindows.h
         NetAccess.cpp
         NetAccess.h
         OfflineNetwork.cpp
@@ -634,6 +638,7 @@ target_link_libraries(GameScrcpy PRIVATE
     gs::bp
     ws2_32
     iphlpapi
+    dnsapi
 )
 target_compile_definitions(GameScrcpy PRIVATE GS_BUILD_CONFIG="$<CONFIG>")
 gs_apply_compiler_policy(GameScrcpy)

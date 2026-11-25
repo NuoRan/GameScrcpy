@@ -23,6 +23,10 @@ constexpr Template kDeviceTemplates[] = {
     {"ai.provider-failed", QT_TRANSLATE_NOOP("Problem", "The AI provider %1 failed"), 1},
     {"ai.provider-stopped", QT_TRANSLATE_NOOP("Problem", "The AI provider stopped with an error"), 0},
     {"ai.service-stopped", QT_TRANSLATE_NOOP("Problem", "The service stopped with an error"), 0},
+    {"nearby.no-mdns", QT_TRANSLATE_NOOP("Problem", "This Windows cannot look for phones over mDNS, so phones on "
+                                                     "the network are found only by their address"), 0},
+    {"nearby.browse-failed",
+     QT_TRANSLATE_NOOP("Problem", "Phones on this network cannot be looked for; try again, or connect by address"), 0},
 };
 
 }

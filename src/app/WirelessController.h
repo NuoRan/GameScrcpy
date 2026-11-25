@@ -1,5 +1,7 @@
 #pragma once
 
+#include "NearbyPhones.h"
+
 #include <gs/adb/AdbClient.h>
 
 #include <QMetaObject>
@@ -44,6 +46,7 @@ class WirelessController : public QObject
     Q_PROPERTY(QString pairedAddress READ pairedAddress NOTIFY pairingChanged FINAL)
 
     Q_PROPERTY(QVariantList nearby READ nearby NOTIFY nearbyChanged FINAL)
+    Q_PROPERTY(gs::app::NearbyPhones* nearbyPhones READ nearbyPhones CONSTANT FINAL)
     Q_PROPERTY(bool discovering READ discovering WRITE setDiscovering NOTIFY discoveringChanged FINAL)
 
     Q_PROPERTY(QString qrText READ qrText NOTIFY qrChanged FINAL)
@@ -75,8 +78,10 @@ public:
     [[nodiscard]] QString pairDetail() const { return m_pairDetail; }
     [[nodiscard]] QString pairedAddress() const { return m_paired; }
     [[nodiscard]] QVariantList nearby() const { return m_nearby; }
+    [[nodiscard]] gs::app::NearbyPhones* nearbyPhones() const { return m_nearbyPhones; }
     [[nodiscard]] bool discovering() const { return m_discovering; }
     void setDiscovering(bool discovering);
+    void setKnownPhones(QStringList serials);
     [[nodiscard]] QString qrText() const { return m_qrText; }
     [[nodiscard]] int qrSize() const { return m_qrSize; }
     [[nodiscard]] QString qrPath() const { return m_qrPath; }
@@ -123,8 +128,7 @@ private:
     void startPairing(const QString& address, const QString& code, bool byQrCode);
     void paired(std::uint64_t attempt, const QString& address, bool byQrCode, const adb::AdbResult<std::string>& result);
     void clearPairingOutcome();
-    void poll();
-    void discovered(std::uint64_t attempt, const adb::AdbResult<std::vector<adb::WirelessService>>& services);
+    void refreshNearby();
     void networkEnabled(std::uint64_t attempt, const std::string& id, const std::optional<adb::AdbError>& problem);
     void networkTick();
     void probe();
@@ -157,6 +161,7 @@ private:
     QString m_pairDetail;
     QString m_paired;
     QVariantList m_nearby;
+    NearbyPhones* m_nearbyPhones = nullptr;
     bool m_discovering = false;
     QString m_qrName;
     QString m_qrPassword;
@@ -165,9 +170,6 @@ private:
     QString m_qrPath;
     QString m_qrProblem;
     bool m_qrPairingStarted = false;
-    bool m_querying = false;
-    std::uint64_t m_lookupAttempt = 0;
-    QTimer m_discovery;
     std::uint64_t m_networkAttempt = 0;
     QString m_networkState;
     QString m_networkPhone;
@@ -189,7 +191,6 @@ private:
     std::mutex m_postMutex;
     bool m_closing = false;
     std::jthread m_disconnecting;
-    std::jthread m_lookup;
     std::jthread m_pairingTask;
     std::jthread m_connecting;
     std::jthread m_networkTask;
