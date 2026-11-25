@@ -2,8 +2,6 @@
 
 #include "Backdrop.h"
 
-#include <gs/base/Log.h>
-
 #include <QImageReader>
 
 #include <algorithm>
