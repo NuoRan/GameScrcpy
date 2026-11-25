@@ -138,6 +138,9 @@ enum class CaptureEvent : std::uint8_t;
 enum class AoaState : std::uint8_t;
 class TouchBoxSession;
 class KeymapBackgrounds;
+class GameStills;
+class RecordingListModel;
+class ProfileEditSession;
 struct StoredBackground;
 struct DevicePresentation;
 struct MediaSourceDevice;
@@ -316,6 +319,7 @@ public:
     Q_INVOKABLE bool saveEditing(const QString& serial);
     Q_INVOKABLE void finishEditing(const QString& serial, bool save);
     Q_INVOKABLE bool editProfile(const QString& serial, const QString& id);
+    Q_INVOKABLE gs::app::ProfileEditSession* editProfileAlone(const QString& id);
     bool editProfileIn(const QString& serial, const QString& id, QString* problem);
     Q_INVOKABLE bool openDraftPreview(const QString& target);
     Q_INVOKABLE void applyDraftPreview(const QString& serial);
@@ -366,6 +370,16 @@ public:
     Q_INVOKABLE QString openLogicFor(const QString& serial);
     Q_INVOKABLE QString testOnRecording(const QString& serial, const QString& profileId, const QString& recording);
     Q_INVOKABLE int listRecordings(const QString& serial);
+    [[nodiscard]] bool recordingOf(const QString& serial) const;
+    [[nodiscard]] QString recordWhyOf(const QString& serial) const;
+    [[nodiscard]] QVariantMap beginRecording(const QString& serial);
+    [[nodiscard]] QVariantMap stopRecordingOf(const QString& serial);
+    [[nodiscard]] QVariantMap setRecordingOf(const QString& serial, bool on);
+    [[nodiscard]] qint64 recordingStartOf(const QString& serial) const;
+    [[nodiscard]] QUrl stillOf(const QString& serial) const;
+    [[nodiscard]] Q_INVOKABLE gs::app::RecordingListModel* recordingsOf(const QString& serial);
+    [[nodiscard]] Q_INVOKABLE QUrl pictureOfGame(const QString& package) const;
+    [[nodiscard]] Q_INVOKABLE QString gamePictureNote(const QString& package) const;
 
     void setTaskLibrary(TaskLibrary* tasks);
     void setComponentLibrary(ComponentLibrary* components);
@@ -835,6 +849,10 @@ private:
     [[nodiscard]] ProblemText::Message startRecording(Row& row);
     QVariantMap stopRecording(Row& row, bool inMirror);
     [[nodiscard]] QImage recordingThumbnail(const QString& serial) const;
+    void refreshEditorStill(int index, const QString& package);
+    [[nodiscard]] QString gameOfProfile(const QString& id) const;
+    [[nodiscard]] QImage stillPictureOf(const Row& row) const;
+    void keepStill(Row& row, bool force);
     void recordingExported(const QString& serial, bool ok, const QString& text, const QString& shown);
     [[nodiscard]] bool filesOnline(const Row& row) const;
     void showDropNotice(const QString& serial, const DropNotice& notice);
@@ -1008,6 +1026,9 @@ private:
     std::unique_ptr<CaptureCardWatcher> m_captureWatcher;
     QVariantList m_otherVideoDevices;
     std::unique_ptr<KeymapBackgrounds> m_backgrounds;
+    std::unique_ptr<GameStills> m_stills;
+    std::map<QString, RecordingListModel*> m_recordingLists;
+    std::map<QString, ProfileEditSession*> m_editSessions;
     int m_publishedDevices = -1;
     int m_publishedMirroring = -1;
     QStringList m_publishedOnline;

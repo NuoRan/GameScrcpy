@@ -48,6 +48,7 @@
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QThreadPool>
+#include <QUrl>
 
 #include <algorithm>
 #include <filesystem>
@@ -862,6 +863,8 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
     });
     m_live.setInterval(kLiveMs); // source-rule-allow R9: the live panel shows the script's values at a fixed rate while it runs
     connect(&m_live, &QTimer::timeout, this, &ScriptWorkbench::refreshLive);
+    m_recordClock.setInterval(kLiveMs); // source-rule-allow R9: the elapsed time of a recording is a clock and shows while it records
+    connect(&m_recordClock, &QTimer::timeout, this, &ScriptWorkbench::followRecording);
     m_debugFrames.setInterval(kDebugFrameMs); // source-rule-allow R9: the recorded debug frames are taken at a fixed rate while recording
     connect(&m_debugFrames, &QTimer::timeout, this, &ScriptWorkbench::takeDebugFrame);
     connect(&m_record, &DebugRecord::changed, this, [this] {
@@ -870,6 +873,8 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
         }
     });
     connect(&m_devices, &DeviceManager::mirrorsChanged, this, &ScriptWorkbench::refreshPhones);
+    connect(&m_devices, &DeviceManager::recordingFinished, this, &ScriptWorkbench::sawRecordingDone);
+    connect(&m_devices, &DeviceManager::recordingNotice, this, &ScriptWorkbench::sawRecordingFailed);
     connect(&m_devices, &DeviceManager::logicChanged, this, [this] { refreshPhones(); });
     connect(&m_devices, &DeviceManager::logicReported, this, &ScriptWorkbench::reported);
     connect(&m_devices, &DeviceManager::machineStateChanged, this,
@@ -2222,6 +2227,121 @@ QUrl ScriptWorkbench::recordingsFolder() const
     return QUrl::fromLocalFile(root);
 }
 
+bool ScriptWorkbench::recording() const
+{
+    return !m_phone.isEmpty() && m_devices.recordingOf(m_phone);
+}
+
+bool ScriptWorkbench::canRecord() const
+{
+    return recordWhy().isEmpty();
+}
+
+QString ScriptWorkbench::recordWhy() const
+{
+    if (m_phone.isEmpty()) {
+        return tr("Choose the phone this profile runs on first");
+    }
+    return m_devices.recordWhyOf(m_phone);
+}
+
+QString ScriptWorkbench::recordElapsed() const
+{
+    return m_recordElapsed;
+}
+
+void ScriptWorkbench::startRecording()
+{
+    if (m_phone.isEmpty()) {
+        emit notify(tr("Choose the phone this profile runs on first"), QStringLiteral("warn"));
+        return;
+    }
+    const QVariantMap answer = m_devices.beginRecording(m_phone);
+    if (answer.value(QStringLiteral("ok")).toBool() != true) {
+        const QString reason = answer.value(QStringLiteral("reason")).toString();
+        emit notify(reason.isEmpty() ? tr("The recording could not start") : reason, QStringLiteral("warn"));
+        return;
+    }
+    addConsoleLine(tr("Recording the phone to try the logic on later"), log::Level::Info);
+    followRecording();
+}
+
+void ScriptWorkbench::stopRecording()
+{
+    if (m_phone.isEmpty() || !recording()) {
+        return;
+    }
+    const QVariantMap answer = m_devices.stopRecordingOf(m_phone);
+    if (answer.value(QStringLiteral("ok")).toBool() != true) {
+        emit notify(answer.value(QStringLiteral("reason")).toString(), QStringLiteral("warn"));
+        return;
+    }
+}
+
+void ScriptWorkbench::toggleRecording()
+{
+    if (recording()) {
+        stopRecording();
+    } else {
+        startRecording();
+    }
+}
+
+void ScriptWorkbench::followRecording()
+{
+    const bool on = recording();
+    const qint64 started = on ? m_devices.recordingStartOf(m_phone) : 0;
+    const QString elapsed = started > 0 ? clockText(QDateTime::currentMSecsSinceEpoch() - started) : QString();
+    if (on && !m_recordClock.isActive()) {
+        m_recordClock.start();
+    } else if (!on) {
+        m_recordClock.stop();
+    }
+    if (on == m_recordWasOn && elapsed == m_recordElapsed) {
+        return;
+    }
+    m_recordWasOn = on;
+    m_recordElapsed = elapsed;
+    emit recordingChanged();
+    refreshRecordingStill();
+}
+
+void ScriptWorkbench::refreshRecordingStill()
+{
+    const QUrl still = m_phone.isEmpty() ? QUrl() : m_devices.stillOf(m_phone);
+    if (still == m_recordingStill) {
+        return;
+    }
+    m_recordingStill = still;
+    emit recordingStillChanged();
+}
+
+void ScriptWorkbench::sawRecordingDone(const QVariantMap& info)
+{
+    const QString serial = info.value(QStringLiteral("serial")).toString();
+    if (!serial.isEmpty() && serial != m_phone) {
+        return;
+    }
+    const QString folder = info.value(QStringLiteral("folder")).toString();
+    if (folder.isEmpty()) {
+        return;
+    }
+    m_lastRecording = QUrl::fromLocalFile(QDir::fromNativeSeparators(folder));
+    m_lastRecordingNote = tr("Recorded %1 · %2").arg(info.value(QStringLiteral("duration")).toString(),
+                                                     info.value(QStringLiteral("size")).toString());
+    addConsoleLine(tr("Recorded %1; run the logic on it with Run on a recording").arg(m_lastRecordingNote),
+                   log::Level::Info);
+    emit recordingChanged();
+}
+
+void ScriptWorkbench::sawRecordingFailed(const QString& text, const QString& tone)
+{
+    if (tone == QStringLiteral("ok") || tone.isEmpty()) {
+        return;
+    }
+    addConsoleLine(text, log::Level::Warning);
+}
+
 bool ScriptWorkbench::hasTests() const
 {
     return QFileInfo(QDir(m_folder).filePath(toQString(script::kTestsFolder))).isDir();
@@ -2707,6 +2827,7 @@ void ScriptWorkbench::refreshPhones()
                                                : m_phoneStates.front().serial);
     }
     refreshRun();
+    followRecording();
 }
 
 void ScriptWorkbench::refreshRun()
@@ -2826,6 +2947,7 @@ void ScriptWorkbench::setPhone(const QString& serial)
     refreshRun();
     refreshThumbnail();
     refreshConsole();
+    followRecording();
 }
 
 void ScriptWorkbench::setWatching(bool on)

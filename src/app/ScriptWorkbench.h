@@ -246,6 +246,13 @@ class ScriptWorkbench final : public QObject
     Q_PROPERTY(QVariantList liveComponents READ liveComponents NOTIFY liveChanged FINAL)
     Q_PROPERTY(QVariantList liveVars READ liveVars NOTIFY liveChanged FINAL)
     Q_PROPERTY(bool replaying READ replaying NOTIFY replayChanged FINAL)
+    Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged FINAL)
+    Q_PROPERTY(bool canRecord READ canRecord NOTIFY recordingChanged FINAL)
+    Q_PROPERTY(QString recordWhy READ recordWhy NOTIFY recordingChanged FINAL)
+    Q_PROPERTY(QString recordElapsed READ recordElapsed NOTIFY recordingChanged FINAL)
+    Q_PROPERTY(QUrl lastRecording READ lastRecording NOTIFY recordingChanged FINAL)
+    Q_PROPERTY(QString lastRecordingNote READ lastRecordingNote NOTIFY recordingChanged FINAL)
+    Q_PROPERTY(QUrl recordingStill READ recordingStill NOTIFY recordingStillChanged FINAL)
     Q_PROPERTY(bool debugging READ debugging NOTIFY debugChanged FINAL)
     Q_PROPERTY(QString debugProblem READ debugProblem NOTIFY debugChanged FINAL)
     Q_PROPERTY(gs::app::DebugRecord* debugRecord READ debugRecord CONSTANT FINAL)
@@ -306,6 +313,13 @@ public:
     [[nodiscard]] QVariantList liveComponents() const { return m_liveComponents; }
     [[nodiscard]] QVariantList liveVars() const { return m_liveVars; }
     [[nodiscard]] bool replaying() const { return m_replay.state() != QProcess::NotRunning; }
+    [[nodiscard]] bool recording() const;
+    [[nodiscard]] bool canRecord() const;
+    [[nodiscard]] QString recordWhy() const;
+    [[nodiscard]] QString recordElapsed() const;
+    [[nodiscard]] QUrl lastRecording() const { return m_lastRecording; }
+    [[nodiscard]] QString lastRecordingNote() const { return m_lastRecordingNote; }
+    [[nodiscard]] QUrl recordingStill() const { return m_recordingStill; }
     [[nodiscard]] QString replayNote() const { return m_replayNote; }
     Q_INVOKABLE void setWatching(bool on);
     [[nodiscard]] const ProfileNames& profileNames() const noexcept { return m_names; }
@@ -362,6 +376,9 @@ public:
     [[nodiscard]] QString debugProblem() const { return m_debugProblem; }
     Q_INVOKABLE void runOnRecording(const QUrl& recording);
     Q_INVOKABLE QUrl recordingsFolder() const;
+    Q_INVOKABLE void startRecording();
+    Q_INVOKABLE void stopRecording();
+    Q_INVOKABLE void toggleRecording();
     [[nodiscard]] LogicTests* tests() noexcept { return &m_tests; }
     [[nodiscard]] bool hasTests() const;
     Q_INVOKABLE void runTests();
@@ -390,6 +407,8 @@ signals:
     void thumbnailChanged();
     void liveChanged();
     void replayChanged();
+    void recordingChanged();
+    void recordingStillChanged();
     void notify(const QString& message, const QString& tone);
     void picked(const QString& node, const QString& pin, const QString& kind, const QString& name);
     void replayMachines(const QVariantList& states);
@@ -425,6 +444,10 @@ private:
     void refreshPhones();
     void refreshRun();
     void refreshThumbnail();
+    void followRecording();
+    void refreshRecordingStill();
+    void sawRecordingDone(const QVariantMap& info);
+    void sawRecordingFailed(const QString& text, const QString& tone);
     void refreshConsole();
     void refreshLive();
     void takeDebugFrame();
@@ -464,6 +487,11 @@ private:
     QProcess m_replay;
     QString m_replayNote;
     QString m_replayName;
+    QUrl m_lastRecording;
+    QString m_lastRecordingNote;
+    QUrl m_recordingStill;
+    QString m_recordElapsed;
+    bool m_recordWasOn = false;
     LogicTests m_tests;
     QTimer m_checkDelay;
     QTimer m_settle;
@@ -488,6 +516,7 @@ private:
     QImage m_thumbnail;
     ScriptConsoleModel m_console;
     QTimer m_live;
+    QTimer m_recordClock;
     DebugRecord m_record;
     QTimer m_debugFrames;
     QVariantList m_liveComponents;

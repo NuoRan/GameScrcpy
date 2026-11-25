@@ -11,6 +11,7 @@
 #include <QPointer>
 #include <QString>
 #include <QStringList>
+#include <QUrl>
 #include <QVariant>
 #include <QVariantList>
 #include <QVariantMap>
@@ -51,6 +52,8 @@ class ProfileEditor : public QObject
     Q_PROPERTY(QObject* logic READ logic NOTIFY logicShownChanged FINAL)
     Q_PROPERTY(bool gamepadPassthrough READ gamepadPassthrough NOTIFY changed FINAL)
     Q_PROPERTY(QStringList handedOver READ handedOver NOTIFY handedOverChanged FINAL)
+    Q_PROPERTY(QUrl gamePicture READ gamePicture NOTIFY gamePictureChanged FINAL)
+    Q_PROPERTY(QString gamePictureNote READ gamePictureNote NOTIFY gamePictureChanged FINAL)
 
 public:
     static constexpr std::size_t kMostSteps = 200;
@@ -81,6 +84,9 @@ public:
     void attachLogic(QObject* logic);
     [[nodiscard]] QStringList handedOver() const { return m_handedOver; }
     void setHandedOver(const QStringList& controls);
+    [[nodiscard]] QUrl gamePicture() const { return m_gamePicture; }
+    [[nodiscard]] QString gamePictureNote() const { return m_gamePictureNote; }
+    void setGamePicture(QUrl picture, QString note);
 
     Q_INVOKABLE QVariantList markers(double width, double height) const;
     Q_INVOKABLE QVariantList keyList() const;
@@ -173,6 +179,7 @@ signals:
     void logicProblem(const QString& text);
     void logicActionWanted(const QString& action);
     void handedOverChanged();
+    void gamePictureChanged();
     void previewChanged();
     void deleteAsked(int uses);
     void editRefused(const QString& id, const QString& field, const QString& reason);
@@ -251,6 +258,8 @@ private:
     input::ScreenGeometry m_screen;
     QStringList m_selection;
     QStringList m_handedOver;
+    QUrl m_gamePicture;
+    QString m_gamePictureNote;
     std::vector<input::InputConflict> m_conflicts;
     std::optional<input::Chord> m_defaultLockKey;
     std::optional<std::pair<QString, QString>> m_lastEdit;

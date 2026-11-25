@@ -2879,6 +2879,16 @@ void ProfileEditor::setHandedOver(const QStringList& controls)
     emit contentChanged();
 }
 
+void ProfileEditor::setGamePicture(QUrl picture, QString note)
+{
+    if (picture == m_gamePicture && note == m_gamePictureNote) {
+        return;
+    }
+    m_gamePicture = std::move(picture);
+    m_gamePictureNote = std::move(note);
+    emit gamePictureChanged();
+}
+
 void ProfileEditor::setPreview(Preview plan)
 {
     m_preview = std::move(plan);

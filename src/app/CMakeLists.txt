@@ -316,6 +316,8 @@ qt_add_qml_module(GameScrcpy
         FileTransfers.h
         FilterBudget.cpp
         FilterBudget.h
+        GameStills.cpp
+        GameStills.h
         GamepadPassthrough.cpp
         GamepadPassthrough.h
         GlobalHotkeys.cpp
@@ -417,6 +419,8 @@ qt_add_qml_module(GameScrcpy
         PointerMerge.h
         ProfileEditor.cpp
         ProfileEditor.h
+        ProfileEditSession.cpp
+        ProfileEditSession.h
         ProfileForm.cpp
         ProfileForm.h
         ProfileLibrary.cpp
@@ -430,6 +434,8 @@ qt_add_qml_module(GameScrcpy
         QtConversions.h
         RecordingConvert.cpp
         RecordingConvert.h
+        RecordingList.cpp
+        RecordingList.h
         Recordings.cpp
         Recordings.h
         Screenshots.cpp
