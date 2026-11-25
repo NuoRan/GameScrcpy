@@ -42,10 +42,7 @@ Item {
     readonly property real titleStatusWidth: (titleStatus.visible ? titleStatus.width + Theme.space.xs : 0)
                                              + (titleWatchInfo.visible ? titleWatchInfo.width + Theme.space.xs : 0)
                                              + (titleWidgets.visible ? titleWidgets.width + Theme.space.xs : 0)
-    readonly property bool pinnedTwoRows: width < floatingToolbar.implicitWidth + captionsWidth + titleStatusWidth
-                                                  + Theme.space.x6l + 2 * Theme.space.lg
-    readonly property int pinnedBarHeight: pinnedTwoRows ? titleBarItem.titleHeight + Theme.size.toolbar
-                                                         : Theme.size.toolbar
+    readonly property int pinnedBarHeight: titleBarItem.titleHeight
     property bool keymap: true
     property bool cameraLocked: false
     property bool crosshair: false
@@ -795,15 +792,6 @@ Item {
                 && !overlay.editing
     }
 
-    Rectangle {
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        height: overlay.pinnedBarHeight
-        visible: overlay.toolbarPinned && !overlay.mini && !overlay.editing
-        color: Theme.glass.thick
-    }
-
     Item {
         id: titleBarItem
 
@@ -811,14 +799,13 @@ Item {
                                                         || ((floatingToolbar.shown || overlay.titleFixed) && !overlay.fullScreen))
         readonly property bool fixedRow: overlay.titleFixed && !overlay.toolbarPinned && !overlay.editing
                                          && !overlay.fullScreen
-        readonly property bool pinnedRow: overlay.toolbarPinned && !overlay.pinnedTwoRows && !overlay.editing
-        readonly property bool statusRow: fixedRow || (overlay.toolbarPinned && !overlay.editing)
-        readonly property int titleHeight: 40
+        readonly property bool statusRow: false
+        readonly property int titleHeight: Theme.size.titleBar - Theme.space.xs
 
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        height: pinnedRow ? Theme.size.toolbar : titleHeight
+        height: titleHeight
         opacity: shown ? 1 : 0
         visible: opacity > 0
 
@@ -832,14 +819,24 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            visible: !overlay.toolbarPinned || overlay.editing
-            color: Theme.glass.thick
+            color: Theme.glass.bar
+        }
+
+        Icon {
+            id: titleGlyph
+
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.space.md + Theme.space.xxs
+            anchors.verticalCenter: parent.verticalCenter
+            name: overlay.captureCard ? "monitor-play" : "smartphone"
+            size: Theme.size.iconSmall
+            color: Theme.colors.textSecondary
         }
 
         Text {
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.space.lg
-            width: Math.max(0, (titleBarItem.pinnedRow ? floatingToolbar.x : titleWidgets.visible ? titleWidgets.x
+            anchors.left: titleGlyph.right
+            anchors.leftMargin: Theme.space.sm
+            width: Math.max(0, (titleWidgets.visible ? titleWidgets.x
                                   : titleStatus.visible ? titleStatus.x : captions.x) - x - Theme.space.md)
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
@@ -852,7 +849,7 @@ Item {
             elide: Text.ElideRight
             color: Theme.colors.textPrimary
             font.pixelSize: Theme.type.caption.size
-            font.weight: Font.Medium
+            font.weight: Font.DemiBold
         }
 
         StatusCapsule {
@@ -974,21 +971,9 @@ Item {
 
         visible: !overlay.mini && !overlay.editing && opacity > 0
 
-
-        x: {
-            const centered = Math.max(Theme.space.xs, (overlay.width - width) / 2)
-            if (!overlay.toolbarPinned || overlay.pinnedTwoRows)
-                return centered
-            const beforeCaptions = overlay.width - overlay.captionsWidth - overlay.titleStatusWidth - width
-                                   - Theme.space.sm
-            return Math.max(Theme.space.x6l, Math.min(centered, beforeCaptions))
-        }
-        y: {
-            if (overlay.toolbarPinned)
-                return overlay.pinnedTwoRows ? titleBarItem.titleHeight : (Theme.size.toolbar - height) / 2
-            return overlay.fullScreen ? Theme.space.md : titleBarItem.height + Theme.space.xs
-        }
-        flat: overlay.toolbarPinned
+        x: Math.max(Theme.space.xs, (overlay.width - width) / 2)
+        y: overlay.fullScreen ? Theme.space.md : titleBarItem.height + Theme.space.sm
+        flat: false
         pinned: overlay.toolbarPinned || keymapMenu.visible || rotateMenu.visible || turnMenu.visible
                 || volumePanel.visible || moreMenu.visible || tasksMenu.visible || panelsMenu.visible || tour.running
 

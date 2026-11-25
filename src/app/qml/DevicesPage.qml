@@ -19,7 +19,9 @@ Item {
     property bool pairingWanted: false
     property bool networkWanted: false
     readonly property bool listShown: appsSerial === "" && filesSerial === ""
-    readonly property Item headerLast: headerMore
+    property string syncSerial
+    readonly property Item headerLast: pairButton
+    readonly property bool narrow: list.columns < 2
     readonly property real columnWidth: Math.min(page.width - 2 * Theme.size.panelPaddingH, Theme.size.contentMaxWidth)
     readonly property real columnX: Math.max(Theme.size.panelPaddingH, (page.width - page.columnWidth) / 2)
 
@@ -142,7 +144,7 @@ Item {
                         objectName: "otherVideoNames"
                         Layout.fillWidth: true
                         textFormat: Text.PlainText
-                        text: qsTr("%n device(s)", "", footer.others.length)
+                        text: footer.others.map(other => other.name).join(" · ")
                         color: Theme.colors.textTertiary
                         font.pixelSize: Theme.type.caption.size
                         elide: Text.ElideRight
@@ -152,7 +154,8 @@ Item {
                         objectName: "otherVideoToggle"
                         small: true
                         tone: "ghost"
-                        text: AppSettings.otherVideoExpanded ? qsTr("Hide") : qsTr("Show")
+                        iconName: AppSettings.otherVideoExpanded ? "chevron-up" : "chevron-down"
+                        text: AppSettings.otherVideoExpanded ? qsTr("Collapse") : qsTr("Expand")
                         onClicked: AppSettings.otherVideoExpanded = !AppSettings.otherVideoExpanded
                     }
                 }
@@ -225,27 +228,29 @@ Item {
 
         Button {
             objectName: "gridButton"
+            visible: !page.narrow
             tone: "ghost"
             enabled: gridCommand.enabled
-            iconName: gridCommand.icon
+            iconName: "layout-grid"
             text: qsTr("Grid")
             onClicked: gridCommand.trigger()
         }
 
         Button {
-            id: pairButton
-
-            objectName: "devicesPair"
-            tone: "primary"
-            iconName: "wifi"
-            text: qsTr("Wireless pairing")
-            onClicked: Commands.trigger("wireless.pair")
+            objectName: "tileButton"
+            visible: !page.narrow
+            tone: "ghost"
+            enabled: tileCommand.enabled
+            iconName: "sidebar"
+            text: tileCommand.title
+            onClicked: tileCommand.trigger()
         }
 
         Button {
             id: headerMore
 
             objectName: "devicesMore"
+            visible: page.narrow
             tone: "ghost"
             iconName: "ellipsis"
             toolTip: qsTr("More")
@@ -258,6 +263,14 @@ Item {
                 y: headerMore.height + Theme.space.xs
 
                 MenuItem {
+                    objectName: "gridMenuItem"
+                    enabled: gridCommand.enabled
+                    iconName: "layout-grid"
+                    text: qsTr("Grid")
+                    onTriggered: gridCommand.trigger()
+                }
+
+                MenuItem {
                     objectName: "tileWindows"
                     enabled: tileCommand.enabled
                     iconName: tileCommand.icon
@@ -265,6 +278,16 @@ Item {
                     onTriggered: tileCommand.trigger()
                 }
             }
+        }
+
+        Button {
+            id: pairButton
+
+            objectName: "devicesPair"
+            tone: "primary"
+            iconName: "plus"
+            text: qsTr("Add device")
+            onClicked: Commands.trigger("wireless.pair")
         }
     }
 
@@ -438,18 +461,30 @@ Item {
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         textFormat: Text.PlainText
-                        text: qsTr("No device yet. Connect a phone with USB debugging turned on.")
-                        color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.body.size
+                        text: qsTr("No phone yet")
+                        color: Theme.colors.textPrimary
+                        font.pixelSize: Theme.type.subtitle.size
+                        font.weight: Theme.type.subtitle.weight
                     }
 
-                    Button {
+                    Row {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        small: true
-                        tone: "ghost"
-                        iconName: "circle-help"
-                        text: qsTr("How to turn on USB debugging")
-                        onClicked: SetupGuide.open(1, "", "")
+                        spacing: Theme.space.sm
+
+                        Button {
+                            objectName: "firstDevice"
+                            tone: "primary"
+                            iconName: "plus"
+                            text: qsTr("Add device")
+                            onClicked: Commands.trigger("wireless.pair")
+                        }
+
+                        Button {
+                            tone: "ghost"
+                            iconName: "circle-help"
+                            text: qsTr("How to turn on USB debugging")
+                            onClicked: SetupGuide.open(1, "", "")
+                        }
                     }
                 }
             }
@@ -487,6 +522,10 @@ Item {
                         height: deviceCard.place !== null ? deviceCard.place.height : implicitHeight
                         onCaptureSettingsRequested: captureSheet.show(deviceCard.serial)
                         onCaptureAssignRequested: assignDialog.show(deviceCard.serial, deviceCard.capture)
+                        onSyncRequested: {
+                            page.syncSerial = deviceCard.serial
+                            syncDialog.show()
+                        }
                         onIndexChanged: list.relink()
                         Component.onCompleted: list.relink()
 
@@ -579,6 +618,13 @@ Item {
         onAssignWanted: assignDialog.show(captureSheet.serial, captureSheet.capture)
     }
 
+    SyncDialog {
+        id: syncDialog
+
+        serial: page.syncSerial
+        onNotified: message => DeviceManager.notifyMain(qsTr("Sync did not start"), message)
+    }
+
     CaptureAssignDialog {
         id: assignDialog
 
@@ -622,7 +668,7 @@ Item {
             },
             {
                 target: pairButton,
-                title: qsTr("Wireless pairing"),
+                title: qsTr("Add device"),
                 text: qsTr("No cable at hand? Turn on Wireless debugging on the phone and pair with the code or QR "
                            + "code it shows. After that the phone reconnects by itself on the same Wi-Fi.")
             },

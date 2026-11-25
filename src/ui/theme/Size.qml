@@ -8,10 +8,11 @@ QtObject {
     final readonly property int switchHeight: 20
     final readonly property int switchKnob: 14
     final readonly property int checkbox: 18
-    final readonly property int pill: 20
+    final readonly property int pill: 22
     final readonly property int pillDot: 6
     final readonly property int keycap: 20
     final readonly property int keycapLarge: 26
+    final readonly property int iconTiny: 12
     final readonly property int iconSmall: 16
     final readonly property int icon: 18
     final readonly property int iconLarge: 20
@@ -269,6 +270,7 @@ QtObject {
     final readonly property int tileMinWidth: 300
     final readonly property int tileMinHeight: 176
     final readonly property int tileColumnsMax: 4
+    final readonly property int heroStrip: 200
     final readonly property int heroThumbWidth: 132
     final readonly property int heroThumbHeight: 232
     final readonly property int tileThumbWidth: 40
