@@ -26,6 +26,7 @@
 #include "TransportPhones.h"
 #include "TrayMenu.h"
 #include "TrayNotices.h"
+#include "WorkerLifetime.h"
 
 #include <gs/adb/AdbClient.h>
 #include <gs/adb/DeviceIdentity.h>
@@ -997,13 +998,14 @@ private:
     int m_publishedMirroring = -1;
     QStringList m_publishedOnline;
     std::uint32_t m_lastShot = 0;
-    std::jthread m_starter;
-    std::jthread m_rebootTask;
+    std::shared_ptr<CallbackGate> m_gate = std::make_shared<CallbackGate>(this);
+    ThreadSlot m_starter{"starting the adb server"};
+    ThreadSlot m_rebootTask{"restarting a phone"};
     std::atomic<bool> m_rebooting{false};
     std::unique_ptr<FileTransfers> m_transfers;
     std::unique_ptr<PhoneFiles> m_files;
     std::map<QString, DropFeedback> m_drops;
-    std::map<QString, std::jthread> m_wirelessCalls;
+    std::map<QString, ThreadSlot> m_wirelessCalls;
     std::map<std::string, QString, std::less<>> m_moduleTroubles;
     std::map<QString, QString> m_libraryProblems;
     bool m_adbRestarted = false;

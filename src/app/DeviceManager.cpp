@@ -402,15 +402,12 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
     Q_ASSERT(s_instance == nullptr);
     s_instance = this;
     m_identifier = std::make_unique<DeviceIdentifier>(
-        m_adb, [this](const std::string& serial, const adb::AdbResult<adb::DeviceInfo>& info) {
-            QMetaObject::invokeMethod(
-                this,
-                [this, serial = QString::fromStdString(serial),
-                 info = info ? std::optional<adb::DeviceInfo>(*info) : std::nullopt,
-                 problem = info ? QString() : QString::fromStdString(info.error().message)] {
-                    identified(serial, info, problem);
-                },
-                Qt::QueuedConnection);
+        m_adb, [this, gate = m_gate](const std::string& serial, const adb::AdbResult<adb::DeviceInfo>& info) {
+            gate->post([this, serial = QString::fromStdString(serial),
+                        info = info ? std::optional<adb::DeviceInfo>(*info) : std::nullopt,
+                        problem = info ? QString() : QString::fromStdString(info.error().message)] {
+                identified(serial, info, problem);
+            });
         });
     describeRendering();
     connect(qApp, &QGuiApplication::lastWindowClosed, this, &DeviceManager::lastWindowGone, Qt::UniqueConnection);
@@ -613,6 +610,10 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
 
 DeviceManager::~DeviceManager()
 {
+    m_gate->close();
+    m_wirelessCalls.clear();
+    m_starter.retire();
+    m_rebootTask.retire();
     m_captureWatcher.reset();
     if (m_recordings != nullptr) {
         m_recordings->stopAll();
@@ -639,7 +640,7 @@ DeviceManager::~DeviceManager()
         }
     }
     closeVisionWorkbench(true);
-    m_identifier.reset();
+    base::Reaper::shared().retire(std::move(m_identifier), "the device identifier");
     if (m_extensionLogic != nullptr) {
         m_extensionLogic->endSessions();
     }
@@ -660,7 +661,7 @@ DeviceManager::~DeviceManager()
         row.demo.reset();
         row.capture.reset();
     }
-    m_tracker.reset();
+    base::Reaper::shared().retire(std::move(m_tracker), "the adb device tracker");
     s_instance = nullptr;
 }
 
@@ -2637,29 +2638,26 @@ void DeviceManager::reboot(const QString& serial, int mode)
                                                : adb::RebootMode::Normal;
     qInfo("restarting %s (%s)", qUtf8Printable(name),
           mode == 1 ? "into recovery" : mode == 2 ? "into the bootloader" : "normally");
-    m_rebootTask = std::jthread([this, serial, mode, chosen, client = m_adb] {
+    m_rebootTask.restart([this, serial, mode, chosen, client = m_adb, gate = m_gate] {
         const adb::AdbResult<void> restarted = client.reboot(serial.toStdString(), chosen);
         const QString problem = restarted ? QString() : QString::fromStdString(restarted.error().message);
-        QMetaObject::invokeMethod(
-            this,
-            [this, serial, mode, problem] {
-                m_rebooting.store(false);
-                const int at = indexOf(serial);
-                if (at < 0 || m_rows[static_cast<std::size_t>(at)].mirror == nullptr) {
-                    return;
-                }
-                MirrorWindow* mirror = m_rows[static_cast<std::size_t>(at)].mirror;
-                if (!problem.isEmpty()) {
-                    mirror->showToast(tr("Could not restart the phone: %1").arg(problem),
-                                      QStringLiteral("triangle-alert"));
-                    return;
-                }
-                mirror->showToast(mode == 0   ? tr("Restarting the phone")
-                                  : mode == 1 ? tr("Restarting into recovery")
-                                              : tr("Restarting into the bootloader"),
-                                  QStringLiteral("refresh-cw"));
-            },
-            Qt::QueuedConnection);
+        gate->post([this, serial, mode, problem] {
+            m_rebooting.store(false);
+            const int at = indexOf(serial);
+            if (at < 0 || m_rows[static_cast<std::size_t>(at)].mirror == nullptr) {
+                return;
+            }
+            MirrorWindow* mirror = m_rows[static_cast<std::size_t>(at)].mirror;
+            if (!problem.isEmpty()) {
+                mirror->showToast(tr("Could not restart the phone: %1").arg(problem),
+                                  QStringLiteral("triangle-alert"));
+                return;
+            }
+            mirror->showToast(mode == 0   ? tr("Restarting the phone")
+                              : mode == 1 ? tr("Restarting into recovery")
+                                          : tr("Restarting into the bootloader"),
+                              QStringLiteral("refresh-cw"));
+        });
     });
 }
 
@@ -3108,15 +3106,13 @@ void DeviceManager::ensureAdb()
 {
     m_adbStarting = true;
     emit setupChanged();
-    m_starter.request_stop();
-    m_starter = std::jthread([this](const std::stop_token& stop) {
-        const auto version = adb::ensureServer(m_adb, m_adbExecutable, std::chrono::seconds(15), stop);
+    m_starter.restart([this, adb = m_adb, executable = m_adbExecutable, gate = m_gate](const std::stop_token& stop) {
+        const auto version = adb::ensureServer(adb, executable, std::chrono::seconds(15), stop);
         if (stop.stop_requested()) {
             return;
         }
         const QString detail = version ? QString() : QString::fromStdString(version.error().message);
-        QMetaObject::invokeMethod(this, [this, ready = version.has_value(), detail] { serverReady(ready, detail); },
-                                  Qt::QueuedConnection);
+        gate->post([this, ready = version.has_value(), detail] { serverReady(ready, detail); });
     });
 }
 
@@ -3205,9 +3201,10 @@ void DeviceManager::serverReady(bool ready, const QString& detail)
     if (ready) {
         setAdbFailure(std::nullopt);
         if (!m_tracker) {
-            m_tracker = std::make_unique<adb::DeviceTracker>(m_adb.port(), [this](const adb::TrackerUpdate& update) {
-                QMetaObject::invokeMethod(this, [this, update] { devicesChanged(update); }, Qt::QueuedConnection);
-            });
+            m_tracker = std::make_unique<adb::DeviceTracker>(
+                m_adb.port(), [this, gate = m_gate](const adb::TrackerUpdate& update) {
+                    gate->post([this, update] { devicesChanged(update); });
+                });
         }
         const QStringList again = std::exchange(m_wirelessBeforeOutage, {});
         for (const QString& address : again) {
@@ -7024,20 +7021,17 @@ void DeviceManager::connectWireless(const QString& address, bool afterRestart)
     if (m_wirelessCalls.contains(address)) {
         return;
     }
-    m_wirelessCalls.emplace(address, std::jthread([this, address, afterRestart, client = m_adb](
-                                                      const std::stop_token& stop) {
+    ThreadSlot& call =
+        m_wirelessCalls.try_emplace(address, "connecting to a phone over the network").first->second;
+    call.restart([this, address, afterRestart, client = m_adb, gate = m_gate](const std::stop_token& stop) {
         const adb::AdbResult<std::string> serial = client.connect(address.toStdString(), stop);
         if (stop.stop_requested()) {
             return;
         }
-        QMetaObject::invokeMethod(
-            this,
+        gate->post(
             [this, address, afterRestart,
              problem = serial ? std::optional<adb::AdbError>() : std::optional<adb::AdbError>(serial.error())] {
-                if (const auto call = m_wirelessCalls.find(address); call != m_wirelessCalls.end()) {
-                    call->second.request_stop();
-                    m_wirelessCalls.erase(call);
-                }
+                m_wirelessCalls.erase(address);
                 if (!problem) {
                     qInfo("adb connect %s: connected", qUtf8Printable(address));
                     if (afterRestart) {
@@ -7067,9 +7061,8 @@ void DeviceManager::connectWireless(const QString& address, bool afterRestart)
                     }
                     break;
                 }
-            },
-            Qt::QueuedConnection);
-    }));
+            });
+    });
 }
 
 void DeviceManager::recordTaskRun(QVariantMap entry)

@@ -501,6 +501,7 @@ qt_add_qml_module(GameScrcpy
         WindowFit.h
         WindowShape.cpp
         WindowShape.h
+        WorkerLifetime.h
         WirelessController.cpp
         WirelessController.h
         LanHosts.cpp

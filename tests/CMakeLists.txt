@@ -636,6 +636,7 @@ if(GS_BUILD_APP)
             unit/app/SystemPanelServiceTests.cpp
             unit/app/TaskExamplesTests.cpp
             unit/app/TaskLibraryTests.cpp
+            unit/app/ThreadLifetimeTests.cpp
             unit/app/TouchBoxSessionTests.cpp
             unit/app/TouchSinkContractTests.cpp
             unit/app/TouchSinkFakes.h
