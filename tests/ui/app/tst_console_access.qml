@@ -29,6 +29,7 @@ Item {
             bench.cancelChecks = 0
             bench.checking = false
             bench.checkNotice = ""
+            bench.problems = []
             root.panel.showConsole()
             bench.consoleLines.clear()
             bench.consoleLines.append({ time: "17:52:34.608", text: "hello Ada", level: "info", file: "library.ts",
