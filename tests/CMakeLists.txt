@@ -525,6 +525,7 @@ if(GS_BUILD_APP)
             unit/adb/FakeAdbServer.h
             unit/app/AdbConsoleTests.cpp
             unit/app/AiAssistantTests.cpp
+            unit/app/AiChangeTests.cpp
             unit/app/AiChatsTests.cpp
             unit/app/AiConversationTests.cpp
             unit/app/AiDraftsTests.cpp

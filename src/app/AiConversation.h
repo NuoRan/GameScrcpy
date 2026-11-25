@@ -115,6 +115,7 @@ public:
         DecidedRole,
         AwaitingRole,
         DetailRole,
+        PreviewRole,
     };
     Q_ENUM(Role)
 
@@ -183,6 +184,7 @@ public:
     [[nodiscard]] qsizetype archivedItems() const noexcept { return m_archivedItems; }
     [[nodiscard]] qsizetype archivedTurns() const noexcept { return m_archivedTurns; }
     void markArchived(qsizetype items, qsizetype turns);
+    Q_INVOKABLE QString undoChange(int row);
 
 signals:
     void contextChanged();
@@ -212,10 +214,13 @@ private:
         int seconds = 0;
         QString changes;
         QString decided;
+        QVariantMap preview;
     };
 
     void readContext();
     [[nodiscard]] AiContext seenContext() const;
+    [[nodiscard]] QString changeTargetOf(const AiToolCall& call) const;
+    [[nodiscard]] QVariantMap changePreviewOf(const AiToolCall& call);
     void ask();
     void thought(const QString& delta);
     void endThinking();
