@@ -1,5 +1,6 @@
 #pragma once
 
+#include "AiDrafts.h"
 #include "AiService.h"
 
 #include <QAbstractListModel>
@@ -17,6 +18,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -94,6 +96,7 @@ class AiConversation : public QAbstractListModel
     Q_PROPERTY(bool seesProfile READ seesProfile WRITE setSeesProfile NOTIFY sightChanged FINAL)
     Q_PROPERTY(bool seesBlueprint READ seesBlueprint WRITE setSeesBlueprint NOTIFY sightChanged FINAL)
     Q_PROPERTY(bool seesLogs READ seesLogs WRITE setSeesLogs NOTIFY sightChanged FINAL)
+    Q_PROPERTY(QVariantMap appliedChange READ appliedChange NOTIFY appliedChangeChanged FINAL)
 
 public:
     static constexpr int kMostRounds = 24;
@@ -185,6 +188,8 @@ public:
     [[nodiscard]] qsizetype archivedTurns() const noexcept { return m_archivedTurns; }
     void markArchived(qsizetype items, qsizetype turns);
     Q_INVOKABLE QString undoChange(int row);
+    [[nodiscard]] QVariantMap appliedChange() const;
+    Q_INVOKABLE QString undoAppliedChange();
 
 signals:
     void contextChanged();
@@ -195,6 +200,7 @@ signals:
     void scopeChanged();
     void sightChanged();
     void turnFinished();
+    void appliedChangeChanged();
 
 private:
     enum class Phase : std::uint8_t { Idle, Context, Asking, Tools, Deciding };
@@ -220,6 +226,8 @@ private:
     void readContext();
     [[nodiscard]] AiContext seenContext() const;
     [[nodiscard]] QString changeTargetOf(const AiToolCall& call) const;
+    void captureChange(const AiToolCall& call);
+    void keepAppliedChange();
     [[nodiscard]] QVariantMap changePreviewOf(const AiToolCall& call) const;
     void ask();
     void thought(const QString& delta);
@@ -276,6 +284,7 @@ private:
     bool m_pictures = true;
     bool m_sentPictures = false;
     bool m_retried = false;
+    std::optional<AiDraftSnapshot> m_beforeChange;
 };
 
 }

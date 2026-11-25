@@ -1004,11 +1004,14 @@ void AiConversation::readContext()
                  });
 }
 
-QVariantMap AiConversation::changePreviewOf(const AiToolCall& call) const
+QString AiConversation::changePreviewOf(const AiToolCall& call) const
 {
     AiAssistant* assistant = AiAssistant::instance();
     if (assistant == nullptr) {
         return {};
+    }
+    if (call.name == u"apply_draft") {
+        return assistant->drafts().lastChange();
     }
     if (call.name == u"discard_draft" || call.name == u"read_draft" || call.name == u"draft_diff") {
         return {};
@@ -1267,6 +1270,17 @@ void AiConversation::answered(AiReply reply)
     runNext();
 }
 
+void AiConversation::keepAppliedChange()
+{
+    AiAssistant* assistant = AiAssistant::instance();
+    if (assistant == nullptr || !m_beforeChange) {
+        return;
+    }
+    static_cast<void>(assistant->drafts().rememberChange(*m_beforeChange));
+    m_beforeChange.reset();
+    emit appliedChangeChanged();
+}
+
 void AiConversation::runNext()
 {
     if (m_next >= m_queue.size()) {
@@ -1317,7 +1331,25 @@ void AiConversation::runNext()
         changed(row, {RunningRole, DecidedRole, AwaitingRole});
         return;
     }
+    captureChange(call);
     execute(row);
+}
+
+void AiConversation::captureChange(const AiToolCall& call)
+{
+    m_beforeChange.reset();
+    if (call.name != u"apply_draft") {
+        return;
+    }
+    AiAssistant* assistant = AiAssistant::instance();
+    if (assistant == nullptr) {
+        return;
+    }
+    const QString target = changeTargetOf(call);
+    if (target.isEmpty()) {
+        return;
+    }
+    m_beforeChange = assistant->drafts().snapshot(target);
 }
 
 void AiConversation::execute(int row)
@@ -1372,6 +1404,30 @@ void AiConversation::refuse(int row)
                     u"without asking; say what is left to do."_s));
 }
 
+QVariantMap AiConversation::appliedChange() const
+{
+    AiAssistant* assistant = AiAssistant::instance();
+    return assistant != nullptr ? assistant->drafts().lastChange() : QVariantMap();
+}
+
+QString AiConversation::undoAppliedChange()
+{
+    AiAssistant* assistant = AiAssistant::instance();
+    if (assistant == nullptr) {
+        return QCoreApplication::translate("AiConversation", "This change can no longer be undone.");
+    }
+    AiDraftStore& store = assistant->drafts();
+    const QString undoId = store.lastChange().value(u"undo"_s).toString();
+    if (undoId.isEmpty()) {
+        return QCoreApplication::translate("AiConversation", "There is no change to undo.");
+    }
+    const QString problem = store.undoChange(undoId);
+    if (problem.isEmpty()) {
+        emit appliedChangeChanged();
+    }
+    return problem;
+}
+
 QString AiConversation::undoChange(int row)
 {
     if (row < 0 || row >= count() || at(row).kind != Item::Kind::Tool) {
@@ -1409,7 +1465,14 @@ void AiConversation::ranTool(int row, const AiToolCall& call, McpOutcome outcome
                          .arg(said.section(u'\n', 0, 0).mid(2).trimmed());
     }
     item.changes = outcome.failed ? QString() : aiChangeSummary(said);
-    item.preview = outcome.failed ? QVariantMap() : changePreviewOf(call);
+    if (outcome.failed) {
+        item.preview.clear();
+    } else if (call.name == u"apply_draft") {
+        keepAppliedChange();
+        item.preview = changePreviewOf(call);
+    } else {
+        item.preview = changePreviewOf(call);
+    }
     changed(row, {RunningRole, FailedRole, OutputRole, TitleRole, ChangesRole, PreviewRole});
     const bool failed = outcome.failed;
     m_round.results.push_back(
