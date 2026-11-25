@@ -164,6 +164,21 @@ QString transitionWire(const gs::bp::Graph& machine, const std::string& from, co
     return {};
 }
 
+const gs::bp::Graph* onlyMachineOf(const gs::bp::Asset& asset)
+{
+    const gs::bp::Graph* only = nullptr;
+    for (const gs::bp::Graph& graph : asset.graphs) {
+        if (graph.kind != gs::bp::GraphKind::Machine) {
+            continue;
+        }
+        if (only != nullptr) {
+            return nullptr;
+        }
+        only = &graph;
+    }
+    return only;
+}
+
 const gs::bp::Graph* machineGraphOf(const gs::bp::Asset& asset, const QString& key)
 {
     if (key.isEmpty()) {
@@ -193,22 +208,11 @@ const gs::bp::Graph* machineGraphOf(const gs::bp::Asset& asset, const QString& k
         }
         named = &graph;
     }
-    return named;
-}
-
-const gs::bp::Graph* onlyMachineOf(const gs::bp::Asset& asset)
-{
-    const gs::bp::Graph* only = nullptr;
-    for (const gs::bp::Graph& graph : asset.graphs) {
-        if (graph.kind != gs::bp::GraphKind::Machine) {
-            continue;
-        }
-        if (only != nullptr) {
-            return nullptr;
-        }
-        only = &graph;
+    if (named != nullptr) {
+        return named;
     }
-    return only;
+    const bool numeric = !wanted.empty() && std::ranges::all_of(wanted, [](char c) { return c >= '0' && c <= '9'; });
+    return numeric ? onlyMachineOf(asset) : nullptr;
 }
 
 }
