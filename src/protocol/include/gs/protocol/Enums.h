@@ -55,7 +55,8 @@ enum class KeyAction : std::uint8_t { Down = 0, Up = 1 };
 enum class VideoSource : std::uint8_t { Display = 0, VirtualDisplay = 1 };
 enum class VideoCodec : std::uint8_t { H264 = 1, H265 = 2, Av1 = 3 };
 enum class VideoPriority : std::uint8_t { Balanced = 0, Quality = 1, Latency = 2 };
-enum class AudioCodec : std::uint8_t { Opus = 1 };
+enum class AudioCodec : std::uint8_t { Opus = 1, Aac = 2, Flac = 3, Raw = 4 };
+enum class AudioSource : std::uint8_t { System = 0, Microphone = 1 };
 enum class CopyKey : std::uint8_t { None = 0, Copy = 1, Cut = 2 };
 enum class OrientationMode : std::uint8_t { Follow = 0, Lock0 = 1, Lock90 = 2, Lock180 = 3, Lock270 = 4 };
 enum class SystemPanelAction : std::uint8_t { ExpandNotifications = 0, ExpandQuickSettings = 1, Collapse = 2 };
@@ -176,8 +177,19 @@ struct EnumTraits<VideoPriority> {
 
 template <>
 struct EnumTraits<AudioCodec> {
-    static constexpr std::array<EnumEntry<AudioCodec>, 1> entries{{
+    static constexpr std::array<EnumEntry<AudioCodec>, 4> entries{{
         {AudioCodec::Opus, "opus"},
+        {AudioCodec::Aac, "aac"},
+        {AudioCodec::Flac, "flac"},
+        {AudioCodec::Raw, "raw"},
+    }};
+};
+
+template <>
+struct EnumTraits<AudioSource> {
+    static constexpr std::array<EnumEntry<AudioSource>, 2> entries{{
+        {AudioSource::System, "system"},
+        {AudioSource::Microphone, "microphone"},
     }};
 };
 

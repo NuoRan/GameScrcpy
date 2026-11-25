@@ -86,7 +86,7 @@ public final class Enums {
     }
 
     public enum AudioCodec implements WireEnum {
-        OPUS(1, "opus");
+        OPUS(1, "opus"), AAC(2, "aac"), FLAC(3, "flac"), RAW(4, "raw");
 
         public static final EnumCodec<AudioCodec> CODEC = EnumCodec.u8(AudioCodec.class);
         private final int value;
@@ -195,6 +195,22 @@ public final class Enums {
         private final String name;
 
         AudioStatus(int value, String name) {
+            this.value = value;
+            this.name = name;
+        }
+
+        @Override public int wireValue() { return value; }
+        @Override public String specName() { return name; }
+    }
+
+    public enum AudioSource implements WireEnum {
+        SYSTEM(0, "system"), MICROPHONE(1, "microphone");
+
+        public static final EnumCodec<AudioSource> CODEC = EnumCodec.u8(AudioSource.class);
+        private final int value;
+        private final String name;
+
+        AudioSource(int value, String name) {
             this.value = value;
             this.name = name;
         }

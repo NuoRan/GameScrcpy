@@ -1,6 +1,7 @@
 package com.gamescrcpy.protocol;
 
 import com.gamescrcpy.protocol.Enums.AudioCodec;
+import com.gamescrcpy.protocol.Enums.AudioSource;
 import com.gamescrcpy.protocol.Enums.AudioStatus;
 import com.gamescrcpy.protocol.Enums.ChannelId;
 import com.gamescrcpy.protocol.Enums.CompanionItem;
@@ -481,6 +482,8 @@ public final class Messages {
     public static final class ConfigureAudio implements Message {
         public boolean enabled;
         public long bitrate;
+        public AudioSource source = AudioSource.SYSTEM;
+        public boolean dup;
 
         @Override public MessageType type() { return MessageType.CONFIGURE_AUDIO; }
 
@@ -488,6 +491,8 @@ public final class Messages {
         public void visit(FieldVisitor v) {
             enabled = v.bool("enabled", enabled);
             bitrate = v.u32("bitrate", bitrate);
+            source = v.enumeration("source", source, AudioSource.CODEC);
+            dup = v.bool("dup", dup);
         }
     }
 
