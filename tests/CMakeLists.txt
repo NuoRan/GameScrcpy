@@ -1193,7 +1193,7 @@ if(GS_BUILD_APP)
     target_include_directories(gs_mirror_input_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/app"
                                                              "${PROJECT_SOURCE_DIR}/src/render/src")
     target_link_libraries(gs_mirror_input_tests PRIVATE
-        gs::doctest gs::ext gs::input gs::platform gs::record gs::render Qt6::Gui Qt6::Qml Qt6::Quick
+        gs::doctest gs::ext gs::input gs::platform gs::record gs::render Qt6::Gui Qt6::GuiPrivate Qt6::Qml Qt6::Quick
         Qt6::Test)
     target_compile_definitions(gs_mirror_input_tests PRIVATE
         GS_VIDEO_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests/data/video"
