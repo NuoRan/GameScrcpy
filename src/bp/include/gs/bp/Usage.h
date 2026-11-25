@@ -45,6 +45,7 @@ struct ResourceNames {
 
 struct CodeExport {
     std::string name;
+    int line = 0;
     bool dispatcher = false;
 };
 

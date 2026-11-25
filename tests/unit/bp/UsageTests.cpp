@@ -307,6 +307,7 @@ const hidden = () => {};
 )ts");
     REQUIRE(exports.size() == 3);
     CHECK(exports[0].name == "outer");
+    CHECK(exports[0].line == 2);
     CHECK_FALSE(exports[0].dispatcher);
     CHECK(exports[1].name == "later");
     CHECK(exports[2].name == "fired");

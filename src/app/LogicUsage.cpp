@@ -138,6 +138,7 @@ QVariantList LogicUsage::exportsIn(const QString& file) const
     }
     for (const bp::CodeExport& entry : m_index->exportsOf(utf8(file))) {
         list.append(QVariantMap{{QStringLiteral("name"), qs(entry.name)},
+                                {QStringLiteral("line"), entry.line},
                                 {QStringLiteral("dispatcher"), entry.dispatcher}});
     }
     return list;

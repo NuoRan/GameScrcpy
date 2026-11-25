@@ -328,13 +328,15 @@ std::vector<CodeExport> codeExportsOf(std::string_view typescript)
             }
             if (at + 1 < tokens.size() && tokens[at].kind == tsstrip::TokenKind::Name
                 && tokens[at].text == "function" && tokens[at + 1].kind == tsstrip::TokenKind::Name) {
-                found.push_back({.name = std::string(tokens[at + 1].text)});
+                found.push_back({.name = std::string(tokens[at + 1].text),
+                                 .line = static_cast<int>(tokens[at].line), .dispatcher = false});
                 index = at + 2;
                 continue;
             }
             if (at + 3 < tokens.size() && tokens[at].text == "const" && tokens[at + 2].text == "="
                 && tokens[at + 3].text == "createDispatcher") {
-                found.push_back({.name = std::string(tokens[at + 1].text), .dispatcher = true});
+                found.push_back({.name = std::string(tokens[at + 1].text),
+                                 .line = static_cast<int>(tokens[at].line), .dispatcher = true});
                 index = at + 4;
                 continue;
             }
