@@ -681,6 +681,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/AdbConsole.h"
             "${PROJECT_SOURCE_DIR}/src/app/AiAssistant.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/AiAssistant.h"
+            "${PROJECT_SOURCE_DIR}/src/app/AiChange.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/AiChange.h"
             "${PROJECT_SOURCE_DIR}/src/app/AiChats.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/AiChats.h"
             "${PROJECT_SOURCE_DIR}/src/app/AiConversation.cpp"
@@ -689,6 +691,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/AiDrafts.h"
             "${PROJECT_SOURCE_DIR}/src/app/AiNetwork.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/AiNetwork.h"
+            "${PROJECT_SOURCE_DIR}/src/app/AiOptions.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/AiOptions.h"
             "${PROJECT_SOURCE_DIR}/src/app/AiProfileDraft.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/AiProfileDraft.h"
             "${PROJECT_SOURCE_DIR}/src/app/AiProviders.cpp"
@@ -762,6 +766,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/ComponentDefaults.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ComponentLibrary.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ComponentDefaults.h"
+            "${PROJECT_SOURCE_DIR}/src/app/ConnectionFlow.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/ConnectionFlow.h"
             "${PROJECT_SOURCE_DIR}/src/app/ControlChannel.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ControlChannel.h"
             "${PROJECT_SOURCE_DIR}/src/app/PointerMerge.cpp"
@@ -1233,6 +1239,8 @@ if(GS_BUILD_APP)
         "${PROJECT_SOURCE_DIR}/src/app/KeyCapture.h"
         "${PROJECT_SOURCE_DIR}/src/app/ShortcutDispatcher.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/ShortcutDispatcher.h"
+        "${PROJECT_SOURCE_DIR}/src/app/UndoActions.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/UndoActions.h"
     )
     target_include_directories(gs_shortcut_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/app")
     target_link_libraries(gs_shortcut_tests PRIVATE gs::doctest gs::protocol Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Test)
@@ -1339,7 +1347,8 @@ if(GS_BUILD_APP)
     )
     target_include_directories(gs_persist_writer PRIVATE "${PROJECT_SOURCE_DIR}/src/app")
     target_link_libraries(gs_persist_writer PRIVATE
-        gs::bp gs::capture gs::ext gs::input gs::nlohmann_json gs::platform gs::record gs::script gs::session Qt6::Core Qt6::Gui Qt6::Qml)
+        gs::bp gs::capture gs::ext gs::input gs::nlohmann_json gs::platform gs::record gs::script gs::session gs::tsstrip
+        Qt6::Core Qt6::Gui Qt6::Qml)
     target_compile_definitions(gs_persist_writer PRIVATE
         GS_PROFILE_TEMPLATE="${PROJECT_SOURCE_DIR}/src/app/templates/shooter.json"
     )

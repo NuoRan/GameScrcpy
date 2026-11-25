@@ -156,6 +156,8 @@ class DeviceManager : public QAbstractListModel
     Q_OBJECT
     QML_ELEMENT
     QML_SINGLETON
+    Q_MOC_INCLUDE("ProfileEditSession.h")
+    Q_MOC_INCLUDE("RecordingList.h")
     Q_PROPERTY(QString setupProblem READ setupProblem NOTIFY setupChanged FINAL)
     Q_PROPERTY(QString setupAction READ setupAction NOTIFY setupChanged FINAL)
     Q_PROPERTY(QString setupDetail READ setupDetail NOTIFY setupChanged FINAL)

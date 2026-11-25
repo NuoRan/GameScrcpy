@@ -52,6 +52,7 @@
 #include "ProfileLibrary.h"
 #include "ProfileExport.h"
 #include "TaskLibrary.h"
+#include "TaskRecords.h"
 #include "QtConversions.h"
 #include "SettingsCatalog.h"
 #include "ShortcutDispatcher.h"

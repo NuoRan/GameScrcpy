@@ -119,9 +119,9 @@ FixAction helpFix()
 
 QVariantMap FixAction::toMap() const
 {
-    QVariantList changes;
-    changes.reserve(static_cast<qsizetype>(this->changes.size()));
-    for (const FixChange& change : this->changes) {
+    QVariantList listed;
+    listed.reserve(static_cast<qsizetype>(changes.size()));
+    for (const FixChange& change : changes) {
         QVariantMap entry{{QStringLiteral("path"), change.path}};
         if (const auto* text = std::get_if<std::string>(&change.value)) {
             entry.insert(QStringLiteral("value"), QString::fromStdString(*text));
@@ -130,12 +130,12 @@ QVariantMap FixAction::toMap() const
         } else if (const auto* flag = std::get_if<bool>(&change.value)) {
             entry.insert(QStringLiteral("value"), *flag);
         }
-        changes.append(entry);
+        listed.append(entry);
     }
     return QVariantMap{{QStringLiteral("id"), id},
                        {QStringLiteral("title"), title},
                        {QStringLiteral("kind"), static_cast<int>(kind)},
-                       {QStringLiteral("changes"), changes},
+                       {QStringLiteral("changes"), listed},
                        {QStringLiteral("transport"), transport},
                        {QStringLiteral("helpTopic"), helpTopic}};
 }

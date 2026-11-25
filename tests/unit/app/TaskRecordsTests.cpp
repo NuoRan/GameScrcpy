@@ -94,7 +94,7 @@ TEST_CASE("R12: a run records every step with its name and a picture of that mom
     const QVariantMap secondStep = records.steps()->stepAt(1);
     CHECK(secondStep.value(QStringLiteral("code")).toString().isEmpty());
 
-    const TaskRecords reread(pathOf(root));
+    TaskRecords reread(pathOf(root));
     REQUIRE(reread.summariesOf(QStringLiteral("farm")).size() == 1);
     const QVariantMap again = reread.summariesOf(QStringLiteral("farm")).front().toMap();
     CHECK(again.value(QStringLiteral("stepCount")).toInt() == 2);
@@ -215,7 +215,7 @@ TEST_CASE("R12: a task remembers the profile it runs with, and the old task.json
     CHECK(library.find(id)->profile == QStringLiteral("pubg-walk"));
     CHECK(library.tasks().front().toMap().value(QStringLiteral("profile")).toString() == QStringLiteral("pubg-walk"));
 
-    const TaskLibrary reread(pathOf(root));
+    TaskLibrary reread(pathOf(root));
     REQUIRE(reread.find(id) != nullptr);
     CHECK(reread.find(id)->profile == QStringLiteral("pubg-walk"));
     CHECK(reread.setProfile(id, {}));

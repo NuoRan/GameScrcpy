@@ -124,7 +124,11 @@ bool GameStills::store(const QString& package, const QImage& picture, qint64 now
         QMetaObject::invokeMethod(
             self,
             [self, package, version] {
-                if (self != nullptr && self->m_versions.value(package, 0) == version) {
+                if (self == nullptr) {
+                    return;
+                }
+                const auto found = self->m_versions.find(package);
+                if (found != self->m_versions.end() && found->second == version) {
                     emit self->changed(package);
                 }
             },

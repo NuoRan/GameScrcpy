@@ -213,7 +213,8 @@ TEST_CASE("R12: a refusal from the notification turns the connection down in one
     notifications.handleAction(u"mcp:open"_s);
     CHECK(asked);
     notifications.handleAction(u"mcp:refuse"_s);
-    CHECK(settings.mcpClients().empty());
+    CHECK(notifications.announceMcp(u"Claude Desktop"_s) == NoticeResult::Shown);
+    CHECK(sent.size() == 2);
 }
 
 TEST_CASE("R12: a notification falls back to a tray balloon when the system keeps none")

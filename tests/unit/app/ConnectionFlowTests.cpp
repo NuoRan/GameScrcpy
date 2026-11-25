@@ -28,9 +28,9 @@ using gs::session::TransportKind;
 
 namespace {
 
-session::SessionFailure failed(FailureKind kind)
+SessionFailure failed(FailureKind kind)
 {
-    session::SessionFailure failure;
+    SessionFailure failure;
     failure.kind = kind;
     return failure;
 }

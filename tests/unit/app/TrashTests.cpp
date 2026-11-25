@@ -122,7 +122,7 @@ TEST_CASE("R12: items older than the keep days leave the trash when the program 
     const QString folders = root.filePath(QStringLiteral("trash"));
     REQUIRE(QDir().mkpath(folders));
 
-    const auto writeItem = [&folders](const QString& id, int daysAgo) {
+    const auto writeItem = [&folders, &root](const QString& id, int daysAgo) {
         REQUIRE(QDir().mkpath(QDir(folders).filePath(id + QStringLiteral("/item"))));
         QFile file(QDir(folders).filePath(id + QStringLiteral("/trash.json")));
         REQUIRE(file.open(QIODevice::WriteOnly));

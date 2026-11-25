@@ -18,7 +18,7 @@ namespace gs::app {
 
 class ProfileLibrary;
 
-class AiProfileDraft final : public QObject
+class AiProfileDraft : public QObject
 {
     Q_OBJECT
     QML_ELEMENT

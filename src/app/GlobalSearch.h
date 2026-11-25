@@ -60,6 +60,7 @@ public:
     Q_ENUM(Role)
 
     explicit GlobalSearch(QObject* parent = nullptr);
+    ~GlobalSearch() override;
 
     static GlobalSearch* create(QQmlEngine* qmlEngine, QJSEngine* jsEngine);
     [[nodiscard]] static GlobalSearch* instance() noexcept { return s_instance; }

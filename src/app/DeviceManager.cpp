@@ -1608,7 +1608,7 @@ ProfileEditSession* DeviceManager::editProfileAlone(const QString& id)
     });
     connect(session, &QObject::destroyed, this, [this, id] { m_editSessions.erase(id); });
     m_editSessions.emplace(id, session);
-    const QString package = QString::fromStdString(entry->app);
+    const QString package = entry->app;
     if (m_stills != nullptr) {
         session->setStill(m_stills->urlOf(package), m_stills->noteOf(package));
     }
@@ -2328,7 +2328,7 @@ void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
         connect(row.controller, &SessionController::pictureArrived, this, [this, serial] {
             const int at = indexOf(serial);
             if (at >= 0) {
-                const QModelIndex changed = index(at);
+                const QModelIndex changed = this->index(at);
                 emit dataChanged(changed, changed, {ConnectionStageRole});
             }
         });

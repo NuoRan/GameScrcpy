@@ -1004,7 +1004,7 @@ void AiConversation::readContext()
                  });
 }
 
-QString AiConversation::changePreviewOf(const AiToolCall& call) const
+QVariantMap AiConversation::changePreviewOf(const AiToolCall& call) const
 {
     AiAssistant* assistant = AiAssistant::instance();
     if (assistant == nullptr) {
@@ -1031,10 +1031,10 @@ QString AiConversation::changePreviewOf(const AiToolCall& call) const
 QString AiConversation::changeTargetOf(const AiToolCall& call) const
 {
     static constexpr std::array<std::pair<QStringView, QStringView>, 4> kFields{{
-        {u"profile"_s, u"profile"_s},
-        {u"component"_s, u"component"_s},
-        {u"task"_s, u"task"_s},
-        {u"id"_s, u"profile"_s},
+        {u"profile", u"profile"},
+        {u"component", u"component"},
+        {u"task", u"task"},
+        {u"id", u"profile"},
     }};
     for (const auto& [field, kind] : kFields) {
         QString given = call.arguments.value(field.toString()).toString().trimmed();
