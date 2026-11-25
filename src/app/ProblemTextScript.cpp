@@ -2,6 +2,7 @@
 
 #include <gs/script/ApiFiles.h>
 
+#include <QCoreApplication>
 #include <QRegularExpression>
 #include <QRegularExpressionMatch>
 
@@ -126,7 +127,17 @@ ProblemText::Message ProblemText::forScript(const QString& english)
     if (!match.hasMatch()) {
         return {};
     }
-    return of(match.captured(1).toStdString(), {}, english);
+    const std::string code = match.captured(1).toStdString();
+    const std::span<const Template> table = scriptTable();
+    const auto found = std::ranges::find(table, std::string_view(code), &Template::code);
+    if (found == table.end()) {
+        return {};
+    }
+    const QString text = QCoreApplication::translate(found->context, found->english.data());
+    if (text == QString::fromUtf8(found->english.data(), static_cast<qsizetype>(found->english.size()))) {
+        return {};
+    }
+    return of(code, {}, english);
 }
 
 }

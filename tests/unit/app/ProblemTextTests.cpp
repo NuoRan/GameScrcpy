@@ -307,6 +307,8 @@ TEST_CASE("R12: a code that says one thing is translated where the failure table
 TEST_CASE("R12: the code at the start of a script message picks its Chinese summary and the English stays in the detail")
 {
     const Application application;
+    MarkingTranslator problem("Problem");
+    QCoreApplication::installTranslator(&problem);
     const ProblemText::Message message = ProblemText::forScript(
         QStringLiteral("TypeError: GS-API-011 the text must be a string"));
     CHECK(message.code == QStringLiteral("GS-API-011"));
@@ -319,6 +321,8 @@ TEST_CASE("R12: the code at the start of a script message picks its Chinese summ
 
     CHECK_FALSE(ProblemText::forScript(QStringLiteral("cannot read property 'x' of null")).hasDetail());
     CHECK(ProblemText::forScript(QStringLiteral("cannot read property 'x' of null")).summary.isEmpty());
-    CHECK(ProblemText::forScript(QStringLiteral("GS-API-999 nothing like this"))
-              .summary == ProblemText::unknownSummary());
+    QCoreApplication::removeTranslator(&problem);
+
+    CHECK(ProblemText::forScript(QStringLiteral("TypeError: GS-API-011 the text must be a string")).summary.isEmpty());
+    CHECK(ProblemText::forScript(QStringLiteral("GS-API-999 nothing like this")).summary.isEmpty());
 }
