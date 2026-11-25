@@ -103,6 +103,12 @@ QtObject {
         return phones.find(phone => phone.serial === serial) ?? ({})
     }
 
+    property var videoProblems: ({})
+
+    function videoProblem(deviceId) {
+        return videoProblems[deviceId] ?? ""
+    }
+
     function noPictureLimits() {
         return []
     }
@@ -157,4 +163,5 @@ QtObject {
     }
 
     signal detailsChanged()
+    signal dataChanged()
 }

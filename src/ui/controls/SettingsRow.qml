@@ -19,7 +19,7 @@ Item {
     readonly property int inset: Theme.space.lg + Theme.space.xxs
     readonly property int lead: nested ? inset + Theme.space.xl : inset
     readonly property bool explainedInline: highlight !== "" && description !== ""
-    readonly property bool stacked: belowArea.children.length > 0
+    readonly property bool stacked: belowArea.visibleChildren.length > 0
     readonly property real headHeight: Math.max(texts.implicitHeight, trailing.implicitHeight)
 
     signal resetRequested()

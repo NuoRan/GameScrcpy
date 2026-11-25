@@ -248,6 +248,7 @@ QtObject {
     final readonly property int pageGap: 12
     final readonly property int pageSection: 28
     final readonly property int readingWidth: 760
+    final readonly property int formWidth: 880
     final readonly property int contentMaxWidth: 1560
     final readonly property int tileMinWidth: 300
     final readonly property int tileMinHeight: 176

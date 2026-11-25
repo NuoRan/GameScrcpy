@@ -188,28 +188,16 @@ Item {
             }
         }
 
-        Rectangle {
+        FieldFrame {
             objectName: "captureField"
             visible: row.capturing && row.pending === ""
             Layout.preferredWidth: Theme.size.captureField
             Layout.preferredHeight: Theme.size.control
-            radius: Theme.radius.sm
-            color: Theme.colors.bgSunken
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.accent
+            focused: true
 
             Accessible.role: Accessible.StaticText
             Accessible.name: qsTr("Recording a shortcut")
             Accessible.description: qsTr("Press keys or a mouse button…")
-
-            Rectangle {
-                anchors.fill: parent
-                anchors.margins: -Theme.size.fieldGlow
-                radius: parent.radius + Theme.size.fieldGlow
-                color: "transparent"
-                border.width: Theme.size.fieldGlow
-                border.color: Theme.colors.accentSubtle
-            }
 
             Rectangle {
                 id: recording

@@ -14,7 +14,10 @@ Item {
 
     property string current: "video"
     property var phone: ({})
+    property string videoProblem
     readonly property real titleReserve: scopeRow.visible ? scopeRow.width + Theme.space.lg : 0
+    readonly property int headingLine: SettingsCatalog.searching ? Theme.type.title.lineHeight
+                                                                 : Theme.type.display.lineHeight
     readonly property int nativeSide: phone.longSide ?? 0
     readonly property int phoneAndroid: phone.android ?? 0
     readonly property bool audioPhoneSoundPossible: phoneAndroid === 0 || phoneAndroid >= 13
@@ -166,6 +169,32 @@ Item {
 
     function refreshPhone() {
         phone = SettingsCatalog.device === "" ? ({}) : DeviceManager.phoneDetails(SettingsCatalog.device)
+        refreshVideoProblem()
+    }
+
+    function refreshVideoProblem() {
+        videoProblem = SettingsCatalog.device === "" ? "" : DeviceManager.videoProblem(SettingsCatalog.device)
+    }
+
+    function settingOf(path: string): var {
+        const own = SettingsCatalog.device === "" ? undefined
+                                                  : (AppSettings.overrides[SettingsCatalog.device] ?? {})[path]
+        return own !== undefined ? own : AppSettings.values[path]
+    }
+
+    readonly property string cropProblem: {
+        const width = Number(settingOf("video.cropWidth") ?? 0)
+        const height = Number(settingOf("video.cropHeight") ?? 0)
+        const chosen = Number(settingOf("video.displayId") ?? 0)
+        const display = (phone.displays ?? []).find(entry => Number(entry.id) === chosen) ?? null
+        if (display === null || width <= 0 || height <= 0)
+            return ""
+        const sideways = (Number(display.rotation) & 1) !== 0
+        const naturalWidth = Number(sideways ? display.height : display.width)
+        const naturalHeight = Number(sideways ? display.width : display.height)
+        const fits = Number(settingOf("video.cropX") ?? 0) + width <= naturalWidth
+                     && Number(settingOf("video.cropY") ?? 0) + height <= naturalHeight
+        return fits ? "" : qsTr("The crop is larger than the %1 × %2 display.").arg(naturalWidth).arg(naturalHeight)
     }
 
     function aligned(length: real, limit: int): int {
@@ -274,6 +303,10 @@ Item {
         function onDetailsChanged() {
             page.refreshPhone()
         }
+
+        function onDataChanged() {
+            page.refreshVideoProblem()
+        }
     }
 
     TextMetrics {
@@ -288,9 +321,47 @@ Item {
     Item {
         id: nav
 
+        readonly property Item currentGroup: {
+            if (SettingsCatalog.searching || groupList.count === 0)
+                return null
+            const at = page.navGroups.findIndex(group => group.name === page.current)
+            return at >= 0 ? groupList.itemAt(at) : null
+        }
+
         width: Theme.size.sideNav
         anchors.top: parent.top
         anchors.bottom: parent.bottom
+
+        SoftShadow {
+            visible: navPill.visible
+            anchors.fill: navPill
+            radius: navPill.radius
+            color: Theme.glass.pillNear.color
+            blur: Theme.glass.pillNear.blur
+            offset: Theme.glass.pillNear.offset
+        }
+
+        Rectangle {
+            id: navPill
+
+            objectName: "settingsNavPill"
+            visible: nav.currentGroup !== null
+            x: groupColumn.x
+            y: nav.currentGroup ? groupColumn.y + nav.currentGroup.y : groupColumn.y
+            width: groupColumn.width
+            height: nav.currentGroup ? nav.currentGroup.height : 0
+            radius: Theme.radius.md
+            color: Theme.glass.navPill
+
+            Behavior on y {
+                enabled: !Theme.reducedMotion && navPill.visible
+
+                SpringAnimation {
+                    spring: Theme.motion.springStrength
+                    damping: Theme.motion.springDamping
+                }
+            }
+        }
 
         SearchField {
             id: search
@@ -305,6 +376,8 @@ Item {
         }
 
         Column {
+            id: groupColumn
+
             anchors.top: search.bottom
             anchors.topMargin: Theme.space.md + Theme.space.xxs
             x: search.x
@@ -312,6 +385,8 @@ Item {
             spacing: Theme.space.xxs
 
             Repeater {
+                id: groupList
+
                 model: page.navGroups
 
                 delegate: Item {
@@ -354,13 +429,6 @@ Item {
                 }
             }
         }
-
-        Rectangle {
-            anchors.right: parent.right
-            width: Theme.size.stroke
-            height: parent.height
-            color: Theme.colors.strokeSubtle
-        }
     }
 
     Flickable {
@@ -381,7 +449,7 @@ Item {
             id: scopeRow
 
             anchors.right: sections.right
-            y: sections.y + (Theme.type.title.lineHeight - height) / 2
+            y: sections.y + (page.headingLine - height) / 2
             z: 1
             visible: SettingsCatalog.scopeDevice !== ""
             spacing: Theme.space.sm + Theme.space.xxs
@@ -418,7 +486,7 @@ Item {
 
             x: Theme.size.panelPaddingH
             y: Theme.space.xxl
-            width: content.width - 2 * Theme.size.panelPaddingH
+            width: Math.min(content.width - 2 * Theme.size.panelPaddingH, Theme.size.formWidth)
             spacing: Theme.space.x3l
 
             Section {
@@ -426,6 +494,14 @@ Item {
                 title: qsTr("Mirroring & quality")
                 titleReserve: page.titleReserve
                 shown: page.shows(name, true)
+
+                InlineAlert {
+                    objectName: "videoRefusal"
+                    width: parent ? parent.width : implicitWidth
+                    visible: page.videoProblem !== "" && !SettingsCatalog.searching
+                    tone: "warn"
+                    title: page.videoProblem
+                }
 
                 SettingCard {
                     title: qsTr("Video")
@@ -494,6 +570,43 @@ Item {
                 }
 
                 SettingCard {
+                    objectName: "videoSourceCard"
+                    title: qsTr("Display and crop")
+                    iconName: "picture-in-picture-2"
+                    tone: "orange"
+
+                    VideoDisplaySetting {
+                        objectName: "videoDisplay"
+                        path: "video.displayId"
+                        displays: page.phone.displays ?? []
+                    }
+                    NumberSetting {
+                        objectName: "videoCropX"
+                        path: "video.cropX"
+                        unit: "px"
+                    }
+                    NumberSetting {
+                        objectName: "videoCropY"
+                        path: "video.cropY"
+                        unit: "px"
+                    }
+                    NumberSetting {
+                        objectName: "videoCropWidth"
+                        path: "video.cropWidth"
+                        unit: "px"
+                    }
+                    NumberSetting {
+                        objectName: "videoCropHeight"
+                        path: "video.cropHeight"
+                        unit: "px"
+                        below: ProblemLine {
+                            objectName: "cropProblem"
+                            text: page.cropProblem
+                        }
+                    }
+                }
+
+                SettingCard {
                     title: qsTr("Independent displays")
                     iconName: "monitor-smartphone"
                     tone: "azure"
@@ -503,10 +616,13 @@ Item {
 
                         path: "independentDisplay.size"
                         labels: ({ same: qsTr("Same as the phone"), screen: qsTr("Match the computer screen"),
-                                   "720p": "720p", "1080p": "1080p", "1440p": "1440p", custom: qsTr("Custom…") })
+                                   "720p": "720p", "1080p": "1080p", "1440p": "1440p", custom: qsTr("Custom…"),
+                                   window: qsTr("Follow the window") })
                         fact: independentSize.value === "screen"
                               ? qsTr("Apps on an independent display get the shape of your computer screen, so full screen fills it without stretching.")
-                              : ""
+                              : independentSize.value === "window"
+                                ? qsTr("The display takes the size of its window each time you finish resizing, maximizing or restoring the window.")
+                                : ""
                     }
                     NumberSetting {
                         objectName: "independentDisplayWidth"
@@ -1434,8 +1550,11 @@ Item {
                         textFormat: Text.PlainText
                         text: section.title
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.title.size
-                        font.weight: Theme.type.title.weight
+                        font.pixelSize: SettingsCatalog.searching ? Theme.type.title.size : Theme.type.display.size
+                        font.weight: SettingsCatalog.searching ? Theme.type.title.weight : Theme.type.display.weight
+                        lineHeight: page.headingLine
+                        lineHeightMode: Text.FixedHeight
+                        verticalAlignment: Text.AlignVCenter
                         Accessible.role: Accessible.Heading
                         Accessible.name: section.title
                     }
@@ -1531,7 +1650,7 @@ Item {
 
                 anchors.right: parent.right
                 anchors.rightMargin: section.titleReserve
-                y: (Theme.type.title.lineHeight - height) / 2
+                y: (page.headingLine - height) / 2
                 spacing: Theme.space.sm
             }
         }
@@ -1617,6 +1736,38 @@ Item {
         }
     }
 
+    component ProblemLine: Row {
+        id: problemLine
+
+        property string text
+
+        visible: text !== ""
+        width: parent ? parent.width : implicitWidth
+        spacing: Theme.space.xs + Theme.space.xxs
+
+        Accessible.role: Accessible.AlertMessage
+        Accessible.name: problemLine.text
+
+        Icon {
+            y: (Theme.type.caption.lineHeight - height) / 2
+            name: "triangle-alert"
+            size: Theme.size.iconSmall
+            color: Theme.colors.warningText
+        }
+
+        Text {
+            width: parent.width - Theme.size.iconSmall - parent.spacing
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            text: problemLine.text
+            color: Theme.colors.warningText
+            font.pixelSize: Theme.type.caption.size
+            lineHeight: Theme.type.caption.lineHeight
+            lineHeightMode: Text.FixedHeight
+            Accessible.ignored: true
+        }
+    }
+
     component GroupItem: T.AbstractButton {
         id: groupItem
 
@@ -1682,7 +1833,7 @@ Item {
             id: face
 
             radius: Theme.radius.md
-            color: groupItem.current ? Theme.colors.statePress : "transparent"
+            color: "transparent"
 
             StateLayer {
                 anchors.fill: parent
