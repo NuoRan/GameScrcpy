@@ -261,7 +261,7 @@ TEST_CASE("R12: every channel service the permission table names is declared onc
             CHECK(channelRule(entry.name).permission == entry.permission);
             CHECK(channelRule(entry.name).phone == entry.phone);
             CHECK(servicePermission(entry.name) == entry.limit);
-            CHECK(entry.call || entry.request);
+            CHECK((entry.call || entry.request));
         }
     }
     CHECK(seen.size() >= 60);

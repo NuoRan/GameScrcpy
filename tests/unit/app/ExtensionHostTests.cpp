@@ -364,15 +364,18 @@ TEST_CASE("ADR-0113: an extension made for native interface 1 stays off as outda
 TEST_CASE("R12: an extension upgrade retires the native module before it is replaced and says so only once each side is done")
 {
     const Fixture fixture;
-    const auto writeNative = [&fixture](std::string_view version, const fs::path& from) {
+    const auto writeNative = [&fixture](std::string_view version, const fs::path& from, std::string_view nodes) {
         const fs::path folder = fixture.builtin / "gamescrcpy.native" / pathOf(version);
         writeFile(folder / "manifest.json",
                   R"({"schemaVersion": 1, "id": "gamescrcpy.native", "version": ")" + std::string(version) +
                       R"(", "name": "Native", "license": "MIT", "requires": {"native": "^2.0"},
-                          "contributes": {"native": {"dll": "native.dll"}}})");
+                          "contributes": {"native": {"dll": "native.dll", "nodes": )" +
+                      std::string(nodes) + "}}}");
         REQUIRE(fs::copy_file(from, folder / "native.dll"));
     };
-    writeNative("1.0.0", fs::path(GS_TEST_NATIVE_DLL));
+    writeNative("1.0.0", fs::path(GS_TEST_NATIVE_DLL),
+                R"([{"name": "add", "params": [{"name": "a", "type": "number"}, {"name": "b", "type": "number"}],
+                     "returns": "number"}])");
     AppSettings settings(fixture.data);
     ExtensionHost host(settings, {fixture.user, fixture.builtin});
     host.setScanner([](std::string_view, std::string_view) { return gs::ext::ScanVerdict::Clean; });
@@ -382,7 +385,7 @@ TEST_CASE("R12: an extension upgrade retires the native module before it is repl
     INFO(listed(host.problems()));
     REQUIRE(host.native()->loaded("gamescrcpy.native"));
     const auto hasNode = [&host](std::string_view node) {
-        return std::ranges::any_of(host.native()->nodes(), [node](const script::NodeInfo& info) {
+        return std::ranges::any_of(host.native()->nodes(), [node](const gs::script::NodeInfo& info) {
             return info.extension == "gamescrcpy.native" && info.name == node;
         });
     };
@@ -401,10 +404,7 @@ TEST_CASE("R12: an extension upgrade retires the native module before it is repl
         newLoadedWhenRetired = !hasNode("add") && hasNode("later");
     });
 
-    writeNative("2.0.0", fs::path(GS_TEST_NATIVE_SIZES_DLL));
-    std::error_code removed;
-    fs::remove_all(fixture.builtin / "gamescrcpy.native" / "1.0.0", removed);
-    REQUIRE_FALSE(fs::exists(fixture.builtin / "gamescrcpy.native" / "1.0.0"));
+    writeNative("2.0.0", fs::path(GS_TEST_NATIVE_SIZES_DLL), R"([{"name": "later", "returns": "number"}])");
     host.start(false);
     CHECK(order == QStringList{QStringLiteral("retiring"), QStringLiteral("retired")});
     CHECK(oldStillLoadedWhileRetiring);
