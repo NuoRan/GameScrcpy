@@ -534,7 +534,8 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
             return null;
         }
         final VideoSessionInfo info = current.info();
-        return new TouchGeometry(current.number(), (int) info.displayId, info.displayWidth, info.displayHeight);
+        return new TouchGeometry(current.number(), (int) info.displayId, info.displayWidth, info.displayHeight,
+                info.cropX, info.cropY, info.cropWidth, info.cropHeight);
     }
 
     private void launchFailed(NoticeTopic topic, ErrorCode code, String message) {

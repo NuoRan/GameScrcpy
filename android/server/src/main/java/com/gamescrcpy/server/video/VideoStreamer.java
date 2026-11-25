@@ -195,10 +195,19 @@ public final class VideoStreamer implements Runnable {
                             "display " + wanted.displayId() + " does not exist");
                     return;
                 }
+                final PictureCrop crop = PictureCrop.of(wanted);
+                final String cropProblem = crop.problemFor(display);
+                if (cropProblem != null) {
+                    listener.notice(NoticeLevel.ERROR, ErrorCode.INVALID_PARAMETER, cropProblem);
+                    return;
+                }
+                final PictureCrop picture = crop.turned(display.rotation());
                 synchronized (lock) {
                     sessionDisplay = display;
                 }
-                final EncoderLadder.Attempt attempt = ladder.current(display.width(), display.height());
+                final int pictureWidth = picture.crops() ? picture.width() : display.width();
+                final int pictureHeight = picture.crops() ? picture.height() : display.height();
+                final EncoderLadder.Attempt attempt = ladder.current(pictureWidth, pictureHeight);
                 if (attempt == null) {
                     final String skipped = ladder.skippedSizes();
                     final boolean missing = ladder.namesMissingEncoder();
@@ -212,7 +221,7 @@ public final class VideoStreamer implements Runnable {
                 if (ladder.namesOneEncoder()) {
                     Log.i("the video settings name the encoder " + attempt.encoder() + ", so no other one is tried");
                 }
-                stream(attempt, display, wanted);
+                stream(attempt, display, wanted, picture);
             }
         } catch (IOException e) {
             if (stopping()) {
@@ -275,14 +284,15 @@ public final class VideoStreamer implements Runnable {
         }
     }
 
-    private void stream(EncoderLadder.Attempt attempt, DisplaySnapshot display, VideoSettings wanted)
+    private void stream(EncoderLadder.Attempt attempt, DisplaySnapshot display, VideoSettings wanted,
+                        PictureCrop picture)
             throws IOException {
         final String key = attemptKey(attempt);
         final boolean blockModelAllowed = blockModelAllowed(key);
         final boolean keyFramesOnRequest = keyFramesAllowed(key);
         final EncodingSession session;
         try {
-            session = factory.open(attempt, display, wanted, keyFramesOnRequest, blockModelAllowed);
+            session = factory.open(attempt, display, wanted, picture, keyFramesOnRequest, blockModelAllowed);
         } catch (EncoderException e) {
             fallBack(attempt, display, e.describe());
             return;
@@ -306,7 +316,7 @@ public final class VideoStreamer implements Runnable {
                 }
             }
             final int number = counter.next();
-            final VideoSessionInfo info = describe(attempt, display);
+            final VideoSessionInfo info = describe(attempt, display, picture);
             packets.session(number, info);
             listener.sessionStarted(number, info, attempt.encoder());
             final long timeoutNanos = firstFrameTimeoutFor(attempt);
@@ -480,7 +490,8 @@ public final class VideoStreamer implements Runnable {
         }
     }
 
-    private static VideoSessionInfo describe(EncoderLadder.Attempt attempt, DisplaySnapshot display) {
+    private static VideoSessionInfo describe(EncoderLadder.Attempt attempt, DisplaySnapshot display,
+                                             PictureCrop picture) {
         final VideoSessionInfo info = new VideoSessionInfo();
         info.codec = attempt.codec();
         info.frameWidth = attempt.size().width();
@@ -489,6 +500,10 @@ public final class VideoStreamer implements Runnable {
         info.displayWidth = display.width();
         info.displayHeight = display.height();
         info.rotation = display.rotation() & 3;
+        info.cropX = picture.x();
+        info.cropY = picture.y();
+        info.cropWidth = picture.width();
+        info.cropHeight = picture.height();
         return info;
     }
 }

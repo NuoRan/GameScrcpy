@@ -20,8 +20,16 @@ public final class DisplayMirror implements AutoCloseable {
         this.displayToken = displayToken;
     }
 
-    public static DisplayMirror create(DisplaySnapshot display, int width, int height, Surface surface)
+    public static DisplayMirror create(DisplaySnapshot display, Rect crop, int width, int height, Surface surface)
             throws PlatformException {
+        if (crop != null) {
+            try {
+                return new DisplayMirror(null, surfaceControlDisplay(display, crop, width, height, surface));
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                throw new PlatformException("cannot mirror the " + crop.width() + "x" + crop.height() + " crop at "
+                        + crop.left + "," + crop.top + " of display " + display.displayId(), e);
+            }
+        }
         Throwable managerFailure = null;
         try {
             final Method create = android.hardware.display.DisplayManager.class.getMethod("createVirtualDisplay",
@@ -33,7 +41,7 @@ public final class DisplayMirror implements AutoCloseable {
             managerFailure = e;
         }
         try {
-            return new DisplayMirror(null, surfaceControlDisplay(display, width, height, surface));
+            return new DisplayMirror(null, surfaceControlDisplay(display, null, width, height, surface));
         } catch (ReflectiveOperationException | RuntimeException e) {
             final PlatformException failure = new PlatformException("cannot mirror display " + display.displayId(), e);
             if (managerFailure != null) {
@@ -56,20 +64,21 @@ public final class DisplayMirror implements AutoCloseable {
         }
     }
 
-    private static IBinder surfaceControlDisplay(DisplaySnapshot display, int width, int height, Surface surface)
+    private static IBinder surfaceControlDisplay(DisplaySnapshot display, Rect crop, int width, int height,
+                                                 Surface surface)
             throws ReflectiveOperationException {
         final Class<?> surfaceControl = Class.forName("android.view.SurfaceControl");
         final boolean secure = Build.VERSION.SDK_INT < 30
                 || (Build.VERSION.SDK_INT == 30 && !"S".equals(Build.VERSION.CODENAME));
         final IBinder token = (IBinder) surfaceControl.getMethod("createDisplay", String.class, boolean.class)
                 .invoke(null, NAME, secure);
+        final Rect layer = crop != null ? new Rect(crop) : new Rect(0, 0, display.width(), display.height());
         boolean configured = false;
         surfaceControl.getMethod("openTransaction").invoke(null);
         try {
             surfaceControl.getMethod("setDisplaySurface", IBinder.class, Surface.class).invoke(null, token, surface);
             surfaceControl.getMethod("setDisplayProjection", IBinder.class, int.class, Rect.class, Rect.class)
-                    .invoke(null, token, 0, new Rect(0, 0, display.width(), display.height()),
-                            new Rect(0, 0, width, height));
+                    .invoke(null, token, 0, layer, new Rect(0, 0, width, height));
             surfaceControl.getMethod("setDisplayLayerStack", IBinder.class, int.class)
                     .invoke(null, token, display.layerStack());
             configured = true;

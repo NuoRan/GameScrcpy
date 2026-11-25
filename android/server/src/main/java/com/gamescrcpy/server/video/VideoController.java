@@ -1,5 +1,6 @@
 package com.gamescrcpy.server.video;
 
+import android.os.Build;
 import android.os.Looper;
 import com.gamescrcpy.protocol.Constants;
 import com.gamescrcpy.protocol.Enums.ErrorCode;
@@ -23,12 +24,14 @@ import com.gamescrcpy.server.transport.MediaEndpoint;
 import com.gamescrcpy.server.wrappers.PlatformException;
 import java.io.IOException;
 import java.util.List;
+import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 public final class VideoController {
 
     public static final int NO_DISPLAY = -1;
+    static final int FIRST_SDK_WITH_INPUT_ON_OTHER_DISPLAYS = 29;
 
     private static final long STOP_WAIT_MILLIS = 2_000;
     private static final int SEND_BUFFER_BYTES = 64 * 1024;
@@ -46,6 +49,7 @@ public final class VideoController {
     private final Runnable threadSetup;
     private final long firstFrameTimeoutNanos;
     private final LongSupplier clock;
+    private final IntSupplier sdkInt;
     private final SessionCounter counter = new SessionCounter();
     private final Object lifecycle = new Object();
     private final LinkFallback fallback = new LinkFallback();
@@ -97,19 +101,28 @@ public final class VideoController {
                            EncoderLadder.SizeSupport sizeSupport, VideoStreamer.DisplaySource displays,
                            IndependentDisplays independent) {
         this(factory, encoders, sizeSupport, displays, independent, VideoController::prepareLooper,
-                VideoStreamer.FIRST_FRAME_TIMEOUT_NANOS, MediaClock::nowUs);
+                VideoStreamer.FIRST_FRAME_TIMEOUT_NANOS, MediaClock::nowUs, () -> Build.VERSION.SDK_INT);
     }
 
     VideoController(EncodingSession.Factory factory, Supplier<List<Encoder>> encoders,
                     EncoderLadder.SizeSupport sizeSupport, VideoStreamer.DisplaySource displays, Runnable threadSetup,
                     long firstFrameTimeoutNanos, LongSupplier clock) {
-        this(factory, encoders, sizeSupport, displays, null, threadSetup, firstFrameTimeoutNanos, clock);
+        this(factory, encoders, sizeSupport, displays, null, threadSetup, firstFrameTimeoutNanos, clock,
+                () -> FIRST_SDK_WITH_INPUT_ON_OTHER_DISPLAYS);
     }
 
     VideoController(EncodingSession.Factory factory, Supplier<List<Encoder>> encoders,
                     EncoderLadder.SizeSupport sizeSupport, VideoStreamer.DisplaySource displays,
                     IndependentDisplays independent, Runnable threadSetup, long firstFrameTimeoutNanos,
                     LongSupplier clock) {
+        this(factory, encoders, sizeSupport, displays, independent, threadSetup, firstFrameTimeoutNanos, clock,
+                () -> FIRST_SDK_WITH_INPUT_ON_OTHER_DISPLAYS);
+    }
+
+    VideoController(EncodingSession.Factory factory, Supplier<List<Encoder>> encoders,
+                    EncoderLadder.SizeSupport sizeSupport, VideoStreamer.DisplaySource displays,
+                    IndependentDisplays independent, Runnable threadSetup, long firstFrameTimeoutNanos,
+                    LongSupplier clock, IntSupplier sdkInt) {
         this.factory = factory;
         this.encoders = encoders;
         this.sizeSupport = sizeSupport;
@@ -118,6 +131,7 @@ public final class VideoController {
         this.threadSetup = threadSetup;
         this.firstFrameTimeoutNanos = firstFrameTimeoutNanos;
         this.clock = clock;
+        this.sdkInt = sdkInt;
     }
 
     public Current current() {
@@ -182,6 +196,9 @@ public final class VideoController {
             notice(NoticeLevel.ERROR, ErrorCode.CHANNEL_UNAVAILABLE, "this phone cannot run an independent display");
             return;
         }
+        if (!independentWanted && !physicalDisplayFits(message)) {
+            return;
+        }
         boolean restored;
         Independent released = null;
         synchronized (lifecycle) {
@@ -218,10 +235,11 @@ public final class VideoController {
             synchronized (this) {
                 final VideoSettings requested = VideoSettings.from(message).withDisplayId(displayId)
                         .withPriority(priority);
-                if (streamer != null && requested.equals(settings)) {
+                final VideoSettings applied = independentWanted ? requested.withoutCrop() : requested;
+                if (streamer != null && applied.equals(settings)) {
                     return;
                 }
-                settings = requested;
+                settings = applied;
                 restored = fallback.level() > 0;
                 fallback.reset();
                 if (rate == null) {
@@ -244,6 +262,28 @@ public final class VideoController {
         if (restored) {
             notice(NoticeLevel.INFO, ErrorCode.VIDEO_RESTORED, "video back to the new setting");
         }
+    }
+
+    private boolean physicalDisplayFits(ConfigureVideo message) {
+        final int displayId = (int) message.displayId;
+        final DisplaySnapshot display = displays.snapshot(displayId);
+        if (display == null) {
+            notice(NoticeLevel.ERROR, ErrorCode.NOT_FOUND, "display " + displayId + " is not on this phone");
+            return false;
+        }
+        final String cropProblem = PictureCrop.of(VideoSettings.from(message).withDisplayId(displayId))
+                .problemFor(display);
+        if (cropProblem != null) {
+            notice(NoticeLevel.ERROR, ErrorCode.INVALID_PARAMETER, cropProblem);
+            return false;
+        }
+        if (displayId != 0 && sdkInt.getAsInt() < FIRST_SDK_WITH_INPUT_ON_OTHER_DISPLAYS) {
+            notice(NoticeLevel.ERROR, ErrorCode.UNSUPPORTED_ANDROID, "this phone is below Android 10, so touches and "
+                    + "keys cannot go to display " + displayId + "; the main display is the only one that can be "
+                    + "controlled");
+            return false;
+        }
+        return true;
     }
 
     public synchronized int videoDisplay() {
