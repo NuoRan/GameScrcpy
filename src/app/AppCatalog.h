@@ -153,6 +153,7 @@ public:
     struct Actions {
         std::function<quint64(const QString& serial, PackageAction action, const QString& package)> act;
         std::function<quint64(const QString& serial, const QString& apkPath)> install;
+        std::function<quint64(const QString& serial, const QString& package)> info;
     };
 
     AppCatalog(std::filesystem::path iconDirectory, Source source, QObject* parent = nullptr);
@@ -197,6 +198,7 @@ public:
     Q_INVOKABLE void launch(const QString& package, bool independent);
     Q_INVOKABLE void openDesktop();
     Q_INVOKABLE void copyPackage(const QString& package) const;
+    Q_INVOKABLE bool showAppInfo(const QString& package);
     Q_INVOKABLE void toggleChecked(const QString& package);
     Q_INVOKABLE void checkAll();
     Q_INVOKABLE void clearChecked();
@@ -210,6 +212,7 @@ public:
                        const QString& message);
     void availabilityChanged(const QString& serial);
     void actionFinished(quint64 id, const QString& serial, const QString& package, bool ok, const QString& reason);
+    void infoFinished(quint64 id, const QString& serial, const QString& package, bool ok, const QString& reason);
     void installUpdated(const QVariantMap& job);
 
     [[nodiscard]] static std::optional<std::filesystem::path> iconFile(const std::filesystem::path& directory,

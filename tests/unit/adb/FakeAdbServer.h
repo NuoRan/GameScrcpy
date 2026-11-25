@@ -210,6 +210,12 @@ public:
         m_stall = stall;
     }
 
+    void setReadOnlyParent(bool readOnly)
+    {
+        const std::lock_guard lock(m_mutex);
+        m_readOnlyParent = readOnly;
+    }
+
     void addFolder(const std::string& path, std::int64_t mtime = kTime)
     {
         const std::lock_guard lock(m_mutex);
@@ -387,6 +393,23 @@ private:
     {
         const std::size_t slash = path.find_last_of('/');
         return slash == std::string::npos || slash == 0 ? std::string("/") : path.substr(0, slash);
+    }
+
+    static std::optional<std::string> makeFolderTarget(const std::vector<std::string>& args)
+    {
+        for (std::size_t i = 0; i + 1 < args.size(); ++i) {
+            if (args[i] != "mkdir") {
+                continue;
+            }
+            for (std::size_t j = i + 1; j < args.size(); ++j) {
+                if (!args[j].empty() && args[j].front() == '-') {
+                    continue;
+                }
+                return args[j];
+            }
+            return std::nullopt;
+        }
+        return std::nullopt;
     }
 
     static std::string nameOf(const std::string& path)
@@ -588,17 +611,31 @@ private:
     {
         const std::vector<std::string> args = words(command);
         const std::lock_guard lock(m_mutex);
+        if (args.size() >= 2 && args[0] == "mkdir" && args[1] == "-p") {
+            for (std::size_t i = 2; i < args.size(); ++i) {
+                makeFolder(args[i], kTime);
+            }
+            return {0, {}};
+        }
+        if (const auto folder = makeFolderTarget(args); folder.has_value()) {
+            if (m_nodes.contains(*folder)) {
+                return {3, {}};
+            }
+            if (m_readOnlyParent) {
+                return {4, {}};
+            }
+            const auto parent = m_nodes.find(parentOf(*folder));
+            if (parent != m_nodes.end() && (parent->second.mode & 0200U) == 0) {
+                return {4, {}};
+            }
+            makeFolder(*folder, kTime);
+            return {0, {}};
+        }
         if (args.size() >= 2 && args[0] == "rm" && args[1] == "-rf") {
             for (std::size_t i = 2; i < args.size(); ++i) {
                 std::erase_if(m_nodes, [&](const auto& entry) {
                     return entry.first == args[i] || inside(entry.first, args[i]);
                 });
-            }
-            return {0, {}};
-        }
-        if (args.size() >= 2 && args[0] == "mkdir" && args[1] == "-p") {
-            for (std::size_t i = 2; i < args.size(); ++i) {
-                makeFolder(args[i], kTime);
             }
             return {0, {}};
         }
@@ -631,6 +668,7 @@ private:
     std::string m_serial;
     std::string m_features;
     bool m_stall = false;
+    bool m_readOnlyParent = false;
     std::map<std::string, Node> m_nodes;
     std::vector<std::string> m_requests;
     std::vector<std::string> m_commands;

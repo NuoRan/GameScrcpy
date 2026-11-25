@@ -1160,6 +1160,29 @@ std::string AdbClient::makeFoldersCommand(std::span<const std::string> remoteDir
     return quotedList("mkdir -p", remoteDirs);
 }
 
+std::string AdbClient::makeFolderCommand(std::string_view remoteDir)
+{
+    std::string_view parent = remoteDir;
+    const std::size_t slash = remoteDir.find_last_of('/');
+    parent = slash == std::string_view::npos || slash == 0 ? std::string_view("/") : remoteDir.substr(0, slash);
+    return std::format("if [ -e {0} ]; then exit 3; fi; if [ ! -w {1} ]; then exit 4; fi; mkdir {0}",
+                       shellQuote(remoteDir), shellQuote(parent));
+}
+
+MakeFolder AdbClient::folderOutcome(int exitCode) noexcept
+{
+    switch (exitCode) {
+    case 0:
+        return MakeFolder::Made;
+    case 3:
+        return MakeFolder::AlreadyThere;
+    case 4:
+        return MakeFolder::NotPermitted;
+    default:
+        return MakeFolder::Failed;
+    }
+}
+
 AdbResult<void> AdbClient::removePaths(std::string_view serial, std::span<const std::string> remotePaths,
                                       std::stop_token stop) const
 {
@@ -1187,6 +1210,19 @@ AdbResult<void> AdbClient::makeFolders(std::string_view serial, std::span<const 
     }
     return runBatched(*this, serial, remoteDirs, stop,
                       [](std::span<const std::string> batch) { return makeFoldersCommand(batch); });
+}
+
+AdbResult<MakeFolder> AdbClient::makeFolder(std::string_view serial, std::string_view remoteDir,
+                                            std::stop_token stop) const
+{
+    if (!removablePath(remoteDir)) {
+        return failure(AdbErrorKind::Protocol, "only absolute paths below the root can be made");
+    }
+    AdbResult<ShellResult> result = shell(serial, makeFolderCommand(remoteDir), stop);
+    if (!result) {
+        return makeUnexpected(std::move(result.error()));
+    }
+    return folderOutcome(result->exitCode);
 }
 
 }

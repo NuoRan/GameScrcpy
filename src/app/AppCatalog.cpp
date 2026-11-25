@@ -481,6 +481,34 @@ void AppCatalog::copyPackage(const QString& package) const
     }
 }
 
+bool AppCatalog::showAppInfo(const QString& package)
+{
+    if (package.isEmpty() || m_serial.isEmpty() || !m_availability.online || !m_actions.info) {
+        return false;
+    }
+    const AppItem* app = m_model.find(package);
+    const QString label = app != nullptr ? app->label : package;
+    if (m_actions.info(m_serial, package) == 0) {
+        return false;
+    }
+    qInfo("opening the settings of %s (%s) on %s", qUtf8Printable(label), qUtf8Printable(package),
+          qUtf8Printable(m_serial));
+    return true;
+}
+
+void AppCatalog::infoFinished(quint64, const QString& serial, const QString& package, bool ok, const QString& reason)
+{
+    if (serial != m_serial) {
+        return;
+    }
+    if (ok) {
+        return;
+    }
+    const AppItem* app = m_model.find(package);
+    const QString label = app != nullptr ? app->label : package;
+    emit reported(tr("Could not open the settings of %1: %2").arg(label, reason), QStringLiteral("bad"));
+}
+
 void AppCatalog::listed(const QString& serial, std::uint32_t requestId, const std::vector<protocol::AppEntry>& apps)
 {
     if (serial != m_serial || requestId != m_listRequest || requestId == 0) {

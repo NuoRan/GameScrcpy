@@ -1069,6 +1069,33 @@ TEST_CASE("R10: the three restarts are the adb services reboot, reboot:recovery 
     CHECK(rebootService(RebootMode::Bootloader) == "reboot:bootloader");
 }
 
+TEST_CASE("R12: making one folder says whether it was made, already there or not allowed")
+{
+    CHECK(AdbClient::makeFolderCommand("/sdcard/New Folder") ==
+          "if [ -e '/sdcard/New Folder' ]; then exit 3; fi; if [ ! -w '/sdcard' ]; then exit 4; fi; mkdir '/sdcard/New Folder'");
+    CHECK(AdbClient::makeFolderCommand("/sdcard/it's mine") ==
+          "if [ -e '/sdcard/it'\\''s mine' ]; then exit 3; fi; if [ ! -w '/sdcard' ]; then exit 4; fi; mkdir '/sdcard/it'\\''s mine'");
+    CHECK_EQ(AdbClient::folderOutcome(0), gs::adb::MakeFolder::Made);
+    CHECK_EQ(AdbClient::folderOutcome(3), gs::adb::MakeFolder::AlreadyThere);
+    CHECK_EQ(AdbClient::folderOutcome(4), gs::adb::MakeFolder::NotPermitted);
+    CHECK_EQ(AdbClient::folderOutcome(1), gs::adb::MakeFolder::Failed);
+    CHECK_EQ(AdbClient::folderOutcome(127), gs::adb::MakeFolder::Failed);
+
+    FakeStorage storage;
+    FakeAdbServer server([&storage](FakeConnection& c) { storage.serve(c); });
+    const AdbClient client(server.port());
+    const auto made = client.makeFolder("emulator-5556", "/sdcard/New Folder");
+    REQUIRE(made.has_value());
+    CHECK_EQ(*made, gs::adb::MakeFolder::Made);
+    CHECK(storage.node("/sdcard/New Folder").value_or(FakeStorage::Node{}).directory);
+    const auto twice = client.makeFolder("emulator-5556", "/sdcard/New Folder");
+    REQUIRE(twice.has_value());
+    CHECK_EQ(*twice, gs::adb::MakeFolder::AlreadyThere);
+    const auto outside = client.makeFolder("emulator-5556", "relative/path");
+    REQUIRE_FALSE(outside.has_value());
+    CHECK_EQ(outside.error().kind, gs::adb::AdbErrorKind::Protocol);
+}
+
 TEST_CASE("R10: restarting a phone sends the restart the user chose")
 {
     std::vector<std::string> services;

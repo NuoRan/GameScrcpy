@@ -592,6 +592,13 @@ private:
             decodeScreenshot(*screenshot);
             return true;
         }
+        if (const auto* storage = std::get_if<protocol::Storage>(&message)) {
+            QMetaObject::invokeMethod(&m_controller, [controller = &m_controller, requestId = storage->requestId,
+                                                      volumes = storage->volumes] {
+                emit controller->storageArrived(requestId, volumes);
+            }, Qt::QueuedConnection);
+            return true;
+        }
         if (const auto* failed = std::get_if<protocol::RequestFailed>(&message)) {
             QMetaObject::invokeMethod(&m_controller, [controller = &m_controller, requestId = failed->requestId,
                                                       code = failed->code,
@@ -1472,6 +1479,17 @@ bool SessionController::requestScreenshot(std::uint32_t requestId, std::uint32_t
     request.requestId = requestId;
     request.displayId = displayId;
     request.format = protocol::ScreenshotFormat::Png;
+    return m_session->send(request);
+}
+
+bool SessionController::requestStorage(std::uint32_t requestId)
+{
+    if (!m_session || m_phase != session::SessionPhase::Streaming || !m_bulkReady ||
+        (m_capabilities & protocol::Welcome::kStorage) == 0) {
+        return false;
+    }
+    protocol::RequestStorage request;
+    request.requestId = requestId;
     return m_session->send(request);
 }
 
