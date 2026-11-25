@@ -20,6 +20,7 @@ Item {
             failOnWarning(/.?/)
             AppSettings.values = ({})
             AppSettings.overrides = ({})
+            AppSettings.deviceValues = ({})
             DeviceManager.phones = [{ serial: "phone", deviceId: "phone",
                                       displays: [{ id: 0, width: 1080, height: 2400, rotation: 0 },
                                                  { id: 3, width: 2400, height: 1080, rotation: 1 }] }]
@@ -27,7 +28,8 @@ Item {
                 "video.displayId": { title: "Display", description: "", page: "video", kind: "number",
                                      minimum: 0, maximum: 65535, perDevice: true, defaultValue: 0 }
             })
-            SettingsCatalog.enterGlobal()
+            SettingsCatalog.scopeDevice = ""
+            SettingsCatalog.enterDevice("phone", "Phone")
             test.row = test.makeRow()
         }
 
@@ -35,6 +37,7 @@ Item {
             if (test.row !== null)
                 test.row.destroy()
             test.row = null
+            SettingsCatalog.enterGlobal()
         }
 
         function makeRow(): var {
@@ -63,12 +66,12 @@ Item {
             tryVerify(() => select.popup.opened)
             keyClick(Qt.Key_Down)
             keyClick(Qt.Key_Return)
-            compare(AppSettings.values["video.displayId"], 3)
+            compare(AppSettings.deviceValues["phone/video.displayId"], 3)
         }
 
         function test_aChosenDisplayThePhoneNoLongerListsShowsAsGone() {
-            AppSettings.values = ({ "video.displayId": 5 })
             test.row.destroy()
+            AppSettings.deviceValues = ({ "phone/video.displayId": 5 })
             test.row = test.makeRow()
             const select = test.selectOf()
             compare(select.count, 3)
