@@ -1010,13 +1010,18 @@ QString AiConversation::changePreviewOf(const AiToolCall& call) const
     if (assistant == nullptr) {
         return {};
     }
+    const QString target = changeTargetOf(call);
     if (call.name == u"apply_draft") {
-        return assistant->drafts().lastChange();
+        QVariantMap applied = assistant->drafts().lastChange();
+        if (applied.isEmpty() || applied.value(u"target"_s).toString() != target) {
+            return {};
+        }
+        applied.insert(u"applied"_s, true);
+        return applied;
     }
     if (call.name == u"discard_draft" || call.name == u"read_draft" || call.name == u"draft_diff") {
         return {};
     }
-    const QString target = changeTargetOf(call);
     if (target.isEmpty()) {
         return {};
     }
@@ -1273,7 +1278,8 @@ void AiConversation::answered(AiReply reply)
 void AiConversation::keepAppliedChange()
 {
     AiAssistant* assistant = AiAssistant::instance();
-    if (assistant == nullptr || !m_beforeChange) {
+    if (assistant == nullptr || !m_beforeChange || m_beforeChange->beforeProfile.isEmpty()) {
+        m_beforeChange.reset();
         return;
     }
     static_cast<void>(assistant->drafts().rememberChange(*m_beforeChange));

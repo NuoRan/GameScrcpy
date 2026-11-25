@@ -899,21 +899,23 @@ QString AiChats::moveToTrash(std::size_t index, const std::filesystem::path& fol
         return tr("Deleted conversations cannot be kept for undo");
     }
     const auto move = [&folder, &error, &slot](const std::filesystem::path& from, const QString& name) {
-        if (!std::filesystem::is_regular_file(from, error)) {
-            error.clear();
+        const bool exists = std::filesystem::is_regular_file(from, error);
+        error.clear();
+        if (!exists) {
             return true;
         }
         const std::filesystem::path kept = folder / std::filesystem::path(slot.toStdWString() + name.toStdWString());
         std::error_code renamed;
         std::filesystem::rename(from, kept, renamed);
-        if (renamed) {
-            std::error_code copied = std::filesystem::copy_file(from, kept, renamed);
-            if (!copied) {
-                copied = platform::removeFile(from);
-            }
-            return !copied;
+        if (!renamed) {
+            return true;
         }
-        return true;
+        std::error_code copied;
+        std::filesystem::copy_file(from, kept, copied);
+        if (copied) {
+            return false;
+        }
+        return !platform::removeFile(from);
     };
     if (!move(fileOf(entry.id), u".json"_s) || !move(archiveLinesOf(entry.id), u".archive.jsonl"_s) ||
         !move(archiveOf(entry.id), u".archive.json"_s)) {
@@ -1049,10 +1051,9 @@ QVariantList AiChats::search(const QString& query) const
         QString said;
         int hits = 0;
         std::string bytes;
-        if (platform::readFile(fileOf(entry.id), kMostFileBytes, bytes)) {
-            if (!titleHit) {
-                continue;
-            }
+        if (const std::error_code read = platform::readFile(fileOf(entry.id), kMostFileBytes, bytes)) {
+            log::warning(kCategory, "the conversation {} could not be searched: {}", entry.id.toStdString(),
+                         read.message());
         } else {
             const QJsonObject document = QJsonDocument::fromJson(QByteArray::fromStdString(bytes)).object();
             for (const QStringView field : {u"items"_s, u"history"_s}) {
