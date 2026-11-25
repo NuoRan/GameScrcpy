@@ -100,6 +100,7 @@ class BlueprintModel : public QObject
     Q_PROPERTY(QVariantMap watchValues READ watchValues NOTIFY watchValuesChanged FINAL)
     Q_PROPERTY(QStringList watchedPins READ watchedPins NOTIFY watchesChanged FINAL)
     Q_PROPERTY(QVariantList breakpointRows READ breakpointRows NOTIFY graphChanged FINAL)
+    Q_PROPERTY(QVariantMap machineRun READ machineRun NOTIFY machineRunChanged FINAL)
 
 public:
     explicit BlueprintModel(QObject* parent = nullptr);
@@ -153,6 +154,7 @@ public:
     [[nodiscard]] QVariantMap watchValues() const { return m_watchValues; }
     [[nodiscard]] QStringList watchedPins() const;
     [[nodiscard]] QVariantList breakpointRows() const { return breakpointPositions(); }
+    [[nodiscard]] QVariantMap machineRun() const;
     [[nodiscard]] QVariantList bookmarks() const;
 
     Q_INVOKABLE QString check(const QString& from, const QString& fromPin, const QString& to, const QString& toPin) const;
@@ -239,8 +241,8 @@ public:
     Q_INVOKABLE void hit(const QString& position);
     Q_INVOKABLE void pausedAt(const QString& position, const QVariantMap& values);
     Q_INVOKABLE void resumed();
-    Q_INVOKABLE void machineState(const QString& machinePosition, const QString& state, const QString& reason,
-                                  double since, double at = -1);
+    Q_INVOKABLE void machineState(const QString& machineKey, const QString& state, const QString& reason,
+                                  double since, double at);
     Q_INVOKABLE void replayMachines(const QVariantList& states);
     Q_INVOKABLE void resetMachines();
     Q_INVOKABLE QVariantList breakpointPositions() const;
@@ -270,6 +272,7 @@ signals:
     void watchesChanged();
     void watchValuesChanged();
     void bookmarksChanged();
+    void machineRunChanged();
     void pulse(const QString& node, const QString& wire);
     void toast(const QString& text);
     void focusRequested(const QString& key);
@@ -284,6 +287,8 @@ private:
         QString time;
         QString text;
         QString tone;
+        QString from;
+        QString to;
     };
 
     struct MachineRun {
@@ -292,6 +297,7 @@ private:
         QString wire;
         std::set<QString> visited;
         std::map<QString, std::vector<Transition>> log;
+        std::vector<Transition> recent;
     };
 
     struct PageView {

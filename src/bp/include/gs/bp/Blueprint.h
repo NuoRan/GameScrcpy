@@ -40,6 +40,7 @@ struct MachineView {
     double since = 0;
     std::string wire;
     std::set<std::string, std::less<>> visited;
+    std::set<std::string, std::less<>> walked;
 };
 
 struct ViewState {

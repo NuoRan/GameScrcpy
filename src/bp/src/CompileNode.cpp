@@ -1858,7 +1858,8 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
                     put(b, "},");
                 }
                 --b.depth;
-                put(b, "}, { start: " + jsString(start) + ", name: " + jsString(machine->name) + " });");
+                put(b, "}, { start: " + jsString(start) + ", name: " + jsString(machine->name) + ", machine: "
+                        + jsString(machineId) + " });");
                 put(b, "if (__bp.stopped(__r)) " + leave);
                 emitNext(b, graph, node, "then");
             }

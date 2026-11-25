@@ -1196,6 +1196,7 @@ void BlueprintModel::setPage(const QString& page)
     emit pageChanged();
     emit selectionChanged();
     publish();
+    emit machineRunChanged();
     savePersonalState();
 }
 

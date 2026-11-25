@@ -801,7 +801,7 @@ QHash<int, QByteArray> ScriptConsoleModel::roleNames() const
             {PlaceRole, "place"},       {DetailRole, "detail"}};
 }
 
-void ScriptConsoleModel::reset(std::vector<LogicReport> lines)
+void ScriptConsoleModel::reset(std::vector<LogicReport> lines, int dropped)
 {
     beginResetModel();
     m_lines.clear();
@@ -810,19 +810,30 @@ void ScriptConsoleModel::reset(std::vector<LogicReport> lines)
         m_lines.push_back(std::move(lines[i]));
     }
     endResetModel();
+    const int shown = static_cast<int>(static_cast<std::size_t>(std::max(0, dropped)) + skipped);
+    if (m_dropped != shown) {
+        m_dropped = shown;
+        emit droppedChanged();
+    }
 }
 
 void ScriptConsoleModel::append(LogicReport line)
 {
+    bool removed = false;
     if (m_lines.size() >= LogicConsole::kMostLines) {
         beginRemoveRows({}, 0, 0);
         m_lines.pop_front();
         endRemoveRows();
+        removed = true;
     }
     const int row = static_cast<int>(m_lines.size());
     beginInsertRows({}, row, row);
     m_lines.push_back(std::move(line));
     endInsertRows();
+    if (removed) {
+        ++m_dropped;
+        emit droppedChanged();
+    }
 }
 
 ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString name, QObject* parent)
@@ -2761,7 +2772,10 @@ void ScriptWorkbench::refreshThumbnail()
 
 void ScriptWorkbench::refreshConsole()
 {
-    m_console.reset(m_phone.isEmpty() ? std::vector<LogicReport>() : m_devices.logicConsole().lines(m_phone, m_folder));
+    const std::vector<LogicReport> lines =
+        m_phone.isEmpty() ? std::vector<LogicReport>() : m_devices.logicConsole().lines(m_phone, m_folder);
+    const std::size_t dropped = m_phone.isEmpty() ? 0 : m_devices.logicConsole().dropped(m_phone, m_folder);
+    m_console.reset(lines, static_cast<int>(dropped));
 }
 
 void ScriptWorkbench::reported(const QString& serial, const LogicReport& report)

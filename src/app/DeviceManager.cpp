@@ -5637,6 +5637,7 @@ void DeviceManager::logicRequest(const QString& serial, const QString& source, c
                                  {{QStringLiteral("file"), state.value(QStringLiteral("file")).toString()},
                                   {QStringLiteral("line"), state.value(QStringLiteral("line")).toInt()},
                                   {QStringLiteral("node"), state.value(QStringLiteral("node")).toString()},
+                                  {QStringLiteral("machine"), state.value(QStringLiteral("machine")).toString()},
                                   {QStringLiteral("name"), state.value(QStringLiteral("name")).toString()},
                                   {QStringLiteral("state"), state.value(QStringLiteral("state")).toString()},
                                   {QStringLiteral("reason"), state.value(QStringLiteral("reason")).toString()},

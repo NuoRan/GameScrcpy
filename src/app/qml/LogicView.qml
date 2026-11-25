@@ -744,8 +744,10 @@ Item {
         function onMachineState(state: var) {
             blueprintModel.replayMachines([])
             if (view.blueprintDocument !== null && view.blueprintDocument.path === state.file)
-                blueprintModel.machineState(String(state.node ?? "") !== "" ? String(state.node) : String(state.line),
-                                            state.state, state.reason, state.since)
+                blueprintModel.machineState(String(state.machine ?? "") !== "" ? String(state.machine)
+                                            : String(state.node ?? "") !== "" ? String(state.node)
+                                            : String(state.line),
+                                            state.state, state.reason, state.since, -1)
         }
 
         function onReplayMachines(states: var) {

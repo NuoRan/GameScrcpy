@@ -193,6 +193,7 @@ private:
 class ScriptConsoleModel final : public QAbstractListModel
 {
     Q_OBJECT
+    Q_PROPERTY(int dropped READ dropped NOTIFY droppedChanged FINAL)
 
 public:
     enum Role { TimeRole = Qt::UserRole + 1, TextRole, LevelRole, FileRole, LineRole, ColumnRole, PlaceRole, DetailRole };
@@ -203,11 +204,16 @@ public:
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
 
-    void reset(std::vector<LogicReport> lines);
+    [[nodiscard]] int dropped() const noexcept { return m_dropped; }
+    void reset(std::vector<LogicReport> lines, int dropped = 0);
     void append(LogicReport line);
+
+signals:
+    void droppedChanged();
 
 private:
     std::deque<LogicReport> m_lines;
+    int m_dropped = 0;
 };
 
 class ScriptWorkbench final : public QObject
