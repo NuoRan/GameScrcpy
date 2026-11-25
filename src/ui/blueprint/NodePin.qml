@@ -53,7 +53,7 @@ Item {
         required property var hint
         required property color pinTone
 
-        readonly property var facts: {
+        readonly property var pinFacts: {
             const made = []
             made.push({ label: qsTr("Required"), value: hint.required === true ? qsTr("Yes") : qsTr("No") })
             if (String(hint.fallback ?? "") !== "")
@@ -69,7 +69,7 @@ Item {
         description: String(hint.description ?? "")
         inputs: []
         outputs: []
-        facts: pinFace.facts
+        facts: pinFace.pinFacts
     }
 
     Component {
