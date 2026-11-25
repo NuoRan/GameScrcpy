@@ -148,7 +148,7 @@ public:
     Q_INVOKABLE void answer(quint64 id, bool allowed, bool quiet = false);
     Q_INVOKABLE void revoke(const QString& client);
     Q_INVOKABLE void showApproval();
-    [[nodiscard]] Q_INVOKABLE QStringList approvalAbilities() const;
+    Q_INVOKABLE QStringList approvalAbilities() const;
     Q_INVOKABLE QVariantMap draftPreview(const QString& target, const QString& client = QString()) const;
     Q_INVOKABLE QVariantMap applyDraft(const QString& target, const QString& client = QString());
     Q_INVOKABLE void discardDraft(const QString& target, const QString& client = QString());
