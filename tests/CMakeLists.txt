@@ -349,6 +349,28 @@ gs_add_unit_test(gs_script_check_tests
 )
 target_include_directories(gs_script_check_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/cli")
 
+gs_add_unit_test(gs_device_tools_tests
+    SOURCES
+        unit/adb/FakeAdbServer.h
+        unit/cli/DeviceToolsTests.cpp
+        "${PROJECT_SOURCE_DIR}/src/cli/DeviceTools.cpp"
+        "${PROJECT_SOURCE_DIR}/src/cli/ScriptProject.cpp"
+    LIBRARIES
+        gs::adb
+        gs::base
+        gs::input
+        gs::platform
+        gs::record
+        gs::script
+        gs::session
+        gs::nlohmann_json
+        ws2_32
+)
+target_include_directories(gs_device_tools_tests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${PROJECT_SOURCE_DIR}/src/cli"
+)
+
 gs_add_unit_test(gs_adb_tests
     SOURCES
         unit/adb/AdbClientTests.cpp

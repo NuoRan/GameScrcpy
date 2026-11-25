@@ -55,6 +55,8 @@
 
 adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `adb forward tcp:<本地端口> localabstract:<socket 名>` 连接；**每个通道一条独立连接**，互不阻塞。
 
+- **视频与声音都可以不要**：客户端只开 control 与（可选的）bulk、不开 video 通道也不发 `ConfigureVideo` 是合法会话——服务端不建编码器、不采集画面，`Welcome` 与其余消息照常；触控帧与滚轮的 `videoSession` 对不上任何编码会话，按第 7 章丢弃，按键、文字、系统面板、剪贴板、应用列表与启动、截图照常可用。声音与视频彼此独立，只开 audio 同样合法。不开视频不新增消息，靠"不发 `ConfigureVideo`、不开 video 通道"即可。
+
 ### 2.3 连接开局（所有连接一致）
 
 1. 服务端接受连接后立即发送 `ServerHello`（含本连接专属的 16 字节随机数 `nonce`）。

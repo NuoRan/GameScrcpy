@@ -3,12 +3,13 @@ target_include_directories(gs_mockhost PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(gs_mockhost PUBLIC gs::ext gs::nlohmann_json PRIVATE gs::base gs::exthost gs::platform gs::script)
 gs_apply_compiler_policy(gs_mockhost)
 
-add_executable(gs_cli main.cpp ExtCommands.cpp ExtCommands.h ExtTemplates.cpp ExtTemplates.h McpRelay.cpp McpRelay.h
-                      ScriptBlueprints.cpp ScriptBlueprints.h ScriptCheckFailure.cpp ScriptCheckFailure.h
-                      ScriptProject.cpp ScriptProject.h ScriptRun.cpp ScriptTools.cpp ScriptTools.h KeyTools.cpp KeyTools.h)
+add_executable(gs_cli main.cpp DeviceTools.cpp DeviceTools.h ExtCommands.cpp ExtCommands.h ExtTemplates.cpp
+                      ExtTemplates.h McpRelay.cpp McpRelay.h ScriptBlueprints.cpp ScriptBlueprints.h
+                      ScriptCheckFailure.cpp ScriptCheckFailure.h ScriptProject.cpp ScriptProject.h ScriptRun.cpp
+                      ScriptTools.cpp ScriptTools.h KeyTools.cpp KeyTools.h)
 set_target_properties(gs_cli PROPERTIES OUTPUT_NAME gs)
-target_link_libraries(gs_cli PRIVATE gs_mockhost gs::base gs::bp gs::ext gs::input gs::platform gs::record gs::script
-                                         gs::tsstrip gs::nlohmann_json d3dcompiler)
+target_link_libraries(gs_cli PRIVATE gs_mockhost gs::adb gs::base gs::bp gs::ext gs::input gs::platform gs::record
+                                         gs::script gs::session gs::tsstrip gs::nlohmann_json d3dcompiler ws2_32)
 gs_apply_compiler_policy(gs_cli)
 add_dependencies(gs_cli gs_exthost_program)
 
