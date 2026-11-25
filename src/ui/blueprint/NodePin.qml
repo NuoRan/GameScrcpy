@@ -189,14 +189,6 @@ Item {
             active: handleArea.containsMouse && side.title !== ""
 
             sourceComponent: Tooltip {
-                readonly property var hint: {
-                    const ask = side.describe
-                    if (typeof ask !== "function")
-                        return ({})
-                    const asked = ask(side.nodeKey, side.pin.name ?? "")
-                    return asked !== null && asked !== undefined ? asked : ({})
-                }
-
                 objectName: "bpPinTip_" + side.nodeKey + "_" + (side.pin.name ?? "")
                 parent: handle
                 wanted: true

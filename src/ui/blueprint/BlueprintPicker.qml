@@ -491,14 +491,6 @@ T.Popup {
                         color: BlueprintLook.ink(row.item.tone ?? "")
                     }
 
-                    Icon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: (row.item.icon ?? "") !== ""
-                        name: row.item.icon ?? ""
-                        size: Theme.size.iconSmall
-                        color: BlueprintLook.ink(row.item.tone ?? "")
-                    }
-
                     Text {
                         id: titleText
 
