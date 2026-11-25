@@ -211,6 +211,7 @@ final class FakeEncoding {
         final Deque<Object> results = new ArrayDeque<>();
         final BlockingQueue<Session> opened = new LinkedBlockingQueue<>();
         final List<EncoderLadder.Attempt> attempts = Collections.synchronizedList(new ArrayList<>());
+        final List<PictureCrop> pictures = Collections.synchronizedList(new ArrayList<>());
         final List<String> events = Collections.synchronizedList(new ArrayList<>());
 
         Factory fail(String message) {
@@ -225,10 +226,11 @@ final class FakeEncoding {
 
         @Override
         public synchronized EncodingSession open(EncoderLadder.Attempt attempt, DisplaySnapshot display,
-                                                 VideoSettings settings, boolean keyFramesOnRequest,
-                                                 boolean blockModelAllowed)
+                                                 VideoSettings settings, PictureCrop picture,
+                                                 boolean keyFramesOnRequest, boolean blockModelAllowed)
                 throws EncoderException {
             attempts.add(attempt);
+            pictures.add(picture);
             final Object result = results.isEmpty() ? new Script() : results.poll();
             if (result instanceof String message) {
                 throw new EncoderException(EncoderException.Kind.FAILURE, "cannot start the encoder",

@@ -697,4 +697,47 @@ class VideoStreamerTest {
         assertTrue(factory.attempts.isEmpty(), "no other encoder is tried when one is named");
         awaitEnd();
     }
+
+    @Test
+    void r12TheCropBecomesThePictureSizeAndReachesTheSessionDescription() throws Exception {
+        factory.then(new Script().config().frame(1_000, true, 0x65));
+        final VideoSettings cropped = new VideoSettings(0, VideoCodec.H264, 0, 0, 8_000_000, 0,
+                VideoPriority.BALANCED, "", 0, 240, 1080, 1440);
+        start(cropped, FakeEncoding.ENCODERS, false);
+
+        final VideoSessionInfo info = expectSession(1);
+        assertEquals(1080, info.cropWidth);
+        assertEquals(1440, info.cropHeight);
+        assertEquals(240, info.cropY);
+        assertEquals(2400, info.displayHeight, "the session still says how big the display is");
+        assertEquals(new PictureCrop(0, 240, 1080, 1440), factory.pictures.get(0));
+        expect(MediaKind.CONFIG);
+        expect(MediaKind.FRAME);
+    }
+
+    @Test
+    void r12TheEncoderIsAskedForTheCroppedPictureSizeNotTheDisplaySize() throws Exception {
+        factory.then(new Script().frame(1_000, true, 0x65));
+        final VideoSettings cropped = new VideoSettings(0, VideoCodec.H264, 0, 0, 8_000_000, 0,
+                VideoPriority.BALANCED, "", 0, 240, 1080, 1440);
+        start(cropped, FakeEncoding.ENCODERS, false);
+
+        expectSession(1);
+        assertEquals(1080, factory.attempts.get(0).size().width());
+        assertEquals(1440, factory.attempts.get(0).size().height());
+    }
+
+    @Test
+    void r12ACropThatDoesNotFitTheDisplayIsReportedAndNothingStreams() throws Exception {
+        factory.then(new Script().frame(1_000, true, 0x65));
+        final VideoSettings over = new VideoSettings(0, VideoCodec.H264, 0, 0, 8_000_000, 0,
+                VideoPriority.BALANCED, "", 900, 0, 1080, 2400);
+        start(over, FakeEncoding.ENCODERS, false);
+
+        final String notice = listener.nextNotice();
+        assertTrue(notice.startsWith("error invalidParameter: "), notice);
+        assertTrue(notice.contains("does not fit the 1080x2400 display"), notice);
+        assertTrue(factory.attempts.isEmpty(), "a crop that does not fit starts no encoder");
+        awaitEnd();
+    }
 }

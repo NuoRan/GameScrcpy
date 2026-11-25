@@ -68,6 +68,7 @@ ERROR_CODE = [
     "frameTooLarge", "unknownType", "wrongDirection", "unexpectedMessage", "channelUnavailable",
     "resourceBusy", "encoderFailure", "permissionDenied", "notFound", "timeout", "internalError",
     "injectionDenied", "clipboardDenied", "audioCaptureFailed", "videoReduced", "videoRestored",
+    "invalidParameter",
 ]
 
 
@@ -286,6 +287,10 @@ def _configure_video(w: Writer, f: dict) -> None:
     w.u32(f["bitrate"])
     w.u16(f["intraRefreshMs"])
     w.string("u8", f["encoder"], 128)
+    w.u16(f["cropX"])
+    w.u16(f["cropY"])
+    w.u16(f["cropWidth"])
+    w.u16(f["cropHeight"])
 
 
 @message("SetVideoBitrate", 0x0202, "control")
@@ -706,9 +711,10 @@ def encode_media(name: str, fields: dict) -> bytes:
     if name == "VideoSession":
         assert 0 <= fields["rotation"] <= 3
         payload = struct.pack(
-            ">BHHIHHB", VIDEO_CODEC[fields["codec"]], fields["frameWidth"], fields["frameHeight"],
+            ">BHHIHHBHHHH", VIDEO_CODEC[fields["codec"]], fields["frameWidth"], fields["frameHeight"],
             fields["displayId"], fields["displayWidth"], fields["displayHeight"],
-            fields["rotation"])
+            fields["rotation"], fields["cropX"], fields["cropY"], fields["cropWidth"],
+            fields["cropHeight"])
         return media_header(0, 0, session, 0, len(payload)) + payload
     if name == "AudioSession":
         payload = struct.pack(">BIB", AUDIO_CODEC[fields["codec"]], fields["sampleRate"],
@@ -878,17 +884,30 @@ def media_config_vectors() -> list[dict]:
         ok("configure-video-display", "ConfigureVideo", {
             "source": "display", "displayId": 0, "virtualWidth": 0, "virtualHeight": 0,
             "virtualDensity": 0, "codec": "h264", "maxSize": 1920, "maxFps": 60,
-            "bitrate": 8000000, "intraRefreshMs": 0, "encoder": ""}),
+            "bitrate": 8000000, "intraRefreshMs": 0, "encoder": "",
+            "cropX": 0, "cropY": 0, "cropWidth": 0, "cropHeight": 0}),
         ok("configure-video-virtual", "ConfigureVideo", {
             "source": "virtualDisplay", "displayId": 0, "virtualWidth": 1920,
             "virtualHeight": 1080, "virtualDensity": 320, "codec": "h265", "maxSize": 0,
             "maxFps": 0, "bitrate": 20000000, "intraRefreshMs": 2000,
-            "encoder": "c2.qti.hevc.encoder"}),
+            "encoder": "c2.qti.hevc.encoder", "cropX": 0, "cropY": 0, "cropWidth": 0,
+            "cropHeight": 0}),
         ok("configure-video-extremes", "ConfigureVideo", {
             "source": "display", "displayId": 0xFFFFFFFF, "virtualWidth": 0xFFFF,
             "virtualHeight": 0xFFFF, "virtualDensity": 0xFFFF, "codec": "av1",
             "maxSize": 0xFFFF, "maxFps": 0xFFFF, "bitrate": 0xFFFFFFFF,
-            "intraRefreshMs": 0xFFFF, "encoder": "e" * 128}),
+            "intraRefreshMs": 0xFFFF, "encoder": "e" * 128, "cropX": 0xFFFF,
+            "cropY": 0xFFFF, "cropWidth": 0xFFFF, "cropHeight": 0xFFFF}),
+        ok("configure-video-crop", "ConfigureVideo", {
+            "source": "display", "displayId": 1, "virtualWidth": 0, "virtualHeight": 0,
+            "virtualDensity": 0, "codec": "h264", "maxSize": 0, "maxFps": 0,
+            "bitrate": 6000000, "intraRefreshMs": 0, "encoder": "",
+            "cropX": 120, "cropY": 240, "cropWidth": 1080, "cropHeight": 1440}),
+        ok("configure-video-crop-width-zero", "ConfigureVideo", {
+            "source": "display", "displayId": 0, "virtualWidth": 0, "virtualHeight": 0,
+            "virtualDensity": 0, "codec": "h264", "maxSize": 0, "maxFps": 0,
+            "bitrate": 8000000, "intraRefreshMs": 0, "encoder": "",
+            "cropX": 100, "cropY": 200, "cropWidth": 0, "cropHeight": 1440}),
         ok("set-video-bitrate-zero", "SetVideoBitrate", {"bitrate": 0}),
         ok("set-video-bitrate-typical", "SetVideoBitrate", {"bitrate": 8000000}),
         ok("set-video-bitrate-max", "SetVideoBitrate", {"bitrate": 0xFFFFFFFF}),
@@ -1139,16 +1158,24 @@ def media_vectors() -> list[dict]:
     return [
         ok("video-session-portrait", "VideoSession", {
             "session": 1, "codec": "h264", "frameWidth": 1080, "frameHeight": 2400,
-            "displayId": 0, "displayWidth": 1080, "displayHeight": 2400, "rotation": 0},
+            "displayId": 0, "displayWidth": 1080, "displayHeight": 2400, "rotation": 0,
+            "cropX": 0, "cropY": 0, "cropWidth": 0, "cropHeight": 0},
            channel="video"),
         ok("video-session-landscape", "VideoSession", {
             "session": 2, "codec": "h265", "frameWidth": 1920, "frameHeight": 864,
-            "displayId": 0, "displayWidth": 2400, "displayHeight": 1080, "rotation": 1},
+            "displayId": 0, "displayWidth": 2400, "displayHeight": 1080, "rotation": 1,
+            "cropX": 0, "cropY": 0, "cropWidth": 0, "cropHeight": 0},
+           channel="video"),
+        ok("video-session-cropped", "VideoSession", {
+            "session": 4, "codec": "h264", "frameWidth": 1080, "frameHeight": 1440,
+            "displayId": 1, "displayWidth": 1080, "displayHeight": 2400, "rotation": 0,
+            "cropX": 0, "cropY": 240, "cropWidth": 1080, "cropHeight": 1440},
            channel="video"),
         ok("video-session-max", "VideoSession", {
             "session": 0xFFFF, "codec": "av1", "frameWidth": 0xFFFF, "frameHeight": 0xFFFF,
             "displayId": 0xFFFFFFFF, "displayWidth": 0xFFFF, "displayHeight": 0xFFFF,
-            "rotation": 3}, channel="video"),
+            "rotation": 3, "cropX": 0xFFFF, "cropY": 0xFFFF, "cropWidth": 0xFFFF,
+            "cropHeight": 0xFFFF}, channel="video"),
         ok("audio-session-stereo", "AudioSession", {"session": 1, "codec": "opus",
                                                     "sampleRate": 48000, "channels": 2},
            channel="audio"),

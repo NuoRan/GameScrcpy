@@ -336,6 +336,7 @@ public:
     Q_INVOKABLE bool watchOnly(const QString& serial = {}) const;
     Q_INVOKABLE QString watchOnlyReason(const QString& serial = {}) const;
     Q_INVOKABLE QVariantMap phoneDetails(const QString& deviceId) const;
+    Q_INVOKABLE QString videoProblem(const QString& deviceId) const;
     Q_INVOKABLE QString openVisionWorkbench(const QString& serial, const QString& profileId);
     QString requestMaterials(const QString& client, const QString& serial, const QString& profileId,
                              const QString& profileName, const QString& folder, const QVariantList& items,
@@ -598,6 +599,7 @@ private:
         int rotation = 0;
         QStringList codecs;
         QVariantList encoders;
+        QVariantList displays;
         bool latencyCard = false;
         std::optional<LatencyResult> latencyResult;
         QString editingId;

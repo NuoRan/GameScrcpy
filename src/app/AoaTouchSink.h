@@ -154,7 +154,7 @@ public:
     [[nodiscard]] bool padDestroy(const protocol::UhidDestroy& destroy) override;
 
     void phaseChanged(session::SessionPhase phase);
-    void setVideo(std::uint16_t session, int rotation);
+    void setVideo(std::uint16_t session, int rotation, const TouchCrop& crop = {});
     bool moveMouse(int dx, int dy);
     bool setMouseButtons(std::uint8_t buttons);
     bool scrollMouse(int vertical, int horizontal);
@@ -182,6 +182,7 @@ private:
     std::optional<TouchReport> m_lastReport;
     std::uint16_t m_videoSession = 0;
     int m_rotation = 0;
+    TouchCrop m_crop;
     std::uint8_t m_buttons = 0;
     std::uint8_t m_modifiers = 0;
     std::array<std::uint8_t, aoa::kMostKeys> m_keys{};

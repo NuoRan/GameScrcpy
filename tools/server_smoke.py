@@ -202,7 +202,8 @@ def stream_audio(port: int, token: bytes, control: socket.socket, seconds: float
 
 
 def configure_video(codec: str, max_size: int, max_fps: int, bitrate: int) -> bytes:
-    return frame(0x0201, struct.pack(">BIHHHBHHIH", 0, 0, 0, 0, 0, CODEC_IDS[codec], max_size, max_fps, bitrate, 0))
+    fields = struct.pack(">BIHHHBHHIH", 0, 0, 0, 0, 0, CODEC_IDS[codec], max_size, max_fps, bitrate, 0)
+    return frame(0x0201, fields + b"\x00" + struct.pack(">HHHH", 0, 0, 0, 0))
 
 
 class ControlReader(threading.Thread):

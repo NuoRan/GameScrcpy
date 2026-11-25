@@ -66,7 +66,7 @@ public:
 
     void welcomed(std::uint32_t phone);
     void phaseChanged(session::SessionPhase phase);
-    void setVideo(std::uint16_t session, int rotation);
+    void setVideo(std::uint16_t session, int rotation, const TouchCrop& crop = {});
 
     [[nodiscard]] bool usesUhid() const;
     [[nodiscard]] bool createRefused() const;
@@ -92,6 +92,7 @@ private:
     TouchscreenEncoder m_encoder;
     std::uint16_t m_videoSession = 0;
     int m_rotation = 0;
+    TouchCrop m_crop;
 };
 
 }

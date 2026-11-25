@@ -268,7 +268,7 @@ class RobustnessTest {
 
         final Messages.ConfigureVideo automatic = new Messages.ConfigureVideo();
         final byte[] bare = Codec.encodeFrame(automatic);
-        assertEquals(0, bare[bare.length - 1]);
+        assertEquals(0, bare[bare.length - 9]);
         assertEquals("", ((Messages.ConfigureVideo) Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER,
                 bare, 0, bare.length)).encoder);
 
@@ -281,7 +281,7 @@ class RobustnessTest {
         automatic.encoder = "e".repeat(Messages.ConfigureVideo.MAX_ENCODER_NAME + 1);
         assertEncodeError(EncodeError.FIELD_TOO_LONG, () -> Codec.encodeFrame(automatic));
 
-        final byte[] withoutName = Arrays.copyOf(bare, bare.length - 1);
+        final byte[] withoutName = Arrays.copyOf(bare, bare.length - 9);
         final DecodeException truncated = assertThrows(DecodeException.class,
                 () -> Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER, withoutName, 0,
                         withoutName.length));
@@ -332,6 +332,70 @@ class RobustnessTest {
         final DecodeException wrongDirection = assertThrows(DecodeException.class,
                 () -> Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_CLIENT, frame, 0, frame.length));
         assertEquals(DecodeError.WRONG_DIRECTION, wrongDirection.error());
+    }
+
+    @Test
+    void r12ConfigureVideoCarriesTheCropAfterTheEncoderNameAndAVideoSessionSaysWhichPartItCovers() {
+        final Messages.ConfigureVideo whole = new Messages.ConfigureVideo();
+        final byte[] plain = Codec.encodeFrame(whole);
+        final Messages.ConfigureVideo readWhole = (Messages.ConfigureVideo) Codec.decodeFrame(FrameContext.CONTROL,
+                Direction.TO_SERVER, plain, 0, plain.length);
+        assertEquals(0, readWhole.cropX);
+        assertEquals(0, readWhole.cropY);
+        assertEquals(0, readWhole.cropWidth);
+        assertEquals(0, readWhole.cropHeight);
+
+        final Messages.ConfigureVideo cropped = new Messages.ConfigureVideo();
+        cropped.displayId = 1;
+        cropped.cropX = 120;
+        cropped.cropY = 240;
+        cropped.cropWidth = 1080;
+        cropped.cropHeight = 1440;
+        final byte[] box = Codec.encodeFrame(cropped);
+        assertEquals(plain.length, box.length);
+        final Messages.ConfigureVideo readBox = (Messages.ConfigureVideo) Codec.decodeFrame(FrameContext.CONTROL,
+                Direction.TO_SERVER, box, 0, box.length);
+        assertEquals(1, readBox.displayId);
+        assertEquals(120, readBox.cropX);
+        assertEquals(240, readBox.cropY);
+        assertEquals(1080, readBox.cropWidth);
+        assertEquals(1440, readBox.cropHeight);
+
+        final Messages.ConfigureVideo half = new Messages.ConfigureVideo();
+        half.cropX = 65535;
+        half.cropY = 200;
+        half.cropWidth = 0;
+        half.cropHeight = 1440;
+        final byte[] halfBox = Codec.encodeFrame(half);
+        final Messages.ConfigureVideo readHalf = (Messages.ConfigureVideo) Codec.decodeFrame(FrameContext.CONTROL,
+                Direction.TO_SERVER, halfBox, 0, halfBox.length);
+        assertEquals(0, readHalf.cropWidth);
+        assertEquals(1440, readHalf.cropHeight);
+
+        final byte[] withoutCrop = Arrays.copyOf(plain, plain.length - 8);
+        final DecodeException cut = assertThrows(DecodeException.class,
+                () -> Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER, withoutCrop, 0,
+                        withoutCrop.length));
+        assertEquals(DecodeError.TRUNCATED, cut.error());
+
+        final Messages.VideoSessionInfo info = new Messages.VideoSessionInfo();
+        info.frameWidth = 1080;
+        info.frameHeight = 1440;
+        info.displayId = 1;
+        info.displayWidth = 1080;
+        info.displayHeight = 2400;
+        info.cropY = 240;
+        info.cropWidth = 1080;
+        info.cropHeight = 1440;
+        final byte[] session = Media.encodeVideoSession(7, info);
+        final Media.Packet read = Media.decodePacket(MediaChannel.VIDEO, session, 0, session.length);
+        assertEquals(7, read.header.session);
+        final Messages.VideoSessionInfo readSession = (Messages.VideoSessionInfo) read.session;
+        assertEquals(1, (int) readSession.displayId);
+        assertEquals(240, readSession.cropY);
+        assertEquals(1080, readSession.cropWidth);
+        assertEquals(1440, readSession.cropHeight);
+        assertEquals(Constants.MEDIA_HEADER_SIZE + 22, session.length);
     }
 
     @Test

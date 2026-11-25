@@ -244,6 +244,31 @@ class TouchPlannerTest {
     }
 
     @Test
+    void r12ACropPutsThePictureFractionOnTheCroppedPartOfTheDisplay() {
+        final TouchGeometry cropped = new TouchGeometry(3, 1, 1080, 2400, 0, 240, 1080, 1440);
+        assertEquals(List.of("DOWN[0]"), plan(frame(3, down(0, at(0.5), at(0.5))), cropped));
+        assertEquals(540f, planner.event(0).xs[0], PIXEL);
+        assertEquals(240f + 720f, planner.event(0).ys[0], PIXEL);
+        assertEquals(1, planner.event(0).displayId);
+        assertEquals(List.of("UP[0]"), plan(frame(3, up(0, at(0.5), at(0.5))), cropped));
+        assertFalse(planner.anyDown());
+    }
+
+    @Test
+    void r12TheCornersOfACroppedPictureStayInsideTheCrop() {
+        final TouchGeometry cropped = new TouchGeometry(3, 1, 1080, 2400, 120, 240, 800, 1200);
+        assertEquals(List.of("DOWN[0]", "POINTER_DOWN#1[0,1]"),
+                plan(frame(3, down(0, 0, 0), down(1, 0xFFFF, 0xFFFF)), cropped));
+        assertEquals(1, planner.event(0).pointerCount);
+        assertEquals(120f, planner.event(0).xs[0], PIXEL);
+        assertEquals(240f, planner.event(0).ys[0], PIXEL);
+        assertEquals(2, planner.event(1).pointerCount);
+        assertEquals(120f + 800f - 1f, planner.event(1).xs[1], PIXEL);
+        assertEquals(240f + 1200f - 1f, planner.event(1).ys[1], PIXEL);
+        planner.cancelAll(NOW);
+    }
+
+    @Test
     void adr0114EveryEventOfAGestureLeadsTheClockByTheLead() {
         final TouchPlanner leading = new TouchPlanner(5);
         assertEquals(1, leading.plan(frame(1, down(0, at(0.5), at(0.5))), SESSION_1, 1_000));

@@ -22,7 +22,8 @@ public interface EncodingSession extends AutoCloseable {
 
     interface Factory {
         EncodingSession open(EncoderLadder.Attempt attempt, DisplaySnapshot display, VideoSettings settings,
-                             boolean keyFramesOnRequest, boolean blockModelAllowed) throws EncoderException;
+                             PictureCrop picture, boolean keyFramesOnRequest, boolean blockModelAllowed)
+                throws EncoderException;
     }
 
     Output next(long deadlineNanos) throws EncoderException;

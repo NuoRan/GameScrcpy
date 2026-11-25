@@ -139,6 +139,7 @@ signals:
     void transportUsed(gs::session::TransportKind kind);
     void welcomed(const QString& manufacturer, const QString& model);
     void screenDescribed(const QSize& size, double refreshHz, int rotation);
+    void displaysDescribed(const QVariantList& displays);
     void codecsDescribed(const QStringList& codecs);
     void encodersDescribed(const QVariantList& encoders);
     void refused(gs::protocol::NoticeTopic topic, gs::protocol::ErrorCode code, const QString& message);

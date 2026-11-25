@@ -414,7 +414,7 @@
       "channel": "control",
       "direction": "toServer",
       "error": "InvalidEnum",
-      "hex": "0402000000020015"
+      "hex": "0402000000020016"
     },
     {
       "name": "notice-invalid-topic",

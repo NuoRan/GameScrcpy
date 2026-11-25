@@ -178,6 +178,31 @@ TEST_CASE("picture positions turn into touch screen positions in the display's n
     }
 }
 
+TEST_CASE("R12: a cropped picture turns into the cropped part of the phone's screen in the natural orientation")
+{
+    const TouchCrop crop{.displayWidth = 1080, .displayHeight = 2400, .x = 0, .y = 240, .width = 1080, .height = 1200};
+    const UhidPosition middle = naturalPosition(32768, 32768, 0, crop);
+    CHECK(std::abs(middle.x - 16384) <= 2);
+    CHECK(std::abs(middle.y - 11469) <= 2);
+
+    const UhidPosition topLeft = naturalPosition(0, 0, 0, crop);
+    CHECK(topLeft.x == 0);
+    CHECK(std::abs(topLeft.y - 3277) <= 2);
+
+    const UhidPosition bottomRight = naturalPosition(65535, 65535, 0, crop);
+    CHECK(std::abs(bottomRight.x - 32767) <= 2);
+    CHECK(std::abs(bottomRight.y - 19660) <= 2);
+
+    CHECK(naturalPosition(32768, 32768, 0, TouchCrop{}) == naturalPosition(32768, 32768, 0));
+    CHECK(naturalPosition(32768, 32768, 2, TouchCrop{.cropWidth = 0, .cropHeight = 100})
+          == naturalPosition(32768, 32768, 2));
+
+    const TouchCrop sideways{.displayWidth = 2400, .displayHeight = 1080, .x = 0, .y = 0, .width = 1200, .height = 1080};
+    const UhidPosition across = naturalPosition(32768, 32768, 1, sideways);
+    CHECK(std::abs(across.x - 16384) <= 2);
+    CHECK(std::abs(across.y - 8192) <= 2);
+}
+
 TEST_CASE("a phone without UHID keeps every touch on injection (HID-002)")
 {
     Rig rig(false);

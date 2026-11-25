@@ -2,6 +2,7 @@ package com.gamescrcpy.server.video;
 
 import android.annotation.SuppressLint;
 import android.graphics.ImageFormat;
+import android.graphics.Rect;
 import android.hardware.HardwareBuffer;
 import android.media.ImageReader;
 import android.media.MediaCodec;
@@ -115,7 +116,8 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
 
     @Override
     public EncodingSession open(EncoderLadder.Attempt attempt, DisplaySnapshot display, VideoSettings settings,
-                                boolean keyFramesOnRequest, boolean blockModelAllowed) throws EncoderException {
+                                PictureCrop picture, boolean keyFramesOnRequest, boolean blockModelAllowed)
+            throws EncoderException {
         final int intervalSeconds = keyFrameIntervalSeconds(keyFramesOnRequest);
         final String blockModelProblem;
         final int peak = peakFrameRate(display, settings);
@@ -124,7 +126,8 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
                     + "display refreshes");
         }
         if (blockModelAllowed && blockModelWanted(blockInput, Build.VERSION.SDK_INT, peak)) {
-            final BlockAttempt block = openBlockModel(attempt, display, settings, keyFramesOnRequest, intervalSeconds);
+            final BlockAttempt block = openBlockModel(attempt, display, settings, picture, keyFramesOnRequest,
+                    intervalSeconds);
             if (block.session() != null) {
                 return block.session();
             }
@@ -143,7 +146,7 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
         try {
             configure(codec, attempt, display, settings, keyFramesOnRequest, supportedVendorParameters(codec));
             surface = codec.createInputSurface();
-            projection = project(display, attempt, surface);
+            projection = project(display, picture, attempt, surface);
             codec.start();
             return new Session(codec, surface, projection, intervalSeconds, blockModelProblem);
         } catch (EncoderException e) {
@@ -169,7 +172,8 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
     }
 
     private BlockAttempt openBlockModel(EncoderLadder.Attempt attempt, DisplaySnapshot display,
-                                        VideoSettings settings, boolean keyFramesOnRequest, int intervalSeconds) {
+                                        VideoSettings settings, PictureCrop picture, boolean keyFramesOnRequest,
+                                        int intervalSeconds) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             return new BlockAttempt(null, null);
         }
@@ -197,7 +201,7 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
             configureBlockModel(codec, attempt, display, settings, keyFramesOnRequest, vendorParameters,
                     session.callback(), codecHandler);
             session.start();
-            projection = project(display, attempt, reader.getSurface());
+            projection = project(display, picture, attempt, reader.getSurface());
             session.attach(projection);
             Log.i(attempt.encoder() + " hands frames to the encoder through the block model");
             return new BlockAttempt(session, null);
@@ -241,8 +245,8 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
                 MediaCodec.CONFIGURE_FLAG_ENCODE | MediaCodec.CONFIGURE_FLAG_USE_BLOCK_MODEL, callback, handler);
     }
 
-    private Runnable project(DisplaySnapshot display, EncoderLadder.Attempt attempt, Surface surface)
-            throws PlatformException {
+    private Runnable project(DisplaySnapshot display, PictureCrop picture, EncoderLadder.Attempt attempt,
+                             Surface surface) throws PlatformException {
         if (independent != null && independent.owns(display.displayId())) {
             if (attempt.size().width() != display.width() || attempt.size().height() != display.height()) {
                 Log.i(attempt.encoder() + " makes " + attempt.size() + " of the " + display.width() + "x"
@@ -253,13 +257,18 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
             return () -> {
             };
         }
-        final DisplayMirror mirror = DisplayMirror.create(display, attempt.size().width(), attempt.size().height(),
-                surface);
+        final DisplayMirror mirror = DisplayMirror.create(display, rectOf(picture), attempt.size().width(),
+                attempt.size().height(), surface);
         return mirror::close;
     }
 
     static int keyFrameIntervalSeconds(boolean keyFramesOnRequest) {
         return keyFramesOnRequest ? KEY_FRAME_INTERVAL_SECONDS : FALLBACK_KEY_FRAME_INTERVAL_SECONDS;
+    }
+
+    private static Rect rectOf(PictureCrop picture) {
+        return picture.crops() ? new Rect(picture.x(), picture.y(), picture.x() + picture.width(),
+                                          picture.y() + picture.height()) : null;
     }
 
     static String formatSummary(MediaCodec codec, int keyFrameIntervalSeconds) {

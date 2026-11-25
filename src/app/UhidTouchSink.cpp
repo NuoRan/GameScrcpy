@@ -137,11 +137,12 @@ void UhidTouchSink::phaseChanged(session::SessionPhase phase)
     }
 }
 
-void UhidTouchSink::setVideo(std::uint16_t session, int rotation)
+void UhidTouchSink::setVideo(std::uint16_t session, int rotation, const TouchCrop& crop)
 {
     const std::scoped_lock lock(m_mutex);
     m_videoSession = session;
     m_rotation = rotation & 3;
+    m_crop = crop;
 }
 
 bool UhidTouchSink::usesUhid() const
@@ -184,7 +185,8 @@ bool UhidTouchSink::inject(const protocol::TouchFrame& frame)
 
 bool UhidTouchSink::touch(const protocol::TouchFrame& frame)
 {
-    return m_encoder.encode(frame, frame.videoSession != m_videoSession, m_rotation, [this](const TouchReport& report) {
+    return m_encoder.encode(frame, frame.videoSession != m_videoSession, m_rotation, m_crop,
+                            [this](const TouchReport& report) {
         protocol::UhidInput input;
         input.id = kUhidTouchId;
         input.report.assign(report.begin(), report.end());

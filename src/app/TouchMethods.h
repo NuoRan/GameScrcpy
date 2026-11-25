@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ControlChannel.h"
+#include "HidTouchscreen.h"
 
 #include <QString>
 
@@ -15,6 +16,7 @@ class ExtensionTouch : public ControlSink
 {
 public:
     virtual void setVideo(std::uint16_t session, int rotation) = 0;
+    virtual void setVideo(std::uint16_t session, int rotation, const TouchCrop& crop) = 0;
     [[nodiscard]] virtual bool fellBack() const = 0;
 };
 

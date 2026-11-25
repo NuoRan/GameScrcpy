@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ControlChannel.h"
+#include "HidTouchscreen.h"
 #include "TouchMethods.h"
 
 #include <gs/exthost/Module.h>
@@ -81,6 +82,7 @@ public:
     void detached() override;
     [[nodiscard]] bool padExternal(const input::PadPassState& state) override;
     void setVideo(std::uint16_t session, int rotation) override;
+    void setVideo(std::uint16_t session, int rotation, const TouchCrop& crop) override;
     [[nodiscard]] bool fellBack() const override;
     [[nodiscard]] bool mouse(const exthost::MouseEvent& mouse);
 
@@ -108,6 +110,7 @@ private:
     std::array<Slot, exthost::kMostContacts> m_slots{};
     std::uint16_t m_videoSession = 0;
     int m_rotation = 0;
+    TouchCrop m_crop;
     bool m_fallen = false;
     bool m_closed = false;
     std::uint32_t m_injected = 0;

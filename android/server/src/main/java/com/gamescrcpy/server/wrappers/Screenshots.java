@@ -82,7 +82,7 @@ public final class Screenshots implements ScreenshotService.Platform {
             final CountDownLatch arrived = new CountDownLatch(1);
             reader = reader(display.width(), display.height());
             reader.setOnImageAvailableListener(available -> arrived.countDown(), new Handler(thread.getLooper()));
-            mirror = DisplayMirror.create(display, display.width(), display.height(), reader.getSurface());
+            mirror = DisplayMirror.create(display, null, display.width(), display.height(), reader.getSurface());
             if (!arrived.await(FIRST_IMAGE_MILLIS, TimeUnit.MILLISECONDS)) {
                 throw new BulkRequests.Failure(ErrorCode.INTERNAL_ERROR, name + " showed no picture within "
                         + FIRST_IMAGE_MILLIS + " ms");
