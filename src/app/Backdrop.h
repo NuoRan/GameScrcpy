@@ -141,6 +141,7 @@ private:
                           qreal brightness);
 
     [[nodiscard]] QString windowSerial(const Backdrop& backdrop) const;
+    [[nodiscard]] QRect screenRect(const Backdrop& backdrop) const;
     [[nodiscard]] QString streamingPhone() const;
     [[nodiscard]] bool streaming(const QString& serial) const;
     [[nodiscard]] QImage thumbnailOf(const QString& serial) const;

@@ -295,19 +295,23 @@ std::uintptr_t Backdrops::monitorOf(const Backdrop& backdrop) const
 void Backdrops::showPhone(Backdrop& backdrop, const QString& serial)
 {
     Phone& entry = m_phones[serial];
-    static_cast<void>(entry.throttle.offer(thumbnailOf(serial), std::chrono::steady_clock::now()));
-    if (entry.throttle.shown().isNull()) {
+    if (entry.throttle.offer(thumbnailOf(serial), std::chrono::steady_clock::now())) {
+        entry.key = QStringLiteral("phone/") + serial;
+        BackdropImageProvider::publish(entry.key, entry.throttle.shown());
+        entry.brightness = brightestLuma(entry.throttle.shown());
+    }
+    if (entry.key.isEmpty()) {
         showSolid(backdrop);
         return;
     }
-    entry.key = QStringLiteral("phone/") + serial;
-    BackdropImageProvider::publish(entry.key, entry.throttle.shown());
-    entry.brightness = brightestLuma(entry.throttle.shown());
-    const QRect monitor = backdrop.window() != nullptr && backdrop.window()->screen() != nullptr
-                              ? backdrop.window()->screen()->geometry()
-                              : QRect();
-    backdrop.apply(BackdropKind::Phone, QUrl(QStringLiteral("image://backdrop/") + entry.key), monitor,
-                   entry.brightness, serial);
+    backdrop.apply(BackdropKind::Phone, QUrl(QStringLiteral("image://backdrop/") + entry.key),
+                   screenRect(backdrop), entry.brightness, serial);
+}
+
+QRect Backdrops::screenRect(const Backdrop& backdrop) const
+{
+    const QWindow* window = backdrop.window();
+    return window != nullptr && window->screen() != nullptr ? window->screen()->geometry() : QRect();
 }
 
 void Backdrops::showWallpaper(Backdrop& backdrop)
