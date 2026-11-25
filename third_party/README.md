@@ -11,7 +11,7 @@
 | QWindowKit | 1.5.0（提交 `35e88f3655720ed0537c7dd1dde243bf4a70c94c`） | Apache-2.0 | 无边框窗口、Snap Layout | 源码（已删除 examples、docs） |
 | └ qmsetup | 提交 `85c6c3c783be8af8d3f2fa492748a82da8ec9bad` | MIT | QWindowKit 的构建辅助工具 | 源码（QWindowKit 子模块） |
 | └ syscmdline | 提交 `5a67673ff96acbfd894ea653fbaca872fded758a` | MIT | qmsetup 的命令行解析 | 源码（qmsetup 子模块，已删除 tests、examples） |
-| FFmpeg（avcodec、avformat、avutil、swresample） | 9.0.2 | LGPL-2.1-or-later | 视频与音频解码，D3D11VA；avformat 只开 mp4 封装与文件协议，给录像导出 MP4 | MSVC 编译的共享库 + 头文件 + 导入库；配置与校验和见 `ffmpeg/BUILDINFO.md` |
+| FFmpeg（avcodec、avformat、avutil、swresample） | 9.0.2 | LGPL-2.1-or-later | 视频与音频解码，D3D11VA；avformat 只开 mp4 与 matroska 封装（MP4、MKV、M4A、MKA）与文件协议，给录像导出 | MSVC 编译的共享库 + 头文件 + 导入库；配置与校验和见 `ffmpeg/BUILDINFO.md` |
 | └ dav1d | 1.5.4 | BSD-2-Clause | AV1 软解，静态链入 avcodec | 随 FFmpeg 构建 |
 | Lucide 图标（`lucide-static`） | 1.54.0 | ISC（源自 Feather 的图标另为 MIT） | 界面线性图标 | 只收用到的 SVG + `LICENSE`；`tools/gen_icons.py` 转成 QML 路径；来源包校验和见 `lucide/BUILDINFO.md` |
 | QR Code generator（Nayuki，C++ 版） | v1.8.0 | MIT | 二维码配对的二维码 | 源码两个文件 + `LICENSE`，原样未改；校验和见 `qrcodegen/BUILDINFO.md` |

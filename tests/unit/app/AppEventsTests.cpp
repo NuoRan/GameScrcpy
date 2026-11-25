@@ -19,6 +19,8 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QFile>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QObject>
 #include <QString>
@@ -665,6 +667,41 @@ TEST_CASE("ADR-0112: a recording publishes recording.started with its folder whe
         CHECK(ended[0].value["path"] == folder.toStdString());
         CHECK(info.value(QStringLiteral("folder")).toString() == folder);
         CHECK(ended[0].value["durationMs"].is_number_integer());
+    }
+    if (had) {
+        qputenv("GS_DATA_DIR", before);
+    } else {
+        qunsetenv("GS_DATA_DIR");
+    }
+}
+
+TEST_CASE("R12: a recording writes its format and whether it keeps only the sound into its folder")
+{
+    QtScope qt;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QByteArray before = qgetenv("GS_DATA_DIR");
+    const bool had = qEnvironmentVariableIsSet("GS_DATA_DIR");
+    qputenv("GS_DATA_DIR", root.path().toUtf8());
+    {
+        app::AppSettings settings(fs::path(root.path().toStdWString()) / "settings");
+        app::Recordings recordings(settings);
+        app::RecordingStart start;
+        start.serial = QStringLiteral("S1");
+        start.phone = QStringLiteral("Pixel 8");
+        start.container = gs::record::Container::Mkv;
+        start.soundOnly = true;
+        const auto recorder = recordings.start(std::move(start));
+        REQUIRE(recorder.has_value());
+        CHECK((*recorder)->problem().empty());
+        const QVariantMap info = recordings.stop(QStringLiteral("S1"));
+        const QString folder = info.value(QStringLiteral("folder")).toString();
+        REQUIRE_FALSE(folder.isEmpty());
+        QFile file(QDir(folder).filePath(QStringLiteral("recording.json")));
+        REQUIRE(file.open(QIODevice::ReadOnly));
+        const QJsonObject recorded = QJsonDocument::fromJson(file.readAll()).object();
+        CHECK(recorded.value(QStringLiteral("container")).toString() == QStringLiteral("mkv"));
+        CHECK(recorded.value(QStringLiteral("soundOnly")).toBool());
     }
     if (had) {
         qputenv("GS_DATA_DIR", before);

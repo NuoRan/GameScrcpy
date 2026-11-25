@@ -62,8 +62,12 @@ struct Recorder::State {
     std::size_t queued = 0;
     bool stopping = false;
     std::optional<Microseconds> endedAt;
+    std::optional<Microseconds> limitAt;
     std::string problem;
     RecordingProblem problemCode = RecordingProblem::None;
+    RecordingNotice notice = RecordingNotice::None;
+    bool eventsWarned = false;
+    bool operationsWarned = false;
     Track video;
     Track audio;
     std::optional<std::int64_t> videoStartPtsUs;
@@ -89,6 +93,21 @@ struct Recorder::State {
         queue.clear();
         queued = 0;
     }
+
+    void end(RecordingProblem code, std::string reason, std::optional<Microseconds> at = std::nullopt)
+    {
+        if (problem.empty()) {
+            problem = std::move(reason);
+            problemCode = code;
+        }
+        if (!stopping) {
+            stopping = true;
+            endedAt = at.value_or(now());
+        }
+        wake.notify_all();
+    }
+
+    [[nodiscard]] bool wanted() const noexcept { return notice == RecordingNotice::None; }
 
     bool enqueue(protocol::MediaChannel channel, const protocol::MediaPacket& packet, Track& track)
     {
@@ -120,6 +139,34 @@ struct Recorder::State {
         session.omittedOperations = omittedOperations;
     }
 
+    [[nodiscard]] std::size_t mostEvents() const noexcept { return std::min(options.mostEvents, script::kMostSessionEvents); }
+    [[nodiscard]] std::size_t mostOperations() const noexcept
+    {
+        return std::min(options.mostOperations, script::kMostSessionOperations);
+    }
+
+    [[nodiscard]] bool nearlyFull(std::size_t used, std::size_t most) const noexcept
+    {
+        return most > 0 && used * 10 >= most * 9;
+    }
+
+    [[nodiscard]] bool overTime() const
+    {
+        return limitAt && now() >= *limitAt;
+    }
+
+    void endForLimit()
+    {
+        end(RecordingProblem::LimitReached, "the recording reached the time it was set to stop at");
+    }
+
+    void endForFull(bool events)
+    {
+        end(RecordingProblem::SessionFull,
+            events ? "the recording holds as many events as one session file takes"
+                   : "the recording holds as many operations as one session file takes");
+    }
+
     void write()
     {
         std::array<std::ofstream, 2> files;
@@ -132,7 +179,16 @@ struct Recorder::State {
             bool finishing = false;
             {
                 std::unique_lock lock(mutex);
-                wake.wait_until(lock, due, [this] { return !queue.empty() || stopping; });
+                Steady::time_point wakeAt = due;
+                if (limitAt) {
+                    const Microseconds left = *limitAt - now();
+                    if (left <= Microseconds{0}) {
+                        endForLimit();
+                    } else {
+                        wakeAt = std::min(wakeAt, Steady::now() + std::chrono::duration_cast<Steady::duration>(left));
+                    }
+                }
+                wake.wait_until(lock, wakeAt, [this] { return !queue.empty() || stopping; });
                 batch.swap(queue);
                 queued = 0;
                 finishing = stopping;
@@ -212,6 +268,9 @@ Expected<std::shared_ptr<Recorder>, RecordingStartProblem> Recorder::start(Recor
     state->clock = options.clock != nullptr ? options.clock : std::make_shared<SteadyClock>();
     state->options = std::move(options);
     state->start = state->clock->now();
+    if (state->options.limit.count() > 0) {
+        state->limitAt = state->options.limit;
+    }
     script::Session first;
     state->header(first, Microseconds{0});
     if (const std::error_code written = platform::writeFileAtomically(state->options.folder / pathOf(kSessionFile),
@@ -232,6 +291,13 @@ void Recorder::video(const protocol::MediaPacket& packet)
     State& state = *m_state;
     const std::scoped_lock lock(state.mutex);
     if (state.stopping || !state.problem.empty()) {
+        return;
+    }
+    if (state.options.soundOnly) {
+        return;
+    }
+    if (state.overTime()) {
+        state.endForLimit();
         return;
     }
     Track& track = state.video;
@@ -335,6 +401,10 @@ void Recorder::audio(const protocol::MediaPacket& packet)
     if (state.stopping || !state.problem.empty()) {
         return;
     }
+    if (state.overTime()) {
+        state.endForLimit();
+        return;
+    }
     Track& track = state.audio;
     switch (packet.header.kind) {
     case protocol::MediaKind::Session:
@@ -365,11 +435,22 @@ void Recorder::event(script::SessionEventKind kind, std::string id, bool value)
     if (state.stopping || id.empty()) {
         return;
     }
-    if (state.events.size() >= script::kMostSessionEvents) {
+    const std::size_t most = state.mostEvents();
+    if (state.events.size() >= most) {
         ++state.omittedEvents;
         return;
     }
     state.events.push_back(script::SessionEvent{.at = state.now(), .kind = kind, .id = std::move(id), .value = value});
+    if (state.events.size() == most) {
+        state.endForFull(true);
+        return;
+    }
+    if (!state.eventsWarned && state.nearlyFull(state.events.size(), most)) {
+        state.eventsWarned = true;
+        if (state.wanted()) {
+            state.notice = RecordingNotice::EventsNearlyFull;
+        }
+    }
 }
 
 void Recorder::operation(script::SessionAction action)
@@ -379,11 +460,22 @@ void Recorder::operation(script::SessionAction action)
     if (state.stopping) {
         return;
     }
-    if (state.operations.size() >= script::kMostSessionOperations) {
+    const std::size_t most = state.mostOperations();
+    if (state.operations.size() >= most) {
         ++state.omittedOperations;
         return;
     }
     state.operations.push_back(script::SessionOperation{.at = state.now(), .action = std::move(action)});
+    if (state.operations.size() == most) {
+        state.endForFull(false);
+        return;
+    }
+    if (!state.operationsWarned && state.nearlyFull(state.operations.size(), most)) {
+        state.operationsWarned = true;
+        if (state.wanted()) {
+            state.notice = RecordingNotice::OperationsNearlyFull;
+        }
+    }
 }
 
 Microseconds Recorder::elapsed() const
@@ -414,6 +506,14 @@ RecordingProblem Recorder::problemCode() const
 {
     const std::scoped_lock lock(m_state->mutex);
     return m_state->problemCode;
+}
+
+RecordingNotice Recorder::takeNotice()
+{
+    const std::scoped_lock lock(m_state->mutex);
+    const RecordingNotice taken = m_state->notice;
+    m_state->notice = RecordingNotice::None;
+    return taken;
 }
 
 const std::filesystem::path& Recorder::folder() const noexcept

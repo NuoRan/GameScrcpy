@@ -592,6 +592,29 @@ Item {
                         objectName: "recordingLocation"
                         path: "capture.folder"
                     }
+                    SelectSetting {
+                        objectName: "recordingContainer"
+                        path: "capture.container"
+                        labels: ({ mp4: qsTr("MP4"), mkv: qsTr("MKV") })
+                    }
+                    SwitchSetting {
+                        objectName: "recordingSoundOnly"
+                        path: "capture.soundOnly"
+                    }
+                    SelectSetting {
+                        id: recordingLimit
+
+                        objectName: "recordingLimit"
+                        path: "capture.limit"
+                        labels: ({ off: qsTr("Off"), "5": qsTr("5 minutes"), "10": qsTr("10 minutes"),
+                                   "30": qsTr("30 minutes"), "60": qsTr("1 hour"), custom: qsTr("Custom…") })
+                    }
+                    NumberSetting {
+                        objectName: "recordingLimitMinutes"
+                        path: "capture.limitMinutes"
+                        unit: qsTr("min")
+                        shown: recordingLimit.value === "custom"
+                    }
                 }
 
                 SettingCard {

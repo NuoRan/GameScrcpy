@@ -127,14 +127,32 @@ constexpr int kMostListed = 100;
 
 void writeRecordingInfo(const QString& folder, const RecordingStart& start)
 {
-    const QJsonObject info{{QStringLiteral("serial"), start.serial},
-                           {QStringLiteral("phone"), start.phone},
-                           {QStringLiteral("profileId"), start.profileId},
-                           {QStringLiteral("profileName"), start.profileName}};
+    const QJsonObject info{
+        {QStringLiteral("serial"), start.serial},
+        {QStringLiteral("phone"), start.phone},
+        {QStringLiteral("profileId"), start.profileId},
+        {QStringLiteral("profileName"), start.profileName},
+        {QStringLiteral("container"),
+         QString::fromLatin1(record::containerExtension(start.container, false).data(),
+                             static_cast<qsizetype>(record::containerExtension(start.container, false).size()))},
+        {QStringLiteral("soundOnly"), start.soundOnly}};
     QSaveFile file(QDir(folder).filePath(QString::fromLatin1(kInfoFile)));
     if (!file.open(QIODevice::WriteOnly) || file.write(QJsonDocument(info).toJson()) < 0 || !file.commit()) {
         qWarning("could not write %s in %s", kInfoFile, qUtf8Printable(QDir::toNativeSeparators(folder)));
     }
+}
+
+record::Container containerOf(const QJsonObject& recorded, const settings::Settings& chosen)
+{
+    const QString named = recorded.value(QStringLiteral("container")).toString();
+    if (named == u"matroska" || named == u"mkv") {
+        return record::Container::Mkv;
+    }
+    if (named == u"mp4") {
+        return record::Container::Mp4;
+    }
+    return chosen.capture.container == settings::RecordingContainer::Mkv ? record::Container::Mkv
+                                                                        : record::Container::Mp4;
 }
 
 QJsonObject readRecordingInfo(const QString& folder)
@@ -623,7 +641,10 @@ Expected<std::shared_ptr<record::Recorder>, ProblemText::Message> Recordings::st
     auto recorder = record::Recorder::start(record::RecorderOptions{.folder = pathOf(folder),
                                                                     .device = begin.device,
                                                                     .startedAtMs = now.toMSecsSinceEpoch(),
-                                                                    .frameRate = begin.frameRate});
+                                                                    .frameRate = begin.frameRate,
+                                                                    .limit = std::chrono::duration_cast<
+                                                                        std::chrono::microseconds>(begin.limit),
+                                                                    .soundOnly = begin.soundOnly});
     if (!recorder) {
         return makeUnexpected(ProblemText::forRecording(recorder.error().code,
                                                         QString::fromStdString(recorder.error().text)));
@@ -728,7 +749,12 @@ void Recordings::stopAll()
 
 void Recordings::tick()
 {
+    struct Note {
+        QString serial;
+        QString text;
+    };
     std::vector<std::pair<QString, ProblemText::Message>> broken;
+    std::vector<Note> notices;
     for (const auto& [serial, run] : m_runs) {
         if (run->start.thumbnail) {
             run->thumbnails.offer(run->start.thumbnail());
@@ -736,6 +762,19 @@ void Recordings::tick()
         if (const std::string problem = run->recorder->problem(); !problem.empty()) {
             broken.emplace_back(serial,
                                 ProblemText::forRecording(run->recorder->problemCode(), QString::fromStdString(problem)));
+            continue;
+        }
+        switch (run->recorder->takeNotice()) {
+        case record::RecordingNotice::EventsNearlyFull:
+            notices.push_back({serial, tr("This recording is nearly at the most events one session file holds, so it "
+                                          "stops when it reaches that many")});
+            break;
+        case record::RecordingNotice::OperationsNearlyFull:
+            notices.push_back({serial, tr("This recording is nearly at the most operations one session file holds, "
+                                          "so it stops when it reaches that many")});
+            break;
+        case record::RecordingNotice::None:
+            break;
         }
     }
     for (const auto& [serial, problem] : broken) {
@@ -743,19 +782,42 @@ void Recordings::tick()
                  qUtf8Printable(problem.hasDetail() ? problem.detail : problem.summary));
         emit failed(serial, problem.summary);
     }
+    for (const Note& note : notices) {
+        qInfo("recording of %s: %s", qUtf8Printable(note.serial), qUtf8Printable(note.text));
+        emit notice(note.serial, note.text);
+    }
 }
 
 void Recordings::exportVideo(const QString& folder, const QString& serial)
+{
+    record::ExportOptions options;
+    const QJsonObject recorded = readRecordingInfo(QDir::cleanPath(QDir::fromNativeSeparators(folder)));
+    options.container = containerOf(recorded, m_settings.effective({}));
+    options.audioOnly = recorded.value(QStringLiteral("soundOnly")).toBool();
+    exportAs(folder, serial, options);
+}
+
+void Recordings::exportSound(const QString& folder, const QString& serial)
+{
+    record::ExportOptions options;
+    options.container = containerOf(readRecordingInfo(QDir::cleanPath(QDir::fromNativeSeparators(folder))),
+                                    m_settings.effective({}));
+    options.audioOnly = true;
+    exportAs(folder, serial, options);
+}
+
+void Recordings::exportAs(const QString& folder, const QString& serial, record::ExportOptions options)
 {
     const QString clean = QDir::cleanPath(QDir::fromNativeSeparators(folder));
     if (clean.isEmpty() || m_exporting.contains(clean)) {
         return;
     }
     m_exporting.insert(clean);
-    qInfo("exporting %s as MP4", qUtf8Printable(QDir::toNativeSeparators(clean)));
+    qInfo("exporting %s as %s", qUtf8Printable(QDir::toNativeSeparators(clean)),
+          options.audioOnly ? (options.container == record::Container::Mkv ? "MKA" : "M4A") : "video");
     const QPointer<Recordings> self(this);
-    QThreadPool::globalInstance()->start([self, clean, serial] {
-        auto made = record::exportMp4(pathOf(clean));
+    QThreadPool::globalInstance()->start([self, clean, serial, options] {
+        auto made = record::exportMedia(pathOf(clean), options);
         QMetaObject::invokeMethod(
             QCoreApplication::instance(),
             [self, clean, serial, made = std::move(made)] {
@@ -770,14 +832,17 @@ void Recordings::exportVideo(const QString& folder, const QString& serial)
                     return;
                 }
                 const QString first = QString::fromStdWString(made->front().file.wstring());
-                qInfo("exported %s into %zu MP4 file(s)", qUtf8Printable(QDir::toNativeSeparators(clean)),
+                qInfo("exported %s into %zu file(s)", qUtf8Printable(QDir::toNativeSeparators(clean)),
                       made->size());
+                const QFileInfo shown(first);
                 QString text =
-                    made->size() == 1
-                        ? tr("Saved the video %1").arg(QFileInfo(first).fileName())
-                        : tr("Saved %n video(s): the picture changed size while recording, so each part is a video of "
-                             "its own",
-                             "", static_cast<int>(made->size()));
+                    options.audioOnly
+                        ? tr("Saved the sound %1").arg(shown.fileName())
+                        : made->size() == 1
+                              ? tr("Saved the video %1").arg(shown.fileName())
+                              : tr("Saved %n video(s): the picture changed size while recording, so each part is a "
+                                   "video of its own",
+                                   "", static_cast<int>(made->size()));
                 if (made->back().truncated) {
                     const qint64 lengthMs = exportedMilliseconds(*made);
                     qWarning("exporting %s: the recording is incomplete, so only %lld ms of it were exported",

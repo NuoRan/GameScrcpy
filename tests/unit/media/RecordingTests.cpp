@@ -622,7 +622,210 @@ TEST_CASE("R11: a recording that holds more events than one session file does sa
     CHECK(opened->session.omittedOperations == 0);
 }
 
-TEST_CASE("recording: a recording killed at any moment keeps a readable session and whole packets")
+TEST_CASE("R12: a recording warns once as it nears the most events one session file holds, then stops by itself when it reaches that many")
+{
+    const Folder root;
+    const auto clock = std::make_shared<ManualClock>();
+    auto started = record::Recorder::start(record::RecorderOptions{.folder = root.path() / "nearly.gsrec",
+                                                                   .mostEvents = 10,
+                                                                   .mostOperations = 10,
+                                                                   .clock = clock});
+    REQUIRE(started);
+    const std::shared_ptr<record::Recorder> recorder = *started;
+    for (int index = 0; index < 8; ++index) {
+        recorder->event(script::SessionEventKind::Press, "fire");
+        CHECK(recorder->takeNotice() == record::RecordingNotice::None);
+    }
+    recorder->event(script::SessionEventKind::Press, "fire");
+    CHECK(recorder->takeNotice() == record::RecordingNotice::EventsNearlyFull);
+    CHECK(recorder->takeNotice() == record::RecordingNotice::None);
+    CHECK(recorder->problem().empty());
+    recorder->event(script::SessionEventKind::Press, "fire");
+    CHECK(recorder->problemCode() == record::RecordingProblem::SessionFull);
+    CHECK_FALSE(recorder->problem().empty());
+    CHECK(recorder->takeNotice() == record::RecordingNotice::None);
+    recorder->event(script::SessionEventKind::Press, "fire");
+    const record::RecorderSummary summary = recorder->stop();
+    CHECK(summary.problemCode == record::RecordingProblem::SessionFull);
+    CHECK(summary.events == 10);
+    CHECK(summary.omittedEvents == 0);
+    CHECK_FALSE(summary.problem.empty());
+}
+
+TEST_CASE("R12: a recording stops by itself at the length it was set to, and says why")
+{
+    const Folder root;
+    const auto clock = std::make_shared<ManualClock>(Microseconds{1'000'000});
+    auto started = record::Recorder::start(record::RecorderOptions{.folder = root.path() / "timed.gsrec",
+                                                                   .limit = std::chrono::minutes{5},
+                                                                   .clock = clock});
+    REQUIRE(started);
+    const std::shared_ptr<record::Recorder> recorder = *started;
+    recorder->event(script::SessionEventKind::Press, "fire");
+    CHECK(recorder->problem().empty());
+    clock->advance(std::chrono::minutes{5} - Microseconds{1});
+    recorder->operation(record::textOf("x"));
+    CHECK(recorder->problem().empty());
+    clock->advance(Microseconds{1});
+    recorder->operation(record::textOf("x"));
+    CHECK(recorder->problemCode() == record::RecordingProblem::LimitReached);
+    const record::RecorderSummary summary = recorder->stop();
+    CHECK(summary.problemCode == record::RecordingProblem::LimitReached);
+    CHECK(summary.durationMs == std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::minutes{5}).count());
+    CHECK(summary.operations == 1);
+}
+
+TEST_CASE("R12: a recording set to record the sound only keeps the sound packets and leaves the picture out")
+{
+    const std::vector<std::uint8_t> original = readBytes(media("emulator_h264.media"));
+    const std::vector<MediaPacket> packets = packetsOf(original);
+    REQUIRE_FALSE(packets.empty());
+    const Folder root;
+    auto started = record::Recorder::start(
+        record::RecorderOptions{.folder = root.path() / "sound.gsrec", .soundOnly = true});
+    REQUIRE(started);
+    const std::shared_ptr<record::Recorder> recorder = *started;
+    for (const MediaPacket& packet : packets) {
+        recorder->video(packet);
+    }
+    const std::array<std::uint8_t, 2> config{0x11, 0x90};
+    const std::array<std::uint8_t, 4> clip{0x21, 0x10, 0x04, 0x60};
+    MediaPacket session;
+    session.header.kind = MediaKind::Session;
+    session.header.session = 3;
+    session.session = record::aacSessionInfo(48'000, 2);
+    recorder->audio(session);
+    MediaPacket configured;
+    configured.header.kind = MediaKind::Config;
+    configured.header.session = 3;
+    configured.payload.assign(config.begin(), config.end());
+    recorder->audio(configured);
+    MediaPacket frame;
+    frame.header.kind = MediaKind::Frame;
+    frame.header.keyFrame = true;
+    frame.header.session = 3;
+    frame.payload.assign(clip.begin(), clip.end());
+    recorder->audio(frame);
+    const record::RecorderSummary summary = recorder->stop();
+    CHECK(summary.problem.empty());
+    CHECK_FALSE(summary.video);
+    CHECK(summary.audio);
+    const auto opened = record::openRecording(root.path() / "sound.gsrec");
+    REQUIRE(opened);
+    CHECK(opened->session.video.empty());
+    CHECK(opened->session.audio == std::string(record::kAudioFile));
+    CHECK_FALSE(fs::exists(root.path() / "sound.gsrec" / record::kVideoFile));
+
+    record::MediaReader sound(root.path() / "sound.gsrec" / record::kAudioFile, MediaChannel::Audio);
+    REQUIRE(sound.opened());
+    std::size_t heard = 0;
+    while (sound.next()) {
+        ++heard;
+    }
+    CHECK(heard >= 2);
+}
+
+TEST_CASE("R12: a session with no sound cannot be set to record the sound only")
+{
+    CHECK(record::containerExtension(record::Container::Mkv, true) == "mka");
+    const Folder root;
+    auto started = record::Recorder::start(
+        record::RecorderOptions{.folder = root.path() / "silent.gsrec", .soundOnly = true});
+    REQUIRE(started);
+    const std::shared_ptr<record::Recorder> recorder = *started;
+    const record::RecorderSummary summary = recorder->stop();
+    CHECK_FALSE(summary.video);
+    CHECK_FALSE(summary.audio);
+}
+
+TEST_CASE("R12: the export takes the same path for MP4 and MKV, and only the format name and the extension differ")
+{
+    const std::vector<std::uint8_t> original = readBytes(media("emulator_h264.media"));
+    const std::vector<MediaPacket> packets = packetsOf(original);
+    std::int64_t first = -1;
+    std::int64_t last = 0;
+    for (const MediaPacket& packet : packets) {
+        if (packet.header.kind == MediaKind::Frame) {
+            first = first < 0 ? packet.header.ptsUs : first;
+            last = packet.header.ptsUs;
+        }
+    }
+    REQUIRE(first >= 0);
+    const Folder root;
+    const fs::path recording = root.path() / "formats.gsrec";
+    writeBytes(recording / "video.media", original);
+    writeText(recording / "session.json", sessionText(first, (last - first) / 1000 + 100));
+
+    CHECK(record::containerName(record::Container::Mp4) == "mp4");
+    CHECK(record::containerName(record::Container::Mkv) == "matroska");
+    CHECK(record::containerExtension(record::Container::Mp4, false) == "mp4");
+    CHECK(record::containerExtension(record::Container::Mkv, false) == "mkv");
+    CHECK(record::containerExtension(record::Container::Mp4, true) == "m4a");
+    CHECK(record::containerExtension(record::Container::Mkv, true) == "mka");
+
+    const auto asMp4 = record::exportMedia(recording, record::ExportOptions{.container = record::Container::Mp4});
+    REQUIRE_MESSAGE(asMp4, (asMp4 ? std::string() : asMp4.error()));
+    REQUIRE(asMp4->size() == 1);
+    CHECK(asMp4->front().file == root.path() / "formats.mp4");
+    const std::vector<std::uint8_t> mp4 = readBytes(asMp4->front().file);
+    const std::vector<Box> mp4Top = boxesIn(mp4);
+    CHECK(std::ranges::any_of(mp4Top, [](const Box& box) { return box.type == "ftyp"; }));
+
+    const auto asMkv = record::exportMedia(recording, record::ExportOptions{.container = record::Container::Mkv});
+    REQUIRE_MESSAGE(asMkv, (asMkv ? std::string() : asMkv.error()));
+    REQUIRE(asMkv->size() == 1);
+    CHECK(asMkv->front().file == root.path() / "formats.mkv");
+    const std::vector<std::uint8_t> mkv = readBytes(asMkv->front().file);
+    REQUIRE(mkv.size() > 4);
+    constexpr std::array<std::uint8_t, 4> kMatroskaMagic{0x1A, 0x45, 0xDF, 0xA3};
+    CHECK(std::ranges::equal(std::span(mkv).first(4), kMatroskaMagic));
+    CHECK(asMkv->front().width == asMp4->front().width);
+    CHECK(asMkv->front().height == asMp4->front().height);
+    CHECK(std::abs(asMkv->front().durationUs - asMp4->front().durationUs) <= 33'333);
+}
+
+TEST_CASE("R12: a recording of the sound only exports its sound, without a picture")
+{
+    const Folder root;
+    const fs::path recording = root.path() / "sound.gsrec";
+    std::vector<std::uint8_t> audio;
+    const auto put = [&audio](const gs::Expected<gs::protocol::Bytes, gs::protocol::EncodeError>& bytes) {
+        REQUIRE(bytes);
+        audio.insert(audio.end(), bytes->begin(), bytes->end());
+    };
+    put(gs::protocol::encodeAudioSession(1, gs::protocol::AudioSessionInfo{.sampleRate = 48'000, .channels = 2}));
+    put(gs::protocol::encodeMediaConfig(MediaChannel::Audio, 1, opusHead()));
+    for (int index = 0; index < 50; ++index) {
+        put(gs::protocol::encodeMediaFrame(MediaChannel::Audio, 1, gs::protocol::MediaFrameFlags{.keyFrame = true},
+                                           static_cast<std::int64_t>(index) * 20'000, 0, opusPacket()));
+    }
+    writeBytes(recording / record::kAudioFile, audio);
+    writeText(recording / "session.json",
+              std::format(R"({{"format": "gamescrcpy.session", "version": 2,
+        "device": {{"model": "Emulator", "android": 15}},
+        "startedAt": "2026-11-04T12:00:00Z", "frameRate": 30, "audio": "{}", "durationMs": 1000}})",
+                         record::kAudioFile));
+
+    const auto exported = record::exportMedia(
+        recording, record::ExportOptions{.container = record::Container::Mkv, .audioOnly = true});
+    REQUIRE_MESSAGE(exported, (exported ? std::string() : exported.error()));
+    REQUIRE(exported->size() == 1);
+    CHECK(exported->front().file == root.path() / "sound.mka");
+    CHECK(exported->front().audio);
+    CHECK(exported->front().width == 0);
+    CHECK(exported->front().height == 0);
+    const std::vector<std::uint8_t> bytes = readBytes(exported->front().file);
+    REQUIRE(bytes.size() > 4);
+    constexpr std::array<std::uint8_t, 4> kMatroskaMagic{0x1A, 0x45, 0xDF, 0xA3};
+    CHECK(std::ranges::equal(std::span(bytes).first(4), kMatroskaMagic));
+
+    const auto asM4a = record::exportMedia(
+        recording, record::ExportOptions{.container = record::Container::Mp4, .audioOnly = true});
+    REQUIRE_MESSAGE(asM4a, (asM4a ? std::string() : asM4a.error()));
+    CHECK(asM4a->front().file == root.path() / "sound.m4a");
+    const std::vector<std::uint8_t> m4a = readBytes(asM4a->front().file);
+    CHECK(std::ranges::any_of(boxesIn(m4a), [](const Box& box) { return box.type == "ftyp"; }));
+}
 {
     const Folder root;
     std::mt19937 random(20261104);

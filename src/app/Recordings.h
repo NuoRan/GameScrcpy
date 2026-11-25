@@ -6,6 +6,7 @@
 #include "ScriptRuntime.h"
 
 #include <gs/base/Expected.h>
+#include <gs/record/Mp4Export.h>
 #include <gs/script/Services.h>
 
 #include <QDateTime>
@@ -20,6 +21,7 @@
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -108,6 +110,9 @@ struct RecordingStart {
     QString profileId;
     QString profileName;
     bool sound = false;
+    bool soundOnly = false;
+    record::Container container = record::Container::Mp4;
+    std::chrono::milliseconds limit{0};
     script::DeviceInfo device;
     double frameRate = 60.0;
     std::function<QImage()> thumbnail;
@@ -154,6 +159,7 @@ public:
     void stopAll();
 
     Q_INVOKABLE void exportVideo(const QString& folder, const QString& serial);
+    Q_INVOKABLE void exportSound(const QString& folder, const QString& serial);
     Q_INVOKABLE void showInFolder(const QString& path) const;
     Q_INVOKABLE QString folderOf(const QUrl& url) const;
     Q_INVOKABLE QVariantMap turnIntoTask(const QString& folder, const QString& profileId);
@@ -169,6 +175,7 @@ public:
 signals:
     void locationChanged();
     void failed(const QString& serial, const QString& problem);
+    void notice(const QString& serial, const QString& text);
     void exported(const QString& serial, bool ok, const QString& text, const QString& shown);
     void testSaved(int ticket, bool ok, const QString& text);
     void recordingsListed(int ticket, const QVariantList& recordings);
@@ -179,6 +186,7 @@ private:
     struct ExportRun;
 
     void tick();
+    void exportAs(const QString& folder, const QString& serial, record::ExportOptions options);
     void exportNext(const std::shared_ptr<ExportRun>& run);
 
     static inline Recordings* s_instance = nullptr;

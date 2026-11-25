@@ -787,6 +787,49 @@ TEST_CASE("R10: a capture device remembers that it is hidden from the devices pa
     CHECK(old.document.byId.at("capture-1a2b").capture.kind == CaptureKind::NotCaptureCard);
 }
 
+TEST_CASE("R12: the recording format and the length it stops at are settings of the recording group")
+{
+    const Entry* container = findSetting("capture.container");
+    REQUIRE(container != nullptr);
+    CHECK(container->kind == Kind::Choice);
+    CHECK(container->page == Page::Video);
+    CHECK(container->choices == std::vector<std::string_view>{"mp4", "mkv"});
+    CHECK(container->defaultValue == Value(std::string("mp4")));
+
+    const Entry* limit = findSetting("capture.limit");
+    REQUIRE(limit != nullptr);
+    CHECK(limit->kind == Kind::Choice);
+    CHECK(limit->page == Page::Video);
+    CHECK(limit->choices == std::vector<std::string_view>{"off", "5", "10", "30", "60", "custom"});
+    CHECK(limit->defaultValue == Value(std::string("off")));
+
+    const Entry* minutes = findSetting("capture.limitMinutes");
+    REQUIRE(minutes != nullptr);
+    CHECK(minutes->kind == Kind::Integer);
+    CHECK(minutes->min == 1);
+    CHECK(minutes->max == Capture::kLongestLimitMinutes);
+
+    const Entry* soundOnly = findSetting("capture.soundOnly");
+    REQUIRE(soundOnly != nullptr);
+    CHECK(soundOnly->kind == Kind::Boolean);
+    CHECK(soundOnly->defaultValue == Value(false));
+
+    Capture capture;
+    capture.limit = RecordingLimit::Off;
+    CHECK(recordingLimitMinutes(capture) == 0);
+    for (const auto& [name, expected] :
+         std::array{std::pair{RecordingLimit::M5, 5}, std::pair{RecordingLimit::M10, 10},
+                    std::pair{RecordingLimit::M30, 30}, std::pair{RecordingLimit::M60, 60}}) {
+        capture.limit = name;
+        CHECK(recordingLimitMinutes(capture) == expected);
+    }
+    capture.limit = RecordingLimit::Custom;
+    capture.limitMinutes = 17;
+    CHECK(recordingLimitMinutes(capture) == 17);
+    capture.limitMinutes = 0;
+    CHECK(recordingLimitMinutes(capture) == 1);
+}
+
 TEST_CASE("ADR-0108: files written before picture sources read as they did")
 {
     const Loaded<Settings> settings = load<Settings>(R"({"format": "gamescrcpy.settings", "version": 1,)"

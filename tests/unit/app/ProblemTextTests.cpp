@@ -102,6 +102,19 @@ TEST_CASE("R10: no two problem codes share a template")
     }
 }
 
+TEST_CASE("R12: a recording that runs to its length or fills its session file is reported with its own reason")
+{
+    const Application application;
+    CHECK(ProblemText::forRecording(gs::record::RecordingProblem::LimitReached, {}).code ==
+          QStringLiteral("record.time-limit"));
+    CHECK(ProblemText::forRecording(gs::record::RecordingProblem::SessionFull, {}).code ==
+          QStringLiteral("record.session-full"));
+    CHECK(ProblemText::of("record.sound-only-needs-sound").code ==
+          QStringLiteral("record.sound-only-needs-sound"));
+    CHECK_FALSE(ProblemText::forRecording(gs::record::RecordingProblem::LimitReached, {}).summary.isEmpty());
+    CHECK_FALSE(ProblemText::forRecording(gs::record::RecordingProblem::SessionFull, {}).summary.isEmpty());
+}
+
 TEST_CASE("R10: a code the program does not know keeps the English original in the detail")
 {
     const Application application;
