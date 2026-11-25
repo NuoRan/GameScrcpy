@@ -180,7 +180,7 @@ TEST_CASE("R12: the first time the main window stays in the notification area it
     CHECK(notifications.sendStillInTray() == NoticeResult::Shown);
     REQUIRE(sent.size() == 1);
     CHECK(sent.front().notice.kind == NoticeKind::Tray);
-    CHECK(settings.effective({}).tray.stillRunningNoticeShown);
+    CHECK(settings.stillRunningNoticeShown());
 
     CHECK(notifications.sendStillInTray() == NoticeResult::Suppressed);
     CHECK(sent.size() == 1);

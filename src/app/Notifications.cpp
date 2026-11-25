@@ -3,9 +3,6 @@
 #include "AppSettings.h"
 #include "AppUpdates.h"
 #include "McpServer.h"
-#include "QtConversions.h"
-
-#include <QStringList>
 
 #include <utility>
 
@@ -243,7 +240,7 @@ NoticeResult Notifications::offerUpdate(const QString& version, const QString& n
 
 NoticeResult Notifications::sendStillInTray()
 {
-    if (m_settings.effective({}).tray.stillRunningNoticeShown) {
+    if (m_settings.stillRunningNoticeShown()) {
         return NoticeResult::Suppressed;
     }
     Notice notice;
@@ -254,7 +251,7 @@ NoticeResult Notifications::sendStillInTray()
     notice.launch = QStringLiteral("tray:show");
     const NoticeResult result = send(notice);
     if (result == NoticeResult::Shown) {
-        static_cast<void>(m_settings.setValue(QStringLiteral("tray.stillRunningNoticeShown"), true));
+        m_settings.markStillRunningNoticeShown();
     }
     return result;
 }

@@ -116,6 +116,8 @@ public:
 
     [[nodiscard]] bool mirrorToolbarHintShown() const;
     Q_INVOKABLE void markMirrorToolbarHintShown();
+    [[nodiscard]] bool stillRunningNoticeShown() const;
+    Q_INVOKABLE void markStillRunningNoticeShown();
     [[nodiscard]] bool setupGuideShown() const;
     Q_INVOKABLE void markSetupGuideShown();
     [[nodiscard]] bool disclaimerShown() const;

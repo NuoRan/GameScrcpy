@@ -61,8 +61,8 @@ Type: filesandordirs; Name: "{app}\extensions"
 Source: "{#ReleaseDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\GameScrcpy"; Filename: "{app}\GameScrcpy.exe"
-Name: "{autodesktop}\GameScrcpy"; Filename: "{app}\GameScrcpy.exe"; Tasks: desktopicon
+Name: "{autoprograms}\GameScrcpy"; Filename: "{app}\GameScrcpy.exe"; AppUserModelID: "GameScrcpy.GameScrcpy"
+Name: "{autodesktop}\GameScrcpy"; Filename: "{app}\GameScrcpy.exe"; Tasks: desktopicon; AppUserModelID: "GameScrcpy.GameScrcpy"
 
 [Registry]
 Root: HKA; Subkey: "Software\Classes\gamescrcpy"; ValueType: string; ValueName: ""; ValueData: "URL:GameScrcpy"; Flags: uninsdeletekey

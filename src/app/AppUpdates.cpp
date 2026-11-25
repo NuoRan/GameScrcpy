@@ -1,5 +1,6 @@
 #include "AppUpdates.h"
 
+#include "AiNetwork.h"
 #include "AppSettings.h"
 #include "QtConversions.h"
 
@@ -11,7 +12,6 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
-#include <QTimer>
 #include <QVariantMap>
 
 #include <array>
@@ -97,6 +97,7 @@ void AppUpdates::check()
     }
     if (m_network == nullptr) {
         m_network = new QNetworkAccessManager(this);
+        aiUseSystemProxy(*m_network);
     }
     const QUrl url(QString::fromLatin1(kLatestRelease));
     QNetworkRequest request(m_route ? m_route(url) : url);

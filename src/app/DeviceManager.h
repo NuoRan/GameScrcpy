@@ -510,7 +510,6 @@ private:
     void showTaskNotice(const QString& task, const QString& title, const QString& text);
     void showNotice(const QString& title, const QString& text, NoticeTarget target);
     void openNotice();
-    void openNoticeTarget(NoticeTarget target);
     [[nodiscard]] int runsOn(const QString& serial) const;
     platform::TrayNotice& tray();
     [[nodiscard]] std::vector<platform::TrayMenuItem> trayMenu();

@@ -853,6 +853,21 @@ void AppSettings::markMirrorToolbarHintShown()
     emit hintsChanged();
 }
 
+bool AppSettings::stillRunningNoticeShown() const
+{
+    return m_file.document().tray.stillRunningNoticeShown;
+}
+
+void AppSettings::markStillRunningNoticeShown()
+{
+    if (stillRunningNoticeShown()) {
+        return;
+    }
+    settings::Settings next = m_file.document();
+    next.tray.stillRunningNoticeShown = true;
+    m_file.update(next);
+}
+
 bool AppSettings::setupGuideShown() const
 {
     return m_file.document().hints.setupGuide;
