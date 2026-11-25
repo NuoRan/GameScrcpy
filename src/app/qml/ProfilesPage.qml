@@ -22,7 +22,12 @@ Item {
     readonly property var running: runningApps("")
     readonly property string query: search.text.trim().toLowerCase()
     readonly property int gap: Theme.space.md + Theme.space.xxs
-    readonly property int columns: Math.max(1, Math.min(3, Math.floor((content.width + gap) / (Theme.size.profileCard + gap))))
+    property string chosen
+    readonly property var chosenEntry: page.profiles.find(entry => entry.id === page.chosen) ?? null
+    readonly property bool detailShown: page.chosenEntry !== null && page.width >= Theme.size.detailPageMin
+    readonly property real listWidth: page.detailShown ? page.width - Theme.size.detailIsland : page.width
+    readonly property var inUse: page.profiles.filter(entry => page.mirrors.some(mirror => mirror.profileId === entry.id))
+    readonly property int columns: Math.max(1, Math.min(4, Math.floor((content.width + gap) / (Theme.size.profileCard + gap))))
     readonly property real cardWidth: (content.width - (columns - 1) * gap) / columns
     readonly property var gameProfiles: profiles.filter(entry => running.includes(entry.app))
     readonly property var contributed: profiles.filter(entry => entry.readOnly)
@@ -239,6 +244,7 @@ Item {
         page.filter = "all"
         search.clear()
         page.fresh = id
+        page.chosen = id
     }
 
     function showCreated(id: string, editing: bool) {
@@ -264,6 +270,15 @@ Item {
 
     onGroupsChanged: page.forgetUnshownFresh()
 
+    function keepChoice() {
+        if (page.chosenEntry !== null || page.profiles.length === 0)
+            return
+        page.chosen = (page.inUse[0] ?? page.profiles[0]).id
+    }
+
+    onProfilesChanged: page.keepChoice()
+    Component.onCompleted: page.keepChoice()
+
     onVisibleChanged: {
         if (!visible)
             fresh = ""
@@ -284,59 +299,29 @@ Item {
             filter = "all"
     }
 
-    Row {
+    PageHeader {
         id: header
 
         x: Theme.size.panelPaddingH
         y: Theme.size.panelPaddingV
-        spacing: Theme.space.lg
-
-        Text {
-            id: title
-
-            textFormat: Text.PlainText
-            text: qsTr("Profiles")
-            color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.display.size
-            font.weight: Theme.type.display.weight
-        }
-
-        Text {
-            anchors.baseline: title.baseline
-            visible: page.profiles.length > 0
-            textFormat: Text.PlainText
-            text: qsTr("%n profile(s)", "", page.profiles.length)
-            color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.body.size
-        }
-    }
-
-    Row {
-        anchors.right: parent.right
-        anchors.rightMargin: Theme.size.panelPaddingH
-        anchors.verticalCenter: header.verticalCenter
-        spacing: Theme.space.sm
-
-        SearchField {
-            id: search
-
-            anchors.verticalCenter: parent.verticalCenter
-            width: Theme.size.fieldWidth + Theme.space.xl
-            visible: page.profiles.length > 0
-            placeholderText: qsTr("Search profiles or games")
-            Keys.onEscapePressed: clear()
-        }
+        width: page.listWidth - 2 * Theme.size.panelPaddingH
+        title: qsTr("Profiles")
+        summary: page.profiles.length === 0 ? ""
+                 : page.mirrors.length > 0
+                   ? qsTr("%n profile(s)", "", page.profiles.length) + " · " + qsTr("%n in use", "", page.inUse.length)
+                   : qsTr("%n profile(s)", "", page.profiles.length)
 
         Button {
             tone: "ghost"
             iconName: "folder-open"
-            text: qsTr("Open folder")
+            toolTip: qsTr("Open folder")
             onClicked: ProfileLibrary.openFolder()
         }
 
         Button {
             objectName: "importProfile"
-            iconName: "import"
+            tone: "ghost"
+            iconName: "download"
             text: qsTr("Import…")
             onClicked: page.openImport()
         }
@@ -354,11 +339,9 @@ Item {
     Column {
         id: alerts
 
-        anchors.left: parent.left
-        anchors.right: parent.right
+        x: Theme.size.panelPaddingH
+        width: page.listWidth - 2 * Theme.size.panelPaddingH
         anchors.top: header.bottom
-        anchors.leftMargin: Theme.size.panelPaddingH
-        anchors.rightMargin: Theme.size.panelPaddingH
         anchors.topMargin: Theme.space.xl
         spacing: Theme.space.md
 
@@ -371,9 +354,186 @@ Item {
             onActionTriggered: page.failure = ""
         }
 
-        Row {
-            visible: page.profiles.length > 0 && page.filtersUseful
+        GlassPanel {
+            id: inUseBar
+
+            objectName: "profilesInUse"
+            width: parent.width
+            height: inUseColumn.implicitHeight + 2 * Theme.space.sm
+            visible: page.mirrors.length > 0
+            level: GlassPanel.Card
+            radius: Theme.radius.lg
+
+            Column {
+                id: inUseColumn
+
+                x: Theme.space.md + Theme.space.xxs
+                y: Theme.space.sm
+                width: parent.width - 2 * x
+
+                Text {
+                    topPadding: Theme.space.xxs
+                    bottomPadding: Theme.space.xxs
+                    textFormat: Text.PlainText
+                    text: qsTr("In use")
+                    color: Theme.colors.textTertiary
+                    font.pixelSize: Theme.type.micro.size
+                    font.weight: Theme.type.micro.weight
+                }
+
+                Repeater {
+                    model: page.mirrors
+
+                    delegate: RowLayout {
+                        id: inUse
+
+                        required property var modelData
+                        required property int index
+
+                        objectName: "inUseRow"
+                        width: inUseColumn.width
+                        height: Theme.size.control + Theme.space.xs
+                        spacing: Theme.space.sm
+
+                        CommandState {
+                            id: previousCommand
+
+                            command: "device.profile.previous"
+                            target: inUse.modelData.serial
+                        }
+
+                        CommandState {
+                            id: nextCommand
+
+                            command: "device.profile.next"
+                            target: inUse.modelData.serial
+                        }
+
+                        CommandState {
+                            id: keysCommand
+
+                            command: "device.keymap"
+                            target: inUse.modelData.serial
+                        }
+
+                        CommandState {
+                            id: editKeysCommand
+
+                            command: "device.editKeymap"
+                            target: inUse.modelData.serial
+                        }
+
+                        Icon {
+                            name: "smartphone"
+                            size: Theme.size.iconSmall
+                            color: Theme.colors.textSecondary
+                        }
+
+                        Text {
+                            Layout.preferredWidth: Math.min(implicitWidth, Theme.size.scopeName)
+                            textFormat: Text.PlainText
+                            text: inUse.modelData.name
+                            elide: Text.ElideRight
+                            color: Theme.colors.textPrimary
+                            font.pixelSize: Theme.type.label.size
+                            font.weight: Theme.type.label.weight
+                        }
+
+                        Button {
+                            id: inUsePick
+
+                            objectName: "inUseProfile"
+                            small: true
+                            iconName: "layers"
+                            text: inUse.modelData.profileName !== "" ? inUse.modelData.profileName : qsTr("No profile")
+                            onClicked: inUseMenu.open()
+
+                            Menu {
+                                id: inUseMenu
+
+                                y: inUsePick.height + Theme.space.xs
+
+                                Instantiator {
+                                    model: page.profiles.filter(entry => entry.error === "")
+
+                                    delegate: MenuItem {
+                                        required property var modelData
+
+                                        choice: true
+                                        chosen: modelData.id === inUse.modelData.profileId
+                                        text: modelData.name
+                                        onTriggered: DeviceManager.useProfile(inUse.modelData.serial, modelData.id)
+                                    }
+
+                                    onObjectAdded: (index, object) => inUseMenu.insertItem(index, object as Item)
+                                    onObjectRemoved: (index, object) => inUseMenu.removeItem(object as Item)
+                                }
+                            }
+                        }
+
+                        ToolbarButton {
+                            iconName: "chevron-left"
+                            text: previousCommand.title
+                            enabled: previousCommand.enabled
+                            onClicked: previousCommand.trigger()
+                        }
+
+                        ToolbarButton {
+                            iconName: "chevron-right"
+                            text: nextCommand.title
+                            enabled: nextCommand.enabled
+                            onClicked: nextCommand.trigger()
+                        }
+
+                        Item {
+                            Layout.fillWidth: true
+                        }
+
+                        Text {
+                            textFormat: Text.PlainText
+                            text: qsTr("Keys")
+                            color: Theme.colors.textSecondary
+                            font.pixelSize: Theme.type.caption.size
+                        }
+
+                        Switch {
+                            objectName: "inUseKeys"
+                            checked: keysCommand.checked
+                            enabled: keysCommand.enabled
+                            Accessible.name: keysCommand.title
+                            onToggled: keysCommand.trigger()
+                        }
+
+                        Button {
+                            small: true
+                            tone: "ghost"
+                            iconName: "pencil"
+                            text: editKeysCommand.title
+                            enabled: editKeysCommand.enabled
+                            onClicked: editKeysCommand.trigger()
+                        }
+                    }
+                }
+            }
+        }
+
+        RowLayout {
+            width: parent.width
+            visible: page.profiles.length > 0
             spacing: Theme.space.xs + Theme.space.xxs
+
+            SearchField {
+                id: search
+
+                Layout.preferredWidth: Theme.size.fieldWidth
+                placeholderText: qsTr("Search profiles or games")
+                Keys.onEscapePressed: clear()
+            }
+
+            Row {
+                Layout.fillWidth: true
+                visible: page.filtersUseful
+                spacing: Theme.space.xs + Theme.space.xxs
 
             FilterChip {
                 objectName: "allChip"
@@ -420,6 +580,7 @@ Item {
                 selected: page.filter === "problems"
                 onClicked: page.filter = "problems"
             }
+            }
         }
     }
 
@@ -429,11 +590,10 @@ Item {
         objectName: "profilesList"
 
         anchors.left: parent.left
-        anchors.right: parent.right
         anchors.top: alerts.bottom
         anchors.bottom: parent.bottom
         anchors.leftMargin: Theme.size.panelPaddingH
-        anchors.rightMargin: Theme.size.panelPaddingH
+        width: page.listWidth - 2 * Theme.size.panelPaddingH
         anchors.topMargin: Theme.space.lg
         anchors.bottomMargin: Theme.size.panelPaddingV
         contentWidth: width
@@ -579,7 +739,8 @@ Item {
 
                                 objectName: "profileCard"
                                 width: page.cardWidth
-                                active: card.users.length > 0 || card.fresh
+                                active: card.modelData.id === page.chosen || card.fresh
+                                lifts: true
                                 padding: 0
                                 horizontalPadding: 0
                                 onFreshChanged: {
@@ -589,6 +750,12 @@ Item {
                                 Component.onCompleted: {
                                     if (card.fresh)
                                         page.revealFresh(card)
+                                }
+
+                                TapHandler {
+                                    objectName: "profileCardPick"
+                                    gesturePolicy: TapHandler.ReleaseWithinBounds
+                                    onTapped: page.chosen = card.modelData.id
                                 }
 
                                 TapHandler {
@@ -605,9 +772,9 @@ Item {
                                     Rectangle {
                                         width: parent.width
                                         height: Theme.size.profileThumb
-                                        topLeftRadius: Theme.radius.xl
-                                        topRightRadius: Theme.radius.xl
-                                        color: Theme.colors.bgSunken
+                                        topLeftRadius: Theme.radius.lg
+                                        topRightRadius: Theme.radius.lg
+                                        color: Theme.glass.well
 
                                         MappingPreview {
                                             anchors.centerIn: parent
@@ -1038,6 +1205,337 @@ Item {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    Rectangle {
+        id: detail
+
+        readonly property var entry: page.chosenEntry
+        readonly property var users: detail.entry !== null ? page.usersOf(detail.entry.id) : []
+        readonly property var editOn: detail.users.length > 0 ? detail.users[0]
+                                      : page.mirrors.length > 0 ? page.mirrors[0] : null
+
+        objectName: "profileDetail"
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: Theme.size.detailIsland
+        visible: page.detailShown
+        color: Theme.glass.card
+        topRightRadius: Theme.radius.xl
+        bottomRightRadius: Theme.radius.xl
+
+        Rectangle {
+            width: Theme.size.stroke
+            height: parent.height
+            color: Theme.colors.strokeSubtle
+        }
+
+        Flickable {
+            anchors.fill: parent
+            anchors.bottomMargin: detailActions.height + Theme.space.lg
+            contentHeight: detailColumn.implicitHeight + Theme.space.lg
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+
+            T.ScrollBar.vertical: ScrollBar {}
+
+            ColumnLayout {
+                id: detailColumn
+
+                x: Theme.space.lg
+                y: Theme.space.lg
+                width: parent.width - 2 * Theme.space.lg
+                spacing: Theme.space.md
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Theme.size.detailPreview
+                    radius: Theme.radius.lg
+                    color: Theme.glass.well
+
+                    MappingPreview {
+                        anchors.centerIn: parent
+                        scale: Theme.size.detailPreview / Theme.size.previewShort * 0.85
+                        visible: detail.entry !== null && detail.entry.error === ""
+                        markers: detail.entry !== null ? detail.entry.markers : []
+                        portrait: detail.entry !== null && detail.entry.portrait
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+
+                    Text {
+                        objectName: "profileDetailName"
+                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                        text: detail.entry !== null ? detail.entry.name : ""
+                        elide: Text.ElideRight
+                        color: Theme.colors.textPrimary
+                        font.pixelSize: Theme.type.title.size
+                        font.weight: Theme.type.title.weight
+                    }
+
+                    Button {
+                        id: detailMore
+
+                        tone: "ghost"
+                        small: true
+                        iconName: "ellipsis"
+                        toolTip: qsTr("More")
+                        onClicked: detailMenu.open()
+
+                        Menu {
+                            id: detailMenu
+
+                            x: detailMore.width - width
+                            y: detailMore.height + Theme.space.xs
+
+                            MenuItem {
+                                visible: detail.entry !== null && detail.entry.readOnly !== true
+                                iconName: "pencil"
+                                text: qsTr("Rename…")
+                                onTriggered: page.startRename(detail.entry)
+                            }
+
+                            MenuItem {
+                                iconName: "folder-open"
+                                text: qsTr("Show in folder")
+                                onTriggered: ProfileLibrary.reveal(detail.entry.id)
+                            }
+
+                            MenuSeparator {
+                                visible: detail.entry !== null && detail.entry.readOnly !== true
+                            }
+
+                            MenuItem {
+                                visible: detail.entry !== null && detail.entry.readOnly !== true
+                                iconName: "trash-2"
+                                danger: true
+                                text: qsTr("Delete…")
+                                onTriggered: page.confirmRemoval(detail.entry)
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    Layout.topMargin: -Theme.space.sm
+                    textFormat: Text.PlainText
+                    text: detail.entry !== null ? (detail.entry.error === "" ? page.describe(detail.entry)
+                                                                             : detail.entry.error) : ""
+                    color: detail.entry !== null && detail.entry.error !== "" ? Theme.colors.dangerText
+                                                                              : Theme.colors.textTertiary
+                    font.pixelSize: Theme.type.caption.size
+                    wrapMode: Text.Wrap
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: page.mirrors.length > 0
+                    spacing: Theme.space.sm
+
+                    Text {
+                        Layout.preferredWidth: Theme.size.detailLabel
+                        textFormat: Text.PlainText
+                        text: qsTr("Apply to")
+                        color: Theme.colors.textSecondary
+                        font.pixelSize: Theme.type.caption.size
+                    }
+
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: Theme.space.xs
+
+                        Repeater {
+                            model: page.mirrors
+
+                            delegate: Button {
+                                required property var modelData
+
+                                objectName: "detailUseOn"
+                                small: true
+                                tone: detail.entry !== null && modelData.profileId === detail.entry.id ? "primary"
+                                                                                                        : "secondary"
+                                text: modelData.name
+                                enabled: detail.entry !== null && detail.entry.error === ""
+                                onClicked: DeviceManager.useProfile(modelData.serial, detail.entry.id)
+                            }
+                        }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.space.sm
+
+                    Text {
+                        Layout.preferredWidth: Theme.size.detailLabel
+                        textFormat: Text.PlainText
+                        text: qsTr("Linked game")
+                        color: Theme.colors.textSecondary
+                        font.pixelSize: Theme.type.caption.size
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                        text: detail.entry !== null && detail.entry.app !== "" ? detail.entry.app : qsTr("No game linked")
+                        elide: Text.ElideMiddle
+                        color: Theme.colors.textPrimary
+                        font.family: Theme.type.monoFamily
+                        font.pixelSize: Theme.type.caption.size
+                    }
+                }
+
+                GlassPanel {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: sections.implicitHeight + 2 * Theme.space.xs
+                    level: GlassPanel.Card
+                    radius: Theme.radius.lg
+
+                    Column {
+                        id: sections
+
+                        x: Theme.space.xs
+                        y: Theme.space.xs
+                        width: parent.width - 2 * x
+
+                        DetailRow {
+                            objectName: "detailPicture"
+                            iconName: "image"
+                            title: qsTr("Picture")
+                            note: detail.entry === null ? ""
+                                  : [qsTr("%n control(s)", "", detail.entry.controls ?? 0),
+                                     (detail.entry.conflicts ?? []).length > 0 ? page.conflictText(detail.entry.conflicts) : ""]
+                                      .filter(part => part !== "").join(" · ")
+                            warn: detail.entry !== null && (detail.entry.conflicts ?? []).length > 0
+                            enabled: detail.editOn !== null && detail.entry !== null && detail.entry.error === ""
+                            onClicked: DeviceManager.editProfile(detail.editOn.serial, detail.entry.id)
+                        }
+
+                        DetailRow {
+                            objectName: "detailLogic"
+                            iconName: "workflow"
+                            title: qsTr("Logic")
+                            onClicked: {
+                                const problem = DeviceManager.openLogic(detail.entry.id)
+                                if (problem !== "")
+                                    page.notify(problem, "warn")
+                            }
+                        }
+
+                        DetailRow {
+                            objectName: "detailVision"
+                            iconName: "scan"
+                            title: qsTr("Vision")
+                            onClicked: {
+                                const problem = DeviceManager.openVisionWorkbench("", detail.entry.id)
+                                if (problem !== "")
+                                    page.notify(problem, "warn")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Row {
+            id: detailActions
+
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            anchors.margins: Theme.space.lg
+            spacing: Theme.space.sm
+
+            Button {
+                objectName: "detailEdit"
+                tone: "primary"
+                small: true
+                iconName: "pencil"
+                text: qsTr("Edit")
+                enabled: detail.editOn !== null && detail.entry !== null && detail.entry.error === ""
+                toolTip: detail.editOn === null ? qsTr("Start mirroring a phone first") : ""
+                onClicked: DeviceManager.editProfile(detail.editOn.serial, detail.entry.id)
+            }
+
+            Button {
+                small: true
+                iconName: "copy"
+                text: detail.entry !== null && detail.entry.readOnly === true ? qsTr("Copy to mine") : qsTr("Duplicate")
+                enabled: detail.entry !== null && detail.entry.error === ""
+                onClicked: page.duplicate(detail.entry)
+            }
+
+            Button {
+                small: true
+                iconName: "share"
+                text: qsTr("Export…")
+                enabled: detail.entry !== null && detail.entry.error === ""
+                onClicked: page.startExport(detail.entry)
+            }
+        }
+    }
+
+    component DetailRow: T.AbstractButton {
+        id: row
+
+        property string iconName
+        property string title
+        property string note
+        property bool warn: false
+
+        width: parent ? parent.width : 0
+        implicitHeight: Theme.size.componentRow
+        hoverEnabled: true
+        opacity: enabled ? 1 : Theme.disabledOpacity
+        Accessible.name: row.title
+
+        background: Rectangle {
+            radius: Theme.radius.md
+            color: row.hovered ? Theme.colors.stateHover : "transparent"
+        }
+
+        contentItem: RowLayout {
+            spacing: Theme.space.sm + Theme.space.xxs
+
+            Tile {
+                Layout.leftMargin: Theme.space.sm
+                iconName: row.iconName
+            }
+
+            Column {
+                Layout.fillWidth: true
+
+                Text {
+                    width: parent.width
+                    textFormat: Text.PlainText
+                    text: row.title
+                    color: Theme.colors.textPrimary
+                    font.pixelSize: Theme.type.label.size
+                    font.weight: Theme.type.label.weight
+                }
+
+                Text {
+                    width: parent.width
+                    visible: text !== ""
+                    textFormat: Text.PlainText
+                    text: row.note
+                    elide: Text.ElideRight
+                    color: row.warn ? Theme.colors.warningText : Theme.colors.textTertiary
+                    font.pixelSize: Theme.type.caption.size
+                }
+            }
+
+            Icon {
+                Layout.rightMargin: Theme.space.sm
+                name: "chevron-right"
+                size: Theme.size.iconSmall
+                color: Theme.colors.textTertiary
             }
         }
     }

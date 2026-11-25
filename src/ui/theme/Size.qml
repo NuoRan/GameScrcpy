@@ -263,6 +263,10 @@ QtObject {
     final readonly property int navItemCompact: 44
     final readonly property int navBadgeDot: 7
     final readonly property int narrowWindow: 980
+    final readonly property int detailIsland: 340
+    final readonly property int detailPageMin: 980
+    final readonly property int detailPreview: 180
+    final readonly property int detailLabel: 72
     final readonly property int pageSection: 28
     final readonly property int readingWidth: 760
     final readonly property int formWidth: 880

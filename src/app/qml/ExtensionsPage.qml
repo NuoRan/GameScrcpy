@@ -394,41 +394,17 @@ Item {
         }
     }
 
-    Row {
+    PageHeader {
         id: header
 
         x: Theme.size.panelPaddingH
         y: Theme.size.panelPaddingV
-        spacing: Theme.space.lg
-
-        Text {
-            id: title
-
-            textFormat: Text.PlainText
-            text: qsTr("Extensions")
-            color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.display.size
-            font.weight: Theme.type.display.weight
-        }
-
-        Text {
-            anchors.baseline: title.baseline
-            visible: page.extensionCount > 0
-            textFormat: Text.PlainText
-            text: page.loadedCount > 0
-                  ? qsTr("%n extension(s)", "", page.extensionCount) + " · "
-                    + qsTr("%n loaded", "", page.loadedCount)
-                  : qsTr("%n extension(s)", "", page.extensionCount)
-            color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.body.size
-        }
-    }
-
-    Row {
-        anchors.right: parent.right
-        anchors.rightMargin: Theme.size.panelPaddingH
-        anchors.verticalCenter: header.verticalCenter
-        spacing: Theme.space.sm
+        width: page.width - 2 * Theme.size.panelPaddingH
+        title: qsTr("Extensions")
+        summary: page.extensionCount === 0 ? ""
+                 : page.loadedCount > 0
+                   ? qsTr("%n extension(s)", "", page.extensionCount) + " · " + qsTr("%n loaded", "", page.loadedCount)
+                   : qsTr("%n extension(s)", "", page.extensionCount)
 
         SearchField {
             id: search
@@ -452,8 +428,8 @@ Item {
 
         Button {
             objectName: "findProblem"
-            visible: page.enabledCount > 0 && ExtensionHost.mode !== "safeRequested"
-            enabled: !ExtensionHost.installing && !page.bisecting
+            visible: ExtensionHost.mode !== "safeRequested"
+            enabled: page.enabledCount > 0 && !ExtensionHost.installing && !page.bisecting
             tone: "ghost"
             iconName: "search"
             text: qsTr("Find a problem extension")
@@ -462,9 +438,9 @@ Item {
 
         Button {
             objectName: "exportBundle"
-            visible: page.enabledCount > 0
-            enabled: !ExtensionHost.installing
+            enabled: page.enabledCount > 0 && !ExtensionHost.installing
             tone: "ghost"
+            iconName: "box"
             text: qsTr("Export bundle…")
             onClicked: DialogFolders.open(bundleExport, "extensions")
         }
@@ -472,7 +448,8 @@ Item {
         Button {
             objectName: "installExtension"
             enabled: !ExtensionHost.installing
-            iconName: "import"
+            tone: "primary"
+            iconName: "plus"
             text: ExtensionHost.installing ? qsTr("Installing…") : qsTr("Install from file…")
             onClicked: DialogFolders.open(installDialog, "extensions")
         }

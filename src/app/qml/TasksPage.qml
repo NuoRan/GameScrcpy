@@ -156,20 +156,21 @@ Item {
         onTriggered: page.settleDay()
     }
 
-    Row {
+    PageHeader {
         id: header
 
         x: Theme.size.panelPaddingH
         y: Theme.size.panelPaddingV
+        width: panel.x - x - Theme.space.xl
+        title: qsTr("Tasks")
+        summary: page.tasks.length === 0 ? ""
+                 : page.runs.length > 0
+                   ? qsTr("%n task(s)", "", page.tasks.length) + " · " + qsTr("%n running", "", page.runs.length)
+                   : qsTr("%n task(s)", "", page.tasks.length)
 
-        Text {
-            id: title
-
-            textFormat: Text.PlainText
-            text: qsTr("Tasks")
-            color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.display.size
-            font.weight: Theme.type.display.weight
+        NewTaskButton {
+            objectName: "newTask"
+            visible: page.tasks.length > 0
         }
     }
 
@@ -213,14 +214,6 @@ Item {
                 onTriggered: exampleDialog.start()
             }
         }
-    }
-
-    NewTaskButton {
-        objectName: "newTask"
-        anchors.right: panel.left
-        anchors.rightMargin: Theme.space.xl
-        anchors.verticalCenter: header.verticalCenter
-        visible: page.tasks.length > 0
     }
 
     Column {
