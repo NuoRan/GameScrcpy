@@ -172,6 +172,7 @@ struct Recorder::State {
         std::ofstream journal;
         std::size_t journaledEvents = 0;
         std::size_t journaledOperations = 0;
+        bool headerWritten = false;
         Steady::time_point due = Steady::now() + options.journalEvery;
         for (;;) {
             std::deque<Pending> batch;
@@ -238,10 +239,13 @@ struct Recorder::State {
                 script::Session step;
                 header(step, at);
                 const bool dueNow = Steady::now() >= due;
-                if (dueNow) {
+                if (!headerWritten || dueNow) {
                     lines += script::journalHeaderLine(step);
                     lines += '\n';
-                    due = Steady::now() + options.journalEvery;
+                    headerWritten = true;
+                    if (dueNow) {
+                        due = Steady::now() + options.journalEvery;
+                    }
                 }
                 lines += entries;
                 if (finishing) {
