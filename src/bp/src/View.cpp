@@ -1151,7 +1151,7 @@ Ordered Blueprint::sidebar(std::string_view page) const
 }
 
 Ordered Blueprint::catalog(std::string_view page, std::string_view node, std::string_view pin,
-                           std::string_view query) const
+                           std::string_view query, const DocLookup& doc) const
 {
     Ordered list = Ordered::array();
     const Graph* found = findGraph(*m_asset, page);
@@ -1160,7 +1160,7 @@ Ordered Blueprint::catalog(std::string_view page, std::string_view node, std::st
     }
     const Asset& asset = *m_asset;
     const Context& context = *m_context;
-    for (const CatalogEntry& item : gs::bp::catalog(asset, *found, context, node, pin, query)) {
+    for (const CatalogEntry& item : gs::bp::catalog(asset, *found, context, node, pin, query, doc)) {
         if (asset.kind == AssetKind::Interface && item.node.type != "function.return") {
             continue;
         }
@@ -1168,6 +1168,16 @@ Ordered Blueprint::catalog(std::string_view page, std::string_view node, std::st
         if (group.empty()) {
             const std::string known = knownLabel(context, "group:" + item.group);
             group = known.empty() ? item.group : known;
+        }
+        Ordered inputs = Ordered::array();
+        for (const HintPin& pin : item.inputs) {
+            inputs.push_back({{"name", pin.name}, {"type", pin.type}, {"typeName", pin.typeName},
+                              {"exec", pin.exec}});
+        }
+        Ordered outputs = Ordered::array();
+        for (const HintPin& pin : item.outputs) {
+            outputs.push_back({{"name", pin.name}, {"type", pin.type}, {"typeName", pin.typeName},
+                               {"exec", pin.exec}});
         }
         list.push_back({{"id", item.id},
                         {"title", item.title},
@@ -1184,7 +1194,10 @@ Ordered Blueprint::catalog(std::string_view page, std::string_view node, std::st
                         {"latent", item.latent},
                         {"deprecated", item.deprecated},
                         {"pin", item.pin},
-                        {"description", item.description}});
+                        {"description", item.description},
+                        {"kind", item.kind},
+                        {"inputs", std::move(inputs)},
+                        {"outputs", std::move(outputs)}});
     }
     return list;
 }

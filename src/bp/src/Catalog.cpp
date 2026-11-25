@@ -975,7 +975,8 @@ NodeHint catalogHint(const Asset& asset, const Graph& graph, const Context& cont
 }
 
 std::vector<CatalogEntry> catalog(const Asset& asset, const Graph& graph, const Context& context,
-                                  std::string_view fromNode, std::string_view fromPin, std::string_view query)
+                                  std::string_view fromNode, std::string_view fromPin, std::string_view query,
+                                  const DocLookup& doc)
 {
     Builder builder(asset, graph, context);
     builder.build();
@@ -994,6 +995,9 @@ std::vector<CatalogEntry> catalog(const Asset& asset, const Graph& graph, const 
     std::vector<Row> rows;
     for (const Item& item : builder.items) {
         CatalogEntry entry = item.entry;
+        if (entry.description.empty() && doc && !entry.api.empty()) {
+            entry.description = doc(entry.api);
+        }
         if (output != nullptr) {
             const PinSpec* wanted = output->exec ? firstInput(item.spec.inputs, true)
                                                  : fittingInput(item.spec, *output, context.api.get());
@@ -1013,12 +1017,16 @@ std::vector<CatalogEntry> catalog(const Asset& asset, const Graph& graph, const 
             const bool hit = lower(entry.title).find(needle) != std::string::npos
                           || lower(item.english).find(needle) != std::string::npos
                           || lower(item.keywords).find(needle) != std::string::npos
-                          || lower(entry.api).find(needle) != std::string::npos;
+                          || lower(entry.api).find(needle) != std::string::npos
+                          || lower(entry.description).find(needle) != std::string::npos;
             if (!hit) {
                 continue;
             }
         }
         const std::size_t match = matchRank(needle, entry.title, item.english);
+        entry.kind = item.kind;
+        entry.inputs = hintPins(asset, context, item.spec, true);
+        entry.outputs = hintPins(asset, context, item.spec, false);
         rows.push_back({std::move(entry), item.entry.group, item.kind, match});
     }
     std::map<std::string, std::size_t> best;

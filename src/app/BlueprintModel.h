@@ -213,6 +213,8 @@ public:
     Q_INVOKABLE void focusNode(const QString& key);
     Q_INVOKABLE QStringList referenceTargets(const QString& node) const;
     Q_INVOKABLE QVariantMap pinHint(const QString& node, const QString& pin) const;
+    Q_INVOKABLE QVariantMap nodeHint(const QString& node) const;
+    Q_INVOKABLE QVariantMap entryHint(const QString& id) const;
     Q_INVOKABLE void findReferences(const QString& what, bool profile);
     Q_INVOKABLE QVariantMap findInProfile(const QString& query);
     Q_INVOKABLE void showReferences();
@@ -346,6 +348,7 @@ private:
     [[nodiscard]] const gs::bp::Blueprint* blueprint() const;
     [[nodiscard]] bool loaded() const;
     [[nodiscard]] QVariantList machineStatesOf(const QVariantList& states) const;
+    [[nodiscard]] QVariantMap hintMap(const gs::bp::NodeHint& hint) const;
     void applyMachines();
     void applyMachineList(const QVariantList& states);
     [[nodiscard]] QString breakpointRefusal(const QString& node) const;

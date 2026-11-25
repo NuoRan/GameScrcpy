@@ -1267,18 +1267,10 @@ QVariantList BlueprintModel::catalog(const QString& fromNode, const QString& fro
     if (m_bp == nullptr) {
         return {};
     }
-    QVariantList list =
-        variantOf(m_bp->catalog(utf8(m_page), utf8(fromNode), utf8(fromPin), utf8(query))).toList();
-    const ScriptApi& api = ScriptApi::installed();
-    for (QVariant& value : list) {
-        QVariantMap item = value.toMap();
-        const QString description = api.documentationOf(item.value(QStringLiteral("api")).toString());
-        if (!description.isEmpty()) {
-            item.insert(QStringLiteral("description"), description);
-            value = item;
-        }
-    }
-    return list;
+    const bp::DocLookup doc = [](std::string_view label) {
+        return ScriptApi::installed().documentationOf(toQString(label)).toStdString();
+    };
+    return variantOf(m_bp->catalog(utf8(m_page), utf8(fromNode), utf8(fromPin), utf8(query), doc)).toList();
 }
 
 QVariantMap BlueprintModel::add(const QString& id, double x, double y, const QString& fromNode, const QString& fromPin)
@@ -2005,6 +1997,46 @@ QStringList BlueprintModel::referenceTargets(const QString& node) const
         list.push_back(qs(what));
     }
     return list;
+}
+
+QVariantMap BlueprintModel::nodeHint(const QString& node) const
+{
+    if (m_bp == nullptr || m_context == nullptr || node.isEmpty()) {
+        return {};
+    }
+    return hintMap(m_bp->hintOf(utf8(node)));
+}
+
+QVariantMap BlueprintModel::entryHint(const QString& id) const
+{
+    if (m_bp == nullptr || m_context == nullptr || id.isEmpty()) {
+        return {};
+    }
+    return hintMap(m_bp->hintOfEntry(utf8(id)));
+}
+
+QVariantMap BlueprintModel::hintMap(const bp::NodeHint& hint) const
+{
+    if (hint.title.empty()) {
+        return {};
+    }
+    const auto pins = [this](const std::vector<bp::HintPin>& list) {
+        QVariantList rows;
+        for (const bp::HintPin& pin : list) {
+            rows.push_back(QVariantMap{{QStringLiteral("name"), qs(pin.name)},
+                                       {QStringLiteral("type"), qs(pin.type)},
+                                       {QStringLiteral("typeName"), qs(pin.typeName)},
+                                       {QStringLiteral("exec"), pin.exec}});
+        }
+        return rows;
+    };
+    return QVariantMap{{QStringLiteral("title"), qs(hint.title)},
+                       {QStringLiteral("kind"), qs(hint.kind)},
+                       {QStringLiteral("tone"), qs(hint.tone)},
+                       {QStringLiteral("api"), qs(hint.api)},
+                       {QStringLiteral("description"), qs(hint.description)},
+                       {QStringLiteral("inputs"), pins(hint.inputs)},
+                       {QStringLiteral("outputs"), pins(hint.outputs)}};
 }
 
 QVariantMap BlueprintModel::pinHint(const QString& node, const QString& pin) const

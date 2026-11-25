@@ -92,6 +92,7 @@ struct CatalogEntry {
     Node node;
     std::string pin;
     std::string description;
+    std::string kind;
     std::vector<HintPin> inputs;
     std::vector<HintPin> outputs;
 };
@@ -110,7 +111,7 @@ struct CatalogEntry {
 
 [[nodiscard]] std::vector<CatalogEntry> catalog(const Asset& asset, const Graph& graph, const Context& context,
                                                 std::string_view fromNode, std::string_view fromPin,
-                                                std::string_view query);
+                                                std::string_view query, const DocLookup& doc = {});
 [[nodiscard]] std::optional<CatalogEntry> catalogEntry(const Asset& asset, const Graph& graph, const Context& context,
                                                        std::string_view id);
 

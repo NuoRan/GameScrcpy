@@ -90,7 +90,7 @@ public:
     [[nodiscard]] nlohmann::ordered_json sidebar(std::string_view page) const;
     [[nodiscard]] nlohmann::ordered_json details(std::string_view page, std::string_view key) const;
     [[nodiscard]] nlohmann::ordered_json catalog(std::string_view page, std::string_view node, std::string_view pin,
-                                                 std::string_view query) const;
+                                                 std::string_view query, const DocLookup& doc = {}) const;
     [[nodiscard]] nlohmann::ordered_json variable(std::string_view page, std::string_view key) const;
     [[nodiscard]] nlohmann::ordered_json newVariable(std::string_view page) const;
     [[nodiscard]] nlohmann::ordered_json typeInfo(std::string_view name) const;
