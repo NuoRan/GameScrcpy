@@ -36,4 +36,6 @@ struct AppDisplayPlan {
                                                     int naturalHeight, int screenWidth = 0,
                                                     int screenHeight = 0);
 
+[[nodiscard]] AppDisplaySize windowDisplaySize(int widthPixels, int heightPixels);
+
 }

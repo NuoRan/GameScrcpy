@@ -40,6 +40,7 @@ enum class MessageType : std::uint16_t {
     SetVideoPaused = 0x0205,
     SetVideoPriority = 0x0206,
     RestartVideo = 0x0207,
+    ResizeDisplay = 0x0208,
     ConfigureAudio = 0x0211,
 
     SetClipboard = 0x0301,
@@ -522,6 +523,10 @@ struct ConfigureVideo {
     std::uint32_t bitrate = 0;
     std::uint16_t intraRefreshMs = 0;
     std::string encoder;
+    std::uint16_t cropX = 0;
+    std::uint16_t cropY = 0;
+    std::uint16_t cropWidth = 0;
+    std::uint16_t cropHeight = 0;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -537,6 +542,10 @@ struct ConfigureVideo {
         v.u32("bitrate", m.bitrate);
         v.u16("intraRefreshMs", m.intraRefreshMs);
         v.str8("encoder", m.encoder, kMaxEncoderName);
+        v.u16("cropX", m.cropX);
+        v.u16("cropY", m.cropY);
+        v.u16("cropWidth", m.cropWidth);
+        v.u16("cropHeight", m.cropHeight);
     }
 
     friend bool operator==(const ConfigureVideo&, const ConfigureVideo&) = default;
@@ -628,6 +637,25 @@ struct RestartVideo {
     }
 
     friend bool operator==(const RestartVideo&, const RestartVideo&) = default;
+};
+
+struct ResizeDisplay {
+    static constexpr MessageType kType = MessageType::ResizeDisplay;
+    static constexpr std::string_view kName = "ResizeDisplay";
+    static constexpr std::uint16_t kMinimumSide = 8;
+    static constexpr std::uint16_t kMaximumSide = 8192;
+
+    std::uint16_t width = 0;
+    std::uint16_t height = 0;
+
+    template <typename V, typename Self>
+    static void visit(V& v, Self& m)
+    {
+        v.u16Range("width", m.width, kMinimumSide, kMaximumSide);
+        v.u16Range("height", m.height, kMinimumSide, kMaximumSide);
+    }
+
+    friend bool operator==(const ResizeDisplay&, const ResizeDisplay&) = default;
 };
 
 struct ConfigureAudio {
@@ -1541,6 +1569,10 @@ struct VideoSessionInfo {
     std::uint16_t displayWidth = 0;
     std::uint16_t displayHeight = 0;
     std::uint8_t rotation = 0;
+    std::uint16_t cropX = 0;
+    std::uint16_t cropY = 0;
+    std::uint16_t cropWidth = 0;
+    std::uint16_t cropHeight = 0;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -1552,6 +1584,10 @@ struct VideoSessionInfo {
         v.u16("displayWidth", m.displayWidth);
         v.u16("displayHeight", m.displayHeight);
         v.u8Range("rotation", m.rotation, 0, 3);
+        v.u16("cropX", m.cropX);
+        v.u16("cropY", m.cropY);
+        v.u16("cropWidth", m.cropWidth);
+        v.u16("cropHeight", m.cropHeight);
     }
 
     friend bool operator==(const VideoSessionInfo&, const VideoSessionInfo&) = default;

@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <functional>
 #include <map>
 #include <string>
 #include <string_view>
@@ -915,8 +916,78 @@ std::size_t matchRank(std::string_view needle, const std::string& title, const s
 
 }
 
+namespace {
+
+[[nodiscard]] std::vector<HintPin> hintPinsImpl(const Asset& asset, const Context& context, const NodeSpec& spec,
+                                                bool inputs)
+{
+    std::vector<HintPin> made;
+    for (const PinSpec& pin : inputs ? spec.inputs : spec.outputs) {
+        HintPin entry;
+        entry.name = pin.label.empty() ? pin.id : pin.label;
+        entry.type = pin.exec ? std::string("exec") : std::string(pin.type);
+        entry.typeName = typeTitle(asset, context, pin.exec ? std::string("exec") : pin.type);
+        entry.exec = pin.exec;
+        made.push_back(std::move(entry));
+    }
+    return made;
+}
+
+}
+
+std::vector<HintPin> hintPins(const Asset& asset, const Context& context, const NodeSpec& spec, bool inputs)
+{
+    return hintPinsImpl(asset, context, spec, inputs);
+}
+
+NodeHint nodeHint(const Asset& asset, const Graph& graph, const Node& node, const Context& context,
+                  const DocLookup& doc)
+{
+    NodeHint made;
+    const NodeSpec spec = specOf(asset, graph, node, context);
+    made.title = spec.title;
+    made.kind = nodeKindOf(spec, node.type);
+    made.tone = toneName(spec.tone);
+    made.api = spec.apiMember;
+    if (doc && !spec.apiMember.empty()) {
+        const DocText found = doc(spec.apiMember);
+        made.description = found.description;
+        made.example = found.example;
+    }
+    made.inputs = hintPins(asset, context, spec, true);
+    made.outputs = hintPins(asset, context, spec, false);
+    return made;
+}
+
+NodeHint catalogHint(const Asset& asset, const Graph& graph, const Context& context, std::string_view id,
+                     const DocLookup& doc)
+{
+    NodeHint made;
+    const std::optional<CatalogEntry> entry = catalogEntry(asset, graph, context, id);
+    if (!entry) {
+        return made;
+    }
+    made.title = entry->title;
+    made.tone = toneName(entry->tone);
+    made.api = entry->api;
+    made.description = entry->description;
+    if (doc && !entry->api.empty()) {
+        const DocText found = doc(entry->api);
+        if (made.description.empty()) {
+            made.description = found.description;
+        }
+        made.example = found.example;
+    }
+    const NodeSpec spec = specOf(asset, graph, entry->node, context);
+    made.kind = nodeKindOf(spec, entry->node.type);
+    made.inputs = hintPins(asset, context, spec, true);
+    made.outputs = hintPins(asset, context, spec, false);
+    return made;
+}
+
 std::vector<CatalogEntry> catalog(const Asset& asset, const Graph& graph, const Context& context,
-                                  std::string_view fromNode, std::string_view fromPin, std::string_view query)
+                                  std::string_view fromNode, std::string_view fromPin, std::string_view query,
+                                  const DocLookup& doc)
 {
     Builder builder(asset, graph, context);
     builder.build();
@@ -935,6 +1006,12 @@ std::vector<CatalogEntry> catalog(const Asset& asset, const Graph& graph, const 
     std::vector<Row> rows;
     for (const Item& item : builder.items) {
         CatalogEntry entry = item.entry;
+        if (doc && !entry.api.empty()) {
+            const DocText found = doc(entry.api);
+            if (entry.description.empty()) {
+                entry.description = found.description;
+            }
+        }
         if (output != nullptr) {
             const PinSpec* wanted = output->exec ? firstInput(item.spec.inputs, true)
                                                  : fittingInput(item.spec, *output, context.api.get());
@@ -954,12 +1031,16 @@ std::vector<CatalogEntry> catalog(const Asset& asset, const Graph& graph, const 
             const bool hit = lower(entry.title).find(needle) != std::string::npos
                           || lower(item.english).find(needle) != std::string::npos
                           || lower(item.keywords).find(needle) != std::string::npos
-                          || lower(entry.api).find(needle) != std::string::npos;
+                          || lower(entry.api).find(needle) != std::string::npos
+                          || lower(entry.description).find(needle) != std::string::npos;
             if (!hit) {
                 continue;
             }
         }
         const std::size_t match = matchRank(needle, entry.title, item.english);
+        entry.kind = item.kind;
+        entry.inputs = hintPins(asset, context, item.spec, true);
+        entry.outputs = hintPins(asset, context, item.spec, false);
         rows.push_back({std::move(entry), item.entry.group, item.kind, match});
     }
     std::map<std::string, std::size_t> best;

@@ -1,6 +1,6 @@
 # GameScrcpy 协议规范 v2
 
-> 状态：**v2**（2026-11-24 由 10.6 节的音频分片提升，ADR-0135；v1 于 2026-10-01 定稿，ADR-0025）。v1 在发布前修订（尚无任何已部署实现，不升版本号）：触控帧与安全区（ADR-0030）、会话续连 / 可丢弃帧 / 统一时钟（ADR-0035）、服务端就绪信号（ADR-0037 R1）。接收端反馈消息 `ReceiverReport` 于 2026-10-03 补充（ADR-0051，用户确认）；WiFi 直连传输（第 10 章）在 M5 补充。`ForegroundAppChanged` 末尾的 `flags`（位 0 = 游戏）于 2026-10-30 补充（ADR-0072 第 1 节，起点面板据此判断前台是不是游戏；仍在发布前、尚无已部署实现，不升版本号）。伴侣 App 连接（第 11 章：分区 `0x06`、帧上下文"伴侣连接"、基本类型 `blob8`）于 2026-11-02 补充（ADR-0086）：只新增类型与上下文，已有消息的字节布局不变，不升版本号。设备状态（`SubscribeStatus` 0x030B、`DeviceStatus` 0x8305、能力位 11）于 2026-11-06 补充（ADR-0098）：只新增消息与能力位，已有消息的字节布局不变，不升版本号。手柄直通（`UhidCreate` 末尾的 `bus`、`UhidFeature` 0x0113、`UhidStatus` 0x8111、能力位 12）于 2026-11-06 补充（ADR-0103）：仍在发布前、尚无已部署实现，客户端与服务端随程序一起发布，不升版本号。伴侣截图（`ScreenshotRequest` 0x0607、`ScreenshotChunk` 0x8604、`ScreenshotFailed` 0x8605，11.8 节）于 2026-11-06 补充（ADR-0105 第 5 节）：只新增伴侣分区的消息，已有消息的字节布局不变，不升版本号。伴侣连接的版本 2（`CompanionSettings` 0x0608、`CompanionSettingChange` 0x8606、11.2 节的版本协商与 11.9 节的设置同步）于 2026-11-11 补充（ADR-0112 第 5.2 节）：只新增伴侣分区的消息，已有消息的字节布局不变；升的是伴侣连接自己的版本（`CompanionHello.version`），主协议版本不变，电脑对只会版本 1 的伴侣照旧说版本 1。独立显示器上的桌面（`StartHome` 0x030C，第 7 章）于 2026-11-20 补充（ADR-0127）：只新增消息，已有消息的字节布局不变，不升版本号。手机的屏幕状态（`ScreenState` 0x8306、能力位 13）于 2026-11-20 补充（ADR-0127）：只新增消息与能力位，已有消息的字节布局不变，不升版本号。画面优先（`SetVideoPriority` 0x0206，第 7 章）于 2026-11-23 补充（ADR-0129）：只新增消息，已有消息的字节布局不变，不升版本号。直连音频的分片（10.6 节，ADR-0135）于 2026-11-24 补充：音频数据报新增 `count = 0` 的分片格式，协议版本升到 **2**。没有 bulk 通道的请求改回 `RequestFailed(ChannelUnavailable)`（第 7 章，`RequestFailed` 因此在 control 上也允许）、`UhidStatus` 的 `recognized bool` 改为 `state u8`（0 未知、1 认出、2 拒收、3 失效，第 6.1 节与第 7 章）于 2026-11-24 补充：同一 `UhidStatus` 载荷仍为 4 字节，`state` 的 0/1 与旧的 0/1 编码相同；服务端与客户端随程序一起发布，尚无已部署的旧实现，不升版本号。伴侣连接的版本 3（`OverlayStatus` 的 `failed` 与 `OverlayProblem` 0x8607，11.2、11.3 节）于 2026-11-24 补充：只新增伴侣分区的消息与一个只在版本 3 的连接上出现的枚举值，已有消息的字节布局不变；升的是伴侣连接自己的版本，主协议版本不变，版本 1、2 的连接照旧只报 `granted` 与 `noPermission`。`UhidStatus` 的 `vibration bool` 改为 `vibration u8`（0 未知、1 有震动器、2 没有，第 6.1 节与第 7 章）于 2026-11-24 补充：载荷仍为 4 字节，`1`/`0` 的含义与旧的 `true`/`false` 相同（旧的 `false` 现在读作“未知”，客户端不再据此去掉震动）；服务端与客户端随程序一起发布，尚无已部署的旧实现，不升版本号。`Notice` 新增 `topic u8`（0x8403，第 6.1 节与第 7 章）于 2026-11-24 补充：通知的主题由服务端在发出时填，电脑端据此分派而不再匹配英文正文；`message` 退回只作说明与日志。同一 `Notice` 因此比 v2 定稿时多 1 字节，服务端与电脑端随程序一起发布、尚无已部署的 v2 实现，不升版本号（与 `UhidStatus` 的处理相同）。声音的来源与编码（`ConfigureAudio` 末尾追加 `source u8` 与 `dup bool`、音频会话描述的 `codec` 新增 2 = AAC、3 = FLAC、4 = 原始 PCM，第 5.2 节、3.2 节与第 7 章"声音"，ADR-0155）于 2026-11-25 补充：`ConfigureAudio` 因此比 v2 定稿时多 2 字节，服务端与电脑端随程序一起发布、尚无已部署的 v2 实现，不升版本号（同 `Notice` 的处理）。`ConfigureVideo` 末尾追加 `encoder str8（≤ 128）`（0x0201，第 5.2 节）与重建画面的 `RestartVideo`（0x0207，第 5.2 节）于 2026-11-25 补充：`encoder` 为空字符串即自动选编码器（与 v2 定稿时的行为相同），`RestartVideo` 只新增消息；服务端与电脑端随程序一起发布、尚无已部署的 v2 实现，不升版本号（与 `Notice` 的处理相同）。输入能力（能力位 14，第 4.2 节与第 7 章）于 2026-11-25 补充：只新增一个能力位，已有消息的字节布局不变，不升版本号（与能力位 11、13 的处理相同）。
+> 状态：**v2**（2026-11-24 由 10.6 节的音频分片提升，ADR-0135；v1 于 2026-10-01 定稿，ADR-0025）。v1 在发布前修订（尚无任何已部署实现，不升版本号）：触控帧与安全区（ADR-0030）、会话续连 / 可丢弃帧 / 统一时钟（ADR-0035）、服务端就绪信号（ADR-0037 R1）。接收端反馈消息 `ReceiverReport` 于 2026-10-03 补充（ADR-0051，用户确认）；WiFi 直连传输（第 10 章）在 M5 补充。`ForegroundAppChanged` 末尾的 `flags`（位 0 = 游戏）于 2026-10-30 补充（ADR-0072 第 1 节，起点面板据此判断前台是不是游戏；仍在发布前、尚无已部署实现，不升版本号）。伴侣 App 连接（第 11 章：分区 `0x06`、帧上下文"伴侣连接"、基本类型 `blob8`）于 2026-11-02 补充（ADR-0086）：只新增类型与上下文，已有消息的字节布局不变，不升版本号。设备状态（`SubscribeStatus` 0x030B、`DeviceStatus` 0x8305、能力位 11）于 2026-11-06 补充（ADR-0098）：只新增消息与能力位，已有消息的字节布局不变，不升版本号。手柄直通（`UhidCreate` 末尾的 `bus`、`UhidFeature` 0x0113、`UhidStatus` 0x8111、能力位 12）于 2026-11-06 补充（ADR-0103）：仍在发布前、尚无已部署实现，客户端与服务端随程序一起发布，不升版本号。伴侣截图（`ScreenshotRequest` 0x0607、`ScreenshotChunk` 0x8604、`ScreenshotFailed` 0x8605，11.8 节）于 2026-11-06 补充（ADR-0105 第 5 节）：只新增伴侣分区的消息，已有消息的字节布局不变，不升版本号。伴侣连接的版本 2（`CompanionSettings` 0x0608、`CompanionSettingChange` 0x8606、11.2 节的版本协商与 11.9 节的设置同步）于 2026-11-11 补充（ADR-0112 第 5.2 节）：只新增伴侣分区的消息，已有消息的字节布局不变；升的是伴侣连接自己的版本（`CompanionHello.version`），主协议版本不变，电脑对只会版本 1 的伴侣照旧说版本 1。独立显示器上的桌面（`StartHome` 0x030C，第 7 章）于 2026-11-20 补充（ADR-0127）：只新增消息，已有消息的字节布局不变，不升版本号。手机的屏幕状态（`ScreenState` 0x8306、能力位 13）于 2026-11-20 补充（ADR-0127）：只新增消息与能力位，已有消息的字节布局不变，不升版本号。画面优先（`SetVideoPriority` 0x0206，第 7 章）于 2026-11-23 补充（ADR-0129）：只新增消息，已有消息的字节布局不变，不升版本号。直连音频的分片（10.6 节，ADR-0135）于 2026-11-24 补充：音频数据报新增 `count = 0` 的分片格式，协议版本升到 **2**。没有 bulk 通道的请求改回 `RequestFailed(ChannelUnavailable)`（第 7 章，`RequestFailed` 因此在 control 上也允许）、`UhidStatus` 的 `recognized bool` 改为 `state u8`（0 未知、1 认出、2 拒收、3 失效，第 6.1 节与第 7 章）于 2026-11-24 补充：同一 `UhidStatus` 载荷仍为 4 字节，`state` 的 0/1 与旧的 0/1 编码相同；服务端与客户端随程序一起发布，尚无已部署的旧实现，不升版本号。伴侣连接的版本 3（`OverlayStatus` 的 `failed` 与 `OverlayProblem` 0x8607，11.2、11.3 节）于 2026-11-24 补充：只新增伴侣分区的消息与一个只在版本 3 的连接上出现的枚举值，已有消息的字节布局不变；升的是伴侣连接自己的版本，主协议版本不变，版本 1、2 的连接照旧只报 `granted` 与 `noPermission`。`UhidStatus` 的 `vibration bool` 改为 `vibration u8`（0 未知、1 有震动器、2 没有，第 6.1 节与第 7 章）于 2026-11-24 补充：载荷仍为 4 字节，`1`/`0` 的含义与旧的 `true`/`false` 相同（旧的 `false` 现在读作“未知”，客户端不再据此去掉震动）；服务端与客户端随程序一起发布，尚无已部署的旧实现，不升版本号。`Notice` 新增 `topic u8`（0x8403，第 6.1 节与第 7 章）于 2026-11-24 补充：通知的主题由服务端在发出时填，电脑端据此分派而不再匹配英文正文；`message` 退回只作说明与日志。同一 `Notice` 因此比 v2 定稿时多 1 字节，服务端与电脑端随程序一起发布、尚无已部署的 v2 实现，不升版本号（与 `UhidStatus` 的处理相同）。声音的来源与编码（`ConfigureAudio` 末尾追加 `source u8` 与 `dup bool`、音频会话描述的 `codec` 新增 2 = AAC、3 = FLAC、4 = 原始 PCM，第 5.2 节、3.2 节与第 7 章"声音"，ADR-0155）于 2026-11-25 补充：`ConfigureAudio` 因此比 v2 定稿时多 2 字节，服务端与电脑端随程序一起发布、尚无已部署的 v2 实现，不升版本号（同 `Notice` 的处理）。`ConfigureVideo` 末尾追加 `encoder str8（≤ 128）`（0x0201，第 5.2 节）与重建画面的 `RestartVideo`（0x0207，第 5.2 节）于 2026-11-25 补充：`encoder` 为空字符串即自动选编码器（与 v2 定稿时的行为相同），`RestartVideo` 只新增消息；服务端与电脑端随程序一起发布、尚无已部署的 v2 实现，不升版本号（与 `Notice` 的处理相同）。输入能力（能力位 14，第 4.2 节与第 7 章）于 2026-11-25 补充：只新增一个能力位，已有消息的字节布局不变，不升版本号（与能力位 11、13 的处理相同）。视频媒体包 `flags` 新增位 2 = 重复帧（第 3.2、3.3 节，S-081）于 2026-11-25 补充：块模式下画面静止时不再把上一张图送进编码器重发，改为发一个不带负载、带可丢弃位的重复帧，`ptsUs` 照常单调递增；解码时 `size` 必须为 0、关键帧位必须为 0、可丢弃位必须为 1，违反即 `OutOfRange`，位 2 用在 kind 0 / 1 上仍是 `ReservedBitsSet`；服务端与电脑端随程序一起发布、尚无已部署的 v2 实现，不升版本号。独立显示器随窗口改尺寸的 `ResizeDisplay`（0x0208，第 5.2 节与第 7 章）于 2026-11-25 补充：只新增消息，已有消息的字节布局不变；服务端与电脑端随程序一起发布、尚无已部署的 v2 实现，不升版本号（同 `RestartVideo` 的处理）。`ConfigureVideo` 末尾再追加 `cropX u16`、`cropY u16`、`cropWidth u16`、`cropHeight u16`（0x0201，第 5.2 节与第 7 章"画面裁剪"）、视频会话描述末尾追加同样四项（3.2 节），并新增错误码 21 `InvalidParameter`（第 8 章）于 2026-11-25 补充：宽或高为 0 即不裁剪（与 v2 定稿时的行为相同），会话描述的 `displayWidth`/`displayHeight` 仍是显示器尺寸；服务端与电脑端随程序一起发布、尚无已部署的 v2 实现，不升版本号（与 `Notice` 的处理相同）。但录像里存着 2.x 写下的媒体包，其视频会话描述没有这四项，所以 3.2 节规定解码端接受省略裁剪四项的 14 字节描述，按不裁剪读。
 > 本文件是客户端（C++，`src/protocol`）、服务端与伴侣 App（Java，`android/protocol`）的唯一事实来源。
 > 改动流程：先改本文件 → 再改 `vectors/` → 两侧实现 → 两侧测试全绿，才可提交。任何字节布局变化都必须提升协议版本。
 
@@ -99,7 +99,7 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
 | 偏移 | 字段 | 类型 | 说明 |
 |---|---|---|---|
 | 0 | kind | u8 | 0 = 会话描述，1 = 编解码配置，2 = 数据帧 |
-| 1 | flags | u8 | 位 0 = 关键帧；位 1 = 可丢弃（该帧不被其他帧引用，拥塞时发送端可丢弃）；两位均仅用于 kind 2，其余位保留为 0 |
+| 1 | flags | u8 | 位 0 = 关键帧；位 1 = 可丢弃（该帧不被其他帧引用，拥塞时发送端可丢弃）；位 2 = 重复帧（画面与上一帧相同，没有负载）；三位均仅用于 kind 2，其余位保留为 0 |
 | 2 | session | u16 | 编码会话号：第一个会话为 1，每次重建编码递增，65535 之后回到 1；0 保留 |
 | 4 | ptsUs | i64 | 采集时刻（微秒，手机单调时钟，与 `Pong.serverTimeUs` 同一时钟，见第 7 章）；kind 0、1 固定为 0 |
 | 12 | encodeDelayUs | u32 | 从采集到编码器交出这一帧（服务端准备发送）的微秒数，同一时钟；超出 u32 取最大值；kind 0、1 固定为 0（ADR-0048） |
@@ -107,12 +107,13 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
 | 20 | payload | bytes[size] | |
 
 - 每个编码会话以 **会话描述 → 编解码配置 → 数据帧…** 的顺序发送；客户端收到新会话描述时重建解码器。
-- 视频会话描述负载（14 字节）：`codec u8 | frameWidth u16 | frameHeight u16 | displayId u32 | displayWidth u16 | displayHeight u16 | rotation u8`（rotation 为采集时显示器旋转的 90° 份数 0–3）。
+- 视频会话描述负载（22 字节）：`codec u8 | frameWidth u16 | frameHeight u16 | displayId u32 | displayWidth u16 | displayHeight u16 | rotation u8 | cropX u16 | cropY u16 | cropWidth u16 | cropHeight u16`（rotation 为采集时显示器旋转的 90° 份数 0–3；`cropX`/`cropY`/`cropWidth`/`cropHeight` 为裁剪框在**当前方向**显示器坐标系里的位置与大小，`displayWidth`/`displayHeight` 是显示器当前逻辑尺寸，`cropWidth` 或 `cropHeight` 为 0 表示画面就是整块显示器）。末尾的四个裁剪字段可以整体省略：负载正好 14 字节（到 `rotation` 为止）时按四项都为 0、即不裁剪来读——2026-11-25 之前写下的描述就是这样，录像里存的媒体包照原样保留它们，所以解码端必须接受；长度在 14 与 22 之间为 `Truncated`，超过 22 为 `TrailingBytes`。编码端总是写满 22 字节。
 - 音频会话描述负载（6 字节）：`codec u8 | sampleRate u32 | channels u8`。
 - `codec`：视频 1 = H.264、2 = H.265、3 = AV1；音频 1 = Opus、2 = AAC（LC）、3 = FLAC、4 = 原始 PCM（16 位小端、交错）。服务端在采集开始前按能力选音频编码器，顺序是 Opus → AAC → FLAC → 原始 PCM，取第一个可用的；会话描述里的 `codec` 是实际用的那个（ADR-0155）。
 - 编解码配置负载（kind 1）：H.264 / H.265 为 Annex B 参数集（SPS、PPS，H.265 另含 VPS，带起始码），可直接放在码流前；AV1 为 `AV1CodecConfigurationRecord`（av1C，首字节 0x81），交给解码器作为额外数据，不属于 OBU 码流（序列头随关键帧在码流内）；Opus（音频）为 OpusHead（RFC 7845 标识头，以 `OpusHead` 开头），AAC（音频）为 `AudioSpecificConfig`，FLAC（音频）为 `fLaC` 签名加 STREAMINFO 元数据块（编码器交出的 csd-0 原样），三者的配置都交给解码器作为额外数据；原始 PCM 没有编解码配置，该包负载为 0 字节（会话描述 → 空配置 → 数据帧的顺序不变）。
 - 数据帧负载：H.264 / H.265 为一个 Annex B 访问单元；AV1 为一个时间单元的 OBU（低开销格式，带 `obu_size`）。
-- 画面静止时编码器可能不产生新帧，帧间隔不代表连接异常；连接存活由心跳判断（第 7 章）。
+- 重复帧（位 2，2026-11-25 补充，S-081）：表示“画面与上一帧相同，没有负载”。带位 2 时 `size` 必须为 0、位 0 必须为 0、位 1 必须为 1，`ptsUs` 照常单调递增（发送时刻，严格大于上一帧），`encodeDelayUs` 为 0。它只用于 kind 2，接收端把它当作“收到了第 N 帧”而不再解码、不换画面、不写录像；识别一张新画面时它同样满足“比查询新的帧”，所以画面静止时依赖新帧的查询不会超时。位 2 用在 kind 0 / 1 上仍是 `ReservedBitsSet`。
+- 画面静止时编码器可能不产生新帧；块模式下发送端改发重复帧（100 ms，与 `minIntervalUs` 取大）而不重发内容，帧间隔仍不代表连接异常，连接存活由心跳判断（第 7 章）。
 
 ### 3.3 解码检查顺序（两侧必须一致，保证同一畸形输入报同一错误）
 
@@ -127,7 +128,7 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
 8. 负载有剩余字节 → `TrailingBytes`
 9. 消息级约束不满足 → `OutOfRange`（`TouchFrame`：同一帧内 `pointerId` 重复；`DeviceStatus`：`batteryPercent` 不在 0–100 且不是 255，或 `cpuPermille` 不在 0–1000 且不是 65535；`ScreenshotChunk`：`index` 不小于 `total`；`CompanionSettingChange`：`change` 为 0，或 `value` 不在 `item` 允许的范围内）
 
-媒体包：包头不足 20 字节 → `Truncated`；`kind` 非法 → `InvalidEnum`；`flags` 含本 kind 不允许的位 → `ReservedBitsSet`；`session` 为 0 → `OutOfRange`；kind 0 / 1 的 `ptsUs` 或 `encodeDelayUs` 非 0 → `OutOfRange`；`size` 超上限 → `FrameTooLarge`；负载不足 → `Truncated`；会话描述按字段解码；负载有剩余 → `TrailingBytes`。
+媒体包：包头不足 20 字节 → `Truncated`；`kind` 非法 → `InvalidEnum`；`flags` 含本 kind 不允许的位 → `ReservedBitsSet`；`session` 为 0 → `OutOfRange`；kind 0 / 1 的 `ptsUs` 或 `encodeDelayUs` 非 0 → `OutOfRange`；带重复帧位而 `size` 非 0、`encodeDelayUs` 非 0、位 0 非 0 或位 1 为 0 → `OutOfRange`；`size` 超上限 → `FrameTooLarge`；负载不足 → `Truncated`；会话描述按字段解码；负载有剩余 → `TrailingBytes`。
 
 单个字段：
 - 定长字段字节不足 → `Truncated`
@@ -207,13 +208,14 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
 
 | 类型 | 名称 | 负载 |
 |---|---|---|
-| 0x0201 | ConfigureVideo | `source u8`（0 物理显示器、1 虚拟显示）· `displayId u32`（source 0 有效）· `virtualWidth u16` · `virtualHeight u16` · `virtualDensity u16`（source 1 有效，否则为 0）· `codec u8` · `maxSize u16`（0 = 原始尺寸）· `maxFps u16`（0 = 不限）· `bitrate u32`（bps）· `intraRefreshMs u16`（0 = 关闭）· `encoder str8（≤ 128）`（空 = 自动选编码器，语义见第 7 章） |
+| 0x0201 | ConfigureVideo | `source u8`（0 物理显示器、1 虚拟显示）· `displayId u32`（source 0 有效）· `virtualWidth u16` · `virtualHeight u16` · `virtualDensity u16`（source 1 有效，否则为 0）· `codec u8` · `maxSize u16`（0 = 原始尺寸）· `maxFps u16`（0 = 不限）· `bitrate u32`（bps）· `intraRefreshMs u16`（0 = 关闭）· `encoder str8（≤ 128）`（空 = 自动选编码器，语义见第 7 章）· `cropX u16` · `cropY u16` · `cropWidth u16` · `cropHeight u16`（显示器自然方向下的设备像素，`cropWidth` 或 `cropHeight` 为 0 = 不裁剪；source 1 时忽略，语义见第 7 章"画面裁剪"） |
 | 0x0202 | SetVideoBitrate | `bitrate u32` |
 | 0x0203 | SetMaxFps | `maxFps u16` |
 | 0x0204 | RequestKeyFrame | （空） |
 | 0x0205 | SetVideoPaused | `paused bool` |
 | 0x0206 | SetVideoPriority | `priority u8`（0 = 均衡、1 = 画质优先、2 = 延迟优先，默认 0；语义见第 7 章） |
 | 0x0207 | RestartVideo | `reason u8`（1 = 等不到关键帧，其余值保留；语义见第 7 章） |
+| 0x0208 | ResizeDisplay | `width u16` · `height u16`（独立显示器的新尺寸，像素；语义见第 7 章） |
 | 0x0211 | ConfigureAudio | `enabled bool` · `bitrate u32` · `source u8`（0 = 系统声音、1 = 麦克风）· `dup bool`（1 = 采集时手机同时出声，只有 Android 13+ 支持；语义见第 7 章"声音"） |
 
 ### 5.3 设备能力（0x03xx）
@@ -293,6 +295,8 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
 - **滚轮**：`hScroll` / `vScroll` 正值表示向右 / 向上（与 Windows 滚轮和 Android `AXIS_HSCROLL` / `AXIS_VSCROLL` 一致）；`videoSession` 不是当前编码会话时丢弃。
 - **时钟**：`ptsUs`（视频与音频）与 `Pong.serverTimeUs` 均为手机单调时钟（`CLOCK_MONOTONIC`）的微秒值，`ptsUs` 取采集时刻；`clientTimeUs` 为客户端单调时钟，服务端原样回传。客户端据 `Ping` / `Pong` 估计时钟差，计算采集 → 上屏的端到端延迟。
 - **视频会话**：服务端在旋转、尺寸变化、`ConfigureVideo`、虚拟显示调整，以及极窄链路下降级或恢复分辨率与帧率（ADR-0054）时重建编码，并以新的会话号发送会话描述。
+  - 显示器选择：`ConfigureVideo` 的 `source` 为 0 时，`displayId` 是 `Welcome.displays` 里的一块显示器（编号）。服务端从 `DisplayManagerGlobal.getDisplayInfo` 读这块显示器（`Displays.snapshot`）；这块显示器不在这台手机上时回 `Notice(error, Video, NotFound)`，设置不变、不开始采集、不退回主显示器。要投的不是主显示器、而这台手机低于 Android 10（`InputEvent.setDisplayId` 从 Android 10 起可用）时回 `Notice(error, Video, UnsupportedAndroid)`：那样触控与按键落不到这块屏上，服务端不静默投主显示器、不开始采集。`source` 为 1 时 `displayId` 无用。
+  - 画面裁剪：`ConfigureVideo` 的四个裁剪字段（`cropX`、`cropY`、`cropWidth`、`cropHeight`）是显示器**自然方向**下的设备像素（与 scrcpy 的 `--crop` 相同），宽或高为 0 = 不裁剪。服务端在采集时按当前方向裁：裁剪框放不进这块显示器（`cropX + cropWidth` 超过自然宽度，或 `cropY + cropHeight` 超过自然高度）时回 `Notice(error, Video, InvalidParameter)`，不夹紧、不改设置、不开始采集。`source` 为 1 时忽略这四项。`maxSize` 按裁剪后的画面算（与 scrcpy 的"屏幕镜像先裁剪再缩"一致）。手机转屏时裁剪框跟着转：自然方向下 `(x, y, w, h)` 在旋转为奇数时成为当前方向的 `(y, x, h, w)`。会话描述的 `cropX`/`cropY`/`cropWidth`/`cropHeight` 是当前方向下的框，`displayWidth`/`displayHeight` 是显示器当前逻辑尺寸；触控、滚轮、按键与文字落在 `cropX + x * cropWidth / 65535` 这样的位置，因此归一化坐标在裁剪后仍指向画面上的同一点。
   - 编码器选择：`ConfigureVideo` 的 `encoder` 为空时服务端按 `Welcome` 里的编码器列表自动挑（先硬编后软编）；非空时只用这一个，不换用别的编码器。点名的编码器不在这台手机能做的编码器里时回 `Notice(error, NotFound)`（只有 `Welcome` 列表里的名字才算存在，格式与本次 `codec` 不同也算不存在）；存在但创建或配置失败时回 `Notice(error, EncoderFailure)`。只有后者会让客户端降一次分辨率（见下一节）。
   - 重建画面（`RestartVideo`）：客户端发出关键帧请求后 2 秒仍没有关键帧，就发 `RestartVideo`（`reason` = 1）。服务端收到后不断开连接，释放当前编码器并按当前配置重新创建（`ConfigureVideo` 的设置不变），重建后的第一帧必为关键帧；重建失败走原有的编码失败上报。一次会话里服务端对每条 `RestartVideo` 都重建；由客户端决定重建几次（第 7 章"等不到关键帧"）。
   - 等不到关键帧：客户端在一个视频会话里第一次等满 2 秒发 `RestartVideo` 并提示"画面卡住了，正在重建手机上的编码器"（一次重建只提示一次）；重建后再等满 2 秒仍没有关键帧，就降一次分辨率并重新发 `ConfigureVideo` 并提示；再失败就进入失败态（`EncoderFailure`），不再显示正在投屏。
@@ -326,6 +330,7 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
   - 标志与 scrcpy 3.x 的 `--new-display` 默认相同：公开、演示、只显示自己的内容、支持触摸、随内容旋转、移除时销毁内容、显示系统装饰（导航栏、桌面、输入法可在其上出现）；Android 13 起另加受信任、独立显示组、始终解锁、关闭触摸反馈；Android 14 起另加独立焦点、设备显示组。
   - 生命周期：每个会话至多一个；重建编码与保留期（第 7 章"保留与续连"）都不影响它，续连后照常采集，上面的应用保持原状；会话结束（`Goodbye`、保留期满、服务端退出）或之后的 `ConfigureVideo` 改为 `source` 0、改了尺寸或密度时释放，上面运行的内容随之关闭，不会移到主显示器。
   - 旋转：显示器随内容旋转；内容把它转到 90° 或 270° 时，服务端交换它的宽高，使画面保持正立，并以新的视频会话重建编码（与手机旋转相同）。
+  - 随窗口改尺寸（`ResizeDisplay` 0x0208）：客户端设置"独立显示器尺寸"为"跟随窗口"时，用户拖完窗口边、最大化或还原之后发 `ResizeDisplay`，要的是窗口内容区按显示缩放换算出的像素大小；拖动过程中不发。服务端把它当作这个会话要的尺寸（`ConfigureVideo` 的 `virtualWidth` / `virtualHeight` 随之更新），宽高各取 8 的倍数、长边超过 `maxSize` 时按比例缩小，密度按 `ConfigureVideo` 的 `virtualDensity` 与新的长边同样缩放，然后重设显示器（`VirtualDisplay.resize`），走"显示尺寸变了 → 以新的视频会话重建编码"的路径（与内容转屏相同，独立显示器的 `DisplayChanged` 照旧不发给客户端），画面的新尺寸由新的视频会话描述告知。尺寸与当前相同时不重设、不重建。不是独立显示器的会话（`source` 为 0 或从未 `ConfigureVideo`）收到时以 `Notice(error, UnexpectedMessage)`（`topic` = 11）拒绝，不改变任何东西；`width`、`height` 超出 8–8192 的帧按 3.3 节解码为 `OutOfRange`。
   - 桌面：客户端要在这块显示器上打开手机的桌面时发 `StartHome`（空负载）。服务端只找声明了 `Intent.CATEGORY_SECONDARY_HOME` 的桌面（优先与手机默认桌面同一个应用，其次系统配置的副屏桌面），用 `ActivityOptions.setLaunchDisplayId` 启动到本会话的显示器；不启动主屏的桌面（它在主显示器上只有一个，启动它会把主屏切回桌面）。显示器有系统装饰时 Android 在建好它时通常已经放上副屏桌面，这时 `StartHome` 只是把它带到前面。手机没有副屏桌面或系统拒绝启动时回 `Notice(error, NotFound)` / `Notice(error, InternalError)`，客户端据此提示改从应用页启动应用。会话没有视频或服务端不置能力位 10 时回 `Notice(error, NotFound)` / `Notice(error, ChannelUnavailable)`。`StartHome` 不改变主显示器与其上的应用。
   - 本会话的 `ForegroundAppChanged` 报告本会话视频所在显示器上的前台应用：主显示器的会话只看主显示器，独立显示器的会话只看独立显示器（Android 10 以前无法区分显示器时报告全局前台）。
 - **剪贴板**（能力位 0）：设备剪贴板变为双方尚未共有的文本时，服务端发送 `ClipboardChanged`。以下三种不发送：客户端经 `SetClipboard` 写入的内容；服务端为文本注入临时写入再恢复的内容（ADR-0043）；control 连接建立时剪贴板里已有的内容。判断依据是变化通知到达时剪贴板的实际内容，而不是谁在写入，因为通知晚于写入。`SetClipboard` 写入后回复 `ClipboardAck`（同一 `sequence`）；`paste` 为真时随后注入粘贴键。`GetClipboard` 的 `copyKey` 为复制或剪切时，服务端先注入该键，结果照常经 `ClipboardChanged` 报告；为 0 时总是回复，直接发送当前内容，剪贴板里没有文字时发送空文本（不改动双方共有的文本）。文本超过 262000 字节时服务端在字符边界截断，客户端不发送超长文本。剪贴板拒绝访问时以 `Notice(ClipboardDenied)` 上报。客户端同样只在内容与双方共有的文本不同时才发送 `SetClipboard`，收到的 `ClipboardChanged` 写入本机剪贴板后不回传。
@@ -343,7 +348,7 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
   - CPU 占用是两次采样之间全部 CPU 的占用：取 `/proc/stat` 第一行（`cpu` 合计）的 user、nice、system、idle、iowait、irq、softirq、steal（老内核缺的项不计），总时间为它们之和，空闲为 idle + iowait，`cpuPermille` = (Δ总 − Δ空闲) / Δ总，以千分之一四舍五入。订阅后的第一条没有上一次采样，以及读不到 `/proc/stat`、Δ总不为正或空闲时间倒退时报未知。
   - 不用 `dumpsys`（R5）。
 - **接收端反馈与码率控制**（ADR-0051；adb 隧道与 WiFi 直连相同）：视频通道打开期间，客户端每 200 ms 发送一条 `ReceiverReport`，期间没有收到数据帧也照发；每条视频连接在收到第一个会话描述之前不发送（会话号 0 保留）。
-  - `videoSession` 为统计所属的编码会话，会话变化时先发出上一会话的报告再重新累计；`intervalUs` 为本报告覆盖的客户端时长；`frames`、`bytes` 为期间收到的数据帧数与视频通道字节数（含包头）。
+  - `videoSession` 为统计所属的编码会话，会话变化时先发出上一会话的报告再重新累计；`intervalUs` 为本报告覆盖的客户端时长；`frames`、`bytes` 为期间收到的数据帧数与视频通道字节数（含包头）。重复帧（3.2 节）不计入 `frames`、也不参与下面三项延迟统计（它没有编码负载，发送时刻即采集时刻，计入会把最小延迟拉低而过报排队），但计入 `bytes`。
   - `delayMinUs` / `delayMeanUs` / `delayMaxUs` 为期间每个数据帧"收齐时刻（客户端单调时钟）−（`ptsUs` + `encodeDelayUs`）"的最小 / 平均 / 最大值。两端时钟差未知，只有差值有意义；期间没有数据帧时三者为 0。
   - `roundTripUs` 为最近一次 `Ping` / `Pong` 的往返时间（尚未测得为 0）；`lostPackets` / `recoveredPackets` 为 WiFi 直连期间丢失 / 经 FEC 恢复的包数（第 10 章），adb 隧道上为 0。
   - 服务端据此调整编码码率：`ConfigureVideo` / `SetVideoBitrate` 给出的码率是上限，实际码率可低于它。拥塞时服务端先丢弃可丢弃帧；积压超过上限时丢弃到下一个关键帧为止，所以客户端看到的帧序列可能出现间断，下一帧必为关键帧，不需要特别处理。
@@ -369,9 +374,13 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
 | 7 | WrongDirection | 15 | InternalError |
 | 16 | InjectionDenied | 17 | ClipboardDenied |
 | 18 | AudioCaptureFailed | 19 | VideoReduced |
-| 20 | VideoRestored | | |
+| 20 | VideoRestored | 21 | InvalidParameter |
 
 按被拒的功能区分错误码，客户端据此结合机型给出可操作的提示（R6、ADR-0045）：16 = 设备拒绝输入注入（`INJECT_EVENTS`，部分厂商需另开开发者选项），17 = 设备拒绝剪贴板访问，18 = 音频采集未能开始或中途停止（例如 Android 11 要求开始采集时手机已解锁）；其他权限问题仍用 12。音频编码器失败用 11。音频的这两种失败以 `Notice` 上报，音频通道保持打开、只是不再有数据；客户端下次发送 `ConfigureAudio`（包括续连后的重发）时服务端重新尝试。
+
+21 用于设置本身不成立的参数：`ConfigureVideo` 的裁剪框放在这块显示器之外（`cropX + cropWidth` 超过自然宽度，或 `cropY + cropHeight` 超过自然高度）时回 `Notice(error, Video, InvalidParameter)`，服务端不夹紧、不裁剪、不开始采集，客户端把这句原因写在该手机的裁剪设置行上。宽或高为 0 是"不裁剪"，不是错误（见第 7 章"画面裁剪"与 5.2 节）。
+
+"选中的显示器不在这台手机上了"与"点名的编码器不在这台手机上"都用 13 `NotFound`（`topic` 11）：客户端看 `Welcome.displays` 里有没有选中的编号来区分——没有就是显示器没了，有的就是编码器的问题。服务端两种情形都回 `Notice(error, Video, NotFound)`，不静默换回主显示器、不改设置、不开始采集。
 
 19、20 不是失败（ADR-0054）：链路比编码器能压到的最低输出还窄时，服务端降低视频的分辨率或帧率，每降一级发一条警告级的 `Notice(VideoReduced)`；逐级恢复到用户设定时发一条信息级的 `Notice(VideoRestored)`。`message` 是给日志看的英文说明，客户端按错误码显示本地化的轻提示，当前帧尺寸照常来自会话描述。
 

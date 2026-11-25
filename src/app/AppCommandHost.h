@@ -21,6 +21,7 @@ public:
     void connectWithoutWindow(const QString& serial) override;
     void disconnectDevice(const QString& serial) override;
     void showWindow(const QString& serial) override;
+    void showAdbConsole(const QString& serial) override;
     void setTransport(const QString& serial, int transport) override;
     void setMuted(const QString& serial, bool muted) override;
     void setVolume(const QString& serial, double volume) override;

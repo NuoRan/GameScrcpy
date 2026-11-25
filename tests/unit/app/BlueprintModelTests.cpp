@@ -44,6 +44,7 @@ class FakeText final : public QObject, public gs::app::BlueprintText
     Q_PROPERTY(QString name READ name CONSTANT FINAL)
     Q_PROPERTY(bool readOnly READ readOnly CONSTANT FINAL)
     Q_PROPERTY(bool recorded READ recorded CONSTANT FINAL)
+    Q_PROPERTY(QString keyControl READ keyControl WRITE setKeyControl NOTIFY keyControlChanged FINAL)
 
 public:
     explicit FakeText(QString text, QString path = QStringLiteral("logic.gsbp"))
@@ -88,6 +89,15 @@ public:
     [[nodiscard]] bool readOnly() const { return false; }
     [[nodiscard]] bool recorded() const { return false; }
     [[nodiscard]] int edits() const noexcept { return m_edits; }
+    [[nodiscard]] QString keyControl() const { return m_keyControl; }
+    void setKeyControl(const QString& control)
+    {
+        if (control == m_keyControl) {
+            return;
+        }
+        m_keyControl = control;
+        emit keyControlChanged();
+    }
 
     void type(const QString& text)
     {
@@ -103,6 +113,7 @@ public:
 signals:
     void textChanged();
     void saved();
+    void keyControlChanged();
 
 private:
     void follow()
@@ -119,6 +130,7 @@ private:
 
     QString m_text;
     QString m_path;
+    QString m_keyControl;
     int m_edits = 0;
     QTextDocument m_editor;
 };
@@ -365,6 +377,35 @@ TEST_CASE("R10 BP-APP-104 a file that cannot be read keeps the last good graph r
     QCoreApplication::processEvents();
     CHECK(model.problem().isEmpty());
     CHECK_FALSE(model.graph().value(QStringLiteral("readOnly")).toBool());
+}
+
+TEST_CASE("R12: a key file that is not on disk yet still knows which component it belongs to")
+{
+    const Application application;
+    QTemporaryDir profile;
+    REQUIRE(profile.isValid());
+    QFile json(QDir(profile.path()).filePath(QStringLiteral("profile.json")));
+    REQUIRE(json.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    json.write(R"({"format":"gamescrcpy.profile","version":3,"controls":[
+        {"id":"fire","name":"Fire","type":"hold","inputs":{"press":"KeyF"}}]})");
+    json.close();
+    FakeBench bench(profile.path());
+
+    const QString keyFile = QStringLiteral("按键/F Fire.gsbp");
+    FakeText text(QStringLiteral(R"json({"format":"gamescrcpy.blueprint","version":2,"kind":"control",
+        "control":"fire","graphs":[{"id":"g1","kind":"event","nodes":[
+        {"id":"n1","type":"event.control","x":40,"y":60,"data":{"event":"onPress"},"values":{},"comment":""},
+        {"id":"n2","type":"default.action","x":300,"y":60,"data":{},"values":{},"comment":""}],
+        "wires":[{"from":["n1","then"],"to":["n2","exec"]}],"comments":[]}]})json"),
+             keyFile);
+    BlueprintModel model;
+    model.setBench(&bench);
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    CHECK(model.errorCount() > 0);
+
+    text.setKeyControl(QStringLiteral("fire"));
+    CHECK(model.errorCount() == 0);
 }
 
 TEST_CASE("R10 BP-APP-105 the page, its view and the open page survive a reopen")

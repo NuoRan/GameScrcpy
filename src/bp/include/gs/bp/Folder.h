@@ -60,5 +60,7 @@ struct FolderPlan {
                                      const Context& environment, std::string_view control);
 [[nodiscard]] FolderPlan planKeyRename(const std::filesystem::path& folder, const input::Profile& profile,
                                        std::string_view file, std::string_view control);
+[[nodiscard]] bool keyFileIsDefault(const std::filesystem::path& folder, std::string_view file,
+                                    const Context& environment);
 
 }

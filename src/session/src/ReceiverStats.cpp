@@ -37,7 +37,7 @@ std::optional<protocol::ReceiverReport> ReceiverStats::add(const protocol::Media
         return closed;
     }
     m_bytes += bytes;
-    if (header.kind == protocol::MediaKind::Frame) {
+    if (header.kind == protocol::MediaKind::Frame && !header.repeated) {
         const std::int64_t delayUs = arrivalUs - (header.ptsUs + static_cast<std::int64_t>(header.encodeDelayUs));
         m_delayMinUs = m_frames == 0 ? delayUs : std::min(m_delayMinUs, delayUs);
         m_delayMaxUs = m_frames == 0 ? delayUs : std::max(m_delayMaxUs, delayUs);

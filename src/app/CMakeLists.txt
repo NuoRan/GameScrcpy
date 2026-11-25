@@ -175,6 +175,8 @@ qt_add_qml_module(GameScrcpy
         qml/ConvertExportDialog.qml
         qml/ConvertMenuItems.qml
     SOURCES
+        AdbConsole.cpp
+        AdbConsole.h
         AiAssistant.cpp
         AiAssistant.h
         AiChats.cpp
@@ -417,6 +419,8 @@ qt_add_qml_module(GameScrcpy
         ProfileLibrary.h
         ProblemText.cpp
         ProblemText.h
+        ProblemTextDevices.cpp
+        ProblemTextScript.cpp
         QrPicture.cpp
         QrPicture.h
         QtConversions.h
@@ -501,6 +505,7 @@ qt_add_qml_module(GameScrcpy
         WindowFit.h
         WindowShape.cpp
         WindowShape.h
+        WorkerLifetime.h
         WirelessController.cpp
         WirelessController.h
         LanHosts.cpp

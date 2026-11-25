@@ -4,7 +4,6 @@
 #include <QElapsedTimer>
 #include <QJsonDocument>
 #include <QList>
-#include <QMetaEnum>
 #include <QNetworkAccessManager>
 #include <QNetworkProxy>
 #include <QNetworkProxyFactory>
@@ -57,8 +56,7 @@ public:
         m_mode = Mode::Unknown;
         m_timer.start();
         if (m_network == nullptr) {
-            AiReply missing{.problem = aiNetworkProblem(QNetworkReply::UnknownNetworkError, m_connection.url.host(),
-                                                        QString())};
+            AiReply missing{.problem = aiNetworkProblem(QNetworkReply::UnknownNetworkError, m_connection.url.host())};
             finishWith(std::move(missing));
             return;
         }
@@ -193,8 +191,7 @@ private:
         const QString host = m_connection.url.host();
         AiReply answer;
         if (status == 0) {
-            answer.problem = aiNetworkProblem(error, host, detail);
-            answer.code = QString::fromLatin1(QMetaEnum::fromType<QNetworkReply::NetworkError>().valueToKey(error));
+            answer = aiNetworkFailure(error, host, detail);
         } else if (status < 200 || status >= 300) {
             answer = aiFailure(status, m_body);
         } else if (m_mode == Mode::Events) {
@@ -207,10 +204,10 @@ private:
                 answer.problem = answer.problem + u' ' + m_parser.brokenReason();
             }
             if (error != QNetworkReply::NoError && !m_stream->complete()) {
-                answer.problem = aiNetworkProblem(error, host, detail);
+                answer = aiNetworkFailure(error, host, detail);
             }
         } else if (m_body.trimmed().isEmpty() && error != QNetworkReply::NoError) {
-            answer.problem = aiNetworkProblem(error, host, detail);
+            answer = aiNetworkFailure(error, host, detail);
         } else if (m_bodyTruncated) {
             answer = AiReply{.problem = QCoreApplication::translate("AiNetwork", "The answer is longer than %1 MiB, "
                                                                                  "so it was not read in full.")

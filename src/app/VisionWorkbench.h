@@ -99,6 +99,7 @@ class VisionWorkbench final : public QObject
     Q_PROPERTY(bool saved READ saved NOTIFY savedChanged FINAL)
     Q_PROPERTY(bool closeWanted READ closeWanted NOTIFY closeWantedChanged FINAL)
     Q_PROPERTY(QString problem READ problem NOTIFY problemChanged FINAL)
+    Q_PROPERTY(QString problemDetail READ problemDetail NOTIFY problemChanged FINAL)
     Q_PROPERTY(bool frozen READ frozen NOTIFY frozenChanged FINAL)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged FINAL)
     Q_PROPERTY(QSize pictureSize READ pictureSize NOTIFY pictureChanged FINAL)
@@ -143,6 +144,7 @@ public:
     [[nodiscard]] bool saved() const noexcept { return m_saved; }
     [[nodiscard]] bool dirty() const noexcept { return !m_saved; }
     [[nodiscard]] QString problem() const { return m_problem; }
+    [[nodiscard]] QString problemDetail() const { return m_problemDetail; }
     [[nodiscard]] bool frozen() const noexcept { return m_frozen; }
     [[nodiscard]] bool busy() const noexcept { return m_busy > 0; }
     [[nodiscard]] QSize pictureSize() const;
@@ -257,7 +259,7 @@ private:
     void watchFiles();
     void picked(const QString& kind, const QString& name);
     void setBusy(bool busy);
-    void setProblem(const QString& problem);
+    void setProblem(const QString& problem, const QString& detail = {});
     void setSaved(bool saved);
     void clearResults();
     void feedLive();
@@ -298,6 +300,7 @@ private:
     bool m_saved = true;
     bool m_closeWanted = false;
     QString m_problem;
+    QString m_problemDetail;
     QString m_kind;
     QString m_name;
     bool m_frozen = false;

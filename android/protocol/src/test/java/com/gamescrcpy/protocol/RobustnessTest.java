@@ -181,6 +181,44 @@ class RobustnessTest {
                 Media.FLAG_DISCARDABLE, 1, 0, 0, 0));
         assertEncodeError(EncodeError.VALUE_OUT_OF_RANGE, () -> Media.writeHeader(
                 new byte[Constants.MEDIA_HEADER_SIZE], 0, MediaChannel.VIDEO, MediaKind.CONFIG, 0, 1, 0, 7, 0));
+        assertEncodeError(EncodeError.VALUE_OUT_OF_RANGE, () -> Media.encodeFrame(MediaChannel.VIDEO, 1,
+                Media.FLAG_DISCARDABLE | Media.FLAG_REPEATED, 100, 0, new byte[] {1}));
+        assertEncodeError(EncodeError.VALUE_OUT_OF_RANGE, () -> Media.encodeFrame(MediaChannel.VIDEO, 1,
+                Media.FLAG_KEY_FRAME | Media.FLAG_DISCARDABLE | Media.FLAG_REPEATED, 100, 0, new byte[0]));
+        assertEncodeError(EncodeError.VALUE_OUT_OF_RANGE,
+                () -> Media.encodeFrame(MediaChannel.VIDEO, 1, Media.FLAG_REPEATED, 100, 0, new byte[0]));
+        assertEncodeError(EncodeError.VALUE_OUT_OF_RANGE, () -> Media.encodeFrame(MediaChannel.VIDEO, 1,
+                Media.FLAG_DISCARDABLE | Media.FLAG_REPEATED, 100, 7, new byte[0]));
+    }
+
+    @Test
+    void r12ARepeatedFrameCarriesNoPayloadAndIsAlwaysDiscardable() {
+        final byte[] packet = Media.encodeFrame(MediaChannel.VIDEO, 3,
+                Media.FLAG_DISCARDABLE | Media.FLAG_REPEATED, 100_000, 0, new byte[0]);
+        final Media.Packet decoded = Media.decodePacket(MediaChannel.VIDEO, packet, 0, packet.length);
+        assertEquals(MediaKind.FRAME, decoded.header.kind);
+        assertTrue(decoded.header.repeated);
+        assertFalse(decoded.header.keyFrame);
+        assertTrue(decoded.header.discardable);
+        assertEquals(100_000L, decoded.header.ptsUs);
+        assertEquals(0, decoded.header.size);
+
+        for (int flags : new int[] {0x05, 0x07, 0x04}) {
+            final byte[] header = new byte[Constants.MEDIA_HEADER_SIZE];
+            header[0] = (byte) MediaKind.FRAME.wireValue();
+            header[1] = (byte) flags;
+            header[3] = 1;
+            final DecodeException refused = assertThrows(DecodeException.class,
+                    () -> Media.decodeHeader(MediaChannel.VIDEO, header, 0, header.length));
+            assertEquals(DecodeError.OUT_OF_RANGE, refused.error());
+        }
+        final byte[] onConfig = new byte[Constants.MEDIA_HEADER_SIZE];
+        onConfig[0] = (byte) MediaKind.CONFIG.wireValue();
+        onConfig[1] = 0x04;
+        onConfig[3] = 1;
+        final DecodeException wrongKind = assertThrows(DecodeException.class,
+                () -> Media.decodeHeader(MediaChannel.VIDEO, onConfig, 0, onConfig.length));
+        assertEquals(DecodeError.RESERVED_BITS_SET, wrongKind.error());
     }
 
     @Test
@@ -230,7 +268,7 @@ class RobustnessTest {
 
         final Messages.ConfigureVideo automatic = new Messages.ConfigureVideo();
         final byte[] bare = Codec.encodeFrame(automatic);
-        assertEquals(0, bare[bare.length - 1]);
+        assertEquals(0, bare[bare.length - 9]);
         assertEquals("", ((Messages.ConfigureVideo) Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER,
                 bare, 0, bare.length)).encoder);
 
@@ -243,11 +281,169 @@ class RobustnessTest {
         automatic.encoder = "e".repeat(Messages.ConfigureVideo.MAX_ENCODER_NAME + 1);
         assertEncodeError(EncodeError.FIELD_TOO_LONG, () -> Codec.encodeFrame(automatic));
 
-        final byte[] withoutName = Arrays.copyOf(bare, bare.length - 1);
+        final byte[] withoutName = Arrays.copyOf(bare, bare.length - 9);
         final DecodeException truncated = assertThrows(DecodeException.class,
                 () -> Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER, withoutName, 0,
                         withoutName.length));
         assertEquals(DecodeError.TRUNCATED, truncated.error());
+    }
+
+    @Test
+    void r12ResizeDisplayCarriesTheNewSizeOfAnIndependentDisplayInFourBytes() {
+        final Messages.ResizeDisplay resize = new Messages.ResizeDisplay();
+        resize.width = 1080;
+        resize.height = 2400;
+        final byte[] frame = Codec.encodeFrame(resize);
+        assertEquals("02080000000404380960", Json.toHex(frame));
+        final Message decoded = Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER, frame, 0,
+                frame.length);
+        assertEquals(1080, ((Messages.ResizeDisplay) decoded).width);
+        assertEquals(2400, ((Messages.ResizeDisplay) decoded).height);
+
+        resize.width = Messages.ResizeDisplay.MINIMUM_SIDE;
+        resize.height = Messages.ResizeDisplay.MAXIMUM_SIDE;
+        final byte[] widest = Codec.encodeFrame(resize);
+        final Messages.ResizeDisplay readBack = (Messages.ResizeDisplay) Codec.decodeFrame(FrameContext.CONTROL,
+                Direction.TO_SERVER, widest, 0, widest.length);
+        assertEquals(Messages.ResizeDisplay.MINIMUM_SIDE, readBack.width);
+        assertEquals(Messages.ResizeDisplay.MAXIMUM_SIDE, readBack.height);
+
+        resize.width = Messages.ResizeDisplay.MINIMUM_SIDE - 1;
+        assertEncodeError(EncodeError.VALUE_OUT_OF_RANGE, () -> Codec.encodeFrame(resize));
+        resize.width = 1080;
+        resize.height = Messages.ResizeDisplay.MAXIMUM_SIDE + 1;
+        assertEncodeError(EncodeError.VALUE_OUT_OF_RANGE, () -> Codec.encodeFrame(resize));
+
+        final DecodeException tooWide = assertThrows(DecodeException.class,
+                () -> Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER,
+                        Json.fromHex("02080000000420010438"), 0, 10));
+        assertEquals(DecodeError.OUT_OF_RANGE, tooWide.error());
+
+        final DecodeException shortFrame = assertThrows(DecodeException.class,
+                () -> Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER,
+                        Json.fromHex("0208000000020438"), 0, 8));
+        assertEquals(DecodeError.TRUNCATED, shortFrame.error());
+
+        final DecodeException trailing = assertThrows(DecodeException.class,
+                () -> Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER,
+                        Json.fromHex("0208000000050438096000"), 0, 11));
+        assertEquals(DecodeError.TRAILING_BYTES, trailing.error());
+
+        final DecodeException wrongDirection = assertThrows(DecodeException.class,
+                () -> Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_CLIENT, frame, 0, frame.length));
+        assertEquals(DecodeError.WRONG_DIRECTION, wrongDirection.error());
+    }
+
+    @Test
+    void r12ConfigureVideoCarriesTheCropAfterTheEncoderNameAndAVideoSessionSaysWhichPartItCovers() {
+        final Messages.ConfigureVideo whole = new Messages.ConfigureVideo();
+        final byte[] plain = Codec.encodeFrame(whole);
+        final Messages.ConfigureVideo readWhole = (Messages.ConfigureVideo) Codec.decodeFrame(FrameContext.CONTROL,
+                Direction.TO_SERVER, plain, 0, plain.length);
+        assertEquals(0, readWhole.cropX);
+        assertEquals(0, readWhole.cropY);
+        assertEquals(0, readWhole.cropWidth);
+        assertEquals(0, readWhole.cropHeight);
+
+        final Messages.ConfigureVideo cropped = new Messages.ConfigureVideo();
+        cropped.displayId = 1;
+        cropped.cropX = 120;
+        cropped.cropY = 240;
+        cropped.cropWidth = 1080;
+        cropped.cropHeight = 1440;
+        final byte[] box = Codec.encodeFrame(cropped);
+        assertEquals(plain.length, box.length);
+        final Messages.ConfigureVideo readBox = (Messages.ConfigureVideo) Codec.decodeFrame(FrameContext.CONTROL,
+                Direction.TO_SERVER, box, 0, box.length);
+        assertEquals(1, readBox.displayId);
+        assertEquals(120, readBox.cropX);
+        assertEquals(240, readBox.cropY);
+        assertEquals(1080, readBox.cropWidth);
+        assertEquals(1440, readBox.cropHeight);
+
+        final Messages.ConfigureVideo half = new Messages.ConfigureVideo();
+        half.cropX = 65535;
+        half.cropY = 200;
+        half.cropWidth = 0;
+        half.cropHeight = 1440;
+        final byte[] halfBox = Codec.encodeFrame(half);
+        final Messages.ConfigureVideo readHalf = (Messages.ConfigureVideo) Codec.decodeFrame(FrameContext.CONTROL,
+                Direction.TO_SERVER, halfBox, 0, halfBox.length);
+        assertEquals(0, readHalf.cropWidth);
+        assertEquals(1440, readHalf.cropHeight);
+
+        final byte[] withoutCrop = Arrays.copyOf(plain, plain.length - 8);
+        final DecodeException cut = assertThrows(DecodeException.class,
+                () -> Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER, withoutCrop, 0,
+                        withoutCrop.length));
+        assertEquals(DecodeError.TRUNCATED, cut.error());
+
+        final Messages.VideoSessionInfo info = new Messages.VideoSessionInfo();
+        info.frameWidth = 1080;
+        info.frameHeight = 1440;
+        info.displayId = 1;
+        info.displayWidth = 1080;
+        info.displayHeight = 2400;
+        info.cropY = 240;
+        info.cropWidth = 1080;
+        info.cropHeight = 1440;
+        final byte[] session = Media.encodeVideoSession(7, info);
+        final Media.Packet read = Media.decodePacket(MediaChannel.VIDEO, session, 0, session.length);
+        assertEquals(7, read.header.session);
+        final Messages.VideoSessionInfo readSession = (Messages.VideoSessionInfo) read.session;
+        assertEquals(1, (int) readSession.displayId);
+        assertEquals(240, readSession.cropY);
+        assertEquals(1080, readSession.cropWidth);
+        assertEquals(1440, readSession.cropHeight);
+        assertEquals(Constants.MEDIA_HEADER_SIZE + 22, session.length);
+    }
+
+    @Test
+    void r12AVideoSessionWrittenBeforeTheCropFieldsReadsAsAnUncroppedPictureAsRecordingsHoldIt() {
+        final Messages.VideoSessionInfo info = new Messages.VideoSessionInfo();
+        info.frameWidth = 1080;
+        info.frameHeight = 2400;
+        info.displayId = 2;
+        info.displayWidth = 1080;
+        info.displayHeight = 2400;
+        info.rotation = 1;
+        info.cropX = 7;
+        info.cropY = 9;
+        info.cropWidth = 100;
+        info.cropHeight = 200;
+        final byte[] encoded = Media.encodeVideoSession(3, info);
+        assertEquals(Constants.MEDIA_HEADER_SIZE + Constants.VIDEO_SESSION_SIZE, encoded.length);
+
+        final byte[] old = withSessionPayload(encoded, Constants.UNCROPPED_VIDEO_SESSION_SIZE);
+        final Media.Packet read = Media.decodePacket(MediaChannel.VIDEO, old, 0, old.length);
+        final Messages.VideoSessionInfo readSession = (Messages.VideoSessionInfo) read.session;
+        assertEquals(1080, readSession.frameWidth);
+        assertEquals(2400, readSession.frameHeight);
+        assertEquals(2, (int) readSession.displayId);
+        assertEquals(1, readSession.rotation);
+        assertEquals(0, readSession.cropX);
+        assertEquals(0, readSession.cropY);
+        assertEquals(0, readSession.cropWidth);
+        assertEquals(0, readSession.cropHeight);
+
+        final byte[] partial = withSessionPayload(encoded, Constants.UNCROPPED_VIDEO_SESSION_SIZE + 4);
+        final DecodeException cut = assertThrows(DecodeException.class,
+                () -> Media.decodePacket(MediaChannel.VIDEO, partial, 0, partial.length));
+        assertEquals(DecodeError.TRUNCATED, cut.error());
+        final byte[] longer = withSessionPayload(encoded, Constants.VIDEO_SESSION_SIZE + 1);
+        final DecodeException trailing = assertThrows(DecodeException.class,
+                () -> Media.decodePacket(MediaChannel.VIDEO, longer, 0, longer.length));
+        assertEquals(DecodeError.TRAILING_BYTES, trailing.error());
+    }
+
+    private static byte[] withSessionPayload(byte[] packet, int length) {
+        final byte[] changed = new byte[Constants.MEDIA_HEADER_SIZE + length];
+        System.arraycopy(packet, 0, changed, 0, Math.min(packet.length, changed.length));
+        changed[16] = (byte) (length >>> 24);
+        changed[17] = (byte) (length >>> 16);
+        changed[18] = (byte) (length >>> 8);
+        changed[19] = (byte) length;
+        return changed;
     }
 
     @Test

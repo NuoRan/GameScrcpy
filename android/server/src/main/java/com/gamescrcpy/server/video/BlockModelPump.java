@@ -97,6 +97,7 @@ final class BlockModelPump {
     private boolean drainScheduled;
     private boolean queueing;
     private boolean frameAfterRequest;
+    private boolean encoded;
     private EncoderException failure;
     private EncodingSession.Output inUse;
     private long dropped;
@@ -206,6 +207,7 @@ final class BlockModelPump {
                 return false;
             }
             if (kind == EncodingSession.Kind.FRAME) {
+                encoded = true;
                 while (!awaiting.isEmpty() && awaiting.peekFirst().ptsUs <= ptsUs) {
                     awaiting.pollFirst().held.release();
                 }
@@ -219,6 +221,7 @@ final class BlockModelPump {
             out.ptsUs = ptsUs;
             out.readyUs = readyUs;
             out.keyFrame = keyFrame;
+            out.repeated = false;
             out.index = index;
             out.payload = payload;
             ready.add(out);
@@ -402,10 +405,31 @@ final class BlockModelPump {
                     return;
                 }
                 final boolean fresh = pending != null;
-                final Held candidate = fresh ? pending
-                        : last != null && (frameAfterRequest || repeatDueLocked()) ? last : null;
+                final Held candidate = fresh ? pending : last != null && frameAfterRequest ? last : null;
                 if (candidate == null) {
-                    return;
+                    if (last == null || !encoded || !repeatDueLocked()) {
+                        return;
+                    }
+                    final long nowUs = clock.nowNanos() / 1000;
+                    final long repeatPtsUs = nextPtsLocked(nowUs);
+                    EncodingSession.Output out = spare.poll();
+                    if (out == null) {
+                        out = new EncodingSession.Output();
+                    }
+                    out.kind = EncodingSession.Kind.FRAME;
+                    out.data = null;
+                    out.ptsUs = repeatPtsUs;
+                    out.readyUs = nowUs;
+                    out.keyFrame = false;
+                    out.repeated = true;
+                    out.index = -1;
+                    out.payload = null;
+                    ready.add(out);
+                    lastSentPtsUs = repeatPtsUs;
+                    lastQueuedNanos = clock.nowNanos();
+                    scheduleRepeatLocked();
+                    wakeLocked();
+                    continue;
                 }
                 slot = freeSlotLocked();
                 if (slot < 0) {

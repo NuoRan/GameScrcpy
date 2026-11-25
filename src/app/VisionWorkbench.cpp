@@ -1,6 +1,7 @@
 #include "VisionWorkbench.h"
 
 #include "LogicReferences.h"
+#include "ProblemText.h"
 #include "VisionSearch.h"
 
 #include <gs/platform/AtomicFile.h>
@@ -328,8 +329,8 @@ void VisionWorkbench::load()
     if (!loaded) {
         m_blocked = true;
         m_saved = false;
-        m_problem = tr("res/resources.json has a problem, so changes are not saved until it is fixed: %1")
-                        .arg(text(loaded.error().empty() ? std::string() : loaded.error().front()));
+        setProblem(ProblemText::of("vision.resources-problem").summary,
+                   text(loaded.error().empty() ? std::string() : loaded.error().front()));
         return;
     }
     m_state.resources = *loaded;
@@ -1627,8 +1628,8 @@ bool VisionWorkbench::save()
     const script::LoadedResources disk = script::loadResources(m_res / "resources.json");
     if (!disk) {
         setSaved(false);
-        setProblem(tr("res/resources.json has a problem, so changes are not saved until it is fixed: %1")
-                       .arg(text(disk.error().empty() ? std::string() : disk.error().front())));
+        setProblem(ProblemText::of("vision.resources-problem").summary,
+                   text(disk.error().empty() ? std::string() : disk.error().front()));
         return false;
     }
     if (!(*disk == m_base)) {
@@ -1775,12 +1776,14 @@ void VisionWorkbench::setBusy(bool busy)
     }
 }
 
-void VisionWorkbench::setProblem(const QString& problem)
+void VisionWorkbench::setProblem(const QString& problem, const QString& detail)
 {
-    if (problem != m_problem) {
-        m_problem = problem;
-        emit problemChanged();
+    if (problem == m_problem && detail == m_problemDetail) {
+        return;
     }
+    m_problem = problem;
+    m_problemDetail = detail;
+    emit problemChanged();
 }
 
 void VisionWorkbench::setSaved(bool saved)

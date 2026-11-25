@@ -161,6 +161,11 @@ struct Video {
     std::string encoder;
     std::int32_t bitrateKbps = 8000;
     PicturePriority priority = PicturePriority::Balanced;
+    std::int32_t displayId = 0;
+    std::int32_t cropX = 0;
+    std::int32_t cropY = 0;
+    std::int32_t cropWidth = 0;
+    std::int32_t cropHeight = 0;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -195,14 +200,37 @@ struct Video {
                    .description = GS_TRANSLATE_NOOP("Settings", "Lowered by itself when the network gets worse."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "bitrate quality bandwidth mbps"),
                    .scope = Scope::Device});
+        v.integer("displayId", m.displayId, 0, 0xFFFF,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Display"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Touches and keys go to this display too."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "display screen monitor second external dex desktop"),
+                   .scope = Scope::Device});
+        v.integer("cropX", m.cropX, 0, 0xFFFF,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Crop left edge"),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "crop cut left edge x offset"),
+                   .scope = Scope::Device});
+        v.integer("cropY", m.cropY, 0, 0xFFFF,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Crop top edge"),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "crop cut top edge y offset"),
+                   .scope = Scope::Device});
+        v.integer("cropWidth", m.cropWidth, 0, 0xFFFF,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Cropped width"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Zero shows the whole screen."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "crop cut width part of the screen"),
+                   .scope = Scope::Device});
+        v.integer("cropHeight", m.cropHeight, 0, 0xFFFF,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Cropped height"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Zero shows the whole screen."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "crop cut height part of the screen"),
+                   .scope = Scope::Device});
     }
 
     friend bool operator==(const Video&, const Video&) = default;
 };
 
-enum class AppDisplayPreset : std::uint8_t { Same, Screen, P720, P1080, P1440, Custom };
-inline constexpr std::array<std::string_view, 6> kAppDisplayPresetNames{"same", "screen", "720p", "1080p",
-                                                                       "1440p", "custom"};
+enum class AppDisplayPreset : std::uint8_t { Same, Screen, P720, P1080, P1440, Custom, Window };
+inline constexpr std::array<std::string_view, 7> kAppDisplayPresetNames{"same", "screen", "720p", "1080p",
+                                                                       "1440p", "custom", "window"};
 
 struct IndependentDisplay {
     AppDisplayPreset size = AppDisplayPreset::Same;
@@ -217,7 +245,7 @@ struct IndependentDisplay {
                  {.title = GS_TRANSLATE_NOOP("Settings", "Independent display resolution"),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "independent display virtual screen resolution size "
                                                             "computer screen aspect ratio full screen fill stretch "
-                                                            "720p 1080p 1440p"),
+                                                            "720p 1080p 1440p window follow resizable"),
                   .scope = Scope::Device});
         v.integer("width", m.width, 320, 8192,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Independent display width"),
@@ -1073,6 +1101,7 @@ struct Settings {
     Companion companion;
     WindowPlacement hubWindow;
     WindowPlacement assistantWindow;
+    WindowPlacement adbConsoleWindow;
     Wireless wireless;
     OtherVideo otherVideo;
     FileBrowser fileBrowser;
@@ -1109,6 +1138,7 @@ struct Settings {
         v.object("companion", m.companion, Page::Input);
         v.object("hubWindow", m.hubWindow);
         v.object("assistantWindow", m.assistantWindow);
+        v.object("adbConsoleWindow", m.adbConsoleWindow);
         v.object("wireless", m.wireless);
         v.object("otherVideo", m.otherVideo);
         v.object("fileBrowser", m.fileBrowser);

@@ -394,6 +394,61 @@ class VideoStreamerTest {
     }
 
     @Test
+    void r12ARepeatedFrameGoesOutWithoutPayloadAndWithoutWaitingForTheEncoder() throws Exception {
+        factory.then(new Script().frame(1_000, true, 0x65));
+        start(VideoCodec.H264);
+
+        expectSession(1);
+        expect(MediaKind.FRAME);
+        final FakeEncoding.Session session = factory.awaitOpened();
+
+        session.queue.add(FakeEncoding.repeated(1_100_000));
+
+        final Media.Packet beat = expect(MediaKind.FRAME);
+        assertTrue(beat.header.repeated);
+        assertFalse(beat.header.keyFrame);
+        assertTrue(beat.header.discardable);
+        assertEquals(0, beat.header.size);
+        assertEquals(1_100_000L, beat.header.ptsUs);
+        assertEquals(0, beat.header.encodeDelayUs);
+    }
+
+    @Test
+    void r12ARepeatedFrameIsNotTheFirstFrameTheFirstFrameDeadlineWaitsFor() throws Exception {
+        factory.then(new Script());
+        start(VideoCodec.H264);
+
+        expectSession(1);
+        final FakeEncoding.Session session = factory.awaitOpened();
+        assertTrue(session.awaitDeadline() != EncodingSession.NO_DEADLINE);
+
+        session.queue.add(FakeEncoding.repeated(1_100_000));
+        expect(MediaKind.FRAME);
+        assertTrue(session.awaitDeadline() != EncodingSession.NO_DEADLINE,
+                "a repeated frame stood in for the first frame, so a silent encoder would never time out");
+    }
+
+    @Test
+    void r12AKeyFrameAskedForWhileThePictureStandsStillIsAFrameFromTheEncoder() throws Exception {
+        factory.then(new Script().frame(1_000, true, 0x65));
+        start(VideoCodec.H264);
+
+        expectSession(1);
+        expect(MediaKind.FRAME);
+        final FakeEncoding.Session session = factory.awaitOpened();
+
+        session.queue.add(FakeEncoding.repeated(1_100_000));
+        expect(MediaKind.FRAME);
+
+        streamer.requestKeyFrame();
+        assertEquals(1, keyFrameCalls(session));
+        session.queue.add(FakeEncoding.frame(1_200_000, true, 0x65));
+        final Media.Packet key = expect(MediaKind.FRAME);
+        assertFalse(key.header.repeated);
+        assertTrue(key.header.keyFrame);
+    }
+
+    @Test
     void r10ARequestGoesOutAgainAfterHalfASecondWithoutAKeyFrame() throws Exception {
         factory.then(new Script().frame(1_000, true, 0x65));
         start(VideoCodec.H264);
@@ -620,7 +675,7 @@ class VideoStreamerTest {
     @Test
     void r12ANamedEncoderIsTheOnlyOneTheLadderTries() throws Exception {
         factory.then(new Script().frame(1_000, true, 0x65));
-        start(new VideoSettings(0, VideoCodec.H264, 0, 0, 8_000_000, 0, VideoPriority.BALANCED, "avc.sw"),
+        start(new VideoSettings(0, VideoCodec.H264, 0, 0, 8_000_000, 0, VideoPriority.BALANCED, "avc.sw", 0, 0, 0, 0),
                 FakeEncoding.ENCODERS, false);
 
         expectSession(1);
@@ -632,14 +687,57 @@ class VideoStreamerTest {
     @Test
     void r12ANamedEncoderThePhoneDoesNotHaveIsReportedInsteadOfQuietlyChoosingAnother() throws Exception {
         factory.then(new Script().frame(1_000, true, 0x65));
-        start(new VideoSettings(0, VideoCodec.H264, 0, 0, 8_000_000, 0, VideoPriority.BALANCED, "avc.missing"),
-                FakeEncoding.ENCODERS, false);
+        start(new VideoSettings(0, VideoCodec.H264, 0, 0, 8_000_000, 0, VideoPriority.BALANCED, "avc.missing", 0, 0,
+                0, 0), FakeEncoding.ENCODERS, false);
 
         final String notice = listener.nextNotice();
         assertTrue(notice.startsWith("error notFound: "), notice);
         assertTrue(notice.contains("the encoder the video settings name is not on this phone"), notice);
         assertTrue(notice.contains("avc.missing"), notice);
         assertTrue(factory.attempts.isEmpty(), "no other encoder is tried when one is named");
+        awaitEnd();
+    }
+
+    @Test
+    void r12TheCropBecomesThePictureSizeAndReachesTheSessionDescription() throws Exception {
+        factory.then(new Script().config().frame(1_000, true, 0x65));
+        final VideoSettings cropped = new VideoSettings(0, VideoCodec.H264, 0, 0, 8_000_000, 0,
+                VideoPriority.BALANCED, "", 0, 240, 1080, 1440);
+        start(cropped, FakeEncoding.ENCODERS, false);
+
+        final VideoSessionInfo info = expectSession(1);
+        assertEquals(1080, info.cropWidth);
+        assertEquals(1440, info.cropHeight);
+        assertEquals(240, info.cropY);
+        assertEquals(2400, info.displayHeight, "the session still says how big the display is");
+        assertEquals(new PictureCrop(0, 240, 1080, 1440), factory.pictures.get(0));
+        expect(MediaKind.CONFIG);
+        expect(MediaKind.FRAME);
+    }
+
+    @Test
+    void r12TheEncoderIsAskedForTheCroppedPictureSizeNotTheDisplaySize() throws Exception {
+        factory.then(new Script().frame(1_000, true, 0x65));
+        final VideoSettings cropped = new VideoSettings(0, VideoCodec.H264, 0, 0, 8_000_000, 0,
+                VideoPriority.BALANCED, "", 0, 240, 1080, 1440);
+        start(cropped, FakeEncoding.ENCODERS, false);
+
+        expectSession(1);
+        assertEquals(1080, factory.attempts.get(0).size().width());
+        assertEquals(1440, factory.attempts.get(0).size().height());
+    }
+
+    @Test
+    void r12ACropThatDoesNotFitTheDisplayIsReportedAndNothingStreams() throws Exception {
+        factory.then(new Script().frame(1_000, true, 0x65));
+        final VideoSettings over = new VideoSettings(0, VideoCodec.H264, 0, 0, 8_000_000, 0,
+                VideoPriority.BALANCED, "", 900, 0, 1080, 2400);
+        start(over, FakeEncoding.ENCODERS, false);
+
+        final String notice = listener.nextNotice();
+        assertTrue(notice.startsWith("error invalidParameter: "), notice);
+        assertTrue(notice.contains("does not fit the 1080x2400 display"), notice);
+        assertTrue(factory.attempts.isEmpty(), "a crop that does not fit starts no encoder");
         awaitEnd();
     }
 }

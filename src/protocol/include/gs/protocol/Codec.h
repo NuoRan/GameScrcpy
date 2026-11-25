@@ -28,7 +28,7 @@ using ToServerMessage = std::variant<
     ClientHello, ChannelOpen,
     TouchFrame, Key, Text, Scroll, BackOrScreenOn, UhidCreate, UhidInput, UhidDestroy, UhidFeature,
     ConfigureVideo, SetVideoBitrate, SetMaxFps, RequestKeyFrame, SetVideoPaused, ConfigureAudio,
-    SetVideoPriority, RestartVideo,
+    SetVideoPriority, RestartVideo, ResizeDisplay,
     SetClipboard, GetClipboard, SetDisplayPower, SetOrientation, StartApp, SystemPanel,
     RequestAppList, RequestAppIcon, RequestScreenshot, SetShowTouches, SubscribeStatus, StartHome,
     Ping, Goodbye, ReceiverReport,
@@ -56,12 +56,14 @@ struct FrameHeader {
 struct MediaFrameFlags {
     bool keyFrame = false;
     bool discardable = false;
+    bool repeated = false;
 };
 
 struct MediaHeader {
     MediaKind kind = MediaKind::Frame;
     bool keyFrame = false;
     bool discardable = false;
+    bool repeated = false;
     std::uint16_t session = 0;
     std::int64_t ptsUs = 0;
     std::uint32_t encodeDelayUs = 0;

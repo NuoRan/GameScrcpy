@@ -1306,6 +1306,36 @@ TEST_CASE("R10: a file is renamed in its folder and keeps its extension")
     CHECK_FALSE(problem.isEmpty());
 }
 
+TEST_CASE("R12: a key file's control is read from its file, so a rename that changes it updates the page")
+{
+    QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    const QDir root(folder.path());
+    REQUIRE(root.mkpath(QStringLiteral("按键")));
+    const auto write = [&root](const QString& path, const QString& control) {
+        QFile file(root.filePath(path));
+        REQUIRE(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        file.write(QStringLiteral(R"({"format":"gamescrcpy.blueprint","version":2,"kind":"control","control":"%1",)"
+                                  R"("graphs":[]})")
+                       .arg(control)
+                       .toUtf8());
+    };
+    write(QStringLiteral("按键/F 开火.gsbp"), QStringLiteral("fire"));
+    write(QStringLiteral("按键/Space Jump.gsbp"), QStringLiteral("jump"));
+
+    CHECK(keyControlOfFile(folder.path(), u"按键/F 开火.gsbp") == QStringLiteral("fire"));
+    CHECK(keyControlOfFile(folder.path(), u"按键/Space Jump.gsbp") == QStringLiteral("jump"));
+    CHECK(keyControlOfFile(folder.path(), u"按键/not here.gsbp").isEmpty());
+
+    write(QStringLiteral("按键/F 开火.gsbp"), QStringLiteral("jump"));
+    CHECK(keyControlOfFile(folder.path(), u"按键/F 开火.gsbp") == QStringLiteral("jump"));
+
+    REQUIRE(root.mkpath(QStringLiteral("函数库")));
+    write(QStringLiteral("函数库/aim.gsbp"), QStringLiteral("fire"));
+    CHECK(keyControlOfFile(folder.path(), u"函数库/aim.gsbp").isEmpty());
+    CHECK(keyControlOfFile(folder.path(), u"logic.gsbp").isEmpty());
+}
+
 TEST_CASE("R10: the code library starter makes a block and a latent block")
 {
     const std::vector<gs::bp::External> made = gs::bp::codeLibraryFunctions(starterLibrary().toStdString());

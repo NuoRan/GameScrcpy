@@ -25,8 +25,6 @@ namespace {
 
 using Steady = std::chrono::steady_clock;
 
-constexpr int kRewriteCostFactor = 20;
-
 std::filesystem::path pathOf(std::string_view utf8)
 {
     return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
@@ -171,9 +169,11 @@ struct Recorder::State {
     {
         std::array<std::ofstream, 2> files;
         const std::array<std::string_view, 2> names{kVideoFile, kAudioFile};
-        script::Session draft;
-        Steady::duration interval = options.rewriteEvery;
-        Steady::time_point due = Steady::now() + interval;
+        std::ofstream journal;
+        std::size_t journaledEvents = 0;
+        std::size_t journaledOperations = 0;
+        bool headerWritten = false;
+        Steady::time_point due = Steady::now() + options.journalEvery;
         for (;;) {
             std::deque<Pending> batch;
             bool finishing = false;
@@ -217,28 +217,74 @@ struct Recorder::State {
                 const std::scoped_lock lock(mutex);
                 fail(RecordingProblem::WriteFailed, "the recording could not be written to the disk");
             }
-            if (!finishing && Steady::now() < due) {
-                continue;
-            }
+
+            std::string lines;
+            script::Session whole;
+            std::size_t eventsUpTo = journaledEvents;
+            std::size_t operationsUpTo = journaledOperations;
             {
                 const std::scoped_lock lock(mutex);
-                header(draft, endedAt.value_or(now()));
-                draft.events.insert(draft.events.end(), events.begin() + static_cast<std::ptrdiff_t>(draft.events.size()),
-                                    events.end());
-                draft.operations.insert(draft.operations.end(),
-                                        operations.begin() + static_cast<std::ptrdiff_t>(draft.operations.size()),
-                                        operations.end());
+                const Microseconds at = endedAt.value_or(now());
+                eventsUpTo = events.size();
+                operationsUpTo = operations.size();
+                std::string entries;
+                for (std::size_t index = journaledEvents; index < eventsUpTo; ++index) {
+                    entries += script::journalEventLine(events[index]);
+                    entries += '\n';
+                }
+                for (std::size_t index = journaledOperations; index < operationsUpTo; ++index) {
+                    entries += script::journalOperationLine(operations[index]);
+                    entries += '\n';
+                }
+                script::Session step;
+                header(step, at);
+                const bool dueNow = Steady::now() >= due;
+                if (!headerWritten || dueNow) {
+                    lines += script::journalHeaderLine(step);
+                    lines += '\n';
+                    headerWritten = true;
+                    if (dueNow) {
+                        due = Steady::now() + options.journalEvery;
+                    }
+                }
+                lines += entries;
+                if (finishing) {
+                    header(whole, at);
+                    whole.events = events;
+                    whole.operations = operations;
+                }
             }
-            const Steady::time_point began = Steady::now();
-            const std::error_code error = platform::writeFileAtomically(
-                options.folder / pathOf(kSessionFile), script::writeSession(draft), platform::WhenBusy::Wait);
-            if (error) {
-                const std::scoped_lock lock(mutex);
-                fail(RecordingProblem::SessionUnwritable, "the recording's session could not be written to the disk");
+            if (!lines.empty()) {
+                if (!journal.is_open()) {
+                    journal.open(options.folder / pathOf(script::kSessionJournalFile),
+                                 std::ios::binary | std::ios::app);
+                }
+                if (journal.is_open()) {
+                    journal.write(lines.data(), static_cast<std::streamsize>(lines.size()));
+                    journal.flush();
+                }
+                if (!journal.is_open() || !journal) {
+                    const std::scoped_lock lock(mutex);
+                    fail(RecordingProblem::SessionUnwritable,
+                         "the recording's session could not be written to the disk");
+                } else {
+                    journaledEvents = eventsUpTo;
+                    journaledOperations = operationsUpTo;
+                }
             }
-            interval = std::max<Steady::duration>(options.rewriteEvery, (Steady::now() - began) * kRewriteCostFactor);
-            due = Steady::now() + interval;
             if (finishing) {
+                const std::error_code error =
+                    platform::writeFileAtomically(options.folder / pathOf(kSessionFile),
+                                                  script::writeSession(whole), platform::WhenBusy::Wait);
+                if (error) {
+                    const std::scoped_lock lock(mutex);
+                    fail(RecordingProblem::SessionUnwritable,
+                         "the recording's session could not be written to the disk");
+                } else if (journal.is_open()) {
+                    journal.close();
+                    static_cast<void>(platform::removeFile(options.folder / pathOf(script::kSessionJournalFile),
+                                                           platform::WhenBusy::Wait));
+                }
                 return;
             }
         }
@@ -336,6 +382,9 @@ void Recorder::video(const protocol::MediaPacket& packet)
         return;
     case protocol::MediaKind::Frame:
         if (!track.configured || packet.header.session != *track.session) {
+            return;
+        }
+        if (packet.header.repeated) {
             return;
         }
         if (track.repeated && !track.frameSeen && state.lastVideoPtsUs &&
@@ -560,7 +609,7 @@ RecorderSummary Recorder::stop()
         summary.problemCode = state.problemCode;
         summary.problem = state.problem;
     }
-    for (const std::string_view name : {kVideoFile, kAudioFile, kSessionFile}) {
+    for (const std::string_view name : {kVideoFile, kAudioFile, kSessionFile, script::kSessionJournalFile}) {
         std::error_code error;
         const std::uintmax_t size = std::filesystem::file_size(summary.folder / pathOf(name), error);
         summary.bytes += error ? 0 : size;

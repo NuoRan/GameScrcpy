@@ -19,6 +19,7 @@ struct LogicReport {
     script::StopReason stop = script::StopReason::None;
     QString code;
     QString text;
+    QString summary;
     QString file;
     int line = 0;
     int column = 0;

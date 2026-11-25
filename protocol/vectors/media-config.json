@@ -19,9 +19,13 @@
         "maxFps": 60,
         "bitrate": 8000000,
         "intraRefreshMs": 0,
-        "encoder": ""
+        "encoder": "",
+        "cropX": 0,
+        "cropY": 0,
+        "cropWidth": 0,
+        "cropHeight": 0
       },
-      "hex": "0201000000170000000000000000000000010780003c007a1200000000"
+      "hex": "02010000001f0000000000000000000000010780003c007a12000000000000000000000000"
     },
     {
       "name": "configure-video-virtual",
@@ -39,9 +43,13 @@
         "maxFps": 0,
         "bitrate": 20000000,
         "intraRefreshMs": 2000,
-        "encoder": "c2.qti.hevc.encoder"
+        "encoder": "c2.qti.hevc.encoder",
+        "cropX": 0,
+        "cropY": 0,
+        "cropWidth": 0,
+        "cropHeight": 0
       },
-      "hex": "02010000002a0100000000078004380140020000000001312d0007d01363322e7174692e686576632e656e636f646572"
+      "hex": "0201000000320100000000078004380140020000000001312d0007d01363322e7174692e686576632e656e636f6465720000000000000000"
     },
     {
       "name": "configure-video-extremes",
@@ -59,9 +67,61 @@
         "maxFps": 65535,
         "bitrate": 4294967295,
         "intraRefreshMs": 65535,
-        "encoder": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        "encoder": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "cropX": 65535,
+        "cropY": 65535,
+        "cropWidth": 65535,
+        "cropHeight": 65535
       },
-      "hex": "02010000009700ffffffffffffffffffff03ffffffffffffffffffff806565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565"
+      "hex": "02010000009f00ffffffffffffffffffff03ffffffffffffffffffff806565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565ffffffffffffffff"
+    },
+    {
+      "name": "configure-video-crop",
+      "message": "ConfigureVideo",
+      "channel": "control",
+      "direction": "toServer",
+      "fields": {
+        "source": "display",
+        "displayId": 1,
+        "virtualWidth": 0,
+        "virtualHeight": 0,
+        "virtualDensity": 0,
+        "codec": "h264",
+        "maxSize": 0,
+        "maxFps": 0,
+        "bitrate": 6000000,
+        "intraRefreshMs": 0,
+        "encoder": "",
+        "cropX": 120,
+        "cropY": 240,
+        "cropWidth": 1080,
+        "cropHeight": 1440
+      },
+      "hex": "02010000001f00000000010000000000000100000000005b8d80000000007800f0043805a0"
+    },
+    {
+      "name": "configure-video-crop-width-zero",
+      "message": "ConfigureVideo",
+      "channel": "control",
+      "direction": "toServer",
+      "fields": {
+        "source": "display",
+        "displayId": 0,
+        "virtualWidth": 0,
+        "virtualHeight": 0,
+        "virtualDensity": 0,
+        "codec": "h264",
+        "maxSize": 0,
+        "maxFps": 0,
+        "bitrate": 8000000,
+        "intraRefreshMs": 0,
+        "encoder": "",
+        "cropX": 100,
+        "cropY": 200,
+        "cropWidth": 0,
+        "cropHeight": 1440
+      },
+      "hex": "02010000001f00000000000000000000000100000000007a1200000000006400c8000005a0"
     },
     {
       "name": "set-video-bitrate-zero",
@@ -200,6 +260,50 @@
         "reason": 2
       },
       "hex": "02070000000102"
+    },
+    {
+      "name": "resize-display-typical",
+      "message": "ResizeDisplay",
+      "channel": "control",
+      "direction": "toServer",
+      "fields": {
+        "width": 1080,
+        "height": 2400
+      },
+      "hex": "02080000000404380960"
+    },
+    {
+      "name": "resize-display-landscape",
+      "message": "ResizeDisplay",
+      "channel": "control",
+      "direction": "toServer",
+      "fields": {
+        "width": 2400,
+        "height": 1080
+      },
+      "hex": "02080000000409600438"
+    },
+    {
+      "name": "resize-display-minimum",
+      "message": "ResizeDisplay",
+      "channel": "control",
+      "direction": "toServer",
+      "fields": {
+        "width": 8,
+        "height": 8
+      },
+      "hex": "02080000000400080008"
+    },
+    {
+      "name": "resize-display-maximum",
+      "message": "ResizeDisplay",
+      "channel": "control",
+      "direction": "toServer",
+      "fields": {
+        "width": 8192,
+        "height": 8192
+      },
+      "hex": "02080000000420002000"
     },
     {
       "name": "configure-audio-enabled",

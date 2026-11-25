@@ -64,6 +64,7 @@ class ScriptDocument final : public QObject, public BlueprintText
     Q_PROPERTY(QVariantList marks READ marks NOTIFY marksChanged FINAL)
     Q_PROPERTY(bool recorded READ recorded CONSTANT FINAL)
     Q_PROPERTY(QString folder READ folder CONSTANT FINAL)
+    Q_PROPERTY(QString keyControl READ keyControl NOTIFY keyControlChanged FINAL)
 
 public:
     ScriptDocument(ScriptWorkbench& bench, QString folder, QString path, ScriptFileKind kind, QObject* parent = nullptr);
@@ -73,6 +74,15 @@ public:
 
     [[nodiscard]] QString path() const { return m_path; }
     [[nodiscard]] QString name() const;
+    [[nodiscard]] QString keyControl() const { return m_keyControl; }
+    void setKeyControl(QString control)
+    {
+        if (control == m_keyControl) {
+            return;
+        }
+        m_keyControl = std::move(control);
+        emit keyControlChanged();
+    }
     void retarget(QString path);
     [[nodiscard]] bool image() const noexcept { return m_kind == ScriptFileKind::Image; }
     [[nodiscard]] bool readOnly() const noexcept;
@@ -124,6 +134,7 @@ signals:
     void pathChanged();
     void nameChanged();
     void sourceChanged();
+    void keyControlChanged();
 
 private:
     [[nodiscard]] bool readDisk(QByteArray& bytes) const;
@@ -136,6 +147,7 @@ private:
     QString m_folder;
     QString m_path;
     ScriptFileKind m_kind;
+    QString m_keyControl;
     bool m_locked = false;
     bool m_draft = false;
     bool m_recorded = false;
@@ -183,7 +195,7 @@ class ScriptConsoleModel final : public QAbstractListModel
     Q_OBJECT
 
 public:
-    enum Role { TimeRole = Qt::UserRole + 1, TextRole, LevelRole, FileRole, LineRole, ColumnRole, PlaceRole };
+    enum Role { TimeRole = Qt::UserRole + 1, TextRole, LevelRole, FileRole, LineRole, ColumnRole, PlaceRole, DetailRole };
 
     using QAbstractListModel::QAbstractListModel;
 
@@ -241,6 +253,7 @@ class ScriptWorkbench final : public QObject
     Q_PROPERTY(QString replayNote READ replayNote NOTIFY replayChanged FINAL)
     Q_PROPERTY(gs::app::LogicTests* tests READ tests CONSTANT FINAL)
     Q_PROPERTY(bool hasTests READ hasTests NOTIFY filesChanged FINAL)
+    Q_PROPERTY(QVariantMap migration READ migration NOTIFY filesChanged FINAL)
 
 public:
     ScriptWorkbench(DeviceManager& devices, QString folder, QString name, QObject* parent = nullptr);
@@ -305,6 +318,17 @@ public:
     Q_INVOKABLE int newInterface(const QString& name);
     Q_INVOKABLE int newCode(const QString& kind);
     Q_INVOKABLE int openControlBlueprint(const QString& id);
+    Q_INVOKABLE int openKeyFile(const QString& control);
+    Q_INVOKABLE int newLibraryFile();
+    Q_INVOKABLE QVariantList folderFiles() const;
+    Q_INVOKABLE QVariantMap migrationState() const;
+    [[nodiscard]] QVariantMap migration() const;
+    Q_INVOKABLE void dismissMigrationNotice();
+    Q_INVOKABLE QVariantMap migrate();
+    Q_INVOKABLE QVariantMap undoMigration();
+    Q_INVOKABLE bool restoreKeyDefault(const QString& path);
+    Q_INVOKABLE void locateKeyInKeymap();
+    Q_INVOKABLE QVariantList keymapHints() const;
     Q_INVOKABLE void closeDocument(int index);
     Q_INVOKABLE bool save(int index);
     Q_INVOKABLE bool saveAll();

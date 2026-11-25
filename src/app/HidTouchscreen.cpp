@@ -59,6 +59,15 @@ std::uint16_t logical(std::uint32_t picture) noexcept
     return static_cast<std::uint16_t>((picture * kUhidLogicalMaximum + kPictureScale / 2) / kPictureScale);
 }
 
+std::uint32_t scaled(std::uint16_t part, std::uint16_t whole) noexcept
+{
+    if (whole == 0) {
+        return 0;
+    }
+    return std::min<std::uint32_t>((static_cast<std::uint32_t>(part) * kPictureScale + whole / 2) / whole,
+                                   kPictureScale);
+}
+
 void storeLittle(std::uint16_t value, std::uint8_t* out) noexcept
 {
     out[0] = static_cast<std::uint8_t>(value & 0xFFU);
@@ -107,6 +116,34 @@ UhidPosition naturalPosition(std::uint16_t pictureX, std::uint16_t pictureY, int
         return {.x = logical(y), .y = logical(kPictureScale - x)};
     default:
         return {.x = logical(x), .y = logical(y)};
+    }
+}
+
+UhidPosition naturalPosition(std::uint16_t pictureX, std::uint16_t pictureY, int rotation,
+                             const TouchCrop& crop) noexcept
+{
+    if (!crop.crops() || crop.displayWidth == 0 || crop.displayHeight == 0) {
+        return naturalPosition(pictureX, pictureY, rotation);
+    }
+    const std::uint32_t left = scaled(crop.x, crop.displayWidth);
+    const std::uint32_t top = scaled(crop.y, crop.displayHeight);
+    const std::uint32_t width = std::min(scaled(crop.width, crop.displayWidth), kPictureScale - left);
+    const std::uint32_t height = std::min(scaled(crop.height, crop.displayHeight), kPictureScale - top);
+    const std::uint32_t atX = std::min(left + (static_cast<std::uint32_t>(pictureX) * width + kPictureScale / 2)
+                                                 / kPictureScale,
+                                       static_cast<std::uint32_t>(kPictureScale));
+    const std::uint32_t atY = std::min(top + (static_cast<std::uint32_t>(pictureY) * height + kPictureScale / 2)
+                                                 / kPictureScale,
+                                       static_cast<std::uint32_t>(kPictureScale));
+    switch (rotation & 3) {
+    case 1:
+        return {.x = logical(kPictureScale - atY), .y = logical(atX)};
+    case 2:
+        return {.x = logical(kPictureScale - atX), .y = logical(kPictureScale - atY)};
+    case 3:
+        return {.x = logical(atY), .y = logical(kPictureScale - atX)};
+    default:
+        return {.x = logical(atX), .y = logical(atY)};
     }
 }
 
@@ -171,6 +208,12 @@ bool TouchscreenEncoder::release(const Emit& emit)
 
 bool TouchscreenEncoder::encode(const protocol::TouchFrame& frame, bool stale, int rotation, const Emit& emit)
 {
+    return encode(frame, stale, rotation, TouchCrop{}, emit);
+}
+
+bool TouchscreenEncoder::encode(const protocol::TouchFrame& frame, bool stale, int rotation, const TouchCrop& crop,
+                                const Emit& emit)
+{
     Slots next = m_slots;
     std::uint32_t lifting = 0;
     bool liftMoved = false;
@@ -184,7 +227,7 @@ bool TouchscreenEncoder::encode(const protocol::TouchFrame& frame, bool stale, i
             }
             Slot& lifted = next[static_cast<std::size_t>(slot)];
             if (!stale && point.action == protocol::TouchAction::Up) {
-                const UhidPosition target = naturalPosition(point.x, point.y, rotation);
+                const UhidPosition target = naturalPosition(point.x, point.y, rotation, crop);
                 liftMoved = liftMoved || target != lifted.position;
                 lifted.position = target;
             }
@@ -196,7 +239,7 @@ bool TouchscreenEncoder::encode(const protocol::TouchFrame& frame, bool stale, i
         }
         if (slot >= 0) {
             Slot& moved = next[static_cast<std::size_t>(slot)];
-            const UhidPosition target = naturalPosition(point.x, point.y, rotation);
+            const UhidPosition target = naturalPosition(point.x, point.y, rotation, crop);
             changed = changed || target != moved.position;
             moved.position = target;
         } else if (point.action == protocol::TouchAction::Down && !downs.full()) {
@@ -234,7 +277,7 @@ bool TouchscreenEncoder::encode(const protocol::TouchFrame& frame, bool stale, i
         }
         next[static_cast<std::size_t>(slot)] = {.held = true,
                                                 .pointerId = point.pointerId,
-                                                .position = naturalPosition(point.x, point.y, rotation)};
+                                                .position = naturalPosition(point.x, point.y, rotation, crop)};
         changed = true;
     }
     if (changed && !emit(report(next, lifting))) {

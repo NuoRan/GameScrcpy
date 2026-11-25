@@ -147,16 +147,30 @@ public:
         if (!m_attached) {
             return;
         }
+        if (packet.header.repeated) {
+            m_controller.m_metrics.videoRepeated();
+            if (!m_awaitingKeyFrame) {
+                m_controller.m_snapshots->offerUnchanged(packet.header.ptsUs, packet.header.session);
+                m_controller.m_snapshots->poll();
+            }
+            return;
+        }
         keep(packet, protocol::MediaChannel::Video, m_videoHead, m_videoPrimed);
         if (const auto* info = std::get_if<protocol::VideoSessionInfo>(&packet.session)) {
+            const TouchCrop crop{.displayWidth = info->displayWidth,
+                                 .displayHeight = info->displayHeight,
+                                 .x = info->cropX,
+                                 .y = info->cropY,
+                                 .width = info->cropWidth,
+                                 .height = info->cropHeight};
             if (UhidTouchSink* uhid = m_controller.m_uhidSink.get()) {
-                uhid->setVideo(packet.header.session, info->rotation);
+                uhid->setVideo(packet.header.session, info->rotation, crop);
             }
             if (AoaTouchSink* aoa = m_controller.m_aoaSink.get()) {
-                aoa->setVideo(packet.header.session, info->rotation);
+                aoa->setVideo(packet.header.session, info->rotation, crop);
             }
             if (ExtensionTouch* extension = m_controller.m_extensionTouch.get()) {
-                extension->setVideo(packet.header.session, info->rotation);
+                extension->setVideo(packet.header.session, info->rotation, crop);
             }
             m_controller.m_channel->setVideo(packet.header.session, info->frameWidth, info->frameHeight);
             const int displayLong = std::max(info->displayWidth, info->displayHeight);
@@ -384,6 +398,15 @@ public:
             m_densityDpi.store(welcome.displays.front().densityDpi, std::memory_order_relaxed);
             describe(welcome.displays.front());
         }
+        QVariantList displays;
+        for (const protocol::Display& display : welcome.displays) {
+            displays.append(QVariantMap{{QStringLiteral("id"), display.displayId},
+                                        {QStringLiteral("width"), display.width},
+                                        {QStringLiteral("height"), display.height},
+                                        {QStringLiteral("rotation"), display.rotation},
+                                        {QStringLiteral("densityDpi"), display.densityDpi},
+                                        {QStringLiteral("refreshHz"), display.refreshMilliHz / 1000.0}});
+        }
         QStringList codecs;
         QVariantList encoders;
         for (const protocol::VideoCodec codec : {protocol::VideoCodec::H264, protocol::VideoCodec::H265,
@@ -403,7 +426,7 @@ public:
                                                   manufacturer = QString::fromStdString(welcome.manufacturer),
                                                   model = QString::fromStdString(welcome.model),
                                                   audio = welcome.audioStatus, capabilities = welcome.capabilities,
-                                                  resumed = welcome.resumed, codecs, encoders,
+                                                  resumed = welcome.resumed, codecs, encoders, displays,
                                                   generation = generation()] {
             if (controller->m_bridge->generation() != generation) {
                 return;
@@ -420,6 +443,7 @@ public:
             emit controller->welcomed(manufacturer, model);
             emit controller->codecsDescribed(codecs);
             emit controller->encodersDescribed(encoders);
+            emit controller->displaysDescribed(displays);
             if (audio != protocol::AudioStatus::Available) {
                 emit controller->audioUnavailable(audio);
             }
@@ -1273,6 +1297,13 @@ void SessionController::start(session::TransportChoice transport, const settings
     video.maxSize = controlOnly ? kControlOnlyMaxSize : static_cast<std::uint16_t>(settings.video.maxSize);
     video.maxFps = controlOnly ? kControlOnlyMaxFps : static_cast<std::uint16_t>(settings.video.maxFps);
     video.bitrate = controlOnly ? kControlOnlyBitrate : static_cast<std::uint32_t>(settings.video.bitrateKbps) * 1000U;
+    if (!showsAppDisplay()) {
+        video.displayId = static_cast<std::uint32_t>(std::max(settings.video.displayId, 0));
+        video.cropX = static_cast<std::uint16_t>(std::max(settings.video.cropX, 0));
+        video.cropY = static_cast<std::uint16_t>(std::max(settings.video.cropY, 0));
+        video.cropWidth = static_cast<std::uint16_t>(std::max(settings.video.cropWidth, 0));
+        video.cropHeight = static_cast<std::uint16_t>(std::max(settings.video.cropHeight, 0));
+    }
     if (showsAppDisplay()) {
         video.source = protocol::VideoSource::VirtualDisplay;
         const QSize screen = primaryScreenPixels();
@@ -1299,6 +1330,14 @@ void SessionController::start(session::TransportChoice transport, const settings
         video.virtualWidth = static_cast<std::uint16_t>(display.size.width);
         video.virtualHeight = static_cast<std::uint16_t>(display.size.height);
         video.virtualDensity = static_cast<std::uint16_t>(display.size.density);
+        if (settings.independentDisplay.size == settings::AppDisplayPreset::Window) {
+            const QSize pixels = m_appDisplayWindow;
+            if (!pixels.isEmpty()) {
+                const AppDisplaySize fromWindow = windowDisplaySize(pixels.width(), pixels.height());
+                video.virtualWidth = static_cast<std::uint16_t>(fromWindow.width);
+                video.virtualHeight = static_cast<std::uint16_t>(fromWindow.height);
+            }
+        }
         qInfo("independent display of %s: %ux%u at %u dpi (asked for setting %d, phone %dx%d, screen %dx%d), video "
               "at most %u px and %u fps",
               qUtf8Printable(m_serial), static_cast<unsigned>(video.virtualWidth),
@@ -1456,6 +1495,27 @@ bool SessionController::startHome()
         return false;
     }
     return m_session->send(protocol::StartHome{});
+}
+
+bool SessionController::resizeAppDisplay(const QSize& size)
+{
+    if (!m_session || m_phase != session::SessionPhase::Streaming || !showsAppDisplay() ||
+        (m_capabilities & protocol::Welcome::kIndependentDisplay) == 0) {
+        return false;
+    }
+    const AppDisplaySize pixels = windowDisplaySize(size.width(), size.height());
+    if (pixels.width <= 0 || pixels.height <= 0) {
+        return false;
+    }
+    protocol::ResizeDisplay resize;
+    resize.width = static_cast<std::uint16_t>(pixels.width);
+    resize.height = static_cast<std::uint16_t>(pixels.height);
+    if (!m_session->send(resize)) {
+        return false;
+    }
+    qInfo("the independent display of %s follows its window: %dx%d pixels", qUtf8Printable(m_serial),
+          pixels.width, pixels.height);
+    return true;
 }
 
 void SessionController::applyLaunch()

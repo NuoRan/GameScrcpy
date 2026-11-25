@@ -629,6 +629,60 @@ TEST_CASE("R10: blueprint catalog lists entries for a dragged pin")
     CHECK(bp.catalog("nope", "", "", "").empty());
 }
 
+TEST_CASE("R12: a node hint carries the kind and both pin lists")
+{
+    const Blueprint bp = document(canvasAsset(), viewContext());
+    const NodeHint hint = bp.hintOf("n2");
+    CHECK_FALSE(hint.title.empty());
+    CHECK(hint.kind == "flow");
+    CHECK(hint.tone == "flow");
+    CHECK_FALSE(hint.inputs.empty());
+    CHECK(hint.inputs.front().exec);
+    CHECK_FALSE(hint.outputs.empty());
+    CHECK(bp.hintOf("nope").title.empty());
+}
+
+TEST_CASE("R12: a picker entry hint carries its pins")
+{
+    const Blueprint bp = document(canvasAsset(), viewContext());
+    const NodeHint hint = bp.hintOfEntry("flow.branch");
+    CHECK_FALSE(hint.title.empty());
+    CHECK_FALSE(hint.inputs.empty());
+    CHECK_FALSE(hint.outputs.empty());
+    CHECK(bp.hintOfEntry("nope").title.empty());
+}
+
+TEST_CASE("R12: the picker finds blocks by the words of their description")
+{
+    const Blueprint bp = document(canvasAsset(), viewContext());
+    const Graph& graph = bp.asset().graphs.front();
+    std::string label;
+    for (const CatalogEntry& entry : gs::bp::catalog(bp.asset(), graph, bp.context(), "", "", "")) {
+        if (!entry.api.empty() && !entry.inputs.empty()) {
+            label = entry.api;
+            break;
+        }
+    }
+    REQUIRE_FALSE(label.empty());
+    const DocLookup doc = [label](std::string_view asked) {
+        DocText found;
+        if (asked == label) {
+            found.description = "Turns the picture upside down.";
+        }
+        return found;
+    };
+    const std::vector<CatalogEntry> hits = gs::bp::catalog(bp.asset(), graph, bp.context(), "", "", "upside", doc);
+    bool tapped = false;
+    for (const CatalogEntry& entry : hits) {
+        CHECK(entry.api == label);
+        CHECK(entry.description == "Turns the picture upside down.");
+        CHECK_FALSE(entry.inputs.empty());
+        tapped = true;
+    }
+    CHECK(tapped);
+    CHECK(gs::bp::catalog(bp.asset(), graph, bp.context(), "", "", "upside").empty());
+}
+
 TEST_CASE("R10: the picker offers members that take a handler and return a promise handle as events")
 {
     const Blueprint bp = document(canvasAsset(), viewContext());

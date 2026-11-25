@@ -40,6 +40,8 @@ namespace gs::app {
 
 enum class CaptureEvent : std::uint8_t { Opened, Cropped, Settled, Failed, Thumbnailed };
 
+enum class SoundProblem : std::uint8_t { None, NoDevice, ListFailed, NoneFound };
+
 struct CaptureOptions {
     std::string format;
     bool sound = true;
@@ -86,6 +88,8 @@ public:
     [[nodiscard]] std::uint64_t droppedFrames() const;
     [[nodiscard]] QString formatNote() const;
     [[nodiscard]] QString soundProblem() const;
+    [[nodiscard]] SoundProblem soundProblemCode() const;
+    [[nodiscard]] QString soundProblemDetail() const;
     [[nodiscard]] std::optional<bool> recordingHardware() const;
     [[nodiscard]] std::uint64_t framesShown() const noexcept { return m_published.load(std::memory_order_relaxed); }
     [[nodiscard]] std::optional<media::Thumbnail> takeThumbnail();
@@ -138,7 +142,8 @@ private:
     capture::CaptureProblem m_problemCode = capture::CaptureProblem::None;
     Clock::time_point m_problemAt;
     QString m_formatNote;
-    QString m_soundProblem;
+    SoundProblem m_soundProblem = SoundProblem::None;
+    QString m_soundProblemDetail;
     std::vector<capture::CaptureFormat> m_formats;
     std::optional<capture::CaptureFormat> m_chosen;
     std::optional<capture::CropBox> m_autoCrop;

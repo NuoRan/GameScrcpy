@@ -26,6 +26,7 @@ extern "C" {
 #include <QObject>
 #include <QStringList>
 #include <QTemporaryDir>
+#include <QTranslator>
 #include <QtLogging>
 
 #include <algorithm>
@@ -69,6 +70,25 @@ private:
     char m_name[5] = "test";
     std::array<char*, 2> m_argv{m_name, nullptr};
     std::unique_ptr<QCoreApplication> m_app;
+};
+
+class MarkingTranslator final : public QTranslator
+{
+public:
+    explicit MarkingTranslator(const char* context) : m_context(context) {}
+
+    [[nodiscard]] bool isEmpty() const override { return false; }
+
+    [[nodiscard]] QString translate(const char* context, const char* sourceText, const char*, int) const override
+    {
+        if (std::string_view(context) != m_context) {
+            return {};
+        }
+        return QStringLiteral("译：") + QString::fromUtf8(sourceText);
+    }
+
+private:
+    std::string_view m_context;
 };
 
 class LogicLines
@@ -1518,6 +1538,77 @@ TEST_CASE("R11: two scripts seeing one phone both get the frame that comes after
     CHECK(two.failures.isEmpty());
 }
 
+TEST_CASE("R12: two scripts seeing one phone both get an answer while the picture stands still, from repeated frames")
+{
+    const Application app;
+    const Store store;
+    const LogicFolder folder(kVisionLogic);
+    const FramePtr picture = noisyPicture(240, 160);
+    QImage patch(32, 24, QImage::Format_Grayscale8);
+    for (int y = 0; y < patch.height(); ++y) {
+        for (int x = 0; x < patch.width(); ++x) {
+            patch.scanLine(y)[x] = picture->data[0][(60 + y) * picture->linesize[0] + 100 + x];
+        }
+    }
+    folder.put(QStringLiteral("res/patch.png"), patch);
+
+    const auto snapshots = std::make_shared<media::FrameSnapshots>();
+    Setup setup;
+    Rig& rig = setup.rig;
+    const QString first = QStringLiteral("still-one");
+    const QString second = QStringLiteral("still-two");
+    Logic one(rig, setup.phone, folder, setup.profile, first, store, QStringLiteral("test-phone"), snapshots);
+    Logic two(rig, setup.phone, folder, setup.profile, second, store, QStringLiteral("test-phone"), snapshots);
+    REQUIRE(rig.until([&] { return one.loads == 1 && two.loads == 1; }));
+
+    std::int64_t pts = 1000;
+    snapshots->offer(*picture, pts, 1);
+    rig.press(kSpace);
+    REQUIRE(rig.until([&] {
+        pts += 100'000;
+        snapshots->offerUnchanged(pts, 1);
+        return setup.lines.has(first, QStringLiteral("still 0.4833 0.4500 0.1333 0.1500 sure")) &&
+               setup.lines.has(second, QStringLiteral("still 0.4833 0.4500 0.1333 0.1500 sure"));
+    }));
+    CHECK_FALSE(setup.lines.has(first, QStringLiteral("still none")));
+    CHECK_FALSE(setup.lines.has(second, QStringLiteral("still none")));
+    CHECK(one.failures.isEmpty());
+    CHECK(two.failures.isEmpty());
+}
+
+TEST_CASE("R12: a vision query is answered by a repeated frame, so it does not time out while the picture stands still")
+{
+    const Application app;
+    const Store store;
+    const LogicFolder folder(kViewLogic);
+    const FramePtr picture = noisyPicture(240, 160);
+    QImage patch(32, 24, QImage::Format_Grayscale8);
+    for (int y = 0; y < patch.height(); ++y) {
+        for (int x = 0; x < patch.width(); ++x) {
+            patch.scanLine(y)[x] = picture->data[0][(60 + y) * picture->linesize[0] + 100 + x];
+        }
+    }
+    folder.put(QStringLiteral("res/patch.png"), patch);
+
+    const auto snapshots = std::make_shared<media::FrameSnapshots>();
+    Setup setup;
+    Rig& rig = setup.rig;
+    const QString id = QStringLiteral("still-looking");
+    Logic logic(rig, setup.phone, folder, setup.profile, id, store, QStringLiteral("test-phone"), snapshots);
+    REQUIRE(rig.until([&] { return logic.loads == 1; }));
+    snapshots->offer(*picture, 1000, 1);
+
+    std::int64_t pts = 1000;
+    rig.press(kSpace);
+    REQUIRE(rig.until([&] {
+        pts += 100'000;
+        snapshots->offerUnchanged(pts, 1);
+        return setup.lines.has(id, QStringLiteral("look found"));
+    }));
+    CHECK_FALSE(setup.lines.has(id, QStringLiteral("look GS-API-021")));
+    CHECK(logic.failures.isEmpty());
+}
+
 TEST_CASE("R11: vision.changed keeps the newest regions and forgets only the one looked at longest ago")
 {
     const Application app;
@@ -1931,6 +2022,29 @@ TEST_CASE("R11: a sandbox that stopped is known by its stop reason, so later wor
     failed.kind = script::ReportKind::ScriptFailed;
     failed.message = scripthost::kStoppedText;
     CHECK(problemTextOf(failed, true) != QStringLiteral("The extension's logic stopped unexpectedly"));
+}
+
+TEST_CASE("R12: a script problem shown to a person is put into the interface language and keeps its file and line, "
+          "while the same problem told to a program stays English")
+{
+    const Application application;
+    MarkingTranslator problem("Problem");
+    QCoreApplication::installTranslator(&problem);
+    script::Report failed;
+    failed.kind = script::ReportKind::TaskFailed;
+    failed.task = 7;
+    failed.message = "GS-API-011 the text must be a string";
+    failed.location = {.module = "logic.ts", .line = 2};
+    failed.stack = "    at tap (logic.ts:2:5)";
+    const QString shown = problemTextOf(failed, false, true);
+    CHECK_FALSE(shown.contains(QStringLiteral("GS-API-011")));
+    CHECK(shown.contains(QStringLiteral("logic.ts")));
+    CHECK(shown.contains(QStringLiteral("2")));
+    const QString told = problemTextOf(failed, false);
+    CHECK(told.contains(QStringLiteral("GS-API-011 the text must be a string")));
+    QCoreApplication::removeTranslator(&problem);
+
+    CHECK(problemTextOf(failed, false, true).contains(QStringLiteral("GS-API-011 the text must be a string")));
 }
 
 TEST_CASE("logic retunes a component on the phone's engine, offers the change to profile.save and puts it back when "

@@ -40,14 +40,29 @@ std::string failure(std::string_view what, int code)
     return std::format("{}: {}", what, reason);
 }
 
-ContextPtr openDecoder(bool aac, std::span<const std::uint8_t> configuration, std::string& problem)
+ContextPtr openDecoder(SoundCodec codec, std::span<const std::uint8_t> configuration, std::string& problem)
 {
-    const AVCodec* codec = avcodec_find_decoder_by_name(aac ? "aac" : "opus");
-    if (codec == nullptr) {
-        problem = aac ? "this build has no AAC decoder" : "this build has no Opus decoder";
+    const char* name = nullptr;
+    switch (codec) {
+    case SoundCodec::Opus:
+        name = "opus";
+        break;
+    case SoundCodec::Aac:
+        name = "aac";
+        break;
+    case SoundCodec::Flac:
+        name = "flac";
+        break;
+    case SoundCodec::Raw:
+        problem = "uncompressed sound has no decoder";
         return nullptr;
     }
-    ContextPtr context(avcodec_alloc_context3(codec));
+    const AVCodec* decoder = avcodec_find_decoder_by_name(name);
+    if (decoder == nullptr) {
+        problem = std::format("this build has no {} decoder", name);
+        return nullptr;
+    }
+    ContextPtr context(avcodec_alloc_context3(decoder));
     if (context == nullptr) {
         problem = "the decoder cannot be made";
         return nullptr;
@@ -60,7 +75,7 @@ ContextPtr openDecoder(bool aac, std::span<const std::uint8_t> configuration, st
     }
     std::memcpy(context->extradata, configuration.data(), configuration.size());
     context->extradata_size = static_cast<int>(configuration.size());
-    if (const int opened = avcodec_open2(context.get(), codec, nullptr); opened < 0) {
+    if (const int opened = avcodec_open2(context.get(), decoder, nullptr); opened < 0) {
         problem = failure("opening the decoder", opened);
         return nullptr;
     }
@@ -106,6 +121,8 @@ Expected<RecordedSound, std::string> decodeRecordedSound(const std::filesystem::
     std::optional<protocol::AudioSessionInfo> described;
     std::optional<std::uint16_t> session;
     ContextPtr decoder;
+    SoundCodec codec = SoundCodec::Opus;
+    bool configured = false;
     const std::unique_ptr<AVPacket, PacketDeleter> packet(av_packet_alloc());
     const std::unique_ptr<AVFrame, FrameDeleter> frame(av_frame_alloc());
     if (packet == nullptr || frame == nullptr) {
@@ -118,6 +135,12 @@ Expected<RecordedSound, std::string> decodeRecordedSound(const std::filesystem::
             if (const auto* info = std::get_if<protocol::AudioSessionInfo>(&next->session)) {
                 described = *info;
                 session = next->header.session;
+                sound.codec = soundCodecOf(*info);
+                sound.aac = isRecordedAac(*info);
+                sound.sampleRate = static_cast<int>(info->sampleRate);
+                sound.channels = static_cast<int>(info->channels);
+                codec = sound.codec;
+                configured = false;
                 decoder.reset();
             }
             break;
@@ -125,16 +148,46 @@ Expected<RecordedSound, std::string> decodeRecordedSound(const std::filesystem::
             if (!described || next->header.session != session) {
                 break;
             }
+            configured = true;
+            if (codec == SoundCodec::Raw) {
+                break;
+            }
             std::string problem;
-            sound.aac = isRecordedAac(*described);
-            decoder = openDecoder(sound.aac, next->payload, problem);
+            decoder = openDecoder(codec, next->payload, problem);
             if (decoder == nullptr) {
                 return makeUnexpected(std::move(problem));
             }
             break;
         }
         case protocol::MediaKind::Frame: {
-            if (decoder == nullptr || next->header.session != session) {
+            if (!configured || next->header.session != session) {
+                break;
+            }
+            if (codec == SoundCodec::Raw) {
+                const int channels = sound.channels;
+                if (channels <= 0 || next->payload.size() < static_cast<std::size_t>(2 * channels)) {
+                    break;
+                }
+                if (first) {
+                    sound.firstPtsUs = next->header.ptsUs;
+                    first = false;
+                }
+                const std::size_t room = mostFrames * static_cast<std::size_t>(channels);
+                const std::size_t frames = next->payload.size() / (2 * static_cast<std::size_t>(channels));
+                for (std::size_t index = 0; index < frames && sound.samples.size() < room; ++index) {
+                    for (int channel = 0; channel < channels && sound.samples.size() < room; ++channel) {
+                        const std::size_t at = 2 * (index * static_cast<std::size_t>(channels)
+                                                    + static_cast<std::size_t>(channel));
+                        const auto raw = static_cast<std::uint16_t>(
+                            static_cast<std::uint16_t>(next->payload[at])
+                            | static_cast<std::uint16_t>(static_cast<std::uint16_t>(next->payload[at + 1]) << 8U));
+                        sound.samples.push_back(static_cast<float>(static_cast<std::int16_t>(raw)) / 32768.0F);
+                    }
+                }
+                ++sound.packets;
+                break;
+            }
+            if (decoder == nullptr) {
                 break;
             }
             std::vector<std::uint8_t> payload(next->payload.size() + AV_INPUT_BUFFER_PADDING_SIZE, 0);

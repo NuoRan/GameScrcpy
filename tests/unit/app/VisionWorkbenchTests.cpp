@@ -1,3 +1,4 @@
+#include "ProblemText.h"
 #include "VisionSearch.h"
 #include "VisionWorkbench.h"
 
@@ -359,7 +360,8 @@ TEST_CASE("vision workbench: a broken res/resources.json is reported and never w
     rig.reopen();
     VisionWorkbench& bench = *rig.bench;
     CHECK_FALSE(bench.saved());
-    CHECK(bench.problem().contains(QStringLiteral("res/resources.json")));
+    CHECK(bench.problem() == gs::app::ProblemText::of("vision.resources-problem").summary);
+    CHECK_FALSE(bench.problemDetail().isEmpty());
     CHECK(bench.addPoint(0.5, 0.5) == QStringLiteral("Point 1"));
     CHECK_FALSE(bench.saved());
     CHECK(rig.read(QStringLiteral("res/resources.json")) == QByteArrayLiteral("{\"format\": \"gamescrcpy.resources\""));

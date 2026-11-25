@@ -414,7 +414,7 @@
       "channel": "control",
       "direction": "toServer",
       "error": "InvalidEnum",
-      "hex": "0402000000020015"
+      "hex": "0402000000020016"
     },
     {
       "name": "notice-invalid-topic",
@@ -457,6 +457,34 @@
       "direction": "toServer",
       "error": "TrailingBytes",
       "hex": "0207000000020100"
+    },
+    {
+      "name": "resize-display-too-narrow",
+      "channel": "control",
+      "direction": "toServer",
+      "error": "OutOfRange",
+      "hex": "02080000000400070438"
+    },
+    {
+      "name": "resize-display-too-wide",
+      "channel": "control",
+      "direction": "toServer",
+      "error": "OutOfRange",
+      "hex": "02080000000420010438"
+    },
+    {
+      "name": "resize-display-truncated",
+      "channel": "control",
+      "direction": "toServer",
+      "error": "Truncated",
+      "hex": "0208000000020438"
+    },
+    {
+      "name": "resize-display-trailing",
+      "channel": "control",
+      "direction": "toServer",
+      "error": "TrailingBytes",
+      "hex": "0208000000050438096000"
     },
     {
       "name": "start-home-trailing",
@@ -1051,7 +1079,35 @@
       "channel": "video",
       "direction": "toClient",
       "error": "ReservedBitsSet",
-      "hex": "0204000100000000000000000000000000000000"
+      "hex": "0208000100000000000000000000000000000000"
+    },
+    {
+      "name": "media-repeated-with-payload",
+      "channel": "video",
+      "direction": "toClient",
+      "error": "OutOfRange",
+      "hex": "0206000100000000000003e8000000000000000400000141"
+    },
+    {
+      "name": "media-repeated-key-frame",
+      "channel": "video",
+      "direction": "toClient",
+      "error": "OutOfRange",
+      "hex": "0207000100000000000003e80000000000000000"
+    },
+    {
+      "name": "media-repeated-without-discardable",
+      "channel": "video",
+      "direction": "toClient",
+      "error": "OutOfRange",
+      "hex": "0204000100000000000003e80000000000000000"
+    },
+    {
+      "name": "media-repeated-on-config",
+      "channel": "video",
+      "direction": "toClient",
+      "error": "ReservedBitsSet",
+      "hex": "0104000100000000000000000000000000000000"
     },
     {
       "name": "media-config-discardable-flag",
@@ -1065,7 +1121,7 @@
       "channel": "video",
       "direction": "toClient",
       "error": "ReservedBitsSet",
-      "hex": "000100010000000000000000000000000000000e0104380960000000000438096000"
+      "hex": "000100010000000000000000000000000000001601043809600000000004380960000000000000000000"
     },
     {
       "name": "media-session-zero",
@@ -1121,17 +1177,31 @@
       "channel": "video",
       "direction": "toClient",
       "error": "TrailingBytes",
-      "hex": "000000010000000000000000000000000000000f010438096000000000043809600000"
+      "hex": "00000001000000000000000000000000000000170104380960000000000438096000000000000000000000"
     },
     {
       "name": "video-session-truncated",
       "channel": "video",
       "direction": "toClient",
       "error": "Truncated",
-      "hex": "000000010000000000000000000000000000000d01043809600000000004380960"
+      "hex": "0000000100000000000000000000000000000015010438096000000000043809600000000000000000"
     },
     {
       "name": "video-session-rotation",
+      "channel": "video",
+      "direction": "toClient",
+      "error": "OutOfRange",
+      "hex": "000000010000000000000000000000000000001601043809600000000004380960040000000000000000"
+    },
+    {
+      "name": "video-session-partial-crop",
+      "channel": "video",
+      "direction": "toClient",
+      "error": "Truncated",
+      "hex": "0000000100000000000000000000000000000012010438096000000000043809600000000000"
+    },
+    {
+      "name": "video-session-uncropped-rotation",
       "channel": "video",
       "direction": "toClient",
       "error": "OutOfRange",

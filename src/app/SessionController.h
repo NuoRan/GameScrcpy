@@ -62,6 +62,7 @@ public:
     void showAppDisplay(const QString& package);
     void showDesktopDisplay();
     void setAppDisplayPhoneSize(const QSize& size) { m_appDisplayPhone = size; }
+    void setAppDisplayWindowSize(const QSize& size) { m_appDisplayWindow = size; }
     [[nodiscard]] bool showsAppDisplay() const noexcept { return m_appDisplay; }
     [[nodiscard]] bool showsDesktop() const noexcept { return m_appDisplay && m_appPackage.isEmpty(); }
     void forceTouchBackend(std::optional<TouchBackend> backend) noexcept { m_forcedTouch = backend; }
@@ -81,6 +82,7 @@ public:
     bool requestScreenshot(std::uint32_t requestId, std::uint32_t displayId = 0);
     bool startApp(const QString& package, bool forceStop = false);
     bool startHome();
+    bool resizeAppDisplay(const QSize& size);
     bool readPhoneClipboard();
     bool writePhoneClipboard(const QString& text);
     void pressKey(std::uint32_t keycode);
@@ -137,6 +139,7 @@ signals:
     void transportUsed(gs::session::TransportKind kind);
     void welcomed(const QString& manufacturer, const QString& model);
     void screenDescribed(const QSize& size, double refreshHz, int rotation);
+    void displaysDescribed(const QVariantList& displays);
     void codecsDescribed(const QStringList& codecs);
     void encodersDescribed(const QVariantList& encoders);
     void refused(gs::protocol::NoticeTopic topic, gs::protocol::ErrorCode code, const QString& message);
@@ -231,6 +234,7 @@ private:
     QString m_appPackage;
     bool m_appDisplay = false;
     QSize m_appDisplayPhone;
+    QSize m_appDisplayWindow;
     bool m_launchPending = false;
     bool m_desktopPending = false;
     bool m_bulkReady = false;

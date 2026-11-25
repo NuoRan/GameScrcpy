@@ -16,9 +16,13 @@
         "displayId": 0,
         "displayWidth": 1080,
         "displayHeight": 2400,
-        "rotation": 0
+        "rotation": 0,
+        "cropX": 0,
+        "cropY": 0,
+        "cropWidth": 0,
+        "cropHeight": 0
       },
-      "hex": "000000010000000000000000000000000000000e0104380960000000000438096000"
+      "hex": "000000010000000000000000000000000000001601043809600000000004380960000000000000000000"
     },
     {
       "name": "video-session-landscape",
@@ -33,9 +37,34 @@
         "displayId": 0,
         "displayWidth": 2400,
         "displayHeight": 1080,
-        "rotation": 1
+        "rotation": 1,
+        "cropX": 0,
+        "cropY": 0,
+        "cropWidth": 0,
+        "cropHeight": 0
       },
-      "hex": "000000020000000000000000000000000000000e0207800360000000000960043801"
+      "hex": "000000020000000000000000000000000000001602078003600000000009600438010000000000000000"
+    },
+    {
+      "name": "video-session-cropped",
+      "message": "VideoSession",
+      "channel": "video",
+      "direction": "toClient",
+      "fields": {
+        "session": 4,
+        "codec": "h264",
+        "frameWidth": 1080,
+        "frameHeight": 1440,
+        "displayId": 1,
+        "displayWidth": 1080,
+        "displayHeight": 2400,
+        "rotation": 0,
+        "cropX": 0,
+        "cropY": 240,
+        "cropWidth": 1080,
+        "cropHeight": 1440
+      },
+      "hex": "000000040000000000000000000000000000001601043805a0000000010438096000000000f0043805a0"
     },
     {
       "name": "video-session-max",
@@ -50,9 +79,13 @@
         "displayId": 4294967295,
         "displayWidth": 65535,
         "displayHeight": 65535,
-        "rotation": 3
+        "rotation": 3,
+        "cropX": 65535,
+        "cropY": 65535,
+        "cropWidth": 65535,
+        "cropHeight": 65535
       },
-      "hex": "0000ffff0000000000000000000000000000000e03ffffffffffffffffffffffff03"
+      "hex": "0000ffff0000000000000000000000000000001603ffffffffffffffffffffffff03ffffffffffffffff"
     },
     {
       "name": "audio-session-stereo",
@@ -239,6 +272,22 @@
         "payload": ""
       },
       "hex": "0203ffff7fffffffffffffffffffffff00000000"
+    },
+    {
+      "name": "video-frame-repeated",
+      "message": "MediaFrame",
+      "channel": "video",
+      "direction": "toClient",
+      "fields": {
+        "session": 1,
+        "keyFrame": false,
+        "discardable": true,
+        "repeated": true,
+        "ptsUs": "100000",
+        "encodeDelayUs": 0,
+        "payload": ""
+      },
+      "hex": "0206000100000000000186a00000000000000000"
     }
   ]
 }

@@ -5,6 +5,7 @@
 #include <QCoreApplication>
 
 #include <algorithm>
+#include <vector>
 
 namespace gs::app {
 
@@ -60,6 +61,8 @@ constexpr Template kTemplates[] = {
     {"blueprint.kind-unknown", QT_TRANSLATE_NOOP("Problem", "The blueprint has an unknown kind"), 0},
     {"blueprint.member", QT_TRANSLATE_NOOP("Problem", "A member of the blueprint has a value of the wrong shape"), 0},
     {"blueprint.invalid", QT_TRANSLATE_NOOP("Problem", "The blueprint file cannot be read"), 0},
+    {"blueprint.migrate-failed", QT_TRANSLATE_NOOP("Problem", "This profile's logic was not moved to one file per component"), 0},
+    {"blueprint.undo-migration-failed", QT_TRANSLATE_NOOP("Problem", "The profile's old logic files could not all be put back"), 0},
     {"record.already-running", QT_TRANSLATE_NOOP("Problem", "This phone is being recorded already"), 0},
     {"record.folder-exists", QT_TRANSLATE_NOOP("Problem", "A folder with the recording's name is in the way"), 0},
     {"record.folder-unwritable", QT_TRANSLATE_NOOP("Problem", "The recording folder cannot be made"), 0},
@@ -73,6 +76,7 @@ constexpr Template kTemplates[] = {
     {"record.start-failed", QT_TRANSLATE_NOOP("Problem", "The recording could not start"), 0},
     {"record.failed", QT_TRANSLATE_NOOP("Problem", "The recording failed"), 0},
     {"record.read-failed", QT_TRANSLATE_NOOP("Problem", "This recording cannot be read: %1"), 1},
+    {"record.mp4-cannot-hold-sound", QT_TRANSLATE_NOOP("Problem", "MP4 cannot hold this kind of sound; export it as MKV instead"), 0},
     {"GS-CHECK-005", QT_TRANSLATE_NOOP("Problem", "The profile has a problem at %1: %2"), 2},
     {"GS-CHECK-007", QT_TRANSLATE_NOOP("Problem", "The resources file has a problem at %1: %2"), 2},
     {"GS-CHECK-001", QT_TRANSLATE_NOOP("Problem", "The TypeScript compiler is missing next to gs.exe (typescript/tsc.exe); reinstall GameScrcpy"), 0},
@@ -101,10 +105,24 @@ constexpr Template kTemplates[] = {
     {"GS0010", QT_TRANSLATE_NOOP("Problem", "a line break follows this <T> assertion, so erasing it would change the meaning; use 'as T' instead"), 0},
 };
 
+const std::span<const Template> allTemplates() noexcept
+{
+    static const std::vector<Template> merged = [] {
+        std::vector<Template> made(std::begin(kTemplates), std::end(kTemplates));
+        const std::span<const Template> devices = deviceProblemTemplates();
+        made.insert(made.end(), devices.begin(), devices.end());
+        const std::span<const Template> script = ProblemText::scriptTemplates();
+        made.insert(made.end(), script.begin(), script.end());
+        return made;
+    }();
+    return merged;
+}
+
 const Template* find(std::string_view code)
 {
-    const auto found = std::ranges::find(kTemplates, code, &Template::code);
-    return found == std::end(kTemplates) ? nullptr : &*found;
+    const std::span<const Template> entries = allTemplates();
+    const auto found = std::ranges::find(entries, code, &Template::code);
+    return found == entries.end() ? nullptr : &*found;
 }
 
 }
@@ -123,7 +141,7 @@ ProblemText::Message ProblemText::of(std::string_view code, const QStringList& a
         }
         return message;
     }
-    QString text = QCoreApplication::translate("Problem", known->english.data());
+    QString text = QCoreApplication::translate(known->context, known->english.data());
     switch (arguments.size()) {
     case 0:
         break;
@@ -185,43 +203,30 @@ ProblemText::Message ProblemText::forCapture(const capture::CaptureProblem probl
         return of("capture.device-open", {}, english);
     case capture::CaptureProblem::DeviceStopped:
         return of("capture.device-stopped", {}, english);
+    case capture::CaptureProblem::DeviceStoppedPictures:
+        return of("capture.device-stopped-pictures", {}, english);
     case capture::CaptureProblem::DeviceNoPicture:
         return of("capture.device-no-picture", {}, english);
     case capture::CaptureProblem::DeviceRead:
         return of("capture.device-read", {}, english);
     case capture::CaptureProblem::FormatRefused:
         return of("capture.not-started", {}, english);
+    case capture::CaptureProblem::MjpegMissing:
+        return of("capture.mjpeg-missing", {}, english);
+    case capture::CaptureProblem::MjpegStart:
+        return of("capture.mjpeg-start", {}, english);
+    case capture::CaptureProblem::MjpegSize:
+        return of("capture.mjpeg-size", {}, english);
+    case capture::CaptureProblem::MjpegFormat:
+        return of("capture.mjpeg-format", {}, english);
+    case capture::CaptureProblem::MjpegRefused:
+        return of("capture.mjpeg-refused", {}, english);
+    case capture::CaptureProblem::MjpegHandover:
+        return of("capture.mjpeg-handover", {}, english);
+    case capture::CaptureProblem::DecoderFailed:
+        return of("capture.decoder-failed", {}, english);
     }
     return {};
-}
-
-ProblemText::Message ProblemText::forCapture(const QString& english)
-{
-    struct Known {
-        const char* english;
-        const char* code;
-    };
-    static constexpr Known kKnown[] = {
-        {"Media Foundation is not available", "capture.mf-missing"},
-        {"the MJPEG decoder refused a picture", "capture.mjpeg-refused"},
-        {"no MJPEG decoder is installed", "capture.mjpeg-missing"},
-        {"the MJPEG decoder cannot be started", "capture.mjpeg-start"},
-        {"the MJPEG decoder does not take this picture size", "capture.mjpeg-size"},
-        {"the MJPEG decoder gives neither NV12 nor YUY2", "capture.mjpeg-format"},
-        {"the picture cannot be handed to the MJPEG decoder", "capture.mjpeg-handover"},
-        {"the capture device cannot be opened", "capture.device-open"},
-        {"the capture device stopped giving pictures", "capture.device-stopped-pictures"},
-        {"the capture device stopped", "capture.device-stopped"},
-        {"the picture of the capture device cannot be read", "capture.device-read"},
-        {"the capture device gives no picture", "capture.device-no-picture"},
-        {"the sound of the capture device stopped", "capture.sound-stopped"},
-    };
-    for (const Known& known : kKnown) {
-        if (english.startsWith(QLatin1StringView(known.english))) {
-            return of(known.code, {}, english);
-        }
-    }
-    return of("capture.not-started", {}, english);
 }
 
 std::span<const ProblemText::Template> ProblemText::templates() noexcept

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <gs/base/Expected.h>
+#include <gs/record/MediaFile.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -14,6 +15,7 @@ struct RecordedSound {
     int sampleRate = 0;
     int channels = 0;
     bool aac = false;
+    SoundCodec codec = SoundCodec::Opus;
     std::size_t packets = 0;
     std::int64_t firstPtsUs = 0;
     std::vector<float> samples;

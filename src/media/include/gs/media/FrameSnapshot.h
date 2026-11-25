@@ -57,6 +57,7 @@ public:
     void request(bool color = false) noexcept;
     void offer(const VideoFrame& frame);
     void offer(const AVFrame& frame, std::int64_t ptsUs = 0, std::uint16_t session = 0);
+    void offerUnchanged(std::int64_t ptsUs = 0, std::uint16_t session = 0);
     void poll();
     void finish();
     void forget();

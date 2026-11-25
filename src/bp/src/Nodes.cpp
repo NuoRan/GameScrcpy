@@ -2569,6 +2569,45 @@ std::string resolvedType(const Asset& asset, const Graph& graph, const Node& nod
     return resolvedAt(asset, graph, node, pin, context, 0);
 }
 
+std::string nodeKindOf(const NodeSpec& spec, std::string_view type)
+{
+    if (type == "reroute") {
+        return "reroute";
+    }
+    if (type == "function.entry" || type == "state.entry" || type == "macro.entry" || type == "tunnel.entry") {
+        return "entry";
+    }
+    if (type == "function.return" || type == "state.goto" || type == "state.finish" || type == "macro.exit"
+        || type == "tunnel.exit") {
+        return "return";
+    }
+    if (type == "graph.collapsed") {
+        return "collapsed";
+    }
+    if (type == "call.macro") {
+        return "macro";
+    }
+    if (type == "machine.state") {
+        return "state";
+    }
+    if (type == "flow.machine") {
+        return "machine";
+    }
+    if (type == "default.action") {
+        return "action";
+    }
+    if (spec.pure) {
+        return "pure";
+    }
+    if (spec.event || type.starts_with("event.")) {
+        return "event";
+    }
+    if (spec.tone == Tone::Flow || spec.tone == Tone::Wait) {
+        return "flow";
+    }
+    return "action";
+}
+
 std::string toneName(Tone tone)
 {
     switch (tone) {

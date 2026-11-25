@@ -6,6 +6,7 @@ app.guide
 app.help
 app.mainWindow
 app.sponsor
+device.adbConsole
 device.appSwitch
 device.apps
 device.appsHere

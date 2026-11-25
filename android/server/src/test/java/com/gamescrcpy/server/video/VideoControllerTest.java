@@ -1,6 +1,7 @@
 package com.gamescrcpy.server.video;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -388,6 +389,110 @@ class VideoControllerTest {
         assertTrue(factory.attempts.isEmpty());
     }
 
+    @Test
+    void r12ADisplayThatIsNotOnThePhoneIsRefusedAndNothingStreams() throws Exception {
+        final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
+        final Pipe control = new Pipe();
+        apps.controlConnected(new StreamEndpoint(control));
+        final ConfigureVideo missing = configure(VideoSource.DISPLAY);
+        missing.displayId = 5;
+        apps.configure(missing);
+
+        final Notice notice = assertInstanceOf(Notice.class, control.messages().get(0));
+        assertEquals(NoticeLevel.ERROR, notice.level);
+        assertEquals(ErrorCode.NOT_FOUND, notice.code);
+        assertEquals(VideoController.NO_DISPLAY, apps.videoDisplay(), "the missing display was not kept");
+        apps.close();
+    }
+
+    @Test
+    void r12ACropThatDoesNotFitTheDisplayIsRefusedWithoutClamping() throws Exception {
+        final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
+        final Pipe control = new Pipe();
+        apps.controlConnected(new StreamEndpoint(control));
+        final ConfigureVideo over = configure(VideoSource.DISPLAY);
+        over.cropX = 100;
+        over.cropY = 0;
+        over.cropWidth = 1000;
+        over.cropHeight = 2400;
+        apps.configure(over);
+
+        final Notice notice = assertInstanceOf(Notice.class, control.messages().get(0));
+        assertEquals(NoticeLevel.ERROR, notice.level);
+        assertEquals(ErrorCode.INVALID_PARAMETER, notice.code);
+        assertEquals(VideoController.NO_DISPLAY, apps.videoDisplay());
+        apps.close();
+    }
+
+    @Test
+    void r12ACropThatFitsTheDisplayReachesTheEncoderAndTheSession() throws Exception {
+        final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
+        final Pipe control = new Pipe();
+        apps.controlConnected(new StreamEndpoint(control));
+        factory.then(new Script().frame(1, true, 0x65));
+        final ConfigureVideo box = configure(VideoSource.DISPLAY);
+        box.cropX = 0;
+        box.cropY = 240;
+        box.cropWidth = 1080;
+        box.cropHeight = 1440;
+        apps.configure(box);
+        final Pipe pipe = new Pipe();
+        apps.videoChannelOpened(new StreamEndpoint(pipe));
+
+        final VideoSessionInfo info = assertInstanceOf(VideoSessionInfo.class, pipe.nextPacket().session);
+        assertEquals(240, info.cropY);
+        assertEquals(1080, info.cropWidth);
+        assertEquals(1440, info.cropHeight);
+        assertEquals(2400, info.displayHeight);
+        assertEquals(1, pipe.nextPacket().header.session);
+        assertEquals(new PictureCrop(0, 240, 1080, 1440), factory.pictures.get(0));
+        assertTrue(control.messages().isEmpty(), "a crop that fits was refused");
+        apps.close();
+    }
+
+    @Test
+    void r12ADisplayOtherThanTheMainOneIsRefusedBelowAndroid10BecauseInputCannotReachIt() throws Exception {
+        final VideoController apps = new VideoController(factory, () -> FakeEncoding.ENCODERS, (e, w, h) -> true,
+                displayId -> snapshot(displayId, 1080, 2400, 0, 420), null, () -> {
+                }, TimeUnit.SECONDS.toNanos(1), MediaClock::nowUs, () -> 28);
+        final Pipe control = new Pipe();
+        apps.controlConnected(new StreamEndpoint(control));
+        final ConfigureVideo second = configure(VideoSource.DISPLAY);
+        second.displayId = 1;
+        apps.configure(second);
+
+        final Notice notice = assertInstanceOf(Notice.class, control.messages().get(0));
+        assertEquals(ErrorCode.UNSUPPORTED_ANDROID, notice.code);
+        assertEquals(VideoController.NO_DISPLAY, apps.videoDisplay());
+        apps.close();
+    }
+
+    @Test
+    void r12ASidewaysDisplayUsesTheCropTunedToTheCurrentDirection() throws Exception {
+        final VideoController turned = new VideoController(factory, () -> FakeEncoding.ENCODERS, (e, w, h) -> true,
+                displayId -> snapshot(displayId, 2400, 1080, 1, 420), null, () -> {
+                }, TimeUnit.SECONDS.toNanos(1), MediaClock::nowUs, () -> 34);
+        factory.then(new Script().frame(1, true, 0x65));
+        final ConfigureVideo box = configure(VideoSource.DISPLAY);
+        box.cropX = 120;
+        box.cropY = 240;
+        box.cropWidth = 800;
+        box.cropHeight = 1200;
+        turned.configure(box);
+        final Pipe pipe = new Pipe();
+        turned.videoChannelOpened(new StreamEndpoint(pipe));
+
+        final VideoSessionInfo info = assertInstanceOf(VideoSessionInfo.class, pipe.nextPacket().session);
+        assertEquals(1, info.rotation);
+        assertEquals(240, info.cropX);
+        assertEquals(120, info.cropY);
+        assertEquals(1200, info.cropWidth);
+        assertEquals(800, info.cropHeight);
+        assertEquals(2400, info.displayWidth, "the session keeps saying how big the display is");
+        assertEquals(1080, info.displayHeight);
+        turned.close();
+    }
+
     private static final class Screens implements IndependentDisplays {
         final List<String> calls = java.util.Collections.synchronizedList(new ArrayList<>());
         final java.util.Map<Integer, DisplaySnapshot> shown = new java.util.concurrent.ConcurrentHashMap<>();
@@ -428,7 +533,7 @@ class VideoControllerTest {
     private VideoController withScreens(DisplaySnapshot main) {
         return new VideoController(factory, () -> FakeEncoding.ENCODERS, (e, w, h) -> true,
                 displayId -> displayId == 0 ? main : screens.shown.get(displayId), screens, () -> {
-                }, TimeUnit.SECONDS.toNanos(1), MediaClock::nowUs);
+                }, TimeUnit.SECONDS.toNanos(1), MediaClock::nowUs, () -> 34);
     }
 
     private static ConfigureVideo independent(int width, int height, int densityDpi) {
@@ -611,5 +716,82 @@ class VideoControllerTest {
         assertEquals(3, notices.size());
         assertEquals(NoticeLevel.ERROR, ((Notice) notices.get(2)).level);
         single.connectionLost();
+    }
+
+    @Test
+    void r12AWindowSizeResizesTheIndependentDisplayAndRebuildsTheEncoderAtTheNewSize() throws Exception {
+        final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
+        factory.then(new Script().frame(1, true, 0x65)).then(new Script().frame(2, true, 0x65));
+        apps.configure(independent(0, 0, 0));
+        final Pipe pipe = new Pipe();
+        apps.videoChannelOpened(new StreamEndpoint(pipe));
+        assertEquals(1, pipe.nextPacket().header.session);
+        assertEquals(MediaKind.FRAME, pipe.nextPacket().header.kind);
+
+        assertTrue(apps.resizeIndependent(1600, 1000));
+        assertEquals("resize 7 1600x1000 420", screens.calls.get(screens.calls.size() - 1));
+        assertEquals(1600, screens.shown.get(7).width());
+        assertEquals(1000, screens.shown.get(7).height());
+
+        apps.displayChanged(screens.shown.get(7));
+        final Media.Packet rebuilt = pipe.nextPacket();
+        assertEquals(2, rebuilt.header.session);
+        assertEquals(1600, assertInstanceOf(VideoSessionInfo.class, rebuilt.session).displayWidth);
+        assertEquals(1000, assertInstanceOf(VideoSessionInfo.class, rebuilt.session).displayHeight);
+        assertEquals(MediaKind.FRAME, pipe.nextPacket().header.kind);
+        apps.close();
+    }
+
+    @Test
+    void r12AWindowSizeIsAlignedToEightAndCappedByTheVideosLongSide() {
+        final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
+        final ConfigureVideo limited = independent(0, 0, 0);
+        limited.maxSize = 1200;
+        apps.configure(limited);
+        assertEquals(List.of("create 7 544x1200 210"), List.copyOf(screens.calls));
+
+        assertTrue(apps.resizeIndependent(1601, 1003));
+        assertEquals(List.of("create 7 544x1200 210", "resize 7 1200x752 210"), List.copyOf(screens.calls),
+                "the window's size is aligned to 8 and kept within the video's long side while the density stays");
+        apps.close();
+    }
+
+    @Test
+    void r12AWindowSizeAlignedToTheSameSizeResizesNothing() {
+        final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
+        apps.configure(independent(0, 0, 0));
+        assertTrue(apps.resizeIndependent(1083, 2402));
+        assertEquals(List.of("create 7 1080x2400 420"), List.copyOf(screens.calls),
+                "a window that rounds to the size the display already has is not resized");
+        apps.close();
+    }
+
+    @Test
+    void r12AWindowSizeWithoutAnIndependentDisplayIsNotTaken() {
+        final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
+        apps.configure(configure(VideoSource.DISPLAY));
+        assertTrue(screens.calls.isEmpty());
+        assertFalse(apps.resizeIndependent(1600, 1000), "a main-display session has no independent display to resize");
+        assertTrue(screens.calls.isEmpty());
+        apps.close();
+    }
+
+    @Test
+    void r12AWindowSizeTheSystemRefusesIsReportedAndKeepsTheRecordedSize() throws Exception {
+        final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
+        final Pipe control = new Pipe();
+        apps.controlConnected(new StreamEndpoint(control));
+        apps.configure(independent(0, 0, 0));
+        assertEquals(List.of("create 7 1080x2400 420"), List.copyOf(screens.calls));
+
+        screens.refusesResize = true;
+        assertFalse(apps.resizeIndependent(1600, 1000), "a size the system refuses is not in effect");
+        assertEquals("create 7 1080x2400 420", screens.calls.get(screens.calls.size() - 1),
+                "a refused resize is not recorded as done");
+        final Notice refused = assertInstanceOf(Notice.class, control.messages().get(0));
+        assertEquals(NoticeLevel.WARNING, refused.level);
+        assertEquals(ErrorCode.CHANNEL_UNAVAILABLE, refused.code);
+        assertTrue(refused.message.contains("1600x1000"), refused.message);
+        apps.close();
     }
 }

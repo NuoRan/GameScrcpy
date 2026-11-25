@@ -30,6 +30,7 @@ using namespace gs;
 using gs::media::FrameSink;
 using gs::media::FrameSnapshots;
 using gs::media::LumaSnapshot;
+using gs::media::SnapshotCounters;
 using gs::media::VideoDecoder;
 using gs::media::VideoFrame;
 using Microsoft::WRL::ComPtr;
@@ -397,6 +398,72 @@ TEST_CASE("R11: every listener hears a published frame, and one that stops liste
     CHECK(snapshots.latest()->frame == 3);
     CHECK(first == std::vector<std::uint64_t>{1});
     CHECK(second == std::vector<std::uint64_t>{1, 2});
+}
+
+TEST_CASE("R12: a repeated frame still makes a snapshot from the picture already shown, with the new frame number")
+{
+    const FramePtr picture = pictureWithSquare(AV_PIX_FMT_YUV420P, 32, 18, 8, 8);
+    FrameSnapshots snapshots;
+    std::vector<std::uint64_t> made;
+    snapshots.subscribe([&made](const std::shared_ptr<const LumaSnapshot>& shot) { made.push_back(shot->frame); });
+
+    snapshots.request();
+    snapshots.offer(*picture, 10, 1);
+    const auto first = snapshots.latest();
+    REQUIRE(first != nullptr);
+    CHECK(first->frame == 1);
+
+    snapshots.request();
+    snapshots.offerUnchanged(110, 1);
+    const auto repeated = snapshots.latest();
+    REQUIRE(repeated != nullptr);
+    CHECK(repeated != first);
+    CHECK(repeated->frame == 2);
+    CHECK(repeated->ptsUs == 110);
+    CHECK(repeated->session == 1);
+    CHECK(repeated->luma == first->luma);
+    CHECK(snapshots.offered() == 2);
+    CHECK(made == std::vector<std::uint64_t>{1, 2});
+}
+
+TEST_CASE("R12: a repeated frame with nobody looking costs nothing, and the next request still gets the shown picture")
+{
+    const FramePtr picture = pictureWithSquare(AV_PIX_FMT_YUV420P, 32, 18, 8, 8);
+    FrameSnapshots snapshots;
+    int heard = 0;
+    static_cast<void>(snapshots.watch([&heard] { ++heard; }));
+    snapshots.offer(*picture, 10, 1);
+    const SnapshotCounters before = snapshots.counters();
+
+    snapshots.offerUnchanged(110, 1);
+    snapshots.offerUnchanged(210, 1);
+    CHECK(heard == 3);
+    CHECK(snapshots.offered() == 3);
+    CHECK(snapshots.counters().made == before.made);
+    CHECK(snapshots.latest() == nullptr);
+
+    snapshots.request(true);
+    snapshots.offerUnchanged(310, 1);
+    const auto shot = snapshots.latest();
+    REQUIRE(shot != nullptr);
+    CHECK(shot->frame == 4);
+    CHECK(shot->ptsUs == 310);
+    CHECK(shot->colored());
+    CHECK(shot->luma[8 * 32 + 8] == 220);
+}
+
+TEST_CASE("R12: a repeated frame before any picture was shown makes no snapshot but still counts as a frame")
+{
+    FrameSnapshots snapshots;
+    snapshots.request();
+    snapshots.offerUnchanged(10, 1);
+    CHECK(snapshots.latest() == nullptr);
+    CHECK(snapshots.offered() == 1);
+    CHECK(snapshots.counters().failed == 0);
+
+    snapshots.request();
+    CHECK(snapshots.latest() == nullptr);
+    CHECK(snapshots.counters().made == 0);
 }
 
 TEST_CASE("frame snapshots: one snapshot serves several template searches without another copy")

@@ -26,6 +26,7 @@
 #include "TransportPhones.h"
 #include "TrayMenu.h"
 #include "TrayNotices.h"
+#include "WorkerLifetime.h"
 
 #include <gs/adb/AdbClient.h>
 #include <gs/adb/DeviceIdentity.h>
@@ -97,6 +98,7 @@ enum class RowSource : std::uint8_t { Adb, Aoa, Capture, Provided, Transported, 
 
 class AppActions;
 enum class PackageAction : std::uint8_t;
+class AdbConsole;
 class AppCatalog;
 class AppSettings;
 class AoaSession;
@@ -176,6 +178,7 @@ public:
         StatusRole,
         ProblemRole,
         ActionRole,
+        ProblemDetailRole,
         CanConnectRole,
         ConnectedRole,
         BusyRole,
@@ -315,6 +318,7 @@ public:
     Q_INVOKABLE void closeDraftPreview(const QString& serial);
     bool openDraftPreviewAt(const QString& target, const QString& serial, QString& problem);
     Q_INVOKABLE void showAssistant(const QString& serial);
+    Q_INVOKABLE void showAdbConsole(const QString& serial);
     Q_INVOKABLE bool saveEditingAs(const QString& serial, const QString& name);
     Q_INVOKABLE bool restoreEditing(const QString& serial);
     Q_INVOKABLE bool restoreProfile(const QString& id);
@@ -334,6 +338,7 @@ public:
     Q_INVOKABLE bool watchOnly(const QString& serial = {}) const;
     Q_INVOKABLE QString watchOnlyReason(const QString& serial = {}) const;
     Q_INVOKABLE QVariantMap phoneDetails(const QString& deviceId) const;
+    Q_INVOKABLE QString videoProblem(const QString& deviceId) const;
     Q_INVOKABLE QString openVisionWorkbench(const QString& serial, const QString& profileId);
     QString requestMaterials(const QString& client, const QString& serial, const QString& profileId,
                              const QString& profileName, const QString& folder, const QVariantList& items,
@@ -596,6 +601,7 @@ private:
         int rotation = 0;
         QStringList codecs;
         QVariantList encoders;
+        QVariantList displays;
         bool latencyCard = false;
         std::optional<LatencyResult> latencyResult;
         QString editingId;
@@ -966,6 +972,7 @@ private:
     AppActions* m_appActions = nullptr;
     QPointer<QWindow> m_visionWindow;
     QPointer<VisionWorkbench> m_vision;
+    std::map<QString, QPointer<QWindow>> m_consoles;
     QString m_materialsClient;
     QPointer<GridWindow> m_grid;
     LogicConsole m_logicConsole;
@@ -997,13 +1004,14 @@ private:
     int m_publishedMirroring = -1;
     QStringList m_publishedOnline;
     std::uint32_t m_lastShot = 0;
-    std::jthread m_starter;
-    std::jthread m_rebootTask;
+    std::shared_ptr<CallbackGate> m_gate = std::make_shared<CallbackGate>(this);
+    ThreadSlot m_starter{"starting the adb server"};
+    ThreadSlot m_rebootTask{"restarting a phone"};
     std::atomic<bool> m_rebooting{false};
     std::unique_ptr<FileTransfers> m_transfers;
     std::unique_ptr<PhoneFiles> m_files;
     std::map<QString, DropFeedback> m_drops;
-    std::map<QString, std::jthread> m_wirelessCalls;
+    std::map<QString, ThreadSlot> m_wirelessCalls;
     std::map<std::string, QString, std::less<>> m_moduleTroubles;
     std::map<QString, QString> m_libraryProblems;
     bool m_adbRestarted = false;

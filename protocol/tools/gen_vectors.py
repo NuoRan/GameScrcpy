@@ -68,6 +68,7 @@ ERROR_CODE = [
     "frameTooLarge", "unknownType", "wrongDirection", "unexpectedMessage", "channelUnavailable",
     "resourceBusy", "encoderFailure", "permissionDenied", "notFound", "timeout", "internalError",
     "injectionDenied", "clipboardDenied", "audioCaptureFailed", "videoReduced", "videoRestored",
+    "invalidParameter",
 ]
 
 
@@ -286,6 +287,10 @@ def _configure_video(w: Writer, f: dict) -> None:
     w.u32(f["bitrate"])
     w.u16(f["intraRefreshMs"])
     w.string("u8", f["encoder"], 128)
+    w.u16(f["cropX"])
+    w.u16(f["cropY"])
+    w.u16(f["cropWidth"])
+    w.u16(f["cropHeight"])
 
 
 @message("SetVideoBitrate", 0x0202, "control")
@@ -319,6 +324,18 @@ RESTART_VIDEO_REASON_KEY_FRAME_TIMEOUT = 1
 @message("RestartVideo", 0x0207, "control")
 def _restart_video(w: Writer, f: dict) -> None:
     w.u8(f["reason"])
+
+
+RESIZE_DISPLAY_MIN = 8
+RESIZE_DISPLAY_MAX = 8192
+
+
+@message("ResizeDisplay", 0x0208, "control")
+def _resize_display(w: Writer, f: dict) -> None:
+    assert RESIZE_DISPLAY_MIN <= f["width"] <= RESIZE_DISPLAY_MAX
+    assert RESIZE_DISPLAY_MIN <= f["height"] <= RESIZE_DISPLAY_MAX
+    w.u16(f["width"])
+    w.u16(f["height"])
 
 
 @message("ConfigureAudio", 0x0211, "control")
@@ -694,9 +711,10 @@ def encode_media(name: str, fields: dict) -> bytes:
     if name == "VideoSession":
         assert 0 <= fields["rotation"] <= 3
         payload = struct.pack(
-            ">BHHIHHB", VIDEO_CODEC[fields["codec"]], fields["frameWidth"], fields["frameHeight"],
+            ">BHHIHHBHHHH", VIDEO_CODEC[fields["codec"]], fields["frameWidth"], fields["frameHeight"],
             fields["displayId"], fields["displayWidth"], fields["displayHeight"],
-            fields["rotation"])
+            fields["rotation"], fields["cropX"], fields["cropY"], fields["cropWidth"],
+            fields["cropHeight"])
         return media_header(0, 0, session, 0, len(payload)) + payload
     if name == "AudioSession":
         payload = struct.pack(">BIB", AUDIO_CODEC[fields["codec"]], fields["sampleRate"],
@@ -706,8 +724,12 @@ def encode_media(name: str, fields: dict) -> bytes:
     if name == "MediaConfig":
         return media_header(1, 0, session, 0, len(payload)) + payload
     assert name == "MediaFrame"
-    flags = (1 if fields["keyFrame"] else 0) | (2 if fields["discardable"] else 0)
+    repeated = fields.get("repeated", False)
+    flags = (1 if fields["keyFrame"] else 0) | (2 if fields["discardable"] else 0) | (4 if repeated else 0)
     assert 0 <= fields["encodeDelayUs"] <= 0xFFFFFFFF
+    if repeated:
+        assert not fields["keyFrame"] and fields["discardable"] and fields["payload"] == ""
+        assert fields["encodeDelayUs"] == 0
     return media_header(2, flags, session, int(fields["ptsUs"]), len(payload), fields["encodeDelayUs"]) + payload
 
 
@@ -862,17 +884,30 @@ def media_config_vectors() -> list[dict]:
         ok("configure-video-display", "ConfigureVideo", {
             "source": "display", "displayId": 0, "virtualWidth": 0, "virtualHeight": 0,
             "virtualDensity": 0, "codec": "h264", "maxSize": 1920, "maxFps": 60,
-            "bitrate": 8000000, "intraRefreshMs": 0, "encoder": ""}),
+            "bitrate": 8000000, "intraRefreshMs": 0, "encoder": "",
+            "cropX": 0, "cropY": 0, "cropWidth": 0, "cropHeight": 0}),
         ok("configure-video-virtual", "ConfigureVideo", {
             "source": "virtualDisplay", "displayId": 0, "virtualWidth": 1920,
             "virtualHeight": 1080, "virtualDensity": 320, "codec": "h265", "maxSize": 0,
             "maxFps": 0, "bitrate": 20000000, "intraRefreshMs": 2000,
-            "encoder": "c2.qti.hevc.encoder"}),
+            "encoder": "c2.qti.hevc.encoder", "cropX": 0, "cropY": 0, "cropWidth": 0,
+            "cropHeight": 0}),
         ok("configure-video-extremes", "ConfigureVideo", {
             "source": "display", "displayId": 0xFFFFFFFF, "virtualWidth": 0xFFFF,
             "virtualHeight": 0xFFFF, "virtualDensity": 0xFFFF, "codec": "av1",
             "maxSize": 0xFFFF, "maxFps": 0xFFFF, "bitrate": 0xFFFFFFFF,
-            "intraRefreshMs": 0xFFFF, "encoder": "e" * 128}),
+            "intraRefreshMs": 0xFFFF, "encoder": "e" * 128, "cropX": 0xFFFF,
+            "cropY": 0xFFFF, "cropWidth": 0xFFFF, "cropHeight": 0xFFFF}),
+        ok("configure-video-crop", "ConfigureVideo", {
+            "source": "display", "displayId": 1, "virtualWidth": 0, "virtualHeight": 0,
+            "virtualDensity": 0, "codec": "h264", "maxSize": 0, "maxFps": 0,
+            "bitrate": 6000000, "intraRefreshMs": 0, "encoder": "",
+            "cropX": 120, "cropY": 240, "cropWidth": 1080, "cropHeight": 1440}),
+        ok("configure-video-crop-width-zero", "ConfigureVideo", {
+            "source": "display", "displayId": 0, "virtualWidth": 0, "virtualHeight": 0,
+            "virtualDensity": 0, "codec": "h264", "maxSize": 0, "maxFps": 0,
+            "bitrate": 8000000, "intraRefreshMs": 0, "encoder": "",
+            "cropX": 100, "cropY": 200, "cropWidth": 0, "cropHeight": 1440}),
         ok("set-video-bitrate-zero", "SetVideoBitrate", {"bitrate": 0}),
         ok("set-video-bitrate-typical", "SetVideoBitrate", {"bitrate": 8000000}),
         ok("set-video-bitrate-max", "SetVideoBitrate", {"bitrate": 0xFFFFFFFF}),
@@ -887,6 +922,10 @@ def media_config_vectors() -> list[dict]:
         ok("set-video-priority-latency", "SetVideoPriority", {"priority": "latency"}),
         ok("restart-video-key-frame-timeout", "RestartVideo", {"reason": RESTART_VIDEO_REASON_KEY_FRAME_TIMEOUT}),
         ok("restart-video-reserved-reason", "RestartVideo", {"reason": 2}),
+        ok("resize-display-typical", "ResizeDisplay", {"width": 1080, "height": 2400}),
+        ok("resize-display-landscape", "ResizeDisplay", {"width": 2400, "height": 1080}),
+        ok("resize-display-minimum", "ResizeDisplay", {"width": RESIZE_DISPLAY_MIN, "height": RESIZE_DISPLAY_MIN}),
+        ok("resize-display-maximum", "ResizeDisplay", {"width": RESIZE_DISPLAY_MAX, "height": RESIZE_DISPLAY_MAX}),
         ok("configure-audio-enabled", "ConfigureAudio", {"enabled": True, "bitrate": 128000,
                                                          "source": "system", "dup": False}),
         ok("configure-audio-disabled", "ConfigureAudio", {"enabled": False, "bitrate": 0,
@@ -1119,16 +1158,24 @@ def media_vectors() -> list[dict]:
     return [
         ok("video-session-portrait", "VideoSession", {
             "session": 1, "codec": "h264", "frameWidth": 1080, "frameHeight": 2400,
-            "displayId": 0, "displayWidth": 1080, "displayHeight": 2400, "rotation": 0},
+            "displayId": 0, "displayWidth": 1080, "displayHeight": 2400, "rotation": 0,
+            "cropX": 0, "cropY": 0, "cropWidth": 0, "cropHeight": 0},
            channel="video"),
         ok("video-session-landscape", "VideoSession", {
             "session": 2, "codec": "h265", "frameWidth": 1920, "frameHeight": 864,
-            "displayId": 0, "displayWidth": 2400, "displayHeight": 1080, "rotation": 1},
+            "displayId": 0, "displayWidth": 2400, "displayHeight": 1080, "rotation": 1,
+            "cropX": 0, "cropY": 0, "cropWidth": 0, "cropHeight": 0},
+           channel="video"),
+        ok("video-session-cropped", "VideoSession", {
+            "session": 4, "codec": "h264", "frameWidth": 1080, "frameHeight": 1440,
+            "displayId": 1, "displayWidth": 1080, "displayHeight": 2400, "rotation": 0,
+            "cropX": 0, "cropY": 240, "cropWidth": 1080, "cropHeight": 1440},
            channel="video"),
         ok("video-session-max", "VideoSession", {
             "session": 0xFFFF, "codec": "av1", "frameWidth": 0xFFFF, "frameHeight": 0xFFFF,
             "displayId": 0xFFFFFFFF, "displayWidth": 0xFFFF, "displayHeight": 0xFFFF,
-            "rotation": 3}, channel="video"),
+            "rotation": 3, "cropX": 0xFFFF, "cropY": 0xFFFF, "cropWidth": 0xFFFF,
+            "cropHeight": 0xFFFF}, channel="video"),
         ok("audio-session-stereo", "AudioSession", {"session": 1, "codec": "opus",
                                                     "sampleRate": 48000, "channels": 2},
            channel="audio"),
@@ -1173,6 +1220,10 @@ def media_vectors() -> list[dict]:
         ok("video-frame-max-pts", "MediaFrame", {"session": 0xFFFF, "keyFrame": True,
                                                  "discardable": True, "ptsUs": str(2**63 - 1),
                                                  "encodeDelayUs": 0xFFFFFFFF, "payload": ""},
+           channel="video"),
+        ok("video-frame-repeated", "MediaFrame", {"session": 1, "keyFrame": False, "discardable": True,
+                                                  "repeated": True, "ptsUs": "100000",
+                                                  "encodeDelayUs": 0, "payload": ""},
            channel="video"),
     ]
 
@@ -1328,7 +1379,7 @@ def malformed_vectors() -> list[dict]:
     welcome_reserved = (b"\x00" * 4 + struct.pack(">H", 28) + b"\x00" + b"\x00" + b"\x00"
                         + b"\x00" + struct.pack(">I", 1 << 15))
     app_entry_reserved = struct.pack(">IHB", 1, 1, 0) + struct.pack(">BQB", 0, 1, 0x08)
-    video_session = struct.pack(">BHHIHHB", 1, 1080, 2400, 0, 1080, 2400, 0)
+    video_session = struct.pack(">BHHIHHBHHHH", 1, 1080, 2400, 0, 1080, 2400, 0, 0, 0, 0, 0)
     return [
         bad("frame-header-truncated", "control", "toServer", "Truncated",
             bytes.fromhex("0101000000")),
@@ -1458,6 +1509,14 @@ def malformed_vectors() -> list[dict]:
             raw_frame(0x0206, b"\x01\x00")),
         bad("restart-video-trailing", "control", "toServer", "TrailingBytes",
             raw_frame(0x0207, b"\x01\x00")),
+        bad("resize-display-too-narrow", "control", "toServer", "OutOfRange",
+            raw_frame(0x0208, struct.pack(">HH", RESIZE_DISPLAY_MIN - 1, 1080))),
+        bad("resize-display-too-wide", "control", "toServer", "OutOfRange",
+            raw_frame(0x0208, struct.pack(">HH", RESIZE_DISPLAY_MAX + 1, 1080))),
+        bad("resize-display-truncated", "control", "toServer", "Truncated",
+            raw_frame(0x0208, struct.pack(">H", 1080))),
+        bad("resize-display-trailing", "control", "toServer", "TrailingBytes",
+            raw_frame(0x0208, struct.pack(">HHB", 1080, 2400, 0))),
         bad("start-home-trailing", "control", "toServer", "TrailingBytes",
             raw_frame(0x030C, b"\x00")),
         bad("channel-open-control-channel", "handshake", "toServer", "InvalidEnum",
@@ -1630,7 +1689,15 @@ def malformed_vectors() -> list[dict]:
         bad("media-invalid-kind", "video", "toClient", "InvalidEnum",
             media_header(3, 0, 1, 0, 0)),
         bad("media-frame-reserved-flags", "video", "toClient", "ReservedBitsSet",
-            media_header(2, 0x04, 1, 0, 0)),
+            media_header(2, 0x08, 1, 0, 0)),
+        bad("media-repeated-with-payload", "video", "toClient", "OutOfRange",
+            media_header(2, 0x06, 1, 1000, 4) + b"\x00\x00\x01\x41"),
+        bad("media-repeated-key-frame", "video", "toClient", "OutOfRange",
+            media_header(2, 0x07, 1, 1000, 0)),
+        bad("media-repeated-without-discardable", "video", "toClient", "OutOfRange",
+            media_header(2, 0x04, 1, 1000, 0)),
+        bad("media-repeated-on-config", "video", "toClient", "ReservedBitsSet",
+            media_header(1, 0x04, 1, 0, 0)),
         bad("media-config-discardable-flag", "video", "toClient", "ReservedBitsSet",
             media_header(1, 0x02, 1, 0, 0)),
         bad("media-session-key-flag", "video", "toClient", "ReservedBitsSet",
@@ -1654,7 +1721,12 @@ def malformed_vectors() -> list[dict]:
         bad("video-session-truncated", "video", "toClient", "Truncated",
             media_header(0, 0, 1, 0, len(video_session) - 1) + video_session[:-1]),
         bad("video-session-rotation", "video", "toClient", "OutOfRange",
-            media_header(0, 0, 1, 0, len(video_session)) + video_session[:-1] + b"\x04"),
+            media_header(0, 0, 1, 0, len(video_session))
+            + struct.pack(">BHHIHHBHHHH", 1, 1080, 2400, 0, 1080, 2400, 4, 0, 0, 0, 0)),
+        bad("video-session-partial-crop", "video", "toClient", "Truncated",
+            media_header(0, 0, 1, 0, len(video_session) - 4) + video_session[:-4]),
+        bad("video-session-uncropped-rotation", "video", "toClient", "OutOfRange",
+            media_header(0, 0, 1, 0, 14) + struct.pack(">BHHIHHB", 1, 1080, 2400, 0, 1080, 2400, 4)),
         bad("audio-session-invalid-codec", "audio", "toClient", "InvalidEnum",
             media_header(0, 0, 1, 0, 6) + struct.pack(">BIB", 5, 48000, 2)),
     ]
@@ -1986,6 +2058,8 @@ def direct_media_vectors() -> list[dict]:
         video_case("largest-shards", 3, largest, MAX_SHARD_SIZE, [1], [([1], True)]),
         video_case("burst-across-groups", 4, three_groups, 16, [2, 2, 2],
                    [(list(range(6)), True), (list(range(9)), False)]),
+        video_case("repeated-frame-one-shard", 5, media_bytes(2, 6, 1, 1_100_000, 0, b""), 20, [1],
+                   [([0], True), ([1], True)]),
     ]
 
     def malformed_video(name: str, payload: bytes, error: str) -> dict:

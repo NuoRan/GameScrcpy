@@ -12,6 +12,7 @@
 #include <iterator>
 #include <limits>
 #include <optional>
+#include <system_error>
 #include <utility>
 
 namespace gs::script {
@@ -95,6 +96,11 @@ std::string at(std::string_view path, std::string_view problem)
     return std::format("{}: {}", path, problem);
 }
 
+std::filesystem::path pathOf(std::string_view utf8)
+{
+    return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
+}
+
 std::optional<std::string> readDevice(const Json& value, DeviceInfo& device)
 {
     if (!value.is_object()) {
@@ -152,9 +158,8 @@ std::optional<std::string> readTime(const Json& value, const std::string& path, 
     return std::nullopt;
 }
 
-std::optional<std::string> readEvent(const Json& value, std::size_t index, SessionEvent& event)
+std::optional<std::string> readEvent(const Json& value, const std::string& path, SessionEvent& event)
 {
-    const std::string path = std::format("$.events[{}]", index);
     if (!value.is_object()) {
         return at(path, "must be an object");
     }
@@ -345,9 +350,8 @@ std::optional<std::string> readScroll(const Json& value, const std::string& path
     return std::nullopt;
 }
 
-std::optional<std::string> readOperation(const Json& value, std::size_t index, SessionOperation& operation)
+std::optional<std::string> readOperation(const Json& value, const std::string& path, SessionOperation& operation)
 {
-    const std::string path = std::format("$.operations[{}]", index);
     if (!value.is_object()) {
         return at(path, "must be an object");
     }
@@ -448,11 +452,110 @@ std::optional<std::string> readRecording(const Json& root, Session& session)
     session.operations.reserve(operations->size());
     for (std::size_t index = 0; index < operations->size(); ++index) {
         SessionOperation operation;
-        if (auto problem = readOperation((*operations)[index], index, operation)) {
+        if (auto problem = readOperation((*operations)[index], std::format("$.operations[{}]", index), operation)) {
             return problem;
         }
         session.operations.push_back(std::move(operation));
     }
+    std::ranges::stable_sort(session.operations, {}, &SessionOperation::at);
+    return std::nullopt;
+}
+
+std::optional<std::string> replayJournal(const std::filesystem::path& file, Session& session)
+{
+    std::error_code missing;
+    if (!std::filesystem::exists(file, missing)) {
+        if (missing) {
+            return at(kSessionJournalFile, "cannot be read");
+        }
+        return std::nullopt;
+    }
+    if (!session.events.empty() || !session.operations.empty()) {
+        return std::nullopt;
+    }
+    std::ifstream in(file, std::ios::binary);
+    if (!in) {
+        return at(kSessionJournalFile, "cannot be read");
+    }
+    const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    if (in.bad()) {
+        return at(kSessionJournalFile, "cannot be read");
+    }
+    std::size_t lineNumber = 0;
+    bool headerSeen = false;
+    for (std::size_t from = 0; from < text.size();) {
+        const std::size_t stop = text.find('\n', from);
+        const bool cutShort = stop == std::string::npos;
+        const std::string_view line(text.data() + from, cutShort ? text.size() - from : stop - from);
+        from = cutShort ? text.size() : stop + 1;
+        const bool last = from >= text.size();
+        ++lineNumber;
+        const std::string place = std::format("{} line {}", kSessionJournalFile, lineNumber);
+        if (cutShort) {
+            ++session.journalEntriesLost;
+            break;
+        }
+        if (line.empty()) {
+            return at(place, "is empty");
+        }
+        if (!headerSeen) {
+            const Json first = Json::parse(line.begin(), line.end(), nullptr, false);
+            if (first.is_discarded() || !first.is_object() || field(first, "format") == nullptr) {
+                return at(place, "does not start with the recording's header");
+            }
+        }
+        const Json item = Json::parse(line.begin(), line.end(), nullptr, false);
+        if (item.is_discarded() || !item.is_object()) {
+            if (last) {
+                ++session.journalEntriesLost;
+                break;
+            }
+            return at(place, "is not a JSON object");
+        }
+        if (field(item, "format") != nullptr) {
+            const auto stated = parseSession(line);
+            if (!stated) {
+                return at(place, stated.error());
+            }
+            headerSeen = true;
+            if (!stated->video.empty()) {
+                session.video = stated->video;
+            }
+            if (!stated->audio.empty()) {
+                session.audio = stated->audio;
+            }
+            if (stated->videoStartPtsUs != 0) {
+                session.videoStartPtsUs = stated->videoStartPtsUs;
+            }
+            session.durationMs = std::max(session.durationMs, stated->durationMs);
+            session.omittedEvents = std::max(session.omittedEvents, stated->omittedEvents);
+            session.omittedOperations = std::max(session.omittedOperations, stated->omittedOperations);
+            continue;
+        }
+        const bool operation =
+            field(item, "touch") != nullptr || field(item, "key") != nullptr || field(item, "scroll") != nullptr
+            || field(item, "text") != nullptr;
+        if (operation) {
+            if (session.operations.size() >= kMostSessionOperations) {
+                return at(place, "adds more operations than one session file holds");
+            }
+            SessionOperation entry;
+            if (auto problem = readOperation(item, place, entry)) {
+                return problem;
+            }
+            session.operations.push_back(std::move(entry));
+        } else {
+            if (session.events.size() >= kMostSessionEvents) {
+                return at(place, "adds more events than one session file holds");
+            }
+            SessionEvent entry;
+            if (auto problem = readEvent(item, place, entry)) {
+                return problem;
+            }
+            session.events.push_back(std::move(entry));
+        }
+    }
+    std::ranges::stable_sort(session.events, {}, &SessionEvent::at);
     std::ranges::stable_sort(session.operations, {}, &SessionOperation::at);
     return std::nullopt;
 }
@@ -537,6 +640,48 @@ OrderedJson operationJson(const SessionOperation& operation)
     return item;
 }
 
+OrderedJson headerJson(const Session& session, std::size_t omittedEvents, std::size_t omittedOperations)
+{
+    OrderedJson header;
+    header["format"] = std::string(kSessionFormat);
+    header["version"] = kSessionVersion;
+    OrderedJson device;
+    device["model"] = session.device.model;
+    if (session.device.android && *session.device.android >= 0 && *session.device.android <= 99) {
+        device["android"] = *session.device.android;
+    }
+    if (session.device.width && *session.device.width >= 1 && *session.device.width <= 65535) {
+        device["width"] = *session.device.width;
+    }
+    if (session.device.height && *session.device.height >= 1 && *session.device.height <= 65535) {
+        device["height"] = *session.device.height;
+    }
+    if (session.device.rotation >= 0 && session.device.rotation <= 3) {
+        device["rotation"] = session.device.rotation;
+    }
+    header["device"] = std::move(device);
+    header["startedAt"] = instantText(session.startedAtMs);
+    header["frameRate"] = numberOf(std::clamp(session.frameRate, 1.0, 240.0));
+    if (!session.profile.empty()) {
+        header["profile"] = session.profile;
+    }
+    if (plainFileName(session.video)) {
+        header["video"] = session.video;
+    }
+    if (plainFileName(session.audio)) {
+        header["audio"] = session.audio;
+    }
+    header["videoStartPtsUs"] = session.videoStartPtsUs;
+    header["durationMs"] = std::max<std::int64_t>(session.durationMs, 0);
+    if (omittedEvents > 0) {
+        header["omittedEvents"] = omittedEvents;
+    }
+    if (omittedOperations > 0) {
+        header["omittedOperations"] = omittedOperations;
+    }
+    return header;
+}
+
 void appendList(std::string& text, std::string_view name, const std::vector<OrderedJson>& items, bool last)
 {
     text += std::format("  \"{}\": [", name);
@@ -597,7 +742,7 @@ Expected<Session, std::string> parseSession(std::string_view text)
         }
         for (std::size_t index = 0; index < events->size(); ++index) {
             SessionEvent event;
-            if (auto problem = readEvent((*events)[index], index, event)) {
+            if (auto problem = readEvent((*events)[index], std::format("$.events[{}]", index), event)) {
                 return makeUnexpected(std::move(*problem));
             }
             session.events.push_back(std::move(event));
@@ -619,7 +764,14 @@ Expected<Session, std::string> loadSession(const std::filesystem::path& file)
         return makeUnexpected(std::string("the session file cannot be read"));
     }
     const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-    return parseSession(text);
+    auto session = parseSession(text);
+    if (!session) {
+        return session;
+    }
+    if (const auto problem = replayJournal(file.parent_path() / pathOf(kSessionJournalFile), *session)) {
+        return makeUnexpected(*problem);
+    }
+    return session;
 }
 
 std::string writeSession(const Session& session)
@@ -646,43 +798,7 @@ std::string writeSession(const Session& session)
         }
     }
 
-    OrderedJson header;
-    header["format"] = std::string(kSessionFormat);
-    header["version"] = kSessionVersion;
-    OrderedJson device;
-    device["model"] = session.device.model;
-    if (session.device.android && *session.device.android >= 0 && *session.device.android <= 99) {
-        device["android"] = *session.device.android;
-    }
-    if (session.device.width && *session.device.width >= 1 && *session.device.width <= 65535) {
-        device["width"] = *session.device.width;
-    }
-    if (session.device.height && *session.device.height >= 1 && *session.device.height <= 65535) {
-        device["height"] = *session.device.height;
-    }
-    if (session.device.rotation >= 0 && session.device.rotation <= 3) {
-        device["rotation"] = session.device.rotation;
-    }
-    header["device"] = std::move(device);
-    header["startedAt"] = instantText(session.startedAtMs);
-    header["frameRate"] = numberOf(std::clamp(session.frameRate, 1.0, 240.0));
-    if (!session.profile.empty()) {
-        header["profile"] = session.profile;
-    }
-    if (plainFileName(session.video)) {
-        header["video"] = session.video;
-    }
-    if (plainFileName(session.audio)) {
-        header["audio"] = session.audio;
-    }
-    header["videoStartPtsUs"] = session.videoStartPtsUs;
-    header["durationMs"] = std::max<std::int64_t>(session.durationMs, 0);
-    if (omittedEvents > 0) {
-        header["omittedEvents"] = omittedEvents;
-    }
-    if (omittedOperations > 0) {
-        header["omittedOperations"] = omittedOperations;
-    }
+    const OrderedJson header = headerJson(session, omittedEvents, omittedOperations);
 
     std::string text = "{\n";
     for (const auto& item : header.items()) {
@@ -692,6 +808,21 @@ std::string writeSession(const Session& session)
     appendList(text, "operations", operations, true);
     text += "}\n";
     return text;
+}
+
+std::string journalHeaderLine(const Session& session)
+{
+    return headerJson(session, session.omittedEvents, session.omittedOperations).dump();
+}
+
+std::string journalEventLine(const SessionEvent& event)
+{
+    return eventJson(event).dump();
+}
+
+std::string journalOperationLine(const SessionOperation& operation)
+{
+    return operationJson(operation).dump();
 }
 
 }

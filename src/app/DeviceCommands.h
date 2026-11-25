@@ -49,6 +49,7 @@ struct DeviceFacts {
     bool usbDebugging = false;
     bool apps = false;
     bool files = false;
+    bool adbConsole = false;
     bool independent = false;
     bool noPicture = false;
     bool recording = false;
@@ -71,6 +72,7 @@ public:
     virtual void connectWithoutWindow(const QString&) {}
     virtual void disconnectDevice(const QString& serial) = 0;
     virtual void showWindow(const QString& serial) = 0;
+    virtual void showAdbConsole(const QString&) {}
     virtual void setTransport(const QString& serial, int transport) = 0;
     virtual void setMuted(const QString& serial, bool muted) = 0;
     virtual void setVolume(const QString& serial, double volume) = 0;

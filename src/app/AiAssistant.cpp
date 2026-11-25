@@ -579,7 +579,9 @@ void AiAssistant::fetchModels()
             m_modelsState = u"failed"_s;
             m_modelsProblem = status != 0
                                   ? aiFailure(status, body).problem
-                                  : aiNetworkProblem(static_cast<int>(reply->error()), url.host(), reply->errorString());
+                                  : aiNetworkFailure(static_cast<int>(reply->error()), url.host(),
+                                                     reply->errorString())
+                                        .problem;
         } else {
             m_models = aiModelsOf(body);
             if (m_models.isEmpty()) {

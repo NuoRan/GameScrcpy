@@ -32,7 +32,7 @@ int wmain(int argc, wchar_t** argv)
     auto recorder = gs::record::Recorder::start(gs::record::RecorderOptions{
         .folder = std::filesystem::path(argv[1]),
         .device = {"Killed", 15, 288, 640, 0},
-        .rewriteEvery = std::chrono::milliseconds(1),
+        .journalEvery = std::chrono::milliseconds(1),
     });
     if (!recorder) {
         return 1;

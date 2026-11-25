@@ -1,5 +1,6 @@
 #include "HardwareAccess.h"
 #include "HardwareClaims.h"
+#include "ProblemText.h"
 
 #include "unit/ext/TestFiles.h"
 
@@ -554,8 +555,10 @@ TEST_CASE("R10: a Bluetooth scan that cannot start says why in the picker instea
     const QVariantMap picker = fixture.access->picker();
     CHECK(picker.value(QStringLiteral("open")).toBool());
     CHECK(picker.value(QStringLiteral("scanning")).toBool());
-    CHECK(picker.value(QStringLiteral("scanProblem")).toString() ==
-          QStringLiteral("Bluetooth scanning could not start: the Bluetooth adapter is off (0x800710df)"));
+    CHECK(fixture.access->picker().value(QStringLiteral("scanProblem")).toString() ==
+          gs::app::ProblemText::of("hardware.scan-failed").summary);
+    CHECK(fixture.access->picker().value(QStringLiteral("scanProblemDetail")).toString() ==
+          QStringLiteral("the Bluetooth adapter is off (0x800710df)"));
 
     fixture.access->drop(kOwn, 60);
     fixture.backend->failScan({});

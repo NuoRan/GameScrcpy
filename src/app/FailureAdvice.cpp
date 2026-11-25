@@ -105,6 +105,10 @@ Advice FailureAdvice::forFailure(const session::SessionFailure& failure, bool wi
         return {tr("The picture stayed stuck"),
                 tr("The phone rebuilt its encoder and the picture still did not come back, so the mirroring stopped. "
                    "Connect again; if it happens again, lower the maximum resolution or choose another video format.")};
+    case FailureKind::ShellUnreadable:
+        return {tr("This phone's adb shell answers in a form GameScrcpy cannot read"),
+                tr("Other adb commands may still work; the phone's shell service behaves differently on this system. "
+                   "Export the diagnostics and report it so it can be looked at.")};
     }
     return {};
 }
@@ -178,13 +182,27 @@ std::optional<Advice> FailureAdvice::forAudioRefusal(protocol::ErrorCode code, b
     }
 }
 
-std::optional<Advice> FailureAdvice::forVideoRefusal(protocol::ErrorCode code)
+std::optional<Advice> FailureAdvice::forVideoRefusal(protocol::ErrorCode code, bool displayChosen)
 {
-    if (code == protocol::ErrorCode::NotFound) {
+    switch (code) {
+    case protocol::ErrorCode::NotFound:
+        if (displayChosen) {
+            return Advice{tr("That display is no longer on this phone"),
+                          tr("Choose the main display or another one in the video settings, then connect again.")};
+        }
         return Advice{tr("The video encoder chosen for this phone is not on it"),
                       tr("Choose Automatic in the video encoder setting, or an encoder from its list.")};
+    case protocol::ErrorCode::InvalidParameter:
+        return Advice{tr("The crop does not fit the display"),
+                      tr("The left and top edges plus the width and height are larger than the display. Change the "
+                         "crop in the video settings.")};
+    case protocol::ErrorCode::UnsupportedAndroid:
+        return Advice{tr("This phone cannot send touches to another display"),
+                      tr("Touches and keys only reach the main display below Android 10. Choose the main display in "
+                         "the video settings, then connect again.")};
+    default:
+        return std::nullopt;
     }
-    return std::nullopt;
 }
 
 std::optional<Advice> FailureAdvice::forAudioStatus(protocol::AudioStatus status)

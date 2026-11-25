@@ -46,6 +46,15 @@ final class FakeEncoding {
         return new Script().frame(ptsUs, keyFrame, nalHeader).outputs.get(0);
     }
 
+    static EncodingSession.Output repeated(long ptsUs) {
+        final EncodingSession.Output output = new EncodingSession.Output();
+        output.kind = EncodingSession.Kind.FRAME;
+        output.repeated = true;
+        output.ptsUs = ptsUs;
+        output.readyUs = ptsUs;
+        return output;
+    }
+
     static final class Script {
         final List<EncodingSession.Output> outputs = new ArrayList<>();
         boolean silent;
@@ -202,6 +211,7 @@ final class FakeEncoding {
         final Deque<Object> results = new ArrayDeque<>();
         final BlockingQueue<Session> opened = new LinkedBlockingQueue<>();
         final List<EncoderLadder.Attempt> attempts = Collections.synchronizedList(new ArrayList<>());
+        final List<PictureCrop> pictures = Collections.synchronizedList(new ArrayList<>());
         final List<String> events = Collections.synchronizedList(new ArrayList<>());
 
         Factory fail(String message) {
@@ -216,10 +226,11 @@ final class FakeEncoding {
 
         @Override
         public synchronized EncodingSession open(EncoderLadder.Attempt attempt, DisplaySnapshot display,
-                                                 VideoSettings settings, boolean keyFramesOnRequest,
-                                                 boolean blockModelAllowed)
+                                                 VideoSettings settings, PictureCrop picture,
+                                                 boolean keyFramesOnRequest, boolean blockModelAllowed)
                 throws EncoderException {
             attempts.add(attempt);
+            pictures.add(picture);
             final Object result = results.isEmpty() ? new Script() : results.poll();
             if (result instanceof String message) {
                 throw new EncoderException(EncoderException.Kind.FAILURE, "cannot start the encoder",

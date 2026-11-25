@@ -20,6 +20,7 @@ class SessionMetrics
 public:
     void videoFrame(std::uint32_t bytes, std::int64_t ptsUs, std::uint32_t encodeDelayUs, std::int64_t receivedUs,
                     std::int64_t decodeUs) noexcept;
+    void videoRepeated() noexcept;
     void decoderHolds(int frames) noexcept;
     void audioLost(std::uint32_t packets) noexcept;
     void heartbeat(const session::Heartbeat& heartbeat) noexcept;
@@ -27,6 +28,7 @@ public:
 
     struct Sample {
         double framesPerSecond = 0;
+        double repeatedPerSecond = 0;
         double megabitsPerSecond = 0;
         std::optional<double> decodeMs;
         std::optional<double> encodeMs;
@@ -85,6 +87,7 @@ private:
     void waitForFrameAfter(std::int64_t injectedUs) noexcept;
 
     std::atomic<std::uint64_t> m_frames{0};
+    std::atomic<std::uint64_t> m_repeated{0};
     std::atomic<std::uint64_t> m_bytes{0};
     std::atomic<std::int64_t> m_decodeUs{0};
     std::atomic<std::int64_t> m_encodeUs{0};

@@ -5,6 +5,7 @@
 #include "ComponentLibrary.h"
 #include "InputController.h"
 #include "NativeExtensions.h"
+#include "ProblemText.h"
 #include "VisionSearch.h"
 
 #include <gs/bp/Asset.h>
@@ -3366,7 +3367,7 @@ void ScriptRuntime::handle(const script::Report& report)
     }
 }
 
-QString problemTextOf(const script::Report& report, bool sandboxed)
+QString problemTextOf(const script::Report& report, bool sandboxed, bool localized)
 {
     if (report.kind == script::ReportKind::MemoryLimit) {
         return ScriptRuntime::tr("Logic error: it used too much memory and was stopped");
@@ -3385,6 +3386,11 @@ QString problemTextOf(const script::Report& report, bool sandboxed)
             name = QString::fromStdString(named);
         }
         message = ScriptRuntime::tr("The blueprint %1 could not be compiled").arg(name);
+    } else if (localized) {
+        const ProblemText::Message scriptProblem = ProblemText::forScript(message);
+        if (!scriptProblem.summary.isEmpty()) {
+            message = scriptProblem.summary;
+        }
     }
     if (message.size() > kMostProblemChars) {
         message = message.left(kMostProblemChars - 1) + QChar(0x2026);
@@ -3429,9 +3435,11 @@ void ScriptRuntime::announce(const script::Report& report)
     if (report.kind == script::ReportKind::ScriptLoaded) {
         m_halted = false;
         m_lastError.clear();
+        m_shownError.clear();
     } else if (failure) {
         m_halted = m_halted || stops;
         m_lastError = problemOf(report);
+        m_shownError = problemTextOf(report, m_sandboxed, true);
     }
     QString text = QString::fromStdString(script::describe(report));
     const QString module = QString::fromStdString(report.location.module);
@@ -3440,11 +3448,20 @@ void ScriptRuntime::announce(const script::Report& report)
             text.remove(0, colon + 2);
         }
     }
+    QString shown;
+    ProblemText::Message scriptProblem;
+    if (failure) {
+        scriptProblem = ProblemText::forScript(text);
+        if (!scriptProblem.summary.isEmpty()) {
+            shown = scriptProblem.summary;
+        }
+    }
     emit reported(LogicReport{.kind = report.kind,
                               .level = failure ? log::Level::Error : report.level,
                               .stop = report.stop,
-                              .code = QString::fromStdString(report.code),
+                              .code = report.code.empty() ? scriptProblem.code : QString::fromStdString(report.code),
                               .text = text,
+                              .summary = shown,
                               .file = module,
                               .line = report.location.line,
                               .column = report.location.column,

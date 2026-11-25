@@ -611,6 +611,8 @@ QVariant AiConversation::data(const QModelIndex& index, int role) const
         return item.decided;
     case AwaitingRole:
         return m_phase == Phase::Deciding && index.row() == m_deciding;
+    case DetailRole:
+        return item.detail;
     default:
         return {};
     }
@@ -622,7 +624,8 @@ QHash<int, QByteArray> AiConversation::roleNames() const
             {TitleRole, "title"_ba},     {InputRole, "input"_ba},     {OutputRole, "output"_ba},
             {RunningRole, "running"_ba}, {FailedRole, "failed"_ba},   {SecondsRole, "seconds"_ba},
             {ChangesRole, "changes"_ba}, {RunRole, "run"_ba},         {DecidedRole, "decided"_ba},
-            {AwaitingRole, "awaiting"_ba}};
+            {AwaitingRole, "awaiting"_ba},
+            {DetailRole, "detail"_ba}};
 }
 
 void AiConversation::setSerial(const QString& serial)
@@ -1134,13 +1137,13 @@ void AiConversation::answered(AiReply reply)
         if (reply.rejectedPictures && m_sentPictures && !m_retried) {
             m_retried = true;
             m_pictures = false;
-            const QString without = QCoreApplication::translate(
-                "AiConversation", "The service did not take the pictures, so the assistant asks again without them.");
+            qInfo("ai: the service did not take the pictures%s%s", reply.serviceSaid.isEmpty() ? "" : ": ",
+                  qUtf8Printable(reply.serviceSaid));
             append(Item{.kind = Item::Kind::Notice,
-                        .text = reply.serviceSaid.isEmpty()
-                                    ? without
-                                    : QCoreApplication::translate("AiConversation", "%1 It said: %2")
-                                          .arg(without, reply.serviceSaid)});
+                        .text = QCoreApplication::translate(
+                            "AiConversation",
+                            "The service did not take the pictures, so the assistant asks again without them."),
+                        .detail = reply.serviceSaid});
             ask();
             return;
         }
@@ -1148,7 +1151,7 @@ void AiConversation::answered(AiReply reply)
         if (!partial.isEmpty()) {
             m_history.push_back(AiTurn{.role = AiTurn::Role::Assistant, .text = partial});
         }
-        append(Item{.kind = Item::Kind::Problem, .text = reply.problem});
+        append(Item{.kind = Item::Kind::Problem, .text = reply.problem, .detail = reply.detail});
         finishTurn();
         return;
     }

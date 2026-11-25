@@ -1,5 +1,6 @@
 package com.gamescrcpy.server.video;
 
+import android.os.Build;
 import android.os.Looper;
 import com.gamescrcpy.protocol.Constants;
 import com.gamescrcpy.protocol.Enums.ErrorCode;
@@ -23,12 +24,14 @@ import com.gamescrcpy.server.transport.MediaEndpoint;
 import com.gamescrcpy.server.wrappers.PlatformException;
 import java.io.IOException;
 import java.util.List;
+import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 public final class VideoController {
 
     public static final int NO_DISPLAY = -1;
+    static final int FIRST_SDK_WITH_INPUT_ON_OTHER_DISPLAYS = 29;
 
     private static final long STOP_WAIT_MILLIS = 2_000;
     private static final int SEND_BUFFER_BYTES = 64 * 1024;
@@ -46,6 +49,7 @@ public final class VideoController {
     private final Runnable threadSetup;
     private final long firstFrameTimeoutNanos;
     private final LongSupplier clock;
+    private final IntSupplier sdkInt;
     private final SessionCounter counter = new SessionCounter();
     private final Object lifecycle = new Object();
     private final LinkFallback fallback = new LinkFallback();
@@ -64,6 +68,11 @@ public final class VideoController {
         Independent sized(int newWidth, int newHeight, int newDensity) {
             return new Independent(displayId, requestedWidth, requestedHeight, requestedDensity, fullWidth,
                     fullHeight, fullDensity, newWidth, newHeight, newDensity);
+        }
+
+        Independent resized(int newWidth, int newHeight, int newFittedWidth, int newFittedHeight) {
+            return new Independent(displayId, newWidth, newHeight, requestedDensity, newFittedWidth,
+                    newFittedHeight, fullDensity, newFittedWidth, newFittedHeight, densityDpi);
         }
     }
 
@@ -97,19 +106,28 @@ public final class VideoController {
                            EncoderLadder.SizeSupport sizeSupport, VideoStreamer.DisplaySource displays,
                            IndependentDisplays independent) {
         this(factory, encoders, sizeSupport, displays, independent, VideoController::prepareLooper,
-                VideoStreamer.FIRST_FRAME_TIMEOUT_NANOS, MediaClock::nowUs);
+                VideoStreamer.FIRST_FRAME_TIMEOUT_NANOS, MediaClock::nowUs, () -> Build.VERSION.SDK_INT);
     }
 
     VideoController(EncodingSession.Factory factory, Supplier<List<Encoder>> encoders,
                     EncoderLadder.SizeSupport sizeSupport, VideoStreamer.DisplaySource displays, Runnable threadSetup,
                     long firstFrameTimeoutNanos, LongSupplier clock) {
-        this(factory, encoders, sizeSupport, displays, null, threadSetup, firstFrameTimeoutNanos, clock);
+        this(factory, encoders, sizeSupport, displays, null, threadSetup, firstFrameTimeoutNanos, clock,
+                () -> FIRST_SDK_WITH_INPUT_ON_OTHER_DISPLAYS);
     }
 
     VideoController(EncodingSession.Factory factory, Supplier<List<Encoder>> encoders,
                     EncoderLadder.SizeSupport sizeSupport, VideoStreamer.DisplaySource displays,
                     IndependentDisplays independent, Runnable threadSetup, long firstFrameTimeoutNanos,
                     LongSupplier clock) {
+        this(factory, encoders, sizeSupport, displays, independent, threadSetup, firstFrameTimeoutNanos, clock,
+                () -> FIRST_SDK_WITH_INPUT_ON_OTHER_DISPLAYS);
+    }
+
+    VideoController(EncodingSession.Factory factory, Supplier<List<Encoder>> encoders,
+                    EncoderLadder.SizeSupport sizeSupport, VideoStreamer.DisplaySource displays,
+                    IndependentDisplays independent, Runnable threadSetup, long firstFrameTimeoutNanos,
+                    LongSupplier clock, IntSupplier sdkInt) {
         this.factory = factory;
         this.encoders = encoders;
         this.sizeSupport = sizeSupport;
@@ -118,6 +136,7 @@ public final class VideoController {
         this.threadSetup = threadSetup;
         this.firstFrameTimeoutNanos = firstFrameTimeoutNanos;
         this.clock = clock;
+        this.sdkInt = sdkInt;
     }
 
     public Current current() {
@@ -182,6 +201,9 @@ public final class VideoController {
             notice(NoticeLevel.ERROR, ErrorCode.CHANNEL_UNAVAILABLE, "this phone cannot run an independent display");
             return;
         }
+        if (!independentWanted && !physicalDisplayFits(message)) {
+            return;
+        }
         boolean restored;
         Independent released = null;
         synchronized (lifecycle) {
@@ -218,10 +240,11 @@ public final class VideoController {
             synchronized (this) {
                 final VideoSettings requested = VideoSettings.from(message).withDisplayId(displayId)
                         .withPriority(priority);
-                if (streamer != null && requested.equals(settings)) {
+                final VideoSettings applied = independentWanted ? requested.withoutCrop() : requested;
+                if (streamer != null && applied.equals(settings)) {
                     return;
                 }
-                settings = requested;
+                settings = applied;
                 restored = fallback.level() > 0;
                 fallback.reset();
                 if (rate == null) {
@@ -246,6 +269,28 @@ public final class VideoController {
         }
     }
 
+    private boolean physicalDisplayFits(ConfigureVideo message) {
+        final int displayId = (int) message.displayId;
+        final DisplaySnapshot display = displays.snapshot(displayId);
+        if (display == null) {
+            notice(NoticeLevel.ERROR, ErrorCode.NOT_FOUND, "display " + displayId + " is not on this phone");
+            return false;
+        }
+        final String cropProblem = PictureCrop.of(VideoSettings.from(message).withDisplayId(displayId))
+                .problemFor(display);
+        if (cropProblem != null) {
+            notice(NoticeLevel.ERROR, ErrorCode.INVALID_PARAMETER, cropProblem);
+            return false;
+        }
+        if (displayId != 0 && sdkInt.getAsInt() < FIRST_SDK_WITH_INPUT_ON_OTHER_DISPLAYS) {
+            notice(NoticeLevel.ERROR, ErrorCode.UNSUPPORTED_ANDROID, "this phone is below Android 10, so touches and "
+                    + "keys cannot go to display " + displayId + "; the main display is the only one that can be "
+                    + "controlled");
+            return false;
+        }
+        return true;
+    }
+
     public synchronized int videoDisplay() {
         return settings != null ? settings.displayId() : NO_DISPLAY;
     }
@@ -254,8 +299,55 @@ public final class VideoController {
         return shown != null && shown.displayId() == displayId;
     }
 
+    public synchronized boolean showsIndependentDisplay() {
+        return shown != null;
+    }
+
     public boolean supportsIndependentDisplays() {
         return independent != null;
+    }
+
+    public boolean resizeIndependent(int width, int height) {
+        final Independent target;
+        final VideoSize fitted;
+        final int density;
+        synchronized (this) {
+            if (shown == null || independent == null || settings == null) {
+                return false;
+            }
+            target = shown;
+            fitted = VideoSize.fit(width, height, streamed().maxSize(), INDEPENDENT_ALIGNMENT);
+            density = target.densityDpi();
+        }
+        final boolean same = fitted.width() == target.width() && fitted.height() == target.height();
+        synchronized (lifecycle) {
+            synchronized (this) {
+                if (shown == null || shown.displayId() != target.displayId() || shown.width() != target.width()
+                        || shown.height() != target.height()) {
+                    return false;
+                }
+            }
+            if (!same) {
+                try {
+                    independent.resize(target.displayId(), fitted.width(), fitted.height(), density);
+                } catch (PlatformException e) {
+                    Log.w("as the window asks for " + width + "x" + height + ": " + e.getMessage());
+                    notice(NoticeLevel.WARNING, ErrorCode.CHANNEL_UNAVAILABLE, BROKEN_RESIZE + ": " + e.getMessage());
+                    return false;
+                }
+            }
+            synchronized (this) {
+                if (shown == null || shown.displayId() != target.displayId() || shown.width() != target.width()
+                        || shown.height() != target.height()) {
+                    return false;
+                }
+                shown = target.resized(width, height, fitted.width(), fitted.height());
+            }
+            Log.i("independent display " + target.displayId() + (same ? " keeps its " : " is now ")
+                    + fitted.width() + "x" + fitted.height() + " at " + density + " dpi as the window asks for "
+                    + width + "x" + height);
+        }
+        return true;
     }
 
     public void close() {

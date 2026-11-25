@@ -85,13 +85,14 @@ public:
     void add(DeviceInfo device);
     void remove(std::string_view id);
     void failNextOpen(std::string problem, bool missing = false);
-    void failScan(std::string problem);
+    void failScan(std::string problem, ScanProblem code = ScanProblem::Bluetooth);
     [[nodiscard]] std::shared_ptr<FakeLink> link(std::string_view id) const;
     [[nodiscard]] bool scanning() const;
     [[nodiscard]] int opens() const;
 
     [[nodiscard]] std::vector<DeviceInfo> devices() const override;
     [[nodiscard]] std::string scanProblem() const override;
+    [[nodiscard]] ScanProblem scanProblemCode() const override;
     void watch(std::function<void()> changed) override;
     void scan(bool on) override;
     void open(OpenRequest request, Opened done) override;
@@ -105,6 +106,7 @@ private:
     std::function<void()> m_changed;
     std::optional<std::pair<std::string, bool>> m_openFailure;
     std::string m_scanProblem;
+    ScanProblem m_scanProblemCode = ScanProblem::None;
     bool m_scanning = false;
     int m_opens = 0;
 };

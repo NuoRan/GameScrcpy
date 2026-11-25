@@ -1,11 +1,13 @@
 #include "AiService.h"
 
+#include "ProblemText.h"
 #include "QtConversions.h"
 #include "Settings.h"
 
 #include <QCoreApplication>
 #include <QJsonDocument>
 #include <QJsonParseError>
+#include <QMetaEnum>
 #include <QNetworkReply>
 #include <QRegularExpression>
 #include <QStringList>
@@ -916,14 +918,6 @@ QString statusSentence(int status)
     return QCoreApplication::translate("AiService", "The service answered with HTTP %1.").arg(status);
 }
 
-QString saidBy(const QString& sentence, const QString& message)
-{
-    if (message.isEmpty()) {
-        return sentence;
-    }
-    return sentence + u' ' + QCoreApplication::translate("AiService", "The service says: %1").arg(message);
-}
-
 bool picturesRefused(const ServiceError& said)
 {
     static const QRegularExpression picture(uR"(\b(image|picture|vision|multimodal))"_s,
@@ -1269,13 +1263,14 @@ AiReply aiFailure(int status, const QByteArray& body)
 {
     const ServiceError said = serviceError(body);
     return AiReply{.status = status,
-                   .problem = saidBy(statusSentence(status), said.message),
+                   .problem = statusSentence(status),
+                   .detail = said.message,
                    .code = said.code,
                    .serviceSaid = said.message,
                    .rejectedPictures = (status == 400 || status == 422) && picturesRefused(said)};
 }
 
-QString aiNetworkProblem(int error, const QString& host, const QString& detail)
+QString aiNetworkProblem(int error, const QString& host)
 {
     switch (static_cast<QNetworkReply::NetworkError>(error)) {
     case QNetworkReply::HostNotFoundError:
@@ -1292,18 +1287,26 @@ QString aiNetworkProblem(int error, const QString& host, const QString& detail)
     case QNetworkReply::OperationCanceledError:
         return QCoreApplication::translate("AiService", "%1 did not answer in time. Try again.").arg(host);
     case QNetworkReply::SslHandshakeFailedError:
-        return QCoreApplication::translate("AiService", "No secure connection to %1: %2").arg(host, detail);
+        return QCoreApplication::translate("AiService", "No secure connection to %1").arg(host);
     case QNetworkReply::ProxyConnectionRefusedError:
     case QNetworkReply::ProxyConnectionClosedError:
     case QNetworkReply::ProxyNotFoundError:
     case QNetworkReply::ProxyTimeoutError:
     case QNetworkReply::ProxyAuthenticationRequiredError:
-        return QCoreApplication::translate("AiService", "The proxy did not let the connection to %1 through: %2")
-            .arg(host, detail);
+        return QCoreApplication::translate("AiService", "The proxy did not let the connection to %1 through").arg(host);
     default:
         break;
     }
-    return QCoreApplication::translate("AiService", "The connection to %1 failed: %2").arg(host, detail);
+    return QCoreApplication::translate("AiService", "The connection to %1 failed").arg(host);
+}
+
+AiReply aiNetworkFailure(int error, const QString& host, const QString& detail)
+{
+    AiReply answer;
+    answer.problem = aiNetworkProblem(error, host);
+    answer.detail = detail;
+    answer.code = QString::fromLatin1(QMetaEnum::fromType<QNetworkReply::NetworkError>().valueToKey(error));
+    return answer;
 }
 
 QString aiUnreadable()
@@ -1600,7 +1603,8 @@ AiReply aiProviderReply(const QByteArray& json, const QString& streamedText, con
     parsed.usage = usageOf(root.value(u"usage"_s).toObject(), u"input"_s, u"output"_s);
     const QString problem = tidy(root.value(u"problem"_s).toString());
     if (!problem.isEmpty()) {
-        parsed.problem = problem;
+        parsed.problem = ProblemText::of("ai.provider-stopped").summary;
+        parsed.detail = problem;
         parsed.status = root.value(u"status"_s).toInt();
         parsed.code = root.value(u"code"_s).toString();
     }
@@ -1699,6 +1703,7 @@ AiReply AiStream::reply() const
                       .stop = m_stop,
                       .usage = m_usage,
                       .problem = m_problem,
+                      .detail = m_problemDetail,
                       .code = m_code};
     for (const auto& entry : m_thinkingBlocks) {
         assembled.thinkingBlocks.append(entry.second);
@@ -1970,9 +1975,8 @@ void AiStream::fail(const QJsonValue& error)
     } else {
         message = tidy(error.toString());
     }
-    m_problem = message.isEmpty()
-                    ? QCoreApplication::translate("AiService", "The service stopped with an error.")
-                    : QCoreApplication::translate("AiService", "The service stopped with an error: %1").arg(message);
+    m_problem = ProblemText::of("ai.service-stopped").summary;
+    m_problemDetail = message;
 }
 
 void AiStream::tooLong()

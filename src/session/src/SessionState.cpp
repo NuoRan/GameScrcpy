@@ -68,6 +68,8 @@ std::string_view failureName(FailureKind kind) noexcept
         return "no screen size for an independent display";
     case FailureKind::VideoStuck:
         return "the picture stayed stuck";
+    case FailureKind::ShellUnreadable:
+        return "unreadable adb shell answer";
     }
     return "unknown";
 }

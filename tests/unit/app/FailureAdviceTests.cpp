@@ -13,7 +13,7 @@ using gs::app::FailureAdvice;
 TEST_CASE("every failure says what happened and what to do (SES-001)")
 {
     for (auto kind = static_cast<std::uint8_t>(session::FailureKind::AdbUnavailable);
-         kind <= static_cast<std::uint8_t>(session::FailureKind::DirectUnreachable); ++kind) {
+         kind <= static_cast<std::uint8_t>(session::FailureKind::ShellUnreadable); ++kind) {
         session::SessionFailure failure;
         failure.kind = static_cast<session::FailureKind>(kind);
         const auto advice = FailureAdvice::forFailure(failure);
@@ -23,6 +23,19 @@ TEST_CASE("every failure says what happened and what to do (SES-001)")
         const auto overWifi = FailureAdvice::forFailure(failure, true);
         CHECK_FALSE(overWifi.action.isEmpty());
     }
+}
+
+TEST_CASE("R12: a shell answer that cannot be read is told as it is, not as an offline device")
+{
+    session::SessionFailure failure;
+    failure.kind = session::FailureKind::ShellUnreadable;
+    const auto wired = FailureAdvice::forFailure(failure);
+    CHECK(wired.problem.contains(QStringLiteral("adb shell answers in a form")));
+    CHECK(wired.action.contains(QStringLiteral("Export the diagnostics")));
+    CHECK_FALSE(wired.action.contains(QStringLiteral("cable")));
+    const auto wireless = FailureAdvice::forFailure(failure, true);
+    CHECK(wireless.problem == wired.problem);
+    CHECK(wireless.action == wired.action);
 }
 
 TEST_CASE("a phone over wireless adb is never asked to replug a cable (RC1 D-014)")
@@ -78,6 +91,26 @@ TEST_CASE("R12: an encoder the phone does not have has advice of its own, and no
     CHECK_FALSE(FailureAdvice::forVideoRefusal(protocol::ErrorCode::EncoderFailure));
     CHECK_FALSE(FailureAdvice::forVideoRefusal(protocol::ErrorCode::VideoReduced));
     CHECK_FALSE(FailureAdvice::forVideoRefusal(protocol::ErrorCode::None));
+}
+
+TEST_CASE("R12: a display that is gone and a crop that does not fit are told apart from a missing encoder")
+{
+    const auto gone = FailureAdvice::forVideoRefusal(protocol::ErrorCode::NotFound, true);
+    REQUIRE(gone);
+    CHECK(gone->problem.contains(QStringLiteral("display")));
+    CHECK(gone->action.contains(QStringLiteral("main display")));
+
+    const auto crop = FailureAdvice::forVideoRefusal(protocol::ErrorCode::InvalidParameter);
+    REQUIRE(crop);
+    CHECK(crop->problem.contains(QStringLiteral("crop")));
+    CHECK(crop->action.contains(QStringLiteral("width")));
+
+    const auto oldPhone = FailureAdvice::forVideoRefusal(protocol::ErrorCode::UnsupportedAndroid);
+    REQUIRE(oldPhone);
+    CHECK(oldPhone->action.contains(QStringLiteral("Android 10")));
+    CHECK(oldPhone->action.contains(QStringLiteral("main display")));
+
+    CHECK_FALSE(FailureAdvice::forVideoRefusal(protocol::ErrorCode::EncoderFailure, true));
 }
 
 TEST_CASE("a failed wireless connection is told by the reason adb gave, not by the words in its answer (UI-005)")

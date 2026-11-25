@@ -375,6 +375,62 @@ struct FrameSnapshots::State {
         return read ? made : nullptr;
     }
 
+    struct Shot {
+        std::uint64_t frame = 0;
+        std::int64_t ptsUs = 0;
+        std::uint16_t session = 0;
+        bool overrideStamp = false;
+    };
+
+    std::shared_ptr<LumaSnapshot> shoot(const Shot& stamp, bool color)
+    {
+        const FramePtr held(av_frame_alloc());
+        if (held == nullptr) {
+            return nullptr;
+        }
+        LumaSnapshot meta;
+        int left = 0;
+        int top = 0;
+        {
+            const std::scoped_lock lock(lastMutex);
+            if (last == nullptr || last->buf[0] == nullptr || av_frame_ref(held.get(), last.get()) < 0) {
+                return nullptr;
+            }
+            meta = lastMeta;
+            left = lastLeft;
+            top = lastTop;
+        }
+        if (stamp.overrideStamp) {
+            meta.frame = stamp.frame;
+            meta.ptsUs = stamp.ptsUs;
+            meta.session = stamp.session;
+        }
+        if (meta.width <= 0 || meta.height <= 0) {
+            return nullptr;
+        }
+        if (color) {
+            meta.matrix = yuvToRgb(*held);
+        }
+        std::shared_ptr<LumaSnapshot> shot;
+        if (inMemory(held->format)) {
+            shot = blankFor(meta, color);
+            copyMemory(*shot, *held, left, top);
+        } else if (wideInMemory(held->format)) {
+            const auto candidate = blankFor(meta, color);
+            PlaneReader reader(nullptr);
+            const bool read = reader.read(*held, [&](const Planes& planes) { copyPlanes(*candidate, planes, left, top); });
+            shot = read ? candidate : nullptr;
+        } else if (held->format == AV_PIX_FMT_D3D11) {
+            shot = captureSurface(*held, meta, color, left, top);
+        }
+        if (shot == nullptr) {
+            count(&SnapshotCounters::failed);
+            return nullptr;
+        }
+        shot->sequence = nextSequence();
+        return shot;
+    }
+
     Slot* oldestPending()
     {
         Slot* oldest = nullptr;
@@ -566,51 +622,35 @@ void FrameSnapshots::forget()
 std::shared_ptr<const LumaSnapshot> FrameSnapshots::capture(bool color)
 {
     State& state = *m_state;
-    const FramePtr held(av_frame_alloc());
-    if (held == nullptr) {
-        return nullptr;
-    }
-    LumaSnapshot meta;
-    int left = 0;
-    int top = 0;
-    {
-        const std::scoped_lock lock(state.lastMutex);
-        if (state.last == nullptr || state.last->buf[0] == nullptr || av_frame_ref(held.get(), state.last.get()) < 0) {
-            return nullptr;
-        }
-        meta = state.lastMeta;
-        left = state.lastLeft;
-        top = state.lastTop;
-    }
-    if (meta.width <= 0 || meta.height <= 0) {
-        return nullptr;
-    }
-    if (color) {
-        meta.matrix = yuvToRgb(*held);
-    }
-    std::shared_ptr<LumaSnapshot> made;
-    if (inMemory(held->format)) {
-        made = blankFor(meta, color);
-        copyMemory(*made, *held, left, top);
-    } else if (wideInMemory(held->format)) {
-        const auto candidate = blankFor(meta, color);
-        PlaneReader reader(nullptr);
-        const bool read = reader.read(*held, [&](const Planes& planes) { copyPlanes(*candidate, planes, left, top); });
-        made = read ? candidate : nullptr;
-    } else if (held->format == AV_PIX_FMT_D3D11) {
-        made = state.captureSurface(*held, meta, color, left, top);
-    }
+    std::shared_ptr<LumaSnapshot> made = state.shoot({}, color);
     if (made == nullptr) {
-        state.count(&SnapshotCounters::failed);
         return nullptr;
     }
-    made->sequence = state.nextSequence();
     std::shared_ptr<const LumaSnapshot> shared = std::move(made);
     const std::scoped_lock lock(state.mutex);
     state.latest = shared;
     ++state.counters.made;
     ++state.counters.captured;
     return shared;
+}
+
+void FrameSnapshots::offerUnchanged(std::int64_t ptsUs, std::uint16_t session)
+{
+    State& state = *m_state;
+    const std::uint64_t frame = state.offered.fetch_add(1, std::memory_order_acq_rel) + 1;
+    state.tell();
+    if (state.wanted.load(std::memory_order_acquire) == 0) {
+        return;
+    }
+    const unsigned wanted = state.wanted.exchange(0, std::memory_order_acq_rel);
+    std::shared_ptr<LumaSnapshot> made =
+        state.shoot({.frame = frame, .ptsUs = ptsUs, .session = session, .overrideStamp = true},
+                    (wanted & kWantColor) != 0);
+    if (made == nullptr) {
+        state.wanted.fetch_or(wanted, std::memory_order_acq_rel);
+        return;
+    }
+    state.publish(std::move(made));
 }
 
 std::uint64_t FrameSnapshots::offered() const noexcept

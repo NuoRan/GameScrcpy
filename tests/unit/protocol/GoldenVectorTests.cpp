@@ -123,7 +123,8 @@ void checkMediaMessage(const std::string& name, const json& fields, const Bytes&
     } else {
         REQUIRE(name == "MediaFrame");
         const MediaFrameFlags flags{.keyFrame = fields.at("keyFrame").get<bool>(),
-                                    .discardable = fields.at("discardable").get<bool>()};
+                                    .discardable = fields.at("discardable").get<bool>(),
+                                    .repeated = fields.contains("repeated") && fields.at("repeated").get<bool>()};
         encoded = encodeMediaFrame(channel, session, flags,
                                    std::stoll(fields.at("ptsUs").get<std::string>()),
                                    fields.at("encodeDelayUs").get<std::uint32_t>(),
@@ -147,6 +148,9 @@ void checkMediaMessage(const std::string& name, const json& fields, const Bytes&
         if (decoded->header.kind == MediaKind::Frame) {
             roundTrip["keyFrame"] = decoded->header.keyFrame;
             roundTrip["discardable"] = decoded->header.discardable;
+            if (decoded->header.repeated) {
+                roundTrip["repeated"] = true;
+            }
             roundTrip["ptsUs"] = std::to_string(decoded->header.ptsUs);
             roundTrip["encodeDelayUs"] = decoded->header.encodeDelayUs;
         }
@@ -185,7 +189,7 @@ TEST_CASE("golden vectors: every message encodes and decodes byte for byte")
         }
         covered.insert(name);
     }
-    CHECK(covered.size() == 72);
+    CHECK(covered.size() == 73);
 }
 
 TEST_CASE("golden vectors: malformed inputs fail with the error mandated by SPEC 3.3")

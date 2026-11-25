@@ -9,6 +9,7 @@
 #include "McpTestSupport.h"
 #include "NativeExtensions.h"
 #include "NativeJobs.h"
+#include "ProblemText.h"
 #include "Settings.h"
 
 #include "unit/ext/TestFiles.h"
@@ -223,7 +224,8 @@ TEST_CASE("ADR-0112: an extension's AI provider lists its models through its nod
     provider->send(question(u"fail"_s), failing.handlers());
     REQUIRE(gs::test::waitUntil([&failing] { return failing.reply.has_value(); }));
     CHECK(failing.reply->problem.contains(u"Tiny AI"_s));
-    CHECK(failing.reply->problem.contains(u"the test provider fails on purpose"_s));
+    CHECK_FALSE(failing.reply->problem.contains(u"the test provider fails on purpose"_s));
+    CHECK(failing.reply->detail.contains(u"the test provider fails on purpose"_s));
 
     Heard calling;
     provider->send(question(u"call"_s), calling.handlers());
@@ -261,7 +263,8 @@ TEST_CASE("ADR-0112: an extension's provider that streams more than the most tex
     provider->send(question(u"flood"_s), heard.handlers());
     REQUIRE(gs::test::waitUntil([&heard] { return heard.reply.has_value(); }, std::chrono::seconds(60)));
     CHECK(heard.reply->problem.contains(u"Tiny AI"_s));
-    CHECK(heard.reply->problem.contains(u"too long"_s));
+    CHECK_FALSE(heard.reply->problem.contains(u"too long"_s));
+    CHECK(heard.reply->detail.contains(u"too long"_s));
     CHECK(heard.reply->text.size() <= gs::app::AiStream::kMostAnswerCharacters);
     CHECK_FALSE(heard.texts.isEmpty());
     REQUIRE(gs::test::waitUntil([&native] { return native.jobs.running() == 0; }, std::chrono::seconds(60)));
@@ -493,7 +496,8 @@ TEST_CASE("ADR-0112: a provider gets the turns, tool calls, results and pictures
     CHECK(reply.calls[0].arguments == QJsonObject{{u"topic"_s, u"x"_s}});
     CHECK(reply.calls[1].name == u"bad");
     CHECK_FALSE(reply.calls[1].problem.isEmpty());
-    CHECK(reply.problem == u"Too many requests");
+    CHECK(reply.problem == gs::app::ProblemText::of("ai.provider-stopped").summary);
+    CHECK(reply.detail == u"Too many requests");
     CHECK(reply.status == 429);
     CHECK(reply.code == u"rate");
 

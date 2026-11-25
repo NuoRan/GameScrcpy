@@ -581,6 +581,9 @@ Expected<void, VideoDecodeError> VideoDecoder::push(const protocol::MediaPacket&
         if (packet.header.session != state.session) {
             return makeUnexpected(outOfOrder("a frame before its codec configuration"));
         }
+        if (packet.header.repeated) {
+            return {};
+        }
         if (state.restartOnHardware) {
             if (!packet.header.keyFrame) {
                 return makeUnexpected(VideoDecodeError{VideoDecodeErrorKind::NeedsKeyFrame,

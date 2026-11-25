@@ -15,13 +15,15 @@ public interface EncodingSession extends AutoCloseable {
         public long ptsUs;
         public long readyUs;
         public boolean keyFrame;
+        public boolean repeated;
         public int index = -1;
         public Object payload;
     }
 
     interface Factory {
         EncodingSession open(EncoderLadder.Attempt attempt, DisplaySnapshot display, VideoSettings settings,
-                             boolean keyFramesOnRequest, boolean blockModelAllowed) throws EncoderException;
+                             PictureCrop picture, boolean keyFramesOnRequest, boolean blockModelAllowed)
+                throws EncoderException;
     }
 
     Output next(long deadlineNanos) throws EncoderException;

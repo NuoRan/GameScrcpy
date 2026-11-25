@@ -123,6 +123,10 @@ public final class Messages {
         public int displayWidth;
         public int displayHeight;
         public int rotation;
+        public int cropX;
+        public int cropY;
+        public int cropWidth;
+        public int cropHeight;
 
         @Override
         public void visit(FieldVisitor v) {
@@ -133,6 +137,10 @@ public final class Messages {
             displayWidth = v.u16("displayWidth", displayWidth);
             displayHeight = v.u16("displayHeight", displayHeight);
             rotation = v.u8Range("rotation", rotation, 0, 3);
+            cropX = v.u16("cropX", cropX);
+            cropY = v.u16("cropY", cropY);
+            cropWidth = v.u16("cropWidth", cropWidth);
+            cropHeight = v.u16("cropHeight", cropHeight);
         }
     }
 
@@ -412,6 +420,10 @@ public final class Messages {
         public long bitrate;
         public int intraRefreshMs;
         public String encoder = "";
+        public int cropX;
+        public int cropY;
+        public int cropWidth;
+        public int cropHeight;
 
         @Override public MessageType type() { return MessageType.CONFIGURE_VIDEO; }
 
@@ -428,6 +440,10 @@ public final class Messages {
             bitrate = v.u32("bitrate", bitrate);
             intraRefreshMs = v.u16("intraRefreshMs", intraRefreshMs);
             encoder = v.str8("encoder", encoder, MAX_ENCODER_NAME);
+            cropX = v.u16("cropX", cropX);
+            cropY = v.u16("cropY", cropY);
+            cropWidth = v.u16("cropWidth", cropWidth);
+            cropHeight = v.u16("cropHeight", cropHeight);
         }
     }
 
@@ -493,6 +509,22 @@ public final class Messages {
         @Override
         public void visit(FieldVisitor v) {
             reason = v.u8("reason", reason);
+        }
+    }
+
+    public static final class ResizeDisplay implements Message {
+        public static final int MINIMUM_SIDE = 8;
+        public static final int MAXIMUM_SIDE = 8192;
+
+        public int width = MINIMUM_SIDE;
+        public int height = MINIMUM_SIDE;
+
+        @Override public MessageType type() { return MessageType.RESIZE_DISPLAY; }
+
+        @Override
+        public void visit(FieldVisitor v) {
+            width = v.u16Range("width", width, MINIMUM_SIDE, MAXIMUM_SIDE);
+            height = v.u16Range("height", height, MINIMUM_SIDE, MAXIMUM_SIDE);
         }
     }
 

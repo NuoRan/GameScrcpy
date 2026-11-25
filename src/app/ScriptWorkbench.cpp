@@ -4,11 +4,18 @@
 #include "ComponentLibrary.h"
 #include "DeviceManager.h"
 #include "InputReadGrants.h"
+#include "KeyHintModel.h"
 #include "LogicReferences.h"
+#include "ProblemText.h"
+#include "ProfileEditor.h"
+#include "ProfileLibrary.h"
 #include "QtConversions.h"
 #include "Recordings.h"
 
 #include <gs/bp/Blueprint.h>
+#include <gs/bp/Folder.h>
+#include <gs/bp/Migrate.h>
+#include <gs/bp/Starter.h>
 #include <gs/input/Profile.h>
 #include <gs/media/FrameSnapshot.h>
 #include <gs/platform/AtomicFile.h>
@@ -35,6 +42,7 @@
 #include <QQuickWindow>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <QSizeF>
 #include <QStringDecoder>
 #include <QTextBlock>
 #include <QTextCursor>
@@ -155,6 +163,47 @@ QString kindName(const ScriptFile& file)
 bool samePath(const QString& first, const QString& second)
 {
     return first.compare(second, Qt::CaseInsensitive) == 0;
+}
+
+QString roleNameOf(gs::bp::FileRole role)
+{
+    switch (role) {
+    case gs::bp::FileRole::Start:
+        return QStringLiteral("start");
+    case gs::bp::FileRole::Variables:
+        return QStringLiteral("variables");
+    case gs::bp::FileRole::Key:
+        return QStringLiteral("key");
+    case gs::bp::FileRole::Library:
+        return QStringLiteral("library");
+    case gs::bp::FileRole::Interface:
+        return QStringLiteral("interface");
+    case gs::bp::FileRole::Legacy:
+        return QStringLiteral("legacy");
+    case gs::bp::FileRole::Other:
+        break;
+    }
+    return QStringLiteral("other");
+}
+
+QVariantMap migrationResultOf(const gs::bp::MigrationState& state)
+{
+    const auto listOf = [](const std::vector<std::string>& files) {
+        QStringList made;
+        for (const std::string& file : files) {
+            made.append(toQString(file));
+        }
+        return made;
+    };
+    return QVariantMap{{QStringLiteral("needed"), state.needed},
+                       {QStringLiteral("done"), state.done},
+                       {QStringLiteral("partial"), state.partial},
+                       {QStringLiteral("backup"), toQString(state.backup)},
+                       {QStringLiteral("problem"), toQString(state.problem)},
+                       {QStringLiteral("written"), listOf(state.written)},
+                       {QStringLiteral("removed"), listOf(state.removed)},
+                       {QStringLiteral("skipped"), listOf(state.skipped)},
+                       {QStringLiteral("problems"), listOf(state.problems)}};
 }
 
 QColor colorOf(const QVariantMap& colors, const QString& key)
@@ -727,7 +776,7 @@ QVariant ScriptConsoleModel::data(const QModelIndex& index, int role) const
     case TimeRole:
         return line.time.toString(QStringLiteral("HH:mm:ss"));
     case TextRole:
-        return line.text;
+        return line.summary.isEmpty() ? line.text : line.summary;
     case LevelRole:
         return levelName(line.level);
     case FileRole:
@@ -738,6 +787,8 @@ QVariant ScriptConsoleModel::data(const QModelIndex& index, int role) const
         return line.column;
     case PlaceRole:
         return placeOf(line.file, line.line, 0);
+    case DetailRole:
+        return line.summary.isEmpty() ? QString() : line.text;
     default:
         return {};
     }
@@ -745,8 +796,9 @@ QVariant ScriptConsoleModel::data(const QModelIndex& index, int role) const
 
 QHash<int, QByteArray> ScriptConsoleModel::roleNames() const
 {
-    return {{TimeRole, "time"}, {TextRole, "text"},     {LevelRole, "level"}, {FileRole, "file"},
-            {LineRole, "line"}, {ColumnRole, "column"}, {PlaceRole, "place"}};
+    return {{TimeRole, "time"},         {TextRole, "text"},   {LevelRole, "level"},
+            {FileRole, "file"},         {LineRole, "line"},   {ColumnRole, "column"},
+            {PlaceRole, "place"},       {DetailRole, "detail"}};
 }
 
 void ScriptConsoleModel::reset(std::vector<LogicReport> lines)
@@ -1103,7 +1155,9 @@ int ScriptWorkbench::open(const QString& path)
     if (!QFileInfo(QDir(m_folder).filePath(clean)).isFile()) {
         return -1;
     }
-    return adopt(new ScriptDocument(*this, m_folder, clean, fileKindOf(clean), this), clean);
+    ScriptDocument* document = new ScriptDocument(*this, m_folder, clean, fileKindOf(clean), this);
+    document->setKeyControl(keyControlOfFile(m_folder, clean));
+    return adopt(document, clean);
 }
 
 int ScriptWorkbench::openControl(const QString& id)
@@ -1265,8 +1319,248 @@ int ScriptWorkbench::openControlBlueprint(const QString& id)
         unsafe.match(id).hasMatch()) {
         return -1;
     }
-    const QString path = QStringLiteral("controls/%1.gsbp").arg(id);
-    return openFresh(path, blueprintStarter(gs::bp::AssetKind::Control, m_folder, path), ScriptFileKind::Blueprint);
+    return openKeyFile(id);
+}
+
+int ScriptWorkbench::openKeyFile(const QString& control)
+{
+    const input::LoadResult loaded = input::loadProfile(m_profileBytes.toStdString());
+    if (!loaded.ok()) {
+        return -1;
+    }
+    const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(m_folder, QString());
+    if (environment == nullptr) {
+        return -1;
+    }
+    const gs::bp::FolderState folder = gs::bp::readFolder(toPath(m_folder), &loaded.profile);
+    for (const gs::bp::FolderFile& file : folder.files) {
+        if (file.role != gs::bp::FileRole::Key && file.role != gs::bp::FileRole::Legacy) {
+            continue;
+        }
+        if (file.file.empty() || gs::bp::controlOfKeyFile(toPath(m_folder), file.file) != control.toStdString()) {
+            continue;
+        }
+        const int index = open(toQString(file.file));
+        if (index >= 0) {
+            if (ScriptDocument* document = m_documents.at(index); document != nullptr) {
+                document->setKeyControl(control);
+            }
+        }
+        return index;
+    }
+    const gs::bp::FolderPlan plan =
+        gs::bp::planKeyFile(toPath(m_folder), loaded.profile, *environment, control.toStdString());
+    if (!plan.problem.empty() || plan.file.empty()) {
+        return -1;
+    }
+    const QString path = toQString(plan.file);
+    const int index = openFresh(path, toQString(plan.contents), ScriptFileKind::Blueprint);
+    if (index >= 0) {
+        if (ScriptDocument* document = m_documents.at(index); document != nullptr) {
+            document->setKeyControl(control);
+        }
+    }
+    return index;
+}
+
+int ScriptWorkbench::newLibraryFile()
+{
+    std::vector<std::string> taken;
+    const gs::bp::FolderState state = gs::bp::readFolder(toPath(m_folder), nullptr);
+    for (const gs::bp::FolderFile& file : state.files) {
+        if (gs::bp::folderOfFile(file.file) == gs::bp::kLibraryFolder) {
+            taken.push_back(gs::bp::baseNameOf(file.file));
+        }
+    }
+    const std::string wanted = gs::bp::fileNameFor(tr("New Function").toStdString(), taken);
+    QString problem;
+    const int index = createBlueprintFile(QStringLiteral("函数库/") + toQString(wanted), problem);
+    if (!problem.isEmpty()) {
+        emit notify(problem, QStringLiteral("bad"));
+    }
+    return index;
+}
+
+QVariantList ScriptWorkbench::folderFiles() const
+{
+    const input::LoadResult loaded = input::loadProfile(m_profileBytes.toStdString());
+    const gs::bp::FolderState state =
+        gs::bp::readFolder(toPath(m_folder), loaded.ok() ? &loaded.profile : nullptr);
+    const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(m_folder, QString());
+    QVariantList list;
+    for (const gs::bp::FolderFile& file : state.files) {
+        QVariantList keys;
+        for (const std::string& key : file.keys) {
+            keys.append(toQString(key));
+        }
+        const bool isDefault = environment != nullptr && file.role == gs::bp::FileRole::Key &&
+                               gs::bp::keyFileIsDefault(toPath(m_folder), file.file, *environment);
+        list.append(QVariantMap{{QStringLiteral("file"), toQString(file.file)},
+                                {QStringLiteral("role"), roleNameOf(file.role)},
+                                {QStringLiteral("control"), toQString(file.control)},
+                                {QStringLiteral("title"), toQString(file.title)},
+                                {QStringLiteral("shape"), toQString(file.shape)},
+                                {QStringLiteral("keys"), keys},
+                                {QStringLiteral("default"), isDefault},
+                                {QStringLiteral("nameOutdated"), file.nameOutdated},
+                                {QStringLiteral("missing"), file.missing},
+                                {QStringLiteral("unreadable"), file.unreadable}});
+    }
+    return list;
+}
+
+QVariantMap ScriptWorkbench::migrationState() const
+{
+    const gs::bp::MigrationState state = gs::bp::migrationState(toPath(m_folder));
+    QVariantMap made = migrationResultOf(state);
+    made.insert(QStringLiteral("notice"), state.done && !state.noticeSeen);
+    if (!state.problem.empty()) {
+        const ProblemText::Message message = ProblemText::of("blueprint.migrate-failed", {}, toQString(state.problem));
+        made.insert(QStringLiteral("problem"), message.summary);
+        made.insert(QStringLiteral("problemDetail"),
+                    message.hasDetail() ? message.detail : tr("The old files are kept; nothing was moved."));
+    } else if (state.done) {
+        made.insert(QStringLiteral("problemDetail"),
+                    tr("The old files are in a backup next to the profile; “Undo the move” puts them back."));
+    }
+    return made;
+}
+
+QVariantMap ScriptWorkbench::migration() const
+{
+    return migrationState();
+}
+
+void ScriptWorkbench::dismissMigrationNotice()
+{
+    static_cast<void>(gs::bp::markMigrationNoticeSeen(toPath(m_folder)));
+    emit filesChanged();
+}
+
+QVariantMap ScriptWorkbench::migrate()
+{
+    const gs::bp::MigrationState state = gs::bp::migrateProfile(toPath(m_folder));
+    QVariantMap made = state.problem.empty() ? migrationState() : migrationResultOf(state);
+    if (state.done && made.value(QStringLiteral("problem")).toString().isEmpty()) {
+        made.insert(QStringLiteral("notice"), true);
+        made.insert(QStringLiteral("problemDetail"),
+                    tr("The old files are in a backup next to the profile; “Undo the move” puts them back."));
+    }
+    if (!state.problem.empty()) {
+        const ProblemText::Message message = ProblemText::of("blueprint.migrate-failed", {}, toQString(state.problem));
+        made.insert(QStringLiteral("problem"), message.summary);
+        made.insert(QStringLiteral("problemDetail"),
+                    message.hasDetail() ? message.detail : tr("The old files are kept; nothing was moved."));
+    }
+    rescan();
+    readProfile();
+    return made;
+}
+
+QVariantMap ScriptWorkbench::undoMigration()
+{
+    std::string problem;
+    const bool undone = gs::bp::restoreMigration(toPath(m_folder), problem);
+    QVariantMap made = migrationResultOf(gs::bp::migrationState(toPath(m_folder)));
+    if (!undone) {
+        const ProblemText::Message message = ProblemText::of("blueprint.undo-migration-failed", {},
+                                                             toQString(problem));
+        made.insert(QStringLiteral("problem"), message.summary);
+        made.insert(QStringLiteral("problemDetail"),
+                    message.hasDetail() ? message.detail : tr("The old files are kept; nothing was moved."));
+    }
+    rescan();
+    readProfile();
+    return made;
+}
+
+bool ScriptWorkbench::restoreKeyDefault(const QString& path)
+{
+    const int index = documentIndex(path);
+    if (index < 0) {
+        return false;
+    }
+    ScriptDocument* document = m_documents.at(index);
+    if (document == nullptr || document->readOnly()) {
+        return false;
+    }
+    const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(m_folder, path);
+    if (environment == nullptr || environment->ownControl.empty()) {
+        return false;
+    }
+    const QString text = toQString(gs::bp::writeAsset(gs::bp::Blueprint::starter(gs::bp::AssetKind::Control,
+                                                                                *environment)));
+    QTextDocument* editor = document->editor();
+    if (editor != nullptr) {
+        QTextCursor cursor(editor);
+        cursor.beginEditBlock();
+        cursor.select(QTextCursor::Document);
+        cursor.insertText(text);
+        cursor.endEditBlock();
+    } else {
+        const QString current = document->text();
+        const TextChange change{0, static_cast<int>(current.size()), text};
+        if (!document->edit(std::span<const TextChange>(&change, 1))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void ScriptWorkbench::locateKeyInKeymap()
+{
+    const ScriptDocument* document = m_documents.at(m_current);
+    const QString control = document != nullptr ? document->keyControl() : QString();
+    if (control.isEmpty()) {
+        emit notify(tr("This file belongs to no component"), QStringLiteral("warn"));
+        return;
+    }
+    ProfileEditor* editor = m_devices.editorOf(m_phone);
+    if (editor == nullptr) {
+        const ProfileLibrary* library = ProfileLibrary::instance();
+        const ProfileEntry* entry = nullptr;
+        if (library != nullptr) {
+            for (const ProfileEntry& candidate : library->all()) {
+                if (sameFolder(QString::fromStdWString(candidate.folder.wstring()), m_folder)) {
+                    entry = &candidate;
+                    break;
+                }
+            }
+        }
+        if (m_phone.isEmpty() || entry == nullptr) {
+            emit notify(tr("Open the key mapping editor first"), QStringLiteral("warn"));
+            return;
+        }
+        if (!m_devices.editProfile(m_phone, entry->id)) {
+            emit notify(tr("The key mapping editor of %1 could not be opened").arg(m_name), QStringLiteral("warn"));
+            return;
+        }
+        editor = m_devices.editorOf(m_phone);
+    }
+    if (editor == nullptr) {
+        emit notify(tr("Open the key mapping editor first"), QStringLiteral("warn"));
+        return;
+    }
+    editor->select(QStringList{control});
+}
+
+QVariantList ScriptWorkbench::keymapHints() const
+{
+    const input::LoadResult loaded = input::loadProfile(m_profileBytes.toStdString());
+    if (!loaded.ok()) {
+        return {};
+    }
+    QVariantList items = app::keyHintItems(loaded.profile, QSizeF(1000.0, 1000.0), std::nullopt, true);
+    for (QVariant& value : items) {
+        QVariantMap item = value.toMap();
+        const int index = item.value(QStringLiteral("control")).toInt();
+        if (index < 0 || index >= static_cast<int>(m_names.controls.size())) {
+            continue;
+        }
+        item.insert(QStringLiteral("id"), m_names.controls[static_cast<std::size_t>(index)].id);
+        value = item;
+    }
+    return items;
 }
 
 int ScriptWorkbench::openFresh(const QString& path, const QString& initial, ScriptFileKind kind)
@@ -1546,9 +1840,11 @@ QString ScriptWorkbench::renameFile(const QString& path, const QString& name)
         rescan();
         return tr("%1 could not be renamed").arg(clean);
     }
+    static_cast<void>(gs::bp::renameMigratedFile(toPath(m_folder), clean.toStdString(), target.toStdString()));
     if (opened >= 0) {
         ScriptDocument* document = m_documents.at(opened);
         document->retarget(target);
+        document->setKeyControl(keyControlOfFile(m_folder, target));
         m_documents.refresh(opened);
         document->setProblems(problemsFor(target));
         watch();
@@ -2289,6 +2585,7 @@ void ScriptWorkbench::rebuildProblems()
                                          {QStringLiteral("severity"), problem.severity},
                                          {QStringLiteral("code"), problem.code},
                                          {QStringLiteral("message"), problem.message},
+                                         {QStringLiteral("detail"), problem.detail},
                                          {QStringLiteral("source"), problem.source},
                                          {QStringLiteral("graph"), problem.graph},
                                          {QStringLiteral("node"), problem.node},
@@ -2499,7 +2796,8 @@ void ScriptWorkbench::reported(const QString& serial, const LogicReport& report)
         problem.column = report.column;
         problem.severity = QStringLiteral("error");
         problem.code = report.code;
-        problem.message = report.text;
+        problem.message = report.summary.isEmpty() ? report.text : report.summary;
+        problem.detail = report.summary.isEmpty() ? QString() : report.text;
         problem.source = QStringLiteral("run");
         m_runProblems.clear();
         m_runProblems.push_back(std::move(problem));

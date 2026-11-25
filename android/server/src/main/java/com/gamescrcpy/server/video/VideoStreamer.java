@@ -195,10 +195,19 @@ public final class VideoStreamer implements Runnable {
                             "display " + wanted.displayId() + " does not exist");
                     return;
                 }
+                final PictureCrop crop = PictureCrop.of(wanted);
+                final String cropProblem = crop.problemFor(display);
+                if (cropProblem != null) {
+                    listener.notice(NoticeLevel.ERROR, ErrorCode.INVALID_PARAMETER, cropProblem);
+                    return;
+                }
+                final PictureCrop picture = crop.turned(display.rotation());
                 synchronized (lock) {
                     sessionDisplay = display;
                 }
-                final EncoderLadder.Attempt attempt = ladder.current(display.width(), display.height());
+                final int pictureWidth = picture.crops() ? picture.width() : display.width();
+                final int pictureHeight = picture.crops() ? picture.height() : display.height();
+                final EncoderLadder.Attempt attempt = ladder.current(pictureWidth, pictureHeight);
                 if (attempt == null) {
                     final String skipped = ladder.skippedSizes();
                     final boolean missing = ladder.namesMissingEncoder();
@@ -212,7 +221,7 @@ public final class VideoStreamer implements Runnable {
                 if (ladder.namesOneEncoder()) {
                     Log.i("the video settings name the encoder " + attempt.encoder() + ", so no other one is tried");
                 }
-                stream(attempt, display, wanted);
+                stream(attempt, display, wanted, picture);
             }
         } catch (IOException e) {
             if (stopping()) {
@@ -275,16 +284,17 @@ public final class VideoStreamer implements Runnable {
         }
     }
 
-    private void stream(EncoderLadder.Attempt attempt, DisplaySnapshot display, VideoSettings wanted)
+    private void stream(EncoderLadder.Attempt attempt, DisplaySnapshot display, VideoSettings wanted,
+                        PictureCrop picture)
             throws IOException {
         final String key = attemptKey(attempt);
         final boolean blockModelAllowed = blockModelAllowed(key);
         final boolean keyFramesOnRequest = keyFramesAllowed(key);
         final EncodingSession session;
         try {
-            session = factory.open(attempt, display, wanted, keyFramesOnRequest, blockModelAllowed);
+            session = factory.open(attempt, display, wanted, picture, keyFramesOnRequest, blockModelAllowed);
         } catch (EncoderException e) {
-            fallBack(attempt, display, e.describe());
+            fallBack(attempt, display, picture, e.describe());
             return;
         }
         reportBlockModelFallback(session, attempt, key);
@@ -306,7 +316,7 @@ public final class VideoStreamer implements Runnable {
                 }
             }
             final int number = counter.next();
-            final VideoSessionInfo info = describe(attempt, display);
+            final VideoSessionInfo info = describe(attempt, display, picture);
             packets.session(number, info);
             listener.sessionStarted(number, info, attempt.encoder());
             final long timeoutNanos = firstFrameTimeoutFor(attempt);
@@ -317,7 +327,7 @@ public final class VideoStreamer implements Runnable {
                         ? ", no first-frame deadline (display state " + display.state() + ", paused " + startPaused + ")"
                         : ", first frame due within " + TimeUnit.NANOSECONDS.toMillis(timeoutNanos) + " ms"));
             }
-            drain(session, attempt, display, number, deadline, timeoutNanos, key);
+            drain(session, attempt, display, picture, number, deadline, timeoutNanos, key);
         } finally {
             synchronized (lock) {
                 current = null;
@@ -326,8 +336,9 @@ public final class VideoStreamer implements Runnable {
         }
     }
 
-    private void drain(EncodingSession session, EncoderLadder.Attempt attempt, DisplaySnapshot display, int number,
-                       long firstFrameDeadline, long frameTimeoutNanos, String key) throws IOException {
+    private void drain(EncodingSession session, EncoderLadder.Attempt attempt, DisplaySnapshot display,
+                       PictureCrop picture, int number, long firstFrameDeadline, long frameTimeoutNanos, String key)
+            throws IOException {
         final boolean judgeKeyFrameRequests = keyFramesAllowed(key);
         boolean formatReported = false;
         long handledRequests = keyFrameRequests.get();
@@ -348,12 +359,12 @@ public final class VideoStreamer implements Runnable {
                     listener.notice(NoticeLevel.WARNING, ErrorCode.ENCODER_FAILURE,
                             attempt + " is busy (" + e.describe() + "); trying it once more");
                 } else {
-                    fallBack(attempt, display, e.describe());
+                    fallBack(attempt, display, picture, e.describe());
                 }
                 return;
             }
             if (output == null) {
-                fallBack(attempt, display, "no frame within "
+                fallBack(attempt, display, picture, "no frame within "
                         + TimeUnit.NANOSECONDS.toMillis(frameTimeoutNanos) + " ms");
                 return;
             }
@@ -365,36 +376,46 @@ public final class VideoStreamer implements Runnable {
                     }
                     case CONFIG -> packets.config(number, output.data);
                     case FRAME -> {
-                        if (!frameSeen) {
+                        final int flags;
+                        final long delayUs;
+                        if (output.repeated) {
+                            flags = Media.FLAG_REPEATED | Media.FLAG_DISCARDABLE;
+                            delayUs = 0;
+                        } else {
                             frameSeen = true;
+                            flags = (output.keyFrame ? Media.FLAG_KEY_FRAME : 0)
+                                    | (NalUnits.discardable(attempt.codec(), output.data) ? Media.FLAG_DISCARDABLE : 0);
+                            delayUs = MediaClock.encodeDelayUs(output.ptsUs, output.readyUs);
                         }
-                        final int flags = (output.keyFrame ? Media.FLAG_KEY_FRAME : 0)
-                                | (NalUnits.discardable(attempt.codec(), output.data) ? Media.FLAG_DISCARDABLE : 0);
-                        final long delayUs = MediaClock.encodeDelayUs(output.ptsUs, output.readyUs);
-                        packets.frame(number, flags, output.ptsUs, delayUs, output.data);
-                        final String delays = encodeDelays.add(output.readyUs, delayUs);
-                        if (delays != null) {
-                            Log.i("video session " + number + ": " + delays);
-                        }
-
-                        final long requests = keyFrameRequests.get();
-                        if (requests != handledRequests) {
-                            handledRequests = requests;
-                            if (!awaitingKeyFrame) {
-                                awaitingKeyFrame = true;
-                                keyFrameWaitStartUs = output.readyUs;
+                        packets.frame(number, flags, output.ptsUs, delayUs,
+                                output.repeated ? null : output.data);
+                        if (!output.repeated) {
+                            final String delays = encodeDelays.add(output.readyUs, delayUs);
+                            if (delays != null) {
+                                Log.i("video session " + number + ": " + delays);
                             }
                         }
-                        if (output.keyFrame) {
-                            awaitingKeyFrame = false;
-                            unresponsiveStrikes = 0;
-                            keyFrameArrived(number);
-                        } else if (awaitingKeyFrame && judgeKeyFrameRequests
-                                && output.readyUs - keyFrameWaitStartUs >= KEY_FRAME_RESPONSE_TIMEOUT_US) {
-                            keyFrameWaitStartUs = output.readyUs;
-                            if (++unresponsiveStrikes >= KEY_FRAME_RESPONSE_STRIKES) {
-                                ignoreKeyFrameRequest(attempt, key);
-                                return;
+
+                        if (!output.repeated) {
+                            final long requests = keyFrameRequests.get();
+                            if (requests != handledRequests) {
+                                handledRequests = requests;
+                                if (!awaitingKeyFrame) {
+                                    awaitingKeyFrame = true;
+                                    keyFrameWaitStartUs = output.readyUs;
+                                }
+                            }
+                            if (output.keyFrame) {
+                                awaitingKeyFrame = false;
+                                unresponsiveStrikes = 0;
+                                keyFrameArrived(number);
+                            } else if (awaitingKeyFrame && judgeKeyFrameRequests
+                                    && output.readyUs - keyFrameWaitStartUs >= KEY_FRAME_RESPONSE_TIMEOUT_US) {
+                                keyFrameWaitStartUs = output.readyUs;
+                                if (++unresponsiveStrikes >= KEY_FRAME_RESPONSE_STRIKES) {
+                                    ignoreKeyFrameRequest(attempt, key);
+                                    return;
+                                }
                             }
                         }
                     }
@@ -463,10 +484,12 @@ public final class VideoStreamer implements Runnable {
         }
     }
 
-    private void fallBack(EncoderLadder.Attempt failed, DisplaySnapshot display, String reason) {
+    private void fallBack(EncoderLadder.Attempt failed, DisplaySnapshot display, PictureCrop picture, String reason) {
         lastFailure = failed + ": " + reason;
         ladder.failed();
-        final EncoderLadder.Attempt next = ladder.current(display.width(), display.height());
+        final int pictureWidth = picture.crops() ? picture.width() : display.width();
+        final int pictureHeight = picture.crops() ? picture.height() : display.height();
+        final EncoderLadder.Attempt next = ladder.current(pictureWidth, pictureHeight);
         if (next != null) {
             listener.notice(NoticeLevel.WARNING, ErrorCode.ENCODER_FAILURE,
                     failed + " failed (" + reason + "); trying " + next);
@@ -480,7 +503,8 @@ public final class VideoStreamer implements Runnable {
         }
     }
 
-    private static VideoSessionInfo describe(EncoderLadder.Attempt attempt, DisplaySnapshot display) {
+    private static VideoSessionInfo describe(EncoderLadder.Attempt attempt, DisplaySnapshot display,
+                                             PictureCrop picture) {
         final VideoSessionInfo info = new VideoSessionInfo();
         info.codec = attempt.codec();
         info.frameWidth = attempt.size().width();
@@ -489,6 +513,10 @@ public final class VideoStreamer implements Runnable {
         info.displayWidth = display.width();
         info.displayHeight = display.height();
         info.rotation = display.rotation() & 3;
+        info.cropX = picture.x();
+        info.cropY = picture.y();
+        info.cropWidth = picture.width();
+        info.cropHeight = picture.height();
         return info;
     }
 }

@@ -359,10 +359,11 @@ void FakeBackend::failNextOpen(std::string problem, bool missing)
     m_openFailure = std::pair{std::move(problem), missing};
 }
 
-void FakeBackend::failScan(std::string problem)
+void FakeBackend::failScan(std::string problem, ScanProblem code)
 {
     const std::scoped_lock lock(m_mutex);
     m_scanProblem = std::move(problem);
+    m_scanProblemCode = m_scanProblem.empty() ? ScanProblem::None : code;
 }
 
 std::shared_ptr<FakeLink> FakeBackend::link(std::string_view id) const
@@ -394,6 +395,12 @@ std::string FakeBackend::scanProblem() const
 {
     const std::scoped_lock lock(m_mutex);
     return m_scanProblem;
+}
+
+ScanProblem FakeBackend::scanProblemCode() const
+{
+    const std::scoped_lock lock(m_mutex);
+    return m_scanProblemCode;
 }
 
 void FakeBackend::watch(std::function<void()> changed)

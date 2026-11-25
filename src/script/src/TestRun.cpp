@@ -177,6 +177,11 @@ ReplayRun replaySession(const ReplayRequest& request, const ReplayKit& kit)
         missing += " went over the size one session file holds and were not saved";
         services.note(std::move(missing));
     }
+    if (session->journalEntriesLost > 0) {
+        services.note(std::format("the recording stopped without finishing its session file, and the last {} line(s) "
+                                  "of its journal were cut short and left out",
+                                  session->journalEntriesLost));
+    }
     bool failed = false;
     const ScriptHost::Sink sink = [&services, &failed](const Report& report) {
         if (report.kind == ReportKind::Log) {

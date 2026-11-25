@@ -1,5 +1,7 @@
 #include "CaptureFeed.h"
 
+#include "ProblemText.h"
+
 #include <gs/capture/AudioCapture.h>
 #include <gs/capture/AudioPairing.h>
 #include <gs/capture/Encoders.h>
@@ -70,7 +72,8 @@ bool CaptureFeed::start(const CaptureOptions& options)
         m_problemCode = capture::CaptureProblem::None;
         m_problemAt = {};
         m_formatNote.clear();
-        m_soundProblem.clear();
+        m_soundProblem = SoundProblem::None;
+        m_soundProblemDetail.clear();
         m_formats.clear();
         m_chosen.reset();
         m_frameWidth = 0;
@@ -205,8 +208,13 @@ QString CaptureFeed::problem() const
 
 capture::CaptureProblem CaptureFeed::problemCode() const
 {
-    const std::scoped_lock lock(m_mutex);
-    return m_problemCode;
+    {
+        const std::scoped_lock lock(m_mutex);
+        if (!m_problem.isEmpty()) {
+            return m_problemCode;
+        }
+    }
+    return m_builder->problemCode();
 }
 
 std::optional<CaptureFeed::Clock::time_point> CaptureFeed::problemSince() const
@@ -322,8 +330,29 @@ QString CaptureFeed::formatNote() const
 
 QString CaptureFeed::soundProblem() const
 {
+    switch (soundProblemCode()) {
+    case SoundProblem::None:
+        return {};
+    case SoundProblem::NoDevice:
+        return ProblemText::of("capture.sound-no-device").summary;
+    case SoundProblem::ListFailed:
+        return ProblemText::of("capture.sound-list-failed").summary;
+    case SoundProblem::NoneFound:
+        return ProblemText::of("capture.sound-none").summary;
+    }
+    return {};
+}
+
+SoundProblem CaptureFeed::soundProblemCode() const
+{
     const std::scoped_lock lock(m_mutex);
     return m_soundProblem;
+}
+
+QString CaptureFeed::soundProblemDetail() const
+{
+    const std::scoped_lock lock(m_mutex);
+    return m_soundProblemDetail;
 }
 
 std::optional<bool> CaptureFeed::recordingHardware() const
@@ -530,6 +559,11 @@ void CaptureFeed::applyCrop()
 
 void CaptureFeed::startSound()
 {
+    const auto heard = [this](SoundProblem problem, QString detail) {
+        const std::scoped_lock lock(m_mutex);
+        m_soundProblem = problem;
+        m_soundProblemDetail = std::move(detail);
+    };
     if (m_source->givesSound()) {
         {
             auto player = std::make_unique<media::AudioPlayer>();
@@ -538,28 +572,23 @@ void CaptureFeed::startSound()
             player->setVolume(static_cast<float>(m_volume));
             m_player = std::move(player);
         }
-        const std::scoped_lock cleared(m_mutex);
-        m_soundProblem.clear();
+        heard(SoundProblem::None, {});
         return;
     }
     const std::wstring container = m_source->container();
     if (container.empty()) {
-        const std::scoped_lock lock(m_mutex);
-        m_soundProblem = QCoreApplication::translate("CaptureFeed", "The card does not say which device it is, so its sound cannot be found");
+        heard(SoundProblem::NoDevice, {});
         return;
     }
     capture::AudioEndpointList listed = capture::listCaptureEndpoints();
     if (!listed.problem.empty()) {
-        const std::scoped_lock lock(m_mutex);
-        m_soundProblem = QCoreApplication::translate("CaptureFeed", "The sound devices cannot be listed: %1")
-                             .arg(QString::fromStdString(listed.problem));
+        heard(SoundProblem::ListFailed, QString::fromStdString(listed.problem));
         return;
     }
     const std::vector<capture::AudioEndpoint> endpoints = std::move(listed.endpoints);
     const std::optional<std::size_t> paired = capture::pairedEndpoint(container, endpoints);
     if (!paired) {
-        const std::scoped_lock lock(m_mutex);
-        m_soundProblem = QCoreApplication::translate("CaptureFeed", "No sound device of its own was found");
+        heard(SoundProblem::NoneFound, {});
         return;
     }
     {
@@ -569,10 +598,7 @@ void CaptureFeed::startSound()
         player->setVolume(static_cast<float>(m_volume));
         m_player = std::move(player);
     }
-    {
-        const std::scoped_lock lock(m_mutex);
-        m_soundProblem.clear();
-    }
+    heard(SoundProblem::None, {});
     auto capture = std::make_unique<capture::AudioCapture>(
         endpoints[*paired].id, [this](std::span<const float> samples, int channels, int sampleRate, std::int64_t ptsUs) {
             feedSound(samples, channels, sampleRate, ptsUs);

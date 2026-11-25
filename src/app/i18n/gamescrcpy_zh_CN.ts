@@ -4780,6 +4780,10 @@
         <translation>默认动作</translation>
     </message>
     <message>
+        <source>Default Behavior</source>
+        <translation>默认行为</translation>
+    </message>
+    <message>
         <source>With only the logic, the component no longer presses the screen by itself; put its press or tap block where it should press</source>
         <translation>只运行逻辑时，组件自己不再按屏幕；要它按，就把它的“按下触点”或“点击位置”方块放在该按的那一步</translation>
     </message>

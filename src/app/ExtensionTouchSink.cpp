@@ -132,20 +132,28 @@ exthost::Contact ExtensionTouchSink::contactOf(std::size_t slot, exthost::TouchA
 {
     const double u = x / kPictureScale;
     const double v = y / kPictureScale;
-    double naturalX = u;
-    double naturalY = v;
+    double pictureX = u;
+    double pictureY = v;
+    if (m_crop.crops() && m_crop.displayWidth > 0 && m_crop.displayHeight > 0) {
+        pictureX = static_cast<double>(m_crop.x) / m_crop.displayWidth
+                   + u * static_cast<double>(m_crop.width) / m_crop.displayWidth;
+        pictureY = static_cast<double>(m_crop.y) / m_crop.displayHeight
+                   + v * static_cast<double>(m_crop.height) / m_crop.displayHeight;
+    }
+    double naturalX = pictureX;
+    double naturalY = pictureY;
     switch (m_rotation & 3) {
     case 1:
-        naturalX = 1.0 - v;
-        naturalY = u;
+        naturalX = 1.0 - pictureY;
+        naturalY = pictureX;
         break;
     case 2:
-        naturalX = 1.0 - u;
-        naturalY = 1.0 - v;
+        naturalX = 1.0 - pictureX;
+        naturalY = 1.0 - pictureY;
         break;
     case 3:
-        naturalX = v;
-        naturalY = 1.0 - u;
+        naturalX = pictureY;
+        naturalY = 1.0 - pictureX;
         break;
     default:
         break;
@@ -360,9 +368,15 @@ void ExtensionTouchSink::detached()
 
 void ExtensionTouchSink::setVideo(std::uint16_t session, int rotation)
 {
+    setVideo(session, rotation, TouchCrop{});
+}
+
+void ExtensionTouchSink::setVideo(std::uint16_t session, int rotation, const TouchCrop& crop)
+{
     const std::scoped_lock lock(m_mutex);
     m_videoSession = session;
     m_rotation = rotation & 3;
+    m_crop = crop;
 }
 
 bool ExtensionTouchSink::fellBack() const

@@ -2,6 +2,7 @@
 
 #include "ExtensionHost.h"
 #include "HardwareClaims.h"
+#include "ProblemText.h"
 
 #include <gs/base/Log.h>
 #include <gs/ext/Manifest.h>
@@ -858,16 +859,20 @@ QVariantMap HardwareAccess::picker() const
             {QStringLiteral("kind"), fromView(hardware::kindName(pick.kind))},
             {QStringLiteral("devices"), devices},
             {QStringLiteral("scanning"), m_scanning},
-            {QStringLiteral("scanProblem"), scanProblemText()}};
+            {QStringLiteral("scanProblem"), scanProblemText()},
+            {QStringLiteral("scanProblemDetail"), scanProblemDetail()}};
 }
 
 QString HardwareAccess::scanProblemText() const
 {
+    const hardware::ScanProblem code = m_backend != nullptr ? m_backend->scanProblemCode() : hardware::ScanProblem::None;
+    return code == hardware::ScanProblem::None ? QString() : ProblemText::of("hardware.scan-failed").summary;
+}
+
+QString HardwareAccess::scanProblemDetail() const
+{
     const std::string problem = m_backend != nullptr ? m_backend->scanProblem() : std::string();
-    if (problem.empty()) {
-        return {};
-    }
-    return tr("Bluetooth scanning could not start: %1").arg(QString::fromStdString(problem));
+    return problem.empty() ? QString() : QString::fromStdString(problem);
 }
 
 QVariantMap HardwareAccess::grantMap() const
