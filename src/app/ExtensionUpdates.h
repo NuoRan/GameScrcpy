@@ -48,6 +48,7 @@ struct UpdateOffer {
     std::string publisher;
     std::string released;
     std::string notes;
+    std::vector<std::string> permissions;
 
     friend bool operator==(const UpdateOffer&, const UpdateOffer&) = default;
 };
@@ -147,6 +148,9 @@ private:
     void downloaded(const QString& problem, const QUrl& from);
     [[nodiscard]] QString verify(const std::filesystem::path& package, const std::string& id,
                                  const UpdateOffer& offer) const;
+    [[nodiscard]] QString installedVersionOf(const std::string& id) const;
+    [[nodiscard]] QVariantMap newPermissionsOf(const std::string& id,
+                                               const std::vector<std::string>& listed) const;
     void follow();
     void dropFile();
     void load();

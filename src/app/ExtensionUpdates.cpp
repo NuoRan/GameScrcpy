@@ -21,6 +21,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QStringList>
 #include <QUuid>
 
 #include <algorithm>
@@ -102,7 +103,8 @@ UpdateOffer offerOf(const ext::IndexedRelease& release)
             .size = release.size,
             .publisher = release.publisher ? ext::minisignKeyText(*release.publisher) : std::string(),
             .released = release.released,
-            .notes = release.notes};
+            .notes = release.notes,
+            .permissions = release.permissions};
 }
 
 std::optional<UpdateOffer> offerNamed(const nlohmann::json& node)
@@ -117,6 +119,13 @@ std::optional<UpdateOffer> offerNamed(const nlohmann::json& node)
                       .publisher = textAt(node, "publisher", 64),
                       .released = textAt(node, "released", 10),
                       .notes = textAt(node, "notes", ext::kMostReleaseNotesBytes)};
+    if (node.contains("permissions") && node.at("permissions").is_array()) {
+        for (const nlohmann::json& entry : node.at("permissions")) {
+            if (entry.is_string() && entry.get_ref<const std::string&>().size() <= 64) {
+                offer.permissions.push_back(entry.get<std::string>());
+            }
+        }
+    }
     if (node.contains("size") && node.at("size").is_number_unsigned()) {
         offer.size = node.at("size").get<std::uint64_t>();
     }
@@ -143,6 +152,9 @@ nlohmann::json offerJson(const UpdateOffer& offer)
     }
     if (!offer.notes.empty()) {
         node["notes"] = offer.notes;
+    }
+    if (!offer.permissions.empty()) {
+        node["permissions"] = offer.permissions;
     }
     return node;
 }
@@ -388,10 +400,52 @@ QVariantMap ExtensionUpdates::states() const
             entry.insert(QStringLiteral("notes"), QString::fromStdString(state.offer->notes));
             entry.insert(QStringLiteral("size"), static_cast<double>(state.offer->size));
             entry.insert(QStringLiteral("publisher"), key ? keyIdOf(*key) : QString());
+            entry.insert(QStringLiteral("fromVersion"), installedVersionOf(id));
+            const QVariantMap wanted = newPermissionsOf(id, state.offer->permissions);
+            entry.insert(QStringLiteral("newPermissions"), wanted.value(QStringLiteral("titles")));
+            entry.insert(QStringLiteral("needsPermissions"), wanted.value(QStringLiteral("needed")));
         }
         states.insert(QString::fromStdString(id), entry);
     }
     return states;
+}
+
+QString ExtensionUpdates::installedVersionOf(const std::string& id) const
+{
+    QString found;
+    for (const ExtensionHost::Extension& extension : m_host.extensions()) {
+        if (!extension.usable() || extension.builtin || extension.manifest->id != id) {
+            continue;
+        }
+        const QString version = QString::fromStdString(extension.manifest->version.text());
+        if (found.isEmpty() || found < version) {
+            found = version;
+        }
+    }
+    return found;
+}
+
+QVariantMap ExtensionUpdates::newPermissionsOf(const std::string& id, const std::vector<std::string>& listed) const
+{
+    const ext::Manifest* installed = nullptr;
+    for (const ExtensionHost::Extension& extension : m_host.extensions()) {
+        if (!extension.usable() || extension.builtin || extension.manifest->id != id) {
+            continue;
+        }
+        if (installed == nullptr || installed->version < extension.manifest->version) {
+            installed = &*extension.manifest;
+        }
+    }
+    QStringList titles;
+    for (const std::string& name : listed) {
+        const bool known = installed != nullptr &&
+                           std::ranges::find(installed->permissions, name, &ext::Permission::name) !=
+                               installed->permissions.end();
+        if (!known) {
+            titles.append(extensionPermissionTitle(name));
+        }
+    }
+    return {{QStringLiteral("needed"), !titles.isEmpty()}, {QStringLiteral("titles"), titles}};
 }
 
 int ExtensionUpdates::sources() const

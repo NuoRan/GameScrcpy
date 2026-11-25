@@ -891,6 +891,16 @@ fs::path profileFolderOf(const fs::path& directory, const std::string& file)
 
 }
 
+QString extensionPermissionTitle(std::string_view name)
+{
+    return permissionTitle(name);
+}
+
+QString extensionPermissionScope(const ext::Permission& permission)
+{
+    return permissionScope(permission);
+}
+
 const ext::HostApi& extensionHostApi()
 {
     return ext::currentHostApi();
