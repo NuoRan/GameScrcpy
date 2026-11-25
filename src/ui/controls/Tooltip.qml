@@ -8,7 +8,7 @@ Item {
     id: control
 
     component Body: Column {
-        id: body
+        id: panel
 
         property string text
         property string shortcut
@@ -28,16 +28,16 @@ Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
-                text: body.text
+                text: panel.text
                 font.pixelSize: Theme.type.caption.size
-                font.weight: body.detail === "" ? Font.Normal : Theme.type.label.weight
+                font.weight: panel.detail === "" ? Font.Normal : Theme.type.label.weight
                 color: Theme.colors.textPrimary
             }
 
             Keycap {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: body.shortcut !== ""
-                text: body.shortcut
+                visible: panel.shortcut !== ""
+                text: panel.shortcut
             }
         }
 
@@ -45,10 +45,10 @@ Item {
             id: detailText
 
             objectName: "tooltipDetail"
-            visible: body.detail !== ""
-            width: body.width
+            visible: panel.detail !== ""
+            width: panel.width
             textFormat: Text.PlainText
-            text: body.detail
+            text: panel.detail
             wrapMode: Text.Wrap
             lineHeight: 1.15
             font.pixelSize: Theme.type.caption.size
