@@ -998,7 +998,7 @@ void ScriptWorkbench::noteOpening()
                                       : QString();
     const QString phone = linked ? running->name : QString();
     const bool done = step.isEmpty();
-    const int index = reading ? 1 : compiling ? 2 : connecting ? 3 : 3;
+    const int index = reading ? 1 : compiling ? 2 : 3;
     if (m_opening.value(QStringLiteral("step")).toString() == step &&
         m_opening.value(QStringLiteral("done")).toBool() == done &&
         m_opening.value(QStringLiteral("phone")).toString() == phone &&
