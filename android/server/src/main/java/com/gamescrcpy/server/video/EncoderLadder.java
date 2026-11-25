@@ -113,12 +113,6 @@ public final class EncoderLadder {
         ++sizeIndex;
     }
 
-    public void reset() {
-        codecIndex = 0;
-        encoderIndex = 0;
-        sizeIndex = 0;
-    }
-
     List<VideoSize> sizes(Encoder encoder, int displayWidth, int displayHeight) {
         final List<VideoSize> candidates = new ArrayList<>();
         final VideoSize requested = VideoSize.fit(displayWidth, displayHeight, maxSize, 8);

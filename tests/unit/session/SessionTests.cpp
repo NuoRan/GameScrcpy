@@ -1828,3 +1828,56 @@ TEST_CASE("R12: a small picture never falls below a long side of 480 px")
     REQUIRE(listener.waitForPhase(SessionPhase::Failed, 1, 5s));
     REQUIRE(listener.waitForEnd());
 }
+
+TEST_CASE("R12: an encoder failure reported by the phone lowers the size once, and a second one does not")
+{
+    Rig rig(streamingServer(), withVideo());
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(rig.listener.waitForVideo(4));
+
+    protocol::Notice failed;
+    failed.level = protocol::NoticeLevel::Error;
+    failed.code = protocol::ErrorCode::EncoderFailure;
+    failed.topic = protocol::NoticeTopic::Video;
+    failed.message = "no video encoder works on this device";
+    REQUIRE(rig.server.sendControl(failed));
+
+    REQUIRE(rig.listener.waitForDownsizes(1, 5s));
+    const auto downsizes = rig.listener.downsizes();
+    REQUIRE(downsizes.size() == 1);
+    CHECK(downsizes[0].fromLongSide == 1080);
+    CHECK(downsizes[0].toLongSide == 808);
+    REQUIRE(rig.server.waitForReceived<protocol::ConfigureVideo>(2, 5s));
+    CHECK(rig.server.received<protocol::ConfigureVideo>().back().maxSize == 808);
+
+    REQUIRE(rig.server.sendControl(failed));
+    REQUIRE(rig.listener.waitForMessages(2, 5s));
+    std::this_thread::sleep_for(300ms);
+    CHECK(rig.listener.downsizes().size() == 1);
+
+    rig.session->stop();
+    REQUIRE(rig.listener.waitForEnd());
+}
+
+TEST_CASE("R12: a warning from the encoder ladder does not lower the size; only the final failure does")
+{
+    Rig rig(streamingServer(), withVideo());
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(rig.listener.waitForVideo(4));
+
+    protocol::Notice step;
+    step.level = protocol::NoticeLevel::Warning;
+    step.code = protocol::ErrorCode::EncoderFailure;
+    step.topic = protocol::NoticeTopic::Video;
+    step.message = "h264 encoder avc.hw at 1080x2400 failed (busy); trying h264 encoder avc.hw at 864x1920";
+    REQUIRE(rig.server.sendControl(step));
+    REQUIRE(rig.listener.waitForMessages(1, 5s));
+    std::this_thread::sleep_for(300ms);
+    CHECK(rig.listener.downsizes().empty());
+    CHECK(rig.server.received<protocol::ConfigureVideo>().size() == 1);
+
+    rig.session->stop();
+    REQUIRE(rig.listener.waitForEnd());
+}

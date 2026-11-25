@@ -82,6 +82,7 @@ bool transportKindOf(const SessionFailure& failure) noexcept
     case FailureKind::Timeout:
     case FailureKind::ServerEnded:
     case FailureKind::DisplaySizeUnknown:
+    case FailureKind::VideoStuck:
         break;
     }
     return false;
@@ -199,7 +200,7 @@ public:
         m_touchWaitLimitUs.store(std::max<std::int64_t>(0, limit.count()), std::memory_order_relaxed);
     }
 
-    bool askForKeyFrameIfDue()
+    void askForKeyFrameIfDue()
     {
         const std::int64_t nowUs = nowMicros();
         bool ask = false;
@@ -207,7 +208,7 @@ public:
         {
             const std::lock_guard lock(m_keyFrameMutex);
             if (!m_keyFrameGate) {
-                return false;
+                return;
             }
             if (m_keyFrameGate->requestDue(nowUs)) {
                 m_keyFrameGate->noteRequest(nowUs);
@@ -215,20 +216,25 @@ public:
             }
             stuck = m_keyFrameGate->stalled(nowUs, m_options.stallDeadline.count() * 1000);
         }
-        if (stuck && escalateStall(nowUs)) {
-            return true;
+        if (stuck) {
+            escalateStall(nowUs);
+            return;
         }
-        return ask && send(protocol::RequestKeyFrame{});
+        if (!ask) {
+            return;
+        }
+        log::debug(kLog, "[{}] still waiting for a key frame; asking again", m_id);
+        static_cast<void>(send(protocol::RequestKeyFrame{}));
     }
 
-    bool escalateStall(std::int64_t nowUs)
+    void escalateStall(std::int64_t nowUs)
     {
         bool restart = false;
         bool downsize = false;
         {
             const std::lock_guard lock(m_keyFrameMutex);
             if (!m_keyFrameGate) {
-                return false;
+                return;
             }
             if (m_restartsLeft > 0) {
                 --m_restartsLeft;
@@ -242,12 +248,12 @@ public:
             log::warning(kLog, "[{}] no key frame for {} ms; asking the phone to rebuild its encoder", m_id,
                          m_options.stallDeadline.count());
             m_listener.onVideoRestarting();
-            return send(protocol::RestartVideo{.reason = protocol::RestartVideo::kReasonKeyFrameTimeout});
+            static_cast<void>(send(protocol::RestartVideo{.reason = protocol::RestartVideo::kReasonKeyFrameTimeout}));
+            return;
         }
-        if (downsize && downsizeVideo(VideoDownsizeCause::Stuck)) {
-            return true;
+        if (!downsize || !downsizeVideo(VideoDownsizeCause::Stuck)) {
+            finishStuck();
         }
-        return finishStuck();
     }
 
     bool downsizeVideo(VideoDownsizeCause cause)
@@ -291,7 +297,7 @@ public:
         return true;
     }
 
-    bool finishStuck()
+    void finishStuck()
     {
         SessionFailure stuck =
             failure(FailureKind::VideoStuck,
@@ -301,7 +307,6 @@ public:
         stuck.code = protocol::ErrorCode::EncoderFailure;
         log::warning(kLog, "[{}] {}: {}", m_id, failureName(stuck.kind), stuck.detail);
         reportFatal(std::move(stuck));
-        return true;
     }
 
     [[nodiscard]] static std::uint16_t downsizeLongSide(std::uint16_t from) noexcept
@@ -577,9 +582,7 @@ private:
         auto nextPing = SteadyClock::now();
         auto nextReport = nextPing + m_options.reportInterval;
         while (true) {
-            if (askForKeyFrameIfDue()) {
-                log::debug(kLog, "[{}] still waiting for a key frame; asking again", m_id);
-            }
+            askForKeyFrameIfDue();
             {
                 std::unique_lock lock(m_eventMutex);
                 auto deadline = std::min(nextPing, nextReport);
