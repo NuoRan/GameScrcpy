@@ -20,13 +20,13 @@ class PhoneOptionsTest {
         }
     }
 
-    private fun options(store: MemoryStore) = PhoneOptions.wrap(SettingsSync(store) { 1_000L }, store)
+    private fun opened(store: MemoryStore) = PhoneOptions.wrap(SettingsSync(store) { 1_000L }, store)
 
     @Test
     @DisplayName("R12: the phone's own options start at the current look and survive a restart")
     fun optionsStartAtTheCurrentLookAndSurvive() {
         val store = MemoryStore()
-        val options = options(store)
+        val options = opened(store)
         assertEquals(CursorSize.MEDIUM, options.cursorSize)
         assertEquals(CursorStyle.ARROW, options.cursorStyle)
         assertEquals(ImeBar.BOTTOM, options.imeBar)
@@ -40,7 +40,7 @@ class PhoneOptionsTest {
         options.chooseImeBar(ImeBar.TOP)
         assertEquals(3, heard)
 
-        val again = options(store)
+        val again = opened(store)
         assertEquals(CursorSize.LARGE, again.cursorSize)
         assertEquals(CursorStyle.DOT, again.cursorStyle)
         assertEquals(ImeBar.TOP, again.imeBar)
@@ -53,7 +53,7 @@ class PhoneOptionsTest {
         store.values["cursorSize"] = "huge"
         store.values["cursorStyle"] = ""
         store.values["imeBar"] = "left"
-        val options = options(store)
+        val options = opened(store)
         assertEquals(CursorSize.MEDIUM, options.cursorSize)
         assertEquals(CursorStyle.ARROW, options.cursorStyle)
         assertEquals(ImeBar.BOTTOM, options.imeBar)
