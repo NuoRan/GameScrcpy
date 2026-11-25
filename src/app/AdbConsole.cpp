@@ -15,6 +15,8 @@ namespace gs::app {
 
 namespace {
 
+constexpr std::size_t kMostOutput = 1U << 20U;
+
 std::vector<QStringView> wordsOf(QStringView command)
 {
     std::vector<QStringView> words;
@@ -639,6 +641,7 @@ void AdbConsole::execute(const std::string& serial, const std::string& command)
     QString err;
     int exitCode = -1;
     bool ended = false;
+    bool tooMuch = false;
     for (;;) {
         const std::optional<adb::ShellPacket> packet = process->read();
         if (!packet) {
@@ -657,20 +660,27 @@ void AdbConsole::execute(const std::string& serial, const std::string& command)
             ended = true;
             break;
         }
+        if (static_cast<std::size_t>(out.size() + err.size()) > kMostOutput) {
+            tooMuch = true;
+            process->interrupt();
+            break;
+        }
     }
     {
         const std::lock_guard lock(m_processMutex);
         m_process = nullptr;
     }
     const bool stopped = m_stopRequested.load(std::memory_order_acquire);
-    QMetaObject::invokeMethod(this, [this, out, err, exitCode, stopped, ended] {
+    QMetaObject::invokeMethod(this, [this, out, err, exitCode, stopped, ended, tooMuch] {
         if (!out.isEmpty()) {
             emit outputAdded(QStringLiteral("out"), out);
         }
         if (!err.isEmpty()) {
             emit outputAdded(QStringLiteral("error"), err);
         }
-        if (!stopped && !ended) {
+        if (tooMuch) {
+            emit outputAdded(QStringLiteral("error"), tr("The command wrote more output than the console can show"));
+        } else if (!stopped && !ended) {
             emit outputAdded(QStringLiteral("error"), ProblemText::of("adb.connection-lost").summary);
         } else if (!stopped && exitCode != 0) {
             emit outputAdded(QStringLiteral("exit"), tr("Exit code %1").arg(exitCode));
