@@ -93,7 +93,8 @@ GameScrcpy 检查签名的规则：
           "publisher": "RWQ…",
           "requires": { "script": "^1.1", "panel": "^1.0" },
           "released": "2026-12-01",
-          "notes": "Laps can be named."
+          "notes": "Laps can be named.",
+          "permissions": ["mapping", "notify"]
         }
       ]
     }
@@ -113,6 +114,7 @@ GameScrcpy 检查签名的规则：
 | `requires` | 可选，写法同清单的 `requires`（最多 32 项）；有这台 GameScrcpy 不提供的扩展点或版本时，不提示这个版本 |
 | `released` | 可选，发布日期，写成 `YYYY-MM-DD` |
 | `notes` | 可选，更新说明，最多 4096 字节，显示在扩展详情里 |
+| `permissions` | 可选，这一版要的权限名（写法同清单的 `permissions.name`，最多 32 项）；扩展页在“更新”旁边标出这一版比装着的版本多要的权限 |
 
 - 列表最大 1 MiB、最多嵌套 8 层，整份严格读取：多余的字段、重复的字段、写错的值都让整份列表作废，扩展详情里写出问题和位置（如 `$.extensions[0].versions[1].sha256: not 64 hexadecimal digits`）。
 - 提示哪个版本：比装着的版本和用户跳过的版本都新、能在这台电脑上运行的最高版本；预发布版（如 `1.3.0-beta.1`）只提示给装着预发布版的用户。
