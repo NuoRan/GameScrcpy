@@ -37,6 +37,11 @@ struct LogicPhone {
     QString error;
 };
 
+struct LogicLines {
+    std::deque<LogicReport> lines;
+    std::size_t dropped = 0;
+};
+
 class LogicConsole
 {
 public:
@@ -45,10 +50,11 @@ public:
     void append(const QString& serial, LogicReport report);
     [[nodiscard]] std::vector<LogicReport> lines(const QString& serial, const QString& folder) const;
     [[nodiscard]] std::size_t size(const QString& serial) const;
+    [[nodiscard]] std::size_t dropped(const QString& serial, const QString& folder) const;
     void clear(const QString& serial, const QString& folder);
 
 private:
-    std::map<QString, std::deque<LogicReport>> m_lines;
+    std::map<QString, std::map<QString, LogicLines>> m_kept;
 };
 
 [[nodiscard]] QString folderKey(const QString& folder);

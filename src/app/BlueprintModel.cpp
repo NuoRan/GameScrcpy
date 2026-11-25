@@ -530,6 +530,7 @@ void BlueprintModel::setDocument(QObject* document)
     m_details.clear();
     m_viewState.clear();
     m_view = gs::bp::ViewState{};
+    emit machineRunChanged();
     if (m_documentObject != nullptr) {
         const QMetaObject* meta = m_documentObject->metaObject();
         if (meta->indexOfSignal("textChanged()") >= 0) {
@@ -790,6 +791,10 @@ QString machineStateKey(const bp::Asset& asset, const QString& machine, const QS
 {
     const bp::Graph* graph = nullptr;
     if (bp::findNode(asset, utf8(machine), &graph) == nullptr || graph == nullptr) {
+        const bp::Graph* found = bp::findGraph(asset, utf8(machine));
+        graph = found != nullptr && found->kind == bp::GraphKind::Machine ? found : nullptr;
+    }
+    if (graph == nullptr) {
         return {};
     }
     for (const bp::Node& node : graph->nodes) {
@@ -1196,6 +1201,7 @@ void BlueprintModel::setPage(const QString& page)
     emit pageChanged();
     emit selectionChanged();
     publish();
+    emit machineRunChanged();
     savePersonalState();
 }
 

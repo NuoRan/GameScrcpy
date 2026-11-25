@@ -245,6 +245,7 @@ std::string RecordingServices::app(std::string_view request, std::string_view js
                              .file = text("file"),
                              .line = found != value.end() && found->is_number_integer() ? found->get<int>() : 0,
                              .name = text("name"),
+                             .machine = text("machine"),
                              .state = text("state"),
                              .reason = text("reason")};
     const std::string label = state.name.empty() ? std::format("{}:{}", state.file, state.line) : state.name;

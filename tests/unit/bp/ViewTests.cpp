@@ -422,6 +422,7 @@ TEST_CASE("R10: blueprint machine page shows the current state")
     run.since = 1234;
     run.wire = "n30:out>n31:in";
     run.visited = {"s1"};
+    run.walked = {"n30:out>n31:in"};
     state.machines["m1"] = run;
     const nlohmann::ordered_json page = bp.graph("m1", state);
     CHECK(page["kind"] == "machine");
@@ -439,6 +440,12 @@ TEST_CASE("R10: blueprint machine page shows the current state")
     CHECK((*transition)["type"] == "transition");
     CHECK((*transition)["label"] == "start");
     CHECK((*transition)["active"] == true);
+    CHECK((*transition)["walked"] == true);
+    const nlohmann::ordered_json fresh = bp.graph("m1", ViewState{});
+    const nlohmann::ordered_json* unwalked = wireOf(fresh, "n30", "out", "n31", "in");
+    REQUIRE(unwalked != nullptr);
+    CHECK((*unwalked)["walked"] == false);
+    CHECK((*unwalked)["active"] == false);
     const nlohmann::ordered_json lobby = bp.graph("s1", {});
     CHECK(lobby["kind"] == "state");
     const nlohmann::ordered_json* entry = nodeOf(lobby, "n40");

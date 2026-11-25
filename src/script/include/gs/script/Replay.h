@@ -41,6 +41,7 @@ struct ReplayMachineState {
     std::string file;
     int line = 0;
     std::string name;
+    std::string machine;
     std::string state;
     std::string reason;
 
