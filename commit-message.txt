@@ -1,8 +1,7 @@
-Problem texts by code, not by English words
+An AI or MCP failure reads as a summary with the original as detail
 
-The capture card's decoder now carries a code for each failure instead of
-only an English sentence, so the card, MJPEG and H.264 troubles are named
-from the code and the English stays as the detail. The capture card's own
-sound trouble and the Bluetooth scan trouble have codes too. This removes
-ProblemText::forCapture(QString), which guessed the code from an English
-prefix.
+The AI service's sentence, the extension provider's reason and the network
+trouble now come back as a summary of our own words with what the service or
+Qt said kept as detail. The MCP settings page and the vision workbench do the
+same: the summary is shown and the English original can be opened, copied and
+reported. What a tool hands to the model keeps its English original and code.

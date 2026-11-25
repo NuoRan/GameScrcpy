@@ -307,6 +307,27 @@ TEST_CASE("tool calls stop after 24 rounds and the model hears why")
     CHECK(setup.script->requests.back().turns.back().text == u"Go on");
 }
 
+TEST_CASE("R12: a tool result that fails reaches the model as the English original with its code")
+{
+    Setup setup;
+    setup.tools.held = u"read_logs"_s;
+    setup.script->steps.push_back(replyWith(asking({AiToolCall{.id = u"a"_s, .name = u"read_logs"_s}})));
+    REQUIRE(setup.conversation.send(u"Which lines are here?"_s));
+    REQUIRE(setup.tools.waiting.size() == 1);
+    setup.tools.waiting.front()(McpOutcome{.content = FakeTools::text(u"the log file is not there. GS-MCP-012"_s),
+                                           .failed = true,
+                                           .code = u"GS-MCP-012"_s});
+    setup.script->steps.push_back(replyWith(answer(u"Understood."_s)));
+    REQUIRE(setup.script->requests.size() == 2);
+    const AiTurn& results = setup.script->requests[1].turns.back();
+    REQUIRE(results.results.size() == 1);
+    CHECK(results.results[0].failed);
+    CHECK(results.results[0].code == u"GS-MCP-012");
+    const QString sent = gs::app::aiContentText(results.results[0].content);
+    CHECK(sent.contains(u"the log file is not there"));
+    CHECK(sent.contains(u"GS-MCP-012"));
+}
+
 TEST_CASE("stop while the model writes keeps what it wrote and ignores what comes later")
 {
     Setup setup;
@@ -432,7 +453,7 @@ TEST_CASE("R11: a 400 about something other than pictures ends the question with
     CHECK_FALSE(setup.conversation.busy());
 }
 
-TEST_CASE("R11: the retry without pictures says why, in the service's own words")
+TEST_CASE("R12: the retry without pictures says why, and the service's own words go into the detail")
 {
     Setup setup;
     setup.script->steps.push_back(replyWith(asking({AiToolCall{.id = u"a"_s, .name = u"get_frame"_s}})));
@@ -448,8 +469,12 @@ TEST_CASE("R11: the retry without pictures says why, in the service's own words"
     REQUIRE(setup.script->requests.size() == 3);
     CHECK_FALSE(setup.script->requests[2].pictures);
     REQUIRE(setup.kind(setup.conversation.count() - 2) == u"notice");
-    const QString notice = setup.role(setup.conversation.count() - 2, AiConversation::TextRole).toString();
-    CHECK_FALSE(notice.contains(u"image_url is not supported."));
+    CHECK_FALSE(setup.role(setup.conversation.count() - 2, AiConversation::TextRole)
+                     .toString()
+                     .contains(u"image_url is not supported."));
+    CHECK(setup.role(setup.conversation.count() - 2, AiConversation::DetailRole)
+              .toString()
+              .contains(u"image_url is not supported."));
     CHECK(setup.kind(setup.conversation.count() - 1) == u"assistant");
 }
 
