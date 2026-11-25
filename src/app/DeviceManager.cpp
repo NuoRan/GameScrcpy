@@ -9899,6 +9899,8 @@ bool DeviceManager::requestApps(const QString& serial, std::uint32_t requestId)
     const bool asked = controller != nullptr && !controller->showsAppDisplay() && controller->requestAppList(requestId);
     if (asked) {
         m_bulk.record(requestId, BulkEntry{.kind = BulkKind::AppList, .serial = serial});
+    } else {
+        m_bulk.release(requestId);
     }
     return asked;
 }
@@ -9911,6 +9913,8 @@ bool DeviceManager::requestAppIcon(const QString& serial, std::uint32_t requestI
                        controller->requestAppIcon(requestId, package, sizePx);
     if (asked) {
         m_bulk.record(requestId, BulkEntry{.kind = BulkKind::AppIcon, .serial = serial});
+    } else {
+        m_bulk.release(requestId);
     }
     return asked;
 }
