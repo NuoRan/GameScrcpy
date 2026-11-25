@@ -61,5 +61,8 @@ TEST_CASE("R11: two sync snapshots are the same when the same phones follow with
     SyncFollower otherProfile = first;
     otherProfile.profile = std::make_shared<const gs::input::Profile>();
     CHECK_FALSE(first.sameAs(otherProfile));
+    SyncFollower otherActions = first;
+    otherActions.actions = {.touches = true, .keys = false};
+    CHECK_FALSE(first.sameAs(otherActions));
     CHECK(second.sameAs(SyncFollower{.serial = QStringLiteral("B"), .channel = channel, .profile = profile}));
 }

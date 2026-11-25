@@ -11,6 +11,7 @@
 #include "DeviceCommands.h"
 #include "DeviceIdentity.h"
 #include "DeviceLinkFacts.h"
+#include "DeviceMemory.h"
 #include "DeviceReach.h"
 #include "FailureAdvice.h"
 #include "FileTransfers.h"
@@ -169,6 +170,7 @@ class DeviceManager : public QAbstractListModel
     Q_PROPERTY(QString captureDevicesProblem READ captureDevicesProblem NOTIFY capturesChanged FINAL)
     Q_PROPERTY(QVariantList hiddenCaptureCards READ hiddenCaptureCards NOTIFY capturesChanged FINAL)
     Q_PROPERTY(bool quitting READ quitting NOTIFY quittingChanged FINAL)
+    Q_PROPERTY(QVariantMap rememberedProfiles READ rememberedProfiles NOTIFY rememberedProfilesChanged FINAL)
 
 public:
     enum Role {
@@ -217,6 +219,8 @@ public:
         SourceRole,
         InstanceRole,
         SourceExtensionRole,
+        ProfileIdRole,
+        ProfileNameRole,
     };
     Q_ENUM(Role)
 
@@ -392,7 +396,14 @@ public:
     [[nodiscard]] DeviceBatch* batch() const noexcept { return m_batch; }
     Q_INVOKABLE QVariantList syncCandidates(const QString& master) const;
     Q_INVOKABLE QString setSyncFollowers(const QString& master, const QStringList& followers);
+    Q_INVOKABLE QVariantMap syncOptions(const QString& master) const;
+    Q_INVOKABLE QString setSyncActions(const QString& master, bool touches, bool keys);
     Q_INVOKABLE void stopSync(const QString& master);
+
+    Q_INVOKABLE QVariantList applyProfile(const QStringList& serials, const QString& profileId);
+    Q_INVOKABLE QVariantMap rememberedProfiles() const;
+    Q_INVOKABLE QString forgetPhone(const QString& serial);
+    Q_INVOKABLE QVariantMap restoreForgottenPhone(const QString& undo);
 
     bool addDemoCapture(const QString& recording);
     [[nodiscard]] QVariantList otherVideoDevices() const { return m_otherVideoDevices; }
@@ -459,6 +470,7 @@ signals:
     void backgroundsChanged();
     void extensionStopped(const QString& name);
     void quittingChanged();
+    void rememberedProfilesChanged();
     void rebootRequested(const QString& serial, const QString& name, int mode);
     void phoneSuggested(int ticket, const QString& captureSerial, const QString& deviceId, double score);
     void captureProbeUnstable(int ticket, const QString& captureSerial);
@@ -722,6 +734,8 @@ private:
     void devicesChanged(const adb::TrackerUpdate& update);
     void offlineGraceExpired();
     void autoMirrorArrivals();
+    void autoConnectArrivals();
+    void autoConnectDecide();
     void sessionChanged(const QString& serial, const session::SessionState& state);
     void setSession(const QString& serial, const session::SessionState& state);
     void identify(Row& row);
@@ -1010,6 +1024,8 @@ private:
     DeviceBatch* m_batch = nullptr;
     SyncGroups m_sync;
     std::map<QString, PushedSync> m_pushedSync;
+    ForgottenPhones m_forgotten;
+    std::optional<QStringList> m_autoConnectWaiting;
     std::unique_ptr<CaptureCardWatcher> m_captureWatcher;
     QVariantList m_otherVideoDevices;
     std::unique_ptr<KeymapBackgrounds> m_backgrounds;

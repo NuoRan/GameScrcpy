@@ -272,6 +272,8 @@ qt_add_qml_module(GameScrcpy
         IdSpaces.h
         DeviceManager.cpp
         DeviceManager.h
+        DeviceMemory.cpp
+        DeviceMemory.h
         DevicePresentation.cpp
         DevicePresentation.h
         DeviceReach.h

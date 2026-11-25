@@ -106,7 +106,11 @@ struct NoticeSwitches {
 };
 
 struct Connections {
+    static constexpr std::size_t kMaxPhoneIdentityLength = 256;
+
     bool autoMirrorOnUsb = false;
+    bool autoConnectLast = false;
+    std::string lastPhone;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -116,6 +120,12 @@ struct Connections {
                    .keywords = GS_TRANSLATE_NOOP("Settings", "auto automatic mirror usb cable plug unplug connect "
                                                              "open window launch start"),
                    .live = true});
+        v.boolean("autoConnectLast", m.autoConnectLast,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Connect to the last phone when GameScrcpy starts"),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "auto automatic connect startup launch last phone "
+                                                             "remember reconnect"),
+                   .live = true});
+        v.text("lastPhone", m.lastPhone, kMaxPhoneIdentityLength);
     }
 
     friend bool operator==(const Connections&, const Connections&) = default;

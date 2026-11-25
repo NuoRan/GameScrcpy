@@ -687,6 +687,28 @@ bool AppSettings::autoMirrorOnUsb() const
     return m_file.document().connections.autoMirrorOnUsb;
 }
 
+bool AppSettings::autoConnectLast() const
+{
+    return m_file.document().connections.autoConnectLast;
+}
+
+QString AppSettings::lastPhone() const
+{
+    return QString::fromStdString(m_file.document().connections.lastPhone);
+}
+
+void AppSettings::setLastPhone(const QString& identity)
+{
+    std::string text = identity.toStdString();
+    if (text.size() > settings::Connections::kMaxPhoneIdentityLength ||
+        text == m_file.document().connections.lastPhone) {
+        return;
+    }
+    settings::Settings next = m_file.document();
+    next.connections.lastPhone = std::move(text);
+    m_file.update(next);
+}
+
 bool AppSettings::wirelessCollapsed() const
 {
     return m_file.document().wireless.collapsed;
