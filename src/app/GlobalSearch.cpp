@@ -25,6 +25,13 @@ namespace {
 constexpr int kSmallestGroupLimit = 1;
 constexpr int kLargestGroupLimit = 50;
 
+constexpr auto kRecentTitle = QT_TRANSLATE_NOOP("GlobalSearch", "Recent commands");
+constexpr auto kCommandTitle = QT_TRANSLATE_NOOP("GlobalSearch", "Commands");
+constexpr auto kSettingTitle = QT_TRANSLATE_NOOP("GlobalSearch", "Settings");
+constexpr auto kProfileTitle = QT_TRANSLATE_NOOP("GlobalSearch", "Profiles");
+constexpr auto kDeviceTitle = QT_TRANSLATE_NOOP("GlobalSearch", "Phones");
+constexpr auto kHelpTitle = QT_TRANSLATE_NOOP("GlobalSearch", "Help");
+
 QString translated(const char* context, const char* source)
 {
     return source == nullptr ? QString() : QCoreApplication::translate(context, source);
@@ -553,15 +560,15 @@ std::vector<GlobalSearch::Row> GlobalSearch::build() const
     std::vector<Row> rows;
     const CommandMatcher matcher(m_query);
     if (matcher.isEmpty()) {
-        appendGroup(rows, recentEntries(), matcher, u"recent"_s, translated("GlobalSearch", "Recent commands"));
+        appendGroup(rows, recentEntries(), matcher, u"recent"_s, translated("GlobalSearch", kRecentTitle));
         return rows;
     }
     const Sources& all = sources();
-    appendGroup(rows, all.commands, matcher, u"command"_s, translated("GlobalSearch", "Commands"));
-    appendGroup(rows, all.settings, matcher, u"setting"_s, translated("GlobalSearch", "Settings"));
-    appendGroup(rows, all.profiles, matcher, u"profile"_s, translated("GlobalSearch", "Profiles"));
-    appendGroup(rows, all.devices, matcher, u"device"_s, translated("GlobalSearch", "Phones"));
-    appendGroup(rows, all.help, matcher, u"help"_s, translated("GlobalSearch", "Help"));
+    appendGroup(rows, all.commands, matcher, u"command"_s, translated("GlobalSearch", kCommandTitle));
+    appendGroup(rows, all.settings, matcher, u"setting"_s, translated("GlobalSearch", kSettingTitle));
+    appendGroup(rows, all.profiles, matcher, u"profile"_s, translated("GlobalSearch", kProfileTitle));
+    appendGroup(rows, all.devices, matcher, u"device"_s, translated("GlobalSearch", kDeviceTitle));
+    appendGroup(rows, all.help, matcher, u"help"_s, translated("GlobalSearch", kHelpTitle));
     return rows;
 }
 
