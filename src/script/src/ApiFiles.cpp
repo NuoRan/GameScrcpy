@@ -10,8 +10,10 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -685,6 +687,29 @@ std::vector<std::string> apiTexts()
         return std::string(text);
     }));
     return texts;
+}
+
+std::vector<ApiFailure> apiFailures()
+{
+    std::vector<ApiFailure> found;
+    std::set<std::tuple<std::string_view, std::string_view, std::string_view>, std::less<>> seen;
+    const auto collect = [&found, &seen](std::span<const Function> functions) {
+        for (const Function& function : functions) {
+            for (const Failure& failure : function.failures) {
+                if (seen.emplace(failure.code, failure.when, failure.fix).second) {
+                    found.push_back({failure.code, failure.when, failure.fix});
+                }
+            }
+        }
+    };
+    collect(detail::api::globals());
+    for (const Namespace& space : detail::api::namespaces()) {
+        collect(space.functions);
+    }
+    for (const Namespace& space : detail::api::attached()) {
+        collect(space.functions);
+    }
+    return found;
 }
 
 std::vector<ApiFile> apiFiles()

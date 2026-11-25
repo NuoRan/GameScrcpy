@@ -19,6 +19,13 @@ using ApiTranslate = std::function<std::string(std::string_view text)>;
 
 inline constexpr std::string_view kApiTextContext = "ScriptApi";
 
+struct ApiFailure {
+    std::string_view code;
+    std::string_view when;
+    std::string_view fix;
+};
+
+[[nodiscard]] std::vector<ApiFailure> apiFailures();
 [[nodiscard]] std::vector<ApiFile> apiFiles();
 [[nodiscard]] std::vector<ApiFile> apiDocs(const ApiTranslate& translate);
 [[nodiscard]] std::vector<std::string> apiTexts();
