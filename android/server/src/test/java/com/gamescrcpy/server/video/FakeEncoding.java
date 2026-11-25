@@ -46,6 +46,15 @@ final class FakeEncoding {
         return new Script().frame(ptsUs, keyFrame, nalHeader).outputs.get(0);
     }
 
+    static EncodingSession.Output repeated(long ptsUs) {
+        final EncodingSession.Output output = new EncodingSession.Output();
+        output.kind = EncodingSession.Kind.FRAME;
+        output.repeated = true;
+        output.ptsUs = ptsUs;
+        output.readyUs = ptsUs;
+        return output;
+    }
+
     static final class Script {
         final List<EncodingSession.Output> outputs = new ArrayList<>();
         boolean silent;

@@ -1963,6 +1963,8 @@ def direct_media_vectors() -> list[dict]:
         video_case("largest-shards", 3, largest, MAX_SHARD_SIZE, [1], [([1], True)]),
         video_case("burst-across-groups", 4, three_groups, 16, [2, 2, 2],
                    [(list(range(6)), True), (list(range(9)), False)]),
+        video_case("repeated-frame-one-shard", 5, media_bytes(2, 6, 1, 1_100_000, 0, b""), 20, [1],
+                   [([0], True), ([1], True)]),
     ]
 
     def malformed_video(name: str, payload: bytes, error: str) -> dict:

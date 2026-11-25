@@ -521,6 +521,7 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
                 output.ptsUs = info.presentationTimeUs;
                 output.readyUs = MediaClock.nowUs();
                 output.keyFrame = (info.flags & MediaCodec.BUFFER_FLAG_KEY_FRAME) != 0;
+                output.repeated = false;
                 output.index = index;
                 endPending = last;
                 return output;
@@ -530,6 +531,7 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
         private Output end() {
             output.kind = Kind.END;
             output.data = null;
+            output.repeated = false;
             output.index = -1;
             return output;
         }

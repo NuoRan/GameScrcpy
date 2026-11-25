@@ -308,7 +308,7 @@ final class BlockModelSession implements EncodingSession {
         @Override
         public void after(long delayNanos, Runnable task) {
             final long millis = Math.max(1, delayNanos / 1_000_000);
-            handler.postDelayed(task, millis); // source-rule-allow R9: an idle screen repeats its last frame every 100 ms, as the input surface did
+            handler.postDelayed(task, millis); // source-rule-allow R9: the heartbeat that says an unchanged picture is still there, which the protocol calls a repeated frame
         }
     }
 

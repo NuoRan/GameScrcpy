@@ -34,7 +34,7 @@ final class VideoPackets {
 
     void frame(int session, int flags, long ptsUs, long encodeDelayUs, ByteBuffer data) throws IOException {
         Media.writeHeader(header, 0, MediaChannel.VIDEO, MediaKind.FRAME, flags, session, ptsUs, encodeDelayUs,
-                data.remaining());
-        sink.write(header, data);
+                data == null ? 0 : data.remaining());
+        sink.write(header, data == null ? ByteBuffer.allocate(0) : data);
     }
 }
