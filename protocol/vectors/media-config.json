@@ -185,9 +185,11 @@
       "direction": "toServer",
       "fields": {
         "enabled": true,
-        "bitrate": 128000
+        "bitrate": 128000,
+        "source": "system",
+        "dup": false
       },
-      "hex": "021100000005010001f400"
+      "hex": "021100000007010001f4000000"
     },
     {
       "name": "configure-audio-disabled",
@@ -196,9 +198,11 @@
       "direction": "toServer",
       "fields": {
         "enabled": false,
-        "bitrate": 0
+        "bitrate": 0,
+        "source": "system",
+        "dup": false
       },
-      "hex": "0211000000050000000000"
+      "hex": "02110000000700000000000000"
     },
     {
       "name": "configure-audio-max",
@@ -207,9 +211,37 @@
       "direction": "toServer",
       "fields": {
         "enabled": true,
-        "bitrate": 4294967295
+        "bitrate": 4294967295,
+        "source": "system",
+        "dup": false
       },
-      "hex": "02110000000501ffffffff"
+      "hex": "02110000000701ffffffff0000"
+    },
+    {
+      "name": "configure-audio-microphone",
+      "message": "ConfigureAudio",
+      "channel": "control",
+      "direction": "toServer",
+      "fields": {
+        "enabled": true,
+        "bitrate": 96000,
+        "source": "microphone",
+        "dup": false
+      },
+      "hex": "02110000000701000177000100"
+    },
+    {
+      "name": "configure-audio-duplicated",
+      "message": "ConfigureAudio",
+      "channel": "control",
+      "direction": "toServer",
+      "fields": {
+        "enabled": true,
+        "bitrate": 192000,
+        "source": "system",
+        "dup": true
+      },
+      "hex": "021100000007010002ee000001"
     }
   ]
 }

@@ -68,6 +68,45 @@
       "hex": "0000000100000000000000000000000000000006010000bb8002"
     },
     {
+      "name": "audio-session-aac",
+      "message": "AudioSession",
+      "channel": "audio",
+      "direction": "toClient",
+      "fields": {
+        "session": 3,
+        "codec": "aac",
+        "sampleRate": 48000,
+        "channels": 2
+      },
+      "hex": "0000000300000000000000000000000000000006020000bb8002"
+    },
+    {
+      "name": "audio-session-flac",
+      "message": "AudioSession",
+      "channel": "audio",
+      "direction": "toClient",
+      "fields": {
+        "session": 4,
+        "codec": "flac",
+        "sampleRate": 44100,
+        "channels": 2
+      },
+      "hex": "0000000400000000000000000000000000000006030000ac4402"
+    },
+    {
+      "name": "audio-session-raw",
+      "message": "AudioSession",
+      "channel": "audio",
+      "direction": "toClient",
+      "fields": {
+        "session": 5,
+        "codec": "raw",
+        "sampleRate": 48000,
+        "channels": 2
+      },
+      "hex": "0000000500000000000000000000000000000006040000bb8002"
+    },
+    {
       "name": "audio-session-mono",
       "message": "AudioSession",
       "channel": "audio",
