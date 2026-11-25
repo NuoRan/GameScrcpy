@@ -392,6 +392,7 @@ Window {
         visible: root.bench.problem !== ""
         tone: "warn"
         title: root.bench.problem
+        technicalDetail: root.bench.problemDetail
         actionText: qsTr("Try again")
         onActionTriggered: root.bench.save()
     }

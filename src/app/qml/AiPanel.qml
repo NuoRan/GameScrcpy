@@ -260,6 +260,7 @@ Rectangle {
             required property var run
             required property string decided
             required property bool awaiting
+            required property string detail
             property bool expanded: false
             readonly property bool grouped: entry.kind === "tool" && (entry.run.grouped ?? false)
             readonly property bool groupOpen: entry.grouped && panel.openRuns[entry.run.start] === true
@@ -786,6 +787,15 @@ Rectangle {
                 text: entry.text
                 color: Theme.colors.textTertiary
                 font.pixelSize: Theme.type.caption.size
+
+                Tooltip {
+                    text: entry.detail ?? ""
+                    wanted: (entry.detail ?? "") !== "" && noticeHover.hovered
+                }
+
+                HoverHandler {
+                    id: noticeHover
+                }
             }
 
             InlineAlert {
@@ -795,6 +805,7 @@ Rectangle {
                 width: parent.width - 2 * Theme.space.lg
                 tone: "bad"
                 title: entry.text
+                technicalDetail: entry.detail ?? ""
             }
 
             AiPermissionCard {

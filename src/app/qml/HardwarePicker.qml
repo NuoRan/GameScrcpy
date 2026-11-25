@@ -324,16 +324,13 @@ Item {
                         wrapMode: Text.Wrap
                     }
 
-                    Text {
+                    InlineAlert {
                         objectName: "hardwareScanProblem"
                         width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        visible: text !== ""
-                        textFormat: Text.PlainText
-                        text: dialog.asked.scanProblem ?? ""
-                        color: Theme.colors.warningText
-                        font.pixelSize: Theme.type.caption.size
-                        wrapMode: Text.Wrap
+                        visible: (dialog.asked.scanProblem ?? "") !== ""
+                        tone: "warn"
+                        title: dialog.asked.scanProblem ?? ""
+                        technicalDetail: dialog.asked.scanProblemDetail ?? ""
                     }
                 }
             }

@@ -176,6 +176,7 @@ public:
         StatusRole,
         ProblemRole,
         ActionRole,
+        ProblemDetailRole,
         CanConnectRole,
         ConnectedRole,
         BusyRole,

@@ -336,7 +336,7 @@ public:
         }
         if (const HRESULT next = reader->ReadSample(kVideoStream, 0, nullptr, nullptr, nullptr, nullptr);
             FAILED(next)) {
-            shared.end(CaptureProblem::DeviceStopped, failureText("the capture device stopped giving pictures", next));
+            shared.end(CaptureProblem::DeviceStoppedPictures, failureText("the capture device stopped giving pictures", next));
         }
         if (sample != nullptr) {
             shared.deliver(*sample, timestamp);
@@ -444,7 +444,7 @@ void MediaFoundationSource::run(const std::stop_token& stop, std::string format)
     if (FAILED(MFCreateAttributes(&wanted, 2)) ||
         FAILED(wanted->SetGUID(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID)) ||
         FAILED(wanted->SetString(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK, m_link.c_str()))) {
-        shared->end("the capture device cannot be described");
+        shared->end(CaptureProblem::DeviceOpen, "the capture device cannot be described");
         return;
     }
     if (const HRESULT created = MFCreateDeviceSource(wanted.Get(), &source); FAILED(created)) {

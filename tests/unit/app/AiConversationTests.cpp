@@ -396,8 +396,8 @@ TEST_CASE("a refused picture leads to one more try without pictures")
     setup.script->steps.push_back(replyWith(asking({AiToolCall{.id = u"a"_s, .name = u"get_frame"_s}})));
     setup.script->steps.push_back(replyWith(
         AiReply{.status = 400,
-                .problem = u"The service did not accept the request (HTTP 400). The service says: image_url is only "
-                           "supported by certain models."_s,
+                .problem = u"The service did not accept the request (HTTP 400)."_s,
+                .detail = u"image_url is only supported by certain models."_s,
                 .serviceSaid = u"image_url is only supported by certain models."_s,
                 .rejectedPictures = true}));
     setup.script->steps.push_back(replyWith(answer(u"I cannot see pictures, but here is an idea."_s)));
@@ -415,17 +415,20 @@ TEST_CASE("R11: a 400 about something other than pictures ends the question with
     setup.script->steps.push_back(replyWith(asking({AiToolCall{.id = u"a"_s, .name = u"get_frame"_s}})));
     setup.script->steps.push_back(replyWith(AiReply{
         .status = 400,
-        .problem = u"The service did not accept the request (HTTP 400). The service says: tool_choice 'required' is "
-                   "not supported."_s,
+        .problem = u"The service did not accept the request (HTTP 400)."_s,
+        .detail = u"tool_choice 'required' is not supported."_s,
         .code = u"invalid_request_error"_s,
         .serviceSaid = u"tool_choice 'required' is not supported."_s}));
     REQUIRE(setup.conversation.send(u"What is on the screen?"_s));
     CHECK(setup.script->requests.size() == 2);
     CHECK(setup.script->requests[1].pictures);
     CHECK(setup.kind(setup.conversation.count() - 1) == u"problem");
-    CHECK(setup.role(setup.conversation.count() - 1, AiConversation::TextRole)
+    CHECK(setup.role(setup.conversation.count() - 1, AiConversation::DetailRole)
               .toString()
               .contains(u"tool_choice"));
+    CHECK_FALSE(setup.role(setup.conversation.count() - 1, AiConversation::TextRole)
+                     .toString()
+                     .contains(u"tool_choice"));
     CHECK_FALSE(setup.conversation.busy());
 }
 
@@ -435,8 +438,8 @@ TEST_CASE("R11: the retry without pictures says why, in the service's own words"
     setup.script->steps.push_back(replyWith(asking({AiToolCall{.id = u"a"_s, .name = u"get_frame"_s}})));
     setup.script->steps.push_back(replyWith(
         AiReply{.status = 400,
-                .problem = u"The service did not accept the request (HTTP 400). The service says: image_url is not "
-                           "supported."_s,
+                .problem = u"The service did not accept the request (HTTP 400)."_s,
+                .detail = u"image_url is not supported."_s,
                 .code = u"invalid_request_error"_s,
                 .serviceSaid = u"image_url is not supported."_s,
                 .rejectedPictures = true}));
@@ -446,7 +449,7 @@ TEST_CASE("R11: the retry without pictures says why, in the service's own words"
     CHECK_FALSE(setup.script->requests[2].pictures);
     REQUIRE(setup.kind(setup.conversation.count() - 2) == u"notice");
     const QString notice = setup.role(setup.conversation.count() - 2, AiConversation::TextRole).toString();
-    CHECK(notice.contains(u"image_url is not supported."));
+    CHECK_FALSE(notice.contains(u"image_url is not supported."));
     CHECK(setup.kind(setup.conversation.count() - 1) == u"assistant");
 }
 
@@ -456,8 +459,8 @@ TEST_CASE("ADR-0099 2026-11-13: a question after one the service refused asks wi
     setup.script->steps.push_back(replyWith(asking({AiToolCall{.id = u"a"_s, .name = u"get_frame"_s}})));
     setup.script->steps.push_back(replyWith(
         AiReply{.status = 400,
-                .problem = u"The service did not accept the request (HTTP 400). The service says: image_url is only "
-                           "supported by certain models."_s,
+                .problem = u"The service did not accept the request (HTTP 400)."_s,
+                .detail = u"image_url is only supported by certain models."_s,
                 .serviceSaid = u"image_url is only supported by certain models."_s,
                 .rejectedPictures = true}));
     setup.script->steps.push_back(replyWith(answer(u"I cannot see pictures, but here is an idea."_s)));

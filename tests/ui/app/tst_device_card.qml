@@ -28,6 +28,7 @@ Item {
                 meta: "Android 14",
                 problem: "",
                 action: "",
+                problemDetail: "",
                 guide: "",
                 help: "",
                 stage: -1,

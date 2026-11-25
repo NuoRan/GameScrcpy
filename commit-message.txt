@@ -1,0 +1,8 @@
+Problem texts by code, not by English words
+
+The capture card's decoder now carries a code for each failure instead of
+only an English sentence, so the card, MJPEG and H.264 troubles are named
+from the code and the English stays as the detail. The capture card's own
+sound trouble and the Bluetooth scan trouble have codes too. This removes
+ProblemText::forCapture(QString), which guessed the code from an English
+prefix.

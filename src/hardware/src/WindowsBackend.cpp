@@ -43,6 +43,7 @@ struct Shared {
     std::vector<DeviceInfo> wired;
     std::map<std::string, DeviceInfo, std::less<>> seen;
     std::string scanProblem;
+    ScanProblem scanProblemCode = ScanProblem::None;
     std::function<void()> changed;
 
     void notify()
@@ -159,12 +160,14 @@ public:
             {
                 const std::scoped_lock lock(m_shared->mutex);
                 m_shared->scanProblem = std::move(problem);
+                m_shared->scanProblemCode = m_shared->scanProblem.empty() ? ScanProblem::None : ScanProblem::Bluetooth;
             }
             m_shared->notify();
         });
         if (!taken && on) {
             const std::scoped_lock lock(m_shared->mutex);
             m_shared->scanProblem = "the hardware thread was closed, so Bluetooth scanning did not start";
+            m_shared->scanProblemCode = ScanProblem::ThreadClosed;
         }
     }
 
@@ -172,6 +175,12 @@ public:
     {
         const std::scoped_lock lock(m_shared->mutex);
         return m_shared->scanProblem;
+    }
+
+    [[nodiscard]] ScanProblem scanProblemCode() const override
+    {
+        const std::scoped_lock lock(m_shared->mutex);
+        return m_shared->scanProblemCode;
     }
 
     void open(OpenRequest request, Opened done) override

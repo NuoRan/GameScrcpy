@@ -17,6 +17,7 @@ Card {
     required property string meta
     required property string problem
     required property string action
+    required property string problemDetail
     required property string guide
     required property string help
     required property int stage
@@ -404,13 +405,22 @@ Card {
                 Text {
                     Layout.fillWidth: true
                     Layout.topMargin: Theme.space.xs
-                    visible: card.problem !== ""
+                    visible: card.problem !== "" && card.problemDetail === ""
                     textFormat: Text.PlainText
                     text: card.problem
                     color: card.failed ? Theme.colors.dangerText : Theme.colors.warningText
                     font.pixelSize: Theme.type.body.size
                     font.weight: Font.Medium
                     wrapMode: Text.Wrap
+                }
+
+                InlineAlert {
+                    objectName: "cardProblemDetail"
+                    Layout.fillWidth: true
+                    visible: card.problemDetail !== ""
+                    tone: card.failed ? "bad" : "warn"
+                    title: card.problem
+                    technicalDetail: card.problemDetail
                 }
 
                 Text {

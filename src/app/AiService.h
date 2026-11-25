@@ -102,6 +102,7 @@ struct AiReply {
     AiUsage usage;
     int status = 0;
     QString problem;
+    QString detail;
     QString code;
     QString serviceSaid;
     bool rejectedPictures = false;
@@ -171,7 +172,8 @@ public:
 [[nodiscard]] int aiPictureCount(const AiRequest& request);
 [[nodiscard]] AiReply aiReplyOf(AiKind kind, const QByteArray& body);
 [[nodiscard]] AiReply aiFailure(int status, const QByteArray& body);
-[[nodiscard]] QString aiNetworkProblem(int error, const QString& host, const QString& detail);
+[[nodiscard]] QString aiNetworkProblem(int error, const QString& host);
+[[nodiscard]] AiReply aiNetworkFailure(int error, const QString& host, const QString& detail);
 [[nodiscard]] QString aiUnreadable();
 [[nodiscard]] QString aiContentText(const QJsonArray& content);
 [[nodiscard]] QVariantList aiBlocks(const QString& text);
@@ -266,6 +268,7 @@ private:
     QString m_stop;
     AiUsage m_usage;
     QString m_problem;
+    QString m_problemDetail;
     QString m_code;
     qsizetype m_readCharacters = 0;
     int m_unreadable = 0;

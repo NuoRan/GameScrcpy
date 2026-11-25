@@ -251,13 +251,24 @@ SettingsSheet {
         }
 
         SettingsRow {
+            objectName: "captureSoundRow"
             width: parent.width
             divider: true
             title: qsTr("Sound")
             note: sheet.device !== null && sheet.device.connected && sheet.capture.sound === true
                   && sheet.capture.soundFound !== true
+                  && (sheet.capture.soundProblemDetail ?? "") === ""
                   ? ((sheet.capture.soundProblem ?? "") !== "" ? sheet.capture.soundProblem
                                                               : qsTr("No sound device of its own was found")) : ""
+
+            below: InlineAlert {
+                objectName: "captureSoundProblem"
+                width: parent ? parent.width : implicitWidth
+                visible: (sheet.capture.soundProblemDetail ?? "") !== ""
+                tone: "warn"
+                title: sheet.capture.soundProblem ?? ""
+                technicalDetail: sheet.capture.soundProblemDetail ?? ""
+            }
 
             Switch {
                 id: soundSwitch

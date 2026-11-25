@@ -782,6 +782,8 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
         return advice ? advice->problem : QString();
     case ActionRole:
         return advice ? advice->action : QString();
+    case ProblemDetailRole:
+        return advice ? advice->detail : QString();
     case CanConnectRole:
         return canConnect(row);
     case ConnectedRole:
@@ -1030,7 +1032,8 @@ QVariantMap DeviceManager::leadDevice() const
             {QStringLiteral("vendor"), vendorOf(*lead)},
             {QStringLiteral("guide"), guideOf(*lead)},
             {QStringLiteral("problem"), advice ? advice->problem : QString()},
-            {QStringLiteral("action"), advice ? advice->action : QString()}};
+            {QStringLiteral("action"), advice ? advice->action : QString()},
+            {QStringLiteral("problemDetail"), advice ? advice->detail : QString()}};
 }
 
 bool DeviceManager::canConnect(const Row& row) const
@@ -1922,6 +1925,7 @@ QHash<int, QByteArray> DeviceManager::roleNames() const
 {
     return {{SerialRole, "serial"},         {NameRole, "name"},           {DeviceStateRole, "deviceState"},
             {StatusRole, "status"},         {ProblemRole, "problem"},     {ActionRole, "action"},
+            {ProblemDetailRole, "problemDetail"},
             {CanConnectRole, "canConnect"}, {ConnectedRole, "connected"}, {BusyRole, "busy"},
             {AudioRole, "audio"},           {MutedRole, "muted"},         {VolumeRole, "volume"},
             {DiagnosticsRole, "diagnostics"},   {ScreenControlRole, "screenControl"},
@@ -10675,6 +10679,7 @@ QVariantMap DeviceManager::captureState(const Row& row) const
             {QStringLiteral("sound"), wanted.sound},
             {QStringLiteral("soundFound"), state.feed != nullptr && state.feed->sound()},
             {QStringLiteral("soundProblem"), state.feed != nullptr ? state.feed->soundProblem() : QString()},
+            {QStringLiteral("soundProblemDetail"), state.feed != nullptr ? state.feed->soundProblemDetail() : QString()},
             {QStringLiteral("formatNote"), state.feed != nullptr ? state.feed->formatNote() : QString()},
             {QStringLiteral("encoderHardware"),
              encoderHardware ? QVariant(*encoderHardware) : QVariant()},
@@ -10698,9 +10703,10 @@ std::optional<Advice> DeviceManager::captureAdviceOf(const Row& row) const
         if (code != capture::CaptureProblem::None) {
             message = ProblemText::forCapture(code, detail);
         } else {
-            message = detail.isEmpty() ? ProblemText::of("capture.card-not-opened") : ProblemText::forCapture(detail);
+            message = detail.isEmpty() ? ProblemText::of("capture.card-not-opened")
+                                       : ProblemText::of("capture.not-started", {}, detail);
         }
-        return Advice{message.summary, captureRecovery(row)};
+        return Advice{message.summary, captureRecovery(row), message.detail};
     }
     if (row.session().phase == session::SessionPhase::Reconnecting) {
         return Advice{tr("The capture card was disconnected"),

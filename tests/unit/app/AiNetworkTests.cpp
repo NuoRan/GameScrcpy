@@ -182,7 +182,8 @@ TEST_CASE("an HTTP error from the service becomes its own sentence")
     REQUIRE(gs::test::waitUntil([&outcome] { return outcome.reply.has_value(); }));
     CHECK(outcome.reply->status == 401);
     CHECK(outcome.reply->problem.contains(u"HTTP 401"));
-    CHECK(outcome.reply->problem.contains(u"Incorrect API key provided"));
+    CHECK_FALSE(outcome.reply->problem.contains(u"Incorrect API key provided"));
+    CHECK(outcome.reply->detail.contains(u"Incorrect API key provided"));
     CHECK(outcome.reply->code == u"invalid_api_key");
     CHECK_FALSE(service.head.toLower().contains("authorization"));
 }

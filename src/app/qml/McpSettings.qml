@@ -23,6 +23,14 @@ SettingCard {
         fact: McpServer.problem !== "" ? McpServer.problem
               : McpServer.connected.length > 0 ? qsTr("Connected now: %1").arg(McpServer.connected.join(qsTr(", ", "list separator")))
               : ""
+        below: InlineAlert {
+            objectName: "mcpProblem"
+            width: parent ? parent.width : implicitWidth
+            visible: McpServer.problemDetail !== ""
+            tone: "warn"
+            title: McpServer.problem
+            technicalDetail: McpServer.problemDetail
+        }
     }
 
     SettingsRow {

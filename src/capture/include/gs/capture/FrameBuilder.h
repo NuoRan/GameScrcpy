@@ -60,6 +60,7 @@ public:
     void build(const CaptureSample& sample);
     void reset();
     [[nodiscard]] std::string problem() const;
+    [[nodiscard]] CaptureProblem problemCode() const;
     [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> problemSince() const;
     [[nodiscard]] std::uint64_t dropped() const noexcept;
     [[nodiscard]] std::uint16_t session() const noexcept;

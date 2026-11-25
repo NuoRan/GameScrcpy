@@ -3,6 +3,7 @@
 #include "AppSettings.h"
 #include "McpDrafts.h"
 #include "McpGuides.h"
+#include "ProblemText.h"
 #include "QtConversions.h"
 
 #include <gs/base/BuildInfo.h>
@@ -495,9 +496,10 @@ void McpServer::apply()
 void McpServer::start()
 {
     m_problem.clear();
+    m_problemDetail.clear();
     if (pipeTaken(m_pipe)) {
-        m_problem = tr("Another program already uses the connection point %1, so AI clients cannot reach GameScrcpy")
-                        .arg(m_pipe);
+        m_problem = ProblemText::of("mcp.pipe-taken", {m_pipe}).summary;
+        m_problemDetail = m_pipe;
         qWarning("mcp: the pipe %s is open in another program; not listening", qUtf8Printable(m_pipe));
         emit stateChanged();
         return;
@@ -506,7 +508,8 @@ void McpServer::start()
     if (m_server.listen(m_pipe)) {
         qInfo("mcp: listening for AI clients on the pipe %s", qUtf8Printable(m_pipe));
     } else {
-        m_problem = tr("AI clients cannot connect: %1").arg(m_server.errorString());
+        m_problem = ProblemText::of("mcp.listen-failed").summary;
+        m_problemDetail = m_server.errorString();
         qWarning("mcp: cannot listen on the pipe %s: %s", qUtf8Printable(m_pipe),
                  qUtf8Printable(m_server.errorString()));
     }
@@ -517,6 +520,7 @@ void McpServer::stop()
 {
     m_server.close();
     m_problem.clear();
+    m_problemDetail.clear();
     std::vector<quint64> numbers;
     for (const auto& session : m_sessions) {
         numbers.push_back(session->number);

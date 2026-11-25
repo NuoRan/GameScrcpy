@@ -5,6 +5,7 @@
 #include <QCoreApplication>
 
 #include <algorithm>
+#include <vector>
 
 namespace gs::app {
 
@@ -101,10 +102,22 @@ constexpr Template kTemplates[] = {
     {"GS0010", QT_TRANSLATE_NOOP("Problem", "a line break follows this <T> assertion, so erasing it would change the meaning; use 'as T' instead"), 0},
 };
 
+const std::span<const Template> allTemplates() noexcept
+{
+    static const std::vector<Template> merged = [] {
+        std::vector<Template> made(std::begin(kTemplates), std::end(kTemplates));
+        const std::span<const Template> devices = deviceProblemTemplates();
+        made.insert(made.end(), devices.begin(), devices.end());
+        return made;
+    }();
+    return merged;
+}
+
 const Template* find(std::string_view code)
 {
-    const auto found = std::ranges::find(kTemplates, code, &Template::code);
-    return found == std::end(kTemplates) ? nullptr : &*found;
+    const std::span<const Template> entries = allTemplates();
+    const auto found = std::ranges::find(entries, code, &Template::code);
+    return found == entries.end() ? nullptr : &*found;
 }
 
 }
@@ -185,43 +198,30 @@ ProblemText::Message ProblemText::forCapture(const capture::CaptureProblem probl
         return of("capture.device-open", {}, english);
     case capture::CaptureProblem::DeviceStopped:
         return of("capture.device-stopped", {}, english);
+    case capture::CaptureProblem::DeviceStoppedPictures:
+        return of("capture.device-stopped-pictures", {}, english);
     case capture::CaptureProblem::DeviceNoPicture:
         return of("capture.device-no-picture", {}, english);
     case capture::CaptureProblem::DeviceRead:
         return of("capture.device-read", {}, english);
     case capture::CaptureProblem::FormatRefused:
         return of("capture.not-started", {}, english);
+    case capture::CaptureProblem::MjpegMissing:
+        return of("capture.mjpeg-missing", {}, english);
+    case capture::CaptureProblem::MjpegStart:
+        return of("capture.mjpeg-start", {}, english);
+    case capture::CaptureProblem::MjpegSize:
+        return of("capture.mjpeg-size", {}, english);
+    case capture::CaptureProblem::MjpegFormat:
+        return of("capture.mjpeg-format", {}, english);
+    case capture::CaptureProblem::MjpegRefused:
+        return of("capture.mjpeg-refused", {}, english);
+    case capture::CaptureProblem::MjpegHandover:
+        return of("capture.mjpeg-handover", {}, english);
+    case capture::CaptureProblem::DecoderFailed:
+        return of("capture.decoder-failed", {}, english);
     }
     return {};
-}
-
-ProblemText::Message ProblemText::forCapture(const QString& english)
-{
-    struct Known {
-        const char* english;
-        const char* code;
-    };
-    static constexpr Known kKnown[] = {
-        {"Media Foundation is not available", "capture.mf-missing"},
-        {"the MJPEG decoder refused a picture", "capture.mjpeg-refused"},
-        {"no MJPEG decoder is installed", "capture.mjpeg-missing"},
-        {"the MJPEG decoder cannot be started", "capture.mjpeg-start"},
-        {"the MJPEG decoder does not take this picture size", "capture.mjpeg-size"},
-        {"the MJPEG decoder gives neither NV12 nor YUY2", "capture.mjpeg-format"},
-        {"the picture cannot be handed to the MJPEG decoder", "capture.mjpeg-handover"},
-        {"the capture device cannot be opened", "capture.device-open"},
-        {"the capture device stopped giving pictures", "capture.device-stopped-pictures"},
-        {"the capture device stopped", "capture.device-stopped"},
-        {"the picture of the capture device cannot be read", "capture.device-read"},
-        {"the capture device gives no picture", "capture.device-no-picture"},
-        {"the sound of the capture device stopped", "capture.sound-stopped"},
-    };
-    for (const Known& known : kKnown) {
-        if (english.startsWith(QLatin1StringView(known.english))) {
-            return of(known.code, {}, english);
-        }
-    }
-    return of("capture.not-started", {}, english);
 }
 
 std::span<const ProblemText::Template> ProblemText::templates() noexcept

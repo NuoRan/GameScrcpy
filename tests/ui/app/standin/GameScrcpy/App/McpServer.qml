@@ -4,6 +4,7 @@ import QtQuick
 
 QtObject {
     property string problem: ""
+    property string problemDetail: ""
     property var connected: []
     property var clients: []
     property var allowedNow: []

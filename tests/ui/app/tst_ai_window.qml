@@ -223,7 +223,7 @@ Item {
             AiChats.conversation.append({
                 kind: "tool", text: "", blocks: [], title: "write_profile", input: "{}",
                 output: "", running: false, failed: false, seconds: 0, changes: "", run: {},
-                decided: "", awaiting: true
+                decided: "", awaiting: true, detail: ""
             })
             const panel = makePanel()
             const card = findChild(panel, "aiPermission")
