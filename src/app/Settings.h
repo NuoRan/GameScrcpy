@@ -1068,7 +1068,6 @@ struct Entry {
 [[nodiscard]] const Entry* findSetting(std::string_view path);
 [[nodiscard]] std::optional<Value> valueOf(const Settings& settings, std::string_view path);
 [[nodiscard]] bool assign(Settings& settings, std::string_view path, const Value& value);
-[[nodiscard]] std::int32_t recordingLimitMinutes(const Capture& capture);
 
 inline constexpr std::string_view kDevicesFormat = "gamescrcpy.devices";
 inline constexpr int kDevicesVersion = 1;
