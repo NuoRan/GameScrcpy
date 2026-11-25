@@ -19,10 +19,6 @@ namespace gs::app {
 
 namespace {
 
-constexpr int kGestureShift = 48;
-constexpr std::uint64_t kGestureSlots = 255;
-constexpr quint64 kShownIds = (quint64{1} << 32) - 1;
-constexpr quint64 kFirstShown = (quint64{1} << 53) - (quint64{1} << 32);
 constexpr std::size_t kMostStops = 3;
 constexpr Microseconds kStopWindow = std::chrono::minutes{1};
 constexpr auto kRestartDelay = std::chrono::milliseconds{1000};
@@ -267,7 +263,7 @@ std::unique_ptr<ScriptRuntime> ExtensionLogic::startScript(const ExtensionScript
         source.serial = phone->serial;
         source.snapshots = phone->snapshots;
         source.followsProfile = true;
-        source.gestureOffset = nextGestureOffset();
+        source.gestureScope = gs::app::nextGestureScope();
         lane = phone->lane();
     } else {
         source.device = QStringLiteral("GameScrcpy");
@@ -529,16 +525,13 @@ void ExtensionLogic::stopExtension(const QString& id, const QString& name)
     emit stoppedWorking(id, name);
 }
 
-std::uint64_t ExtensionLogic::nextGestureOffset()
-{
-    m_lastSlot = m_lastSlot % kGestureSlots + 1;
-    return m_lastSlot << kGestureShift;
-}
-
 quint64 ExtensionLogic::nextShown()
 {
-    m_lastShown = m_lastShown % kShownIds + 1;
-    return kFirstShown + m_lastShown;
+    ++m_lastShown;
+    if (m_lastShown == 0) {
+        ++m_lastShown;
+    }
+    return m_lastShown;
 }
 
 }

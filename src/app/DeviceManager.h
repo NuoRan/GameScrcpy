@@ -9,11 +9,13 @@
 #include "ControlChannel.h"
 #include "DeviceBatch.h"
 #include "DeviceCommands.h"
+#include "DeviceIdentity.h"
 #include "DeviceLinkFacts.h"
 #include "DeviceReach.h"
 #include "FailureAdvice.h"
 #include "FileTransfers.h"
 #include "FilterBudget.h"
+#include "IdSpaces.h"
 #include "LatencyMeter.h"
 #include "NoticeGate.h"
 #include "PictureTouch.h"
@@ -93,8 +95,6 @@ class ForegroundWatcher;
 }
 
 namespace gs::app {
-
-enum class RowSource : std::uint8_t { Adb, Aoa, Capture, Provided, Transported, Demo, AppDisplay };
 
 class AppActions;
 enum class PackageAction : std::uint8_t;
@@ -214,6 +214,9 @@ public:
         TransportedRole,
         WatchRole,
         UnavailableRole,
+        SourceRole,
+        InstanceRole,
+        SourceExtensionRole,
     };
     Q_ENUM(Role)
 
@@ -276,6 +279,7 @@ public:
     [[nodiscard]] AppAvailability appAvailability(const QString& serial) const;
     bool requestApps(const QString& serial, std::uint32_t requestId);
     bool requestAppIcon(const QString& serial, std::uint32_t requestId, const QString& package, int sizePx);
+    [[nodiscard]] std::uint32_t nextBulkRequest();
     void launchApp(const QString& serial, const QString& package, const QString& label, bool independent,
                    const QString& target = {});
     Q_INVOKABLE void openDesktop(const QString& serial);
@@ -467,7 +471,6 @@ private:
         QString progress;
         QDateTime started;
         int attempt = 0;
-        std::set<quint64> drawings;
         std::function<void(const LogicReport&)> reported;
         std::function<void(const QString&, const QString&)> ended;
         bool scheduled = false;
@@ -526,6 +529,8 @@ private:
         quint64 rowId = 0;
         QString serial;
         RowSource source = RowSource::Adb;
+        QString usbSerial;
+        int instance = 0;
         QString model;
         adb::DeviceState state = adb::DeviceState::Unknown;
         DeviceReach reach = DeviceReach::Offline;
@@ -613,6 +618,7 @@ private:
             std::shared_ptr<const input::Profile> profile;
         };
         std::optional<PendingSave> pendingSave;
+        quint64 pendingShown = 0;
         bool prompting = false;
         bool focused = false;
         std::function<void()> toastAction;
@@ -687,8 +693,11 @@ private:
                    std::shared_ptr<const input::Profile> profile);
     void finishSave(Row& row, bool confirmed);
     void askToRead(const QString& serial, ScriptRuntime& runtime);
-    [[nodiscard]] bool answerRead(const QString& serial, quint64 request, const QString& json);
+    [[nodiscard]] bool answerRead(quint64 shown, const QString& json);
     void dropReadAsk(const ScriptRuntime* runtime);
+    [[nodiscard]] quint64 showShown(ShownKind kind, quint64 owner, const QString& serial, quint64 request);
+    void withdrawShown(quint64 shown);
+    void dropShown(ShownKind kind, quint64 owner);
     void writeClipboardFor(const QString& serial, ScriptRuntime& runtime, quint64 request, const QString& text);
     void phoneClipboardRead(SessionController* controller, bool ok, const QString& text);
     [[nodiscard]] QString logicFolderOf(const Row& row) const;
@@ -714,7 +723,8 @@ private:
     void identify(Row& row);
     void identified(const QString& serial, const std::optional<adb::DeviceInfo>& info, const QString& problem);
     void adoptDeviceIdMapping(const QString& serial, const QString& deviceId);
-    [[nodiscard]] QString deviceIdOf(const QString& serial) const;
+    [[nodiscard]] DeviceRef refOf(const Row& row) const;
+    [[nodiscard]] QString deviceIdOf(const DeviceRef& ref) const;
     void openMirror(Row& row);
     void showLatencyTest(Row& row);
     void stepAside(MirrorWindow& window) const;
@@ -922,11 +932,12 @@ private:
     struct ReadAsk {
         ScriptRuntime* runtime = nullptr;
         QString serial;
-        quint64 request = 0;
+        quint64 shown = 0;
         QPointer<MirrorWindow> mirror;
     };
     std::vector<ReadAsk> m_readAsks;
-    quint64 m_nextReadAsk = 0;
+    ShownIds m_shown;
+    BulkIds m_bulk;
     bool m_keyHints = true;
     std::unique_ptr<platform::ForegroundWatcher> m_foreground;
     std::unique_ptr<platform::TrayNotice> m_tray;
@@ -990,7 +1001,6 @@ private:
     std::map<std::string, platform::UsbDriver> m_usbDrivers;
     Recordings* m_recordings = nullptr;
     ScreenshotWaits m_screenshots;
-    std::uint32_t m_lastScreenshot = 0;
     std::unique_ptr<SystemPanelService> m_panels;
     DeviceBatch* m_batch = nullptr;
     SyncGroups m_sync;

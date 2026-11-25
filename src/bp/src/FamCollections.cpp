@@ -1,5 +1,6 @@
 #include "Families.h"
 
+#include "gs/bp/RuleText.h"
 #include "gs/bp/Types.h"
 
 #include <algorithm>
@@ -52,8 +53,7 @@ bool countOutOfRange(const Node& node, int least, int most)
 
 std::string countRangeText(const Context& context, int least, int most)
 {
-    return fillTemplate(nodeText(context, "diag:countRange", "The count must be from %1 to %2"),
-                        std::to_string(least), std::to_string(most));
+    return ruleText(context.labels, "bp.countRange", {std::to_string(least), std::to_string(most)});
 }
 
 bool ourNode(const Node& node)
@@ -732,19 +732,15 @@ FamilyEdit collectionsEdit(Asset& asset, Graph& graph, Node& node, const std::st
 void collectionsCheck(const Asset&, const Graph& graph, const Node& node, const Context& context,
                       std::vector<Diagnostic>& out)
 {
+    static_cast<void>(context);
     if (!mine(node.type)) {
         return;
     }
     int least = 0;
     int most = 0;
     if (countRange(node.type, least, most) && countOutOfRange(node, least, most)) {
-        Diagnostic range;
-        range.severity = Severity::Error;
-        range.code = "bp.countRange";
-        range.graph = graph.id;
-        range.node = node.id;
-        range.text = countRangeText(context, least, most);
-        out.push_back(std::move(range));
+        out.push_back(ruleProblem(Severity::Error, "bp.countRange", graph.id, node.id, {},
+                                  {std::to_string(least), std::to_string(most)}));
         return;
     }
     std::string pin;
@@ -763,14 +759,7 @@ void collectionsCheck(const Asset&, const Graph& graph, const Node& node, const 
     if (at == node.values.end() || !at->is_number() || at->get<double>() >= 0) {
         return;
     }
-    Diagnostic made;
-    made.severity = Severity::Error;
-    made.code = "bp.collectionIndex";
-    made.graph = graph.id;
-    made.node = node.id;
-    made.pin = pin;
-    made.text = label(context, "diag:collectionIndex", "The index must be 0 or more");
-    out.push_back(std::move(made));
+    out.push_back(ruleProblem(Severity::Error, "bp.collectionIndex", graph.id, node.id, pin, {}));
 }
 
 bool collectionsHides(std::string_view member)

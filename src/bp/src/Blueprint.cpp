@@ -2,6 +2,7 @@
 
 #include "gs/bp/Nodes.h"
 #include "gs/bp/References.h"
+#include "gs/bp/RuleText.h"
 #include "gs/bp/Starter.h"
 
 #include <algorithm>
@@ -115,12 +116,12 @@ bool controlInfoMissing(const Asset& asset, const Context& environment)
 std::string controlNotReadyText(const Context& environment)
 {
     if (environment.labels != nullptr) {
-        std::string made = environment.labels->text("diag:controlNotReady");
+        std::string made = environment.labels->rule("bp.controlNotReady");
         if (!made.empty()) {
             return made;
         }
     }
-    return "The details of this component have not arrived yet; the blueprint shows its events once they do";
+    return ruleSentence("bp.controlNotReady", {});
 }
 
 }
@@ -205,12 +206,9 @@ const std::vector<Diagnostic>& Blueprint::diagnostics() const
         m_diagnostics = validate(asset(), context());
         m_diagnostics->insert(m_diagnostics->end(), m_interfaceProblems.begin(), m_interfaceProblems.end());
         if (emptyStarter(*m_asset) && awaitsControl()) {
-            m_diagnostics->push_back(Diagnostic{.severity = Severity::Warning,
-                                                .code = "bp.controlNotReady",
-                                                .graph = mainPage(),
-                                                .node = {},
-                                                .pin = {},
-                                                .text = controlNotReadyText(context())});
+            Diagnostic made = ruleProblem(Severity::Warning, "bp.controlNotReady", mainPage(), {}, {}, {});
+            made.text = controlNotReadyText(context());
+            m_diagnostics->push_back(std::move(made));
         }
     }
     return *m_diagnostics;

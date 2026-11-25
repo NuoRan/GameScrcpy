@@ -1341,7 +1341,7 @@ controls.fire.onPress(() => {
                                           .device = QStringLiteral("test phone"),
                                           .deviceKey = QStringLiteral("test-phone"),
                                           .task = true,
-                                          .gestureOffset = std::uint64_t{1} << 56},
+                                          .gestureScope = 7},
                               std::make_shared<TaskLane>(std::make_shared<FakeLane>(rig, setup.phone.channel)),
                               store.folder());
         QObject::connect(&running, &ScriptRuntime::appRequested,
@@ -1744,7 +1744,7 @@ log.info("logic holds");
                                           .device = QStringLiteral("test phone"),
                                           .deviceKey = QStringLiteral("test-phone"),
                                           .task = true,
-                                          .gestureOffset = std::uint64_t{1} << 56},
+                                          .gestureScope = 7},
                               std::make_shared<TaskLane>(std::make_shared<FakeLane>(rig, setup.phone.channel)),
                               store.folder());
         REQUIRE(rig.until([&] { return downs(setup.phone.sink, true) == 2; }));
@@ -1797,7 +1797,7 @@ TEST_CASE("a task hears the phone's components and its own keys without taking t
                                       .device = QStringLiteral("test phone"),
                                       .deviceKey = QStringLiteral("test-phone"),
                                       .task = true,
-                                      .gestureOffset = std::uint64_t{1} << 56},
+                                      .gestureScope = 7},
                           std::make_shared<TaskLane>(std::make_shared<FakeLane>(rig, setup.phone.channel)),
                           store.folder());
     REQUIRE(rig.until([&] { return setup.lines.has(id, QStringLiteral("ready jump,fire,probe")); }));
@@ -1841,7 +1841,7 @@ TEST_CASE("a task's profile.current() names the phone's profile and follows it t
                                       .device = QStringLiteral("test phone"),
                                       .deviceKey = QStringLiteral("test-phone"),
                                       .task = true,
-                                      .gestureOffset = std::uint64_t{1} << 56},
+                                      .gestureScope = 7},
                           std::make_shared<TaskLane>(std::make_shared<FakeLane>(rig, setup.phone.channel)),
                           store.folder());
     running.setProfileFact(QStringLiteral("shooter"), QStringLiteral("Shooter"));

@@ -96,7 +96,7 @@ struct LogicSource {
     bool task = false;
     std::string taskParams = "null";
     std::string taskHandler = "default";
-    std::uint64_t gestureOffset = 0;
+    std::uint64_t gestureScope = 0;
     QString extension;
     std::vector<std::string> permissions;
     bool followsProfile = false;

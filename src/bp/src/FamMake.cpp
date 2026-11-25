@@ -3,6 +3,7 @@
 #include "CodeTypes.h"
 
 #include "gs/bp/Api.h"
+#include "gs/bp/RuleText.h"
 #include "gs/bp/Types.h"
 
 #include <algorithm>
@@ -273,9 +274,8 @@ bool dataSpec(const Asset& asset, const Node& node, const Context& context, Node
         }
     }
     if (!shape.known) {
-        spec.problem = name.empty()
-                           ? nodeText(context, "diag:noShape", "Choose the type this block works with")
-                           : fillTemplate(nodeText(context, "diag:missingType", "The type “%1” does not exist"), name);
+        spec.problem = name.empty() ? ruleText(context.labels, "bp.noShape", {})
+                                    : ruleText(context.labels, "bp.missingType", {name});
     }
     return true;
 }
@@ -302,7 +302,7 @@ bool membersSpec(const Asset& asset, const Node& node, const Context& context, N
     }
     spec.outputs.push_back(dataPinOf("result", nodeText(context, "pin:result", "Result"), type, false, asset, context));
     if (shape == nullptr) {
-        spec.problem = fillTemplate(nodeText(context, "diag:missingType", "The type “%1” does not exist"), id);
+        spec.problem = ruleText(context.labels, "bp.missingType", {id});
     }
     return true;
 }
@@ -401,8 +401,7 @@ FamilyEdit makeEdit(Asset& asset, Graph&, Node& node, const std::string& field, 
     const StructDef* shape = findStruct(context, asset, textData(node, "struct"));
     if (shape == nullptr) {
         return {.handled = true,
-                .reason = fillTemplate(nodeText(context, "diag:missingType", "The type “%1” does not exist"),
-                                       textData(node, "struct"))};
+                .reason = ruleText(context.labels, "bp.missingType", {textData(node, "struct")})};
     }
     bool found = false;
     for (const Param& each : shape->fields) {
@@ -482,29 +481,22 @@ void makeCatalog(const Asset& asset, const Graph&, const Context& context, std::
 void makeCheck(const Asset& asset, const Graph& graph, const Node& node, const Context& context,
                std::vector<Diagnostic>& out)
 {
-    const auto report = [&graph, &node, &out](std::string_view code, std::string text) {
-        out.push_back(Diagnostic{.severity = Severity::Error,
-                                 .code = std::string(code),
-                                 .graph = graph.id,
-                                 .node = node.id,
-                                 .pin = std::string(),
-                                 .text = std::move(text)});
+    const auto report = [&graph, &node, &out](std::string_view code, std::vector<std::string> args) {
+        out.push_back(ruleProblem(Severity::Error, code, graph.id, node.id, {}, std::move(args)));
     };
     if (node.type == "make.object" || node.type == "break.object") {
         const std::string name = textData(node, "type");
         if (name.empty()) {
-            report("bp.noShape", nodeText(context, "diag:noShape", "Choose the type this block works with"));
+            report("bp.noShape", {});
         } else if (!isDataShape(context, name)) {
-            report("bp.missingType",
-                   fillTemplate(nodeText(context, "diag:missingType", "The type “%1” does not exist"), name));
+            report("bp.missingType", {name});
         }
         return;
     }
     if (node.type == "struct.setMembers") {
         const std::string id = textData(node, "struct");
         if (findStruct(context, asset, id) == nullptr) {
-            report("bp.missingType",
-                   fillTemplate(nodeText(context, "diag:missingType", "The type “%1” does not exist"), id));
+            report("bp.missingType", {id});
         }
     }
 }
@@ -515,8 +507,11 @@ bool makePure(Build& b, const Graph& graph, const Node& node)
         const std::string name = textData(node, "type");
         const Shape shape = shapeFor(b.context, name);
         if (!shape.known) {
-            errorAt(b, "bp.missingType", graph.id, node.id, "",
-                    "The type “{0}” is not a data shape of this version", name);
+            if (name.empty()) {
+                errorAt(b, "bp.noShape", graph.id, node.id, "", {});
+            } else {
+                errorAt(b, "bp.missingShape", graph.id, node.id, "", {name});
+            }
             put(b, "return {};");
             return true;
         }
@@ -534,8 +529,11 @@ bool makePure(Build& b, const Graph& graph, const Node& node)
         const std::string name = textData(node, "type");
         const Shape shape = shapeFor(b.context, name);
         if (!shape.known) {
-            errorAt(b, "bp.missingType", graph.id, node.id, "",
-                    "The type “{0}” is not a data shape of this version", name);
+            if (name.empty()) {
+                errorAt(b, "bp.noShape", graph.id, node.id, "", {});
+            } else {
+                errorAt(b, "bp.missingShape", graph.id, node.id, "", {name});
+            }
             put(b, "return {};");
             return true;
         }
@@ -559,7 +557,7 @@ bool makePure(Build& b, const Graph& graph, const Node& node)
     const std::string id = textData(node, "struct");
     const StructDef* shape = findStruct(b.context, b.asset, id);
     if (shape == nullptr) {
-        errorAt(b, "bp.missingType", graph.id, node.id, "", "The structure “{0}” does not exist", id);
+        errorAt(b, "bp.missingType", graph.id, node.id, "", {id});
         put(b, "return {};");
         return true;
     }

@@ -269,6 +269,10 @@ qt_add_qml_module(GameScrcpy
         DebugRecord.h
         DeviceIdentifier.cpp
         DeviceIdentifier.h
+        DeviceIdentity.cpp
+        DeviceIdentity.h
+        IdSpaces.cpp
+        IdSpaces.h
         DeviceManager.cpp
         DeviceManager.h
         DevicePresentation.cpp
@@ -641,6 +645,7 @@ qt_add_translations(GameScrcpy
     TS_FILES i18n/gamescrcpy_zh_CN.ts
     PLURALS_TS_FILE i18n/gamescrcpy_en.ts
     SOURCES "${PROJECT_SOURCE_DIR}/sdk/i18n/api-texts.js"
+            "${PROJECT_SOURCE_DIR}/src/bp/src/RuleTexts.cpp"
     RESOURCE_PREFIX /i18n
     LUPDATE_OPTIONS -no-obsolete -locations none -tr-function-alias QT_TRANSLATE_NOOP+=GS_TRANSLATE_NOOP
 )

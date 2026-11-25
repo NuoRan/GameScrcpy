@@ -2,6 +2,7 @@
 
 #include "JsDoc.h"
 
+#include <gs/bp/RuleText.h>
 #include <gs/tsstrip/Strip.h>
 #include <gs/tsstrip/Tokens.h>
 
@@ -220,18 +221,6 @@ constexpr std::string_view kUnbindType = "unbind.codeDispatcher";
     return nullptr;
 }
 
-void addDiagnostic(std::vector<Diagnostic>& out, std::string_view code, std::string_view graph, std::string_view node,
-                   std::string text)
-{
-    Diagnostic made;
-    made.severity = Severity::Error;
-    made.code = std::string(code);
-    made.graph = std::string(graph);
-    made.node = std::string(node);
-    made.text = std::move(text);
-    out.push_back(std::move(made));
-}
-
 [[nodiscard]] bool optionalParam(const Param& param)
 {
     if (!param.extra.is_object()) {
@@ -290,12 +279,8 @@ void addDiagnostic(std::vector<Diagnostic>& out, std::string_view code, std::str
         spec.outputs.push_back(execPinOf("then", std::string()));
     }
     if (external == nullptr) {
-        spec.problem =
-            name.empty()
-                ? nodeText(context, "diag:noCodeDispatcher", "Choose the event dispatcher")
-                : fillTemplate(nodeText(context, "diag:missingDispatcher",
-                                        "The event dispatcher “%1” does not exist"),
-                               name);
+        spec.problem = name.empty() ? ruleText(context.labels, "bp.noCodeDispatcher", {})
+                                    : ruleText(context.labels, "bp.missingDispatcher", {name});
     }
     return true;
 }
@@ -359,9 +344,7 @@ FamilyEdit codeEventsEdit(Asset&, Graph&, Node& node, const std::string& field, 
     result.handled = true;
     const std::string name = value.is_string() ? value.get<std::string>() : std::string();
     if (!name.empty() && dispatcherOf(context, kCodeLibrary, name) == nullptr) {
-        result.reason = fillTemplate(nodeText(context, "diag:missingDispatcher",
-                                             "The event dispatcher “%1” does not exist"),
-                                     name);
+        result.reason = ruleText(context.labels, "bp.missingDispatcher", {name});
         return result;
     }
     if (!node.data.is_object()) {
@@ -383,17 +366,16 @@ bool codeEventsExec(Build& b, const Graph& graph, const Node& node, std::string_
     const External* external = dispatcherOf(b.context, file, name);
     if (external == nullptr) {
         if (name.empty()) {
-            errorAt(b, "bp.noCodeDispatcher", graph.id, node.id, "", "Choose the event dispatcher");
+            errorAt(b, "bp.noCodeDispatcher", graph.id, node.id, "", {});
         } else {
-            errorAt(b, "bp.missingDispatcher", graph.id, node.id, "",
-                    "The event dispatcher “%1” does not exist", name);
+            errorAt(b, "bp.missingDispatcher", graph.id, node.id, "", {name});
         }
         emitEnd(b);
         return true;
     }
     const auto imported = b.imports.find(file);
     if (imported == b.imports.end()) {
-        errorAt(b, "bp.missingMember", graph.id, node.id, "", "“%1” cannot be imported", file);
+        errorAt(b, "bp.missingImport", graph.id, node.id, "", {file});
         emitEnd(b);
         return true;
     }
@@ -426,20 +408,17 @@ bool codeEventsExec(Build& b, const Graph& graph, const Node& node, std::string_
 void codeEventsCheck(const Asset&, const Graph& graph, const Node& node, const Context& context,
                      std::vector<Diagnostic>& out)
 {
+    static_cast<void>(context);
     if (!dispatcherNodeType(node.type)) {
         return;
     }
     const std::string name = textData(node, "name");
     if (name.empty()) {
-        addDiagnostic(out, "bp.noCodeDispatcher", graph.id, node.id,
-                      nodeText(context, "diag:noCodeDispatcher", "Choose the event dispatcher"));
+        out.push_back(ruleProblem(Severity::Error, "bp.noCodeDispatcher", graph.id, node.id, {}, {}));
         return;
     }
     if (dispatcherOf(context, fileOf(node), name) == nullptr) {
-        addDiagnostic(out, "bp.missingDispatcher", graph.id, node.id,
-                      fillTemplate(nodeText(context, "diag:missingDispatcher",
-                                            "The event dispatcher “%1” does not exist"),
-                                   name));
+        out.push_back(ruleProblem(Severity::Error, "bp.missingDispatcher", graph.id, node.id, {}, {name}));
     }
 }
 

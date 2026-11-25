@@ -2,6 +2,7 @@
 
 #include "gs/bp/Api.h"
 #include "gs/bp/Nodes.h"
+#include "gs/bp/RuleText.h"
 #include "gs/bp/Rules.h"
 #include "gs/bp/Types.h"
 
@@ -580,10 +581,10 @@ Ordered Blueprint::graph(std::string_view page, const ViewState& state) const
         }
         return list;
     };
-    const auto problemOf = [&problems](std::string_view id) -> std::string {
+    const auto problemOf = [&problems, &context](std::string_view id) -> std::string {
         for (const Diagnostic& each : problems) {
             if (each.severity == Severity::Error && each.node == id) {
-                return each.text;
+                return ruleText(context.labels, each.code, each.args);
             }
         }
         return {};
@@ -1211,27 +1212,7 @@ Ordered Blueprint::catalog(std::string_view page, std::string_view node, std::st
 Ordered Blueprint::results() const
 {
     Ordered list = Ordered::array();
-    const Asset& asset = *m_asset;
-    const Context& context = *m_context;
     for (const Diagnostic& each : diagnostics()) {
-        std::string title;
-        std::string pageTitle;
-        if (!each.graph.empty()) {
-            if (const Graph* graph = findGraph(asset, each.graph)) {
-                pageTitle = graph->name;
-                if (!each.node.empty()) {
-                    if (const Node* node = findNode(*graph, each.node)) {
-                        title = specOf(asset, *graph, *node, context).title;
-                    }
-                }
-            }
-        }
-        if (title.empty() && !each.node.empty()) {
-            title = knownLabel(context, "node:unknown");
-            if (title.empty()) {
-                title = "Unknown Node";
-            }
-        }
         std::string detail;
         for (const std::string* part : {&each.code, &each.graph, &each.node, &each.pin}) {
             if (!part->empty()) {
@@ -1241,12 +1222,13 @@ Ordered Blueprint::results() const
         list.push_back({{"severity", each.severity == Severity::Error ? std::string("error") : std::string("warning")},
                         {"code", each.code},
                         {"page", each.graph},
-                        {"pageTitle", pageTitle},
+                        {"pageTitle", each.pageTitle},
                         {"node", each.node},
                         {"pin", each.pin},
-                        {"title", title},
+                        {"title", each.title},
                         {"detail", detail},
-                        {"text", each.text}});
+                        {"text", ruleText(m_context->labels, each.code, each.args)},
+                        {"arguments", each.args}});
     }
     return list;
 }

@@ -118,8 +118,6 @@ struct Fixture {
         labels.texts["node:codeDispatcherUnbind"] = "Unbind Event from %1";
         labels.texts["detail:codeDispatcher"] = "Event Dispatcher";
         labels.texts["detail:codeDispatcherNone"] = "None";
-        labels.texts["diag:noCodeDispatcher"] = "Choose the event dispatcher";
-        labels.texts["diag:missingDispatcher"] = "The event dispatcher “%1” does not exist";
         labels.texts["pin:event"] = "Event";
         labels.texts["badge:code"] = "Code";
         context->labels = &labels;

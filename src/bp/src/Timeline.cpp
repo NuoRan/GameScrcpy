@@ -1,5 +1,7 @@
 #include "TimelineShared.h"
 
+#include "gs/bp/RuleText.h"
+
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -22,13 +24,6 @@ std::string said(const Labels* labels, std::string_view key, std::string_view en
         }
     }
     return std::string(english);
-}
-
-void replaceMark(std::string& text, std::string_view mark, std::string_view value)
-{
-    if (const std::size_t at = text.find(mark); at != std::string::npos) {
-        text.replace(at, mark.size(), value);
-    }
 }
 
 std::string timelineNumber(double value)
@@ -105,13 +100,11 @@ std::string trackLabel(const TimelineTrack& track)
     return track.name.empty() ? track.id : track.name;
 }
 
-TimelineIssue issue(std::string key, std::string english, std::string first = {}, std::string second = {})
+TimelineIssue issue(std::string key, std::vector<std::string> args = {})
 {
     TimelineIssue made;
     made.key = std::move(key);
-    made.english = std::move(english);
-    made.first = std::move(first);
-    made.second = std::move(second);
+    made.args = std::move(args);
     return made;
 }
 
@@ -227,26 +220,25 @@ nlohmann::json timelineJson(const TimelineSpec& spec)
 std::optional<TimelineIssue> timelineIssue(const nlohmann::json& data)
 {
     if (!data.is_object()) {
-        return issue("reason:timelineData", "The timeline's settings cannot be read");
+        return issue("reason:timelineData");
     }
     if (const auto name = data.find("name"); name != data.end()
         && (!name->is_string() || name->get<std::string>().empty())) {
-        return issue("reason:timelineName", "A timeline needs a name");
+        return issue("reason:timelineName");
     }
     double length = 1;
     if (const auto value = data.find("length"); value != data.end()) {
         if (!value->is_number()) {
-            return issue("reason:timelineLength", "The timeline's length must be more than 0 seconds");
+            return issue("reason:timelineLength");
         }
         length = value->get<double>();
         if (!(length > 0) || !std::isfinite(length)) {
-            return issue("reason:timelineLength", "The timeline's length must be more than 0 seconds");
+            return issue("reason:timelineLength");
         }
     }
     for (const std::string_view flag : {"loop", "autoPlay"}) {
         if (const auto value = data.find(std::string(flag)); value != data.end() && !value->is_boolean()) {
-            return issue("reason:timelineFlag", "“%1” must be on or off",
-                         flag == "loop" ? "Loop" : "Auto Play");
+            return issue("reason:timelineFlag", {flag == "loop" ? "Loop" : "Auto Play"});
         }
     }
     const auto tracks = data.find("tracks");
@@ -254,97 +246,101 @@ std::optional<TimelineIssue> timelineIssue(const nlohmann::json& data)
         return std::nullopt;
     }
     if (!tracks->is_array()) {
-        return issue("reason:timelineTracks", "The tracks of the timeline cannot be read");
+        return issue("reason:timelineTracks");
     }
     if (static_cast<int>(tracks->size()) > kMostTimelineTracks) {
-        return issue("reason:timelineMany", "A timeline can have at most %1 tracks",
-                     std::to_string(kMostTimelineTracks));
+        return issue("reason:timelineMany", {std::to_string(kMostTimelineTracks)});
     }
     std::set<std::string, std::less<>> ids;
     for (const nlohmann::json& item : *tracks) {
         if (!item.is_object()) {
-            return issue("reason:timelineTrack", "A track of the timeline cannot be read");
+            return issue("reason:timelineTrack");
         }
         if (const auto id = item.find("id"); id == item.end() || !id->is_string()) {
-            return issue("reason:timelineTrackId", "A track id looks like k1");
+            return issue("reason:timelineTrackId");
         } else if (!trackIdShape(id->get<std::string>())) {
-            return issue("reason:timelineTrackIdBad", "“%1” is not a track id", id->get<std::string>());
+            return issue("reason:timelineTrackIdBad", {id->get<std::string>()});
         } else if (!ids.insert(id->get<std::string>()).second) {
-            return issue("reason:timelineTrackIdTwice", "Two tracks have the id “%1”", id->get<std::string>());
+            return issue("reason:timelineTrackIdTwice", {id->get<std::string>()});
         }
         if (const auto name = item.find("name"); name != item.end() && !name->is_string()) {
-            return issue("reason:timelineTrackName", "A track name must be text");
+            return issue("reason:timelineTrackName");
         }
         const std::string label = memberText(item, "name").empty() ? memberText(item, "id")
                                                                    : memberText(item, "name");
         const std::string kind = memberText(item, "kind", "float");
         if (!knownKind(kind)) {
-            return issue("reason:timelineTrackKind", "The track “%1” has an unknown kind “%2”", label, kind);
+            return issue("reason:timelineTrackKind", {label, kind});
         }
         const auto keys = item.find("keys");
         if (keys == item.end()) {
             continue;
         }
         if (!keys->is_array()) {
-            return issue("reason:timelineKeys", "The keys of “%1” cannot be read", label);
+            return issue("reason:timelineKeys", {label});
         }
         if (static_cast<int>(keys->size()) > kMostTimelineKeys) {
-            return issue("reason:timelineManyKeys", "A track can have at most %1 keys",
-                         std::to_string(kMostTimelineKeys));
+            return issue("reason:timelineManyKeys", {std::to_string(kMostTimelineKeys)});
         }
         double previous = -1;
         for (const nlohmann::json& keyItem : *keys) {
             if (!keyItem.is_object()) {
-                return issue("reason:timelineKey", "A key of “%1” cannot be read", label);
+                return issue("reason:timelineKey", {label});
             }
             const auto at = keyItem.find("t");
             const double t = at != keyItem.end() && at->is_number() ? at->get<double>() : -1;
             if (!(t >= 0) || !std::isfinite(t) || t > length + 1e-9) {
-                return issue("reason:timelineKeyTime", "The key at %1 s is outside 0 to %2 s",
-                             timelineNumber(t), timelineNumber(length));
+                return issue("reason:timelineKeyTime", {timelineNumber(t), timelineNumber(length)});
             }
             if (t < previous - 1e-9) {
-                return issue("reason:timelineKeyOrder", "The keys of “%1” are not in time order", label);
+                return issue("reason:timelineKeyOrder", {label});
             }
             previous = t;
             if (const auto interp = keyItem.find("interp");
                 interp != keyItem.end() && (!interp->is_string() || !knownInterp(interp->get<std::string>()))) {
-                return issue("reason:timelineInterp", "“%1” is not an interpolation this version knows",
-                             interp->is_string() ? interp->get<std::string>() : std::string());
+                return issue("reason:timelineInterp", {interp->is_string() ? interp->get<std::string>() : std::string()});
             }
             const auto value = keyItem.find("v");
             const bool given = value != keyItem.end() && !value->is_null();
             if (kind == "event") {
                 if (given) {
-                    return issue("reason:timelineEventValue", "An event key cannot have a value");
+                    return issue("reason:timelineEventValue");
                 }
                 continue;
             }
             if (!given) {
-                return issue("reason:timelineKeyValue", "The key at %1 s of “%2” needs a value",
-                             timelineNumber(t), label);
+                return issue("reason:timelineKeyValue", {timelineNumber(t), label});
             }
             if (kind == "float" && !value->is_number()) {
-                return issue("reason:timelineKeyValue", "The key at %1 s of “%2” needs a value",
-                             timelineNumber(t), label);
+                return issue("reason:timelineKeyValue", {timelineNumber(t), label});
             }
             if (kind == "point"
                 && (!value->is_object() || !value->contains("x") || !value->contains("y")
                     || !(*value)["x"].is_number() || !(*value)["y"].is_number())) {
-                return issue("reason:timelineKeyPoint", "The key at %1 s of “%2” needs x and y",
-                             timelineNumber(t), label);
+                return issue("reason:timelineKeyPoint", {timelineNumber(t), label});
             }
         }
     }
     return std::nullopt;
 }
 
-std::string timelineIssueText(const Labels* labels, const TimelineIssue& problem)
+std::string timelineIssueCode(const TimelineIssue& issue)
 {
-    std::string text = said(labels, problem.key, problem.english);
-    replaceMark(text, "%1", problem.first);
-    replaceMark(text, "%2", problem.second);
-    return text;
+    constexpr std::string_view kPrefix = "reason:timeline";
+    if (issue.key.starts_with(kPrefix)) {
+        return "bp.timeline" + issue.key.substr(kPrefix.size());
+    }
+    return issue.key;
+}
+
+std::string timelineIssueText(const Labels* labels, const TimelineIssue& issue)
+{
+    return ruleText(labels, timelineIssueCode(issue), issue.args);
+}
+
+std::vector<std::string> timelineIssueArgs(const TimelineIssue& issue)
+{
+    return issue.args;
 }
 
 bool timelineGraphAllowed(GraphKind kind) noexcept
@@ -439,44 +435,40 @@ void timelinePins(const Asset& asset, const Context& context, const Node& node, 
 bool editTimelineData(Asset& asset, Graph& graph, Node& node, const std::string& field, const nlohmann::json& value,
                       const Context& context, std::string& reason)
 {
-    const auto fail = [&context, &reason](std::string key, std::string english, std::string first = {},
-                                          std::string second = {}) {
-        reason = timelineIssueText(context.labels, issue(std::move(key), std::move(english), std::move(first),
-                                                         std::move(second)));
+    const auto fail = [&context, &reason](std::string key, std::vector<std::string> args = {}) {
+        reason = timelineIssueText(context.labels, issue(std::move(key), std::move(args)));
         return false;
     };
     TimelineSpec spec = timelineOf(node.data);
     if (field == "name") {
         if (!value.is_string() || value.get<std::string>().empty()) {
-            return fail("reason:timelineName", "A timeline needs a name");
+            return fail("reason:timelineName");
         }
         const std::string name = value.get<std::string>();
         if (timelineNameUsed(asset, name, node.id)) {
-            return fail("reason:timelineNameTwice", "Another timeline is already called “%1”", name);
+            return fail("reason:timelineNameTwice", {name});
         }
         spec.name = name;
     } else if (field == "length") {
         if (!value.is_number()) {
-            return fail("reason:timelineLength", "The timeline's length must be more than 0 seconds");
+            return fail("reason:timelineLength");
         }
         const double length = value.get<double>();
         if (!(length > 0) || !std::isfinite(length)) {
-            return fail("reason:timelineLength", "The timeline's length must be more than 0 seconds");
+            return fail("reason:timelineLength");
         }
         for (const TimelineTrack& track : spec.tracks) {
             for (const TimelineKey& key : track.keys) {
                 if (key.t > length + 1e-9) {
                     return fail("reason:timelineLengthKey",
-                                "There is a key at %1 s, past the new length %2 s", timelineNumber(key.t),
-                                timelineNumber(length));
+                                {timelineNumber(key.t), timelineNumber(length)});
                 }
             }
         }
         spec.length = length;
     } else if (field == "loop" || field == "autoPlay") {
         if (!value.is_boolean()) {
-            return fail("reason:timelineFlag", "“%1” must be on or off",
-                        field == "loop" ? "Loop" : "Auto Play");
+            return fail("reason:timelineFlag", {field == "loop" ? "Loop" : "Auto Play"});
         }
         if (field == "loop") {
             spec.loop = value.get<bool>();

@@ -25,18 +25,12 @@ constexpr FamilyLabel kObjects[] = {
     {"node:objectSet", QT_TRANSLATE_NOOP("Blueprint", "Set %1")},
     {"pin:self", QT_TRANSLATE_NOOP("Blueprint", "Self")},
     {"reason:selfHere", QT_TRANSLATE_NOOP("Blueprint", "Self only exists inside a component or control blueprint")},
-    {"diag:selfHere", QT_TRANSLATE_NOOP("Blueprint", "Self only exists inside a component or control blueprint")},
     {"pin:subscription", QT_TRANSLATE_NOOP("Blueprint", "Subscription")},
     {"reason:noOwner", QT_TRANSLATE_NOOP("Blueprint", "Choose the object type this block works on")},
     {"reason:notProperty", QT_TRANSLATE_NOOP("Blueprint", "“%1” is not a value that can be read")},
     {"reason:readOnlyMember", QT_TRANSLATE_NOOP("Blueprint", "“%1” cannot be changed")},
     {"reason:notMethod", QT_TRANSLATE_NOOP("Blueprint", "“%1” is a value, not a function")},
     {"reason:notEvent", QT_TRANSLATE_NOOP("Blueprint", "“%1” is not an event")},
-    {"diag:unknownMember", QT_TRANSLATE_NOOP("Blueprint", "“%1” does not exist")},
-    {"diag:notProperty", QT_TRANSLATE_NOOP("Blueprint", "“%1” is a function, not a value")},
-    {"diag:readOnlyMember", QT_TRANSLATE_NOOP("Blueprint", "“%1” cannot be changed")},
-    {"diag:notMethod", QT_TRANSLATE_NOOP("Blueprint", "“%1” is a value, not a function")},
-    {"diag:notEvent", QT_TRANSLATE_NOOP("Blueprint", "“%1” is not an event")},
 };
 
 constexpr FamilyLabel kMake[] = {
@@ -47,7 +41,6 @@ constexpr FamilyLabel kMake[] = {
     {"detail:apiType", QT_TRANSLATE_NOOP("Blueprint", "Type")},
     {"detail:chooseType", QT_TRANSLATE_NOOP("Blueprint", "Choose a Type")},
     {"reason:notShape", QT_TRANSLATE_NOOP("Blueprint", "“%1” is not a data shape of the script API")},
-    {"diag:noShape", QT_TRANSLATE_NOOP("Blueprint", "Choose the type this block works with")},
 };
 
 constexpr FamilyLabel kValid[] = {
@@ -58,7 +51,6 @@ constexpr FamilyLabel kValid[] = {
     {"pin:isValid", QT_TRANSLATE_NOOP("Blueprint", "Is Valid")},
     {"pin:isNotValid", QT_TRANSLATE_NOOP("Blueprint", "Is Not Valid")},
     {"pin:fallback", QT_TRANSLATE_NOOP("Blueprint", "Fallback")},
-    {"diag:validMismatch", QT_TRANSLATE_NOOP("Blueprint", "The value and the fallback are of different types")},
 };
 
 constexpr FamilyLabel kTimers[] = {
@@ -77,17 +69,12 @@ constexpr FamilyLabel kTimers[] = {
     {"pin:initialDelay", QT_TRANSLATE_NOOP("Blueprint", "Initial Delay")},
     {"pin:remaining", QT_TRANSLATE_NOOP("Blueprint", "Remaining")},
     {"pin:elapsed", QT_TRANSLATE_NOOP("Blueprint", "Elapsed")},
-    {"diag:timerTime", QT_TRANSLATE_NOOP("Blueprint", "A timer needs a time above 0 seconds")},
 };
 
 constexpr FamilyLabel kDelegates[] = {
     {"node:createEvent", QT_TRANSLATE_NOOP("Blueprint", "Create Event %1")},
     {"detail:delegateTarget", QT_TRANSLATE_NOOP("Blueprint", "Function or Event")},
     {"detail:delegateNone", QT_TRANSLATE_NOOP("Blueprint", "None")},
-    {"diag:delegateTarget",
-     QT_TRANSLATE_NOOP("Blueprint", "Choose the function or custom event the delegate calls")},
-    {"diag:delegateMissing",
-     QT_TRANSLATE_NOOP("Blueprint", "“%1” does not exist any more, or this blueprint cannot see it")},
 };
 
 constexpr FamilyLabel kCompare[] = {
@@ -128,8 +115,6 @@ constexpr FamilyLabel kCompare[] = {
     {"reason:compareValue", QT_TRANSLATE_NOOP("Blueprint", "That value does not fit here")},
     {"reason:compareCount", QT_TRANSLATE_NOOP("Blueprint", "Pick a count from %1 to %2")},
     {"reason:compareCases", QT_TRANSLATE_NOOP("Blueprint", "“%1” is in the list twice")},
-    {"diag:compareOnlyEqual",
-     QT_TRANSLATE_NOOP("Blueprint", "Points, regions and colors can only be compared for equality")},
 };
 
 constexpr FamilyLabel kText[] = {
@@ -167,7 +152,6 @@ constexpr FamilyLabel kText[] = {
     {"detail:ignoreCase", QT_TRANSLATE_NOOP("Blueprint", "Ignore Case")},
     {"reason:textCount", QT_TRANSLATE_NOOP("Blueprint", "The count must be a whole number from %1 to %2")},
     {"reason:textFlag", QT_TRANSLATE_NOOP("Blueprint", "This setting must be on or off")},
-    {"diag:printSilent", QT_TRANSLATE_NOOP("Blueprint", "This print shows nothing; turn on the screen or the log")},
 };
 
 constexpr FamilyLabel kCollections[] = {
@@ -231,7 +215,6 @@ constexpr FamilyLabel kCollections[] = {
     {"pin:items", QT_TRANSLATE_NOOP("Blueprint", "Items")},
     {"reason:collectionCount", QT_TRANSLATE_NOOP("Blueprint", "The count must be from %1 to %2")},
     {"reason:collectionNumber", QT_TRANSLATE_NOOP("Blueprint", "That value must be a number")},
-    {"diag:collectionIndex", QT_TRANSLATE_NOOP("Blueprint", "The index must be 0 or more")},
 };
 
 constexpr FamilyLabel kPoints[] = {
@@ -282,8 +265,6 @@ constexpr FamilyLabel kFlow[] = {
     {"pin:map", QT_TRANSLATE_NOOP("Blueprint", "Map")},
     {"pin:completed", QT_TRANSLATE_NOOP("Blueprint", "Completed")},
     {"detail:enum", QT_TRANSLATE_NOOP("Blueprint", "Enum")},
-    {"diag:noEnumChosen", QT_TRANSLATE_NOOP("Blueprint", "Choose the enum to loop over")},
-    {"diag:missingEnum", QT_TRANSLATE_NOOP("Blueprint", "The enum “%1” does not exist")},
     {"reason:noEnum", QT_TRANSLATE_NOOP("Blueprint", "Choose an enum")},
 };
 
@@ -376,7 +357,6 @@ constexpr FamilyLabel kCodeEvents[] = {
     {"node:codeDispatcherUnbind", QT_TRANSLATE_NOOP("Blueprint", "Unbind Event from %1")},
     {"detail:codeDispatcher", QT_TRANSLATE_NOOP("Blueprint", "Event Dispatcher")},
     {"detail:codeDispatcherNone", QT_TRANSLATE_NOOP("Blueprint", "None")},
-    {"diag:noCodeDispatcher", QT_TRANSLATE_NOOP("Blueprint", "Choose the event dispatcher")},
 };
 
 constexpr FamilyLabel kTime[] = {

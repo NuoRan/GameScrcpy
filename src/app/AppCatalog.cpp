@@ -1003,6 +1003,9 @@ void AppCatalog::pumpIcons()
 
 std::uint32_t AppCatalog::nextRequest() noexcept
 {
+    if (m_source.next) {
+        return m_source.next();
+    }
     ++m_lastRequest;
     if (m_lastRequest == 0) {
         ++m_lastRequest;

@@ -1,18 +1,15 @@
 #include "ScriptWorkbenchFiles.h"
 
 #include "BlueprintApi.h"
-#include "ComponentLibrary.h"
 
 #include <gs/bp/Api.h>
 #include <gs/bp/Blueprint.h>
 #include <gs/bp/Context.h>
-
-#include <nlohmann/json.hpp>
+#include <gs/bp/RuleText.h>
 
 #include <QByteArray>
 #include <QCoreApplication>
 #include <QDir>
-#include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -20,13 +17,8 @@
 #include <QJsonValue>
 
 #include <algorithm>
-#include <array>
-#include <filesystem>
-#include <map>
-#include <memory>
-#include <optional>
+#include <cstddef>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -34,71 +26,26 @@ namespace gs::app {
 
 namespace {
 
-std::filesystem::path toPath(const QString& text)
+QString ruleMessage(const QString& code, const QStringList& arguments)
 {
-    return {text.toStdWString()};
+    std::vector<std::string> args;
+    args.reserve(static_cast<std::size_t>(arguments.size()));
+    for (const QString& argument : arguments) {
+        args.push_back(argument.toStdString());
+    }
+    return QString::fromStdString(bp::ruleText(blueprintLabels(), code.toStdString(), args));
 }
 
-QString rowText(const nlohmann::ordered_json& row, std::string_view key)
+void renderBlueprintProblems(std::vector<ScriptProblem>& problems)
 {
-    const auto found = row.find(std::string(key));
-    if (found == row.end() || !found->is_string()) {
-        return {};
-    }
-    return QString::fromStdString(found->get<std::string>());
-}
-
-struct BlueprintProblems {
-    std::map<std::array<QString, 4>, nlohmann::ordered_json> rows;
-};
-
-std::optional<BlueprintProblems> readBlueprintProblems(const QString& folder, const QString& file)
-{
-    QFile document(QDir(folder).absoluteFilePath(file));
-    if (!document.open(QIODevice::ReadOnly)) {
-        return std::nullopt;
-    }
-    bp::ReadResult read = bp::readAsset(document.readAll().toStdString());
-    if (!read.asset) {
-        return std::nullopt;
-    }
-    std::shared_ptr<bp::Context> context =
-        bp::readContext(toPath(folder), file.toStdString(), blueprintApi(), blueprintLabels());
-    if (context == nullptr) {
-        return std::nullopt;
-    }
-    if (ComponentLibrary* library = ComponentLibrary::instance()) {
-        library->refineComponentContext(*context);
-    }
-    const bp::Blueprint blueprint(std::make_shared<const bp::Asset>(std::move(*read.asset)), context);
-    BlueprintProblems made;
-    for (const nlohmann::ordered_json& row : blueprint.results()) {
-        made.rows[{rowText(row, "code"), rowText(row, "page"), rowText(row, "node"), rowText(row, "pin")}] = row;
-    }
-    return made;
-}
-
-void resolveBlueprintProblems(const QString& folder, std::vector<ScriptProblem>& problems)
-{
-    std::map<QString, std::optional<BlueprintProblems>> files;
     for (ScriptProblem& problem : problems) {
-        if (problem.source != QStringLiteral("blueprint") || problem.file.isEmpty()) {
+        if (problem.source != QStringLiteral("blueprint") || problem.code.isEmpty()) {
             continue;
         }
-        if (!files.contains(problem.file)) {
-            files.emplace(problem.file, readBlueprintProblems(folder, problem.file));
-        }
-        const auto known = files.find(problem.file);
-        if (known == files.end() || !known->second.has_value()) {
+        if (bp::ruleTemplate(problem.code.toStdString()).empty()) {
             continue;
         }
-        const auto row = known->second->rows.find({problem.code, problem.graph, problem.node, problem.pin});
-        if (row == known->second->rows.end()) {
-            continue;
-        }
-        problem.message = rowText(row->second, "text");
-        problem.title = rowText(row->second, "title");
-        problem.pageTitle = rowText(row->second, "pageTitle");
+        problem.message = ruleMessage(problem.code, problem.arguments);
     }
 }
 
@@ -140,6 +87,8 @@ CheckOutcome parseCheckOutput(const QByteArray& output, const QString& folder)
         problem.graph = object.value(QStringLiteral("graph")).toString();
         problem.node = object.value(QStringLiteral("node")).toString();
         problem.pin = object.value(QStringLiteral("pin")).toString();
+        problem.title = object.value(QStringLiteral("title")).toString();
+        problem.pageTitle = object.value(QStringLiteral("pageTitle")).toString();
         if (!given.isEmpty()) {
             const QString absolute = QDir::cleanPath(base.absoluteFilePath(QDir::fromNativeSeparators(given)));
             const QString relative = base.relativeFilePath(absolute);
@@ -163,7 +112,7 @@ CheckOutcome parseCheckOutput(const QByteArray& output, const QString& folder)
             return each.first == problem.file && each.second == problem.line;
         });
     });
-    resolveBlueprintProblems(folder, outcome.problems);
+    renderBlueprintProblems(outcome.problems);
     return outcome;
 }
 

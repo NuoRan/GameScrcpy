@@ -1,5 +1,6 @@
 #include "gs/bp/Blueprint.h"
 #include "gs/bp/Nodes.h"
+#include "gs/bp/RuleText.h"
 #include "gs/bp/Types.h"
 
 #include <algorithm>
@@ -167,12 +168,8 @@ Asset syncInterfaces(const Asset& asset, const Context& context, std::vector<Dia
             graph.interfaceName.clear();
             graph.isPublic = false;
             if (problems != nullptr) {
-                Diagnostic made;
-                made.severity = Severity::Warning;
-                made.code = "bp.interfaceFunctionGone";
-                made.graph = graph.id;
-                made.text = filled(labelText(context, "diag:interfaceFunctionGone"), info->name, graph.name);
-                problems->push_back(std::move(made));
+                problems->push_back(ruleProblem(Severity::Warning, "bp.interfaceFunctionGone", graph.id, {}, {},
+                                                {info->name, graph.name}));
             }
             continue;
         }

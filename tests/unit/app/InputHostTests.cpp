@@ -822,7 +822,7 @@ TEST_CASE("logic drives a phone in the background with its own pointers and hear
     CHECK(watchB->presses.empty());
     CHECK_FALSE(host.pressControl(b.get(), "nope", true, 4500us));
 
-    host.tap(b.get(), 1, {0.25, 0.5}, 30ms, 5000us);
+    host.tap(b.get(), GestureId{.own = 1}, {0.25, 0.5}, 30ms, 5000us);
     REQUIRE(sinkB.frames.size() == 3);
     CHECK(sinkB.frames[2].points[0].action == protocol::TouchAction::Down);
     CHECK(sinkB.frames[2].points[0].pointerId == InputHost::kEnginePointers);
@@ -834,7 +834,7 @@ TEST_CASE("logic drives a phone in the background with its own pointers and hear
     CHECK(sinkB.frames[3].points[0].pointerId == InputHost::kEnginePointers);
     CHECK(sinkB.frames[3].points[0].x == sinkB.frames[2].points[0].x);
 
-    host.swipe(b.get(), 2, {0.1, 0.5}, {0.9, 0.5}, 50ms, 40000us);
+    host.swipe(b.get(), GestureId{.own = 2}, {0.1, 0.5}, {0.9, 0.5}, 50ms, 40000us);
     REQUIRE(sinkB.frames.size() == 5);
     CHECK(sinkB.frames[4].points[0].pointerId == InputHost::kEnginePointers + 1);
     while (const std::optional<Microseconds> due = host.nextWakeup()) {
@@ -859,7 +859,7 @@ TEST_CASE("logic drives a phone in the background with its own pointers and hear
     host.detach(b.get(), watchB.get(), 100000us);
     CHECK_FALSE(host.pressControl(b.get(), "jump", true, 101000us));
     const std::size_t sent = sinkB.frames.size();
-    host.tap(b.get(), 3, {0.5, 0.5}, 10ms, 102000us);
+    host.tap(b.get(), GestureId{.own = 3}, {0.5, 0.5}, 10ms, 102000us);
     host.androidKey(b.get(), 4, true);
     CHECK(sinkB.frames.size() == sent);
     CHECK(sinkB.keys.size() == 2);
@@ -913,7 +913,7 @@ TEST_CASE("a script lift the phone's queue refuses is sent again, and its pointe
     host.setActive(true, 0us);
     host.attach(channel, profile, watch, 0us);
 
-    host.tap(channel.get(), 4, {0.25, 0.5}, 10ms, 1000us);
+    host.tap(channel.get(), GestureId{.own = 4}, {0.25, 0.5}, 10ms, 1000us);
     REQUIRE(sink.frames.size() == 1);
     CHECK(sink.frames[0].points[0].pointerId == InputHost::kEnginePointers);
     sink.refusals = 1;
@@ -921,7 +921,7 @@ TEST_CASE("a script lift the phone's queue refuses is sent again, and its pointe
     CHECK(sink.frames.size() == 1);
     CHECK(host.nextWakeup() == 15000us);
 
-    host.tap(channel.get(), 5, {0.75, 0.5}, 10ms, 12000us);
+    host.tap(channel.get(), GestureId{.own = 5}, {0.75, 0.5}, 10ms, 12000us);
     REQUIRE(sink.frames.size() == 2);
     CHECK(sink.frames[1].points[0].action == protocol::TouchAction::Down);
     CHECK(sink.frames[1].points[0].pointerId == InputHost::kEnginePointers + 1);
@@ -939,7 +939,7 @@ TEST_CASE("a script lift the phone's queue refuses is sent again, and its pointe
     CHECK(sink.frames[3].points[0].pointerId == InputHost::kEnginePointers + 1);
     CHECK_FALSE(host.nextWakeup().has_value());
 
-    host.tap(channel.get(), 6, {0.5, 0.5}, 10ms, 30000us);
+    host.tap(channel.get(), GestureId{.own = 6}, {0.5, 0.5}, 10ms, 30000us);
     sink.refusals = 1;
     host.detach(channel.get(), watch.get(), 31000us);
     CHECK(sink.frames.size() == 5);
@@ -962,19 +962,19 @@ TEST_CASE("a script gesture lifted early lifts its finger where it is now and fr
     host.setActive(true, 0us);
     host.attach(channel, profile, watch, 0us);
 
-    host.tap(channel.get(), 11, {0.25, 0.5}, 10s, 1000us);
-    host.swipe(channel.get(), 12, {0.1, 0.5}, {0.9, 0.5}, 100ms, 2000us);
+    host.tap(channel.get(), GestureId{.own = 11}, {0.25, 0.5}, 10s, 1000us);
+    host.swipe(channel.get(), GestureId{.own = 12}, {0.1, 0.5}, {0.9, 0.5}, 100ms, 2000us);
     REQUIRE(sink.frames.size() == 2);
-    host.liftGesture(channel.get(), 11, 3000us);
+    host.liftGesture(channel.get(), GestureId{.own = 11}, 3000us);
     REQUIRE(sink.frames.size() == 3);
     CHECK(sink.frames[2].points[0].action == protocol::TouchAction::Up);
     CHECK(sink.frames[2].points[0].pointerId == InputHost::kEnginePointers);
     CHECK(sink.frames[2].points[0].x == sink.frames[0].points[0].x);
-    host.liftGesture(channel.get(), 11, 3500us);
-    host.liftGesture(channel.get(), 99, 3500us);
+    host.liftGesture(channel.get(), GestureId{.own = 11}, 3500us);
+    host.liftGesture(channel.get(), GestureId{.own = 99}, 3500us);
     CHECK(sink.frames.size() == 3);
 
-    host.liftGesture(channel.get(), 12, 52000us);
+    host.liftGesture(channel.get(), GestureId{.own = 12}, 52000us);
     REQUIRE(sink.frames.size() == 4);
     CHECK(sink.frames[3].points[0].action == protocol::TouchAction::Up);
     CHECK(sink.frames[3].points[0].pointerId == InputHost::kEnginePointers + 1);
@@ -1015,7 +1015,7 @@ TEST_CASE("states and switches survive a new video session quietly, and logic pa
     host.setProfile(trial, 5000us);
     CHECK_FALSE(host.pressControl(channel.get(), "use", true, 5500us));
     const std::size_t sent = sink.frames.size();
-    host.tap(channel.get(), 7, {0.5, 0.5}, 10ms, 5600us);
+    host.tap(channel.get(), GestureId{.own = 7}, {0.5, 0.5}, 10ms, 5600us);
     host.androidKey(channel.get(), 4, true);
     CHECK(sink.frames.size() == sent);
     CHECK(sink.keys.empty());
@@ -1051,7 +1051,7 @@ TEST_CASE("logic's writes before the picture starts are kept for the phone's eng
     CHECK(watch->states == Events{{"bag", true}});
     CHECK(watch->enabled == Events{{"jump", false}});
     CHECK_FALSE(host.pressControl(channel.get(), "use", true, 1300us));
-    host.tap(channel.get(), 8, {0.5, 0.5}, 10ms, 1400us);
+    host.tap(channel.get(), GestureId{.own = 8}, {0.5, 0.5}, 10ms, 1400us);
     CHECK(sink.frames.empty());
 
     channel->setVideo(5, 2400, 1080);
@@ -1336,12 +1336,12 @@ TEST_CASE("keys the logic listens to reach it, fingers it puts down stay until l
     CHECK(watcher->keys.back() == std::pair<std::string, bool>{"Space", false});
 
     const std::size_t before = sink.frames.size();
-    host.holdGesture(channel.get(), 9, {0.4, 0.5}, 6000us);
+    host.holdGesture(channel.get(), GestureId{.own = 9}, {0.4, 0.5}, 6000us);
     REQUIRE(sink.frames.size() == before + 1);
     CHECK(sink.frames.back().points[0].action == protocol::TouchAction::Down);
     host.wake(60000us);
     CHECK(sink.frames.size() == before + 1);
-    host.moveGesture(channel.get(), 9, {0.6, 0.5}, 0us, 61000us);
+    host.moveGesture(channel.get(), GestureId{.own = 9}, {0.6, 0.5}, 0us, 61000us);
     REQUIRE(sink.frames.size() == before + 2);
     CHECK(sink.frames.back().points[0].action == protocol::TouchAction::Move);
     CHECK(sink.frames.back().points[0].x == input::fixedCoordinate(0.6));
@@ -1356,6 +1356,49 @@ TEST_CASE("keys the logic listens to reach it, fingers it puts down stay until l
     CHECK(watcher->touching.back() == std::pair<std::string, bool>{"jump", false});
     CHECK_FALSE(host.withEngine(
         channel.get(), [](input::MappingEngine& engine) { return engine.resetControl("nope", 64000us); }, 64000us));
+}
+
+TEST_CASE("R12: a gesture id carries its run, so two runs' first finger does not lift the other's")
+{
+    class Quiet final : public LaneObserver
+    {
+    public:
+        void synced(const LaneValues&) override {}
+        void controlPressed(std::string_view, bool) override {}
+        void stateChanged(std::string_view, bool) override {}
+        void controlEnabledChanged(std::string_view, bool) override {}
+    };
+    const auto profile = profileOf(kLogicProfile);
+    RecordingSink sink;
+    InputHost host{{.pressedMouse = noButtons}};
+    const auto channel = streaming(sink, 1);
+    const auto watcher = std::make_shared<Quiet>();
+    host.setChannel(channel, 0us);
+    host.setProfile(profile, 0us);
+    host.setActive(true, 0us);
+    host.attach(channel, profile, watcher, 0us);
+
+    CHECK(host.holdGesture(channel.get(), GestureId{.scope = 1, .own = 1}, {0.2, 0.5}, 1000us));
+    CHECK(host.holdGesture(channel.get(), GestureId{.scope = 2, .own = 1}, {0.8, 0.5}, 1100us));
+    REQUIRE(sink.frames.size() == 2);
+    CHECK(sink.frames[0].points[0].pointerId != sink.frames[1].points[0].pointerId);
+
+    host.liftGesture(channel.get(), GestureId{.scope = 1, .own = 1}, 2000us);
+    REQUIRE(sink.frames.size() == 3);
+    CHECK(sink.frames.back().points[0].action == protocol::TouchAction::Up);
+    CHECK(sink.frames.back().points[0].x == input::fixedCoordinate(0.2));
+
+    host.liftGesture(channel.get(), GestureId{.scope = 2, .own = 1}, 3000us);
+    REQUIRE(sink.frames.size() == 4);
+    CHECK(sink.frames.back().points[0].x == input::fixedCoordinate(0.8));
+}
+
+TEST_CASE("R12: the gesture scopes handed out to runs never repeat")
+{
+    const std::uint64_t first = nextGestureScope();
+    const std::uint64_t second = nextGestureScope();
+    CHECK(first != 0);
+    CHECK(second != first);
 }
 
 TEST_CASE("a task watching a phone hears its components and its own keys without taking them, and follows a new "
@@ -1744,15 +1787,15 @@ TEST_CASE("R10: a script press the phone refuses is not followed by moves or a l
     host.attach(channel, profile, watch, 0us);
 
     sink.refusals = 1;
-    host.swipe(channel.get(), 21, {0.1, 0.5}, {0.9, 0.5}, 50ms, 1000us);
+    host.swipe(channel.get(), GestureId{.own = 21}, {0.1, 0.5}, {0.9, 0.5}, 50ms, 1000us);
     CHECK(sink.frames.empty());
     CHECK(host.activeTouches() == 0);
-    host.moveGesture(channel.get(), 21, {0.5, 0.5}, 50ms, 2000us);
-    host.liftGesture(channel.get(), 21, 3000us);
+    host.moveGesture(channel.get(), GestureId{.own = 21}, {0.5, 0.5}, 50ms, 2000us);
+    host.liftGesture(channel.get(), GestureId{.own = 21}, 3000us);
     host.wake(20000us);
     CHECK(sink.frames.empty());
 
-    host.tap(channel.get(), 22, {0.5, 0.5}, 10ms, 30000us);
+    host.tap(channel.get(), GestureId{.own = 22}, {0.5, 0.5}, 10ms, 30000us);
     REQUIRE(sink.frames.size() == 1);
     CHECK(sink.frames[0].points[0].action == protocol::TouchAction::Down);
     CHECK(sink.frames[0].points[0].pointerId == InputHost::kEnginePointers);
@@ -1778,7 +1821,7 @@ TEST_CASE("R11: a lift the phone never takes is given up on and its pointer come
     host.setActive(true, 0us);
     host.attach(channel, profile, watch, 0us);
 
-    host.tap(channel.get(), 51, {0.3, 0.5}, 10ms, 1000us);
+    host.tap(channel.get(), GestureId{.own = 51}, {0.3, 0.5}, 10ms, 1000us);
     REQUIRE(sink.frames.size() == 1);
     sink.refusals = 1000000;
     host.wake(11000us);
@@ -1800,7 +1843,7 @@ TEST_CASE("R11: a lift the phone never takes is given up on and its pointer come
     sink.refusals = 0;
     std::set<std::uint8_t> pointers;
     for (std::uint64_t gesture = 52; gesture < 52 + InputHost::kScriptPointers; ++gesture) {
-        REQUIRE(host.tap(channel.get(), gesture, {0.5, 0.5}, 10s, 2000000us));
+        REQUIRE(host.tap(channel.get(), GestureId{.own = gesture}, {0.5, 0.5}, 10s, 2000000us));
         pointers.insert(sink.frames.back().points[0].pointerId);
     }
     REQUIRE(sink.frames.size() == 1 + InputHost::kScriptPointers);
@@ -1825,13 +1868,13 @@ TEST_CASE("R11: a script gesture the phone refuses says so on the window instead
     host.attach(channel, profile, watch, 0us);
 
     sink.refusals = 1000;
-    CHECK_FALSE(host.tap(channel.get(), 61, {0.5, 0.5}, 10ms, 3000us));
+    CHECK_FALSE(host.tap(channel.get(), GestureId{.own = 61}, {0.5, 0.5}, 10ms, 3000us));
     REQUIRE(problems.size() == 1);
     CHECK(problems[0].find("refused a script press") != std::string::npos);
     CHECK(host.activeTouches() == 0);
 
     sink.refusals = 0;
-    CHECK(host.tap(channel.get(), 62, {0.5, 0.5}, 10ms, 4000us));
+    CHECK(host.tap(channel.get(), GestureId{.own = 62}, {0.5, 0.5}, 10ms, 4000us));
     REQUIRE(sink.frames.size() == 1);
 }
 
@@ -1847,15 +1890,15 @@ TEST_CASE("R11: a refused script press gives its pointer back to the next press"
     host.setActive(true, 0us);
     host.attach(channel, profile, watch, 0us);
 
-    host.holdGesture(channel.get(), 41, {0.3, 0.5}, 1000us);
+    host.holdGesture(channel.get(), GestureId{.own = 41}, {0.3, 0.5}, 1000us);
     REQUIRE(sink.frames.size() == 1);
     CHECK(sink.frames[0].points[0].pointerId == InputHost::kEnginePointers);
 
     sink.refusals = 1;
-    host.tap(channel.get(), 42, {0.7, 0.5}, 10ms, 2000us);
+    host.tap(channel.get(), GestureId{.own = 42}, {0.7, 0.5}, 10ms, 2000us);
     CHECK(sink.frames.size() == 1);
 
-    host.tap(channel.get(), 43, {0.5, 0.5}, 10ms, 3000us);
+    host.tap(channel.get(), GestureId{.own = 43}, {0.5, 0.5}, 10ms, 3000us);
     REQUIRE(sink.frames.size() == 2);
     CHECK(sink.frames[1].points[0].action == protocol::TouchAction::Down);
     CHECK(sink.frames[1].points[0].pointerId == InputHost::kEnginePointers + 1);
@@ -1877,7 +1920,7 @@ TEST_CASE("R10: a script move the phone refuses is not queued and the next move 
     host.setActive(true, 0us);
     host.attach(channel, profile, watch, 0us);
 
-    host.swipe(channel.get(), 31, {0.1, 0.5}, {0.9, 0.5}, 100ms, 1000us);
+    host.swipe(channel.get(), GestureId{.own = 31}, {0.1, 0.5}, {0.9, 0.5}, 100ms, 1000us);
     REQUIRE(sink.frames.size() == 1);
     CHECK(sink.frames[0].points[0].action == protocol::TouchAction::Down);
 

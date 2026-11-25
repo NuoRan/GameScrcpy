@@ -105,8 +105,6 @@ struct Fixture {
         labels.texts["pin:delegate"] = "Delegate";
         labels.texts["detail:delegateTarget"] = "Function or Event";
         labels.texts["detail:delegateNone"] = "None";
-        labels.texts["diag:delegateTarget"] = "Choose the function or custom event the delegate calls";
-        labels.texts["diag:delegateMissing"] = "“%1” does not exist any more";
         context->labels = &labels;
         addExternal("library.ts", "burst", false, {{"result", "any"}});
         addExternal("library.gsbp", "reload", true, {});

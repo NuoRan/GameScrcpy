@@ -1,5 +1,7 @@
 #include "Families.h"
 
+#include "gs/bp/RuleText.h"
+
 #include <algorithm>
 #include <string>
 #include <string_view>
@@ -852,9 +854,7 @@ void objectsCheck(const Asset& asset, const Graph& graph, const Node& node, cons
         std::string selfShape;
         std::string selfExpression;
         if (api == nullptr || !selfShapeOf(*api, asset, context, selfShape, selfExpression)) {
-            out.push_back(Diagnostic{Severity::Error, "bp.selfHere", graph.id, node.id, {},
-                                     nodeText(context, "diag:selfHere",
-                                              "Self only exists inside a component or control blueprint")});
+            out.push_back(ruleProblem(Severity::Error, "bp.selfHere", graph.id, node.id, {}, {}));
         }
         return;
     }
@@ -862,41 +862,38 @@ void objectsCheck(const Asset& asset, const Graph& graph, const Node& node, cons
         return;
     }
     if (api == nullptr) {
-        out.push_back(Diagnostic{Severity::Error, "bp.noApi", graph.id, node.id, {},
-                                 nodeText(context, "diag:noApi",
-                                          "This blueprint cannot be compiled without the script API")});
+        out.push_back(ruleProblem(Severity::Error, "bp.noApi", graph.id, node.id, {}, {}));
         return;
     }
     const std::string ownerName = textData(node, "owner");
     const std::string memberName = textData(node, bind ? "event" : "member");
-    const auto report = [&](std::string code, std::string key, std::string english, const std::string& name) {
-        out.push_back(Diagnostic{Severity::Error, std::move(code), graph.id, node.id, {},
-                                 fillTemplate(nodeText(context, key, english), name)});
+    const auto report = [&](std::string code, const std::string& name) {
+        out.push_back(ruleProblem(Severity::Error, std::move(code), graph.id, node.id, {}, {name}));
     };
     ObjectOwner owner;
     if (!fillOwner(*api, ownerName, owner)) {
-        report("bp.missingMember", "diag:unknownMember", "“%1” does not exist", ownerName);
+        report("bp.missingMember", ownerName);
         return;
     }
     const ObjectMember* member = findMember(owner, memberName);
     if (member == nullptr) {
-        report("bp.missingMember", "diag:unknownMember", "“%1” does not exist", memberName);
+        report("bp.missingMember", memberName);
         return;
     }
     if ((get || set) && !member->property) {
-        report("bp.notProperty", "diag:notProperty", "“%1” is a function, not a value", member->label);
+        report("bp.notProperty", member->label);
         return;
     }
     if (set && member->readonly) {
-        report("bp.readOnlyMember", "diag:readOnlyMember", "“%1” cannot be changed", member->label);
+        report("bp.readOnlyMember", member->label);
         return;
     }
     if (call && member->property) {
-        report("bp.notMethod", "diag:notMethod", "“%1” is a value, not a function", member->label);
+        report("bp.notMethod", member->label);
         return;
     }
     if (bind && !member->event) {
-        report("bp.notEvent", "diag:notEvent", "“%1” is not an event", member->label);
+        report("bp.notEvent", member->label);
     }
 }
 

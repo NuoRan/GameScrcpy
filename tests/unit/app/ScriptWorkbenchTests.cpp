@@ -618,20 +618,15 @@ TEST_CASE("R11: a check counts as run only when it parsed and the process ended 
     CHECK(unknown.reason.isEmpty());
 }
 
-TEST_CASE("R10: a blueprint problem from gs check shows the block and the page without its internal ids")
+TEST_CASE("R12: a blueprint problem from gs check is worded from its code and arguments without reading the file")
 {
     QTemporaryDir dir;
     REQUIRE(dir.isValid());
-    put(dir.filePath(QStringLiteral("logic.gsbp")),
-        QByteArrayLiteral(R"({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","graphs":[)"
-                          R"({"id":"g1","kind":"event","name":"Events","nodes":[)"
-                          R"({"id":"n1","type":"event.load","data":{},"values":{}},)"
-                          R"({"id":"n2","type":"call.api","data":{"member":"vision.find"},"values":{}}],)"
-                          R"("wires":[{"from":["n1","then"],"to":["n2","exec"]}]}]})"));
     const QByteArray output = QByteArrayLiteral(
         R"({"ok": false, "problems": [ {"file": "logic.gsbp", "line": 0, "column": 0, "severity": "error", )"
         R"("code": "bp.requiredPin", "message": "“Image” needs a value or a wire", "source": "blueprint", )"
-        R"("graph": "g1", "node": "n2", "pin": "image"} ]})");
+        R"("arguments": ["Image"], "graph": "g1", "node": "n2", "pin": "image", )"
+        R"("title": "Find Image", "pageTitle": "Events"} ]})");
     const CheckOutcome outcome = parseCheckOutput(output, dir.path());
     REQUIRE(outcome.problems.size() == 1);
     const ScriptProblem& problem = outcome.problems[0];
@@ -641,8 +636,7 @@ TEST_CASE("R10: a blueprint problem from gs check shows the block and the page w
     CHECK(problem.code == QStringLiteral("bp.requiredPin"));
     CHECK(problem.title == QStringLiteral("Find Image"));
     CHECK(problem.pageTitle == QStringLiteral("Events"));
-    CHECK(problem.message.contains(QStringLiteral("Image")));
-    CHECK(problem.message.contains(QStringLiteral("needs a value or a wire")));
+    CHECK(problem.message == QStringLiteral("“Image” needs a value or a wire"));
     CHECK_FALSE(problem.message.contains(QStringLiteral("diag:")));
     CHECK_FALSE(problem.message.contains(QStringLiteral("n2")));
     CHECK_FALSE(problem.title.contains(QStringLiteral("n2")));

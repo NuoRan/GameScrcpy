@@ -124,14 +124,12 @@ private:
     void appStopped(const ExtensionScript& script, ScriptRuntime& runtime, const LogicReport& report);
     void restartApp(const ExtensionScript& script, const QPointer<ScriptRuntime>& crashed);
     void stopExtension(const QString& id, const QString& name);
-    [[nodiscard]] std::uint64_t nextGestureOffset();
     [[nodiscard]] quint64 nextShown();
 
     std::filesystem::path m_storeFolder;
     std::vector<ExtensionScript> m_scripts;
     std::vector<Running> m_apps;
     std::map<QString, Session> m_sessions;
-    std::uint64_t m_lastSlot = 0;
     quint64 m_lastRun = 0;
     quint64 m_lastShown = 0;
     std::map<quint64, PendingPrompt> m_prompts;
