@@ -8,6 +8,7 @@
 #include "gs/bp/Api.h"
 #include "gs/bp/Asset.h"
 #include "gs/bp/Context.h"
+#include "gs/bp/RuleText.h"
 #include "gs/bp/Types.h"
 
 #include <algorithm>
@@ -1461,7 +1462,7 @@ bool Maker::flow()
         if (const std::optional<TimelineIssue> problem = detail::timelineIssue(n.data)) {
             s.problem = detail::timelineIssueText(c.labels, *problem);
         } else if (!detail::timelineGraphAllowed(g.kind)) {
-            s.problem = say("reason:timelineHere", "A timeline works only in an event graph");
+            s.problem = ruleText(c.labels, "bp.timelineHere", {});
         }
         return true;
     }

@@ -4,6 +4,7 @@
 #include "TimelineShared.h"
 
 #include "gs/bp/Literals.h"
+#include "gs/bp/RuleText.h"
 #include "gs/bp/Nodes.h"
 #include "gs/bp/Types.h"
 
@@ -55,6 +56,11 @@ Outcome refuse(const std::string& reason)
 Outcome refused(const Context& context, std::string_view key)
 {
     return refuse(labelText(context, key));
+}
+
+Outcome refusedRule(const Context& context, std::string_view code)
+{
+    return refuse(ruleText(context.labels, code, {}));
 }
 
 Outcome outcome(std::shared_ptr<const Asset> asset, std::string key = {}, std::string page = {},
@@ -680,7 +686,7 @@ Outcome Blueprint::add(std::string_view page, std::string_view id, double x, dou
         return refused(context(), "reason:eventHere");
     }
     if (node.type == "flow.timeline" && !detail::timelineGraphAllowed(source->kind)) {
-        return refused(context(), "reason:timelineHere");
+        return refusedRule(context(), "bp.timelineHere");
     }
     const bool stateBlock = node.type == "state.entry" || node.type == "state.goto"
                          || node.type == "state.finish" || node.type == "machine.state";
@@ -1140,7 +1146,7 @@ Outcome Blueprint::paste(std::string_view page, std::string_view text, double x,
             return refused(context(), "reason:eventHere");
         }
         if (node.type == "flow.timeline" && !detail::timelineGraphAllowed(source->kind)) {
-            return refused(context(), "reason:timelineHere");
+            return refusedRule(context(), "bp.timelineHere");
         }
         if (node.type == "machine.state" && source->kind != GraphKind::Machine) {
             return refused(context(), "reason:wrongPage");

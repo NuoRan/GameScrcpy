@@ -302,7 +302,7 @@ TEST_CASE("R10: a timeline is refused outside an event graph")
     copied["wires"] = Json::array();
     const Outcome pasted = blueprint.paste("f1", copied.dump(), 0, 0);
     CHECK_FALSE(pasted.ok());
-    CHECK(pasted.reason == "reason:timelineHere");
+    CHECK(pasted.reason == "A timeline works only in an event graph");
 }
 
 TEST_CASE("R10: editing a timeline changes its settings and removes the wires of deleted tracks")

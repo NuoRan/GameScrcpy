@@ -125,7 +125,7 @@ constexpr Entry kEntries[] = {
     {"bp.timelineName", RULE_TEXT("A timeline needs a name"), 0},
     {"bp.timelineNameTwice", RULE_TEXT("Another timeline is already called “{0}”"), 1},
     {"bp.timelineTrack", RULE_TEXT("A track of the timeline cannot be read"), 0},
-    {"bp.timelineTrackId", RULE_TEXT("A track id looks like k1"), 0},
+    {"bp.timelineTrackId", RULE_TEXT("A track needs an id like k1"), 0},
     {"bp.timelineTrackIdBad", RULE_TEXT("“{0}” is not a track id"), 1},
     {"bp.timelineTrackIdTwice", RULE_TEXT("Two tracks have the id “{0}”"), 1},
     {"bp.timelineTrackKind", RULE_TEXT("The track “{0}” has an unknown kind “{1}”"), 2},
