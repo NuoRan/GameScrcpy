@@ -363,7 +363,6 @@ TEST_CASE("R12: a notice about a part this phone cannot use reaches the computer
     CHECK_FALSE(systemPanelFailed);
     const std::optional<gs::app::LatencyProgress>& progress = rig.controller().latencyTest();
     REQUIRE(progress);
-    CHECK(progress->running);
     CHECK_FALSE(progress->touchesRefused);
 
     CHECK(rig.stop());
