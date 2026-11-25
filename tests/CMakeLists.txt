@@ -579,6 +579,7 @@ if(GS_BUILD_APP)
             unit/app/FilterBudgetTests.cpp
             unit/app/GamepadPassthroughTests.cpp
             unit/app/GlobalHotkeysTests.cpp
+            unit/app/GlobalSearchTests.cpp
             unit/app/GridTests.cpp
             unit/app/ExtensionHealthTests.cpp
             unit/app/HardwareAccessTests.cpp
@@ -820,6 +821,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/GamepadPassthrough.h"
             "${PROJECT_SOURCE_DIR}/src/app/GlobalHotkeys.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/GlobalHotkeys.h"
+            "${PROJECT_SOURCE_DIR}/src/app/GlobalSearch.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/GlobalSearch.h"
             "${PROJECT_SOURCE_DIR}/src/app/GridCells.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/GridCells.h"
             "${PROJECT_SOURCE_DIR}/src/app/GridLayout.cpp"

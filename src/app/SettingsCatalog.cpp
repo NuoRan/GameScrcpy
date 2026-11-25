@@ -109,6 +109,29 @@ std::vector<SettingInfo> settingInfos()
     return infos;
 }
 
+QString settingPageTitle(const QString& page)
+{
+    if (page == QStringLiteral("shortcuts")) {
+        return QCoreApplication::translate("SettingsCatalog", "Keyboard shortcuts");
+    }
+    struct PageTitle {
+        const char* name;
+        const char* title;
+    };
+    static constexpr PageTitle kTitles[] = {
+        {"general", "General"},           {"video", "Mirroring & quality"},
+        {"audio", "Audio"},               {"input", "Input & key mapping"},
+        {"appearance", "Appearance"},     {"ai", "AI"},
+        {"assistant", "AI"},              {"extensions", "Extensions"},
+    };
+    for (const PageTitle& entry : kTitles) {
+        if (page == QString::fromLatin1(entry.name)) {
+            return QCoreApplication::translate("SettingsPage", entry.title);
+        }
+    }
+    return {};
+}
+
 SettingsCatalog::SettingsCatalog(QObject* parent)
     : QObject(parent)
 {
@@ -434,7 +457,7 @@ void SettingsCatalog::refilter()
     m_hits.clear();
     m_pageHits.clear();
     if (searching()) {
-        for (const Searchable& item : m_searchable) {
+        for (const SettingSearchEntry& item : m_searchable) {
             if ((!m_scoped || item.perDevice) && matchesQuery(item.texts, m_query)) {
                 m_hits.insert(item.path, true);
                 m_pageHits.insert(item.page, m_pageHits.value(item.page).toInt() + 1);

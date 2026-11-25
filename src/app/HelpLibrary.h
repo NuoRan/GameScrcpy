@@ -91,6 +91,7 @@ public:
     ~HelpLibrary() override;
 
     static HelpLibrary* create(QQmlEngine* qmlEngine, QJSEngine* jsEngine);
+    [[nodiscard]] static HelpLibrary* instance() noexcept { return s_instance; }
 
     [[nodiscard]] QString language() const { return m_language; }
     [[nodiscard]] QString query() const { return m_query; }
