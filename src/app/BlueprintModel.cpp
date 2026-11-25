@@ -535,6 +535,9 @@ void BlueprintModel::setDocument(QObject* document)
         if (meta->indexOfSignal("textChanged()") >= 0) {
             connect(m_documentObject.data(), SIGNAL(textChanged()), this, SLOT(textChanged()));
         }
+        if (meta->indexOfSignal("keyControlChanged()") >= 0) {
+            connect(m_documentObject.data(), SIGNAL(keyControlChanged()), this, SLOT(benchFilesChanged()));
+        }
         if (meta->indexOfSignal("saved()") >= 0) {
             connect(m_documentObject.data(), SIGNAL(saved()), this, SLOT(documentSaved()));
         }
