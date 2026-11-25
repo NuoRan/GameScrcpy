@@ -36,7 +36,7 @@ struct ProblemText
     [[nodiscard]] static Message forCapture(const capture::CaptureProblem problem, const QString& english);
     [[nodiscard]] static Message forCapture(const QString& english);
     [[nodiscard]] static std::span<const Template> templates() noexcept;
-    [[nodiscard]] static std::span<const Template> scriptTemplates() noexcept;
+    [[nodiscard]] static std::span<const Template> scriptTemplates();
     [[nodiscard]] static QString unknownSummary();
 };
 

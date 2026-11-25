@@ -114,7 +114,7 @@ const std::vector<Template>& scriptTable()
 
 }
 
-std::span<const ProblemText::Template> ProblemText::scriptTemplates() noexcept
+std::span<const ProblemText::Template> ProblemText::scriptTemplates()
 {
     return scriptTable();
 }
