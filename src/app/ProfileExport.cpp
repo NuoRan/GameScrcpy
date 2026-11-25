@@ -1,15 +1,11 @@
 #include "ProfileExport.h"
 
 #include "Converters.h"
-#include "ExtensionExport.h"
 #include "ProfileLibrary.h"
 
 #include <QDir>
-#include <QFileInfo>
 #include <QJSEngine>
 #include <QQmlEngine>
-
-#include <algorithm>
 
 namespace gs::app {
 

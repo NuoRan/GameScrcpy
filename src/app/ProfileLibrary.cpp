@@ -1126,9 +1126,16 @@ QVariantMap ProfileLibrary::exportWith(const QString& id, const QString& format,
                            tr("A profile from an extension cannot be packed again; copy it to your profiles first."));
             return outcome;
         }
-        ExportedProfile exported{
-            .id = entry->id, .name = entry->name, .folder = withLogic ? entry->folder : std::filesystem::path(),
-            .profile = *entry->profile};
+        const QTemporaryDir temporary;
+        if (!temporary.isValid()) {
+            return outcome;
+        }
+        bool ok = false;
+        const std::filesystem::path staging = stagingFor(*entry, temporary, withLogic, withVision, ok);
+        if (!ok) {
+            return outcome;
+        }
+        ExportedProfile exported{.id = entry->id, .name = entry->name, .folder = staging, .profile = *entry->profile};
         outcome.insert(QStringLiteral("ok"),
                        exportProfilePackage(exported, carriedChain(entry->profile.get()), *path));
         return outcome;

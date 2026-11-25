@@ -1268,6 +1268,8 @@ if(GS_BUILD_APP)
         "${PROJECT_SOURCE_DIR}/src/app/InputHost.h"
         "${PROJECT_SOURCE_DIR}/src/app/JsonFile.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/JsonFile.h"
+        "${PROJECT_SOURCE_DIR}/src/app/LogicReferences.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/LogicReferences.h"
         "${PROJECT_SOURCE_DIR}/src/app/ProfileApply.h"
         "${PROJECT_SOURCE_DIR}/src/app/ProfileLibrary.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/ProfileLibrary.h"

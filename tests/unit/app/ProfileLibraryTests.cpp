@@ -1425,8 +1425,8 @@ TEST_CASE("R12: the library gives the statistics of a profile once it has scanne
         return library.stats();
     };
     const QVariantMap all = settle();
-    REQUIRE(all.contains(QStringLiteral("stats")));
-    const QVariantMap stats = all.value(QStringLiteral("stats")).toMap();
+    REQUIRE(all.contains(QStringLiteral("demo")));
+    const QVariantMap stats = all.value(QStringLiteral("demo")).toMap();
     CHECK(stats.value(QStringLiteral("controls")).toInt() == 2);
     CHECK(stats.value(QStringLiteral("conflicts")).toInt() == 0);
     CHECK(stats.value(QStringLiteral("logicFiles")).toInt() == 1);
