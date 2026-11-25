@@ -119,7 +119,6 @@ private:
         std::vector<Entry> commands;
         std::vector<Entry> settings;
         std::vector<Entry> profiles;
-        std::vector<Entry> devices;
         std::vector<Entry> help;
     };
 

@@ -222,7 +222,6 @@ const GlobalSearch::Sources& GlobalSearch::sources() const
         m_sources.emplace(Sources{.commands = commandEntries(),
                                   .settings = settingEntries(),
                                   .profiles = profileEntries(),
-                                  .devices = deviceEntries(),
                                   .help = helpEntries()});
     }
     return *m_sources;
@@ -230,7 +229,6 @@ const GlobalSearch::Sources& GlobalSearch::sources() const
 
 void GlobalSearch::refresh()
 {
-    dropCaches();
     rebuild();
 }
 
@@ -567,7 +565,7 @@ std::vector<GlobalSearch::Row> GlobalSearch::build() const
     appendGroup(rows, all.commands, matcher, u"command"_s, translated("GlobalSearch", kCommandTitle));
     appendGroup(rows, all.settings, matcher, u"setting"_s, translated("GlobalSearch", kSettingTitle));
     appendGroup(rows, all.profiles, matcher, u"profile"_s, translated("GlobalSearch", kProfileTitle));
-    appendGroup(rows, all.devices, matcher, u"device"_s, translated("GlobalSearch", kDeviceTitle));
+    appendGroup(rows, deviceEntries(), matcher, u"device"_s, translated("GlobalSearch", kDeviceTitle));
     appendGroup(rows, all.help, matcher, u"help"_s, translated("GlobalSearch", kHelpTitle));
     return rows;
 }
