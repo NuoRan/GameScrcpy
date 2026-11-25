@@ -427,7 +427,7 @@ class CompanionServerTest {
                 client.send(Messages.Ping().also { it.nonce = 7L })
                 assertEquals(7L, assertInstanceOf(Messages.Pong::class.java, client.read()).nonce)
             }
-            for (offered in listOf(1, 2, 7)) {
+            for (offered in listOf(1, 2, 3, 7)) {
                 if (offered == Constants.COMPANION_VERSION) {
                     continue
                 }
@@ -681,7 +681,7 @@ class CompanionServerTest {
     }
 
     @Test
-    fun r11AWindowThatCannotBeAddedIsWelcomedWithItsReasonOnVersion3() {
+    fun r11AWindowThatCannotBeAddedIsWelcomedWithItsReason() {
         val recorder = Recorder()
         val listener = SocketListener()
         CompanionServer(listener, recorder, recorder, timing).use { server ->
@@ -690,9 +690,9 @@ class CompanionServerTest {
                 failure = OverlayFailure.Failed("IllegalStateException: the window cannot be added")))
             server.start()
             Client(listener.port).use { client ->
-                client.send(hello(version = 3))
+                client.send(hello())
                 val welcome = assertInstanceOf(Messages.CompanionWelcome::class.java, client.read())
-                assertEquals(3, welcome.version)
+                assertEquals(Constants.COMPANION_VERSION, welcome.version)
                 assertEquals(OverlayStatus.FAILED, welcome.overlay)
                 val problem = assertInstanceOf(Messages.OverlayProblem::class.java, client.read())
                 assertEquals("IllegalStateException: the window cannot be added", problem.problem)
