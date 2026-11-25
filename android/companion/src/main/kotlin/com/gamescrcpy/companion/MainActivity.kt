@@ -51,7 +51,7 @@ class MainActivity : Activity(), Shell {
         sync.removeListener(syncListener)
         options.removeListener(optionsListener)
         PermissionLedger.removeListener(permissionsListener)
-        PermissionLedger.stop()
+        PermissionLedger.stop(this)
         super.onPause()
     }
 

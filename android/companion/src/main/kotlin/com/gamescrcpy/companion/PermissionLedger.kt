@@ -23,7 +23,7 @@ object PermissionLedger {
 
     private val listeners = CopyOnWriteArrayList<Listener>()
     private val main = Handler(Looper.getMainLooper())
-    private var watching: Context? = null
+    private var watching = false
     private val opWatcher = AppOpsManager.OnOpChangedListener { _, _ -> main.post { changed() } }
     private var imeWatcher: ContentObserver? = null
     private var notificationWatcher: BroadcastReceiver? = null
@@ -65,11 +65,11 @@ object PermissionLedger {
     }
 
     fun start(context: Context) {
-        if (watching != null) {
+        if (watching) {
             return
         }
         val app = context.applicationContext
-        watching = app
+        watching = true
         val ops = app.getSystemService(AppOpsManager::class.java)
         ops?.startWatchingMode(AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, app.packageName, opWatcher)
         val watcher = object : ContentObserver(main) {
@@ -95,9 +95,12 @@ object PermissionLedger {
         notificationWatcher = posting
     }
 
-    fun stop() {
-        val app = watching ?: return
-        watching = null
+    fun stop(context: Context) {
+        if (!watching) {
+            return
+        }
+        watching = false
+        val app = context.applicationContext
         app.getSystemService(AppOpsManager::class.java)?.stopWatchingMode(opWatcher)
         imeWatcher?.let(app.contentResolver::unregisterContentObserver)
         imeWatcher = null
