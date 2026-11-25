@@ -59,6 +59,9 @@ Item {
             AiChats.lastContext = ({})
             AiChats.removeProblem = ""
             AiChats.clearProblem = ""
+            SettingsCatalog.searching = false
+            SettingsCatalog.hits = ({})
+            SettingsCatalog.device = ""
             AiAssistant.service = "openai"
             AiAssistant.ready = false
             AiAssistant.windowOnTop = false
