@@ -44,6 +44,11 @@ final class AudioPolicySink {
             throw new AudioException(ErrorCode.UNSUPPORTED_ANDROID,
                     "keeping the phone's sound while capturing needs Android 13");
         }
+        final android.content.Context context = ProcessEnvironment.context();
+        if (context == null) {
+            throw new AudioException(ErrorCode.AUDIO_CAPTURE_FAILED,
+                    "the platform layer has no context for the sound policy");
+        }
         try {
             final Class<?> ruleClass = Class.forName("android.media.audiopolicy.AudioMixingRule");
             final Class<?> ruleBuilderClass = Class.forName("android.media.audiopolicy.AudioMixingRule$Builder");
@@ -69,7 +74,7 @@ final class AudioPolicySink {
             final Class<?> policyClass = Class.forName("android.media.audiopolicy.AudioPolicy");
             final Class<?> policyBuilderClass = Class.forName("android.media.audiopolicy.AudioPolicy$Builder");
             final Object policyBuilder = policyBuilderClass.getConstructor(android.content.Context.class)
-                    .newInstance(ProcessEnvironment.context());
+                    .newInstance(context);
             policyBuilderClass.getMethod("addMix", mixClass).invoke(policyBuilder, mix);
             final Object built = policyBuilderClass.getMethod("build").invoke(policyBuilder);
 
