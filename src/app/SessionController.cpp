@@ -1250,6 +1250,9 @@ void SessionController::start(session::TransportChoice transport, const settings
         protocol::ConfigureAudio audio;
         audio.enabled = settings.audio.enabled && m_pictureSource != settings::PictureSource::Capture;
         audio.bitrate = static_cast<std::uint32_t>(settings.audio.bitrateKbps) * 1000U;
+        audio.source = settings.audio.source == settings::SoundSource::Microphone ? protocol::AudioSource::Microphone
+                                                                                  : protocol::AudioSource::System;
+        audio.dup = settings.audio.phoneSound && audio.source == protocol::AudioSource::System;
         options.audio = audio;
     }
     options.bulk = !showsAppDisplay();

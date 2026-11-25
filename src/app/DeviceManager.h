@@ -525,6 +525,7 @@ private:
         std::optional<protocol::AudioStatus> silenceStatus;
         std::optional<QString> soundChannelProblem;
         std::optional<QString> bulkChannelProblem;
+        protocol::NoticeTopic refusalTopic = protocol::NoticeTopic::None;
         bool silent = false;
         bool muted = false;
         double volume = 1.0;

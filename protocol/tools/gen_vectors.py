@@ -36,7 +36,8 @@ KEY_ACTION = ["down", "up"]
 VIDEO_SOURCE = ["display", "virtualDisplay"]
 VIDEO_CODEC = {"h264": 1, "h265": 2, "av1": 3}
 VIDEO_PRIORITY = ["balanced", "quality", "latency"]
-AUDIO_CODEC = {"opus": 1}
+AUDIO_CODEC = {"opus": 1, "aac": 2, "flac": 3, "raw": 4}
+AUDIO_SOURCE = ["system", "microphone"]
 COPY_KEY = ["none", "copy", "cut"]
 ORIENTATION = ["follow", "lock0", "lock90", "lock180", "lock270"]
 PANEL_ACTION = ["expandNotifications", "expandQuickSettings", "collapse"]
@@ -315,6 +316,8 @@ def _set_video_priority(w: Writer, f: dict) -> None:
 def _configure_audio(w: Writer, f: dict) -> None:
     w.boolean(f["enabled"])
     w.u32(f["bitrate"])
+    w.u8(enum_value(AUDIO_SOURCE, f["source"]))
+    w.boolean(f["dup"])
 
 
 @message("SetClipboard", 0x0301, "control")
@@ -872,9 +875,16 @@ def media_config_vectors() -> list[dict]:
         ok("set-video-priority-balanced", "SetVideoPriority", {"priority": "balanced"}),
         ok("set-video-priority-quality", "SetVideoPriority", {"priority": "quality"}),
         ok("set-video-priority-latency", "SetVideoPriority", {"priority": "latency"}),
-        ok("configure-audio-enabled", "ConfigureAudio", {"enabled": True, "bitrate": 128000}),
-        ok("configure-audio-disabled", "ConfigureAudio", {"enabled": False, "bitrate": 0}),
-        ok("configure-audio-max", "ConfigureAudio", {"enabled": True, "bitrate": 0xFFFFFFFF}),
+        ok("configure-audio-enabled", "ConfigureAudio", {"enabled": True, "bitrate": 128000,
+                                                         "source": "system", "dup": False}),
+        ok("configure-audio-disabled", "ConfigureAudio", {"enabled": False, "bitrate": 0,
+                                                          "source": "system", "dup": False}),
+        ok("configure-audio-max", "ConfigureAudio", {"enabled": True, "bitrate": 0xFFFFFFFF,
+                                                     "source": "system", "dup": False}),
+        ok("configure-audio-microphone", "ConfigureAudio", {"enabled": True, "bitrate": 96000,
+                                                            "source": "microphone", "dup": False}),
+        ok("configure-audio-duplicated", "ConfigureAudio", {"enabled": True, "bitrate": 192000,
+                                                            "source": "system", "dup": True}),
     ]
 
 
@@ -1109,6 +1119,15 @@ def media_vectors() -> list[dict]:
             "rotation": 3}, channel="video"),
         ok("audio-session-stereo", "AudioSession", {"session": 1, "codec": "opus",
                                                     "sampleRate": 48000, "channels": 2},
+           channel="audio"),
+        ok("audio-session-aac", "AudioSession", {"session": 3, "codec": "aac",
+                                                 "sampleRate": 48000, "channels": 2},
+           channel="audio"),
+        ok("audio-session-flac", "AudioSession", {"session": 4, "codec": "flac",
+                                                  "sampleRate": 44100, "channels": 2},
+           channel="audio"),
+        ok("audio-session-raw", "AudioSession", {"session": 5, "codec": "raw",
+                                                 "sampleRate": 48000, "channels": 2},
            channel="audio"),
         ok("audio-session-mono", "AudioSession", {"session": 2, "codec": "opus",
                                                   "sampleRate": 44100, "channels": 1},
@@ -1375,6 +1394,12 @@ def malformed_vectors() -> list[dict]:
             raw_frame(0x030B, struct.pack(">BH", 1, 2000))),
         bad("video-paused-invalid-bool", "control", "toServer", "InvalidBool",
             raw_frame(0x0205, b"\xff")),
+        bad("configure-audio-invalid-source", "control", "toServer", "InvalidEnum",
+            raw_frame(0x0211, struct.pack(">?IB?", True, 128000, 2, False))),
+        bad("configure-audio-invalid-dup", "control", "toServer", "InvalidBool",
+            raw_frame(0x0211, struct.pack(">?IB", True, 128000, 0) + b"\x02")),
+        bad("configure-audio-truncated", "control", "toServer", "Truncated",
+            raw_frame(0x0211, struct.pack(">?IB", True, 128000, 0))),
         bad("back-invalid-action", "control", "toServer", "InvalidEnum",
             raw_frame(0x0105, b"\x02")),
         bad("text-malformed-utf8", "control", "toServer", "MalformedUtf8",
@@ -1617,7 +1642,7 @@ def malformed_vectors() -> list[dict]:
         bad("video-session-rotation", "video", "toClient", "OutOfRange",
             media_header(0, 0, 1, 0, len(video_session)) + video_session[:-1] + b"\x04"),
         bad("audio-session-invalid-codec", "audio", "toClient", "InvalidEnum",
-            media_header(0, 0, 1, 0, 6) + struct.pack(">BIB", 2, 48000, 2)),
+            media_header(0, 0, 1, 0, 6) + struct.pack(">BIB", 5, 48000, 2)),
     ]
 
 

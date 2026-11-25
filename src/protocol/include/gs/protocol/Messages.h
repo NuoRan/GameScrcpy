@@ -615,12 +615,16 @@ struct ConfigureAudio {
 
     bool enabled = false;
     std::uint32_t bitrate = 0;
+    AudioSource source = AudioSource::System;
+    bool dup = false;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
     {
         v.boolean("enabled", m.enabled);
         v.u32("bitrate", m.bitrate);
+        v.enumeration("source", m.source);
+        v.boolean("dup", m.dup);
     }
 
     friend bool operator==(const ConfigureAudio&, const ConfigureAudio&) = default;

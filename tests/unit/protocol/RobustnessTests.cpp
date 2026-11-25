@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <random>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -481,4 +482,52 @@ TEST_CASE("R10: the picture priority message is one byte on the control channel 
     const auto onBulk = encodeFrame(remote);
     REQUIRE(onBulk.has_value());
     CHECK_FALSE(decodeToServerFrame(FrameContext::Bulk, *onBulk).has_value());
+}
+
+TEST_CASE("R12: the sound message names its source and whether the phone keeps playing")
+{
+    for (const auto& [source, microphone] : {std::pair{AudioSource::System, false},
+                                             std::pair{AudioSource::Microphone, true}}) {
+        const ConfigureAudio message{.enabled = true, .bitrate = 128'000, .source = source, .dup = microphone};
+        const auto frame = encodeFrame(message);
+        REQUIRE(frame.has_value());
+        CHECK(frame->size() == kFrameHeaderSize + 7);
+        const auto decoded = decodeToServerFrame(FrameContext::Control, *frame);
+        REQUIRE(decoded.has_value());
+        REQUIRE(std::holds_alternative<ConfigureAudio>(*decoded));
+        CHECK(std::get<ConfigureAudio>(*decoded) == message);
+    }
+
+    const Bytes unknown{0x02, 0x11, 0x00, 0x00, 0x00, 0x07, 0x01, 0x00, 0x01, 0xF4, 0x00, 0x02, 0x00};
+    const auto refused = decodeToServerFrame(FrameContext::Control, unknown);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error() == DecodeError::InvalidEnum);
+
+    const Bytes notABoolean{0x02, 0x11, 0x00, 0x00, 0x00, 0x07, 0x01, 0x00, 0x01, 0xF4, 0x00, 0x00, 0x02};
+    const auto badDup = decodeToServerFrame(FrameContext::Control, notABoolean);
+    REQUIRE_FALSE(badDup.has_value());
+    CHECK(badDup.error() == DecodeError::InvalidBool);
+}
+
+TEST_CASE("R12: an audio session says which of the four codecs it carries")
+{
+    for (const auto& [codec, name] : {std::pair{AudioCodec::Opus, "opus"}, std::pair{AudioCodec::Aac, "aac"},
+                                      std::pair{AudioCodec::Flac, "flac"}, std::pair{AudioCodec::Raw, "raw"}}) {
+        const AudioSessionInfo info{.codec = codec, .sampleRate = 48'000, .channels = 2};
+        const auto packet = encodeAudioSession(1, info);
+        REQUIRE(packet.has_value());
+        CHECK(packet->size() == kMediaHeaderSize + 6);
+        const auto decoded = decodeMediaPacket(MediaChannel::Audio, *packet);
+        REQUIRE(decoded.has_value());
+        const auto* described = std::get_if<AudioSessionInfo>(&decoded->session);
+        REQUIRE(described != nullptr);
+        CHECK(described->codec == codec);
+        CHECK(enumName(described->codec) == name);
+    }
+
+    const auto unknown = static_cast<AudioCodec>(5);
+    const auto refused =
+        encodeAudioSession(1, AudioSessionInfo{.codec = unknown, .sampleRate = 48'000, .channels = 2});
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error() == EncodeError::ValueOutOfRange);
 }

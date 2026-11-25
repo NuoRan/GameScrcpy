@@ -277,6 +277,27 @@
       "hex": "020500000001ff"
     },
     {
+      "name": "configure-audio-invalid-source",
+      "channel": "control",
+      "direction": "toServer",
+      "error": "InvalidEnum",
+      "hex": "021100000007010001f4000200"
+    },
+    {
+      "name": "configure-audio-invalid-dup",
+      "channel": "control",
+      "direction": "toServer",
+      "error": "InvalidBool",
+      "hex": "021100000007010001f4000002"
+    },
+    {
+      "name": "configure-audio-truncated",
+      "channel": "control",
+      "direction": "toServer",
+      "error": "Truncated",
+      "hex": "021100000006010001f40000"
+    },
+    {
       "name": "back-invalid-action",
       "channel": "control",
       "direction": "toServer",
@@ -1114,7 +1135,7 @@
       "channel": "audio",
       "direction": "toClient",
       "error": "InvalidEnum",
-      "hex": "0000000100000000000000000000000000000006020000bb8002"
+      "hex": "0000000100000000000000000000000000000006050000bb8002"
     }
   ]
 }

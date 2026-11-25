@@ -466,6 +466,34 @@ TEST_CASE("the catalog lists the settings the settings page shows, with their fa
     CHECK(findSetting("nonsense") == nullptr);
 }
 
+TEST_CASE("R12: the sound comes from the phone's output, the phone stays silent, and both can be set per phone")
+{
+    const Entry* source = findSetting("audio.source");
+    REQUIRE(source != nullptr);
+    CHECK(source->kind == Kind::Choice);
+    CHECK(source->page == Page::Audio);
+    CHECK(source->facets.scope == Scope::Device);
+    CHECK(source->choices == std::vector<std::string_view>{"system", "microphone"});
+    CHECK(source->defaultValue == Value(std::string("system")));
+
+    const Entry* phoneSound = findSetting("audio.phoneSound");
+    REQUIRE(phoneSound != nullptr);
+    CHECK(phoneSound->kind == Kind::Boolean);
+    CHECK(phoneSound->page == Page::Audio);
+    CHECK(phoneSound->facets.scope == Scope::Device);
+    CHECK(phoneSound->defaultValue == Value(false));
+    CHECK(Settings{}.audio.source == SoundSource::System);
+    CHECK_FALSE(Settings{}.audio.phoneSound);
+    CHECK(save(Settings{}).find("\"audio\"") == std::string::npos);
+
+    DeviceSettings device;
+    CHECK(setOverride(device, "audio.source", Value(std::string("microphone"))));
+    CHECK_FALSE(setOverride(device, "audio.source", Value(std::string("call"))));
+    CHECK(setOverride(device, "audio.phoneSound", Value(true)));
+    CHECK(effectiveSettings(Settings{}, device).audio.source == SoundSource::Microphone);
+    CHECK(effectiveSettings(Settings{}, device).audio.phoneSound);
+}
+
 TEST_CASE("every shown setting takes what its declaration allows, through the file, and nothing else (UI-016)")
 {
     REQUIRE_FALSE(catalog().empty());

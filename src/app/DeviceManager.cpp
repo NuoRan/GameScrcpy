@@ -2085,6 +2085,7 @@ void DeviceManager::connectDevice(const QString& serial)
                             refused.refusalProblem.clear();
                             refused.refusalAction.clear();
                             refused.refusalCode = protocol::ErrorCode::None;
+                            refused.refusalTopic = protocol::NoticeTopic::None;
                             rowChanged(at);
                         }
                         return;
@@ -2112,11 +2113,16 @@ void DeviceManager::connectDevice(const QString& serial)
                         }
                         return;
                     }
-                    if (const auto advice = FailureAdvice::forRefusal(code, refused.manufacturer.toStdString())) {
+                    if (const auto advice = topic == protocol::NoticeTopic::Audio
+                                    ? FailureAdvice::forAudioRefusal(
+                                          code, m_settings.effective(refused.deviceId.toStdString()).audio.source ==
+                                                    settings::SoundSource::Microphone)
+                                    : FailureAdvice::forRefusal(code, refused.manufacturer.toStdString())) {
                         const bool fresh = refused.refusalCode != code;
                         refused.refusalProblem = advice->problem;
                         refused.refusalAction = advice->action;
                         refused.refusalCode = code;
+                        refused.refusalTopic = topic;
                         rowChanged(at);
                         if (fresh && code == protocol::ErrorCode::InjectionDenied) {
                             warnInputRefused(refused);
@@ -2155,6 +2161,7 @@ void DeviceManager::connectDevice(const QString& serial)
                     silent.refusalProblem = advice->problem;
                     silent.refusalAction = advice->action;
                     silent.refusalCode = protocol::ErrorCode::None;
+                    silent.refusalTopic = protocol::NoticeTopic::None;
                     rowChanged(at);
                 });
         connect(row.controller, &SessionController::audioChannelUnavailable, this, [this, serial](const QString& reason) {
@@ -2233,6 +2240,7 @@ void DeviceManager::connectDevice(const QString& serial)
             refused.refusalProblem = tr("The phone did not turn its screen off while mirroring");
             refused.refusalAction = tr("Turn the screen off on the phone itself, or choose another phone");
             refused.refusalCode = protocol::ErrorCode::None;
+            refused.refusalTopic = protocol::NoticeTopic::None;
             if (refused.mirror != nullptr) {
                 refused.mirror->showToast(refused.refusalProblem, QStringLiteral("triangle-alert"));
                 refused.mirror->setScreenAsleep(false);
@@ -2270,6 +2278,7 @@ void DeviceManager::connectDevice(const QString& serial)
     row.refusalProblem.clear();
     row.refusalAction.clear();
     row.refusalCode = protocol::ErrorCode::None;
+    row.refusalTopic = protocol::NoticeTopic::None;
     row.soundChannelProblem.reset();
     row.bulkChannelProblem.reset();
     row.silent = false;
@@ -3016,7 +3025,11 @@ void DeviceManager::retranslate()
             continue;
         }
         std::optional<Advice> advice;
-        if (row.refusalCode != protocol::ErrorCode::None) {
+        if (row.refusalTopic == protocol::NoticeTopic::Audio) {
+            advice = FailureAdvice::forAudioRefusal(
+                row.refusalCode,
+                m_settings.effective(row.deviceId.toStdString()).audio.source == settings::SoundSource::Microphone);
+        } else if (row.refusalCode != protocol::ErrorCode::None) {
             advice = FailureAdvice::forRefusal(row.refusalCode, row.manufacturer.toStdString());
         } else if (row.silenceStatus) {
             advice = FailureAdvice::forAudioStatus(*row.silenceStatus);
@@ -3514,6 +3527,7 @@ void DeviceManager::setSession(const QString& serial, const session::SessionStat
         row.refusalProblem.clear();
         row.refusalAction.clear();
         row.refusalCode = protocol::ErrorCode::None;
+        row.refusalTopic = protocol::NoticeTopic::None;
     }
     if (!active(state.phase)) {
         stopRecording(row, false);
@@ -4548,10 +4562,19 @@ QVariantMap DeviceManager::phoneDetails(const QString& deviceId) const
         return {};
     }
     for (const Row& row : m_rows) {
-        if (identityOf(row) != deviceId || (row.screen.isEmpty() && row.codecs.isEmpty())) {
+        if (identityOf(row) != deviceId ||
+            (row.screen.isEmpty() && row.codecs.isEmpty() && row.androidRelease.isEmpty())) {
             continue;
         }
         QVariantMap details{{QStringLiteral("codecs"), row.codecs}};
+        if (!row.androidRelease.isEmpty()) {
+            const QString release = row.androidRelease.section(u'.', 0, 0);
+            bool whole = false;
+            const int android = release.toInt(&whole);
+            if (whole) {
+                details.insert(QStringLiteral("android"), android);
+            }
+        }
         if (!row.screen.isEmpty()) {
             details.insert(QStringLiteral("longSide"), std::max(row.screen.width(), row.screen.height()));
             details.insert(QStringLiteral("shortSide"), std::min(row.screen.width(), row.screen.height()));
