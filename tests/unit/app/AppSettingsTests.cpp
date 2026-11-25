@@ -965,3 +965,25 @@ TEST_CASE("R11: two settings written together either both change or neither does
                                                                   {QStringLiteral("no.such.setting"), 1}}));
     CHECK(settings.overrides() == overrides);
 }
+
+TEST_CASE("R12: the phone connected last is remembered by its Android identity, not by the adb serial")
+{
+    const TemporaryDirectory directory;
+    AppSettings settings(directory.path());
+    CHECK(settings.lastPhone().isEmpty());
+    CHECK_FALSE(settings.autoConnectLast());
+
+    settings.setLastPhone(QStringLiteral("R58M123ABC"));
+    CHECK(settings.lastPhone() == QStringLiteral("R58M123ABC"));
+    CHECK(savedSettings(directory).connections.lastPhone == "R58M123ABC");
+
+    settings.setLastPhone(QString());
+    CHECK(settings.lastPhone().isEmpty());
+
+    settings.setLastPhone(QString(300, QLatin1Char('a')));
+    CHECK(settings.lastPhone().isEmpty());
+
+    CHECK(settings.setValue(QStringLiteral("connections.autoConnectLast"), true));
+    CHECK(settings.autoConnectLast());
+    CHECK(savedSettings(directory).connections.autoConnectLast);
+}

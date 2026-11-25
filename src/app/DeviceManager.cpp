@@ -4722,6 +4722,7 @@ void DeviceManager::setProfileLibrary(ProfileLibrary* library)
     if (m_library != nullptr) {
         connect(m_library, &ProfileLibrary::entriesChanged, this,
                 [this](const QStringList& changed) { refreshRows(changed, false); });
+        connect(m_library, &ProfileLibrary::entriesChanged, this, &DeviceManager::rememberedProfilesChanged);
         connect(m_library, &ProfileLibrary::profileRemoved, this, &DeviceManager::forgetProfile);
         connect(m_library, &ProfileLibrary::scanProblemChanged, this,
                 [this] { libraryProblem(tr("The profiles could not be read"), m_library->scanProblem()); });
@@ -5217,6 +5218,7 @@ void DeviceManager::selectProfile(Row& row, const QString& id, bool chosenByUser
             device.apps[row.foregroundApp.toStdString()] = id.toStdString();
         }
         m_settings.setDevice(key, device);
+        emit rememberedProfilesChanged();
     }
     applyProfile(row);
     offerStart(row);
@@ -5315,6 +5317,7 @@ QString DeviceManager::forgetPhone(const QString& serial)
     }
     qInfo("forgot %s (%s): its own settings are gone", qUtf8Printable(row.name()), qUtf8Printable(serial));
     rowChanged(index);
+    emit rememberedProfilesChanged();
     return token;
 }
 
@@ -5341,6 +5344,7 @@ QVariantMap DeviceManager::restoreForgottenPhone(const QString& undo)
             rowChanged(static_cast<int>(i));
         }
     }
+    emit rememberedProfilesChanged();
     return {{QStringLiteral("ok"), true},
             {QStringLiteral("deviceId"), record->deviceId},
             {QStringLiteral("restored"), static_cast<int>(record->records.size())}};

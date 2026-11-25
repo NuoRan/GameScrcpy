@@ -5,11 +5,9 @@
 #include <QString>
 #include <QStringList>
 
-#include <array>
 #include <cstdint>
 #include <map>
 #include <optional>
-#include <string>
 #include <vector>
 
 namespace gs::app {
@@ -29,8 +27,6 @@ struct ForgottenPhone {
     QString deviceId;
     QStringList keys;
     std::map<QString, settings::DeviceSettings, std::less<>> records;
-    std::map<QString, std::array<QString, 3>, std::less<>> names;
-    std::map<QString, QString, std::less<>> ids;
     QString recentAddress;
     std::optional<settings::RecentConnection> recent;
 };

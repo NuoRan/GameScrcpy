@@ -561,6 +561,7 @@ if(GS_BUILD_APP)
             unit/app/DeviceBatchTests.cpp
             unit/app/DeviceIdentifierTests.cpp
             unit/app/DeviceLinkFactsTests.cpp
+            unit/app/DeviceMemoryTests.cpp
             unit/app/DevicePresentationTests.cpp
             unit/app/DiagnosticsBundleTests.cpp
             unit/app/DraftDiffTests.cpp

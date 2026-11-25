@@ -170,6 +170,7 @@ class DeviceManager : public QAbstractListModel
     Q_PROPERTY(QString captureDevicesProblem READ captureDevicesProblem NOTIFY capturesChanged FINAL)
     Q_PROPERTY(QVariantList hiddenCaptureCards READ hiddenCaptureCards NOTIFY capturesChanged FINAL)
     Q_PROPERTY(bool quitting READ quitting NOTIFY quittingChanged FINAL)
+    Q_PROPERTY(QVariantMap rememberedProfiles READ rememberedProfiles NOTIFY rememberedProfilesChanged FINAL)
 
 public:
     enum Role {
@@ -465,6 +466,7 @@ signals:
     void backgroundsChanged();
     void extensionStopped(const QString& name);
     void quittingChanged();
+    void rememberedProfilesChanged();
     void rebootRequested(const QString& serial, const QString& name, int mode);
     void phoneSuggested(int ticket, const QString& captureSerial, const QString& deviceId, double score);
     void captureProbeUnstable(int ticket, const QString& captureSerial);

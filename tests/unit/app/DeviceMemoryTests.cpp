@@ -1,0 +1,80 @@
+#include "DeviceMemory.h"
+
+#include <doctest/doctest.h>
+
+#include <QString>
+#include <QStringList>
+
+#include <string>
+#include <vector>
+
+using gs::app::autoConnectTarget;
+using gs::app::ForgottenPhone;
+using gs::app::ForgottenPhones;
+using gs::app::KnownPhone;
+
+namespace {
+
+const QString kPixel = QStringLiteral("R58M123ABC");
+const QString kMate = QStringLiteral("10.0.0.7:5555");
+
+}
+
+TEST_CASE("R12: the phone used last is connected at startup only when it is online and its settings say so")
+{
+    const std::vector<KnownPhone> phones{{.serial = kPixel, .deviceId = kPixel, .ready = true},
+                                         {.serial = kMate, .deviceId = QStringLiteral("MateId"), .ready = false}};
+    CHECK_FALSE(autoConnectTarget(QString(), phones).has_value());
+    CHECK(autoConnectTarget(kPixel, phones) == std::optional<QString>(kPixel));
+    CHECK(autoConnectTarget(QStringLiteral("MateId"), phones) == std::nullopt);
+    CHECK_FALSE(autoConnectTarget(QStringLiteral("someone else"), phones).has_value());
+
+    const std::vector<KnownPhone> offline{{.serial = kPixel, .deviceId = kPixel, .ready = false}};
+    CHECK_FALSE(autoConnectTarget(kPixel, offline).has_value());
+    CHECK_FALSE(autoConnectTarget(kPixel, {}).has_value());
+
+    const std::vector<KnownPhone> named{{.serial = kMate, .deviceId = QStringLiteral("MateId"), .ready = true}};
+    CHECK(autoConnectTarget(QStringLiteral("MateId"), named) == std::optional<QString>(kMate));
+}
+
+TEST_CASE("R12: a forgotten phone hands back everything it had, and its token works once")
+{
+    ForgottenPhones forgotten;
+    ForgottenPhone phone{.deviceId = kPixel};
+    phone.keys = {kPixel, QStringLiteral("RF8M123ABC")};
+    phone.records.insert_or_assign(kPixel, gs::app::settings::DeviceSettings{.profile = "shooter"});
+    phone.recentAddress = kMate;
+    phone.recent = gs::app::settings::RecentConnection{.name = "Pad Air", .lastUsed = 42};
+
+    const QString token = forgotten.add(phone);
+    CHECK_FALSE(token.isEmpty());
+    CHECK(forgotten.size() == 1);
+
+    const std::optional<ForgottenPhone> back = forgotten.take(token);
+    REQUIRE(back.has_value());
+    CHECK(back->deviceId == kPixel);
+    CHECK(back->keys == QStringList{kPixel, QStringLiteral("RF8M123ABC")});
+    REQUIRE(back->records.contains(kPixel));
+    CHECK(back->records.at(kPixel).profile == "shooter");
+    REQUIRE(back->recent.has_value());
+    CHECK(back->recent->name == "Pad Air");
+    CHECK(back->recent->lastUsed == 42);
+    CHECK(forgotten.size() == 0);
+    CHECK_FALSE(forgotten.take(token).has_value());
+    CHECK_FALSE(forgotten.take(QStringLiteral("forget-999")).has_value());
+}
+
+TEST_CASE("R12: the undo of a forgotten phone gives a new token each time and keeps the newest")
+{
+    ForgottenPhones forgotten;
+    QStringList tokens;
+    for (std::size_t i = 0; i < ForgottenPhones::kMaxKept + 2; ++i) {
+        ForgottenPhone phone{.deviceId = QStringLiteral("id-%1").arg(i)};
+        phone.keys = {QStringLiteral("key-%1").arg(i)};
+        tokens.append(forgotten.add(phone));
+    }
+    CHECK(forgotten.size() == ForgottenPhones::kMaxKept);
+    CHECK_FALSE(forgotten.take(tokens.front()).has_value());
+    CHECK(forgotten.take(tokens.back()).has_value());
+    CHECK(tokens.back() != tokens.at(tokens.size() - 2));
+}
