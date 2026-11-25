@@ -1,9 +1,9 @@
 package com.gamescrcpy.companion
 
 import com.gamescrcpy.protocol.Enums.CompanionItem
-import com.gamescrcpy.protocol.Enums.CursorSize
-import com.gamescrcpy.protocol.Enums.CursorStyle
-import com.gamescrcpy.protocol.Enums.HintBar
+import com.gamescrcpy.protocol.Enums.CursorSize as WireCursorSize
+import com.gamescrcpy.protocol.Enums.CursorStyle as WireCursorStyle
+import com.gamescrcpy.protocol.Enums.HintBar as WireHintBar
 import com.gamescrcpy.protocol.Messages
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.DisplayName
@@ -89,9 +89,9 @@ class PhoneOptionsTest {
         val link = sync.open("") { }
         val message = Messages.CompanionSettings().also {
             it.computer = ByteArray(16) { 1 }
-            it.cursorSize = CursorSize.LARGE
-            it.cursorStyle = CursorStyle.DOT
-            it.hintBar = HintBar.TOP
+            it.cursorSize = WireCursorSize.LARGE
+            it.cursorStyle = WireCursorStyle.DOT
+            it.hintBar = WireHintBar.TOP
         }
         sync.snapshot(link, message)
         assertEquals(CursorSize.LARGE, options.cursorSize)
