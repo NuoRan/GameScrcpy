@@ -51,28 +51,37 @@ void sendPictures(const std::stop_token& stop, const std::shared_ptr<exthost::Si
     const std::chrono::microseconds period =
         camera ? std::chrono::microseconds(1'000'000 / std::max<std::uint32_t>(fps, 1U))
                : std::chrono::duration_cast<std::chrono::microseconds>(kSoundOnlyCheck);
+    const media::LumaSnapshot noPicture;
     std::vector<std::uint8_t> pixels;
     std::mutex mutex;
     std::condition_variable_any wake;
     auto next = std::chrono::steady_clock::now();
+    bool blank = false;
     while (!stop.stop_requested()) {
         if (const std::optional<std::string> why = port->ended()) {
             ended(*why);
             return;
         }
         if (camera) {
-            if (const std::shared_ptr<const media::LumaSnapshot> shot = camera(); shot != nullptr && shot->colored()) {
+            const std::shared_ptr<const media::LumaSnapshot> shot = camera();
+            if (shot == nullptr) {
+                if (!blank) {
+                    letterboxBgra(noPicture, width, height, pixels);
+                    blank = true;
+                }
+            } else {
                 letterboxBgra(*shot, width, height, pixels);
-                const exthost::FrameView view{.format = exthost::PixelFormat::Bgra,
-                                              .width = width,
-                                              .height = height,
-                                              .stride = width * 4,
-                                              .chromaStride = 0,
-                                              .data = pixels.data(),
-                                              .chroma = nullptr,
-                                              .timeUs = steadyMicros()};
-                static_cast<void>(port->frame(view));
+                blank = false;
             }
+            const exthost::FrameView view{.format = exthost::PixelFormat::Bgra,
+                                          .width = width,
+                                          .height = height,
+                                          .stride = width * 4,
+                                          .chromaStride = 0,
+                                          .data = pixels.data(),
+                                          .chroma = nullptr,
+                                          .timeUs = steadyMicros()};
+            static_cast<void>(port->frame(view));
         }
         next += period;
         const auto now = std::chrono::steady_clock::now();

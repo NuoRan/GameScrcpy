@@ -850,6 +850,39 @@ TEST_CASE("ADR-0112: a mirror window is sent to a sink from its More menu with i
     CHECK(sinks.running().isEmpty());
 }
 
+TEST_CASE("R12: a window that never has a picture still reaches the extension, so it is not left waiting")
+{
+    ApplicationScope application;
+    Scratch scratch;
+    const fs::path folder = scratch / "gstest.native/1.0.0";
+    fs::create_directories(folder);
+    fs::copy_file(kTestDll, folder / "native.dll");
+    app::NativeExtensions registry({.program = kProgram, .storeRoot = scratch / ".store", .clock = nullptr});
+    app::NativeWanted wanted = mediaWanted(folder);
+    wanted.granted = {"media.output"};
+    registry.apply({wanted});
+    REQUIRE(registry.loaded("gstest.native"));
+    const auto report = [&registry] {
+        return nlohmann::json::parse(registry.call("gstest.native", "sinkReport", {}).value.text);
+    };
+
+    const QVariantList windows{QVariantMap{{QStringLiteral("serial"), QStringLiteral("phone-1")},
+                                           {QStringLiteral("name"), QStringLiteral("Phone")}}};
+    app::MediaSinks sinks(registry,
+                          {.windows = [&windows] { return windows; },
+                           .camera = [](const QString&) -> app::MediaSinks::Camera {
+                               return [] { return std::shared_ptr<const media::LumaSnapshot>(); };
+                           },
+                           .listen = [](const QString&, media::AudioTap) { return true; }});
+    REQUIRE(sinks.sinks().size() == 1);
+    const QString key = sinks.sinks()[0].toMap().value(QStringLiteral("key")).toString();
+    const nlohmann::json before = report();
+    REQUIRE(sinks.toggle(QStringLiteral("phone-1"), key).isEmpty());
+    REQUIRE(eventually([&] { return report()["frames"].get<int>() > before["frames"].get<int>(); }));
+    CHECK(report()["corner"] == nlohmann::json::array({0, 0, 0, 255}));
+    CHECK(sinks.sending(QStringLiteral("phone-1"), key));
+}
+
 TEST_CASE("ADR-0112: a window is letterboxed into the size a sink asks for, with black bars")
 {
     const std::shared_ptr<media::LumaSnapshot> shot = snapshot(4, 2);
