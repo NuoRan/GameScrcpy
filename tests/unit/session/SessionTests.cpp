@@ -320,6 +320,12 @@ public:
         m_changed.notify_all();
     }
 
+    void close()
+    {
+        const std::lock_guard lock(m_mutex);
+        m_open = false;
+    }
+
     void holdUntilOpened()
     {
         std::unique_lock lock(m_mutex);
@@ -1482,14 +1488,14 @@ TEST_CASE("R11: a control writer that keeps up never refuses a touch frame, and 
     REQUIRE(rig.listener.waitForEnd());
 }
 
-TEST_CASE("R12: a stalled control queue merges input by kind and keeps every press lifted")
+TEST_CASE("R12: keys keep their last state when the control queue merges, and a press already sent is lifted")
 {
     FakeDeviceServer server;
     RecordingListener listener;
     Gate gate;
     SessionOptions options = fastOptions();
     options.pingInterval = 60s;
-    options.controlQueueLimit = 40;
+    options.controlQueueLimit = 8;
     Session session(std::make_unique<GatedHost>(server, gate), options, listener);
     session.start();
     REQUIRE(listener.waitForPhase(SessionPhase::Streaming));
@@ -1502,7 +1508,40 @@ TEST_CASE("R12: a stalled control queue merges input by kind and keeps every pre
     up.keycode = 29;
     up.action = protocol::KeyAction::Up;
     CHECK(session.send(down));
+    gate.open();
+    REQUIRE(server.waitForReceived<protocol::Key>(1));
+    gate.close();
+
     CHECK(session.send(up));
+    CHECK(session.send(down));
+    CHECK(session.send(up));
+    CHECK(session.mergedInputs() > 0);
+
+    gate.open();
+    session.stop();
+    REQUIRE(listener.waitForEnd());
+
+    const std::vector<protocol::Key> keys = server.received<protocol::Key>();
+    REQUIRE(keys.size() == 2);
+    CHECK(keys[0].action == protocol::KeyAction::Down);
+    CHECK(keys[0].keycode == 29);
+    CHECK(keys[1].action == protocol::KeyAction::Up);
+    CHECK(keys[1].keycode == 29);
+}
+
+TEST_CASE("R12: a stalled control queue merges input by kind and keeps every press lifted")
+{
+    FakeDeviceServer server;
+    RecordingListener listener;
+    Gate gate;
+    SessionOptions options = fastOptions();
+    options.pingInterval = 60s;
+    options.controlQueueLimit = 8;
+    Session session(std::make_unique<GatedHost>(server, gate), options, listener);
+    session.setTouchWaitLimit(std::chrono::seconds(60));
+    session.start();
+    REQUIRE(listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(gate.waitForEntered(1));
 
     protocol::Text first;
     first.text = "abc";
@@ -1557,11 +1596,6 @@ TEST_CASE("R12: a stalled control queue merges input by kind and keeps every pre
     CHECK(texts[0].text == "xyz");
     REQUIRE(reports.size() == 1);
     CHECK(reports[0].report == protocol::Bytes{4, 5, 6});
-    REQUIRE(keys.size() == 2);
-    CHECK(keys[0].action == protocol::KeyAction::Down);
-    CHECK(keys[0].keycode == 29);
-    CHECK(keys[1].action == protocol::KeyAction::Up);
-    CHECK(keys[1].keycode == 29);
     REQUIRE(touches.size() == 3);
     CHECK(touches[0].points[0].action == protocol::TouchAction::Down);
     CHECK(touches[0].points[0].x == 100);
@@ -1569,6 +1603,7 @@ TEST_CASE("R12: a stalled control queue merges input by kind and keeps every pre
     CHECK(touches[1].points[0].x == 120);
     CHECK(touches[2].points[0].action == protocol::TouchAction::Up);
     CHECK(touches[2].points[0].x == 120);
+    CHECK(keys.empty());
 
     session.stop();
     REQUIRE(listener.waitForEnd());
@@ -1581,7 +1616,7 @@ TEST_CASE("R12: a key pressed and released while the link is behind is never lef
     Gate gate;
     SessionOptions options = fastOptions();
     options.pingInterval = 60s;
-    options.controlQueueLimit = 32;
+    options.controlQueueLimit = 16;
     Session session(std::make_unique<GatedHost>(server, gate), options, listener);
     session.start();
     REQUIRE(listener.waitForPhase(SessionPhase::Streaming));
@@ -1597,13 +1632,53 @@ TEST_CASE("R12: a key pressed and released while the link is behind is never lef
     CHECK(session.send(up));
 
     gate.open();
-    REQUIRE(server.waitForReceived<protocol::Key>(1));
     session.stop();
     REQUIRE(listener.waitForEnd());
 
     std::vector<protocol::Key> keys = server.received<protocol::Key>();
     std::erase_if(keys, [](const protocol::Key& key) { return key.keycode != 62; });
     CHECK(keys.empty());
+}
+
+TEST_CASE("R12: a touch the phone already holds is lifted after the queue merges the moves in between")
+{
+    FakeDeviceServer server;
+    RecordingListener listener;
+    Gate gate;
+    SessionOptions options = fastOptions();
+    options.pingInterval = 60s;
+    options.controlQueueLimit = 32;
+    Session session(std::make_unique<GatedHost>(server, gate), options, listener);
+    session.setTouchWaitLimit(std::chrono::seconds(60));
+    session.start();
+    REQUIRE(listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(gate.waitForEntered(1));
+
+    CHECK(session.send(touchFrame(protocol::TouchAction::Down, 40, 40)));
+    gate.open();
+    REQUIRE(server.waitForReceived<protocol::TouchFrame>(1));
+    gate.close();
+
+    CHECK(session.send(touchFrame(protocol::TouchAction::Move, 60, 40)));
+    CHECK(session.send(touchFrame(protocol::TouchAction::Move, 80, 40)));
+    CHECK(session.send(touchFrame(protocol::TouchAction::Move, 100, 40)));
+    CHECK(session.send(touchFrame(protocol::TouchAction::Move, 110, 40)));
+    CHECK(session.send(touchFrame(protocol::TouchAction::Move, 120, 40)));
+    CHECK(session.send(touchFrame(protocol::TouchAction::Up, 120, 40)));
+    CHECK(session.mergedInputs() > 0);
+
+    gate.open();
+    REQUIRE(server.waitForReceived<protocol::TouchFrame>(3));
+    session.stop();
+    REQUIRE(listener.waitForEnd());
+
+    const auto frames = server.received<protocol::TouchFrame>();
+    REQUIRE(frames.size() == 3);
+    CHECK(frames[0].points[0].action == protocol::TouchAction::Down);
+    CHECK(frames[1].points[0].action == protocol::TouchAction::Move);
+    CHECK(frames[1].points[0].x == 120);
+    CHECK(frames[2].points[0].action == protocol::TouchAction::Up);
+    CHECK(frames[2].points[0].x == 120);
 }
 
 TEST_CASE("R12: a touch pressed and lifted while the queue is full still reaches the phone as a press and a lift")
@@ -1647,7 +1722,7 @@ TEST_CASE("R12: what is queued after the merge keeps its order with the kinds th
     Gate gate;
     SessionOptions options = fastOptions();
     options.pingInterval = 60s;
-    options.controlQueueLimit = 48;
+    options.controlQueueLimit = 16;
     Session session(std::make_unique<GatedHost>(server, gate), options, listener);
     session.start();
     REQUIRE(listener.waitForPhase(SessionPhase::Streaming));
@@ -1663,12 +1738,16 @@ TEST_CASE("R12: what is queued after the merge keeps its order with the kinds th
     protocol::SetVideoBitrate bitrate;
     bitrate.bitrate = 2'000'000;
     CHECK(session.send(bitrate));
+    protocol::Text again;
+    again.text = "world";
+    CHECK(session.send(again));
     protocol::SetClipboard late;
     late.sequence = 2;
     late.text = "after";
     CHECK(session.send(late));
     for (int i = 0; i < 40; ++i) {
-        CHECK(session.send(touchFrame(protocol::TouchAction::Move, static_cast<std::uint16_t>(200 + i), 300)));
+        CHECK(session.send(touchFrame(protocol::TouchAction::Down, static_cast<std::uint16_t>(200 + i), 300)));
+        CHECK(session.send(touchFrame(protocol::TouchAction::Up, static_cast<std::uint16_t>(200 + i), 300)));
     }
 
     gate.open();
@@ -1680,8 +1759,8 @@ TEST_CASE("R12: what is queued after the merge keeps its order with the kinds th
     for (const protocol::ToServerMessage& message : server.receivedAll()) {
         if (const auto* clip = std::get_if<protocol::SetClipboard>(&message)) {
             order.push_back("clipboard:" + clip->text);
-        } else if (std::holds_alternative<protocol::Text>(message)) {
-            order.push_back("text");
+        } else if (const auto* typed = std::get_if<protocol::Text>(&message)) {
+            order.push_back("text:" + typed->text);
         } else if (std::holds_alternative<protocol::SetVideoBitrate>(message)) {
             order.push_back("bitrate");
         }
@@ -1689,8 +1768,8 @@ TEST_CASE("R12: what is queued after the merge keeps its order with the kinds th
     REQUIRE(order.size() == 4);
     CHECK(order[0] == "clipboard:before");
     CHECK(order[1] == "bitrate");
-    CHECK(order[2] == "clipboard:after");
-    CHECK(order[3] == "text");
+    CHECK(order[2] == "text:world");
+    CHECK(order[3] == "clipboard:after");
 }
 
 TEST_CASE("R10: while it waits for a key frame the session asks again every 500 ms even when no packet arrives")
