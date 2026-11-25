@@ -31,8 +31,6 @@ using TaskParamSpec = DeclaredSpec;
 
 [[nodiscard]] std::vector<TaskParamSpec> taskParamsIn(const QString& code);
 
-using Keep = std::function<QString(const QString& path, const QString& name, const QString& owner)>;
-
 struct TaskEntry {
     QString id;
     QString name;
@@ -106,6 +104,8 @@ class TaskLibrary final : public QObject
     Q_PROPERTY(QString scanProblem READ scanProblem NOTIFY scanProblemChanged FINAL)
 
 public:
+    using Keep = std::function<QString(const QString& path, const QString& name, const QString& owner)>;
+
     explicit TaskLibrary(std::filesystem::path directory, QObject* parent = nullptr);
     ~TaskLibrary() override;
     TaskLibrary(const TaskLibrary&) = delete;

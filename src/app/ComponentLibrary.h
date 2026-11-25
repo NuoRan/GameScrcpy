@@ -95,7 +95,8 @@ public:
     Q_INVOKABLE QString copyToMine(const QString& ref);
     Q_INVOKABLE bool setInfo(const QString& ref, const QString& key, const QString& value);
     Q_INVOKABLE bool remove(const QString& ref);
-    void setKeep(std::function<QString(const QString& path, const QString& name, const QString& owner)> keep);
+    using Keep = std::function<QString(const QString& path, const QString& name, const QString& owner)>;
+    void setKeep(Keep keep);
     Q_INVOKABLE void reveal(const QString& ref) const;
     Q_INVOKABLE void reload();
     void refineComponentContext(gs::bp::Context& context) const;
@@ -121,7 +122,7 @@ private:
 
     std::filesystem::path m_examplesDirectory;
     std::filesystem::path m_mineDirectory;
-    std::function<QString(const QString& path, const QString& name, const QString& owner)> m_keep;
+    Keep m_keep;
     std::vector<ExtensionComponent> m_extensionComponents;
     std::vector<ComponentEntry> m_entries;
     QVariantList m_examples;

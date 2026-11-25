@@ -809,7 +809,7 @@ bool ComponentLibrary::remove(const QString& ref)
     return true;
 }
 
-void ComponentLibrary::setKeep(std::function<QString(const QString& path, const QString& name, const QString& owner)> keep)
+void ComponentLibrary::setKeep(Keep keep)
 {
     m_keep = std::move(keep);
 }
