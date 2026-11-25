@@ -1595,6 +1595,40 @@ Item {
             host.destroy()
         }
 
+        function test_R12_aRichTooltipBuildsItsBodyOnlyWhileItIsShown() {
+            const tip = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nTooltip { x: 40; y: 300; delay: 0; wanted: false\n'
+                + '  body: Component { InfoCard { objectName: "richFace"; title: "Wait"; description: "Waits a while." } } }',
+                root)
+            compare(findChild(tip, "richFace"), null)
+            compare(tip.implicitWidth, 0)
+            tip.wanted = true
+            tryVerify(() => tip.opened)
+            const face = findChild(tip, "richFace")
+            verify(face !== null)
+            compare(face.title, "Wait")
+            verify(tip.implicitWidth > 2 * tip.padding)
+            tip.wanted = false
+            tryVerify(() => !tip.visible)
+            tryVerify(() => findChild(tip, "richFace") === null)
+            compare(tip.implicitWidth, 0)
+            tip.destroy()
+        }
+
+        function test_R12_theComponentDemoStopsWhenMotionIsReduced() {
+            const demo = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nComponentDemo { objectName: "demo"; width: 288; height: 72; kind: "tap" }',
+                root)
+            compare(demo.live, true)
+            Theme.reducedMotion = true
+            compare(demo.live, false)
+            Theme.reducedMotion = false
+            compare(demo.live, true)
+            demo.running = false
+            compare(demo.live, false)
+            demo.destroy()
+        }
+
         function test_R10_aTextFieldKeepsTheTextItsCallerSets() {
             const input = createTemporaryQmlObject(
                 'import QtQuick\nimport GameScrcpy.Controls\nTextField { x: 20; y: 940; text: "start"; property int done: 0; onEditingFinished: done++ }', root)
@@ -2194,6 +2228,11 @@ Item {
                 { tag: "Card", qml: 'Card { active: true; Item { implicitWidth: 100; implicitHeight: 40 } }' },
                 { tag: "SettingsRow", qml: 'SettingsRow { title: "A"; description: "B"; note: "C"; overridden: true; Switch {} }' },
                 { tag: "InfoButton", qml: 'InfoButton { title: "A"; info: "B" }' },
+                { tag: "InfoCard", qml: 'InfoCard { title: "Wait"; kind: "Flow"; description: "Waits a while."; '
+                                        + 'inputs: [{ name: "In", type: "exec", typeName: "Exec", exec: true }]; '
+                                        + 'outputs: [{ name: "Duration", type: "duration", typeName: "Duration" }]; '
+                                        + 'example: "Wait 1 s"; hint: "Drag it onto the canvas"; helpLabel: "Help" }' },
+                { tag: "ComponentDemo", qml: 'ComponentDemo { kind: "tap" }' },
                 { tag: "Tile", qml: 'Tile { iconName: "monitor"; tone: "orange" }' },
                 { tag: "large Tile", qml: 'Tile { iconName: "crosshair"; large: true }' },
                 { tag: "bare TextField", qml: 'TextField { text: "Fire"; bare: true; dense: true }' },

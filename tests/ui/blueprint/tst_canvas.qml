@@ -384,11 +384,47 @@ Item {
             tryVerify(() => findChild(pin, "bpPinTip_find_pos") !== null)
             const tip = findChild(pin, "bpPinTip_find_pos")
             tryVerify(() => tip.visible)
-            compare(tip.text, "位置")
-            compare(tip.detail, "Position\nWhere it was found")
+            tryVerify(() => findChild(tip, "bpPinCardFace") !== null)
+            const face = findChild(tip, "bpPinCardFace")
+            compare(face.title, "位置")
+            compare(face.kind, "Position")
+            compare(face.description, "Where it was found")
             canvas.describePin = null
             mouseMove(canvas, 5, 5)
             tryVerify(() => findChild(pin, "bpPinTip_find_pos") === null)
+        }
+
+        function test_R12_aPinCardSaysWhatHappensWhenItIsLeftEmpty() {
+            canvas.describePin = (node, pin) => ({ type: "Duration", description: "", required: true,
+                                                  fallback: "0 s" })
+            const pin = pinItem("find", "pos", true)
+            mouseMove(pin, pin.width / 2, pin.height / 2)
+            tryVerify(() => findChild(pin, "bpPinTip_find_pos") !== null)
+            const face = findChild(findChild(pin, "bpPinTip_find_pos"), "bpPinCardFace")
+            verify(face !== null)
+            compare(face.facts.length, 2)
+            compare(face.facts[0].label, "Required")
+            compare(face.facts[0].value, "Yes")
+            compare(face.facts[1].value, "0 s")
+            canvas.describePin = null
+            mouseMove(canvas, 5, 5)
+            tryVerify(() => findChild(pin, "bpPinTip_find_pos") === null)
+        }
+
+        function test_R12_hoveringANodeTitleShowsTheSameCardAsThePicker() {
+            const title = findChild(canvas, "bpNodeTitle_wait")
+            verify(title !== null)
+            mouseMove(title, title.width / 2, title.height / 2)
+            tryVerify(() => findChild(canvas, "bpNodeCard_wait") !== null)
+            const card = findChild(canvas, "bpNodeCard_wait")
+            tryVerify(() => card.opened)
+            const face = findChild(card, "bpNodeCardFace")
+            verify(face !== null)
+            compare(face.title, "等待")
+            compare(face.kind, "Action")
+            verify(face.inputs.length >= 1)
+            mouseMove(canvas, 5, 5)
+            tryVerify(() => findChild(canvas, "bpNodeCard_wait") === null)
         }
 
         function test_hoveringAnIncompatiblePinShowsTheReason() {
@@ -433,6 +469,14 @@ Item {
             tryVerify(() => tip.visible)
             compare(tip.text, "等待")
             compare(tip.detail, "等一段时间再往下走。")
+            const card = findChild(picker, "bpPickerCard")
+            verify(card !== null)
+            tryVerify(() => card.opened)
+            const face = findChild(card, "bpEntryCard")
+            verify(face !== null)
+            compare(face.title, "等待")
+            compare(face.description, "等一段时间再往下走。")
+            verify(face.inputs.length >= 1)
             keyClick(Qt.Key_Return)
             compare(additions.count, 1)
             const added = additions.signalArguments[0]
@@ -468,6 +512,50 @@ Item {
             compare(findChild(list, "bpPickerFolder_fire"), null)
             keyClick(Qt.Key_Escape)
             tryVerify(() => !picker.opened)
+        }
+
+        function test_R12_thePickerCardFollowsTheKeyboardRow() {
+            const picker = canvas.picker
+            picker.show(10, 10, 100, 100, "", "", "")
+            tryVerify(() => picker.opened)
+            const search = findChild(picker.contentItem, "bpPickerSearch")
+            tryVerify(() => search.activeFocus)
+            search.text = "fire"
+            tryVerify(() => picker.items.length === 2)
+            waitForItemPolished(findChild(picker.contentItem, "bpPickerList"))
+            const card = findChild(picker, "bpPickerCard")
+            tryVerify(() => card.opened)
+            const face = findChild(card, "bpEntryCard")
+            compare(face.title, "开火 · 按下")
+            keyClick(Qt.Key_Down)
+            tryVerify(() => findChild(card, "bpEntryCard").title === "开火 · 松开")
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !picker.opened)
+            tryVerify(() => !card.opened)
+        }
+
+        function test_R12_thePickerFindsBlocksByTheirDescription() {
+            const picker = canvas.picker
+            picker.catalog = (node, pin, query) => {
+                const needle = query.trim().toLowerCase()
+                return [
+                    { id: "find", title: "Find", description: "Looks for a picture on the screen.", group: "",
+                      tone: "vision", icon: "search", inputs: [], outputs: [] },
+                    { id: "wait", title: "Wait", description: "Waits a while.", group: "", tone: "wait",
+                      icon: "timer", inputs: [], outputs: [] }
+                ].filter(item => needle === "" || item.title.toLowerCase().indexOf(needle) >= 0
+                        || item.description.toLowerCase().indexOf(needle) >= 0)
+            }
+            picker.show(10, 10, 100, 100, "", "", "")
+            tryVerify(() => picker.opened)
+            const search = findChild(picker.contentItem, "bpPickerSearch")
+            tryVerify(() => search.activeFocus)
+            search.text = "picture"
+            tryVerify(() => picker.items.length === 1)
+            compare(picker.items[0].id, "find")
+            search.text = "  "
+            tryVerify(() => picker.items.length === 2)
+            picker.close()
         }
 
         function test_thePickerTakesTheFirstResultWithReturn() {

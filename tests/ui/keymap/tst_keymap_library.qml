@@ -77,6 +77,33 @@ Item {
             tryVerify(() => view.contentY > 0)
         }
 
+        function test_R12_hoveringATileShowsItsCardAndStopsTheDemoWhenMotionIsReduced() {
+            const view = library()
+            view.contentY = 0
+            const name = findChild(view, "componentName")
+            verify(name !== null)
+            const tile = tileOf(name)
+            verify(tile !== null)
+            waitForItemPolished(view)
+            mouseMove(tile, tile.width / 2, tile.height / 2)
+            tryVerify(() => findChild(tile, "componentTip") !== null)
+            const tip = findChild(tile, "componentTip")
+            tryVerify(() => tip.opened)
+            const face = findChild(tip, "componentCardBody")
+            verify(face !== null)
+            compare(face.title, "Tap")
+            compare(face.kind, "Component")
+            verify(face.description !== "")
+            const demo = findChild(face, "componentDemo")
+            verify(demo !== null)
+            compare(demo.live, true)
+            Theme.reducedMotion = true
+            compare(demo.live, false)
+            Theme.reducedMotion = false
+            mouseMove(view, 1, 1)
+            tryVerify(() => findChild(tile, "componentTip") === null)
+        }
+
         function test_R11_theBackdropComesFromThePhoneAndFollowsWhatThePhoneReports() {
             test.editor.noPicture = true
             tryVerify(() => test.editor.backdropFacts !== null)
