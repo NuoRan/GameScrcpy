@@ -8,8 +8,9 @@ SettingRow {
     readonly property string chosen: String(value ?? "")
     readonly property var phone: SettingsCatalog.device === "" ? ({})
                                                             : DeviceManager.phoneDetails(SettingsCatalog.device)
+    readonly property var codecOverride: deviceValues !== undefined ? deviceValues["video.codec"] : undefined
     readonly property string codecName: {
-        const codec = String(AppSettings.values["video.codec"] ?? "h264")
+        const codec = String(codecOverride ?? AppSettings.values["video.codec"] ?? "h264")
         return codec === "h265" ? "H.265" : codec === "av1" ? "AV1" : "H.264"
     }
     readonly property var listed: (phone.encoders ?? []).filter(entry => entry.codec === codecName)
