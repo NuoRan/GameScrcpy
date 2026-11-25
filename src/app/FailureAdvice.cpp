@@ -146,6 +146,37 @@ std::optional<Advice> FailureAdvice::forRefusal(protocol::ErrorCode code, std::s
     }
 }
 
+std::optional<Advice> FailureAdvice::forAudioRefusal(protocol::ErrorCode code, bool microphone)
+{
+    switch (code) {
+    case protocol::ErrorCode::AudioCaptureFailed:
+        if (microphone) {
+            return Advice{tr("The phone's microphone cannot be captured"),
+                          tr("The picture works without sound. Choose the phone's sound as the source, or connect "
+                             "again after unlocking the phone.")};
+        }
+        return forRefusal(code, {});
+    case protocol::ErrorCode::PermissionDenied:
+        if (microphone) {
+            return Advice{tr("The phone does not let GameScrcpy use its microphone"),
+                          tr("Allow the microphone for GameScrcpy on the phone, then connect again.")};
+        }
+        return Advice{tr("The phone does not allow its sound to be captured"),
+                      tr("The picture works without sound. Choose the microphone as the source instead.")};
+    case protocol::ErrorCode::UnsupportedAndroid:
+        if (microphone) {
+            return Advice{tr("This phone cannot share its microphone"), tr("Choose the phone's sound as the source.")};
+        }
+        return forAudioStatus(protocol::AudioStatus::UnsupportedAndroid);
+    case protocol::ErrorCode::EncoderFailure:
+        return Advice{tr("The phone has no encoder for its sound"),
+                      tr("The picture works without sound. Reconnect; a phone that cannot encode its sound sends it "
+                         "uncompressed.")};
+    default:
+        return std::nullopt;
+    }
+}
+
 std::optional<Advice> FailureAdvice::forAudioStatus(protocol::AudioStatus status)
 {
     switch (status) {

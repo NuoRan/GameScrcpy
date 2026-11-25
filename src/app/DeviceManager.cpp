@@ -2112,7 +2112,11 @@ void DeviceManager::connectDevice(const QString& serial)
                         }
                         return;
                     }
-                    if (const auto advice = FailureAdvice::forRefusal(code, refused.manufacturer.toStdString())) {
+                    if (const auto advice = topic == protocol::NoticeTopic::Audio
+                                    ? FailureAdvice::forAudioRefusal(
+                                          code, m_settings.effective(refused.deviceId.toStdString()).audio.source ==
+                                                    settings::SoundSource::Microphone)
+                                    : FailureAdvice::forRefusal(code, refused.manufacturer.toStdString())) {
                         const bool fresh = refused.refusalCode != code;
                         refused.refusalProblem = advice->problem;
                         refused.refusalAction = advice->action;

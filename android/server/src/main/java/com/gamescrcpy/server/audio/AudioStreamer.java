@@ -162,7 +162,8 @@ final class AudioStreamer {
                 frame += read / AudioCapture.BYTES_PER_FRAME;
             }
         } catch (IllegalStateException e) {
-            fail(ErrorCode.ENCODER_FAILURE, "the audio encoder failed: " + e.getMessage());
+            fail(codec == null ? ErrorCode.AUDIO_CAPTURE_FAILED : ErrorCode.ENCODER_FAILURE,
+                    (codec == null ? "the audio capture failed: " : "the audio encoder failed: ") + e.getMessage());
         } catch (IOException e) {
             fail(ErrorCode.CHANNEL_UNAVAILABLE, "the audio channel closed: " + e.getMessage());
         } catch (RuntimeException e) {

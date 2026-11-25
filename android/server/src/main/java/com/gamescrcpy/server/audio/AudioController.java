@@ -70,19 +70,17 @@ public final class AudioController {
         }
     }
 
-    static AudioCodecs.Choice chooseCodec(List<AudioCodecs.Choice> choices) {
+    static AudioCodecs.Choice pick(List<AudioCodecs.Choice> choices) {
         return choices.get(0);
     }
 
     private static AudioCodecs.Choice chooseCodec() {
-        final List<AudioCodecs.Choice> choices;
         try {
-            choices = AudioCodecs.available();
+            return pick(AudioCodecs.available());
         } catch (RuntimeException e) {
             Log.w("the audio encoders of this phone cannot be listed: " + e);
             return new AudioCodecs.Choice(AudioCodec.RAW, AudioCodecs.mimeType(AudioCodec.RAW), List.of());
         }
-        return chooseCodec(choices);
     }
 
     private void stopStreaming() {

@@ -60,8 +60,8 @@ class AudioCodecsTest {
         final List<Choice> choices = AudioCodecs.select(List.of(
                 encoder("c2.android.aac.encoder", "audio/mp4a-latm")));
 
-        assertEquals(AudioCodec.AAC, AudioController.chooseCodec(choices).codec());
-        assertFalse(AudioController.chooseCodec(choices).raw());
+        assertEquals(AudioCodec.AAC, AudioController.pick(choices).codec());
+        assertFalse(AudioController.pick(choices).raw());
     }
 
     @Test
