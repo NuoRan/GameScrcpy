@@ -323,7 +323,7 @@ export function convert(input: ConvertInput): ConvertOutput {
 - `#` 标题、段落、`-` 列表、`1.` 编号列表（每项开头的 **粗体** 成为这一步的标题）、表格（第一列是 `<kbd>Ctrl</kbd>` 这样的按键时显示成快捷键表）、带语言的代码块（` ```ts `）。
 - 行内：`**粗体**`、`` `代码` ``、`<kbd>按键</kbd>`、`“名称”`、`**设置 > 音频**` 这样的路径。
 - 提示框：`> [!TIP]`、`> [!NOTE]`、`> [!WARNING]` 开头的引用块；最后一行只有一个链接时，它变成提示框上的按钮。
-- 链接：`help:<文章>` 打开 GameScrcpy 自己的文章，`help:ext/<扩展 id>/<id>` 打开扩展的文章，`action:tour:ext/<扩展 id>/<引导 id>` 重放扩展的引导，`https://` 打开浏览器。
+- 链接：`help:<文章>` 打开 GameScrcpy 自己的文章，`help:ext/<扩展 id>/<id>` 打开扩展的文章，`action:tour:ext/<扩展 id>/<引导 id>` 重放扩展的引导，`action:settings:<分类>/<设置键>` 打开设置的那一行（分类如 `video`、`input`，设置键如 `video.cropWidth`，整串写成 `action:settings:video/video.cropWidth`；分类或设置键对不上时链接不动作），`https://` 打开浏览器。
 - 图片：`![说明](images/pic.png)` 只认扩展文件夹里的相对路径，带 `:` 或出文件夹的图片会被丢掉；程序自己的示意图（`figure:`）不能用。
 
 上一篇、下一篇只在同一个扩展的文章之间走。完整的例子见 [tour-and-help](../../examples/extensions/tour-and-help)。

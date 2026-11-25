@@ -174,6 +174,39 @@ std::vector<vision::Match> findTemplate(const media::LumaSnapshot& shot, const v
     return found;
 }
 
+vision::Matches findTemplateOrClosest(const media::LumaSnapshot& shot, const vision::Template& pattern,
+                                      const vision::Rect& area, double threshold, int most)
+{
+    vision::Matches outcome;
+    if (area.empty() || shot.width <= 0 || shot.height <= 0) {
+        return outcome;
+    }
+    const vision::ImageView image(shot.luma.data(), shot.width, shot.height, shot.width);
+    const vision::MatchOptions options{.roi = area, .threshold = threshold, .maxResults = most};
+    std::vector<std::uint8_t> rgb;
+    if (pattern.colored() && shot.colored()) {
+        rgb = media::rgbOf(shot, area.x, area.y, area.width, area.height);
+    }
+    if (rgb.empty()) {
+        outcome = vision::findAllOrClosest(image, pattern, options);
+    } else {
+        const vision::ColorView colors(rgb.data(), area.width, area.height,
+                                       3 * static_cast<std::ptrdiff_t>(area.width));
+        vision::MatchOptions inside = options;
+        inside.roi = {};
+        outcome = vision::findAllOrClosest(image.crop(area), colors, pattern, inside);
+    }
+    for (vision::Match& match : outcome.found) {
+        match.rect.x += area.x;
+        match.rect.y += area.y;
+    }
+    if (outcome.closest) {
+        outcome.closest->rect.x += area.x;
+        outcome.closest->rect.y += area.y;
+    }
+    return outcome;
+}
+
 std::optional<vision::ColorPatch> findColorIn(const media::LumaSnapshot& shot, vision::Rgb color, double tolerance,
                                               const vision::Rect& area)
 {

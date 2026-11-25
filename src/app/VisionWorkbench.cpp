@@ -189,18 +189,17 @@ TestOutcome testTemplate(const media::LumaSnapshot& shot, const QByteArray& byte
     }
     const vision::Rect area = pixelArea(region, shot.width, shot.height);
     const auto started = std::chrono::steady_clock::now();
-    const std::vector<vision::Match> found = findTemplate(shot, *pattern, area, entry.threshold, kMostTestHits, true);
+    const vision::Matches found = findTemplateOrClosest(shot, *pattern, area, entry.threshold, kMostTestHits);
     outcome.summary.insert(u"ms"_s, millisecondsSince(started));
-    for (const vision::Match& match : found) {
+    for (const vision::Match& match : found.found) {
         outcome.results.append(hitMap(match.rect, match.score, shot.width, shot.height));
     }
-    if (found.empty()) {
-        const std::vector<vision::Match> nearest = findTemplate(shot, *pattern, area, -1.0, 1, false);
-        if (!nearest.empty()) {
-            outcome.summary.insert(u"nearest"_s, std::clamp(nearest.front().score, 0.0, 1.0));
-        }
+    if (found.found.empty() && found.closest) {
+        outcome.summary.insert(u"nearest"_s, std::clamp(found.closest->score, 0.0, 1.0));
+        outcome.summary.insert(u"nearestHit"_s,
+                               hitMap(found.closest->rect, found.closest->score, shot.width, shot.height));
     }
-    outcome.summary.insert(u"count"_s, static_cast<int>(found.size()));
+    outcome.summary.insert(u"count"_s, static_cast<int>(found.found.size()));
     return outcome;
 }
 

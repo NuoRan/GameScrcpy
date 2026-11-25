@@ -33,6 +33,7 @@ struct IndexedRelease {
     bool needsUnknown = false;
     std::string released;
     std::string notes;
+    std::vector<std::string> permissions;
 
     friend bool operator==(const IndexedRelease&, const IndexedRelease&) = default;
 };

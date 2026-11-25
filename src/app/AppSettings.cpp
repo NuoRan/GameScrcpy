@@ -871,16 +871,29 @@ void AppSettings::markSetupGuideShown()
 
 bool AppSettings::disclaimerShown() const
 {
-    return m_file.document().hints.disclaimer == 1;
+    const settings::Hints& hints = m_file.document().hints;
+    return hints.disclaimer == 1 && hints.disclaimerVersion == std::string(gs::app::kDisclaimerVersion);
+}
+
+QString AppSettings::disclaimerVersion() const
+{
+    return QString::fromStdString(m_file.document().hints.disclaimerVersion);
+}
+
+QString AppSettings::disclaimerCurrentVersion() const
+{
+    return QString::fromLatin1(gs::app::kDisclaimerVersion);
 }
 
 void AppSettings::markDisclaimerShown()
 {
-    if (disclaimerShown()) {
+    const settings::Hints& hints = m_file.document().hints;
+    if (hints.disclaimer == 1 && hints.disclaimerVersion == std::string(gs::app::kDisclaimerVersion)) {
         return;
     }
     settings::Settings next = m_file.document();
     next.hints.disclaimer = 1;
+    next.hints.disclaimerVersion = std::string(gs::app::kDisclaimerVersion);
     m_file.update(next);
     emit hintsChanged();
 }

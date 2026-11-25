@@ -25,6 +25,8 @@ namespace gs::app {
 
 [[nodiscard]] std::filesystem::path dataDirectory();
 
+inline constexpr std::string_view kDisclaimerVersion = "2026-11-26";
+
 class AppSettings : public QObject
 {
     Q_OBJECT
@@ -46,6 +48,8 @@ class AppSettings : public QObject
     Q_PROPERTY(bool mirrorToolbarHintShown READ mirrorToolbarHintShown NOTIFY hintsChanged FINAL)
     Q_PROPERTY(bool setupGuideShown READ setupGuideShown NOTIFY hintsChanged FINAL)
     Q_PROPERTY(bool disclaimerShown READ disclaimerShown NOTIFY hintsChanged FINAL)
+    Q_PROPERTY(QString disclaimerVersion READ disclaimerVersion NOTIFY hintsChanged FINAL)
+    Q_PROPERTY(QString disclaimerCurrentVersion READ disclaimerCurrentVersion CONSTANT FINAL)
     Q_PROPERTY(bool toursQuiet READ toursQuiet WRITE setToursQuiet NOTIFY toursQuietChanged FINAL)
     Q_PROPERTY(bool toursRunning READ toursRunning NOTIFY toursRunningChanged FINAL)
     Q_PROPERTY(bool wholeTourRunning READ wholeTourRunning NOTIFY toursRunningChanged FINAL)
@@ -119,6 +123,8 @@ public:
     [[nodiscard]] bool setupGuideShown() const;
     Q_INVOKABLE void markSetupGuideShown();
     [[nodiscard]] bool disclaimerShown() const;
+    [[nodiscard]] QString disclaimerVersion() const;
+    [[nodiscard]] QString disclaimerCurrentVersion() const;
     Q_INVOKABLE void markDisclaimerShown();
     [[nodiscard]] QStringList toursSeen() const;
     Q_INVOKABLE bool tourSeen(const QString& key) const;

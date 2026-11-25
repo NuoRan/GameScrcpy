@@ -4,6 +4,7 @@
 #include "AppEvents.h"
 #include "AppSettings.h"
 #include "CrashReport.h"
+#include "ExtensionAdditions.h"
 #include "ExtensionHealth.h"
 #include "ExtensionIcons.h"
 #include "NativeExtensions.h"
@@ -676,6 +677,7 @@ QVariantMap describe(const std::optional<ext::Manifest>& found, const QString& l
             {QStringLiteral("panels"), panelList(manifest, language)},
             {QStringLiteral("services"), serviceList(manifest, language)},
             {QStringLiteral("converters"), converterList(manifest, language)},
+            {QStringLiteral("additions"), extensionAdditionList(manifest, language)},
             {QStringLiteral("locales"), localeList(manifest)}};
 }
 
@@ -887,6 +889,16 @@ fs::path profileFolderOf(const fs::path& directory, const std::string& file)
     return directory / relative.parent_path();
 }
 
+}
+
+QString extensionPermissionTitle(std::string_view name)
+{
+    return permissionTitle(name);
+}
+
+QString extensionPermissionScope(const ext::Permission& permission)
+{
+    return permissionScope(permission);
 }
 
 const ext::HostApi& extensionHostApi()
@@ -1903,6 +1915,18 @@ bool ExtensionHost::removeFolder(const QString& folder)
 bool ExtensionHost::isLocalFile(const QString& fileOrUrl) const
 {
     return localPath(fileOrUrl).has_value();
+}
+
+QVariantList ExtensionHost::additionsOf(const QString& id) const
+{
+    const ext::Manifest* manifest = preferredManifest(id.toStdString());
+    if (manifest == nullptr) {
+        manifest = manifestOf(id.toStdString());
+    }
+    if (manifest == nullptr) {
+        return {};
+    }
+    return extensionAdditionList(*manifest, m_settings.interfaceLanguage());
 }
 
 QVariantMap ExtensionHost::inspect(const QString& fileOrUrl) const

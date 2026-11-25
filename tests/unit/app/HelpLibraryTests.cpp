@@ -713,6 +713,111 @@ TEST_CASE("an article gives its layout, blocks, sections, neighbours and link ca
     }));
 }
 
+TEST_CASE("R12: F1 asks the help index which article a page opens, and the index says so for every page")
+{
+    const QTemporaryDir data;
+    REQUIRE(data.isValid());
+    AppSettings settings(data.path().toStdWString());
+    REQUIRE(settings.setValue(kLanguage, kEnglish));
+    const HelpLibrary help(settings);
+
+    CHECK(help.articleFor(QStringLiteral("devices")) == QStringLiteral("connecting"));
+    CHECK(help.articleFor(QStringLiteral("mirror")) == QStringLiteral("mirror-window"));
+    CHECK(help.articleFor(QStringLiteral("keymap")) == QStringLiteral("keymap-editor"));
+    CHECK(help.articleFor(QStringLiteral("logic")) == QStringLiteral("scripts"));
+    CHECK(help.articleFor(QStringLiteral("extensions")) == QStringLiteral("extensions"));
+    CHECK(help.articleFor(QStringLiteral("help")) == QStringLiteral("connecting"));
+    CHECK(help.articleFor(QStringLiteral("extension alice.reader")) == QStringLiteral("extensions"));
+    CHECK(help.articleFor(QStringLiteral("nonsense")).isEmpty());
+    CHECK(help.articleFor(QString()).isEmpty());
+
+    const QVariantMap faq = help.article(QStringLiteral("faq"));
+    CHECK(faq.value(QStringLiteral("count")).toInt() == 18);
+    const QVariantMap connecting = help.article(QStringLiteral("connecting"));
+    CHECK(connecting.value(QStringLiteral("minutes")).toInt() >= 2);
+    CHECK(connecting.value(QStringLiteral("count")).toInt() ==
+          connecting.value(QStringLiteral("sections")).toList().size());
+}
+
+TEST_CASE("R12: an action:settings link opens the settings row it names and refuses a row that is not there")
+{
+    const QTemporaryDir data;
+    REQUIRE(data.isValid());
+    AppSettings settings(data.path().toStdWString());
+    REQUIRE(settings.setValue(kLanguage, kEnglish));
+    const HelpLibrary help(settings);
+
+    QStringList opened;
+    QObject::connect(&help, &HelpLibrary::settingsRequested, &help, [&opened](const QString& page, const QString& key) {
+        opened.append(page + u' ' + key);
+    });
+    CHECK(help.openSetting(QStringLiteral("action:settings:video/video.cropWidth")));
+    CHECK(opened == QStringList{QStringLiteral("video video.cropWidth")});
+    CHECK_FALSE(help.openSetting(QStringLiteral("action:settings:video/video.nothing")));
+    CHECK_FALSE(help.openSetting(QStringLiteral("action:settings:nowhere/video.cropWidth")));
+    CHECK_FALSE(help.openSetting(QStringLiteral("action:settings:video")));
+    CHECK_FALSE(help.openSetting(QStringLiteral("action:tour:devices")));
+    CHECK(opened.size() == 1);
+}
+
+TEST_CASE("R12: the help index names the short tour of every page so the tours page can list them")
+{
+    const QTemporaryDir data;
+    REQUIRE(data.isValid());
+    AppSettings settings(data.path().toStdWString());
+    REQUIRE(settings.setValue(kLanguage, kChinese));
+    const HelpLibrary help(settings);
+
+    const QVariantList pages = help.tourPages();
+    REQUIRE(pages.size() == 9);
+    QStringList keys;
+    for (const QVariant& page : pages) {
+        keys.append(page.toMap().value(QStringLiteral("key")).toString());
+    }
+    CHECK(keys == QStringList{QStringLiteral("devices"), QStringLiteral("mirror"), QStringLiteral("keymap"),
+                              QStringLiteral("logic"), QStringLiteral("profiles"), QStringLiteral("tasks"),
+                              QStringLiteral("extensions"), QStringLiteral("settings"), QStringLiteral("assistant")});
+    CHECK(pages.front().toMap().value(QStringLiteral("title")).toString() == QStringLiteral("设备"));
+    CHECK(pages.back().toMap().value(QStringLiteral("title")).toString() == QStringLiteral("AI 小助手"));
+}
+
+TEST_CASE("R12: the tours page lists the chapters of the walkthrough and each page's tour, and says which ones were seen")
+{
+    const QTemporaryDir data;
+    REQUIRE(data.isValid());
+    AppSettings settings(data.path().toStdWString());
+    REQUIRE(settings.setValue(kLanguage, kEnglish));
+    const HelpLibrary help(settings);
+
+    QVariantList directory = help.tourDirectory();
+    REQUIRE(directory.size() == 14);
+    CHECK(directory.front().toMap().value(QStringLiteral("key")).toString() == QStringLiteral("welcome:0"));
+    CHECK(directory.front().toMap().value(QStringLiteral("chapter")).toBool());
+    CHECK(directory.front().toMap().value(QStringLiteral("title")).toString() == QStringLiteral("Getting started"));
+    CHECK_FALSE(directory.front().toMap().value(QStringLiteral("seen")).toBool());
+    CHECK(directory.at(5).toMap().value(QStringLiteral("key")).toString() == QStringLiteral("devices"));
+    CHECK_FALSE(directory.at(5).toMap().value(QStringLiteral("chapter")).toBool());
+
+    int changed = 0;
+    QObject::connect(&help, &HelpLibrary::toursChanged, &help, [&changed] { ++changed; });
+    settings.markTourSeen(QStringLiteral("keymap"));
+    CHECK(changed == 1);
+    directory = help.tourDirectory();
+    const auto keymap = std::ranges::find_if(directory, [](const QVariant& entry) {
+        return entry.toMap().value(QStringLiteral("key")).toString() == QStringLiteral("keymap");
+    });
+    REQUIRE(keymap != directory.end());
+    CHECK(keymap->toMap().value(QStringLiteral("seen")).toBool());
+    CHECK_FALSE(directory.front().toMap().value(QStringLiteral("seen")).toBool());
+
+    settings.markTourSeen(QStringLiteral("welcome"));
+    directory = help.tourDirectory();
+    for (int index = 0; index < 5; ++index) {
+        CHECK(directory.at(index).toMap().value(QStringLiteral("chapter")).toBool());
+        CHECK(directory.at(index).toMap().value(QStringLiteral("seen")).toBool());
+    }
+}
+
 TEST_CASE("the help search lists the matching sections under each article, at most five (ADR-0090)")
 {
     const QTemporaryDir data;

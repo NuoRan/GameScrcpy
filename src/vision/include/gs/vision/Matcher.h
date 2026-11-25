@@ -80,6 +80,11 @@ struct Match {
     friend bool operator==(const Match&, const Match&) = default;
 };
 
+struct Matches {
+    std::vector<Match> found;
+    std::optional<Match> closest;
+};
+
 struct ScoreMap {
     int width = 0;
     int height = 0;
@@ -96,6 +101,8 @@ struct ScoreMap {
 
 [[nodiscard]] std::vector<Match> findAll(ImageView image, const Template& pattern, const MatchOptions& options = {});
 
+[[nodiscard]] Matches findAllOrClosest(ImageView image, const Template& pattern, const MatchOptions& options = {});
+
 [[nodiscard]] double colorLikeness(ColorView image, const Template& pattern, int x, int y) noexcept;
 
 [[nodiscard]] std::optional<Match> findBest(ImageView image, ColorView color, const Template& pattern,
@@ -103,6 +110,9 @@ struct ScoreMap {
 
 [[nodiscard]] std::vector<Match> findAll(ImageView image, ColorView color, const Template& pattern,
                                          const MatchOptions& options = {});
+
+[[nodiscard]] Matches findAllOrClosest(ImageView image, ColorView color, const Template& pattern,
+                                       const MatchOptions& options = {});
 
 [[nodiscard]] ScoreMap scoreMap(ImageView image, const Template& pattern, Simd simd = Simd::Automatic);
 

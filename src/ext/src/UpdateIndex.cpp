@@ -19,6 +19,7 @@ constexpr std::size_t kMostRequirements = 32;
 constexpr std::size_t kMostVersionLength = 64;
 constexpr std::size_t kMostKeyLength = 64;
 constexpr std::size_t kDigestLength = 64;
+constexpr std::size_t kMaxPermissionCount = 32;
 
 bool plainKey(std::string_view key)
 {
@@ -174,8 +175,9 @@ std::optional<IndexedRelease> readRelease(const Json& node, const std::string& p
         refuse(problem, path, "not an object");
         return std::nullopt;
     }
-    if (!onlyFields(node, {"version", "url", "sha256", "size", "publisher", "requires", "released", "notes"}, path,
-                    problem)) {
+    if (!onlyFields(node,
+                    {"version", "url", "sha256", "size", "publisher", "requires", "released", "notes", "permissions"},
+                    path, problem)) {
         return std::nullopt;
     }
     IndexedRelease release;
@@ -231,6 +233,21 @@ std::optional<IndexedRelease> readRelease(const Json& node, const std::string& p
     }
     if (!text(node, "notes", path, false, kMostReleaseNotesBytes, release.notes, problem)) {
         return std::nullopt;
+    }
+    if (const Json* permissions = member(node, "permissions"); permissions != nullptr) {
+        if (!permissions->is_array() || permissions->size() > kMaxPermissionCount) {
+            refuse(problem, path + ".permissions", "not a list of at most 32 permission names");
+            return std::nullopt;
+        }
+        for (std::size_t index = 0; index < permissions->size(); ++index) {
+            const Json& entry = (*permissions)[index];
+            if (!entry.is_string() || entry.get_ref<const std::string&>().size() > kMostKeyLength ||
+                std::ranges::find(kPermissionNames, entry.get<std::string>()) == kPermissionNames.end()) {
+                refuse(problem, itemPath(path + ".permissions", index), "not a permission name");
+                return std::nullopt;
+            }
+            release.permissions.push_back(entry.get<std::string>());
+        }
     }
     return release;
 }

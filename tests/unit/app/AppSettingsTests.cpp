@@ -457,6 +457,39 @@ TEST_CASE("R10: the disclaimer is due until it is accepted, and stays accepted a
     CHECK(reloaded.disclaimerShown());
 }
 
+TEST_CASE("R12: the disclaimer is due again when its text has a new version, and the accepted version is kept")
+{
+    const TemporaryDirectory directory;
+    {
+        AppSettings settings(directory.path());
+        CHECK_FALSE(settings.disclaimerShown());
+        CHECK(settings.disclaimerVersion().isEmpty());
+        settings.markDisclaimerShown();
+        CHECK(settings.disclaimerVersion() == QString::fromLatin1(gs::app::kDisclaimerVersion));
+        settings.flush();
+    }
+    {
+        AppSettings settings(directory.path());
+        CHECK(settings.disclaimerShown());
+        CHECK(settings.disclaimerVersion() == QString::fromLatin1(gs::app::kDisclaimerVersion));
+    }
+    Settings older;
+    older.hints.disclaimer = 1;
+    older.hints.disclaimerVersion = "2026-01-01";
+    {
+        std::ofstream out(directory.path() / "settings.json", std::ios::binary | std::ios::trunc);
+        out << gs::app::settings::save(older);
+    }
+    {
+        AppSettings settings(directory.path());
+        CHECK_FALSE(settings.disclaimerShown());
+        CHECK(settings.disclaimerVersion() == QStringLiteral("2026-01-01"));
+        settings.markDisclaimerShown();
+        CHECK(settings.disclaimerShown());
+        CHECK(settings.disclaimerVersion() == QString::fromLatin1(gs::app::kDisclaimerVersion));
+    }
+}
+
 TEST_CASE("ADR-0109: the sponsor question is due at the 10th, 50th, 100th and 200th launch, each once")
 {
     using gs::app::sponsorMilestoneDue;
