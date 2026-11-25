@@ -356,9 +356,58 @@ public final class Enums {
         @Override public String specName() { return name; }
     }
 
+    public enum CursorSize implements WireEnum {
+        SMALL(0, "small"), MEDIUM(1, "medium"), LARGE(2, "large");
+
+        public static final EnumCodec<CursorSize> CODEC = EnumCodec.u8(CursorSize.class);
+        private final int value;
+        private final String name;
+
+        CursorSize(int value, String name) {
+            this.value = value;
+            this.name = name;
+        }
+
+        @Override public int wireValue() { return value; }
+        @Override public String specName() { return name; }
+    }
+
+    public enum CursorStyle implements WireEnum {
+        ARROW(0, "arrow"), DOT(1, "dot");
+
+        public static final EnumCodec<CursorStyle> CODEC = EnumCodec.u8(CursorStyle.class);
+        private final int value;
+        private final String name;
+
+        CursorStyle(int value, String name) {
+            this.value = value;
+            this.name = name;
+        }
+
+        @Override public int wireValue() { return value; }
+        @Override public String specName() { return name; }
+    }
+
+    public enum HintBar implements WireEnum {
+        BOTTOM(0, "bottom"), TOP(1, "top");
+
+        public static final EnumCodec<HintBar> CODEC = EnumCodec.u8(HintBar.class);
+        private final int value;
+        private final String name;
+
+        HintBar(int value, String name) {
+            this.value = value;
+            this.name = name;
+        }
+
+        @Override public int wireValue() { return value; }
+        @Override public String specName() { return name; }
+    }
+
     public enum CompanionItem implements WireEnum {
         CURSOR(0, "cursor"), HINTS(1, "hints"), HINT_OPACITY(2, "hintOpacity"), IME(3, "ime"),
-        AUTO_CONNECT(4, "autoConnect");
+        AUTO_CONNECT(4, "autoConnect"), CURSOR_SIZE(5, "cursorSize"), CURSOR_STYLE(6, "cursorStyle"),
+        HINT_BAR(7, "hintBar");
 
         public static final EnumCodec<CompanionItem> CODEC = EnumCodec.u8(CompanionItem.class);
         private final int value;

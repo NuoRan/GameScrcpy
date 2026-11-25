@@ -1495,6 +1495,9 @@ struct CompanionSettings {
     std::uint8_t hintOpacity = kDefaultPhoneHintOpacity;
     bool ime = true;
     bool autoConnect = true;
+    CursorSize cursorSize = CursorSize::Medium;
+    CursorStyle cursorStyle = CursorStyle::Arrow;
+    HintBar hintBar = HintBar::Bottom;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -1509,6 +1512,9 @@ struct CompanionSettings {
         v.u8Range("hintOpacity", m.hintOpacity, kMinPhoneHintOpacity, kMaxPhoneHintOpacity);
         v.boolean("ime", m.ime);
         v.boolean("autoConnect", m.autoConnect);
+        v.enumeration("cursorSize", m.cursorSize);
+        v.enumeration("cursorStyle", m.cursorStyle);
+        v.enumeration("hintBar", m.hintBar);
     }
 
     friend bool operator==(const CompanionSettings&, const CompanionSettings&) = default;
@@ -1535,8 +1541,20 @@ struct CompanionSettingChange {
         if (m.change == 0) {
             return false;
         }
-        if (m.item == CompanionItem::HintOpacity) {
+        switch (m.item) {
+        case CompanionItem::HintOpacity:
             return m.value >= kMinPhoneHintOpacity && m.value <= kMaxPhoneHintOpacity;
+        case CompanionItem::CursorSize:
+            return m.value <= static_cast<std::uint8_t>(CursorSize::Large);
+        case CompanionItem::CursorStyle:
+            return m.value <= static_cast<std::uint8_t>(CursorStyle::Dot);
+        case CompanionItem::HintBar:
+            return m.value <= static_cast<std::uint8_t>(HintBar::Top);
+        case CompanionItem::Cursor:
+        case CompanionItem::Hints:
+        case CompanionItem::Ime:
+        case CompanionItem::AutoConnect:
+            break;
         }
         return m.value <= 1;
     }

@@ -2291,6 +2291,17 @@
       "hex": "060100000013000310303132333435363738393a3b3c3d3e3f"
     },
     {
+      "name": "companion-hello-version-4",
+      "message": "CompanionHello",
+      "channel": "companion",
+      "direction": "toServer",
+      "fields": {
+        "version": 4,
+        "token": "404142434445464748494a4b4c4d4e4f"
+      },
+      "hex": "060100000013000410404142434445464748494a4b4c4d4e4f"
+    },
+    {
       "name": "companion-welcome-version-2",
       "message": "CompanionWelcome",
       "channel": "companion",
@@ -2319,6 +2330,20 @@
       "hex": "8601000000080003000438096000"
     },
     {
+      "name": "companion-welcome-version-4",
+      "message": "CompanionWelcome",
+      "channel": "companion",
+      "direction": "toClient",
+      "fields": {
+        "version": 4,
+        "overlay": "granted",
+        "width": 1080,
+        "height": 2400,
+        "rotation": 0
+      },
+      "hex": "8601000000080004000438096000"
+    },
+    {
       "name": "companion-settings-usb",
       "message": "CompanionSettings",
       "channel": "companion",
@@ -2333,9 +2358,12 @@
         "hints": false,
         "hintOpacity": 60,
         "ime": true,
-        "autoConnect": true
+        "autoConnect": true,
+        "cursorSize": "medium",
+        "cursorStyle": "arrow",
+        "hintBar": "bottom"
       },
-      "hex": "06080000002ea0a1a2a3a4a5a6a7a8a9aaabacadaeaf0f4445534b544f502d3751324b314c4d0000ff6b3d0000000000003c0101"
+      "hex": "060800000031a0a1a2a3a4a5a6a7a8a9aaabacadaeaf0f4445534b544f502d3751324b314c4d0000ff6b3d0000000000003c0101010000"
     },
     {
       "name": "companion-settings-lan-applied",
@@ -2352,9 +2380,12 @@
         "hints": true,
         "hintOpacity": 10,
         "ime": false,
-        "autoConnect": false
+        "autoConnect": false,
+        "cursorSize": "large",
+        "cursorStyle": "dot",
+        "hintBar": "top"
       },
-      "hex": "06080000002bffffffffffffffffffffffffffffffff0ce6b8b8e6888fe794b5e88491020022d3c50000000701010a0000"
+      "hex": "06080000002effffffffffffffffffffffffffffffff0ce6b8b8e6888fe794b5e88491020022d3c50000000701010a0000020101"
     },
     {
       "name": "companion-settings-wireless-empty-name",
@@ -2371,9 +2402,12 @@
         "hints": true,
         "hintOpacity": 35,
         "ime": true,
-        "autoConnect": false
+        "autoConnect": false,
+        "cursorSize": "small",
+        "cursorStyle": "arrow",
+        "hintBar": "top"
       },
-      "hex": "06080000001f00000000000000000000000000000000000100000000000000010001230100"
+      "hex": "06080000002200000000000000000000000000000000000100000000000000010001230100000001"
     },
     {
       "name": "companion-settings-max",
@@ -2390,9 +2424,12 @@
         "hints": true,
         "hintOpacity": 100,
         "ime": true,
-        "autoConnect": true
+        "autoConnect": true,
+        "cursorSize": "large",
+        "cursorStyle": "dot",
+        "hintBar": "top"
       },
-      "hex": "06080000005ff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff406e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e0100ffffffffffffff0101640101"
+      "hex": "060800000062f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff406e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e0100ffffffffffffff0101640101020101"
     },
     {
       "name": "companion-setting-change-cursor-on",
@@ -2465,6 +2502,66 @@
         "value": 1
       },
       "hex": "860600000006ffffffff0401"
+    },
+    {
+      "name": "companion-setting-change-cursor-size-large",
+      "message": "CompanionSettingChange",
+      "channel": "companion",
+      "direction": "toClient",
+      "fields": {
+        "change": 6,
+        "item": "cursorSize",
+        "value": 2
+      },
+      "hex": "860600000006000000060502"
+    },
+    {
+      "name": "companion-setting-change-cursor-size-least",
+      "message": "CompanionSettingChange",
+      "channel": "companion",
+      "direction": "toClient",
+      "fields": {
+        "change": 7,
+        "item": "cursorSize",
+        "value": 0
+      },
+      "hex": "860600000006000000070500"
+    },
+    {
+      "name": "companion-setting-change-cursor-style-dot",
+      "message": "CompanionSettingChange",
+      "channel": "companion",
+      "direction": "toClient",
+      "fields": {
+        "change": 8,
+        "item": "cursorStyle",
+        "value": 1
+      },
+      "hex": "860600000006000000080601"
+    },
+    {
+      "name": "companion-setting-change-hint-bar-top",
+      "message": "CompanionSettingChange",
+      "channel": "companion",
+      "direction": "toClient",
+      "fields": {
+        "change": 9,
+        "item": "hintBar",
+        "value": 1
+      },
+      "hex": "860600000006000000090701"
+    },
+    {
+      "name": "companion-setting-change-hint-bar-bottom",
+      "message": "CompanionSettingChange",
+      "channel": "companion",
+      "direction": "toClient",
+      "fields": {
+        "change": 10,
+        "item": "hintBar",
+        "value": 0
+      },
+      "hex": "8606000000060000000a0700"
     }
   ]
 }

@@ -75,7 +75,45 @@ protocol::CompanionSettings companionSnapshot(const settings::Companion& compani
         companion.hintOpacity, protocol::kMinPhoneHintOpacity, protocol::kMaxPhoneHintOpacity));
     snapshot.ime = companion.ime;
     snapshot.autoConnect = companion.autoConnect;
+    snapshot.cursorSize = cursorSizeOf(companion.cursorSize);
+    snapshot.cursorStyle = cursorStyleOf(companion.cursorStyle);
+    snapshot.hintBar = hintBarOf(companion.hintBar);
     return snapshot;
+}
+
+protocol::CursorSize cursorSizeOf(settings::CursorSize size) noexcept
+{
+    switch (size) {
+    case settings::CursorSize::Small:
+        return protocol::CursorSize::Small;
+    case settings::CursorSize::Medium:
+        return protocol::CursorSize::Medium;
+    case settings::CursorSize::Large:
+        return protocol::CursorSize::Large;
+    }
+    return protocol::CursorSize::Medium;
+}
+
+protocol::CursorStyle cursorStyleOf(settings::CursorStyle style) noexcept
+{
+    switch (style) {
+    case settings::CursorStyle::Arrow:
+        return protocol::CursorStyle::Arrow;
+    case settings::CursorStyle::Dot:
+        return protocol::CursorStyle::Dot;
+    }
+    return protocol::CursorStyle::Arrow;
+}
+
+protocol::HintBar hintBarOf(settings::HintBar bar) noexcept
+{
+    switch (bar) {
+    case settings::HintBar::Bottom:
+        return protocol::HintBar::Bottom;
+    case settings::HintBar::Top:
+        return protocol::HintBar::Top;
+    }
+    return protocol::HintBar::Bottom;
 }
 
 std::string_view companionSettingPath(protocol::CompanionItem item) noexcept
@@ -91,6 +129,12 @@ std::string_view companionSettingPath(protocol::CompanionItem item) noexcept
         return "companion.ime";
     case protocol::CompanionItem::AutoConnect:
         return "companion.autoConnect";
+    case protocol::CompanionItem::CursorSize:
+        return "companion.cursorSize";
+    case protocol::CompanionItem::CursorStyle:
+        return "companion.cursorStyle";
+    case protocol::CompanionItem::HintBar:
+        return "companion.hintBar";
     }
     return {};
 }
@@ -100,8 +144,20 @@ std::optional<settings::Value> companionSettingValue(const protocol::CompanionSe
     if (!protocol::CompanionSettingChange::isValid(change)) {
         return std::nullopt;
     }
-    if (change.item == protocol::CompanionItem::HintOpacity) {
+    switch (change.item) {
+    case protocol::CompanionItem::HintOpacity:
         return settings::Value(static_cast<std::int64_t>(change.value));
+    case protocol::CompanionItem::CursorSize:
+        return settings::Value(std::string(settings::kCursorSizeNames[change.value]));
+    case protocol::CompanionItem::CursorStyle:
+        return settings::Value(std::string(settings::kCursorStyleNames[change.value]));
+    case protocol::CompanionItem::HintBar:
+        return settings::Value(std::string(settings::kHintBarNames[change.value]));
+    case protocol::CompanionItem::Cursor:
+    case protocol::CompanionItem::Hints:
+    case protocol::CompanionItem::Ime:
+    case protocol::CompanionItem::AutoConnect:
+        break;
     }
     return settings::Value(change.value != 0);
 }

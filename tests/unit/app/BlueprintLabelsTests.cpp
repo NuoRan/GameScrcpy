@@ -3,11 +3,14 @@
 #include <gs/bp/RuleText.h>
 
 #include <QCoreApplication>
+#include <QFile>
 #include <QString>
 #include <QTranslator>
+#include <QXmlStreamReader>
 
 #include <doctest/doctest.h>
 
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -78,6 +81,34 @@ std::string tailOf(std::string_view key)
     return std::string(colon == std::string_view::npos ? key : key.substr(colon + 1));
 }
 
+std::map<QString, QString> finishedTranslations(const QString& path, const QString& context)
+{
+    QFile file(path);
+    REQUIRE_MESSAGE(file.open(QIODevice::ReadOnly), path.toStdString());
+    QXmlStreamReader xml(&file);
+    std::map<QString, QString> found;
+    QString name;
+    QString source;
+    while (!xml.atEnd()) {
+        if (xml.readNext() != QXmlStreamReader::StartElement) {
+            continue;
+        }
+        if (xml.name() == u"name") {
+            name = xml.readElementText();
+        } else if (xml.name() == u"source") {
+            source = xml.readElementText();
+        } else if (xml.name() == u"translation") {
+            const bool unfinished = xml.attributes().value(u"type") == u"unfinished";
+            const QString text = xml.readElementText(QXmlStreamReader::IncludeChildElements);
+            if (name == context && !unfinished && !text.isEmpty()) {
+                found.emplace(source, text);
+            }
+        }
+    }
+    REQUIRE_FALSE(xml.hasError());
+    return found;
+}
+
 }
 
 TEST_CASE("R10 BP-APP-125 every blueprint key the editor shows has a text of its own")
@@ -137,6 +168,28 @@ TEST_CASE("R12: a rule sentence is the same English template the interface trans
     CHECK(gs::bp::ruleProblem(gs::bp::Severity::Error, "bp.requiredPin", "g1", "n2", {}, {"Image"}).text
           == "“Image” needs a value or a wire");
     QCoreApplication::removeTranslator(&translator);
+}
+
+TEST_CASE("R12: every rule sentence has a finished Chinese translation that keeps its placeholders")
+{
+    const std::map<QString, QString> chinese =
+        finishedTranslations(QStringLiteral(GS_APP_TEST_DATA_DIR "/../../../src/app/i18n/gamescrcpy_zh_CN.ts"),
+                             QStringLiteral("BlueprintRules"));
+    int missing = 0;
+    for (const std::string_view code : gs::bp::ruleCodes()) {
+        CAPTURE(code);
+        const std::string_view english = gs::bp::ruleTemplate(code);
+        const auto found = chinese.find(QString::fromUtf8(english.data(), static_cast<qsizetype>(english.size())));
+        CHECK(found != chinese.end());
+        if (found == chinese.end()) {
+            ++missing;
+            continue;
+        }
+        for (int index = 0; index < gs::bp::ruleArgumentCount(code); ++index) {
+            CHECK(found->second.contains(QStringLiteral("{%1}").arg(index)));
+        }
+    }
+    REQUIRE(missing == 0);
 }
 
 TEST_CASE("R10: the extension services and key events the picker lists read their labels")

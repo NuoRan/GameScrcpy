@@ -8636,9 +8636,14 @@ void DeviceManager::companionSettingChanged(const QString& serial, const protoco
     const std::string_view path = companionSettingPath(change.item);
     const std::optional<settings::Value> value = companionSettingValue(change);
     if (!deviceId.isEmpty() && !path.empty() && value) {
-        const QVariant stored = std::holds_alternative<bool>(*value)
-                                    ? QVariant(std::get<bool>(*value))
-                                    : QVariant(static_cast<int>(std::get<std::int64_t>(*value)));
+        QVariant stored;
+        if (const auto* flag = std::get_if<bool>(&*value)) {
+            stored = QVariant(*flag);
+        } else if (const auto* whole = std::get_if<std::int64_t>(&*value)) {
+            stored = QVariant(static_cast<int>(*whole));
+        } else {
+            stored = QVariant(QString::fromStdString(std::get<std::string>(*value)));
+        }
         const QString key = QString::fromUtf8(path.data(), static_cast<qsizetype>(path.size()));
         if (m_settings.setDeviceValue(deviceId, key, stored)) {
             qInfo("companion on %s: %s set to %d on the phone", qUtf8Printable(name), qUtf8Printable(key),

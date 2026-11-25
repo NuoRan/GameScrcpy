@@ -134,6 +134,31 @@ public:
         return found;
     }
 
+    std::optional<CompanionNotice> waitForNth(CompanionEvent event, std::size_t nth,
+                                             std::chrono::milliseconds timeout = 10s)
+    {
+        std::unique_lock lock(m_mutex);
+        std::optional<CompanionNotice> found;
+        const auto count = [this, event] {
+            return static_cast<std::size_t>(std::ranges::count(m_seen, event, &CompanionNotice::event));
+        };
+        m_changed.wait_for(lock, timeout, [&] { return count() > nth; });
+        if (count() <= nth) {
+            return found;
+        }
+        std::size_t index = 0;
+        for (const CompanionNotice& notice : m_seen) {
+            if (notice.event != event) {
+                continue;
+            }
+            if (index++ == nth) {
+                found = notice;
+                break;
+            }
+        }
+        return found;
+    }
+
     [[nodiscard]] std::vector<CompanionEvent> events() const
     {
         const std::lock_guard lock(m_mutex);
@@ -1473,6 +1498,24 @@ TEST_CASE("ADR-0112: the settings go to a version 2 companion when it connects a
     CHECK(heard->change->item == protocol::CompanionItem::HintOpacity);
     CHECK(heard->change->value == 35);
     CHECK_FALSE(gs::app::isFinal(CompanionEvent::SettingChanged));
+    CHECK_FALSE(rig.notices.waitFor(CompanionEvent::Failed, 0ms).has_value());
+
+    rig.companion.send(
+        protocol::CompanionSettingChange{.change = 2, .item = protocol::CompanionItem::CursorSize, .value = 2});
+    const auto resized = rig.notices.waitForNth(CompanionEvent::SettingChanged, 1);
+    REQUIRE(resized.has_value());
+    REQUIRE(resized->change.has_value());
+    CHECK(resized->change->change == 2);
+    CHECK(resized->change->item == protocol::CompanionItem::CursorSize);
+    CHECK(resized->change->value == 2);
+
+    rig.companion.send(
+        protocol::CompanionSettingChange{.change = 3, .item = protocol::CompanionItem::HintBar, .value = 1});
+    const auto moved = rig.notices.waitForNth(CompanionEvent::SettingChanged, 2);
+    REQUIRE(moved.has_value());
+    REQUIRE(moved->change.has_value());
+    CHECK(moved->change->item == protocol::CompanionItem::HintBar);
+    CHECK(moved->change->value == 1);
     CHECK_FALSE(rig.notices.waitFor(CompanionEvent::Failed, 0ms).has_value());
 }
 

@@ -3,6 +3,7 @@ package com.gamescrcpy.companion
 import com.gamescrcpy.protocol.Enums.CompanionItem
 import com.gamescrcpy.protocol.Enums.ComputerLink
 import com.gamescrcpy.protocol.Messages
+import java.nio.charset.StandardCharsets
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -226,13 +227,40 @@ class SettingsSyncTest {
             with(6, "5"),
             with(9, "soon"),
             with(10, "abc"),
+            with(11, "3"),
+            with(12, "2"),
+            with(13, "2"),
             "$good,extra",
         )
         assertEquals(listOf(computer), SyncCodec.decodeComputers((damaged + good).joinToString("\n")))
         assertTrue(SyncCodec.decodeComputers(null).isEmpty())
 
-        val pending = mapOf(CompanionItem.CURSOR to 1, CompanionItem.HINT_OPACITY to 55)
+        val pending = mapOf(CompanionItem.CURSOR to 1, CompanionItem.HINT_OPACITY to 55,
+            CompanionItem.CURSOR_SIZE to 2, CompanionItem.HINT_BAR to 1)
         assertEquals(pending, SyncCodec.decodePending(SyncCodec.encodePending(pending)))
-        assertEquals(mapOf(CompanionItem.IME to 0), SyncCodec.decodePending("3,0\n9,1\n2,5\n0,x\n1"))
+        assertEquals(mapOf(CompanionItem.IME to 0), SyncCodec.decodePending("3,0\n9,1\n2,5\n0,x\n1\n5,3\n6,2"))
+    }
+
+    @Test
+    @DisplayName("R12: the record written by the previous version is read back with the look at its defaults")
+    fun r12AnOlderRecordKeepsItsValues() {
+        val old = listOf(
+            idOf(4),
+            Hex.encode("OLD-PC".toByteArray(StandardCharsets.UTF_8)),
+            "0",
+            "16777215",
+            "1",
+            "0",
+            "45",
+            "1",
+            "0",
+            "1731300000000",
+            "",
+        ).joinToString(",")
+        val computer = SyncCodec.decodeComputers(old).single()
+        assertEquals(SyncValues(cursor = true, hintOpacity = 45, autoConnect = false), computer.values)
+        assertEquals(CursorSize.MEDIUM, computer.values.cursorSize)
+        assertEquals(CursorStyle.ARROW, computer.values.cursorStyle)
+        assertEquals(ImeBar.BOTTOM, computer.values.hintBar)
     }
 }
