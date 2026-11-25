@@ -36,6 +36,34 @@ TEST_CASE("R12: the phone used last is connected at startup only when it is onli
     CHECK(autoConnectTarget(QStringLiteral("MateId"), named) == std::optional<QString>(kMate));
 }
 
+TEST_CASE("R12: a batch that puts one profile on several phones reports each phone's own result")
+{
+    const std::vector<gs::app::ProfileTarget> phones{{.serial = kPixel, .name = QStringLiteral("Pixel")},
+                                                     {.serial = kMate, .name = QStringLiteral("Mate")},
+                                                     {.serial = QStringLiteral("gone"), .name = QStringLiteral("Old")}};
+    const QString missing = QStringLiteral("no longer in the list");
+    const QString unknown = QStringLiteral("not in the list");
+
+    const std::vector<gs::app::ProfileApplyStep> steps =
+        gs::app::planProfileApply({kPixel, kPixel, QString(), kMate, QStringLiteral("stray")}, phones, missing, unknown);
+    REQUIRE(steps.size() == 3);
+    CHECK(steps[0].serial == kPixel);
+    CHECK(steps[0].name == QStringLiteral("Pixel"));
+    CHECK(steps[0].problem.isEmpty());
+    CHECK(steps[1].serial == kMate);
+    CHECK(steps[1].problem.isEmpty());
+    CHECK(steps[2].serial == QStringLiteral("stray"));
+    CHECK(steps[2].name == QStringLiteral("stray"));
+    CHECK(steps[2].problem == missing);
+
+    const std::vector<gs::app::ProfileTarget> offline{{.serial = kPixel, .name = QStringLiteral("Pixel"), .inList = false}};
+    const std::vector<gs::app::ProfileApplyStep> told =
+        gs::app::planProfileApply({kPixel}, offline, missing, unknown);
+    REQUIRE(told.size() == 1);
+    CHECK(told[0].problem == unknown);
+    CHECK(gs::app::planProfileApply({}, phones, missing, unknown).empty());
+}
+
 TEST_CASE("R12: a forgotten phone hands back everything it had, and its token works once")
 {
     ForgottenPhones forgotten;

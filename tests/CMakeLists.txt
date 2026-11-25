@@ -762,6 +762,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/DeviceIdentifier.h"
             "${PROJECT_SOURCE_DIR}/src/app/DeviceIdentity.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/DeviceIdentity.h"
+            "${PROJECT_SOURCE_DIR}/src/app/DeviceMemory.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/DeviceMemory.h"
             "${PROJECT_SOURCE_DIR}/src/app/IdSpaces.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/IdSpaces.h"
             "${PROJECT_SOURCE_DIR}/src/app/DevicePresentation.cpp"

@@ -19,6 +19,31 @@ std::optional<QString> autoConnectTarget(const QString& lastPhone, const std::ve
     return found->serial;
 }
 
+std::vector<ProfileApplyStep> planProfileApply(const QStringList& serials,
+                                               const std::vector<ProfileTarget>& phones,
+                                               const QString& missingProblem,
+                                               const QString& unknownProblem)
+{
+    std::vector<ProfileApplyStep> steps;
+    steps.reserve(static_cast<std::size_t>(serials.size()));
+    for (const QString& serial : serials) {
+        if (serial.isEmpty() || std::ranges::any_of(steps, [&serial](const ProfileApplyStep& step) {
+                return step.serial == serial;
+            })) {
+            continue;
+        }
+        const auto found = std::ranges::find(phones, serial, &ProfileTarget::serial);
+        if (found == phones.end()) {
+            steps.push_back({.serial = serial, .name = serial, .problem = missingProblem});
+            continue;
+        }
+        steps.push_back({.serial = serial,
+                         .name = found->name,
+                         .problem = found->inList ? QString() : unknownProblem});
+    }
+    return steps;
+}
+
 QString ForgottenPhones::add(ForgottenPhone phone)
 {
     while (m_records.size() >= kMaxKept && !m_records.empty()) {

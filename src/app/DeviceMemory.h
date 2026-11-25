@@ -23,6 +23,27 @@ struct KnownPhone {
 [[nodiscard]] std::optional<QString> autoConnectTarget(const QString& lastPhone,
                                                        const std::vector<KnownPhone>& phones);
 
+struct ProfileTarget {
+    QString serial;
+    QString name;
+    bool inList = true;
+
+    friend bool operator==(const ProfileTarget&, const ProfileTarget&) = default;
+};
+
+struct ProfileApplyStep {
+    QString serial;
+    QString name;
+    QString problem;
+
+    friend bool operator==(const ProfileApplyStep&, const ProfileApplyStep&) = default;
+};
+
+[[nodiscard]] std::vector<ProfileApplyStep> planProfileApply(const QStringList& serials,
+                                                             const std::vector<ProfileTarget>& phones,
+                                                             const QString& missingProblem,
+                                                             const QString& unknownProblem);
+
 struct ForgottenPhone {
     QString deviceId;
     QStringList keys;

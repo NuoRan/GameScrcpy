@@ -5240,30 +5240,37 @@ void DeviceManager::selectProfile(Row& row, const QString& id, bool chosenByUser
 
 QVariantList DeviceManager::applyProfile(const QStringList& serials, const QString& profileId)
 {
+    const QString missing = tr("This phone is no longer in the list");
+    const QString unknown = tr("This phone is not in the list");
+    std::vector<ProfileTarget> phones;
+    phones.reserve(m_rows.size());
+    for (const Row& row : m_rows) {
+        if (row.host.isEmpty()) {
+            phones.push_back({.serial = row.serial, .name = row.name(), .inList = true});
+        }
+    }
+    const std::vector<ProfileApplyStep> steps = planProfileApply(serials, phones, missing, unknown);
     QVariantList results;
-    for (const QString& serial : serials) {
-        if (serial.isEmpty() ||
-            std::ranges::any_of(results, [&serial](const QVariant& done) {
-                return done.toMap().value(QStringLiteral("serial")).toString() == serial;
-            })) {
-            continue;
-        }
-        const int at = indexOf(serial);
-        QVariantMap result{{QStringLiteral("serial"), serial},
-                           {QStringLiteral("name"), at >= 0 ? m_rows[static_cast<std::size_t>(at)].name() : serial}};
-        QString problem;
-        if (at < 0) {
-            problem = tr("This phone is no longer in the list");
-        } else if (!profileId.isEmpty() && (m_library == nullptr || m_library->profile(profileId) == nullptr)) {
+    results.reserve(static_cast<qsizetype>(steps.size()));
+    const bool profileMissing = !profileId.isEmpty() && (m_library == nullptr || m_library->profile(profileId) == nullptr);
+    for (const ProfileApplyStep& step : steps) {
+        QString problem = step.problem;
+        if (problem.isEmpty() && profileMissing) {
             problem = tr("This profile is gone");
-        } else {
-            selectProfile(m_rows[static_cast<std::size_t>(at)], profileId, true);
         }
-        result.insert(QStringLiteral("ok"), problem.isEmpty());
-        result.insert(QStringLiteral("problem"), problem);
-        results.append(result);
         if (problem.isEmpty()) {
-            qInfo("profile %s applied to %s", qUtf8Printable(profileId), qUtf8Printable(serial));
+            if (const int at = indexOf(step.serial); at >= 0) {
+                selectProfile(m_rows[static_cast<std::size_t>(at)], profileId, true);
+            } else {
+                problem = missing;
+            }
+        }
+        results.append(QVariantMap{{QStringLiteral("serial"), step.serial},
+                                   {QStringLiteral("name"), step.name},
+                                   {QStringLiteral("ok"), problem.isEmpty()},
+                                   {QStringLiteral("problem"), problem}});
+        if (problem.isEmpty()) {
+            qInfo("profile %s applied to %s", qUtf8Printable(profileId), qUtf8Printable(step.serial));
         }
     }
     return results;
