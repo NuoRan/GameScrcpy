@@ -130,6 +130,24 @@ TEST_CASE("R12: the log keeps the newest 20000 lines and drops the oldest")
     CHECK(model.rowCount() == AdbLogModel::kMostLines);
 }
 
+TEST_CASE("R12: a paused log takes no new lines, and the lines that came while it was paused are not shown later")
+{
+    AdbLogModel model;
+    model.append({lineOf("I", "Tag", "before")});
+    CHECK(model.rowCount() == 1);
+
+    model.setPaused(true);
+    CHECK(model.paused());
+    model.append({lineOf("I", "Tag", "while paused")});
+    CHECK(model.rowCount() == 1);
+    CHECK(model.total() == 1);
+
+    model.setPaused(false);
+    model.append({lineOf("I", "Tag", "after")});
+    CHECK(model.rowCount() == 2);
+    CHECK(model.data(model.index(1, 0), AdbLogModel::MessageRole).toString() == QStringLiteral("after"));
+}
+
 TEST_CASE("R12: the level and the text filter hide lines without dropping them, and clearing forgets them")
 {
     AdbLogModel model;
