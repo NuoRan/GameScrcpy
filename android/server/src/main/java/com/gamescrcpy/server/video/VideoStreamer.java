@@ -294,7 +294,7 @@ public final class VideoStreamer implements Runnable {
         try {
             session = factory.open(attempt, display, wanted, picture, keyFramesOnRequest, blockModelAllowed);
         } catch (EncoderException e) {
-            fallBack(attempt, display, e.describe());
+            fallBack(attempt, display, picture, e.describe());
             return;
         }
         reportBlockModelFallback(session, attempt, key);
@@ -327,7 +327,7 @@ public final class VideoStreamer implements Runnable {
                         ? ", no first-frame deadline (display state " + display.state() + ", paused " + startPaused + ")"
                         : ", first frame due within " + TimeUnit.NANOSECONDS.toMillis(timeoutNanos) + " ms"));
             }
-            drain(session, attempt, display, number, deadline, timeoutNanos, key);
+            drain(session, attempt, display, picture, number, deadline, timeoutNanos, key);
         } finally {
             synchronized (lock) {
                 current = null;
@@ -336,8 +336,9 @@ public final class VideoStreamer implements Runnable {
         }
     }
 
-    private void drain(EncodingSession session, EncoderLadder.Attempt attempt, DisplaySnapshot display, int number,
-                       long firstFrameDeadline, long frameTimeoutNanos, String key) throws IOException {
+    private void drain(EncodingSession session, EncoderLadder.Attempt attempt, DisplaySnapshot display,
+                       PictureCrop picture, int number, long firstFrameDeadline, long frameTimeoutNanos, String key)
+            throws IOException {
         final boolean judgeKeyFrameRequests = keyFramesAllowed(key);
         boolean formatReported = false;
         long handledRequests = keyFrameRequests.get();
@@ -358,12 +359,12 @@ public final class VideoStreamer implements Runnable {
                     listener.notice(NoticeLevel.WARNING, ErrorCode.ENCODER_FAILURE,
                             attempt + " is busy (" + e.describe() + "); trying it once more");
                 } else {
-                    fallBack(attempt, display, e.describe());
+                    fallBack(attempt, display, picture, e.describe());
                 }
                 return;
             }
             if (output == null) {
-                fallBack(attempt, display, "no frame within "
+                fallBack(attempt, display, picture, "no frame within "
                         + TimeUnit.NANOSECONDS.toMillis(frameTimeoutNanos) + " ms");
                 return;
             }
@@ -473,10 +474,12 @@ public final class VideoStreamer implements Runnable {
         }
     }
 
-    private void fallBack(EncoderLadder.Attempt failed, DisplaySnapshot display, String reason) {
+    private void fallBack(EncoderLadder.Attempt failed, DisplaySnapshot display, PictureCrop picture, String reason) {
         lastFailure = failed + ": " + reason;
         ladder.failed();
-        final EncoderLadder.Attempt next = ladder.current(display.width(), display.height());
+        final int pictureWidth = picture.crops() ? picture.width() : display.width();
+        final int pictureHeight = picture.crops() ? picture.height() : display.height();
+        final EncoderLadder.Attempt next = ladder.current(pictureWidth, pictureHeight);
         if (next != null) {
             listener.notice(NoticeLevel.WARNING, ErrorCode.ENCODER_FAILURE,
                     failed + " failed (" + reason + "); trying " + next);
