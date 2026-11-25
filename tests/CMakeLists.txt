@@ -529,6 +529,7 @@ if(GS_BUILD_APP)
             unit/app/AiConversationTests.cpp
             unit/app/AiDraftsTests.cpp
             unit/app/AiNetworkTests.cpp
+            unit/app/AiProfileDraftTests.cpp
             unit/app/AiProvidersTests.cpp
             unit/app/AiScriptsTests.cpp
             unit/app/AiServiceTests.cpp
@@ -605,6 +606,7 @@ if(GS_BUILD_APP)
             unit/app/LogFileTests.cpp
             unit/app/LogicReferencesTests.cpp
             unit/app/McpRelayTests.cpp
+            unit/app/McpApprovalTests.cpp
             unit/app/McpServerTests.cpp
             unit/app/McpTestSupport.h
             unit/app/McpToolsTests.cpp
@@ -680,6 +682,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/AiDrafts.h"
             "${PROJECT_SOURCE_DIR}/src/app/AiNetwork.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/AiNetwork.h"
+            "${PROJECT_SOURCE_DIR}/src/app/AiProfileDraft.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/AiProfileDraft.h"
             "${PROJECT_SOURCE_DIR}/src/app/AiProviders.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/AiProviders.h"
             "${PROJECT_SOURCE_DIR}/src/app/AiScripts.cpp"
@@ -783,6 +787,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/DraftDiff.h"
             "${PROJECT_SOURCE_DIR}/src/app/ExtensionAdditions.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ExtensionAdditions.h"
+            "${PROJECT_SOURCE_DIR}/src/app/DraftPreview.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/DraftPreview.h"
             "${PROJECT_SOURCE_DIR}/src/app/ExtensionBisect.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ExtensionBisect.h"
             "${PROJECT_SOURCE_DIR}/src/app/ExtensionHost.cpp"

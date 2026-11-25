@@ -826,6 +826,15 @@ void dropMouseButtons(Json& root)
     }
 }
 
+void dropMcpClients(Json& root)
+{
+    const auto mcp = root.find("mcp");
+    if (mcp == root.end() || !mcp->is_object()) {
+        return;
+    }
+    mcp->erase("clients");
+}
+
 void migrateSystemToggles(Json& root)
 {
     const auto appearance = root.find("appearance");
@@ -1099,6 +1108,7 @@ Loaded<Document> load(std::string_view json)
         migrateStatusCapsule(root);
         migrateTrayClose(root);
         dropMouseButtons(root);
+        dropMcpClients(root);
         migrateSystemToggles(root);
         migrateDeepThinking(root);
     }

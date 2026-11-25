@@ -187,6 +187,8 @@ qt_add_qml_module(GameScrcpy
         AiDrafts.h
         AiNetwork.cpp
         AiNetwork.h
+        AiProfileDraft.cpp
+        AiProfileDraft.h
         AiProviders.cpp
         AiProviders.h
         AiScripts.cpp
@@ -283,6 +285,8 @@ qt_add_qml_module(GameScrcpy
         DiagnosticsOverlay.h
         DraftDiff.cpp
         DraftDiff.h
+        DraftPreview.cpp
+        DraftPreview.h
         ExtensionBisect.cpp
         ExtensionBisect.h
         ExtensionAdditions.cpp

@@ -231,7 +231,7 @@ TEST_CASE("an AI client reaches GameScrcpy's tools through gs mcp once the user 
     CHECK(nextReply(relay, buffer).value(QStringLiteral("error")).toObject().value(QStringLiteral("message")).toString()
               .startsWith(QStringLiteral("GS-MCP-001")));
 
-    server.approve(QStringLiteral("Relay client"), true, false);
+    server.approveOnce(QStringLiteral("Relay client"));
     CHECK(nextReply(relay, buffer).value(QStringLiteral("method")).toString() == u"notifications/tools/list_changed");
     relay.write(lineOf(rpc(3, QStringLiteral("tools/call"), {{QStringLiteral("name"), QStringLiteral("echo")}})));
     const QJsonObject called = nextReply(relay, buffer);

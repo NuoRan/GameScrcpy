@@ -921,12 +921,12 @@ struct Hints {
     friend bool operator==(const Hints&, const Hints&) = default;
 };
 
-struct Mcp {
-    static constexpr std::size_t kMaxClients = 32;
-    static constexpr std::size_t kMaxClientLength = 256;
+enum class McpApproval : std::uint8_t { Run, Ask };
+inline constexpr std::array<std::string_view, 2> kMcpApprovalNames{"run", "ask"};
 
+struct Mcp {
     bool enabled = false;
-    std::vector<std::string> clients;
+    McpApproval approval = McpApproval::Run;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -936,7 +936,11 @@ struct Mcp {
                    .description = GS_TRANSLATE_NOOP("Settings", "For AI clients on this computer, such as Claude Desktop or Cursor."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "mcp ai assistant agent claude cursor model llm"),
                    .live = true});
-        v.textList("clients", m.clients, kMaxClients, kMaxClientLength);
+        v.choice("approval", m.approval, kMcpApprovalNames,
+                 {.title = GS_TRANSLATE_NOOP("Settings", "Approval lasts"),
+                  .description = GS_TRANSLATE_NOOP("Settings", "An approval holds until GameScrcpy closes, or every connection asks again."),
+                  .keywords = GS_TRANSLATE_NOOP("Settings", "mcp ai client approve allow permission remember session forever"),
+                  .live = true});
     }
 
     friend bool operator==(const Mcp&, const Mcp&) = default;
