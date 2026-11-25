@@ -17,7 +17,11 @@ Item {
     property string transport: ""
     property string statusProblem: ""
     property string extensionNotice: ""
-    readonly property string capsuleProblem: statusProblem !== "" ? statusProblem : extensionNotice
+    property bool watchOnly: false
+    property string watchOnlyReason: ""
+    readonly property string capsuleProblem: statusProblem !== "" ? statusProblem
+                                          : watchOnly ? qsTr("Watch only, no control")
+                                          : extensionNotice
     property real volume: 1
     property bool fullScreen: false
     property bool mini: false
@@ -36,6 +40,7 @@ Item {
     property bool closeChosen: false
     readonly property real captionsWidth: fullScreen ? 0 : captions.width
     readonly property real titleStatusWidth: (titleStatus.visible ? titleStatus.width + Theme.space.xs : 0)
+                                             + (titleWatchInfo.visible ? titleWatchInfo.width + Theme.space.xs : 0)
                                              + (titleWidgets.visible ? titleWidgets.width + Theme.space.xs : 0)
     readonly property bool pinnedTwoRows: width < floatingToolbar.implicitWidth + captionsWidth + titleStatusWidth
                                                   + Theme.space.x6l + 2 * Theme.space.lg
@@ -908,11 +913,24 @@ Item {
             }
         }
 
+        InfoButton {
+            id: titleWatchInfo
+
+            objectName: "titleWatchInfo"
+            anchors.right: titleStatus.left
+            anchors.rightMargin: Theme.space.xs
+            anchors.verticalCenter: parent.verticalCenter
+            visible: overlay.watchOnly && titleStatus.visible && !overlay.mini
+            title: qsTr("Watch only, no control")
+            info: overlay.watchOnlyReason
+        }
+
         UiStatusRow {
             id: titleWidgets
 
             objectName: "titleStatusWidgets"
-            anchors.right: titleStatus.visible ? titleStatus.left : captions.left
+            anchors.right: titleStatus.visible ? (titleWatchInfo.visible ? titleWatchInfo.left : titleStatus.left)
+                                              : captions.left
             anchors.rightMargin: Theme.space.xs
             anchors.verticalCenter: parent.verticalCenter
             visible: titleBarItem.statusRow && !overlay.mini && overlay.capsuleMode !== "hidden"
@@ -1959,9 +1977,22 @@ Item {
             }
         }
 
+        InfoButton {
+            id: capsuleWatchInfo
+
+            objectName: "capsuleWatchInfo"
+            anchors.right: capsule.left
+            anchors.rightMargin: Theme.space.xs
+            anchors.verticalCenter: capsule.verticalCenter
+            visible: overlay.watchOnly && capsule.visible
+            title: qsTr("Watch only, no control")
+            info: overlay.watchOnlyReason
+        }
+
         UiStatusRow {
             objectName: "capsuleStatusWidgets"
-            anchors.right: capsule.visible ? capsule.left : parent.right
+            anchors.right: capsuleWatchInfo.visible ? capsuleWatchInfo.left
+                                                    : capsule.visible ? capsule.left : parent.right
             anchors.rightMargin: capsule.visible ? Theme.space.sm : capsule.anchors.rightMargin
             anchors.verticalCenter: capsule.verticalCenter
             visible: overlay.statusWidgets.length > 0

@@ -1,5 +1,6 @@
 package com.gamescrcpy.server.input;
 
+import com.gamescrcpy.protocol.Constants;
 import com.gamescrcpy.protocol.Messages.BackOrScreenOn;
 import com.gamescrcpy.protocol.Messages.Key;
 import com.gamescrcpy.protocol.Messages.Scroll;
@@ -37,6 +38,10 @@ public final class InputDispatch {
 
     public boolean available() {
         return target != null;
+    }
+
+    public long capabilities() {
+        return available() ? Constants.CAPABILITY_INPUT | Constants.CAPABILITY_TEXT : 0;
     }
 
     public void connected() {

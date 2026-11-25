@@ -1305,6 +1305,15 @@ void MirrorWindow::setStatus(double framesPerSecond, double latencyMs, const QSt
     m_overlay->setProperty("statusProblem", problem);
 }
 
+void MirrorWindow::setWatchOnly(bool on, const QString& reason)
+{
+    if (m_overlay == nullptr) {
+        return;
+    }
+    m_overlay->setProperty("watchOnly", on);
+    m_overlay->setProperty("watchOnlyReason", on ? reason : QString());
+}
+
 void MirrorWindow::setLatencyTest(const QVariantMap& state)
 {
     if (m_overlay != nullptr) {

@@ -790,6 +790,45 @@ TEST_CASE("R11: each session the controller starts has a generation of its own, 
     CHECK_FALSE(gs::base::Reaper::shared().drain(20s).has_value());
 }
 
+TEST_CASE("R12: a session whose phone takes no input is watched, and nothing reaches it from this side")
+{
+    const Application application;
+    session::test::FakeServerOptions options;
+    options.welcome.capabilities = 0;
+    Rig rig(std::move(options));
+    rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+    CHECK(rig.controller().watchOnly());
+    CHECK_FALSE(rig.controller().channel()->inputAllowed());
+
+    rig.controller().pressKey(4);
+    rig.controller().moveMouse(6, 0);
+    CHECK(rig.device().received<protocol::Key>().empty());
+    CHECK(rig.device().received<protocol::UhidInput>().empty());
+    CHECK(rig.device().received<protocol::UhidCreate>().empty());
+    CHECK(rig.stop());
+}
+
+TEST_CASE("R12: a session whose phone takes input is not watched, and a key reaches it")
+{
+    const Application application;
+    session::test::FakeServerOptions options;
+    options.welcome.capabilities = protocol::Welcome::kInput;
+    Rig rig(std::move(options));
+    rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+    CHECK_FALSE(rig.controller().watchOnly());
+    CHECK(rig.controller().channel()->inputAllowed());
+
+    rig.controller().pressKey(4);
+    REQUIRE(rig.device().waitForReceived<protocol::Key>(2, 10s));
+    const std::vector<protocol::Key> keys = rig.device().received<protocol::Key>();
+    REQUIRE(keys.size() == 2);
+    CHECK(keys[0].action == protocol::KeyAction::Down);
+    CHECK(keys[1].action == protocol::KeyAction::Up);
+    CHECK(rig.stop());
+}
+
 TEST_CASE("R10: destroying a session controller during a reconnect does not wait for the session thread")
 {
     const Application application;

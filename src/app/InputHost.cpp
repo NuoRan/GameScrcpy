@@ -578,7 +578,7 @@ void InputHost::watchKeys(const ControlChannel* channel, const LaneObserver* obs
 
 bool InputHost::usable(const Lane& lane) noexcept
 {
-    return lane.connected() || !lane.watchers.empty();
+    return lane.channel->inputAllowed() && (lane.connected() || !lane.watchers.empty());
 }
 
 void InputHost::forget(const ControlChannel* channel, Microseconds now)
@@ -1259,6 +1259,12 @@ std::optional<Microseconds> InputHost::nextWakeup() const
 input::MappingEngine* InputHost::engineOf(Lane& lane, Microseconds now)
 {
     const std::uint64_t revision = lane.channel->revision();
+    if (!lane.channel->inputAllowed()) {
+        dropEngine(lane, now);
+        lane.revision = revision;
+        lane.pacing = lane.channel->pacing();
+        return nullptr;
+    }
     if (lane.engine && revision == lane.revision) {
         if (const std::uint64_t pacing = lane.channel->pacing(); pacing != lane.pacing) {
             lane.pacing = pacing;

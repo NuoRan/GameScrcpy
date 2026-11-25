@@ -209,6 +209,7 @@ public:
         PictureRole,
         ProvidedRole,
         TransportedRole,
+        WatchRole,
     };
     Q_ENUM(Role)
 
@@ -330,6 +331,8 @@ public:
     Q_INVOKABLE void setControlOrientation(const QString& serial, int orientation);
     Q_INVOKABLE void setPhoneStatus(const QString& serial, bool on);
     Q_INVOKABLE QStringList noPictureLimits(const QString& serial = {}) const;
+    Q_INVOKABLE bool watchOnly(const QString& serial = {}) const;
+    Q_INVOKABLE QString watchOnlyReason(const QString& serial = {}) const;
     Q_INVOKABLE QVariantMap phoneDetails(const QString& deviceId) const;
     Q_INVOKABLE QString openVisionWorkbench(const QString& serial, const QString& profileId);
     QString requestMaterials(const QString& client, const QString& serial, const QString& profileId,
@@ -611,6 +614,7 @@ private:
         std::function<void()> toastAction;
         std::function<void()> toastSecondAction;
         QStringList inputDropped;
+        bool inputMergedTold = false;
         bool aoaOnly = false;
         std::optional<platform::UsbPhone> usb;
         AoaSession* aoa = nullptr;

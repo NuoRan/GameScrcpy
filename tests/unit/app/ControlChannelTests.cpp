@@ -11,6 +11,7 @@
 #include <mutex>
 #include <optional>
 #include <thread>
+#include <vector>
 
 using namespace std::chrono_literals;
 using gs::app::ControlChannel;
@@ -30,7 +31,7 @@ public:
         return true;
     }
 
-    bool send(const gs::protocol::Key&) override { return true; }
+    bool send(const gs::protocol::Key&) override { keys.push_back(true); return true; }
     bool send(const gs::protocol::Scroll&) override { return true; }
     bool send(const gs::protocol::Text&) override { return true; }
 
@@ -67,6 +68,7 @@ public:
 
     std::function<void()> m_nested;
     gs::app::SinkCapabilities m_capabilities;
+    std::vector<bool> keys;
     int detaches = 0;
 
 private:
@@ -145,4 +147,29 @@ TEST_CASE("R10: a frame waiting in a slow sink does not hold up the rest of the 
 
     CHECK(result.wait_for(5s) == std::future_status::ready);
     CHECK(result.get());
+}
+
+TEST_CASE("R12: a session that takes no input sends none of it from the channel whichever way it was asked")
+{
+    ControlChannel channel;
+    BlockingSink sink;
+    channel.attach(sink);
+    channel.setVideo(1, 1080, 2400);
+    channel.setInputAllowed(false);
+    CHECK_FALSE(channel.inputAllowed());
+
+    gs::protocol::TouchFrame frame;
+    CHECK_FALSE(channel.send(frame));
+    gs::protocol::Key key;
+    CHECK_FALSE(channel.send(key));
+    CHECK_FALSE(channel.pressKey(4));
+    CHECK_FALSE(channel.scroll({0.5, 0.5}, 0, -1));
+    CHECK_FALSE(channel.type("hello"));
+    gs::protocol::UhidCreate create;
+    CHECK_FALSE(channel.padCreate(create));
+
+    channel.setInputAllowed(true);
+    CHECK(channel.inputAllowed());
+    CHECK(channel.send(key));
+    CHECK(sink.keys.size() == 1);
 }

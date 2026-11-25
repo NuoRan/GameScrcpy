@@ -409,6 +409,7 @@ public:
                 return;
             }
             controller->m_capabilities = capabilities;
+            controller->m_channel->setInputAllowed((capabilities & protocol::Welcome::kInput) != 0);
             controller->updatePadLink();
             controller->m_clipboardShared =
                 (capabilities & protocol::Welcome::kClipboard) != 0 && !controller->showsAppDisplay();
@@ -1010,7 +1011,7 @@ void SessionController::aoaChanged(AoaState state)
 void SessionController::updatePadLink()
 {
     PadLink link{.route = PadRoute::None, .epoch = m_padEpoch, .reports = true};
-    if (m_phase == session::SessionPhase::Streaming) {
+    if (m_phase == session::SessionPhase::Streaming && !watchOnly()) {
         if (touchesOverAoa()) {
             link.route = PadRoute::Aoa;
         } else if (m_extensionTouch != nullptr && !m_extensionTouch->fellBack() &&
@@ -1218,6 +1219,11 @@ std::size_t SessionController::controlBacklog() const noexcept
     return m_session != nullptr ? m_session->controlBacklog() : 0;
 }
 
+std::size_t SessionController::mergedInputs() const noexcept
+{
+    return m_session != nullptr ? m_session->mergedInputs() : 0;
+}
+
 std::uint64_t SessionController::sessionGeneration() const
 {
     return m_bridge->generation();
@@ -1342,6 +1348,7 @@ void SessionController::start(session::TransportChoice transport, const settings
     }
     m_controlSink = std::make_unique<SessionControlSink>(*m_session);
     m_channel->setTouchRateHz(settings.touch.rateHz);
+    m_channel->setInputAllowed(false);
     m_touchBackend = touchBackendOf(backendOf(settings.touch.method), m_forcedTouch);
     m_touchNoted = false;
     m_touchMissing = false;
@@ -1667,7 +1674,7 @@ void SessionController::setAudioTap(media::AudioTap tap)
 
 void SessionController::pressKey(std::uint32_t keycode)
 {
-    if (!m_session) {
+    if (!m_session || watchOnly()) {
         return;
     }
     protocol::Key key;
@@ -1681,7 +1688,7 @@ void SessionController::pressKey(std::uint32_t keycode)
 void SessionController::applyMouse()
 {
     if (!m_session || m_mouseReady || m_pictureSource != settings::PictureSource::None || showsAppDisplay() ||
-        (m_capabilities & protocol::Welcome::kUhid) == 0) {
+        (m_capabilities & protocol::Welcome::kUhid) == 0 || watchOnly()) {
         return;
     }
     m_mouseButtons = 0;

@@ -33,6 +33,7 @@ Card {
     required property var picture
     required property var provided
     required property var transported
+    required property bool watchOnly
 
     readonly property var transports: ["device.transport.adb", "device.transport.wifi", "device.transport.auto"]
     readonly property bool isCapture: card.capture !== undefined && card.capture !== null
@@ -85,6 +86,8 @@ Card {
         }
         return [card.meta, card.pictureText].filter(text => text !== "").join(" · ")
     }
+    readonly property string watchText: card.watchOnly ? qsTr("Watch only, no control") : ""
+    readonly property string shownSummary: [card.summary, card.watchText].filter(text => text !== "").join(" · ")
 
     signal captureSettingsRequested()
     signal captureAssignRequested()
@@ -307,7 +310,7 @@ Card {
                         objectName: "deviceSummary"
                         Layout.fillWidth: true
                         textFormat: Text.PlainText
-                        text: card.summary
+                        text: card.shownSummary
                         color: card.providedTrouble ? Theme.colors.warningText : Theme.colors.textTertiary
                         font.pixelSize: Theme.type.caption.size
                         elide: Text.ElideRight

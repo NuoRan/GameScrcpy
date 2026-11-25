@@ -232,6 +232,8 @@ TEST_CASE("a phone status starts out unknown in every item and travels on the co
     CHECK_FALSE(isAllowedIn(FrameContext::Companion, static_cast<std::uint16_t>(MessageType::DeviceStatus)));
     CHECK((Welcome::kCapabilityMask & Welcome::kDeviceStatus) != 0U);
     CHECK((Welcome::kCapabilityMask & Welcome::kScreenState) != 0U);
+    CHECK((Welcome::kCapabilityMask & Welcome::kInput) != 0U);
+    CHECK_EQ(Welcome::kInput, 1U << 14);
     CHECK(isAllowedIn(FrameContext::Control, static_cast<std::uint16_t>(MessageType::ScreenState)));
     CHECK_FALSE(isAllowedIn(FrameContext::Bulk, static_cast<std::uint16_t>(MessageType::ScreenState)));
 }

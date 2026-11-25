@@ -100,6 +100,10 @@ public:
     void setStatusReports(bool on);
     bool showSystemPanel(protocol::SystemPanelAction action);
     [[nodiscard]] std::uint32_t capabilities() const noexcept { return m_capabilities; }
+    [[nodiscard]] bool watchOnly() const noexcept
+    {
+        return m_phase == session::SessionPhase::Streaming && (m_capabilities & protocol::Welcome::kInput) == 0;
+    }
     [[nodiscard]] bool canSwitchToUhid() const noexcept
     {
         return (m_capabilities & protocol::Welcome::kUhid) != 0 && m_touchBackend != TouchBackend::Uhid &&
@@ -109,6 +113,7 @@ public:
     [[nodiscard]] session::SessionPhase phase() const noexcept { return m_phase; }
     [[nodiscard]] bool active() const noexcept;
     [[nodiscard]] std::size_t controlBacklog() const noexcept;
+    [[nodiscard]] std::size_t mergedInputs() const noexcept;
     [[nodiscard]] bool restartQueued() const noexcept { return m_restartTransport.has_value(); }
     [[nodiscard]] std::uint64_t sessionGeneration() const;
     [[nodiscard]] const std::shared_ptr<render::FrameSlot>& frames() const noexcept { return m_frames; }

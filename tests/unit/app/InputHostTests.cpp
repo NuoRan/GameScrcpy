@@ -1,6 +1,7 @@
 #include "ControlChannel.h"
 #include "InputHost.h"
 
+#include <gs/input/MappingEngine.h>
 #include <gs/platform/Foreground.h>
 
 #include <doctest/doctest.h>
@@ -166,6 +167,23 @@ TEST_CASE("the input host sends nothing until active, then touch frames for the 
     REQUIRE(rig.sink.frames.size() == 2);
     CHECK(rig.sink.frames[1].points[0].action == protocol::TouchAction::Up);
     CHECK(rig.host.activeTouches() == 0);
+}
+
+TEST_CASE("R12: a channel that takes no input builds no engine and sends nothing from the input host")
+{
+    Rig rig;
+    rig.channel->setInputAllowed(false);
+    rig.host.setActive(true, 0us);
+    rig.host.key(kSpace, 1000us);
+    rig.host.key(kSpaceUp, 2000us);
+    CHECK(rig.sink.frames.empty());
+    CHECK(rig.sink.keys.empty());
+    CHECK_FALSE(rig.host.withEngine(rig.channel.get(), [](input::MappingEngine&) { return true; }, 3000us));
+
+    rig.channel->setInputAllowed(true);
+    rig.host.key(kSpace, 4000us);
+    REQUIRE(rig.sink.frames.size() == 1);
+    CHECK(rig.sink.frames[0].points[0].action == protocol::TouchAction::Down);
 }
 
 TEST_CASE("ADR-0114: every touch frame a lane sends reaches the channel's merge wait statistics once")

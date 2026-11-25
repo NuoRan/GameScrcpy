@@ -180,7 +180,7 @@ def _welcome(w: Writer, f: dict) -> None:
     for e in f["encoders"]:
         encode_encoder(w, e)
     w.u8(enum_value(AUDIO_STATUS, f["audioStatus"]))
-    assert f["capabilities"] < (1 << 14)
+    assert f["capabilities"] < (1 << 15)
     w.u32(f["capabilities"])
     w.boolean(f["resumed"])
 
@@ -785,7 +785,7 @@ def handshake_vectors() -> list[dict]:
             "displays": [dict(DISPLAY_MAX, displayId=i) for i in range(16)],
             "encoders": [{"codec": ("h264", "h265", "av1")[i % 3], "name": "e" * 128,
                           "hardware": i % 2 == 0} for i in range(32)],
-            "audioStatus": "captureFailed", "capabilities": 0x1FFF, "resumed": True}),
+            "audioStatus": "captureFailed", "capabilities": 0x3FFF, "resumed": True}),
         ok("handshake-error-version", "HandshakeError",
            {"code": "versionMismatch", "message": "client 1, server 2"}),
         ok("handshake-error-auth-empty", "HandshakeError",
@@ -1326,7 +1326,7 @@ def malformed_vectors() -> list[dict]:
     welcome_17 = (b"\x00" * 4 + struct.pack(">H", 28) + b"\x00" + struct.pack(">B", 17)
                   + b"\x00" * 15)
     welcome_reserved = (b"\x00" * 4 + struct.pack(">H", 28) + b"\x00" + b"\x00" + b"\x00"
-                        + b"\x00" + struct.pack(">I", 1 << 14))
+                        + b"\x00" + struct.pack(">I", 1 << 15))
     app_entry_reserved = struct.pack(">IHB", 1, 1, 0) + struct.pack(">BQB", 0, 1, 0x08)
     video_session = struct.pack(">BHHIHHB", 1, 1080, 2400, 0, 1080, 2400, 0)
     return [

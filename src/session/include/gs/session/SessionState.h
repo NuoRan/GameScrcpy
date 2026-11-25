@@ -56,6 +56,7 @@ struct SessionFailure {
 struct SessionState {
     SessionPhase phase = SessionPhase::Idle;
     std::optional<SessionFailure> failure;
+    std::size_t mergedInputs = 0;
 };
 
 [[nodiscard]] std::string_view phaseName(SessionPhase phase) noexcept;

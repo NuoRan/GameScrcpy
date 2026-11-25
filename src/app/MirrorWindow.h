@@ -77,6 +77,7 @@ public:
     void setTitleBarFixed(bool fixed);
     void toggleToolbar();
     void setStatus(double framesPerSecond, double latencyMs, const QString& transport, const QString& problem);
+    void setWatchOnly(bool on, const QString& reason);
     void setLatencyTest(const QVariantMap& state);
     void setRecording(const QVariantMap& state);
     void showRecording(const QVariantMap& info);

@@ -43,7 +43,8 @@ Item {
                 capture: null,
                 picture: null,
                 provided: null,
-                transported: null
+                transported: null,
+                watchOnly: false
             })
             verify(test.card !== null)
         }

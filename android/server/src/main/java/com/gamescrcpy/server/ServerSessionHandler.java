@@ -117,6 +117,8 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
     private final ControlWriter control = new ControlWriter();
     private final MissingParts missing = new MissingParts(
             (code, message) -> notice(NoticeLevel.WARNING, NoticeTopic.NONE, code, message));
+    private final java.util.concurrent.atomic.AtomicBoolean uhidTold =
+            new java.util.concurrent.atomic.AtomicBoolean();
     private boolean displayReadFailed;
 
     ServerSessionHandler(VideoController video, int touchLeadMillis, boolean stayAwake) {
@@ -253,9 +255,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         if (clipboard != null) {
             capabilities |= Constants.CAPABILITY_CLIPBOARD;
         }
-        if (input.available()) {
-            capabilities |= Constants.CAPABILITY_TEXT;
-        }
+        capabilities |= input.capabilities();
         if (uhid != null) {
             capabilities |= Constants.CAPABILITY_UHID | Constants.CAPABILITY_UHID_GAMEPAD;
         }
@@ -297,6 +297,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         }
         missing.beginSession();
         missing.report();
+        uhidTold.set(false);
         reportPlatformGaps();
         String watchProblem = null;
         String displayProblem = null;
@@ -371,18 +372,26 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         } else if (message instanceof UhidCreate create) {
             if (uhid != null) {
                 uhid.create(create);
+            } else {
+                uhidMissing();
             }
         } else if (message instanceof UhidInput report) {
             if (uhid != null) {
                 uhid.input(report);
+            } else {
+                uhidMissing();
             }
         } else if (message instanceof UhidDestroy destroy) {
             if (uhid != null) {
                 uhid.destroy(destroy);
+            } else {
+                uhidMissing();
             }
         } else if (message instanceof UhidFeature feature) {
             if (uhid != null) {
                 uhid.feature(feature);
+            } else {
+                uhidMissing();
             }
         } else if (message instanceof ConfigureVideo configure) {
             video.configure(configure);
@@ -543,6 +552,13 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
 
     private void panelFailed(ErrorCode code, String message) {
         notice(NoticeLevel.ERROR, NoticeTopic.SYSTEM_PANEL, code, message);
+    }
+
+    private void uhidMissing() {
+        if (uhidTold.compareAndSet(false, true)) {
+            notice(NoticeLevel.ERROR, NoticeTopic.INJECTION, ErrorCode.CHANNEL_UNAVAILABLE,
+                    "the phone cannot make UHID devices, so the gamepad and the virtual mouse do not work");
+        }
     }
 
     private void answerUnavailable(long requestId, String message) {
