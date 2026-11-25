@@ -13,7 +13,7 @@ using gs::app::FailureAdvice;
 TEST_CASE("every failure says what happened and what to do (SES-001)")
 {
     for (auto kind = static_cast<std::uint8_t>(session::FailureKind::AdbUnavailable);
-         kind <= static_cast<std::uint8_t>(session::FailureKind::DirectUnreachable); ++kind) {
+         kind <= static_cast<std::uint8_t>(session::FailureKind::ShellUnreadable); ++kind) {
         session::SessionFailure failure;
         failure.kind = static_cast<session::FailureKind>(kind);
         const auto advice = FailureAdvice::forFailure(failure);
@@ -23,6 +23,19 @@ TEST_CASE("every failure says what happened and what to do (SES-001)")
         const auto overWifi = FailureAdvice::forFailure(failure, true);
         CHECK_FALSE(overWifi.action.isEmpty());
     }
+}
+
+TEST_CASE("R12: a shell answer that cannot be read is told as it is, not as an offline device")
+{
+    session::SessionFailure failure;
+    failure.kind = session::FailureKind::ShellUnreadable;
+    const auto wired = FailureAdvice::forFailure(failure);
+    CHECK(wired.problem.contains(QStringLiteral("adb shell answers in a form")));
+    CHECK(wired.action.contains(QStringLiteral("Export the diagnostics")));
+    CHECK_FALSE(wired.action.contains(QStringLiteral("cable")));
+    const auto wireless = FailureAdvice::forFailure(failure, true);
+    CHECK(wireless.problem == wired.problem);
+    CHECK(wireless.action == wired.action);
 }
 
 TEST_CASE("a phone over wireless adb is never asked to replug a cable (RC1 D-014)")

@@ -105,6 +105,10 @@ Advice FailureAdvice::forFailure(const session::SessionFailure& failure, bool wi
         return {tr("The picture stayed stuck"),
                 tr("The phone rebuilt its encoder and the picture still did not come back, so the mirroring stopped. "
                    "Connect again; if it happens again, lower the maximum resolution or choose another video format.")};
+    case FailureKind::ShellUnreadable:
+        return {tr("This phone's adb shell answers in a form GameScrcpy cannot read"),
+                tr("Other adb commands may still work; the phone's shell service behaves differently on this system. "
+                   "Export the diagnostics and report it so it can be looked at.")};
     }
     return {};
 }

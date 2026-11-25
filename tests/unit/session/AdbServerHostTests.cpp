@@ -27,6 +27,7 @@ using gs::adb::test::FakeConnection;
 namespace {
 
 constexpr std::string_view kSerial = "emulator-5556";
+constexpr std::string_view kOnline = "emulator-5556          device product:p model:m device:d transport_id:4\n";
 
 std::string le32(std::uint32_t value)
 {
@@ -213,6 +214,67 @@ TEST_CASE("without an adb server, adb is reported unavailable")
     const SessionFailure failure = runUntilFailed(adb::AdbClient(closedPort()));
     CHECK(failure.kind == FailureKind::AdbUnavailable);
     CHECK(failure.phase == SessionPhase::Deploying);
+}
+
+TEST_CASE("R12: a shell that does not packet its answer is not a device that went offline")
+{
+    FakeAdbServer adb([](FakeConnection& c) {
+        const std::string request = c.readRequest();
+        if (request == "host:devices-l") {
+            c.write("OKAY" + FakeConnection::prefixed(kOnline));
+            return;
+        }
+        if (request == "host:transport:" + std::string(kSerial)) {
+            c.write("OKAY");
+            CHECK(c.readRequest() == "shell,v2,raw:getprop ro.build.version.sdk");
+            c.write("OKAY" + std::string("\x32\x31\x0a\x03\x01\x00\x00\x00\x00", 9));
+            return;
+        }
+        FAIL_CHECK("unexpected adb request: " << request);
+    });
+    const SessionFailure failure = runUntilFailed(adb::AdbClient(adb.port()));
+    CHECK(failure.kind == FailureKind::ShellUnreadable);
+    CHECK(failure.phase == SessionPhase::Deploying);
+    CHECK(failure.detail.find("malformed shell packet") != std::string::npos);
+}
+
+TEST_CASE("R12: a shell that ends without an exit status is not a device that went offline either")
+{
+    FakeAdbServer adb([](FakeConnection& c) {
+        const std::string request = c.readRequest();
+        if (request == "host:devices-l") {
+            c.write("OKAY" + FakeConnection::prefixed(kOnline));
+            return;
+        }
+        if (request == "host:transport:" + std::string(kSerial)) {
+            c.write("OKAY");
+            CHECK(c.readRequest() == "shell,v2,raw:getprop ro.build.version.sdk");
+            c.write("OKAY" + shellPacket(1, "21\n"));
+            return;
+        }
+        FAIL_CHECK("unexpected adb request: " << request);
+    });
+    const SessionFailure failure = runUntilFailed(adb::AdbClient(adb.port()));
+    CHECK(failure.kind == FailureKind::ShellUnreadable);
+    CHECK(failure.detail.find("the shell ended without an exit status") != std::string::npos);
+}
+
+TEST_CASE("R12: a version that is not a number is an unreadable shell answer, and a real one still reads")
+{
+    SUBCASE("the answer is words")
+    {
+        FakeAdbServer adb(device("emulator-5556          device product:p model:m device:d transport_id:4", "not-a-number"));
+        const SessionFailure failure = runUntilFailed(adb::AdbClient(adb.port()));
+        CHECK(failure.kind == FailureKind::ShellUnreadable);
+        CHECK(failure.detail.find("not-a-number") != std::string::npos);
+    }
+    SUBCASE("the answer is empty")
+    {
+        FakeAdbServer adb(device("emulator-5556          device product:p model:m device:d transport_id:4", ""));
+        const SessionFailure failure = runUntilFailed(adb::AdbClient(adb.port()));
+        CHECK(failure.kind == FailureKind::ShellUnreadable);
+        CHECK(failure.detail.find("unreadable Android API level") != std::string::npos);
+    }
 }
 
 TEST_CASE("a missing server package fails before adb is asked anything")

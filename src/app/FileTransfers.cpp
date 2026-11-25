@@ -95,6 +95,7 @@ QString failureText(const adb::AdbError& error)
                    ? ProblemText::of("adb.refused").summary
                    : ProblemText::of("adb.refused", {}, QString::fromStdString(error.message)).summary;
     case adb::AdbErrorKind::Protocol:
+    case adb::AdbErrorKind::ShellUnreadable:
         return ProblemText::of("adb.unexpected").summary;
     case adb::AdbErrorKind::TimedOut:
         return ProblemText::of("adb.timeout").summary;

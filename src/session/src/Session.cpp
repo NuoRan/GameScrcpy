@@ -84,6 +84,7 @@ bool transportKindOf(const SessionFailure& failure) noexcept
     case FailureKind::ServerEnded:
     case FailureKind::DisplaySizeUnknown:
     case FailureKind::VideoStuck:
+    case FailureKind::ShellUnreadable:
         break;
     }
     return false;

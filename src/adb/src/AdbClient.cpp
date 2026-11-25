@@ -3,6 +3,9 @@
 #include "HostProtocol.h"
 #include "Wire.h"
 
+#include "gs/base/Log.h"
+#include "gs/platform/Crypto.h"
+
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -34,12 +37,46 @@ constexpr std::size_t kSyncDataMax = 64U * 1024U;
 constexpr std::size_t kSyncPathMax = 1024;
 constexpr std::size_t kStdinChunk = 4096;
 constexpr std::uint32_t kRegularFile = 0100000;
+constexpr std::string_view kShellLog = "adb";
+constexpr std::size_t kShellHeadBytes = 64;
 
 bool hasId(std::span<const std::uint8_t> bytes, std::string_view id) noexcept
 {
     return bytes.size() >= id.size() && std::equal(id.begin(), id.end(), bytes.begin(), [](char c, std::uint8_t b) {
                return static_cast<std::uint8_t>(c) == b;
            });
+}
+
+class ShellHead
+{
+public:
+    void add(std::span<const std::uint8_t> bytes) noexcept
+    {
+        m_received += bytes.size();
+        const std::size_t room = m_first.size() - m_kept;
+        const std::size_t taken = std::min(room, bytes.size());
+        for (std::size_t i = 0; i < taken; ++i) {
+            m_first[m_kept + i] = bytes[i];
+        }
+        m_kept += taken;
+    }
+
+    [[nodiscard]] std::size_t received() const noexcept { return m_received; }
+    [[nodiscard]] std::span<const std::uint8_t> first() const noexcept { return std::span(m_first).first(m_kept); }
+
+private:
+    std::array<std::uint8_t, kShellHeadBytes> m_first{};
+    std::size_t m_kept = 0;
+    std::size_t m_received = 0;
+};
+
+Unexpected<AdbError> unreadableShell(std::string_view command, const ShellHead& head, std::string_view what)
+{
+    log::warning(kShellLog,
+                 "the shell answer cannot be read: {}; the command was: {}; {} bytes arrived; the first {} bytes in "
+                 "hex: {}",
+                 what, command, head.received(), head.first().size(), platform::toHex(head.first()));
+    return failure(AdbErrorKind::ShellUnreadable, std::string(what));
 }
 
 template <typename T>
@@ -632,6 +669,7 @@ AdbResult<ShellResult> AdbClient::shell(std::string_view serial, std::string_vie
     const std::stop_callback cancel(stop, [&stream] { stream->interrupt(); });
     ShellResult result;
     ShellPacketParser parser;
+    ShellHead head;
     std::array<std::uint8_t, 16 * 1024> buffer{};
     for (;;) {
         while (std::optional<ShellPacket> packet = parser.next()) {
@@ -647,7 +685,7 @@ AdbResult<ShellResult> AdbClient::shell(std::string_view serial, std::string_vie
                 break;
             case ShellPacketId::Exit:
                 if (packet->data.empty()) {
-                    return failure(AdbErrorKind::Protocol, "exit packet without a status");
+                    return unreadableShell(command, head, "exit packet without a status");
                 }
                 result.exitCode = packet->data.front();
                 return result;
@@ -659,12 +697,16 @@ AdbResult<ShellResult> AdbClient::shell(std::string_view serial, std::string_vie
             }
         }
         if (parser.failed()) {
-            return failure(AdbErrorKind::Protocol, "malformed shell packet");
+            return unreadableShell(command, head, "malformed shell packet");
         }
         const std::size_t received = stream->readSome(buffer);
         if (received == 0) {
+            if (stream->lastRead() == platform::IoStatus::Closed) {
+                return unreadableShell(command, head, "the shell ended without an exit status");
+            }
             return readFailure(*stream, "before the shell gave an exit status");
         }
+        head.add(std::span(buffer).first(received));
         parser.feed(std::span(buffer).first(received));
     }
 }

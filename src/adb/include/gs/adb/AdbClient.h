@@ -34,6 +34,7 @@ enum class AdbErrorKind : std::uint8_t {
     TimedOut,
     Cancelled,
     LaunchFailed,
+    ShellUnreadable,
 };
 
 enum class AdbFailureReason : std::uint8_t {

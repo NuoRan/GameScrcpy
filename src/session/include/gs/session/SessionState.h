@@ -44,6 +44,7 @@ enum class FailureKind : std::uint8_t {
     DirectUnreachable,
     DisplaySizeUnknown,
     VideoStuck,
+    ShellUnreadable,
 };
 
 struct SessionFailure {

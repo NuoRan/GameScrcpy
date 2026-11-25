@@ -53,6 +53,11 @@ SessionFailure adbFailure(FailureKind kind, const adb::AdbError& error)
     return failure(noServer ? FailureKind::AdbUnavailable : kind, error.message);
 }
 
+FailureKind shellFailureKind(const adb::AdbError& error) noexcept
+{
+    return error.kind == adb::AdbErrorKind::ShellUnreadable ? FailureKind::ShellUnreadable : FailureKind::DeviceOffline;
+}
+
 SessionFailure cancelled()
 {
     return failure(FailureKind::LaunchFailed, "stopped while starting");
@@ -440,11 +445,11 @@ private:
 
         const auto sdk = m_client.shell(m_serial, "getprop ro.build.version.sdk", m_stop);
         if (!sdk) {
-            return makeUnexpected(adbFailure(FailureKind::DeviceOffline, sdk.error()));
+            return makeUnexpected(adbFailure(shellFailureKind(sdk.error()), sdk.error()));
         }
         const std::optional<int> level = parseNumber<int>(sdk->out);
         if (!level) {
-            return makeUnexpected(failure(FailureKind::DeviceOffline,
+            return makeUnexpected(failure(FailureKind::ShellUnreadable,
                                           std::format("unreadable Android API level '{}'", trimmed(sdk->out))));
         }
         if (*level < AdbServerHost::kMinimumSdk) {
