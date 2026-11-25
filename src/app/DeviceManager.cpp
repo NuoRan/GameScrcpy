@@ -585,7 +585,12 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
                                        return FilesAvailability{};
                                    }
                                    const Row& row = m_rows[static_cast<std::size_t>(index)];
-                                   return FilesAvailability{.name = row.name(), .online = filesOnline(row)};
+                                   const SessionController* controller = row.controller;
+                                   return FilesAvailability{
+                                       .name = row.name(),
+                                       .online = filesOnline(row),
+                                       .storage = controller != nullptr &&
+                                                  (controller->capabilities() & protocol::Welcome::kStorage) != 0};
                                },
                            .lastFolder = [this] { return m_settings.lastFileFolder(); },
                            .rememberFolder = [this](const QString& folder) { m_settings.setLastFileFolder(folder); },

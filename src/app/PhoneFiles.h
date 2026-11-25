@@ -44,6 +44,7 @@ struct PhoneEntry {
 struct FilesAvailability {
     QString name;
     bool online = false;
+    bool storage = false;
 };
 
 struct PhoneLocation {
@@ -303,6 +304,7 @@ private:
     void madeFolder(const QString& serial, bool ok, const QString& text);
     void askStorage();
     void probePlaces();
+    void probeAgain();
 
     static inline PhoneFiles* s_instance = nullptr;
 
@@ -331,6 +333,8 @@ private:
     double m_dragTotal = 0;
     QStringList m_dragUrls;
     std::uint32_t m_storageRequest = 0;
+    bool m_placesBusy = false;
+    bool m_placesAgain = false;
     std::vector<StorageAmount> m_storage;
     std::vector<PhoneLocation> m_places;
     QString m_sdCardRoot;

@@ -605,6 +605,7 @@ void PhoneFiles::open(const QString& serial)
         m_storage.clear();
         m_places.clear();
         m_sdCardRoot.clear();
+        m_placesAgain = false;
         const QString remembered = serial.isEmpty() ? QString() : m_source.lastFolder ? m_source.lastFolder() : QString();
         const std::optional<QString> start = remembered.isEmpty() ? std::optional<QString>() : phoneFolder(remembered);
         m_folder = start.value_or(filesRoot());
@@ -929,10 +930,14 @@ void PhoneFiles::refreshAvailability()
         return;
     }
     const FilesAvailability now = m_source.availability(m_serial);
-    if (now.name == m_availability.name && now.online == m_availability.online) {
+    const bool wasReady = m_availability.online && m_availability.storage;
+    const bool isReady = now.online && now.storage;
+    if (now.name == m_availability.name && now.online == m_availability.online &&
+        now.storage == m_availability.storage) {
         return;
     }
     const bool cameOnline = now.online && !m_availability.online;
+    const bool storageBecameReady = isReady && !wasReady;
     m_availability = now;
     if (cameOnline) {
         list(true);
@@ -940,6 +945,13 @@ void PhoneFiles::refreshAvailability()
             askStorage();
         }
         probePlaces();
+    } else if (storageBecameReady) {
+        if (m_storage.empty()) {
+            askStorage();
+        }
+        if (m_places.empty()) {
+            probePlaces();
+        }
     } else if (!now.online) {
         m_loading = false;
         m_storageRequest = 0;
@@ -966,7 +978,8 @@ void PhoneFiles::post(std::function<void()> task)
 
 void PhoneFiles::askStorage()
 {
-    if (m_serial.isEmpty() || !online() || m_storageRequest != 0 || !m_source.storage || !m_source.next) {
+    if (m_serial.isEmpty() || !online() || !m_availability.storage || m_storageRequest != 0 || !m_source.storage ||
+        !m_source.next) {
         return;
     }
     const std::uint32_t requestId = m_source.next();
@@ -1005,6 +1018,11 @@ void PhoneFiles::probePlaces()
         }
         return;
     }
+    if (m_placesBusy) {
+        m_placesAgain = true;
+        return;
+    }
+    m_placesBusy = true;
     const QString serial = m_serial;
     post([this, serial] {
         const QString card = sdCardRoot(m_adb, serial.toStdString());
@@ -1020,10 +1038,12 @@ void PhoneFiles::probePlaces()
                         m_adb.stat(serial.toStdString(), path.toStdString());
                     if (!stat) {
                         QMetaObject::invokeMethod(this, [this, serial] {
+                            m_placesBusy = false;
                             if (serial == m_serial && !m_places.empty()) {
                                 m_places.clear();
                                 emit placesChanged();
                             }
+                            probeAgain();
                         }, Qt::QueuedConnection);
                         return;
                     }
@@ -1035,18 +1055,28 @@ void PhoneFiles::probePlaces()
             }
         }
         QMetaObject::invokeMethod(this, [this, serial, found = std::move(found), card] {
-            if (serial != m_serial) {
-                return;
+            m_placesBusy = false;
+            if (serial == m_serial) {
+                const bool rootMoved = card != m_sdCardRoot;
+                m_places = found;
+                m_sdCardRoot = card;
+                if (rootMoved) {
+                    emit folderChanged();
+                }
+                emit placesChanged();
             }
-            const bool rootMoved = card != m_sdCardRoot;
-            m_places = found;
-            m_sdCardRoot = card;
-            if (rootMoved) {
-                emit folderChanged();
-            }
-            emit placesChanged();
+            probeAgain();
         }, Qt::QueuedConnection);
     });
+}
+
+void PhoneFiles::probeAgain()
+{
+    if (!m_placesAgain) {
+        return;
+    }
+    m_placesAgain = false;
+    probePlaces();
 }
 
 void PhoneFiles::work(const std::stop_token& stop)

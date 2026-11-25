@@ -144,7 +144,7 @@ QVariantMap installJob(qint64 id, const QString& name, const QString& state, dou
 PhoneFiles::Source onlinePhone(const bool& online)
 {
     return {.availability = [&online](const QString&) {
-        return FilesAvailability{.name = QStringLiteral("Pixel 8"), .online = online};
+        return FilesAvailability{.name = QStringLiteral("Pixel 8"), .online = online, .storage = true};
     }};
 }
 
