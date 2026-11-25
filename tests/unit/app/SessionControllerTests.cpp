@@ -324,6 +324,31 @@ TEST_CASE("ADR-0108: a phone that sends its own picture asks for the video and s
     CHECK(rig.stop());
 }
 
+TEST_CASE("R12: the chosen display and the crop go out in the video message")
+{
+    const Application application;
+    Rig rig;
+    Settings settings = wantedSettings();
+    settings.video.displayId = 1;
+    settings.video.cropX = 120;
+    settings.video.cropY = 240;
+    settings.video.cropWidth = 1080;
+    settings.video.cropHeight = 1440;
+    rig.controller().start(session::TransportChoice::AdbTunnel, settings);
+
+    REQUIRE(rig.device().waitForReceived<protocol::ConfigureVideo>(1, 20s));
+    const std::vector<protocol::ConfigureVideo> videos = rig.device().received<protocol::ConfigureVideo>();
+    REQUIRE(videos.size() == 1);
+    CHECK(videos.front().displayId == 1);
+    CHECK(videos.front().cropX == 120);
+    CHECK(videos.front().cropY == 240);
+    CHECK(videos.front().cropWidth == 1080);
+    CHECK(videos.front().cropHeight == 1440);
+    CHECK(videos.front().source == protocol::VideoSource::Display);
+
+    CHECK(rig.stop());
+}
+
 TEST_CASE("R12: the sound source and the phone's own speaker go out in the sound message")
 {
     const Application application;

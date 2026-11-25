@@ -80,6 +80,26 @@ TEST_CASE("R12: an encoder the phone does not have has advice of its own, and no
     CHECK_FALSE(FailureAdvice::forVideoRefusal(protocol::ErrorCode::None));
 }
 
+TEST_CASE("R12: a display that is gone and a crop that does not fit are told apart from a missing encoder")
+{
+    const auto gone = FailureAdvice::forVideoRefusal(protocol::ErrorCode::NotFound, true);
+    REQUIRE(gone);
+    CHECK(gone->problem.contains(QStringLiteral("display")));
+    CHECK(gone->action.contains(QStringLiteral("main display")));
+
+    const auto crop = FailureAdvice::forVideoRefusal(protocol::ErrorCode::InvalidParameter);
+    REQUIRE(crop);
+    CHECK(crop->problem.contains(QStringLiteral("crop")));
+    CHECK(crop->action.contains(QStringLiteral("width")));
+
+    const auto oldPhone = FailureAdvice::forVideoRefusal(protocol::ErrorCode::UnsupportedAndroid);
+    REQUIRE(oldPhone);
+    CHECK(oldPhone->problem.contains(QStringLiteral("Android 10")));
+    CHECK(oldPhone->action.contains(QStringLiteral("main display")));
+
+    CHECK_FALSE(FailureAdvice::forVideoRefusal(protocol::ErrorCode::EncoderFailure, true));
+}
+
 TEST_CASE("a failed wireless connection is told by the reason adb gave, not by the words in its answer (UI-005)")
 {
     const auto rejected = [](gs::adb::AdbFailureReason reason, std::string message = {}) {
