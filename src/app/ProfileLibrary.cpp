@@ -391,6 +391,32 @@ BrokenJson brokenJson(const QByteArray& contents)
     return broken;
 }
 
+ProblemText::Message problemOf(const input::LoadResult& loaded, const QByteArray& contents)
+{
+    const auto error = std::ranges::find_if(
+        loaded.diagnostics, [](const input::Diagnostic& d) { return d.severity == input::Severity::Error; });
+    if (error == loaded.diagnostics.end()) {
+        return ProblemText::of("profile.unusable");
+    }
+    switch (error->code) {
+    case input::DiagnosticCode::TooLarge:
+        return ProblemText::of("profile.too-large");
+    case input::DiagnosticCode::MalformedJson: {
+        const BrokenJson broken = brokenJson(contents);
+        return broken.line > 0
+                   ? ProblemText::of("profile.not-json-line", {QString::number(broken.line)}, broken.message)
+                   : ProblemText::of("profile.not-json", {}, broken.message);
+    }
+    case input::DiagnosticCode::WrongFormat:
+        return ProblemText::of("profile.not-a-profile");
+    case input::DiagnosticCode::WrongVersion:
+        return ProblemText::of("profile.wrong-version");
+    default:
+        break;
+    }
+    return ProblemText::of("profile.invalid", {toQString(error->path)});
+}
+
 }
 
 ProfileLibrary::ProfileLibrary(std::filesystem::path directory, Discard discard, QObject* parent)
@@ -1915,32 +1941,6 @@ bool offersStart(const ProfileLibrary& library, const std::map<std::string, std:
 QString ProfileLibrary::problemText(const input::LoadResult& loaded) const
 {
     return problemOf(loaded, {}).summary;
-}
-
-ProblemText::Message ProfileLibrary::problemOf(const input::LoadResult& loaded, const QByteArray& contents) const
-{
-    const auto error = std::ranges::find_if(
-        loaded.diagnostics, [](const input::Diagnostic& d) { return d.severity == input::Severity::Error; });
-    if (error == loaded.diagnostics.end()) {
-        return ProblemText::of("profile.unusable");
-    }
-    switch (error->code) {
-    case input::DiagnosticCode::TooLarge:
-        return ProblemText::of("profile.too-large");
-    case input::DiagnosticCode::MalformedJson: {
-        const BrokenJson broken = brokenJson(contents);
-        return broken.line > 0 ? ProblemText::of("profile.not-json-line", {QString::number(broken.line)},
-                                                 broken.message)
-                               : ProblemText::of("profile.not-json", {}, broken.message);
-    }
-    case input::DiagnosticCode::WrongFormat:
-        return ProblemText::of("profile.not-a-profile");
-    case input::DiagnosticCode::WrongVersion:
-        return ProblemText::of("profile.wrong-version");
-    default:
-        break;
-    }
-    return ProblemText::of("profile.invalid", {toQString(error->path)});
 }
 
 }

@@ -159,7 +159,6 @@ private:
     [[nodiscard]] QString freeId(const QString& base, const QStringList& reserved = {}) const;
     [[nodiscard]] QString uniqueName(const QString& name, const QStringList& reserved = {}) const;
     [[nodiscard]] QString problemText(const input::LoadResult& loaded) const;
-    [[nodiscard]] ProblemText::Message problemOf(const input::LoadResult& loaded, const QByteArray& contents) const;
     void setScanProblem(QString text);
     void assignDisplayNames(std::vector<ProfileEntry>& entries) const;
     void requestStats();
