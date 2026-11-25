@@ -30,19 +30,19 @@ FFmpeg configure flags (plus `--prefix`, `--pkg-config=pkgconf --pkg-config-flag
 --enable-w32threads
 --enable-d3d11va
 --enable-libdav1d
---enable-decoder=h264,hevc,av1,libdav1d,opus,aac
---enable-parser=h264,hevc,av1,opus,aac
+--enable-decoder=h264,hevc,av1,libdav1d,opus,aac,flac
+--enable-parser=h264,hevc,av1,opus,aac,flac
 --enable-hwaccel=h264_d3d11va,h264_d3d11va2,hevc_d3d11va,hevc_d3d11va2,av1_d3d11va,av1_d3d11va2
---enable-muxer=mp4
+--enable-muxer=mp4,matroska
 --enable-protocol=file
 ```
 
 | File | Bytes | SHA-256 |
 |---|---|---|
-| bin/avcodec-63.dll | 7121408 | `431ad653e0268f8a0deed0e0275bd422eadfe02ac8e916ba6bf01ead01b348d4` |
-| bin/avformat-63.dll | 769024 | `3d525b87fd4a05f35a0eee70ba8303a28cd027909a19727e5ea0df6e198c236f` |
-| bin/avutil-61.dll | 1194496 | `caff8c8c041db32cf137ff512a0c9f8d59894934744cccfe0fbfc8795df75b76` |
-| bin/swresample-7.dll | 187904 | `db6de5be58be1b15399b0a2725630fd33166095446f62668c93986b3f234d191` |
+| bin/avcodec-63.dll | 7169024 | `93f8ed0ad037f9938f0c6bfe933f3110db5089877ce25ac5b248db4b83114661` |
+| bin/avformat-63.dll | 839680 | `1650e49067c83b7d78a3f990308faa5a5eca6f938d34fa78590ee3fc84090d70` |
+| bin/avutil-61.dll | 1194496 | `a8013e37d0410224370b41fe30f67a0fe5ff341b3b96870b6cc75835f274c87a` |
+| bin/swresample-7.dll | 187904 | `f2d8011900b0c9fe175f59ad823de525ac6ab8fb36df52fcf87b2a332d6730e9` |
 | lib/avcodec.lib | 38046 | `bf4d715828b982bfd3b537771a819d01bd2ae8ae63705cbe59099a5d0635c691` |
 | lib/avformat.lib | 34996 | `20411ccd3d29b8f977070dfd307131e62e42af3c479ffb9cfc270c03dc95c07c` |
 | lib/avutil.lib | 140986 | `2f03216ba574e39fce7fc9bb40ead00d88e20b0f3f672332635f32e3cabcaf09` |
