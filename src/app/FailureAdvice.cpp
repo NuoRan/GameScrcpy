@@ -488,7 +488,8 @@ void Refusals::retranslate(const RefusalContext& context)
         advice = FailureAdvice::forAudioStatus(*context.silenceStatus);
     }
     if (advice) {
-        show(*advice);
+        m_problem = advice->problem;
+        m_action = advice->action;
     }
 }
 
