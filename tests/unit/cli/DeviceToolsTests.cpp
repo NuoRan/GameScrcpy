@@ -13,9 +13,12 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -31,6 +34,11 @@ std::string le32(std::uint32_t value)
         bytes[i] = static_cast<char>((value >> (8 * i)) & 0xFFU);
     }
     return bytes;
+}
+
+std::string le64(std::uint64_t value)
+{
+    return le32(static_cast<std::uint32_t>(value & 0xFFFFFFFFU)) + le32(static_cast<std::uint32_t>(value >> 32U));
 }
 
 std::uint32_t readLe32(FakeConnection& connection)
@@ -181,13 +189,46 @@ public:
         return m_pushedPath;
     }
 
-    std::string devices = "emulator-5556          device product:p model:Pixel 8 device:d transport_id:4\n";
-    std::string pullContent = "pulled bytes";
-    int shellExit = 0;
-    std::string shellOut = "hello\n";
-    std::string installOut = "Success\n";
+    void setDevices(std::string text)
+    {
+        const std::lock_guard lock(m_mutex);
+        m_devices = std::move(text);
+    }
+
+    void setPullContent(std::string text)
+    {
+        const std::lock_guard lock(m_mutex);
+        m_pullContent = std::move(text);
+    }
+
+    void setShellOut(std::string text, int exit)
+    {
+        const std::lock_guard lock(m_mutex);
+        m_shellOut = std::move(text);
+        m_shellExit = exit;
+    }
+
+    void setInstallOut(std::string text)
+    {
+        const std::lock_guard lock(m_mutex);
+        m_installOut = std::move(text);
+    }
 
 private:
+    struct Snapshot {
+        std::string devices;
+        std::string pullContent;
+        std::string shellOut;
+        std::string installOut;
+        int shellExit = 0;
+    };
+
+    [[nodiscard]] Snapshot snapshot() const
+    {
+        const std::lock_guard lock(m_mutex);
+        return {m_devices, m_pullContent, m_shellOut, m_installOut, m_shellExit};
+    }
+
     void serve(FakeConnection& connection)
     {
         const std::string first = connection.readRequest();
@@ -196,7 +237,11 @@ private:
             return;
         }
         if (first == "host:devices-l") {
-            connection.write("OKAY" + FakeConnection::prefixed(devices));
+            connection.write("OKAY" + FakeConnection::prefixed(snapshot().devices));
+            return;
+        }
+        if (first.starts_with("host-serial:") && first.ends_with(":features")) {
+            connection.write("OKAY" + FakeConnection::prefixed("shell_v2,stat_v2,sendrecv_v2"));
             return;
         }
         if (!first.starts_with("host:transport:")) {
@@ -219,12 +264,16 @@ private:
 
     void shell(FakeConnection& connection, const std::string& command)
     {
-        m_commands.push_back(command);
-        std::string out = shellOut;
-        int exit = shellExit;
+        {
+            const std::lock_guard lock(m_mutex);
+            m_commands.push_back(command);
+        }
+        const Snapshot state = snapshot();
+        std::string out = state.shellOut;
+        int exit = state.shellExit;
         if (command.starts_with("pm install")) {
-            out = installOut;
-            exit = installOut.starts_with("Success") ? 0 : 1;
+            out = state.installOut;
+            exit = state.installOut.starts_with("Success") ? 0 : 1;
         } else if (command.starts_with("rm -f")) {
             out.clear();
         }
@@ -233,6 +282,7 @@ private:
 
     void sync(FakeConnection& connection)
     {
+        const Snapshot state = snapshot();
         while (true) {
             const std::string id = connection.read(4);
             if (id.size() < 4) {
@@ -240,7 +290,14 @@ private:
             }
             const std::uint32_t length = readLe32(connection);
             const std::string path = connection.read(length);
-            if (id == "SEND") {
+            if (id == "STAT") {
+                connection.write("STAT" + le32(0100660) +
+                                 le32(static_cast<std::uint32_t>(state.pullContent.size())) + le32(1700000000));
+            } else if (id == "STA2") {
+                connection.write("STA2" + le32(0) + le64(0) + le64(0) + le32(0100660) + le32(1) + le32(0) + le32(0) +
+                                 le64(state.pullContent.size()) + le64(1700000000) + le64(1700000000) +
+                                 le64(1700000000));
+            } else if (id == "SEND") {
                 std::string content;
                 while (true) {
                     const std::string part = connection.read(4);
@@ -250,14 +307,25 @@ private:
                     }
                     content += connection.read(size);
                 }
-                m_pushedPath = path.substr(0, path.find(','));
-                m_pushed = content;
+                {
+                    const std::lock_guard lock(m_mutex);
+                    m_pushedPath = path.substr(0, path.find(','));
+                    m_pushed = content;
+                }
                 connection.write("OKAY" + le32(0));
-            } else if (id == "RECV") {
-                const std::size_t half = pullContent.size() / 2;
-                connection.write("DATA" + le32(static_cast<std::uint32_t>(half)) + pullContent.substr(0, half));
-                connection.write("DATA" + le32(static_cast<std::uint32_t>(pullContent.size() - half)) +
-                                 pullContent.substr(half));
+            } else if (id == "RECV" || (id == "RCV2" && !path.empty())) {
+                if (id == "RCV2") {
+                    const std::string again = connection.read(4);
+                    const std::uint32_t flags = readLe32(connection);
+                    if (again != "RCV2" || flags != 0) {
+                        connection.write("FAIL" + le32(13) + "unknown flags");
+                        return;
+                    }
+                }
+                const std::size_t half = state.pullContent.size() / 2;
+                connection.write("DATA" + le32(static_cast<std::uint32_t>(half)) + state.pullContent.substr(0, half));
+                connection.write("DATA" + le32(static_cast<std::uint32_t>(state.pullContent.size() - half)) +
+                                 state.pullContent.substr(half));
                 connection.write("DONE" + le32(0));
             } else if (id == "QUIT") {
                 return;
@@ -270,6 +338,13 @@ private:
 
     std::unique_ptr<FakeAdbServer> m_server;
     std::unique_ptr<Environment> m_environment;
+    mutable std::mutex m_mutex;
+    std::string m_devices =
+        "emulator-5556          device product:p model:Pixel 8 device:d transport_id:4\n";
+    std::string m_pullContent = "pulled bytes";
+    int m_shellExit = 0;
+    std::string m_shellOut = "hello\n";
+    std::string m_installOut = "Success\n";
     std::vector<std::string> m_commands;
     std::string m_pushed;
     std::string m_pushedPath;
@@ -323,7 +398,7 @@ TEST_CASE("R12: gs device list writes the phones as JSON and exits 0")
 TEST_CASE("R12: gs device list says why there is no phone, as JSON, and exits 1")
 {
     FakePhone phone;
-    phone.devices = "R58M\tunauthorized transport_id:5\n";
+    phone.setDevices("R58M\tunauthorized transport_id:5\n");
     const Call call = run({"list", "--json"});
     CHECK(call.exit == 1);
     CHECK(contains(call.output, "\"ok\": false"));
@@ -343,14 +418,14 @@ TEST_CASE("R12: gs device push sends the local file and reports it as JSON")
     CHECK(call.exit == 0);
     CHECK(contains(call.output, "\"ok\": true"));
     CHECK(contains(call.output, "\"remote\": \"/sdcard/Download/x.bin\""));
-    CHECK(phone.pushed == "pushed bytes");
-    CHECK(phone.pushedPath == "/sdcard/Download/x.bin");
+    CHECK(phone.pushed() == "pushed bytes");
+    CHECK(phone.pushedPath() == "/sdcard/Download/x.bin");
 }
 
 TEST_CASE("R12: gs device pull writes what the phone sent")
 {
     FakePhone phone;
-    phone.pullContent = "the phone's file";
+    phone.setPullContent("the phone's file");
     std::error_code error;
     const std::filesystem::path local =
         std::filesystem::temp_directory_path() / std::format("gs-device-pull-{}.bin", GetCurrentProcessId());
@@ -375,7 +450,7 @@ TEST_CASE("R12: gs device install copies the APK, installs it and cleans up")
     CHECK(phone.commands()[0].starts_with("pm install -r -t /data/local/tmp/gs-install-"));
     CHECK(phone.commands()[1].starts_with("rm -f /data/local/tmp/gs-install-"));
 
-    phone.installOut = "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE: not enough room]\n";
+    phone.setInstallOut("Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE: not enough room]\n");
     const Call refused = run({"install", apk.path(), "--json"});
     CHECK(refused.exit == 1);
     CHECK(contains(refused.output, "\"code\": \"install-failed\""));
@@ -385,7 +460,7 @@ TEST_CASE("R12: gs device install copies the APK, installs it and cleans up")
 TEST_CASE("R12: gs device shell prints what the command wrote and keeps its exit code")
 {
     FakePhone phone;
-    phone.shellOut = "Android 15\n";
+    phone.setShellOut("Android 15\n", 0);
     const Call ok = run({"shell", "getprop", "ro.build.version.release", "--json"});
     CHECK(ok.exit == 0);
     CHECK(contains(ok.output, "\"stdout\": \"Android 15\\n\""));
@@ -393,7 +468,7 @@ TEST_CASE("R12: gs device shell prints what the command wrote and keeps its exit
     REQUIRE(phone.commands().size() == 1);
     CHECK(phone.commands()[0] == "getprop ro.build.version.release");
 
-    phone.shellExit = 3;
+    phone.setShellOut("hello\n", 3);
     const Call failed = run({"shell", "false"});
     CHECK(failed.exit == 1);
 }
