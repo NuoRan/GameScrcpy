@@ -240,7 +240,7 @@ std::string samePathKey(std::string_view file)
     return key;
 }
 
-ResourceNames readResourceNames(std::string_view text)
+ResourceNames resourceNamesOf(std::string_view text)
 {
     ResourceNames names;
     const nlohmann::json root = nlohmann::json::parse(text, nullptr, false);
@@ -309,7 +309,7 @@ ResourceNames readResourceNames(const std::filesystem::path& folder)
     if (!readFile(folder / "res" / "resources.json", text)) {
         return {};
     }
-    return readResourceNames(std::string_view(text));
+    return resourceNamesOf(text);
 }
 
 std::vector<CodeExport> codeExportsOf(std::string_view typescript)
@@ -401,19 +401,12 @@ void UsageIndex::clear()
     m_folder.clear();
 }
 
-void UsageIndex::apply(std::string_view file, UsageFile uses)
+std::shared_ptr<const UsageIndex> UsageIndex::snapshot() const
 {
-    const std::string key = samePathKey(file);
-    std::uint64_t hash = 0;
-    m_files.insert_or_assign(key, Entry{.hash = hash, .uses = std::move(uses)});
+    return std::make_shared<const UsageIndex>(*this);
 }
 
-void UsageIndex::forget(std::string_view file)
-{
-    m_files.erase(samePathKey(file));
-}
-
-std::string UsageIndex::label(std::string_view key, std::string_view english) const
+void UsageIndex::label(std::string_view key, std::string_view english) const
 {
     if (m_labels != nullptr) {
         std::string made = m_labels->text(key);
@@ -493,7 +486,7 @@ UsageScan UsageIndex::scan(const std::filesystem::path& folder, const OpenTexts&
     if (rebuildAll) {
         m_folder = folder;
         m_resourcesHash = resourcesHash;
-        m_resources = haveResources ? readResourceNames(resourcesText) : ResourceNames{};
+        m_resources = haveResources ? resourceNamesOf(resourcesText) : ResourceNames{};
         m_context = readContext(folder, {}, m_api, m_labels);
         m_files.clear();
         result.opened = m_context != nullptr;

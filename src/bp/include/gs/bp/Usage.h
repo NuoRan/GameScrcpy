@@ -85,6 +85,7 @@ public:
     UsageIndex(std::shared_ptr<const Api> api, const Labels* labels);
 
     [[nodiscard]] UsageScan scan(const std::filesystem::path& folder, const OpenTexts& open);
+    [[nodiscard]] std::shared_ptr<const UsageIndex> snapshot() const;
     void clear();
 
     [[nodiscard]] const std::filesystem::path& folder() const noexcept { return m_folder; }

@@ -4,12 +4,14 @@
 
 #include <QAbstractListModel>
 #include <QFutureWatcher>
+#include <QHash>
 #include <QObject>
 #include <QString>
 #include <QVariantList>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -30,6 +32,7 @@ public:
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
 
     void reset(std::vector<bp::UsagePlace> places, QString here);
+    void setHere(QString here);
 
 private:
     std::vector<bp::UsagePlace> m_places;
@@ -60,9 +63,10 @@ public:
     [[nodiscard]] int count() const { return m_count; }
     [[nodiscard]] int fileCount() const { return m_fileCount; }
     [[nodiscard]] QAbstractItemModel* rows() { return &m_rows; }
-    [[nodiscard]] const bp::UsageIndex* index() const noexcept { return m_index.get(); }
+    [[nodiscard]] const std::shared_ptr<const bp::UsageIndex>& index() const noexcept { return m_index; }
 
     void setTexts(std::function<QVariantMap()> texts);
+    void setCurrentFile(QString path);
     Q_INVOKABLE void refresh();
 
     Q_INVOKABLE QString codeKey(const QString& file, const QString& name) const;
@@ -86,6 +90,7 @@ private:
     void scanDone();
 
     QString m_folder;
+    QString m_current;
     std::shared_ptr<bp::UsageIndex> m_worker;
     std::shared_ptr<const bp::UsageIndex> m_index;
     QFutureWatcher<ScanResult> m_watch;

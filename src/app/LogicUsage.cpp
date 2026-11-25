@@ -81,6 +81,17 @@ void UsageRowsModel::reset(std::vector<bp::UsagePlace> places, QString here)
     endResetModel();
 }
 
+void UsageRowsModel::setHere(QString here)
+{
+    if (here == m_here) {
+        return;
+    }
+    m_here = std::move(here);
+    if (!m_places.empty()) {
+        emit dataChanged(index(0, 0), index(static_cast<int>(m_places.size()) - 1, 0), {HereRole});
+    }
+}
+
 LogicUsage::LogicUsage(QString folder, QObject* parent)
     : QObject(parent), m_folder(QDir::cleanPath(QDir::fromNativeSeparators(std::move(folder)))), m_rows(this)
 {
@@ -160,7 +171,7 @@ void LogicUsage::find(const QString& key)
     if (m_key.isEmpty() || m_index == nullptr) {
         m_count = 0;
         m_fileCount = 0;
-        m_rows.reset({}, m_folder);
+        m_rows.reset({}, m_current);
         emit found();
         return;
     }
@@ -177,17 +188,22 @@ void LogicUsage::find(const QString& key)
         }
         return left.title < right.title;
     });
-    m_rows.reset(std::move(places), m_folder);
+    m_rows.reset(std::move(places), m_current);
     emit found();
+}
+
+void LogicUsage::setCurrentFile(QString path)
+{
+    const QString clean = QDir::cleanPath(QDir::fromNativeSeparators(std::move(path)));
+    if (clean == m_current) {
+        return;
+    }
+    m_current = std::move(clean);
+    m_rows.setHere(m_current);
 }
 
 void LogicUsage::refresh()
 {
-    if (m_worker == nullptr) {
-        m_wanted = true;
-        startScan();
-        return;
-    }
     if (m_scanning) {
         m_wanted = true;
         return;
@@ -219,7 +235,9 @@ void LogicUsage::startScan()
     m_watch.setFuture(QtConcurrent::run([worker, folder, open = std::move(open)] {
         ScanResult made;
         made.scan = worker->scan(folder, open);
-        made.index = std::make_shared<const bp::UsageIndex>(*worker);
+        if (made.scan.rebuilt > 0 || made.scan.removed > 0) {
+            made.index = worker->snapshot();
+        }
         return made;
     }));
 }
@@ -228,7 +246,7 @@ void LogicUsage::scanDone()
 {
     const ScanResult made = m_watch.result();
     m_scanning = false;
-    if (made.scan.opened) {
+    if (made.index != nullptr) {
         m_index = made.index;
         emit changed();
         if (!m_key.isEmpty()) {
