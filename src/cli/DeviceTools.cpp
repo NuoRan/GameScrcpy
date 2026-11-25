@@ -4,6 +4,7 @@
 
 #include <gs/adb/AdbClient.h>
 #include <gs/adb/ServerLauncher.h>
+#include <gs/adb/ShellProtocol.h>
 #include <gs/base/BuildInfo.h>
 #include <gs/protocol/Messages.h>
 #include <gs/record/Mp4Export.h>
@@ -57,8 +58,6 @@ constexpr std::string_view kDeviceUsage =
     "       gs device logcat [--serial <serial>] [--json]\n"
     "       gs device battery [--serial <serial>] [--json]\n";
 
-constexpr std::string_view kInstallSuccess = "Success";
-constexpr std::string_view kInstallFailure = "Failure [";
 constexpr std::size_t kMostScreenshotBytes = std::size_t{64} << 20U;
 constexpr std::uint32_t kVideoBitrate = 8'000'000;
 constexpr std::uint32_t kAudioBitrate = 128'000;
@@ -434,44 +433,6 @@ int pullFile(const Options& options)
     return kSuccess;
 }
 
-std::optional<std::string> installFailure(std::string_view text)
-{
-    std::size_t at = 0;
-    while (at < text.size()) {
-        const std::size_t end = std::min(text.find('\n', at), text.size());
-        std::string_view line = text.substr(at, end - at);
-        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) {
-            line.remove_suffix(1);
-        }
-        if (line.starts_with(kInstallFailure)) {
-            std::string_view inside = line.substr(kInstallFailure.size());
-            if (const std::size_t close = inside.rfind(']'); close != std::string_view::npos) {
-                inside = inside.substr(0, close);
-            }
-            return std::string(inside.substr(0, inside.find(':')));
-        }
-        at = end + 1;
-    }
-    return std::nullopt;
-}
-
-bool installSucceeded(std::string_view text)
-{
-    std::size_t at = 0;
-    while (at < text.size()) {
-        const std::size_t end = std::min(text.find('\n', at), text.size());
-        std::string_view line = text.substr(at, end - at);
-        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) {
-            line.remove_suffix(1);
-        }
-        if (line == kInstallSuccess) {
-            return true;
-        }
-        at = end + 1;
-    }
-    return false;
-}
-
 int installApk(const Options& options)
 {
     const fs::path apk = pathOf(options.positional[0]);
@@ -492,25 +453,26 @@ int installApk(const Options& options)
     const adb::AdbResult<adb::ShellResult> installed =
         ready.adb.shell(ready.serial, "pm install -r -t " + remote);
     const adb::AdbResult<adb::ShellResult> cleaned = ready.adb.shell(ready.serial, "rm -f " + remote);
-    if (installed && installed->exitCode == 0 && installSucceeded(installed->out)) {
-        if (options.json) {
-            printJson(Json{{"ok", true}, {"serial", ready.serial}, {"apk", options.positional[0]}});
-        } else {
-            printText("installed " + options.positional[0] + "\n");
-        }
-        return kSuccess;
-    }
-    std::string message = "the phone did not install " + options.positional[0];
     if (installed) {
-        if (const std::optional<std::string> failure = installFailure(installed->out); failure && !failure->empty()) {
-            message = *failure;
-        } else if (const std::optional<std::string> failure = installFailure(installed->err);
-                   failure && !failure->empty()) {
-            message = *failure;
+        const adb::PmOutcome outcome = adb::pmOutcome(installed->out, installed->err);
+        if (installed->exitCode == 0 && outcome.ok && outcome.code.empty()) {
+            if (options.json) {
+                printJson(Json{{"ok", true}, {"serial", ready.serial}, {"apk", options.positional[0]}});
+            } else {
+                printText("installed " + options.positional[0] + "\n");
+            }
+            return kSuccess;
         }
-    } else {
-        message = describe(installed.error());
+        std::string message = outcome.code;
+        if (message.empty()) {
+            message = installed->out.empty() ? "the phone did not confirm the install" : installed->out;
+        }
+        if (!cleaned) {
+            message += "; the copy of the APK stays in " + remote;
+        }
+        return reportFail(options.json, {"install-failed", message});
     }
+    std::string message = describe(installed.error());
     if (!cleaned) {
         message += "; the copy of the APK stays in " + remote;
     }
@@ -851,9 +813,12 @@ int runDeviceSession(const Options& options, const adb::AdbClient& adb, const st
     if (!over) {
         live.stop();
     }
-    (void)live.waitStopped(std::chrono::seconds(5));
+    const bool stopped = live.waitStopped(std::chrono::seconds(5));
     SetConsoleCtrlHandler(&onBreak, FALSE);
     g_interrupt.store(nullptr);
+    if (!stopped) {
+        writeTo(Stream::Error, "gs device: the session did not stop within 5 seconds\n");
+    }
 
     const std::string failure = listener.failure();
     std::optional<record::RecorderSummary> summary;
@@ -861,30 +826,54 @@ int runDeviceSession(const Options& options, const adb::AdbClient& adb, const st
         summary = recorder->stop();
         recorder.reset();
     }
-    if (!failure.empty() && summary && summary->durationMs == 0) {
+    if (!failure.empty() && (!summary || summary->durationMs == 0)) {
         return reportFail(options.json, {"session-failed", failure});
     }
     std::vector<record::ExportedVideo> exported;
+    std::string exportProblem;
     if (summary) {
         auto files = record::exportMp4(plan.folder);
-        if (!files) {
-            return reportFail(options.json, {"export-failed", files.error()});
+        if (files) {
+            exported = std::move(*files);
+        } else {
+            exportProblem = files.error();
         }
-        exported = std::move(*files);
     }
+    if (!exportProblem.empty() && failure.empty()) {
+        return reportFail(options.json, {"export-failed", exportProblem});
+    }
+    Json recording = Json::object();
+    if (summary) {
+        Json parts = Json::array();
+        for (const record::ExportedVideo& part : exported) {
+            parts.push_back(utf8(part.file));
+        }
+        recording = {{"folder", utf8(plan.folder)},
+                     {"file", utf8(plan.file)},
+                     {"durationMs", summary->durationMs},
+                     {"video", summary->video},
+                     {"audio", summary->audio},
+                     {"videos", std::move(parts)}};
+    }
+    std::string message = failure;
+    if (!exportProblem.empty()) {
+        if (!message.empty()) {
+            message += "; ";
+        }
+        message += "the part that was recorded could not be exported: " + exportProblem;
+    }
+    const bool refused = listener.refused();
+    if (message.empty() && refused) {
+        message = "the phone refused something during the session";
+    }
+    const bool ok = message.empty();
     if (options.json) {
-        Json report{{"ok", true}, {"serial", serial}, {"streamed", listener.streamed()}};
+        Json report{{"ok", ok}, {"serial", serial}, {"streamed", listener.streamed()}};
+        if (!ok) {
+            report["error"] = {{"code", failure.empty() ? "session-refused" : "session-failed"}, {"message", message}};
+        }
         if (summary) {
-            Json parts = Json::array();
-            for (const record::ExportedVideo& part : exported) {
-                parts.push_back(utf8(part.file));
-            }
-            report["recording"] = {{"folder", utf8(plan.folder)},
-                                   {"file", utf8(plan.file)},
-                                   {"durationMs", summary->durationMs},
-                                   {"video", summary->video},
-                                   {"audio", summary->audio},
-                                   {"videos", std::move(parts)}};
+            report["recording"] = std::move(recording);
         }
         printJson(report);
     } else {
@@ -896,8 +885,11 @@ int runDeviceSession(const Options& options, const adb::AdbClient& adb, const st
         } else {
             printText("connected to " + serial + ", not mirroring\n");
         }
+        if (!ok) {
+            writeTo(Stream::Error, "gs device: " + message + "\n");
+        }
     }
-    return listener.refused() ? kProblems : kSuccess;
+    return ok ? kSuccess : kProblems;
 }
 
 int mirror(const Options& options)
