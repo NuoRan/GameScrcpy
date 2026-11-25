@@ -6,23 +6,41 @@
 
 #include <doctest/doctest.h>
 
-#include <QColor>
-#include <QDir>
+#include <QByteArray>
+#include <QCoreApplication>
 #include <QFile>
-#include <QImage>
 #include <QString>
 #include <QTemporaryDir>
 #include <QUrl>
 
+#include <array>
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 
 using gs::app::ProfileEditor;
 using gs::app::ProfileEditSession;
 using gs::app::ProfileLibrary;
 
 namespace {
+
+class Application
+{
+public:
+    Application()
+    {
+        if (QCoreApplication::instance() == nullptr) {
+            m_app = std::make_unique<QCoreApplication>(m_argc, m_argv.data());
+        }
+    }
+
+private:
+    int m_argc = 1;
+    char m_name[5] = "test";
+    std::array<char*, 2> m_argv{m_name, nullptr};
+    std::unique_ptr<QCoreApplication> m_app;
+};
 
 void writeProfile(const std::filesystem::path& folder, const std::string& text)
 {
@@ -40,6 +58,7 @@ constexpr std::string_view kProfile = R"({"format":"gamescrcpy.profile","version
 
 TEST_CASE("R12: a profile can be edited without a phone, and the editor shows the game's last picture")
 {
+    const Application application;
     QTemporaryDir root;
     REQUIRE(root.isValid());
     const std::filesystem::path profiles = std::filesystem::path(root.path().toStdWString()) / "profiles";
@@ -79,6 +98,7 @@ TEST_CASE("R12: a profile can be edited without a phone, and the editor shows th
 
 TEST_CASE("R12: a profile edited without a phone reports the reason it cannot be saved")
 {
+    const Application application;
     QTemporaryDir root;
     REQUIRE(root.isValid());
     const std::filesystem::path profiles = std::filesystem::path(root.path().toStdWString()) / "profiles";
@@ -87,15 +107,17 @@ TEST_CASE("R12: a profile edited without a phone reports the reason it cannot be
     const gs::app::ProfileEntry* entry = library.find(library.all().front().id);
     REQUIRE(entry != nullptr);
     REQUIRE(entry->profile != nullptr);
+    const QString profileId = entry->id;
+    const QString profileApp = entry->app;
 
     auto* editor = new ProfileEditor(*entry->profile, gs::input::ScreenGeometry{.width = 2400, .height = 1080});
-    ProfileEditSession session(library, editor, entry->id, entry->app,
+    ProfileEditSession session(library, editor, profileId, profileApp,
                                [](const QString&, const QString&, QString& problem) {
                                    problem = QStringLiteral("nothing to apply to");
                                    return false;
                                });
     QString said;
-    QObject::connect(&session, &ProfileEditSession::problem, [&said](const QString& text) { said = text; });
+    QObject::connect(&session, &ProfileEditSession::problem, &session, [&said](const QString& text) { said = text; });
     CHECK_FALSE(session.applyTo(QStringLiteral("S9")));
     CHECK(said == QStringLiteral("nothing to apply to"));
 
@@ -103,6 +125,7 @@ TEST_CASE("R12: a profile edited without a phone reports the reason it cannot be
     CHECK(session.dirty());
     CHECK(session.save());
     CHECK_FALSE(session.dirty());
-    CHECK(library.find(entry->id) != nullptr);
-    CHECK(library.find(entry->id)->controls == 1);
+    const gs::app::ProfileEntry* saved = library.find(profileId);
+    REQUIRE(saved != nullptr);
+    CHECK(saved->controls == 1);
 }

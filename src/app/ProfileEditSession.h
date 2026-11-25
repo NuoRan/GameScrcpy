@@ -7,11 +7,9 @@
 #include <QString>
 #include <QUrl>
 #include <QVariantList>
-#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
 #include <functional>
-#include <memory>
 
 namespace gs::app {
 
