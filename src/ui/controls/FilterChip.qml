@@ -64,7 +64,7 @@ T.AbstractButton {
         radius: height / 2
         color: control.selected ? Theme.colors.accentSubtle : "transparent"
         border.width: control.selected ? 0 : Theme.size.stroke
-        border.color: Theme.colors.strokeDefault
+        border.color: Theme.glass.controlEdge
 
         StateLayer {
             anchors.fill: parent

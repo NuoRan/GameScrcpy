@@ -26,13 +26,11 @@ ColumnLayout {
         Accessible.name: group.title
     }
 
-    Rectangle {
+    GlassPanel {
         Layout.fillWidth: true
         implicitHeight: list.implicitHeight
+        level: GlassPanel.Card
         radius: Theme.radius.lg
-        color: Theme.colors.bgOverlay
-        border.width: Theme.size.stroke
-        border.color: Theme.colors.strokeSubtle
 
         Column {
             id: list

@@ -12,10 +12,10 @@ Rectangle {
 
     implicitWidth: portrait ? Theme.size.previewPortrait : Theme.size.previewLong
     implicitHeight: Theme.size.previewShort
-    radius: Theme.radius.sm
-    color: Theme.colors.bgSunken
+    radius: Theme.radius.md
+    color: Theme.glass.well
     border.width: Theme.size.stroke
-    border.color: Theme.colors.strokeDefault
+    border.color: Theme.glass.wellStroke
     clip: true
 
     Accessible.role: Accessible.Graphic

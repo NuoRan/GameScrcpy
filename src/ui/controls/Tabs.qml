@@ -47,7 +47,7 @@ T.Control {
             id: row
 
             height: parent.height
-            spacing: Theme.space.xl
+            spacing: Theme.space.xxs
 
             Repeater {
                 id: tabs
@@ -69,8 +69,9 @@ T.Control {
                     focusPolicy: Qt.NoFocus
                     hoverEnabled: true
                     height: row.height
-                    implicitWidth: implicitContentWidth
+                    implicitWidth: implicitContentWidth + leftPadding + rightPadding
                     padding: 0
+                    horizontalPadding: Theme.space.md
                     font.pixelSize: control.font.pixelSize
                     font.weight: selected ? Font.DemiBold : Font.Normal
 
@@ -99,7 +100,7 @@ T.Control {
                             height: Theme.size.badge
                             width: Math.max(height, countText.implicitWidth + 2 * Theme.space.xs)
                             radius: height / 2
-                            color: Theme.colors.statePress
+                            color: Theme.glass.chip
 
                             Text {
                                 id: countText
@@ -114,7 +115,16 @@ T.Control {
                         }
                     }
 
-                    background: Item {}
+                    background: Item {
+                        StateLayer {
+                            anchors.fill: parent
+                            anchors.topMargin: Theme.space.xs
+                            anchors.bottomMargin: Theme.space.xs
+                            radius: height / 2
+                            hovered: tab.hovered && !tab.selected
+                            pressed: tab.down && !tab.selected
+                        }
+                    }
                 }
             }
         }
@@ -124,38 +134,52 @@ T.Control {
 
             readonly property Item target: control.currentItem
 
+            z: -1
             visible: target !== null
             x: target ? target.x : 0
             width: target ? target.width : 0
             height: parent.height
 
             Behavior on x {
-                NumberAnimation {
-                    duration: Theme.motion.base
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.motion.emphasized
+                enabled: !Theme.reducedMotion
+
+                SpringAnimation {
+                    spring: Theme.motion.springSnapStrength
+                    damping: Theme.motion.springSnapDamping
                 }
             }
             Behavior on width {
-                NumberAnimation {
-                    duration: Theme.motion.base
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.motion.emphasized
+                enabled: !Theme.reducedMotion
+
+                SpringAnimation {
+                    spring: Theme.motion.springSnapStrength
+                    damping: Theme.motion.springSnapDamping
                 }
             }
 
             Rectangle {
+                id: pill
+
                 objectName: "tabIndicator"
-                anchors.bottom: parent.bottom
-                width: parent.width
-                height: Theme.size.tabIndicator
+                anchors.fill: parent
+                anchors.topMargin: Theme.space.xs
+                anchors.bottomMargin: Theme.space.xs
                 radius: height / 2
-                color: Theme.colors.accent
+                color: Theme.glass.thumb
+
+                SoftShadow {
+                    z: -1
+                    anchors.fill: parent
+                    radius: pill.radius
+                    color: Theme.glass.pillNear.color
+                    blur: Theme.glass.pillNear.blur
+                    offset: Theme.glass.pillNear.offset
+                }
             }
 
             FocusRing {
                 visible: control.visualFocus
-                baseRadius: Theme.radius.xs
+                baseRadius: pill.radius
             }
         }
     }

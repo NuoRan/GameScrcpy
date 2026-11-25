@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import QtQuick.Templates as T
 import GameScrcpy.Theme
 
@@ -10,6 +11,10 @@ T.Dialog {
     property string alternativeText
     property bool acceptEnabled: true
     property bool danger: false
+    property string iconName
+    property string iconPath
+    property string tone
+    property string subtitle
 
     signal alternativeChosen()
 
@@ -42,19 +47,57 @@ T.Dialog {
 
     implicitHeight: implicitHeaderHeight + implicitContentHeight + implicitFooterHeight + topPadding + bottomPadding
 
-    header: Text {
-        textFormat: Text.PlainText
-        text: control.title
-        visible: text !== ""
-        topPadding: Theme.space.xxl
-        leftPadding: Theme.space.xxl
-        rightPadding: Theme.space.xxl
-        color: Theme.colors.textPrimary
-        font.pixelSize: Theme.type.subtitle.size
-        font.weight: Font.DemiBold
-        elide: Text.ElideRight
+    header: Item {
+        visible: control.title !== ""
+        implicitHeight: headRow.implicitHeight + Theme.space.xxl
         Accessible.role: Accessible.Heading
         Accessible.name: control.title
+
+        RowLayout {
+            id: headRow
+
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: Theme.space.xxl
+            anchors.rightMargin: Theme.space.xxl
+            spacing: Theme.space.md
+
+            Tile {
+                visible: control.iconName !== "" || control.iconPath !== ""
+                large: true
+                iconName: control.iconName
+                iconPath: control.iconPath
+                tone: control.tone
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Theme.space.xxs
+
+                Text {
+                    objectName: "dialogTitle"
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    text: control.title
+                    color: Theme.colors.textPrimary
+                    font.pixelSize: Theme.type.subtitle.size
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+
+                Text {
+                    objectName: "dialogSubtitle"
+                    Layout.fillWidth: true
+                    visible: text !== ""
+                    textFormat: Text.PlainText
+                    text: control.subtitle
+                    color: Theme.colors.textTertiary
+                    font.pixelSize: Theme.type.caption.size
+                    wrapMode: Text.Wrap
+                }
+            }
+        }
     }
 
     footer: Item {
@@ -128,27 +171,36 @@ T.Dialog {
                 property: "opacity"
                 from: 0
                 to: 1
-                duration: Theme.motion.base
+                duration: Theme.motion.snappy
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
+                easing.bezierCurve: Theme.motion.standard
             }
             NumberAnimation {
                 property: "scale"
-                from: Theme.motion.enterScale
+                from: Theme.motion.dialogScale
                 to: 1
-                duration: Theme.motion.base
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
+                duration: Theme.motion.bouncy
+                easing.type: Easing.OutBack
+                easing.overshoot: Theme.motion.overshoot
             }
         }
     }
     exit: Transition {
-        NumberAnimation {
-            property: "opacity"
-            to: 0
-            duration: Theme.motion.fast
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.motion.exit
+        ParallelAnimation {
+            NumberAnimation {
+                property: "opacity"
+                to: 0
+                duration: Theme.motion.fast
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.motion.exit
+            }
+            NumberAnimation {
+                property: "scale"
+                to: Theme.motion.dialogScale
+                duration: Theme.motion.fast
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.motion.exit
+            }
         }
     }
 }

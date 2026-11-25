@@ -59,10 +59,10 @@ T.Control {
     background: Rectangle {
         id: well
 
-        radius: Theme.radius.sm + control.padding
-        color: Theme.colors.bgSunken
+        radius: Theme.radius.md + control.padding
+        color: Theme.glass.well
         border.width: Theme.size.stroke
-        border.color: Theme.colors.strokeSubtle
+        border.color: Theme.glass.wellStroke
 
         FocusRing {
             visible: control.visualFocus
@@ -84,23 +84,32 @@ T.Control {
             x: target ? target.x : 0
             width: target ? target.width : 0
             height: row.height
-            radius: Theme.radius.sm
-            color: Theme.colors.bgElevated
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.strokeDefault
+            radius: Theme.radius.md
+            color: Theme.glass.thumb
+
+            SoftShadow {
+                z: -1
+                anchors.fill: parent
+                radius: thumb.radius
+                color: Theme.glass.pillNear.color
+                blur: Theme.glass.pillNear.blur
+                offset: Theme.glass.pillNear.offset
+            }
 
             Behavior on x {
-                NumberAnimation {
-                    duration: Theme.motion.base
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.motion.emphasized
+                enabled: !Theme.reducedMotion
+
+                SpringAnimation {
+                    spring: Theme.motion.springSnapStrength
+                    damping: Theme.motion.springSnapDamping
                 }
             }
             Behavior on width {
-                NumberAnimation {
-                    duration: Theme.motion.base
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.motion.emphasized
+                enabled: !Theme.reducedMotion
+
+                SpringAnimation {
+                    spring: Theme.motion.springSnapStrength
+                    damping: Theme.motion.springSnapDamping
                 }
             }
         }
@@ -175,7 +184,7 @@ T.Control {
                     }
 
                     background: StateLayer {
-                        radius: Theme.radius.sm
+                        radius: Theme.radius.md
                         hovered: segment.hovered && !segment.selected
                         pressed: segment.down && !segment.selected
                     }

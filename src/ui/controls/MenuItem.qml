@@ -108,9 +108,9 @@ T.MenuItem {
     }
 
     background: Rectangle {
-        radius: Theme.radius.sm
+        radius: Theme.radius.md
         color: !control.highlighted ? "transparent"
-             : control.visualFocus ? Theme.colors.accentSubtle : Theme.colors.statePress
+             : control.visualFocus ? Theme.colors.accentSubtle : Theme.colors.stateSelected
     }
 
     Tooltip {

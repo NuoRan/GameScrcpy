@@ -14,7 +14,7 @@ Rectangle {
     implicitWidth: Math.max(implicitHeight, content.implicitWidth + 2 * inset)
     implicitHeight: large ? Theme.size.keycapLarge : Theme.size.keycap
     radius: Theme.radius.xs
-    color: Theme.colors.bgOverlay
+    color: Theme.glass.control
     border.width: Theme.size.stroke
     border.color: Theme.colors.strokeDefault
 

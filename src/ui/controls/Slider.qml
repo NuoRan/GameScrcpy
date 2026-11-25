@@ -135,12 +135,21 @@ Item {
         y: control.band / 2 - height / 2
         width: control.pressed ? Theme.size.sliderHandlePressed : Theme.size.sliderHandle
         height: width
+        scale: pointer.containsMouse && !control.pressed ? Theme.motion.hoverScale : 1
+
+        Behavior on scale {
+            NumberAnimation {
+                duration: Theme.motion.fast
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.motion.standard
+            }
+        }
 
         Rectangle {
             objectName: "knob"
             anchors.fill: parent
             radius: width / 2
-            color: control.automatic ? Theme.colors.bgOverlay : Theme.colors.knob
+            color: control.automatic ? Theme.glass.thick : Theme.colors.knob
             border.width: control.automatic ? Theme.size.focusRing : Theme.size.stroke
             border.color: control.automatic ? Theme.colors.textSecondary : Theme.colors.strokeStrong
 
@@ -159,6 +168,8 @@ Item {
         }
 
         Rectangle {
+            id: bubble
+
             objectName: "bubble"
             visible: control.pressed && !control.showValue
             x: (parent.width - width) / 2
@@ -166,9 +177,17 @@ Item {
             width: bubbleText.implicitWidth + 2 * Theme.space.sm
             height: Theme.size.sliderBubble
             radius: Theme.radius.sm
-            color: Theme.colors.bgElevated
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.strokeDefault
+            color: Theme.glass.thick
+
+            SoftShadow {
+                z: -1
+                anchors.fill: parent
+                radius: bubble.radius
+                color: Theme.glass.floatNear.color
+                blur: Theme.glass.floatNear.blur
+                spread: Theme.glass.floatNear.spread
+                offset: Theme.glass.floatNear.offset
+            }
 
             Text {
                 id: bubbleText

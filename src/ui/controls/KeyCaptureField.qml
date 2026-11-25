@@ -117,7 +117,7 @@ T.Control {
         objectName: "capturePulse"
         width: control.width
         height: Theme.size.control
-        radius: Theme.radius.sm
+        radius: Theme.radius.md
         color: "transparent"
         border.width: Theme.size.focusRing
         border.color: Theme.colors.accent

@@ -63,7 +63,7 @@ T.Control {
         width: Theme.size.checkbox
         height: Theme.size.checkbox
         radius: width / 2
-        color: control.checked ? Theme.colors.accent : Theme.colors.bgSunken
+        color: control.checked ? Theme.colors.accent : Theme.glass.well
         border.width: control.checked ? 0 : Theme.size.stroke
         border.color: Theme.colors.strokeStrong
 
@@ -89,6 +89,15 @@ T.Control {
             height: width
             radius: width / 2
             color: Theme.colors.textOnAccent
+            scale: control.checked ? 1 : Theme.motion.popScale
+
+            Behavior on scale {
+                NumberAnimation {
+                    duration: Theme.motion.bouncy
+                    easing.type: Easing.OutBack
+                    easing.overshoot: Theme.motion.overshoot
+                }
+            }
         }
 
         FocusRing {

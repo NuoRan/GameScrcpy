@@ -60,24 +60,4 @@ T.Menu {
             control.forceActiveFocus(Qt.PopupFocusReason)
         control.currentIndex = control.firstEnabledIndex
     }
-
-    enter: Transition {
-        NumberAnimation {
-            property: "opacity"
-            from: 0
-            to: 1
-            duration: Theme.motion.fast
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.motion.standard
-        }
-    }
-    exit: Transition {
-        NumberAnimation {
-            property: "opacity"
-            to: 0
-            duration: Theme.motion.fast
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.motion.exit
-        }
-    }
 }

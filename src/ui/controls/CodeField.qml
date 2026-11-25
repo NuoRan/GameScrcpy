@@ -55,10 +55,10 @@ FocusScope {
             x: index * (Theme.size.codeCellWidth + Theme.space.sm) + (index >= control.half ? control.groupGap : 0)
             width: Theme.size.codeCellWidth
             height: Theme.size.codeCellHeight
-            radius: Theme.radius.sm
-            color: Theme.colors.bgSunken
+            radius: Theme.radius.md
+            color: Theme.glass.well
             border.width: Theme.size.stroke
-            border.color: current ? Theme.colors.accent : Theme.colors.strokeDefault
+            border.color: current ? Theme.colors.accent : Theme.glass.wellStroke
 
             Rectangle {
                 anchors.fill: parent

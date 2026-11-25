@@ -6,10 +6,6 @@ import GameScrcpy.Theme
 Dialog {
     id: sheet
 
-    property string iconName
-    property string iconPath
-    property string tone
-    property string subtitle
     property string statusText
     property string statusTone: "idle"
     default property alias body: column.data

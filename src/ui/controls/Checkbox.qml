@@ -69,7 +69,7 @@ T.Control {
         width: Theme.size.checkbox
         height: Theme.size.checkbox
         radius: Theme.radius.xs
-        color: filled ? Theme.colors.accent : Theme.colors.bgSunken
+        color: filled ? Theme.colors.accent : Theme.glass.well
         border.width: filled ? 0 : Theme.size.stroke
         border.color: Theme.colors.strokeStrong
 
@@ -94,6 +94,15 @@ T.Control {
             name: control.checkState === Qt.PartiallyChecked ? "minus" : "check"
             size: Theme.size.checkbox - Theme.space.xs
             color: Theme.colors.textOnAccent
+            scale: box.filled ? 1 : Theme.motion.popScale
+
+            Behavior on scale {
+                NumberAnimation {
+                    duration: Theme.motion.bouncy
+                    easing.type: Easing.OutBack
+                    easing.overshoot: Theme.motion.overshoot
+                }
+            }
         }
 
         FocusRing {

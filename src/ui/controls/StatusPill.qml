@@ -36,7 +36,7 @@ Rectangle {
         case "bad":
             return Theme.colors.dangerSubtle
         default:
-            return Theme.colors.statePress
+            return Theme.glass.chip
         }
     }
 
@@ -64,12 +64,12 @@ Rectangle {
 
                 NumberAnimation {
                     to: Theme.motion.pulseLow
-                    duration: Theme.motion.pulse
+                    duration: Theme.motion.breathe / 2
                     easing.type: Easing.InOutSine
                 }
                 NumberAnimation {
                     to: 1
-                    duration: Theme.motion.pulse
+                    duration: Theme.motion.breathe / 2
                     easing.type: Easing.InOutSine
                 }
             }

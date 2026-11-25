@@ -142,7 +142,7 @@ Item {
         opacity: control.opacity
         enabled: false
         z: 1
-        radius: Theme.radius.sm
+        radius: Theme.radius.md
         deep: false
         onParentChanged: control.place()
 

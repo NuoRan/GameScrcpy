@@ -15,6 +15,7 @@ QtObject {
     final readonly property color cardHover: solid ? (dark ? "#26272C" : "#FFFFFF") : (dark ? "#18FFFFFF" : "#F2FFFFFF")
     final readonly property color thick: solid ? (dark ? "#1E2028" : "#FFFFFF") : (dark ? "#F51E2028" : "#F7FCFCFD")
     final readonly property color navPill: dark ? "#17FFFFFF" : "#A8FFFFFF"
+    final readonly property color thumb: dark ? "#1CFFFFFF" : "#FFFFFFFF"
     final readonly property color chip: dark ? "#0AFFFFFF" : "#0E000000"
     final readonly property color control: dark ? "#0FFFFFFF" : "#C7FFFFFF"
     final readonly property color controlHover: dark ? "#1AFFFFFF" : "#FFFFFFFF"

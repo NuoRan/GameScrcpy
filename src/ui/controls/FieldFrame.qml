@@ -12,8 +12,8 @@ Rectangle {
 
     readonly property bool plain: bare && !focused && !error
 
-    radius: Theme.radius.sm
-    color: plain ? "transparent" : Theme.colors.bgSunken
+    radius: Theme.radius.md
+    color: plain ? "transparent" : Theme.glass.well
     border.width: Theme.size.stroke
     border.color: {
         if (error)
@@ -24,7 +24,7 @@ Rectangle {
             return Theme.colors.warningLine
         if (plain)
             return hovered ? Theme.colors.strokeDefault : "transparent"
-        return hovered ? Theme.colors.strokeStrong : Theme.colors.strokeDefault
+        return hovered ? Theme.colors.strokeStrong : Theme.glass.wellStroke
     }
 
     Behavior on border.color {
@@ -42,6 +42,6 @@ Rectangle {
         radius: frame.radius + Theme.size.fieldGlow
         color: "transparent"
         border.width: Theme.size.fieldGlow
-        border.color: frame.error ? Theme.colors.dangerSubtle : Theme.colors.accentSubtle
+        border.color: frame.error ? Theme.colors.dangerSubtle : Theme.colors.accentRing
     }
 }

@@ -1045,6 +1045,7 @@ Item {
             mouseClick(canvas, point.x, point.y, Qt.RightButton)
             const menu = findChild(canvas, "bpWireMenu")
             tryVerify(() => menu.opened)
+            waitForItemPolished(menu.contentItem)
             const item = findChild(menu.contentItem, "bpMenuInsert") ?? findChild(canvas, "bpMenuInsert")
             verify(item !== null && item.visible)
             mouseClick(item)

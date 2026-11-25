@@ -16,9 +16,9 @@ Window {
     height: 820
     visible: true
     title: "GameScrcpy component gallery"
-    color: Theme.colors.bgBase
+    color: Theme.glass.frame
 
-    component Section: Rectangle {
+    component Section: Item {
         id: section
 
         required property string title
@@ -26,10 +26,12 @@ Window {
 
         width: column.width
         implicitHeight: body.y + body.implicitHeight + Theme.space.xl
-        radius: Theme.radius.xl
-        color: Theme.colors.bgRaised
-        border.width: Theme.size.stroke
-        border.color: Theme.colors.strokeSubtle
+
+        GlassPanel {
+            anchors.fill: parent
+            level: GlassPanel.Island
+            radius: Theme.radius.xl
+        }
 
         Text {
             id: heading
@@ -491,13 +493,9 @@ Window {
                 visible: root.page === 2
                 spacing: Theme.space.xxl
 
-                Rectangle {
+                Item {
                     width: Theme.size.navRail
                     height: surfaces.height
-                    radius: Theme.radius.xl
-                    color: Theme.colors.bgBase
-                    border.width: Theme.size.stroke
-                    border.color: Theme.colors.strokeSubtle
 
                     NavRail {
                         anchors.fill: parent

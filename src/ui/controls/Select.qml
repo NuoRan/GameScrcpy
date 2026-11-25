@@ -262,8 +262,8 @@ FocusScope {
                 }
 
                 background: Rectangle {
-                    radius: Theme.radius.sm
-                    color: row.highlighted ? Theme.colors.statePress : "transparent"
+                    radius: Theme.radius.md
+                    color: row.highlighted ? Theme.colors.stateSelected : "transparent"
                 }
             }
 

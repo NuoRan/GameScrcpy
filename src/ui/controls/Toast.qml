@@ -179,17 +179,17 @@ T.Popup {
                 property: "opacity"
                 from: 0
                 to: 1
-                duration: Theme.motion.base
+                duration: Theme.motion.snappy
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
+                easing.bezierCurve: Theme.motion.standard
             }
             NumberAnimation {
                 property: "scale"
-                from: Theme.motion.enterScale
+                from: Theme.motion.dialogScale
                 to: 1
-                duration: Theme.motion.base
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
+                duration: Theme.motion.bouncy
+                easing.type: Easing.OutBack
+                easing.overshoot: Theme.motion.overshoot
             }
         }
     }

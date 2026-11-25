@@ -66,7 +66,7 @@ T.Control {
         width: Theme.size.switchWidth
         height: Theme.size.switchHeight
         radius: height / 2
-        color: control.checked ? Theme.colors.accent : Theme.colors.bgSunken
+        color: control.checked ? Theme.colors.accent : Theme.glass.well
         border.width: control.checked ? 0 : Theme.size.stroke
         border.color: Theme.colors.strokeStrong
 
@@ -93,14 +93,14 @@ T.Control {
             width: Theme.size.switchKnob
             height: width
             radius: width / 2
-            color: control.checked ? Theme.colors.textOnAccent : Theme.colors.textSecondary
+            color: control.checked ? Theme.colors.knob : Theme.colors.textSecondary
 
             Behavior on x {
-                enabled: !knobArea.pressed
-                NumberAnimation {
-                    duration: Theme.motion.base
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.motion.emphasized
+                enabled: !knobArea.pressed && !Theme.reducedMotion
+
+                SpringAnimation {
+                    spring: Theme.motion.springStrength
+                    damping: Theme.motion.springDamping
                 }
             }
         }

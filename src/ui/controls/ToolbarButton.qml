@@ -27,6 +27,16 @@ T.AbstractButton {
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
     opacity: enabled ? 1 : Theme.disabledOpacity
+    scale: down ? Theme.motion.pressScale : 1
+
+    Behavior on scale {
+        enabled: !Theme.reducedMotion
+
+        SpringAnimation {
+            spring: Theme.motion.springStrength
+            damping: Theme.motion.springDamping
+        }
+    }
 
     Accessible.name: text
     Accessible.description: shortcut

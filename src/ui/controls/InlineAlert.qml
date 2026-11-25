@@ -51,13 +51,11 @@ T.Pane {
     Accessible.name: title
     Accessible.description: detail
 
-    background: Rectangle {
+    background: GlassPanel {
         id: face
 
+        level: GlassPanel.Card
         radius: Theme.radius.xl
-        color: Theme.colors.bgOverlay
-        border.width: Theme.size.stroke
-        border.color: Theme.colors.strokeSubtle
 
         Rectangle {
             x: Theme.space.md

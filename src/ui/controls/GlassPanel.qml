@@ -51,9 +51,7 @@ Item {
     component Cast: SoftShadow {
         required property ShadowSpec spec
 
-        anchors.fill: face
         radius: face.radius
-        visible: panel.shadowed
         color: spec.color
         blur: spec.blur
         spread: spec.spread
@@ -89,12 +87,22 @@ Item {
         }
     }
 
-    Cast {
-        spec: panel.farShadow
+    Loader {
+        anchors.fill: face
+        active: panel.shadowed && (panel.farShadow.color.a > 0
+                                   || panel.level === GlassPanel.Card && Theme.glass.cardHoverFar.color.a > 0)
+        sourceComponent: Cast {
+            spec: panel.farShadow
+        }
     }
 
-    Cast {
-        spec: panel.nearShadow
+    Loader {
+        anchors.fill: face
+        active: panel.shadowed && (panel.nearShadow.color.a > 0
+                                   || panel.level === GlassPanel.Card && Theme.glass.cardHoverNear.color.a > 0)
+        sourceComponent: Cast {
+            spec: panel.nearShadow
+        }
     }
 
     Rectangle {
@@ -113,10 +121,12 @@ Item {
         }
     }
 
-    Glint {
+    Loader {
         anchors.fill: face
-        radius: face.radius
-        visible: panel.level !== GlassPanel.Card && color.a > 0
+        active: panel.level !== GlassPanel.Card && Theme.glass.glint.a > 0
+        sourceComponent: Glint {
+            radius: face.radius
+        }
     }
 
     Item {

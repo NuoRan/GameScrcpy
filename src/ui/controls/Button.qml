@@ -39,6 +39,16 @@ T.Button {
     hoverEnabled: true
     font.pixelSize: small ? Theme.type.caption.size : Theme.type.label.size
     font.weight: tone === "primary" ? Font.DemiBold : Font.Medium
+    scale: down ? Theme.motion.pressScale : 1
+
+    Behavior on scale {
+        enabled: !Theme.reducedMotion
+
+        SpringAnimation {
+            spring: Theme.motion.springStrength
+            damping: Theme.motion.springDamping
+        }
+    }
 
     Accessible.name: text !== "" ? text : description !== "" ? description : toolTip
 
@@ -113,36 +123,44 @@ T.Button {
             }
         }
 
-        SoftShadow {
+        Loader {
             z: -1
-            visible: control.enabled && control.tone === "primary"
             anchors.fill: parent
-            radius: face.radius
-            color: Theme.glass.primaryFar.color
-            blur: Theme.glass.primaryFar.blur
-            spread: Theme.glass.primaryFar.spread
-            offset: Theme.glass.primaryFar.offset
+            active: control.enabled && control.tone === "primary" && Theme.glass.primaryFar.color.a > 0
+            sourceComponent: SoftShadow {
+                radius: face.radius
+                color: Theme.glass.primaryFar.color
+                blur: Theme.glass.primaryFar.blur
+                spread: Theme.glass.primaryFar.spread
+                offset: Theme.glass.primaryFar.offset
+            }
         }
 
-        SoftShadow {
+        Loader {
+            id: nearLoader
+
             readonly property ShadowSpec spec: control.tone === "primary" ? Theme.glass.primaryNear : Theme.glass.controlNear
 
             z: -1
-            visible: control.enabled && (control.tone === "primary" || control.tone === "secondary")
             anchors.fill: parent
-            radius: face.radius
-            color: spec.color
-            blur: spec.blur
-            offset: spec.offset
+            active: control.enabled && (control.tone === "primary" || control.tone === "secondary") && spec.color.a > 0
+            sourceComponent: SoftShadow {
+                radius: face.radius
+                color: nearLoader.spec.color
+                blur: nearLoader.spec.blur
+                offset: nearLoader.spec.offset
+            }
         }
 
-        Glint {
+        Loader {
             anchors.fill: parent
-            visible: control.enabled && control.tone === "primary" && color.a > 0
-            radius: face.topLeftRadius
-            reach: Theme.size.glintControlReach
-            depth: Theme.size.glintControlDepth
-            color: Theme.glass.glintControl
+            active: control.enabled && control.tone === "primary" && Theme.glass.glintControl.a > 0
+            sourceComponent: Glint {
+                radius: face.topLeftRadius
+                reach: Theme.size.glintControlReach
+                depth: Theme.size.glintControlDepth
+                color: Theme.glass.glintControl
+            }
         }
 
         StateLayer {
