@@ -1331,6 +1331,68 @@ Item {
             }
         }
 
+        Rectangle {
+            id: machinePill
+
+            readonly property var run: blueprintModel.machineRun ?? ({})
+            property real now: Date.now()
+
+            objectName: "machineRunPill"
+            z: 2
+            anchors.top: blueprintCanvas.top
+            anchors.horizontalCenter: blueprintCanvas.horizontalCenter
+            anchors.topMargin: Theme.space.md
+            visible: blueprintCanvas.visible && machinePill.run.running === true
+            width: machineRow.implicitWidth + 2 * Theme.space.md
+            height: Theme.size.controlSmall
+            radius: height / 2
+            color: Theme.glass.thick
+            border.width: Theme.size.stroke
+            border.color: Theme.colors.accentLine
+
+            Timer {
+                interval: Theme.motion.tick
+                repeat: true
+                running: machinePill.visible
+                onTriggered: machinePill.now = Date.now()
+            }
+
+            Row {
+                id: machineRow
+
+                anchors.centerIn: parent
+                spacing: Theme.space.sm
+
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.size.pillDot
+                    height: width
+                    radius: width / 2
+                    color: Theme.colors.accent
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: qsTr("%1 · %2").arg(machinePill.run.machineTitle ?? "").arg(machinePill.run.state ?? "")
+                    color: Theme.colors.textPrimary
+                    font.pixelSize: Theme.type.caption.size
+                    font.weight: Font.DemiBold
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: {
+                        const seconds = Math.max(0, Math.floor((machinePill.now - (machinePill.run.since ?? machinePill.now)) / 1000))
+                        return String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0")
+                    }
+                    color: Theme.colors.textTertiary
+                    font.pixelSize: Theme.type.caption.size
+                    font.features: ({ "tnum": 1 })
+                }
+            }
+        }
         BlueprintCanvas {
             id: blueprintCanvas
 

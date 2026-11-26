@@ -1394,7 +1394,9 @@ Window {
                     y: nameField.y + nameField.height
                     width: nameField.width
                     textFormat: Text.PlainText
-                    text: root.kindText(properties.kind)
+                    text: [root.kindText(properties.kind),
+                           root.bench.uses > 0 ? qsTr("Used in %n block(s)", "", root.bench.uses) : qsTr("Not used yet")]
+                          .join(" · ")
                     elide: Text.ElideRight
                     color: Theme.colors.textTertiary
                     font.pixelSize: Theme.type.caption.size
