@@ -32,8 +32,8 @@ Item {
     readonly property var gameProfiles: profiles.filter(entry => running.includes(entry.app))
     readonly property var contributed: profiles.filter(entry => entry.readOnly)
     readonly property var troubled: profiles.filter(entry => entry.error !== "" || entry.warnings > 0)
-    readonly property var shown: profiles.filter(entry => page.matches(entry) && page.passes(entry))
-    readonly property bool filtersUseful: running.length > 0 || contributed.length > 0 || troubled.length > 0
+    readonly property var shown: page.filter === "deleted" ? [] : profiles.filter(entry => page.matches(entry) && page.passes(entry))
+    readonly property bool filtersUseful: running.length > 0 || contributed.length > 0 || troubled.length > 0 || Trash.count > 0
     readonly property var groups: {
         if (running.length === 0 || filter === "problems")
             return [{ title: "", entries: shown }]
@@ -221,9 +221,8 @@ Item {
 
     function confirmRemoval(entry: var) {
         page.failure = ""
-        removeDialog.profileId = entry.id
-        removeDialog.profileName = entry.name
-        removeDialog.open()
+        if (!ProfileLibrary.remove(entry.id))
+            page.failed(Trash.lastProblem !== "" ? Trash.lastProblem : qsTr("Could not delete %1.").arg(entry.name))
     }
 
     function confirmRestore(entry: var) {
@@ -297,6 +296,32 @@ Item {
     onTroubledChanged: {
         if (filter === "problems" && troubled.length === 0)
             filter = "all"
+    }
+
+    Connections {
+        target: Trash
+
+        function onChanged() {
+            if (page.filter === "deleted" && Trash.count === 0)
+                page.filter = "all"
+        }
+    }
+
+    Dialog {
+        id: emptyDialog
+
+        objectName: "emptyTrashDialog"
+        iconName: "trash-2"
+        tone: "rose"
+        title: qsTr("Empty recently deleted?")
+        subtitle: qsTr("%n item(s)", "", Trash.count)
+        acceptText: qsTr("Empty")
+        danger: true
+        onAccepted: {
+            const problem = Trash.empty()
+            if (problem !== "")
+                page.failed(problem)
+        }
     }
 
     PageHeader {
@@ -580,6 +605,16 @@ Item {
                 selected: page.filter === "problems"
                 onClicked: page.filter = "problems"
             }
+
+            FilterChip {
+                objectName: "deletedChip"
+                visible: Trash.count > 0
+                iconName: "trash-2"
+                text: qsTr("Recently deleted")
+                count: Trash.count
+                selected: page.filter === "deleted"
+                onClicked: page.filter = "deleted"
+            }
             }
         }
     }
@@ -662,7 +697,7 @@ Item {
             spacing: Theme.space.xl
 
             Text {
-                visible: page.profiles.length > 0 && page.shown.length === 0
+                visible: page.profiles.length > 0 && page.shown.length === 0 && page.filter !== "deleted"
                 width: parent.width
                 topPadding: Theme.space.x3l
                 horizontalAlignment: Text.AlignHCenter
@@ -671,6 +706,100 @@ Item {
                                         : qsTr("No profile here.")
                 color: Theme.colors.textSecondary
                 font.pixelSize: Theme.type.body.size
+            }
+
+            Column {
+                objectName: "recentlyDeleted"
+                width: parent.width
+                visible: page.filter === "deleted"
+                spacing: Theme.space.xs
+
+                RowLayout {
+                    width: parent.width
+
+                    Text {
+                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                        text: qsTr("Kept for %n day(s)", "", Trash.keepDays)
+                        color: Theme.colors.textTertiary
+                        font.pixelSize: Theme.type.caption.size
+                    }
+
+                    Button {
+                        objectName: "emptyTrash"
+                        small: true
+                        tone: "ghost"
+                        iconName: "trash-2"
+                        text: qsTr("Empty")
+                        enabled: Trash.count > 0
+                        onClicked: emptyDialog.open()
+                    }
+                }
+
+                Repeater {
+                    model: page.filter === "deleted" ? Trash.items : null
+
+                    delegate: Card {
+                        id: gone
+
+                        required property string id
+                        required property string kind
+                        required property string name
+                        required property string owner
+                        required property var deletedAt
+
+                        objectName: "deletedItem"
+                        width: parent ? parent.width : 0
+                        topPadding: Theme.space.sm + Theme.space.xxs
+                        bottomPadding: Theme.space.sm + Theme.space.xxs
+
+                        RowLayout {
+                            width: gone.availableWidth
+                            spacing: Theme.space.md
+
+                            Tile {
+                                iconName: gone.kind === "profile" ? "layers" : gone.kind === "task" ? "bot"
+                                        : gone.kind === "recording" ? "record" : gone.kind === "component" ? "box" : "file"
+                            }
+
+                            Column {
+                                Layout.fillWidth: true
+
+                                Text {
+                                    width: parent.width
+                                    textFormat: Text.PlainText
+                                    text: gone.name
+                                    elide: Text.ElideRight
+                                    color: Theme.colors.textPrimary
+                                    font.pixelSize: Theme.type.label.size
+                                    font.weight: Theme.type.label.weight
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    textFormat: Text.PlainText
+                                    text: [gone.owner, qsTr("Deleted %1").arg(Qt.formatDateTime(gone.deletedAt, "yyyy-MM-dd HH:mm"))]
+                                          .filter(part => part !== "").join(" · ")
+                                    elide: Text.ElideRight
+                                    color: Theme.colors.textTertiary
+                                    font.pixelSize: Theme.type.caption.size
+                                }
+                            }
+
+                            Button {
+                                objectName: "restoreDeleted"
+                                small: true
+                                iconName: "rotate-ccw"
+                                text: qsTr("Restore")
+                                onClicked: {
+                                    const problem = Trash.restore(gone.id)
+                                    if (problem !== "")
+                                        page.failed(problem)
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             Repeater {
@@ -843,7 +972,7 @@ Item {
                                             Text {
                                                 Layout.fillWidth: true
                                                 textFormat: Text.PlainText
-                                                text: card.modelData.name
+                                                text: card.modelData.displayName ?? card.modelData.name
                                                 color: Theme.colors.textPrimary
                                                 font.pixelSize: Theme.type.body.size
                                                 font.weight: Font.DemiBold
@@ -1214,6 +1343,7 @@ Item {
 
         readonly property var entry: page.chosenEntry
         readonly property var users: detail.entry !== null ? page.usersOf(detail.entry.id) : []
+        readonly property var stats: detail.entry !== null ? ProfileLibrary.stats[detail.entry.id] ?? ({}) : ({})
         readonly property var editOn: detail.users.length > 0 ? detail.users[0]
                                       : page.mirrors.length > 0 ? page.mirrors[0] : null
 
@@ -1272,7 +1402,7 @@ Item {
                         objectName: "profileDetailName"
                         Layout.fillWidth: true
                         textFormat: Text.PlainText
-                        text: detail.entry !== null ? detail.entry.name : ""
+                        text: detail.entry !== null ? detail.entry.displayName ?? detail.entry.name : ""
                         elide: Text.ElideRight
                         color: Theme.colors.textPrimary
                         font.pixelSize: Theme.type.title.size
@@ -1422,6 +1552,10 @@ Item {
                             objectName: "detailLogic"
                             iconName: "workflow"
                             title: qsTr("Logic")
+                            note: detail.stats.logicFiles === undefined ? ""
+                                  : [qsTr("%n file(s)", "", detail.stats.logicFiles),
+                                     detail.stats.logicChanged > 0 ? qsTr("%n changed", "", detail.stats.logicChanged) : ""]
+                                      .filter(part => part !== "").join(" · ")
                             onClicked: {
                                 const problem = DeviceManager.openLogic(detail.entry.id)
                                 if (problem !== "")
@@ -1433,6 +1567,7 @@ Item {
                             objectName: "detailVision"
                             iconName: "scan"
                             title: qsTr("Vision")
+                            note: detail.stats.resources === undefined ? "" : qsTr("%n resource(s)", "", detail.stats.resources)
                             onClicked: {
                                 const problem = DeviceManager.openVisionWorkbench("", detail.entry.id)
                                 if (problem !== "")
