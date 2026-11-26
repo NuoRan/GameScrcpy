@@ -65,8 +65,9 @@ Item {
         if (!page.pairingWanted || !page.listShown || list.width <= 0 || list.height <= 0)
             return
         page.pairingWanted = false
-        list.positionViewAtEnd()
-        footerArea.wireless.focusPairing()
+        addPanel.open()
+        if (addPanel.wireless !== null)
+            addPanel.wireless.focusPairing()
     }
 
     function showNetwork() {
@@ -82,7 +83,7 @@ Item {
         if (!page.networkWanted || !page.listShown || list.width <= 0 || list.height <= 0)
             return
         page.networkWanted = false
-        list.positionViewAtEnd()
+        addPanel.open()
     }
 
     function openCaptureSheet(serial: string): bool {
@@ -93,7 +94,6 @@ Item {
         id: footer
 
         required property bool listed
-        property alias wireless: wirelessSection
         readonly property var others: DeviceManager.otherVideoDevices
 
         spacing: Theme.size.pageSection
@@ -209,11 +209,6 @@ Item {
             }
         }
 
-        WirelessSection {
-            id: wirelessSection
-
-            width: footer.width
-        }
     }
 
     component NearbyRow: Card {
@@ -705,6 +700,65 @@ Item {
 
                 width: parent.width
                 listed: cards.count > 0
+            }
+        }
+    }
+
+    T.Popup {
+        id: addPanel
+
+        readonly property WirelessSection wireless: addLoader.item as WirelessSection
+
+        objectName: "addDevicePanel"
+        x: page.columnX + page.columnWidth - width
+        y: header.y + header.height + Theme.space.sm
+        width: Math.min(Theme.size.addDevicePanel, page.columnWidth)
+        implicitHeight: implicitContentHeight + topPadding + bottomPadding
+        height: Math.min(implicitHeight, page.height - y - Theme.space.lg)
+        padding: Theme.space.lg
+        focus: true
+        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+        onAboutToShow: AppSettings.wirelessCollapsed = false
+
+        background: PopupSurface {
+            radius: Theme.radius.xl
+        }
+
+        contentItem: Flickable {
+            implicitHeight: addLoader.implicitHeight
+            contentHeight: addLoader.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+
+            T.ScrollBar.vertical: ScrollBar {}
+
+            Loader {
+                id: addLoader
+
+                width: parent.width
+                active: addPanel.visible
+                sourceComponent: WirelessSection {
+                    collapsible: false
+                }
+            }
+        }
+
+        enter: Transition {
+            ParallelAnimation {
+                NumberAnimation {
+                    property: "opacity"
+                    from: 0
+                    to: 1
+                    duration: Theme.motion.fast
+                }
+                NumberAnimation {
+                    property: "scale"
+                    from: Theme.motion.enterScale
+                    to: 1
+                    duration: Theme.motion.base
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.motion.emphasized
+                }
             }
         }
     }

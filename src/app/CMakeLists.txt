@@ -6,6 +6,7 @@ set(GS_APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/resources/GameScrcpy.ico")
 configure_file(GameScrcpy.rc.in "${CMAKE_CURRENT_BINARY_DIR}/GameScrcpy.rc" @ONLY)
 target_sources(GameScrcpy PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/GameScrcpy.rc")
 set_source_files_properties(qml/DialogFolders.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/PhoneSettings.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 set_source_files_properties(qml/TabOrder.js PROPERTIES QT_QML_SKIP_QMLDIR_ENTRY TRUE)
 set_source_files_properties(qml/BentoLayout.js PROPERTIES QT_QML_SKIP_QMLDIR_ENTRY TRUE)
 
@@ -52,6 +53,7 @@ qt_add_qml_module(GameScrcpy
         qml/DevicePanelSheet.qml
         qml/DialogFolders.qml
         qml/DevicesPage.qml
+        qml/DeviceSettingsSheet.qml
         qml/DisclaimerDialog.qml
         qml/ExtensionCompatibilityDialog.qml
         qml/ExtensionLook.js
@@ -109,6 +111,7 @@ qt_add_qml_module(GameScrcpy
         qml/NewComponentDialog.qml
         qml/NewProfileDialog.qml
         qml/NumberSetting.qml
+        qml/PhoneSettings.qml
         qml/PictureSourceSetting.qml
         qml/PlaceholderPage.qml
         qml/ProblemList.qml

@@ -13,7 +13,9 @@ Column {
     property real now: Date.now() / 1000
     property bool typedPairing: false
     property bool focusWanted: false
-    readonly property bool awake: section.visible && !AppSettings.wirelessCollapsed
+    property bool collapsible: true
+    readonly property bool open: !section.collapsible || !AppSettings.wirelessCollapsed
+    readonly property bool awake: section.visible && section.open
                                   && section.Window.visibility !== Window.Minimized
                                   && section.Window.visibility !== Window.Hidden
 
@@ -81,13 +83,14 @@ Column {
         target: AppSettings
 
         function onWirelessChanged() {
-            if (AppSettings.wirelessCollapsed)
+            if (!section.open)
                 section.focusWanted = false
         }
     }
 
     Item {
         width: section.width
+        visible: section.collapsible
         implicitHeight: toggle.implicitHeight
 
         Text {
@@ -110,10 +113,12 @@ Column {
         }
     }
 
-    RowLayout {
+    GridLayout {
         width: section.width
-        visible: !AppSettings.wirelessCollapsed
-        spacing: Theme.space.md
+        visible: section.open
+        columns: section.width >= 2 * Theme.size.tileMinWidth + Theme.space.md ? 2 : 1
+        columnSpacing: Theme.space.md
+        rowSpacing: Theme.space.md
 
         Card {
             id: pairingCard

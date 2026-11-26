@@ -64,7 +64,7 @@ SettingsRow {
     phoneMarks: device !== "" ? [] : (DeviceManager.deviceOverrides[path] ?? []).map(own => ({
         deviceId: own.deviceId, name: own.name, text: qsTr("%1 set its own").arg(own.name)
     }))
-    onMarkActivated: mark => SettingsCatalog.enterDevice(mark.deviceId, mark.name)
+    onMarkActivated: mark => PhoneSettings.open(mark.deviceId, mark.name, "")
     highlight: SettingsCatalog.searching ? SettingsCatalog.query : ""
     onResetRequested: forget()
 }

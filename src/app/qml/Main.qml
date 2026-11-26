@@ -758,7 +758,7 @@ Window {
                 const device = Commands.device(target)
                 if ((device.deviceId ?? "") === "")
                     return
-                SettingsCatalog.enterDevice(device.deviceId, device.name)
+                phoneSheet.show(device.deviceId, device.name, target)
                 break
             }
             case "device.apps":
@@ -802,6 +802,19 @@ Window {
             rebootDialog.targetName = name
             rebootDialog.mode = mode
             rebootDialog.open()
+        }
+    }
+
+    DeviceSettingsSheet {
+        id: phoneSheet
+    }
+
+    Connections {
+        target: PhoneSettings
+
+        function onWanted(deviceId: string, name: string, serial: string) {
+            phoneSheet.show(deviceId, name, serial)
+            root.bringForward()
         }
     }
 

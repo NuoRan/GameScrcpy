@@ -109,6 +109,7 @@ Card {
     readonly property string shownSummary: [card.summary, card.watchText, card.offline ? card.lastText : ""]
         .filter(text => text !== "").join(" · ")
     readonly property real stripHeight: Math.round(Math.min(card.width * 0.42, Theme.size.heroStrip))
+    readonly property bool sideBySide: card.featured && card.width >= Theme.size.heroSideMin
 
     signal captureSettingsRequested()
     signal captureAssignRequested()
@@ -260,12 +261,14 @@ Card {
         card.bitrateTrend = []
     }
 
-    ColumnLayout {
+    GridLayout {
         id: body
 
         width: card.availableWidth
         height: Math.max(implicitHeight, card.availableHeight)
-        spacing: Theme.space.sm
+        columns: card.sideBySide ? 2 : 1
+        columnSpacing: 0
+        rowSpacing: Theme.space.sm
 
         TextEdit {
             id: clipboard
@@ -278,9 +281,12 @@ Card {
             id: strip
 
             objectName: "deviceThumb"
-            Layout.fillWidth: true
-            Layout.preferredHeight: card.featured ? card.stripHeight : Theme.size.tileLarge
-            Layout.bottomMargin: card.featured ? Theme.space.xs : 0
+            Layout.fillWidth: !card.sideBySide
+            Layout.fillHeight: card.sideBySide
+            Layout.preferredWidth: card.sideBySide ? Theme.size.heroSideStrip : -1
+            Layout.preferredHeight: card.sideBySide ? -1 : card.featured ? card.stripHeight : Theme.size.tileLarge
+            Layout.minimumHeight: card.sideBySide ? Theme.size.heroStrip : 0
+            Layout.bottomMargin: card.featured && !card.sideBySide ? Theme.space.xs : 0
 
             Rectangle {
                 id: picture
@@ -288,7 +294,8 @@ Card {
                 visible: card.featured
                 anchors.fill: parent
                 topLeftRadius: Theme.radius.lg
-                topRightRadius: Theme.radius.lg
+                topRightRadius: card.sideBySide ? 0 : Theme.radius.lg
+                bottomLeftRadius: card.sideBySide ? Theme.radius.lg : 0
                 color: Theme.colors.videoBackdrop
                 clip: true
 
@@ -391,6 +398,7 @@ Card {
             Layout.fillHeight: true
             Layout.leftMargin: card.featured ? Theme.space.lg : 0
             Layout.rightMargin: card.featured ? Theme.space.lg : 0
+            Layout.topMargin: card.sideBySide ? Theme.space.lg : 0
             Layout.bottomMargin: card.featured ? Theme.space.md + Theme.space.xxs : 0
             spacing: Theme.space.sm
 

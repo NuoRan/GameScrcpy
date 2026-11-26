@@ -12,7 +12,7 @@ QtObject {
     final readonly property color island: solid ? (dark ? "#16171C" : "#F3F4F7") : (dark ? "#7512131A" : "#8FFFFFFF")
     final readonly property color card: solid ? (dark ? "#1F2026" : "#FFFFFF") : (dark ? "#0DFFFFFF" : "#ADFFFFFF")
     final readonly property color cardHover: solid ? (dark ? "#25262D" : "#FFFFFF") : (dark ? "#15FFFFFF" : "#E0FFFFFF")
-    final readonly property color thick: solid ? (dark ? "#24262D" : "#FFFFFF") : (dark ? "#E61E2028" : "#F0FBFCFD")
+    final readonly property color thick: solid ? (dark ? "#24262D" : "#FFFFFF") : (dark ? "#F51E2028" : "#F7FBFCFD")
     final readonly property color bar: solid ? (dark ? "#16171C" : "#FFFFFF") : (dark ? "#F514151B" : "#F0FBFCFD")
     final readonly property color navPill: dark ? "#18FFFFFF" : "#B8FFFFFF"
     final readonly property color thumb: dark ? "#1FFFFFFF" : "#FFFFFFFF"
