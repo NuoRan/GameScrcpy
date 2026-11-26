@@ -45,6 +45,13 @@ Item {
     readonly property bool trying: editor !== null && editor.trying
     readonly property bool readOnly: editor !== null && editor.preview
     readonly property bool logicShown: editor !== null && editor.logicShown
+    readonly property bool libraryShown: !trying && !readOnly && !logicShown
+    readonly property var profileEntry: {
+        const mirror = DeviceManager.mirrors.find(each => each.serial === keymapEditor.serial)
+        const id = keymapEditor.alone !== null ? keymapEditor.alone.profileId
+                                               : mirror !== undefined ? mirror.editingId ?? "" : ""
+        return id === "" ? null : ProfileLibrary.entries.find(each => each.id === id) ?? null
+    }
     readonly property ScriptWorkbench logicBench: editor !== null ? editor.logic as ScriptWorkbench : null
     readonly property LogicView logicView: logicLoader.item as LogicView
     readonly property string selectionText: keymapEditor.logicShown && keymapEditor.logicView !== null
@@ -411,6 +418,12 @@ Item {
         }
     }
 
+    Shortcut {
+        sequence: "Esc"
+        enabled: keymapEditor.trying && keymapEditor.visible
+        onActivated: keymapEditor.editor.setTrying(false)
+    }
+
     NewComponentDialog {
         id: newComponentDialog
 
@@ -471,6 +484,23 @@ Item {
             text: qsTr("The blocks that use it stop working. Deleting them takes the whole statements out of the logic.")
             color: Theme.colors.textSecondary
             font.pixelSize: Theme.type.body.size
+        }
+    }
+
+    component SettingField: Column {
+        id: field
+
+        required property string label
+
+        width: parent ? parent.width : implicitWidth
+        spacing: Theme.space.xs
+
+        Text {
+            textFormat: Text.PlainText
+            text: field.label
+            color: Theme.colors.textSecondary
+            font.pixelSize: Theme.type.caption.size
+            font.weight: Font.Medium
         }
     }
 
@@ -1286,6 +1316,114 @@ Item {
         width: parent.width
         height: Math.max(0, parent.height - keymapEditor.barTop)
         bodyShown: !keymapEditor.logicShown
+        islands: true
+        leftOpen: keymapEditor.libraryShown
+        leftSize: Theme.size.componentLibrary
+        sidebarWidth: keymapEditor.trying ? 0 : Theme.size.workbenchSidebar
+        leftContent: [
+            Flickable {
+                id: libraryView
+
+                objectName: "library"
+                anchors.fill: parent
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                contentHeight: componentList.implicitHeight + Theme.space.md + Theme.space.lg
+
+                T.ScrollBar.vertical: ScrollBar {
+                    objectName: "libraryScrollBar"
+                }
+
+                Column {
+                    id: componentList
+
+                    x: Theme.space.md
+                    y: Theme.space.md
+                    width: libraryView.width - 2 * Theme.space.md
+                    spacing: Theme.space.xs
+
+                    Row {
+                        width: parent.width
+                        spacing: Theme.space.xs
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - addComponent.width - parent.spacing
+                            textFormat: Text.PlainText
+                            text: qsTr("Components")
+                            color: Theme.colors.textPrimary
+                            font.pixelSize: Theme.type.label.size
+                            font.weight: Font.DemiBold
+                        }
+
+                        ToolbarButton {
+                            id: addComponent
+
+                            objectName: "addComponent"
+                            compact: true
+                            iconName: "plus"
+                            text: qsTr("New component…")
+                            enabled: keymapEditor.arranging
+                            onClicked: keymapEditor.newComponent()
+                        }
+                    }
+
+                    SearchField {
+                        id: componentSearch
+
+                        objectName: "componentSearch"
+                        width: parent.width
+                        placeholderText: qsTr("Search components")
+                    }
+
+                    Repeater {
+                        model: keymapEditor.shownLibrary
+
+                        delegate: Column {
+                            id: group
+
+                            required property var modelData
+
+                            width: componentList.width
+                            spacing: keymapEditor.tileGap
+
+                            Text {
+                                topPadding: Theme.space.sm
+                                textFormat: Text.PlainText
+                                text: group.modelData.title
+                                color: Theme.colors.textTertiary
+                                font.pixelSize: Theme.type.micro.size
+                                font.weight: Theme.type.micro.weight
+                            }
+
+                            Grid {
+                                columns: 2
+                                columnSpacing: keymapEditor.tileGap
+                                rowSpacing: keymapEditor.tileGap
+
+                                Repeater {
+                                    model: group.modelData.items
+
+                                    delegate: ComponentTile {}
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        objectName: "noComponent"
+                        topPadding: Theme.space.md
+                        width: parent.width
+                        visible: keymapEditor.shownLibrary.length === 0
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        text: qsTr("No component matches “%1”").arg(componentSearch.text.trim())
+                        color: Theme.colors.textSecondary
+                        font.pixelSize: Theme.type.label.size
+                    }
+                }
+            }
+        ]
 
         barContent: [
             Row {
@@ -1422,10 +1560,21 @@ Item {
                 objectName: "modeSwitch"
                 anchors.verticalCenter: parent.verticalCenter
                 x: Math.max(0, Math.min((parent.width - width) / 2, actionsRow.x - width - Theme.space.lg))
-                model: [{ text: qsTr("Picture"), icon: "image" }, { text: qsTr("Logic"), icon: "workflow" }]
+                model: [{ text: qsTr("Picture"), icon: "image" }, { text: qsTr("Logic"), icon: "workflow" },
+                        { text: qsTr("Vision"), icon: "scan" }]
                 currentIndex: keymapEditor.logicShown ? 1 : 0
-                Accessible.name: qsTr("Edit the picture or the logic")
-                onActivated: index => keymapEditor.showView(index === 1)
+                Accessible.name: qsTr("Edit the picture, the logic or the vision resources")
+                onActivated: index => {
+                    if (index === 2) {
+                        const problem = DeviceManager.openVisionWorkbench(keymapEditor.serial,
+                                                                          keymapEditor.profileEntry !== null
+                                                                          ? keymapEditor.profileEntry.id : "")
+                        if (problem !== "")
+                            keymapEditor.notify(problem, "triangle-alert")
+                        return
+                    }
+                    keymapEditor.showView(index === 1)
+                }
             },
             Row {
                 id: actionsRow
@@ -1476,11 +1625,14 @@ Item {
                     }
                 }
 
-                ToolbarButton {
+                Button {
                     objectName: "tryToggle"
+                    anchors.verticalCenter: parent.verticalCenter
+                    small: true
+                    tone: keymapEditor.trying ? "secondary" : "ghost"
                     iconName: "flask-conical"
-                    text: keymapEditor.trying ? qsTr("Back to editing") : qsTr("Try the keys on the phone")
-                    selected: keymapEditor.trying
+                    text: keymapEditor.trying ? qsTr("Back to editing") : qsTr("Try")
+                    toolTip: keymapEditor.trying ? "" : qsTr("Try the keys on the phone")
                     enabled: keymapEditor.editor !== null
                     onClicked: keymapEditor.editor.setTrying(!keymapEditor.trying)
                 }
@@ -1488,11 +1640,7 @@ Item {
                 ToolbarButton {
                     id: moreButton
 
-                    readonly property var entry: {
-                        const mirror = DeviceManager.mirrors.find(each => each.serial === keymapEditor.serial)
-                        const id = mirror !== undefined ? mirror.editingId ?? "" : ""
-                        return id === "" ? null : ProfileLibrary.entries.find(each => each.id === id) ?? null
-                    }
+                    readonly property var entry: keymapEditor.profileEntry
                     readonly property bool patched: entry !== null && entry.userPatch === true
 
                     iconName: "ellipsis"
@@ -1548,30 +1696,17 @@ Item {
                         MenuSeparator {}
 
                         MenuItem {
-                            objectName: "gamepadPassthrough"
-                            enabled: keymapEditor.editor !== null
-                            choice: true
-                            chosen: keymapEditor.editor !== null && keymapEditor.editor.gamepadPassthrough
-                            text: qsTr("Gamepad: hand it to the game")
-                            description: chosen ? qsTr("The phone sees a gamepad; keys on the screen ignore it")
-                                                : qsTr("Now the gamepad presses the keys on the screen")
-                            onTriggered: keymapEditor.editor.setGamepadPassthrough(!keymapEditor.editor.gamepadPassthrough)
-                        }
-
-                        MenuSeparator {}
-
-                        MenuItem {
                             objectName: "discard"
                             iconName: "x"
                             text: qsTr("Discard changes and exit")
                             onTriggered: {
-                    if (keymapEditor.alone !== null) {
-                        keymapEditor.alone.discard()
-                        keymapEditor.leaveAlone()
-                    } else {
-                        DeviceManager.finishEditing(keymapEditor.serial, false)
-                    }
-                }
+                                if (keymapEditor.alone !== null) {
+                                    keymapEditor.alone.discard()
+                                    keymapEditor.leaveAlone()
+                                } else {
+                                    DeviceManager.finishEditing(keymapEditor.serial, false)
+                                }
+                            }
                         }
                     }
 
@@ -1609,11 +1744,11 @@ Item {
                     text: qsTr("Save")
                     enabled: keymapEditor.unsaved
                     onClicked: {
-                    if (keymapEditor.alone !== null)
-                        keymapEditor.alone.save()
-                    else
-                        DeviceManager.saveEditing(keymapEditor.serial)
-                }
+                        if (keymapEditor.alone !== null)
+                            keymapEditor.alone.save()
+                        else
+                            DeviceManager.saveEditing(keymapEditor.serial)
+                    }
                 }
 
                 Button {
@@ -1624,13 +1759,13 @@ Item {
                     focusPolicy: keymapEditor.trying ? Qt.TabFocus : Qt.StrongFocus
                     text: qsTr("Done")
                     onClicked: {
-                    if (keymapEditor.alone !== null) {
-                        if (keymapEditor.alone.save())
-                            keymapEditor.leaveAlone()
-                    } else {
-                        DeviceManager.finishEditing(keymapEditor.serial, true)
+                        if (keymapEditor.alone !== null) {
+                            if (keymapEditor.alone.save())
+                                keymapEditor.leaveAlone()
+                        } else {
+                            DeviceManager.finishEditing(keymapEditor.serial, true)
+                        }
                     }
-                }
                 }
             }
         ]
@@ -1805,7 +1940,7 @@ Item {
                     readonly property var pages: keymapEditor.readOnly
                                                  ? [qsTr("Changes")]
                                                  : keymapEditor.selectedCount === 0
-                                                 ? [qsTr("Library"), { text: qsTr("Placed"), count: keymapEditor.keyRows.length }]
+                                                 ? [{ text: qsTr("Placed"), count: keymapEditor.keyRows.length }, qsTr("Profile settings")]
                                                  : [keymapEditor.selectedCount === 1 ? qsTr("Properties") : qsTr("Arrange")]
                     readonly property int page: keymapEditor.readOnly ? 0
                                                 : keymapEditor.selectedCount === 0 ? keymapEditor.browsePage : 0
@@ -1931,90 +2066,12 @@ Item {
                 visible: keymapEditor.selectedCount === 0 && !keymapEditor.readOnly
 
                 Flickable {
-                    id: libraryView
-
-                    objectName: "library"
-                    anchors.fill: parent
-                    visible: keymapEditor.browsePage === 0
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    contentHeight: componentList.implicitHeight + Theme.space.md + Theme.space.lg
-
-                    T.ScrollBar.vertical: ScrollBar {
-                        objectName: "libraryScrollBar"
-                    }
-
-                    Column {
-                        id: componentList
-
-                        x: Theme.space.lg
-                        y: Theme.space.md
-                        width: libraryView.width - 2 * Theme.space.lg
-                        spacing: Theme.space.xs
-
-                        SearchField {
-                            id: componentSearch
-
-                            objectName: "componentSearch"
-                            width: parent.width
-                            placeholderText: qsTr("Search components")
-                        }
-
-                        Repeater {
-                            model: keymapEditor.shownLibrary
-
-                            delegate: Column {
-                                id: group
-
-                                required property var modelData
-
-                                width: componentList.width
-                                spacing: keymapEditor.tileGap
-
-                                Text {
-                                    topPadding: Theme.space.sm
-                                    textFormat: Text.PlainText
-                                    text: group.modelData.title
-                                    color: Theme.colors.textTertiary
-                                    font.pixelSize: Theme.type.micro.size
-                                    font.weight: Theme.type.micro.weight
-                                }
-
-                                Grid {
-                                    columns: 2
-                                    columnSpacing: keymapEditor.tileGap
-                                    rowSpacing: keymapEditor.tileGap
-
-                                    Repeater {
-                                        model: group.modelData.items
-
-                                        delegate: ComponentTile {}
-                                    }
-                                }
-                            }
-                        }
-
-                        Text {
-                            objectName: "noComponent"
-                            topPadding: Theme.space.md
-                            width: parent.width
-                            visible: keymapEditor.shownLibrary.length === 0
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
-                            text: qsTr("No component matches “%1”").arg(componentSearch.text.trim())
-                            color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.label.size
-                        }
-                    }
-                }
-
-                Flickable {
                     id: keyListView
 
                     objectName: "keyList"
                     anchors.fill: parent
                     anchors.topMargin: Theme.space.sm
-                    visible: keymapEditor.browsePage === 1
+                    visible: keymapEditor.browsePage === 0
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     contentHeight: keyListColumn.implicitHeight + Theme.space.md
@@ -2112,6 +2169,124 @@ Item {
                                     color: keyRow.modelData.keys !== "" ? Theme.colors.textSecondary : Theme.colors.textTertiary
                                     font.pixelSize: Theme.type.caption.size
                                 }
+                            }
+                        }
+                    }
+                }
+
+                Flickable {
+                    objectName: "profileSettings"
+                    anchors.fill: parent
+                    visible: keymapEditor.browsePage === 1
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    contentHeight: profileColumn.implicitHeight + 2 * Theme.space.md
+
+                    T.ScrollBar.vertical: ScrollBar {}
+
+                    Column {
+                        id: profileColumn
+
+                        readonly property var entry: keymapEditor.profileEntry
+                        readonly property bool changeable: entry !== null && entry.readOnly !== true
+
+                        x: Theme.space.lg
+                        y: Theme.space.md
+                        width: parent.width - 2 * Theme.space.lg
+                        spacing: Theme.space.md
+
+                        SettingField {
+                            label: qsTr("Name")
+
+                            TextField {
+                                objectName: "profileNameField"
+                                width: parent.width
+                                enabled: profileColumn.changeable
+                                maximumLength: 64
+                                value: profileColumn.entry !== null ? profileColumn.entry.name : ""
+                                Accessible.name: qsTr("Name")
+                                onEdited: entered => {
+                                    if (entered.trim() !== "" && !ProfileLibrary.rename(profileColumn.entry.id, entered.trim()))
+                                        errorText = qsTr("Could not rename the profile")
+                                }
+                            }
+                        }
+
+                        SettingField {
+                            label: qsTr("Linked game")
+
+                            TextField {
+                                objectName: "profileGameField"
+                                width: parent.width
+                                enabled: profileColumn.changeable
+                                mono: true
+                                placeholderText: qsTr("Package name, such as com.example.game")
+                                value: profileColumn.entry !== null ? profileColumn.entry.app ?? "" : ""
+                                Accessible.name: qsTr("Linked game")
+                                onEdited: entered => {
+                                    if (!ProfileLibrary.setApp(profileColumn.entry.id, entered.trim()))
+                                        errorText = qsTr("Could not link the game")
+                                }
+                            }
+                        }
+
+                        SettingField {
+                            label: qsTr("Gamepad")
+
+                            Column {
+                                objectName: "gamepadMode"
+                                width: parent.width
+                                spacing: Theme.space.xs
+                                enabled: keymapEditor.editor !== null && !keymapEditor.readOnly
+                                Accessible.role: Accessible.Grouping
+                                Accessible.name: qsTr("Gamepad")
+
+                                RadioButton {
+                                    width: parent.width
+                                    text: qsTr("Map to the keys")
+                                    checked: keymapEditor.editor !== null && !keymapEditor.editor.gamepadPassthrough
+                                    onToggled: on => {
+                                        if (on)
+                                            keymapEditor.editor.setGamepadPassthrough(false)
+                                    }
+                                }
+
+                                RadioButton {
+                                    width: parent.width
+                                    text: qsTr("Hand it to the game")
+                                    checked: keymapEditor.editor !== null && keymapEditor.editor.gamepadPassthrough
+                                    onToggled: on => {
+                                        if (on)
+                                            keymapEditor.editor.setGamepadPassthrough(true)
+                                    }
+                                }
+                            }
+
+                            Text {
+                                width: parent.width
+                                textFormat: Text.PlainText
+                                text: keymapEditor.editor !== null && keymapEditor.editor.gamepadPassthrough
+                                      ? qsTr("The phone sees a gamepad; keys on the screen ignore it")
+                                      : qsTr("Now the gamepad presses the keys on the screen")
+                                color: Theme.colors.textTertiary
+                                font.pixelSize: Theme.type.caption.size
+                                wrapMode: Text.Wrap
+                            }
+                        }
+
+                        SettingField {
+                            label: qsTr("Key hint opacity")
+
+                            Slider {
+                                objectName: "hintOpacity"
+                                width: parent.width
+                                from: 10
+                                to: 100
+                                stepSize: 5
+                                value: AppSettings.values["keymap.hintOpacity"] ?? 70
+                                valueText: Math.round(shownValue) + "%"
+                                Accessible.name: qsTr("Key hint opacity")
+                                onMoved: AppSettings.setValue("keymap.hintOpacity", Math.round(value))
                             }
                         }
                     }

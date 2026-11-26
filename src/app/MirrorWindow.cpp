@@ -224,10 +224,10 @@ bool MirrorWindow::shapeSizing(const void* message)
     const int frameTop = static_cast<int>(origin.y - windowRect.top);
     const int frameRight = static_cast<int>(windowRect.right - (origin.x + clientRect.right));
     const int frameBottom = static_cast<int>(windowRect.bottom - (origin.y + clientRect.bottom));
-    const QMargins chrome(frameLeft, frameTop + qRound(reservedTop() * ratio),
+    const QMargins chrome(frameLeft + qRound(reservedLeft() * ratio), frameTop + qRound(reservedTop() * ratio),
                           frameRight + qRound(reservedRight() * ratio),
                           frameBottom + qRound(reservedBottom() * ratio));
-    const QSize least(std::max(1, qRound((leastClient.width() - reservedRight()) * ratio)),
+    const QSize least(std::max(1, qRound((leastClient.width() - reservedLeft() - reservedRight()) * ratio)),
                       std::max(1, qRound((leastClient.height() - reservedTop() -
                                           reservedBottom()) * ratio)));
     const QRect current(static_cast<int>(windowRect.left), static_cast<int>(windowRect.top),
@@ -318,7 +318,7 @@ QSize MirrorWindow::pictureSize() const
 
 QSize MirrorWindow::pictureChrome() const noexcept
 {
-    return {reservedRight(), reservedTop() + reservedBottom()};
+    return {reservedLeft() + reservedRight(), reservedTop() + reservedBottom()};
 }
 
 void MirrorWindow::attachOverlay(QQmlEngine& engine)
@@ -837,6 +837,11 @@ int MirrorWindow::reservedTop() const noexcept
     return m_titleFixed && !m_fullScreen ? m_titleHeight : 0;
 }
 
+int MirrorWindow::reservedLeft() const noexcept
+{
+    return m_editor != nullptr ? m_editLeft : 0;
+}
+
 int MirrorWindow::reservedRight() const noexcept
 {
     return m_editor != nullptr ? m_editRight : 0;
@@ -853,6 +858,7 @@ void MirrorWindow::setEditor(ProfileEditor* editor)
         return;
     }
     const int oldTop = reservedTop();
+    const int oldLeft = reservedLeft();
     const int oldRight = reservedRight();
     const int oldBottom = reservedBottom();
     const bool entering = m_editor == nullptr;
@@ -882,6 +888,7 @@ void MirrorWindow::setEditor(ProfileEditor* editor)
     if (m_overlay != nullptr) {
         m_overlay->setProperty("editor", QVariant::fromValue(editor));
         m_editTop = m_overlay->property("editingTop").toInt();
+        m_editLeft = m_overlay->property("editingLeft").toInt();
         m_editRight = m_overlay->property("editingRight").toInt();
         m_editBottom = m_overlay->property("editingBottom").toInt();
         m_overlay->setProperty("reservedTop", reservedTop());
@@ -896,7 +903,7 @@ void MirrorWindow::setEditor(ProfileEditor* editor)
         m_editRestore = QRect();
         layoutContent();
     } else if (resizable) {
-        const QSize wanted(width() + reservedRight() - oldRight,
+        const QSize wanted(width() + reservedLeft() - oldLeft + reservedRight() - oldRight,
                            height() + reservedTop() - oldTop + reservedBottom() - oldBottom);
         const QRect area = screen() != nullptr ? screen()->availableGeometry() : QRect(position(), wanted);
         QRect next(position(), QSize(std::min(wanted.width(), area.width()),
@@ -1042,12 +1049,14 @@ void MirrorWindow::followEditingMetrics()
         return;
     }
     const int top = m_overlay->property("editingTop").toInt();
+    const int left = m_overlay->property("editingLeft").toInt();
     const int right = m_overlay->property("editingRight").toInt();
     const int bottom = m_overlay->property("editingBottom").toInt();
-    if (top == m_editTop && right == m_editRight && bottom == m_editBottom) {
+    if (top == m_editTop && left == m_editLeft && right == m_editRight && bottom == m_editBottom) {
         return;
     }
     m_editTop = top;
+    m_editLeft = left;
     m_editRight = right;
     m_editBottom = bottom;
     layoutContent();
@@ -1070,7 +1079,9 @@ void MirrorWindow::layoutContent()
 QRectF MirrorWindow::pictureView() const
 {
     const int top = reservedTop();
-    return {0, static_cast<qreal>(top), static_cast<qreal>(std::max(0, width() - reservedRight())),
+    const int left = reservedLeft();
+    return {static_cast<qreal>(left), static_cast<qreal>(top),
+            static_cast<qreal>(std::max(0, width() - left - reservedRight())),
             static_cast<qreal>(std::max(0, height() - top - reservedBottom()))};
 }
 
@@ -1625,7 +1636,7 @@ QSize MirrorWindow::actualPixelWindowSize() const
         return {};
     }
     const QMargins frame = frameMargins();
-    const QMargins strips(frame.left(), frame.top() + reservedTop(), frame.right() + reservedRight(),
+    const QMargins strips(frame.left() + reservedLeft(), frame.top() + reservedTop(), frame.right() + reservedRight(),
                           frame.bottom() + reservedBottom());
     const QSize window =
         pictureWindowSize(m_video->frameSize(), devicePixelRatio(), strips, on->availableGeometry().size());

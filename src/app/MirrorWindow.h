@@ -186,6 +186,7 @@ private:
     [[nodiscard]] QRect miniGeometry() const;
     void layoutContent();
     [[nodiscard]] int reservedTop() const noexcept;
+    [[nodiscard]] int reservedLeft() const noexcept;
     [[nodiscard]] int reservedRight() const noexcept;
     [[nodiscard]] int reservedBottom() const noexcept;
     [[nodiscard]] QRectF pictureInWindow() const;
@@ -235,6 +236,7 @@ private:
     std::optional<QPoint> m_miniPosition;
     QPointer<ProfileEditor> m_editor;
     int m_editTop = 0;
+    int m_editLeft = 0;
     int m_editRight = 0;
     int m_editBottom = 0;
     QRect m_editRestore;

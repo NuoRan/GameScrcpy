@@ -74,7 +74,8 @@ Item {
     readonly property bool trying: editor !== null && editor.trying
     readonly property bool playing: !editing || trying
     readonly property int editingTop: titleBarItem.titleHeight + Theme.size.workbenchBar
-    readonly property int editingRight: Theme.size.workbenchSidebar
+    readonly property int editingLeft: keymapItem !== null && keymapItem.libraryShown ? Theme.size.componentLibrary : 0
+    readonly property int editingRight: trying ? 0 : Theme.size.workbenchSidebar
     readonly property KeymapEditor keymapItem: keymapEditorLoader.item as KeymapEditor
     readonly property int editingBottom: keymapItem !== null ? keymapItem.toolsRoom
                                                              : Theme.size.toolbar + 2 * Theme.space.md
@@ -124,6 +125,8 @@ Item {
     signal editingMetricsChanged()
 
     onEditingBottomChanged: editingMetricsChanged()
+    onEditingLeftChanged: editingMetricsChanged()
+    onEditingRightChanged: editingMetricsChanged()
 
     function openStart() {
         internal.startOpened = true

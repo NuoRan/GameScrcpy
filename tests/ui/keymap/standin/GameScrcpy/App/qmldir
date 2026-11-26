@@ -6,6 +6,7 @@ singleton ExtensionHost 1.0 ExtensionHost.qml
 singleton HardwareAccess 1.0 HardwareAccess.qml
 singleton ProfileLibrary 1.0 ProfileLibrary.qml
 ProfileEditor 1.0 ProfileEditor.qml
+ProfileEditSession 1.0 ProfileEditSession.qml
 ScriptWorkbench 1.0 ScriptWorkbench.qml
 NewComponentDialog 1.0 NewComponentDialog.qml
 ExportPackageDialog 1.0 ExportPackageDialog.qml

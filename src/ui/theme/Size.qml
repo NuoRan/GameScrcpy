@@ -142,6 +142,7 @@ QtObject {
     final readonly property int workbenchSidebar: 304
     final readonly property int workbenchBottom: 200
     final readonly property int workbenchLeft: 208
+    final readonly property int componentLibrary: 264
     final readonly property int workbenchCode: 640
     final readonly property int tab: 34
     final readonly property int tabIndicator: 2

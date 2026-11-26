@@ -103,7 +103,8 @@ Window {
         anchors.top: titleBarItem.bottom
         anchors.bottom: parent.bottom
         anchors.topMargin: Theme.size.workbenchBar
-        anchors.rightMargin: Theme.size.workbenchSidebar
+        anchors.leftMargin: root.keymap !== null && root.keymap.libraryShown ? Theme.size.componentLibrary : 0
+        anchors.rightMargin: root.keymap !== null && root.keymap.trying ? 0 : Theme.size.workbenchSidebar
         anchors.bottomMargin: root.toolsRoom
 
         Rectangle {
