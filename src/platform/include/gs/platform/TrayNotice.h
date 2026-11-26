@@ -1,19 +1,11 @@
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
-#include <vector>
 
 namespace gs::platform {
-
-struct TrayMenuItem {
-    std::wstring text;
-    std::function<void()> chosen;
-    bool checked = false;
-    bool enabled = true;
-    bool separator = false;
-};
 
 class TrayNotice
 {
@@ -27,7 +19,9 @@ public:
     bool showIcon();
     void setActivated(std::function<void()> activated);
     void setToolTip(std::wstring text);
-    void setMenuSource(std::function<std::vector<TrayMenuItem>()> source);
+    void setMenuRequested(std::function<void()> requested);
+
+    static bool bringForward(std::uintptr_t window);
 
 private:
     struct Impl;

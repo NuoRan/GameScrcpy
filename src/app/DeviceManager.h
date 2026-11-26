@@ -426,6 +426,10 @@ public:
     Q_INVOKABLE bool keepRunningInTray();
     Q_INVOKABLE void quitFromMainWindow();
     Q_INVOKABLE bool rememberCloseChoice(const QString& choice);
+    Q_INVOKABLE QVariantList trayEntries();
+    Q_INVOKABLE void chooseTrayEntry(const QVariantMap& entry);
+    Q_INVOKABLE QVariantMap placeTrayMenu(QWindow* window, const QSize& card, int lane) const;
+    Q_INVOKABLE void presentTrayMenu(QWindow* window);
     [[nodiscard]] bool quitting() const noexcept { return m_quitting; }
     void lastWindowGone();
     Q_INVOKABLE void cancelPendingQuit();
@@ -500,6 +504,7 @@ signals:
     void logicChanged(const QString& serial);
     void taskRunsChanged();
     void mainWindowWanted();
+    void trayMenuWanted();
     void tasksPageWanted(const QString& task);
     void assistantWanted(const QString& serial);
     void usbDriverReady(const QString& name);
@@ -591,7 +596,6 @@ private:
     void openNotice();
     [[nodiscard]] int runsOn(const QString& serial) const;
     platform::TrayNotice& tray();
-    [[nodiscard]] std::vector<platform::TrayMenuItem> trayMenu();
     void refreshTrayTip();
     void prepareTray();
 

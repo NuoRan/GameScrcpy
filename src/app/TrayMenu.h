@@ -2,6 +2,9 @@
 
 #include "Settings.h"
 
+#include <QPoint>
+#include <QRect>
+#include <QSize>
 #include <QString>
 
 #include <cstddef>
@@ -20,7 +23,7 @@ struct TrayPhone {
     friend bool operator==(const TrayPhone&, const TrayPhone&) = default;
 };
 
-enum class TrayCommandKind : std::uint8_t { Open, Phone, MorePhones, Tasks, Quit };
+enum class TrayCommandKind : std::uint8_t { Open, Phone, MorePhones, MuteAll, Tasks, Sponsor, Help, Quit };
 
 struct TrayCommand {
     TrayCommandKind kind = TrayCommandKind::Open;
@@ -34,6 +37,22 @@ struct TrayCommand {
 inline constexpr std::size_t kMaxTrayPhones = 8;
 
 [[nodiscard]] std::vector<TrayCommand> trayCommands(const std::vector<TrayPhone>& phones);
+
+enum class TaskbarEdge : std::uint8_t { Bottom, Top, Left, Right };
+
+[[nodiscard]] TaskbarEdge taskbarEdge(const QRect& screen, const QRect& work) noexcept;
+
+[[nodiscard]] QPoint trayMenuSpot(const QPoint& cursor, const QRect& screen, const QRect& work, const QSize& size) noexcept;
+
+struct TrayMenuPlace {
+    QPoint card;
+    bool submenuLeft = false;
+
+    friend bool operator==(const TrayMenuPlace&, const TrayMenuPlace&) = default;
+};
+
+[[nodiscard]] TrayMenuPlace trayMenuPlace(const QPoint& cursor, const QRect& screen, const QRect& work,
+                                          const QSize& card, int lane) noexcept;
 
 [[nodiscard]] settings::CloseMainWindow closeAction(settings::CloseMainWindow preference, bool trayReady) noexcept;
 

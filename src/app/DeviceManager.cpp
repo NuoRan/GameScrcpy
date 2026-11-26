@@ -81,6 +81,7 @@
 
 #include <QClipboard>
 #include <QCoreApplication>
+#include <QCursor>
 #include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
@@ -131,10 +132,10 @@ bool active(session::SessionPhase phase)
            phase != session::SessionPhase::Failed;
 }
 
-void separate(std::vector<platform::TrayMenuItem>& items)
+void separate(QVariantList& entries)
 {
-    if (!items.empty() && !items.back().separator) {
-        items.push_back({.separator = true});
+    if (!entries.isEmpty() && entries.constLast().toMap().value(QStringLiteral("kind")).toString() != u"separator") {
+        entries.append(QVariantMap{{QStringLiteral("kind"), QStringLiteral("separator")}});
     }
 }
 
@@ -6424,12 +6425,12 @@ platform::TrayNotice& DeviceManager::tray()
     if (m_tray == nullptr) {
         m_tray = std::make_unique<platform::TrayNotice>([this] { openNotice(); });
         m_tray->setActivated([this] { emit mainWindowWanted(); });
-        m_tray->setMenuSource([this] { return trayMenu(); });
+        m_tray->setMenuRequested([this] { emit trayMenuWanted(); });
     }
     return *m_tray;
 }
 
-std::vector<platform::TrayMenuItem> DeviceManager::trayMenu()
+QVariantList DeviceManager::trayEntries()
 {
     std::vector<TrayPhone> phones;
     for (const Row& row : m_rows) {
@@ -6440,8 +6441,14 @@ std::vector<platform::TrayMenuItem> DeviceManager::trayMenu()
         }
         phones.push_back({.serial = row.serial, .name = row.name(), .mirrored = row.mirror != nullptr});
     }
-    std::vector<platform::TrayMenuItem> items;
-    const auto addExtensions = [&items] {
+    QVariantList entries;
+    const auto entry = [](const QString& kind, const QString& text, const QString& icon) {
+        return QVariantMap{{QStringLiteral("kind"), kind},
+                           {QStringLiteral("text"), text},
+                           {QStringLiteral("icon"), icon},
+                           {QStringLiteral("enabled"), true}};
+    };
+    const auto addExtensions = [&entries] {
         bool first = true;
         const QVariantList groups = ExtensionPanels::instance() != nullptr ? ExtensionPanels::instance()->menus()
                                                                           : QVariantList();
@@ -6451,71 +6458,174 @@ std::vector<platform::TrayMenuItem> DeviceManager::trayMenu()
                 continue;
             }
             if (std::exchange(first, false)) {
-                separate(items);
+                separate(entries);
             }
-            const quint64 logic = group.value(QStringLiteral("logic")).toULongLong();
-            const QString name = group.value(QStringLiteral("name")).toString();
-            for (const QVariant& entry : group.value(QStringLiteral("items")).toList()) {
-                const QVariantMap item = entry.toMap();
-                const QString id = item.value(QStringLiteral("id")).toString();
-                const bool checkable = item.value(QStringLiteral("checkable")).toBool();
-                const bool checked = item.value(QStringLiteral("checked")).toBool();
-                items.push_back({.text = item.value(QStringLiteral("title")).toString().toStdWString(),
-                                 .chosen =
-                                     [logic, name, id, checkable, checked] {
-                                         if (const ExtensionPanels* panels = ExtensionPanels::instance()) {
-                                             panels->choose(logic, name, id, checkable ? QVariant(!checked) : QVariant(),
-                                                            {});
-                                         }
-                                     },
-                                 .checked = checked,
-                                 .enabled = item.value(QStringLiteral("enabled")).toBool()});
+            for (const QVariant& listed : group.value(QStringLiteral("items")).toList()) {
+                const QVariantMap item = listed.toMap();
+                entries.append(QVariantMap{
+                    {QStringLiteral("kind"), QStringLiteral("extension")},
+                    {QStringLiteral("text"), item.value(QStringLiteral("title")).toString()},
+                    {QStringLiteral("icon"), item.value(QStringLiteral("icon")).toString()},
+                    {QStringLiteral("logic"), QString::number(group.value(QStringLiteral("logic")).toULongLong())},
+                    {QStringLiteral("group"), group.value(QStringLiteral("name")).toString()},
+                    {QStringLiteral("id"), item.value(QStringLiteral("id")).toString()},
+                    {QStringLiteral("checkable"), item.value(QStringLiteral("checkable")).toBool()},
+                    {QStringLiteral("checked"), item.value(QStringLiteral("checked")).toBool()},
+                    {QStringLiteral("enabled"), item.value(QStringLiteral("enabled")).toBool()}});
             }
         }
     };
+    const int mirroring = mirroringCount();
+    entries.append(QVariantMap{{QStringLiteral("kind"), QStringLiteral("header")},
+                               {QStringLiteral("text"), QStringLiteral("GameScrcpy")},
+                               {QStringLiteral("detail"),
+                                mirroring > 0 ? tr("%n mirroring", nullptr, mirroring) : QString()}});
+    separate(entries);
     const std::vector<TrayCommand> commands = trayCommands(phones);
     for (std::size_t index = 0; index < commands.size(); ++index) {
         const TrayCommand& command = commands[index];
         switch (command.kind) {
         case TrayCommandKind::Open:
-            items.push_back({.text = tr("Open GameScrcpy").toStdWString(),
-                             .chosen = [this] { emit mainWindowWanted(); }});
+            entries.append(entry(QStringLiteral("open"), tr("Show the main window"), QStringLiteral("monitor")));
             break;
-        case TrayCommandKind::Phone:
+        case TrayCommandKind::Phone: {
             if (index == 0 || commands[index - 1].kind != TrayCommandKind::Phone) {
-                separate(items);
+                entries.append(QVariantMap{{QStringLiteral("kind"), QStringLiteral("heading")},
+                                           {QStringLiteral("text"), tr("Phones")}});
             }
-            items.push_back(
-                {.text = (command.mirrored ? tr("Show %1") : tr("Mirror %1")).arg(command.name).toStdWString(),
-                 .chosen =
-                     [this, serial = command.serial, mirrored = command.mirrored] {
-                         const int at = indexOf(serial);
-                         const bool started = at >= 0 && active(m_rows[static_cast<std::size_t>(at)].session().phase);
-                         if (mirrored || started) {
-                             showWindow(serial);
-                         } else {
-                             connectDevice(serial);
-                         }
-                     }});
+            const int at = indexOf(command.serial);
+            const Row* row = at >= 0 ? &m_rows[static_cast<std::size_t>(at)] : nullptr;
+            const DeviceFacts facts = row != nullptr ? factsOf(*row) : DeviceFacts{};
+            QVariantMap phone = entry(QStringLiteral("phone"),
+                                      (command.mirrored ? tr("%1 · Mirroring") : tr("%1 · Online")).arg(command.name),
+                                      QStringLiteral("phone"));
+            phone.insert(QStringLiteral("serial"), command.serial);
+            phone.insert(QStringLiteral("name"), command.name);
+            phone.insert(QStringLiteral("mirrored"), command.mirrored);
+            phone.insert(QStringLiteral("muted"), row != nullptr && row->muted);
+            phone.insert(QStringLiteral("audio"), facts.connected && facts.audio);
+            entries.append(phone);
             break;
+        }
         case TrayCommandKind::MorePhones:
-            items.push_back({.text = tr("More phones…").toStdWString(),
-                             .chosen = [this] { emit mainWindowWanted(); }});
+            entries.append(entry(QStringLiteral("more"), tr("More phones…"), QStringLiteral("dots")));
             break;
+        case TrayCommandKind::MuteAll: {
+            bool allMuted = true;
+            for (const Row& row : m_rows) {
+                if (row.mirror != nullptr && !row.muted) {
+                    allMuted = false;
+                }
+            }
+            QVariantMap mute = entry(QStringLiteral("muteAll"), allMuted ? tr("Unmute all") : tr("Mute all"),
+                                     allMuted ? QStringLiteral("vol") : QStringLiteral("volx"));
+            mute.insert(QStringLiteral("muted"), allMuted);
+            entries.append(mute);
+            break;
+        }
         case TrayCommandKind::Tasks:
-            separate(items);
-            items.push_back({.text = tr("Scheduled tasks").toStdWString(),
-                             .chosen = [this] { emit tasksPageWanted(QString()); }});
-            break;
-        case TrayCommandKind::Quit:
+            separate(entries);
+            entries.append(entry(QStringLiteral("tasks"), tr("Scheduled tasks"), QStringLiteral("bot")));
             addExtensions();
-            separate(items);
-            items.push_back({.text = tr("Quit GameScrcpy").toStdWString(),
-                             .chosen = [this] { quitFromMainWindow(); }});
+            break;
+        case TrayCommandKind::Sponsor: {
+            separate(entries);
+            QVariantMap sponsor = entry(QStringLiteral("sponsor"), tr("Sponsor"), QStringLiteral("heart"));
+            sponsor.insert(QStringLiteral("command"), QStringLiteral("app.sponsor"));
+            entries.append(sponsor);
+            break;
+        }
+        case TrayCommandKind::Help: {
+            QVariantMap help = entry(QStringLiteral("help"), tr("Help"), QStringLiteral("help"));
+            help.insert(QStringLiteral("command"), QStringLiteral("app.help"));
+            entries.append(help);
+            break;
+        }
+        case TrayCommandKind::Quit:
+            separate(entries);
+            entries.append(entry(QStringLiteral("quit"), tr("Quit"), QStringLiteral("power")));
             break;
         }
     }
-    return items;
+    return entries;
+}
+
+void DeviceManager::chooseTrayEntry(const QVariantMap& entry)
+{
+    const QString kind = entry.value(QStringLiteral("kind")).toString();
+    const QString serial = entry.value(QStringLiteral("serial")).toString();
+    if (kind == u"open" || kind == u"more") {
+        emit mainWindowWanted();
+    } else if (kind == u"phone.show") {
+        const int at = indexOf(serial);
+        const bool started = at >= 0 && active(m_rows[static_cast<std::size_t>(at)].session().phase);
+        if (entry.value(QStringLiteral("mirrored")).toBool() || started) {
+            showWindow(serial);
+        } else {
+            connectDevice(serial);
+        }
+    } else if (kind == u"phone.mute") {
+        if (const int at = indexOf(serial); at >= 0) {
+            setMuted(serial, !m_rows[static_cast<std::size_t>(at)].muted);
+        }
+    } else if (kind == u"phone.disconnect") {
+        disconnectDevice(serial);
+    } else if (kind == u"muteAll") {
+        const bool unmute = entry.value(QStringLiteral("muted")).toBool();
+        QStringList mirrored;
+        for (const Row& row : m_rows) {
+            if (row.mirror != nullptr) {
+                mirrored.append(row.serial);
+            }
+        }
+        for (const QString& each : mirrored) {
+            setMuted(each, !unmute);
+        }
+    } else if (kind == u"tasks") {
+        emit tasksPageWanted(QString());
+    } else if (kind == u"extension") {
+        if (const ExtensionPanels* panels = ExtensionPanels::instance()) {
+            const bool checkable = entry.value(QStringLiteral("checkable")).toBool();
+            panels->choose(entry.value(QStringLiteral("logic")).toString().toULongLong(),
+                           entry.value(QStringLiteral("group")).toString(), entry.value(QStringLiteral("id")).toString(),
+                           checkable ? QVariant(!entry.value(QStringLiteral("checked")).toBool()) : QVariant(), {});
+        }
+    } else if (kind == u"sponsor" || kind == u"help") {
+        emit mainWindowWanted();
+        emit appCommandRequested(entry.value(QStringLiteral("command")).toString(), QString());
+    } else if (kind == u"quit") {
+        quitFromMainWindow();
+    }
+}
+
+QVariantMap DeviceManager::placeTrayMenu(QWindow* window, const QSize& card, int lane) const
+{
+    const QPoint cursor = QCursor::pos();
+    QScreen* screen = QGuiApplication::screenAt(cursor);
+    if (screen == nullptr) {
+        screen = QGuiApplication::primaryScreen();
+    }
+    if (window == nullptr || screen == nullptr) {
+        return {};
+    }
+    window->setScreen(screen);
+    const TrayMenuPlace place = trayMenuPlace(cursor, screen->geometry(), screen->availableGeometry(), card, lane);
+    return {{QStringLiteral("x"), place.card.x()},
+            {QStringLiteral("y"), place.card.y()},
+            {QStringLiteral("submenuLeft"), place.submenuLeft}};
+}
+
+void DeviceManager::presentTrayMenu(QWindow* window)
+{
+    if (window == nullptr) {
+        return;
+    }
+    window->show();
+    window->raise();
+    window->requestActivate();
+    if (!platform::TrayNotice::bringForward(static_cast<std::uintptr_t>(window->winId()))) {
+        qWarning("tray menu: Windows did not let the menu become the foreground window");
+    }
 }
 
 void DeviceManager::refreshTrayTip()

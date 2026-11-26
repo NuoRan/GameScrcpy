@@ -615,6 +615,10 @@ Window {
             root.bringForward()
         }
 
+        function onTrayMenuWanted() {
+            trayMenu.popup()
+        }
+
         function onTasksPageWanted(task: string) {
             Commands.trigger("hub.tasks")
             if (task !== "")
@@ -1397,6 +1401,10 @@ Window {
 
     HardwarePicker {
         onAttentionWanted: question => root.attend(qsTr("A device permission is waiting for you"), question)
+    }
+
+    TrayMenuWindow {
+        id: trayMenu
     }
 
     FilePrompts {

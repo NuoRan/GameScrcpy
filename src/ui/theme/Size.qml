@@ -239,6 +239,11 @@ QtObject {
     final readonly property int menuKeyGap: 18
     final readonly property int menuCheck: 16
     final readonly property int menuWidth: 220
+    final readonly property int trayMenu: 300
+    final readonly property int traySubmenu: 200
+    final readonly property int trayMenuInset: 56
+    final readonly property int traySubmenuGap: 6
+    final readonly property int trayHeaderBottom: 6
     final readonly property int tipWidth: 300
     final readonly property int tipPaddingH: 12
     final readonly property int tipPaddingV: 10

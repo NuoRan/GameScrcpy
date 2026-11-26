@@ -3,9 +3,7 @@
 #include <windows.h>
 
 #include <shellapi.h>
-#include <windowsx.h>
 
-#include <cstddef>
 #include <utility>
 
 namespace gs::platform {
@@ -35,7 +33,7 @@ void call(const std::function<void()>& callback)
 struct TrayNotice::Impl {
     std::function<void()> clicked;
     std::function<void()> activated;
-    std::function<std::vector<TrayMenuItem>()> menu;
+    std::function<void()> menuRequested;
     std::wstring tip = L"GameScrcpy";
     HWND window = nullptr;
     bool added = false;
@@ -48,7 +46,7 @@ struct TrayNotice::Impl {
         }
         auto* impl = reinterpret_cast<Impl*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
         if (impl != nullptr && message == kCallback) {
-            impl->handle(LOWORD(lParam), wParam);
+            impl->handle(LOWORD(lParam));
             return 0;
         }
         if (const UINT created = taskbarCreated(); impl != nullptr && created != 0 && message == created && impl->added) {
@@ -59,47 +57,14 @@ struct TrayNotice::Impl {
         return DefWindowProcW(hwnd, message, wParam, lParam);
     }
 
-    void handle(UINT event, WPARAM anchor)
+    void handle(UINT event)
     {
         if (event == NIN_BALLOONUSERCLICK) {
             call(clicked);
         } else if (event == WM_LBUTTONUP || event == NIN_SELECT || event == NIN_KEYSELECT) {
             call(activated ? activated : clicked);
         } else if (event == WM_CONTEXTMENU) {
-            showMenu(GET_X_LPARAM(static_cast<LPARAM>(anchor)), GET_Y_LPARAM(static_cast<LPARAM>(anchor)));
-        }
-    }
-
-    void showMenu(int x, int y)
-    {
-        if (window == nullptr || !menu) {
-            return;
-        }
-        const std::vector<TrayMenuItem> shown = menu();
-        if (shown.empty()) {
-            return;
-        }
-        HMENU popup = CreatePopupMenu();
-        if (popup == nullptr) {
-            return;
-        }
-        for (std::size_t index = 0; index < shown.size(); ++index) {
-            const TrayMenuItem& item = shown[index];
-            if (item.separator) {
-                AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
-                continue;
-            }
-            const UINT flags = MF_STRING | (item.checked ? MF_CHECKED : MF_UNCHECKED) | (item.enabled ? MF_ENABLED : MF_GRAYED);
-            AppendMenuW(popup, flags, static_cast<UINT_PTR>(index + 1), item.text.c_str());
-        }
-        SetForegroundWindow(window);
-        const UINT align = GetSystemMetrics(SM_MENUDROPALIGNMENT) != 0 ? TPM_RIGHTALIGN : TPM_LEFTALIGN;
-        const auto chosen = static_cast<std::size_t>(TrackPopupMenuEx(
-            popup, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN | align, x, y, window, nullptr));
-        PostMessageW(window, WM_NULL, 0, 0);
-        DestroyMenu(popup);
-        if (chosen >= 1 && chosen <= shown.size() && !shown[chosen - 1].separator) {
-            call(shown[chosen - 1].chosen);
+            call(menuRequested);
         }
     }
 
@@ -199,9 +164,15 @@ void TrayNotice::setToolTip(std::wstring text)
     Shell_NotifyIconW(NIM_MODIFY, &data);
 }
 
-void TrayNotice::setMenuSource(std::function<std::vector<TrayMenuItem>()> source)
+void TrayNotice::setMenuRequested(std::function<void()> requested)
 {
-    m_impl->menu = std::move(source);
+    m_impl->menuRequested = std::move(requested);
+}
+
+bool TrayNotice::bringForward(std::uintptr_t window)
+{
+    const auto handle = reinterpret_cast<HWND>(window);
+    return handle != nullptr && SetForegroundWindow(handle) != FALSE;
 }
 
 }

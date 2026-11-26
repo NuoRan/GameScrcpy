@@ -3,6 +3,9 @@
 
 #include <doctest/doctest.h>
 
+#include <QPoint>
+#include <QRect>
+#include <QSize>
 #include <QString>
 #include <QVariant>
 
@@ -22,8 +25,13 @@ using gs::app::closeAction;
 using gs::app::closeChoiceFromName;
 using gs::app::closeChoiceName;
 using gs::app::kMaxTrayPhones;
+using gs::app::TaskbarEdge;
+using gs::app::taskbarEdge;
 using gs::app::TrayCommand;
 using gs::app::TrayCommandKind;
+using gs::app::TrayMenuPlace;
+using gs::app::trayMenuPlace;
+using gs::app::trayMenuSpot;
 using gs::app::TrayPhone;
 using gs::app::trayCommands;
 using gs::app::settings::CloseMainWindow;
@@ -81,11 +89,13 @@ TrayPhone phone(int number, bool mirrored)
 
 }
 
-TEST_CASE("R10: the tray menu opens the window, then the phones, the tasks and quitting, in that order")
+TEST_CASE("R10: the tray menu opens the window, then the phones, muting, the tasks, sponsoring, help and quitting")
 {
     CHECK(trayCommands({}) == std::vector<TrayCommand>{
                                   {.kind = TrayCommandKind::Open},
                                   {.kind = TrayCommandKind::Tasks},
+                                  {.kind = TrayCommandKind::Sponsor},
+                                  {.kind = TrayCommandKind::Help},
                                   {.kind = TrayCommandKind::Quit},
                               });
     CHECK(trayCommands({phone(1, true)}) == std::vector<TrayCommand>{
@@ -94,9 +104,23 @@ TEST_CASE("R10: the tray menu opens the window, then the phones, the tasks and q
                                                  .serial = u"serial-1"_s,
                                                  .name = u"Phone 1"_s,
                                                  .mirrored = true},
+                                                {.kind = TrayCommandKind::MuteAll},
                                                 {.kind = TrayCommandKind::Tasks},
+                                                {.kind = TrayCommandKind::Sponsor},
+                                                {.kind = TrayCommandKind::Help},
                                                 {.kind = TrayCommandKind::Quit},
                                             });
+    CHECK(trayCommands({phone(1, false)}) == std::vector<TrayCommand>{
+                                                 {.kind = TrayCommandKind::Open},
+                                                 {.kind = TrayCommandKind::Phone,
+                                                  .serial = u"serial-1"_s,
+                                                  .name = u"Phone 1"_s,
+                                                  .mirrored = false},
+                                                 {.kind = TrayCommandKind::Tasks},
+                                                 {.kind = TrayCommandKind::Sponsor},
+                                                 {.kind = TrayCommandKind::Help},
+                                                 {.kind = TrayCommandKind::Quit},
+                                             });
 }
 
 TEST_CASE("R10: the tray menu lists at most eight phones in the order they came, then offers the rest in the window")
@@ -106,23 +130,90 @@ TEST_CASE("R10: the tray menu lists at most eight phones in the order they came,
         eight.push_back(phone(number, number == 3));
     }
     const std::vector<TrayCommand> listed = trayCommands(eight);
-    CHECK(listed.size() == 1 + kMaxTrayPhones + 2);
+    CHECK(listed.size() == 1 + kMaxTrayPhones + 1 + 4);
     CHECK(listed[1].serial == u"serial-1"_s);
     CHECK_FALSE(listed[1].mirrored);
     CHECK(listed[3].mirrored);
     CHECK(listed[kMaxTrayPhones].serial == u"serial-8"_s);
+    CHECK(listed[kMaxTrayPhones + 1].kind == TrayCommandKind::MuteAll);
     CHECK(std::none_of(listed.begin(), listed.end(),
                        [](const TrayCommand& command) { return command.kind == TrayCommandKind::MorePhones; }));
 
     eight.push_back(phone(9, false));
     const std::vector<TrayCommand> more = trayCommands(eight);
-    CHECK(more.size() == 1 + kMaxTrayPhones + 1 + 2);
+    CHECK(more.size() == 1 + kMaxTrayPhones + 1 + 1 + 4);
     CHECK(more[kMaxTrayPhones].serial == u"serial-8"_s);
     CHECK(more[kMaxTrayPhones + 1].kind == TrayCommandKind::MorePhones);
-    CHECK(more[kMaxTrayPhones + 2].kind == TrayCommandKind::Tasks);
+    CHECK(more[kMaxTrayPhones + 2].kind == TrayCommandKind::MuteAll);
+    CHECK(more[kMaxTrayPhones + 3].kind == TrayCommandKind::Tasks);
     CHECK(more.back().kind == TrayCommandKind::Quit);
     CHECK(std::none_of(more.begin(), more.end(),
                        [](const TrayCommand& command) { return command.serial == u"serial-9"_s; }));
+}
+
+TEST_CASE("the tray menu finds the taskbar on the edge the work area gives up")
+{
+    const QRect screen(0, 0, 1920, 1080);
+    CHECK(taskbarEdge(screen, QRect(0, 0, 1920, 1032)) == TaskbarEdge::Bottom);
+    CHECK(taskbarEdge(screen, QRect(0, 48, 1920, 1032)) == TaskbarEdge::Top);
+    CHECK(taskbarEdge(screen, QRect(62, 0, 1858, 1080)) == TaskbarEdge::Left);
+    CHECK(taskbarEdge(screen, QRect(0, 0, 1858, 1080)) == TaskbarEdge::Right);
+    CHECK(taskbarEdge(screen, screen) == TaskbarEdge::Bottom);
+    CHECK(taskbarEdge(QRect(1920, -200, 2560, 1440), QRect(1920, -200, 2560, 1392)) == TaskbarEdge::Bottom);
+}
+
+TEST_CASE("the tray menu opens next to the pointer, away from the taskbar, and stays inside the work area")
+{
+    const QRect screen(0, 0, 1920, 1080);
+    const QSize card(300, 400);
+
+    const QRect bottom(0, 0, 1920, 1032);
+    CHECK(trayMenuSpot(QPoint(1500, 1056), screen, bottom, card) == QPoint(1500, 632));
+    CHECK(trayMenuSpot(QPoint(1800, 1056), screen, bottom, card) == QPoint(1500, 632));
+    CHECK(trayMenuSpot(QPoint(1919, 1079), screen, bottom, card) == QPoint(1619, 632));
+
+    const QRect top(0, 48, 1920, 1032);
+    CHECK(trayMenuSpot(QPoint(1500, 24), screen, top, card) == QPoint(1500, 48));
+    CHECK(trayMenuSpot(QPoint(1800, 24), screen, top, card) == QPoint(1500, 48));
+
+    const QRect left(62, 0, 1858, 1080);
+    CHECK(trayMenuSpot(QPoint(31, 1000), screen, left, card) == QPoint(62, 600));
+    CHECK(trayMenuSpot(QPoint(31, 100), screen, left, card) == QPoint(62, 100));
+
+    const QRect right(0, 0, 1858, 1080);
+    CHECK(trayMenuSpot(QPoint(1889, 1000), screen, right, card) == QPoint(1558, 600));
+    CHECK(trayMenuSpot(QPoint(1889, 100), screen, right, card) == QPoint(1558, 100));
+
+    const QRect second(1920, -200, 2560, 1392);
+    CHECK(trayMenuSpot(QPoint(4400, 1216), QRect(1920, -200, 2560, 1440), second, card) == QPoint(4100, 792));
+
+    const QRect tiny(0, 0, 200, 300);
+    CHECK(trayMenuSpot(QPoint(150, 290), QRect(0, 0, 200, 340), tiny, card) == QPoint(0, 0));
+}
+
+TEST_CASE("the tray menu leaves room for a phone's submenu on the side the screen has space for")
+{
+    const QRect screen(0, 0, 1920, 1080);
+    const QRect work(0, 0, 1920, 1032);
+    const QSize card(300, 400);
+    const int lane = 206;
+
+    const TrayMenuPlace nearRight = trayMenuPlace(QPoint(1800, 1056), screen, work, card, lane);
+    CHECK(nearRight.card == QPoint(1500, 632));
+    CHECK(nearRight.submenuLeft);
+
+    const TrayMenuPlace roomy = trayMenuPlace(QPoint(1200, 1056), screen, work, card, lane);
+    CHECK(roomy.card == QPoint(1200, 632));
+    CHECK_FALSE(roomy.submenuLeft);
+
+    const TrayMenuPlace leftTaskbar = trayMenuPlace(QPoint(31, 1000), screen, QRect(62, 0, 1858, 1080), card, lane);
+    CHECK(leftTaskbar.card == QPoint(62, 600));
+    CHECK_FALSE(leftTaskbar.submenuLeft);
+
+    const TrayMenuPlace narrow =
+        trayMenuPlace(QPoint(100, 1056), QRect(0, 0, 500, 1080), QRect(0, 0, 500, 1032), card, lane);
+    CHECK(narrow.card == QPoint(100, 632));
+    CHECK_FALSE(narrow.submenuLeft);
 }
 
 TEST_CASE("R10: closing the main window follows the setting, and quits when the notification area is not there")
