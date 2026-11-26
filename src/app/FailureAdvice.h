@@ -7,6 +7,8 @@
 #include <QCoreApplication>
 #include <QString>
 #include <QStringList>
+#include <QVariantList>
+#include <QVariantMap>
 
 #include <optional>
 #include <string_view>
@@ -37,6 +39,7 @@ public:
     [[nodiscard]] int count() const noexcept { return static_cast<int>(m_parts.size()); }
     [[nodiscard]] const std::vector<UnavailablePart>& parts() const noexcept { return m_parts; }
     [[nodiscard]] QStringList sentences() const;
+    [[nodiscard]] QVariantList entries() const;
 
 private:
     std::vector<UnavailablePart> m_parts;
@@ -74,6 +77,7 @@ public:
     [[nodiscard]] protocol::NoticeTopic topic() const noexcept { return m_topic; }
     [[nodiscard]] const UnavailableParts& parts() const noexcept { return m_parts; }
     [[nodiscard]] QStringList partSentences() const { return m_parts.sentences(); }
+    [[nodiscard]] QVariantList partEntries() const { return m_parts.entries(); }
     [[nodiscard]] std::optional<Advice> refusal() const;
     [[nodiscard]] std::optional<Advice> partsAdvice(session::SessionPhase phase) const;
 

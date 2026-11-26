@@ -6,6 +6,7 @@ Item {
     id: chip
 
     property string text
+    property string note
     property string iconName
     property string tone: ""
     property bool large: false
@@ -80,6 +81,17 @@ Item {
             text: chip.text
             color: chip.foreground
             font: chip.large ? Theme.type.smallMedium.font : Theme.type.tinyMedium.font
+        }
+
+        Text {
+            objectName: "note"
+            anchors.verticalCenter: parent.verticalCenter
+            visible: chip.note !== ""
+            leftPadding: Theme.space.xs
+            textFormat: Text.PlainText
+            text: chip.note
+            color: Theme.colors.textTertiary
+            font: chip.large ? Theme.type.smallMedium.figures : Theme.type.tinyMedium.figures
         }
 
         Text {

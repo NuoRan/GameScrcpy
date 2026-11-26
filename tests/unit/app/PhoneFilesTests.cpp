@@ -270,6 +270,21 @@ TEST_CASE("R12: the common places of a phone are the folders people keep their p
     CHECK(card[0].paths == QStringList{QStringLiteral("/storage/1A2B-3C4D")});
 }
 
+TEST_CASE("R12: each common place carries the icon the files window shows for it")
+{
+    using gs::app::placeGroups;
+    const std::vector<gs::app::PlaceGroup> places = placeGroups(QStringLiteral("/sdcard"), {});
+    REQUIRE(places.size() == 5);
+    CHECK(places[0].icon == QStringLiteral("phone"));
+    CHECK(places[1].icon == QStringLiteral("down"));
+    CHECK(places[2].icon == QStringLiteral("camera"));
+    CHECK(places[3].icon == QStringLiteral("image"));
+    CHECK(places[4].icon == QStringLiteral("monplay"));
+    const std::vector<gs::app::PlaceGroup> card = placeGroups(QStringLiteral("/storage/1A2B-3C4D"), QStringLiteral("SD"));
+    REQUIRE(card.size() == 1);
+    CHECK(card[0].icon == QStringLiteral("sd"));
+}
+
 TEST_CASE("R12: a phone with an SD card keeps its folders on both volumes, and the card is its own root")
 {
     using gs::app::folderCrumbsIn;

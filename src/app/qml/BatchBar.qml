@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Dialogs
+import QtQuick.Layouts
 import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
@@ -15,50 +16,26 @@ Item {
     readonly property bool shown: batch.selecting || batch.jobs.length > 0
     property bool expanded: true
 
+    signal syncWanted(string serial)
+
     function launchApp(packageName: string, label: string) {
         bar.batch.launchApp(packageName, label)
         appPicker.close()
     }
 
+    function each(command: string) {
+        for (const serial of bar.batch.selected)
+            Commands.trigger(command, serial)
+    }
+
+    implicitWidth: Math.max(actions.visible ? actions.implicitWidth : 0, progress.visible ? Theme.size.batchProgress : 0)
     implicitHeight: shown ? column.implicitHeight : 0
+    width: implicitWidth
 
-    component DropButton: Button {
-        id: drop
-
-        contentItem: Item {
-            implicitWidth: dropRow.implicitWidth
-            implicitHeight: dropRow.implicitHeight
-
-            Row {
-                id: dropRow
-
-                anchors.centerIn: parent
-                spacing: drop.spacing
-
-                Icon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: drop.iconName !== ""
-                    name: drop.iconName
-                    size: Theme.size.iconSmall
-                    color: drop.foreground
-                }
-
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    textFormat: Text.PlainText
-                    text: drop.text
-                    font: drop.font
-                    color: drop.foreground
-                }
-
-                Icon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: "chevron-down"
-                    size: Theme.size.iconSmall
-                    color: drop.foreground
-                }
-            }
-        }
+    component Divider: Rectangle {
+        Layout.preferredWidth: Theme.size.stroke
+        Layout.preferredHeight: Theme.size.batchBar - 2 * Theme.space.md
+        color: Theme.glass.divider
     }
 
     CommandState {
@@ -70,304 +47,19 @@ Item {
     Column {
         id: column
 
-        width: bar.width
+        anchors.horizontalCenter: parent.horizontalCenter
         spacing: Theme.space.sm
 
         GlassPanel {
-            objectName: "batchActions"
-            width: parent.width
-            height: visible ? Theme.size.toolbar : 0
-            visible: bar.batch.selecting
-            level: GlassPanel.Thick
-            radius: Theme.radius.xl
+            id: progress
 
-            Row {
-                anchors.left: parent.left
-                anchors.leftMargin: Theme.space.lg
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.space.sm
-
-                Text {
-                    objectName: "batchCount"
-                    anchors.verticalCenter: parent.verticalCenter
-                    rightPadding: Theme.space.sm
-                    textFormat: Text.PlainText
-                    text: qsTr("%n selected", "", bar.batch.count)
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Font.DemiBold
-                }
-
-                DropButton {
-                    id: taskButton
-
-                    objectName: "batchStartTask"
-                    anchors.verticalCenter: parent.verticalCenter
-                    small: true
-                    iconName: "play"
-                    text: qsTr("Start task")
-                    enabled: bar.batch.canStartTask
-                    onClicked: taskMenu.open()
-
-                    Menu {
-                        id: taskMenu
-
-                        objectName: "batchTaskMenu"
-                        y: -height - Theme.space.xs
-
-                        Instantiator {
-                            model: TaskLibrary.tasks
-
-                            delegate: MenuItem {
-                                id: taskItem
-
-                                required property var modelData
-
-                                objectName: "batchTaskItem"
-                                iconName: "play"
-                                text: taskItem.modelData.name
-                                onTriggered: bar.batch.startTask(taskItem.modelData.id, taskItem.modelData.name)
-                            }
-
-                            onObjectAdded: (index, object) => taskMenu.insertItem(index, object as Item)
-                            onObjectRemoved: (index, object) => taskMenu.removeItem(object as Item)
-                        }
-
-                        MenuItem {
-                            visible: TaskLibrary.tasks.length === 0
-                            enabled: false
-                            text: qsTr("No tasks yet")
-                        }
-
-                        MenuSeparator {}
-
-                        MenuItem {
-                            iconName: "bot"
-                            text: qsTr("Open the Tasks page")
-                            onTriggered: tasksPageCommand.trigger()
-                        }
-                    }
-                }
-
-                DropButton {
-                    id: appButton
-
-                    objectName: "batchLaunchApp"
-                    anchors.verticalCenter: parent.verticalCenter
-                    small: true
-                    iconName: "layout-grid"
-                    text: qsTr("Launch app")
-                    enabled: bar.batch.canLaunchApp
-                    onClicked: appPicker.open()
-
-                    T.Popup {
-                        id: appPicker
-
-                        objectName: "batchAppPicker"
-                        y: -height - Theme.space.xs
-                        implicitWidth: implicitContentWidth + leftPadding + rightPadding
-                        implicitHeight: implicitContentHeight + topPadding + bottomPadding
-                        margins: Theme.space.sm
-                        padding: Theme.space.md
-                        focus: true
-                        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
-
-                        onOpened: {
-                            AppCatalog.filter = 0
-                            AppCatalog.query = ""
-                            appSearch.text = ""
-                            if (bar.batch.appSource !== "")
-                                AppCatalog.open(bar.batch.appSource)
-                            appSearch.forceActiveFocus()
-                        }
-                        onClosed: {
-                            AppCatalog.query = ""
-                            AppCatalog.close()
-                        }
-
-                        background: PopupSurface {}
-
-                        contentItem: Column {
-                            spacing: Theme.space.sm
-
-                            Text {
-                                width: appSearch.width
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                text: bar.batch.appSource === ""
-                                      ? qsTr("None of the selected phones can list their apps. Enter a package name.")
-                                      : qsTr("Apps on %1").arg(AppCatalog.phoneName)
-                                color: Theme.colors.textTertiary
-                                font.pixelSize: Theme.type.caption.size
-                            }
-
-                            SearchField {
-                                id: appSearch
-
-                                objectName: "batchAppSearch"
-                                width: Theme.size.fieldWidth + Theme.space.x5l
-                                placeholderText: qsTr("Search apps or enter a package name")
-                                onTextChanged: AppCatalog.query = text
-                                Keys.onReturnPressed: {
-                                    if (appSearch.text.trim() !== "")
-                                        bar.launchApp(appSearch.text.trim(), "")
-                                }
-                            }
-
-                            Text {
-                                width: appSearch.width
-                                visible: AppCatalog.loading || AppCatalog.problem !== ""
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                text: AppCatalog.problem !== "" ? AppCatalog.problem : qsTr("Reading the apps on the phone…")
-                                color: Theme.colors.textSecondary
-                                font.pixelSize: Theme.type.caption.size
-                            }
-
-                            ListView {
-                                objectName: "batchAppList"
-                                width: appSearch.width
-                                height: Math.min(contentHeight, Theme.size.paletteListMax)
-                                visible: count > 0
-                                clip: true
-                                boundsBehavior: Flickable.StopAtBounds
-                                model: AppCatalog.apps
-
-                                T.ScrollBar.vertical: ScrollBar {}
-
-                                delegate: Item {
-                                    id: appRow
-
-                                    required property string packageName
-                                    required property string label
-                                    required property string iconUrl
-
-                                    objectName: "batchAppRow"
-                                    width: ListView.view.width
-                                    height: Theme.size.paletteRow
-                                    Accessible.role: Accessible.ListItem
-                                    Accessible.name: appRow.label
-
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        radius: Theme.radius.sm
-                                        color: appHover.hovered ? Theme.colors.stateHover : "transparent"
-                                    }
-
-                                    Image {
-                                        id: appIcon
-
-                                        x: Theme.space.sm
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: Theme.size.iconLarge + Theme.space.xs
-                                        height: width
-                                        source: appRow.iconUrl
-                                        fillMode: Image.PreserveAspectFit
-                                        asynchronous: true
-                                        smooth: true
-                                        mipmap: true
-                                    }
-
-                                    Column {
-                                        anchors.left: appIcon.right
-                                        anchors.leftMargin: Theme.space.sm
-                                        anchors.right: parent.right
-                                        anchors.rightMargin: Theme.space.sm
-                                        anchors.verticalCenter: parent.verticalCenter
-
-                                        Text {
-                                            width: parent.width
-                                            textFormat: Text.PlainText
-                                            text: appRow.label
-                                            elide: Text.ElideRight
-                                            color: Theme.colors.textPrimary
-                                            font.pixelSize: Theme.type.label.size
-                                        }
-
-                                        Text {
-                                            width: parent.width
-                                            textFormat: Text.PlainText
-                                            text: appRow.packageName
-                                            elide: Text.ElideMiddle
-                                            color: Theme.colors.textTertiary
-                                            font.pixelSize: Theme.type.caption.size
-                                        }
-                                    }
-
-                                    HoverHandler {
-                                        id: appHover
-                                    }
-
-                                    TapHandler {
-                                        onTapped: bar.launchApp(appRow.packageName, appRow.label)
-                                    }
-                                }
-                            }
-
-                            Button {
-                                objectName: "batchLaunchTyped"
-                                width: appSearch.width
-                                visible: appSearch.text.trim() !== ""
-                                small: true
-                                tone: "primary"
-                                iconName: "play"
-                                text: qsTr("Launch “%1” on each phone").arg(appSearch.text.trim())
-                                onClicked: bar.launchApp(appSearch.text.trim(), "")
-                            }
-                        }
-                    }
-                }
-
-                Button {
-                    objectName: "batchInstall"
-                    anchors.verticalCenter: parent.verticalCenter
-                    small: true
-                    iconName: "import"
-                    text: qsTr("Install APK…")
-                    enabled: bar.batch.canInstall
-                    onClicked: DialogFolders.open(apkDialog, "apps")
-                }
-
-                Button {
-                    objectName: "batchSendFiles"
-                    anchors.verticalCenter: parent.verticalCenter
-                    small: true
-                    iconName: "share"
-                    text: qsTr("Send files…")
-                    enabled: bar.batch.canPushFiles
-                    onClicked: DialogFolders.open(filesDialog, "files")
-                }
-
-                Button {
-                    objectName: "batchScreenshot"
-                    anchors.verticalCenter: parent.verticalCenter
-                    small: true
-                    iconName: "camera"
-                    text: qsTr("Screenshot")
-                    enabled: bar.batch.canScreenshot
-                    onClicked: bar.batch.screenshot()
-                }
-            }
-
-            Button {
-                objectName: "batchClear"
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.space.sm
-                anchors.verticalCenter: parent.verticalCenter
-                small: true
-                tone: "ghost"
-                iconName: "x"
-                text: qsTr("Clear selection")
-                onClicked: bar.batch.clear()
-            }
-        }
-
-        GlassPanel {
             objectName: "batchProgress"
-            width: parent.width
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Theme.size.batchProgress
             height: visible ? progressColumn.implicitHeight + 2 * Theme.space.sm : 0
             visible: bar.batch.jobs.length > 0
             level: GlassPanel.Thick
+            outlined: false
             radius: Theme.radius.xl
 
             Column {
@@ -380,7 +72,7 @@ Item {
 
                 Item {
                     width: parent.width
-                    height: Theme.size.controlSmall
+                    height: Theme.size.buttonSmall
 
                     Button {
                         objectName: "batchFold"
@@ -389,7 +81,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         small: true
                         tone: "ghost"
-                        iconName: bar.expanded ? "chevron-down" : "chevron-right"
+                        iconName: bar.expanded ? "cd" : "cr"
                         text: bar.batch.running > 0 ? qsTr("Progress · %n running", "", bar.batch.running)
                                                     : qsTr("Progress · all finished")
                         onClicked: bar.expanded = !bar.expanded
@@ -427,7 +119,7 @@ Item {
 
                         objectName: "batchJob"
                         width: ListView.view.width
-                        height: Theme.size.listItem
+                        height: Theme.size.listRow
 
                         Text {
                             id: jobPhone
@@ -439,8 +131,7 @@ Item {
                             text: job.modelData.phone
                             elide: Text.ElideRight
                             color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.label.size
-                            font.weight: Font.Medium
+                            font: Theme.type.label.font
                         }
 
                         Text {
@@ -453,7 +144,7 @@ Item {
                             text: job.modelData.name
                             elide: Text.ElideMiddle
                             color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.label.size
+                            font: Theme.type.text13.font
                         }
 
                         Text {
@@ -469,27 +160,319 @@ Item {
                             color: job.modelData.failed ? Theme.colors.dangerText
                                  : job.modelData.state === "done" ? Theme.colors.successText
                                                                   : Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.caption.size
+                            font: Theme.type.cap.font
                         }
 
-                        Rectangle {
+                        ProgressBar {
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
-                            height: Theme.space.xs
-                            radius: height / 2
                             visible: job.progress >= 0
-                            color: Theme.colors.strokeSubtle
-
-                            Rectangle {
-                                width: parent.width * Math.max(0, job.progress)
-                                height: parent.height
-                                radius: height / 2
-                                color: Theme.colors.accent
-                            }
+                            value: Math.max(0, job.progress)
                         }
                     }
                 }
+            }
+        }
+
+        Item {
+            id: actions
+
+            objectName: "batchActions"
+            anchors.horizontalCenter: parent.horizontalCenter
+            implicitWidth: actionRow.implicitWidth + Theme.space.lg + Theme.space.sm
+            width: implicitWidth
+            height: visible ? Theme.size.batchBar : 0
+            visible: bar.batch.selecting
+
+            GlassPanel {
+                anchors.fill: parent
+                level: GlassPanel.Thick
+                outlined: false
+                radius: height / 2
+            }
+
+            RowLayout {
+                id: actionRow
+
+                x: Theme.space.lg
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.space.sm
+
+                Text {
+                    objectName: "batchCount"
+                    textFormat: Text.PlainText
+                    text: qsTr("%n selected", "", bar.batch.count)
+                    color: Theme.colors.textPrimary
+                    font: Theme.type.label.figures
+                }
+
+                Divider {
+                    Layout.leftMargin: Theme.space.xs + Theme.space.xxs
+                    Layout.rightMargin: Theme.space.xs + Theme.space.xxs
+                }
+
+                Button {
+                    objectName: "batchMirror"
+                    small: true
+                    tone: "primary"
+                    iconName: "play"
+                    text: qsTr("Mirror all")
+                    onClicked: bar.each("device.mirror")
+                }
+
+                Button {
+                    id: profileButton
+
+                    objectName: "batchProfile"
+                    small: true
+                    tone: "ghost"
+                    iconName: "layers"
+                    text: qsTr("Use a profile…")
+                    enabled: bar.batch.canApplyProfile
+                    onClicked: profileMenu.popup(profileButton, 0, -profileMenu.height - Theme.space.xs)
+
+                    Menu {
+                        id: profileMenu
+
+                        objectName: "batchProfileMenu"
+
+                        Instantiator {
+                            model: ProfileLibrary.entries.filter(entry => entry.error === "")
+
+                            delegate: MenuItem {
+                                required property var modelData
+
+                                text: modelData.name
+                                onTriggered: bar.batch.applyProfile(modelData.id, modelData.name)
+                            }
+
+                            onObjectAdded: (index, object) => profileMenu.insertItem(index, object as Item)
+                            onObjectRemoved: (index, object) => profileMenu.removeItem(object as Item)
+                        }
+                    }
+                }
+
+                Button {
+                    objectName: "batchSync"
+                    small: true
+                    tone: "ghost"
+                    iconName: "sync"
+                    text: qsTr("Sync…")
+                    enabled: bar.batch.count > 1
+                    onClicked: bar.syncWanted(bar.batch.selected[0] ?? "")
+                }
+
+                Button {
+                    objectName: "batchDisconnect"
+                    small: true
+                    tone: "ghost"
+                    iconName: "unlink"
+                    text: qsTr("Disconnect")
+                    onClicked: bar.each("device.disconnect")
+                }
+
+                Button {
+                    id: moreButton
+
+                    objectName: "batchMore"
+                    small: true
+                    tone: "ghost"
+                    iconName: "dots"
+                    toolTip: qsTr("More")
+                    onClicked: moreMenu.popup(moreButton, 0, -moreMenu.height - Theme.space.xs)
+
+                    Menu {
+                        id: moreMenu
+
+                        objectName: "batchTaskMenu"
+
+                        MenuLabel {
+                            text: qsTr("Start task")
+                        }
+
+                        Instantiator {
+                            model: bar.batch.canStartTask ? TaskLibrary.tasks : []
+
+                            delegate: MenuItem {
+                                id: taskItem
+
+                                required property var modelData
+
+                                objectName: "batchTaskItem"
+                                iconName: "play"
+                                text: taskItem.modelData.name
+                                onTriggered: bar.batch.startTask(taskItem.modelData.id, taskItem.modelData.name)
+                            }
+
+                            onObjectAdded: (index, object) => moreMenu.insertItem(index + 1, object as Item)
+                            onObjectRemoved: (index, object) => moreMenu.removeItem(object as Item)
+                        }
+
+                        MenuItem {
+                            visible: TaskLibrary.tasks.length === 0
+                            enabled: false
+                            text: qsTr("No tasks yet")
+                        }
+
+                        MenuItem {
+                            iconName: "bot"
+                            text: qsTr("Open the Tasks page")
+                            onTriggered: tasksPageCommand.trigger()
+                        }
+
+                        MenuSeparator {}
+
+                        MenuItem {
+                            objectName: "batchLaunchApp"
+                            iconName: "apps"
+                            text: qsTr("Launch app…")
+                            enabled: bar.batch.canLaunchApp
+                            onTriggered: appPicker.open()
+                        }
+
+                        MenuItem {
+                            objectName: "batchInstall"
+                            iconName: "import"
+                            text: qsTr("Install APK…")
+                            enabled: bar.batch.canInstall
+                            onTriggered: DialogFolders.open(apkDialog, "apps")
+                        }
+
+                        MenuItem {
+                            objectName: "batchSendFiles"
+                            iconName: "share"
+                            text: qsTr("Send files…")
+                            enabled: bar.batch.canPushFiles
+                            onTriggered: DialogFolders.open(filesDialog, "files")
+                        }
+
+                        MenuItem {
+                            objectName: "batchScreenshot"
+                            iconName: "camera"
+                            text: qsTr("Screenshot")
+                            enabled: bar.batch.canScreenshot
+                            onTriggered: bar.batch.screenshot()
+                        }
+                    }
+                }
+
+                Divider {
+                    Layout.leftMargin: Theme.space.xxs
+                    Layout.rightMargin: Theme.space.xxs
+                }
+
+                Button {
+                    objectName: "batchClear"
+                    small: true
+                    tone: "ghost"
+                    text: qsTr("Cancel")
+                    onClicked: bar.batch.clear()
+                }
+            }
+        }
+    }
+
+    T.Popup {
+        id: appPicker
+
+        objectName: "batchAppPicker"
+        parent: actions
+        y: -height - Theme.space.xs
+        implicitWidth: implicitContentWidth + leftPadding + rightPadding
+        implicitHeight: implicitContentHeight + topPadding + bottomPadding
+        margins: Theme.space.sm
+        padding: Theme.space.md
+        focus: true
+        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+
+        onOpened: {
+            AppCatalog.filter = 0
+            AppCatalog.query = ""
+            appSearch.text = ""
+            if (bar.batch.appSource !== "")
+                AppCatalog.open(bar.batch.appSource)
+            appSearch.forceActiveFocus()
+        }
+        onClosed: {
+            AppCatalog.query = ""
+            AppCatalog.close()
+        }
+
+        background: PopupSurface {}
+
+        contentItem: Column {
+            spacing: Theme.space.sm
+
+            Text {
+                width: appSearch.width
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: bar.batch.appSource === ""
+                      ? qsTr("None of the selected phones can list their apps. Enter a package name.")
+                      : qsTr("Apps on %1").arg(AppCatalog.phoneName)
+                color: Theme.colors.textTertiary
+                font: Theme.type.cap.font
+            }
+
+            SearchField {
+                id: appSearch
+
+                objectName: "batchAppSearch"
+                width: Theme.size.batchAppPicker
+                placeholderText: qsTr("Search apps or enter a package name")
+                onTextChanged: AppCatalog.query = text
+                Keys.onReturnPressed: {
+                    if (appSearch.text.trim() !== "")
+                        bar.launchApp(appSearch.text.trim(), "")
+                }
+            }
+
+            Text {
+                width: appSearch.width
+                visible: AppCatalog.loading || AppCatalog.problem !== ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: AppCatalog.problem !== "" ? AppCatalog.problem : qsTr("Reading the apps on the phone…")
+                color: Theme.colors.textSecondary
+                font: Theme.type.cap.font
+            }
+
+            ListView {
+                objectName: "batchAppList"
+                width: appSearch.width
+                height: Math.min(contentHeight, Theme.size.batchJobs)
+                visible: count > 0
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: AppCatalog.apps
+
+                T.ScrollBar.vertical: ScrollBar {}
+
+                delegate: ListRow {
+                    id: appRow
+
+                    required property string packageName
+                    required property string label
+                    required property string iconUrl
+
+                    objectName: "batchAppRow"
+                    width: ListView.view.width
+                    text: appRow.label
+                    note: appRow.packageName
+                    onClicked: bar.launchApp(appRow.packageName, appRow.label)
+                }
+            }
+
+            Button {
+                objectName: "batchLaunchTyped"
+                width: appSearch.width
+                visible: appSearch.text.trim() !== ""
+                small: true
+                tone: "primary"
+                iconName: "play"
+                text: qsTr("Launch “%1” on each phone").arg(appSearch.text.trim())
+                onClicked: bar.launchApp(appSearch.text.trim(), "")
             }
         }
     }

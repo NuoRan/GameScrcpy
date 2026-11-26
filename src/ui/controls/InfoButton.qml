@@ -8,6 +8,8 @@ T.AbstractButton {
 
     property string title
     property string info
+    property Component extra: null
+    property color tint: Theme.colors.textTertiary
     property bool pinned: false
     property int delay: Theme.motion.infoDelay
     readonly property bool shown: bubble.visible
@@ -71,7 +73,7 @@ T.AbstractButton {
             name: "info"
             size: Theme.size.iconSmall
             color: control.pinned ? Theme.colors.accentText
-                                  : control.hovered ? Theme.colors.textSecondary : Theme.colors.textTertiary
+                                  : control.hovered ? Theme.colors.textSecondary : control.tint
         }
     }
 
@@ -130,6 +132,7 @@ T.AbstractButton {
             Text {
                 objectName: "bubbleText"
                 width: parent.width
+                visible: control.info !== ""
                 textFormat: Text.PlainText
                 text: control.info
                 color: Theme.colors.textSecondary
@@ -139,6 +142,12 @@ T.AbstractButton {
                 wrapMode: Text.Wrap
                 Accessible.role: Accessible.StaticText
                 Accessible.name: control.info
+            }
+
+            Loader {
+                width: parent.width
+                active: control.extra !== null && bubble.visible
+                sourceComponent: control.extra
             }
 
             Item {

@@ -63,6 +63,7 @@ qt_add_qml_module(GameScrcpy
         qml/FilesPage.qml
         qml/FilePrompts.qml
         qml/FolderSetting.qml
+        qml/FrameRateSetting.qml
         qml/Gallery.qml
         qml/GlobalSearchField.qml
         qml/GridOverlay.qml
@@ -143,6 +144,7 @@ qt_add_qml_module(GameScrcpy
         qml/SetupSteps.qml
         qml/ShortcutRow.qml
         qml/SliderSetting.qml
+        qml/SoundPlaceSetting.qml
         qml/SpeechSettings.qml
         qml/SponsorDialog.qml
         qml/StartPanel.qml

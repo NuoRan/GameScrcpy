@@ -11,6 +11,7 @@ T.Control {
     property string text
     property int checkState: Qt.Unchecked
     property bool tristate: false
+    property bool onPicture: false
     readonly property bool checked: control.checkState === Qt.Checked
     readonly property bool pressed: tap.pressed
 
@@ -70,9 +71,9 @@ T.Control {
         width: Theme.size.check
         height: Theme.size.check
         radius: Theme.radius.check
-        color: box.filled ? Theme.colors.accent : "transparent"
+        color: box.filled ? Theme.colors.accent : control.onPicture ? Theme.glass.checkOnPicture : "transparent"
         border.width: box.filled ? 0 : Theme.size.strokeBold
-        border.color: Theme.colors.strokeStrong
+        border.color: control.onPicture ? Theme.glass.checkOnPictureEdge : Theme.colors.strokeStrong
 
         Behavior on color {
             ColorAnimation {

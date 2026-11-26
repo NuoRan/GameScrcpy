@@ -395,6 +395,18 @@ QStringList UnavailableParts::sentences() const
     return lines;
 }
 
+QVariantList UnavailableParts::entries() const
+{
+    QVariantList list;
+    list.reserve(static_cast<qsizetype>(m_parts.size()));
+    for (const UnavailablePart& part : m_parts) {
+        list.append(QVariantMap{{QStringLiteral("feature"), partFeature(part.topic)},
+                                {QStringLiteral("reason"), partReason(part.code)},
+                                {QStringLiteral("sentence"), partSentence(part.topic, part.code)}});
+    }
+    return list;
+}
+
 std::optional<Advice> unavailablePartsAdvice(const UnavailableParts& parts)
 {
     if (parts.empty()) {

@@ -19,7 +19,6 @@ Dialog {
     alternativeCloses: false
     alternativeIcon: "reset"
     horizontalPadding: 0
-    topPadding: Theme.space.md - Theme.space.xxs
 
     contentItem: Flickable {
         id: scroller

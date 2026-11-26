@@ -199,6 +199,7 @@ private:
     void clipboardCut(qsizetype kept, qsizetype whole);
     void endClipboardReads();
     void applyScreen();
+    void applyWake();
     void applyOrientation();
     void applyLaunch();
     void applyMouse();
@@ -230,6 +231,7 @@ private:
     bool m_screenOff = false;
     bool m_phoneAwake = true;
     bool m_phoneDisplayOff = false;
+    bool m_wakePending = false;
     std::atomic<bool> m_autoScreenOff{false};
     std::atomic<bool> m_autoScreenOffPending{false};
     bool m_mouseReady = false;

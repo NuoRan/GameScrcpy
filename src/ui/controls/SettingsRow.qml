@@ -22,15 +22,19 @@ Item {
     property bool nested: false
     property bool wide: false
     property bool stack: false
+    property bool compact: false
     default property alias control: trailing.data
     property alias below: belowArea.data
     property alias tag: tagArea.data
 
-    readonly property int inset: Theme.size.settingRowPaddingH
+    readonly property int inset: compact ? 0 : Theme.size.settingRowPaddingH
     readonly property int lead: nested ? Theme.size.settingNest : inset
+    readonly property int padding: compact ? Theme.size.settingCompactPaddingV : Theme.size.settingRowPaddingV
+    readonly property int minimum: compact ? Theme.size.settingCompact : Theme.size.settingRow
     readonly property bool explainedInline: highlight !== "" && description !== ""
     readonly property bool stacked: stack || belowArea.visibleChildren.length > 0
-    readonly property real controlWidth: wide ? Theme.size.settingControlWide : Theme.size.settingControl
+    readonly property real controlWidth: compact ? trailing.implicitWidth
+                                                 : wide ? Theme.size.settingControlWide : Theme.size.settingControl
     readonly property real headHeight: stack ? texts.implicitHeight : Math.max(texts.implicitHeight, trailing.implicitHeight)
 
     signal resetRequested()
@@ -59,10 +63,10 @@ Item {
 
     implicitWidth: lead + texts.implicitWidth + Theme.space.lg + (stack ? 0 : controlWidth) + inset
     implicitHeight: stacked
-                    ? Theme.size.settingRowPaddingV + headHeight + Theme.space.md - Theme.space.xxs
+                    ? row.padding + headHeight + Theme.space.md - Theme.space.xxs
                       + (stack ? trailing.implicitHeight : 0) + (belowArea.visibleChildren.length > 0 ? belowArea.implicitHeight : 0)
-                      + Theme.size.settingRowPaddingV
-                    : Math.max(Theme.size.settingRow, headHeight + 2 * Theme.size.settingRowPaddingV)
+                      + row.padding
+                    : Math.max(row.minimum, headHeight + 2 * row.padding)
 
     Accessible.role: Accessible.Grouping
     Accessible.name: title
@@ -82,7 +86,7 @@ Item {
         anchors.right: parent.right
         anchors.leftMargin: row.lead
         anchors.rightMargin: row.stack ? row.inset : row.inset + Math.max(row.controlWidth, trailing.width) + Theme.space.lg
-        y: row.stacked ? Theme.size.settingRowPaddingV + (row.headHeight - height) / 2 : (row.height - height) / 2
+        y: row.stacked ? row.padding + (row.headHeight - height) / 2 : (row.height - height) / 2
         spacing: Theme.space.xxs
 
         Row {
@@ -226,8 +230,8 @@ Item {
         id: trailing
 
         x: row.stack ? row.lead : row.width - row.inset - width
-        y: row.stack ? Theme.size.settingRowPaddingV + row.headHeight + Theme.space.md - Theme.space.xxs
-                     : row.stacked ? Theme.size.settingRowPaddingV + (row.headHeight - height) / 2 : (row.height - height) / 2
+        y: row.stack ? row.padding + row.headHeight + Theme.space.md - Theme.space.xxs
+                     : row.stacked ? row.padding + (row.headHeight - height) / 2 : (row.height - height) / 2
         width: row.stack ? row.width - row.lead - row.inset : implicitWidth
         spacing: Theme.space.sm
     }
@@ -236,7 +240,7 @@ Item {
         id: belowArea
 
         x: row.lead
-        y: Theme.size.settingRowPaddingV + row.headHeight + Theme.space.md - Theme.space.xxs
+        y: row.padding + row.headHeight + Theme.space.md - Theme.space.xxs
            + (row.stack ? trailing.implicitHeight + Theme.space.md - Theme.space.xxs : 0)
         width: row.width - row.lead - row.inset
         spacing: Theme.space.sm

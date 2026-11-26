@@ -347,6 +347,7 @@ public:
             controller->m_phase = state.phase;
             controller->updatePadLink();
             if (state.phase == session::SessionPhase::Streaming) {
+                controller->applyWake();
                 controller->applyScreen();
                 controller->applyOrientation();
                 controller->applyStatus();
@@ -1287,6 +1288,7 @@ void SessionController::start(session::TransportChoice transport, const settings
     m_screenOff = false;
     m_phoneAwake = true;
     m_phoneDisplayOff = false;
+    m_wakePending = settings.display.wakeOnConnect;
     m_autoScreenOff.store(settings.display.screenOffWhileMirroring, std::memory_order_relaxed);
     m_autoScreenOffPending.store(m_autoScreenOff.load(std::memory_order_relaxed), std::memory_order_release);
     m_orientation = protocol::OrientationMode::Follow;
@@ -1599,8 +1601,20 @@ bool SessionController::screenOff() const noexcept
     return m_screenOff;
 }
 
+void SessionController::applyWake()
+{
+    if (!m_wakePending || (m_capabilities & protocol::Welcome::kScreenState) != 0) {
+        return;
+    }
+    m_wakePending = false;
+    pressKey(kKeyWake);
+}
+
 void SessionController::screenStateReported(bool awake, bool displayOff)
 {
+    if (std::exchange(m_wakePending, false) && !awake) {
+        pressKey(kKeyWake);
+    }
     if (awake == m_phoneAwake && displayOff == m_phoneDisplayOff) {
         return;
     }

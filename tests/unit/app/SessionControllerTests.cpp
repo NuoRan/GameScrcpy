@@ -96,6 +96,7 @@ Settings wantedSettings()
     settings.video.maxFps = 120;
     settings.video.bitrateKbps = 20'000;
     settings.audio.enabled = true;
+    settings.display.wakeOnConnect = false;
     return settings;
 }
 
@@ -648,6 +649,78 @@ TEST_CASE("R10: the screen stays on while mirroring unless the setting is on")
     CHECK_FALSE(settle([&rig] { return !rig.device().received<protocol::SetDisplayPower>().empty(); }, 1s));
 
     CHECK(rig.stop());
+}
+
+TEST_CASE("R12: a sleeping phone is woken once when it connects, and not again after a resumption")
+{
+    const Application application;
+    session::test::FakeServerOptions options;
+    options.welcome.capabilities |= protocol::Welcome::kDisplayPower | protocol::Welcome::kScreenState;
+    Rig rig(std::move(options));
+    Settings settings = wantedSettings();
+    settings.display.wakeOnConnect = true;
+    rig.controller().start(session::TransportChoice::AdbTunnel, settings);
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+
+    REQUIRE(rig.device().sendControl(protocol::ScreenState{.awake = false, .displayOff = false}));
+    REQUIRE(rig.device().waitForReceived<protocol::Key>(2, 10s));
+    const std::vector<protocol::Key> keys = rig.device().received<protocol::Key>();
+    REQUIRE(keys.size() == 2);
+    CHECK(keys[0].keycode == 224);
+    CHECK(keys[0].action == protocol::KeyAction::Down);
+    CHECK(keys[1].action == protocol::KeyAction::Up);
+
+    rig.device().dropControl();
+    REQUIRE(rig.device().waitForHandshakes(2, 20s));
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+    REQUIRE(rig.device().sendControl(protocol::ScreenState{.awake = false, .displayOff = false}));
+    CHECK_FALSE(rig.device().waitForReceived<protocol::Key>(3, 500ms));
+
+    CHECK(rig.stop());
+}
+
+TEST_CASE("R12: a lit phone is not woken when it connects")
+{
+    const Application application;
+    session::test::FakeServerOptions options;
+    options.welcome.capabilities |= protocol::Welcome::kDisplayPower | protocol::Welcome::kScreenState;
+    Rig rig(std::move(options));
+    Settings settings = wantedSettings();
+    settings.display.wakeOnConnect = true;
+    rig.controller().start(session::TransportChoice::AdbTunnel, settings);
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+
+    REQUIRE(rig.device().sendControl(protocol::ScreenState{.awake = true, .displayOff = false}));
+    REQUIRE(rig.device().sendControl(protocol::ScreenState{.awake = false, .displayOff = false}));
+    REQUIRE(settle([&rig] { return !rig.controller().phoneAwake(); }, 10s));
+    CHECK_FALSE(rig.device().waitForReceived<protocol::Key>(1, 500ms));
+
+    CHECK(rig.stop());
+}
+
+TEST_CASE("R12: a phone that does not report its screen gets the wake key once it streams, and only with the "
+          "setting on")
+{
+    const Application application;
+    {
+        Rig rig;
+        Settings settings = wantedSettings();
+        settings.display.wakeOnConnect = true;
+        rig.controller().start(session::TransportChoice::AdbTunnel, settings);
+        REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+        REQUIRE(rig.device().waitForReceived<protocol::Key>(2, 10s));
+        const std::vector<protocol::Key> keys = rig.device().received<protocol::Key>();
+        REQUIRE(keys.size() == 2);
+        CHECK(keys[0].keycode == 224);
+        CHECK(rig.stop());
+    }
+    {
+        Rig rig;
+        rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
+        REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+        CHECK_FALSE(rig.device().waitForReceived<protocol::Key>(1, 500ms));
+        CHECK(rig.stop());
+    }
 }
 
 TEST_CASE("R10: turning the screen off again still reaches a phone the reported state says is lit")

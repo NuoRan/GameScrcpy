@@ -21,6 +21,7 @@ SettingRow {
     SegmentedControl {
         id: segments
 
+        small: true
         model: row.options.map(option => row.labels[option] ?? String(option))
         currentIndex: row.options.indexOf(row.value)
         Accessible.name: segments.currentIndex >= 0 && segments.currentIndex < segments.model.length

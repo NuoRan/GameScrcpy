@@ -28,10 +28,6 @@ SettingRow {
         const facts = DeviceManager.linkFactsOf(device)
         return facts !== null ? facts.touchChoices : []
     }
-    readonly property string blockedText: options.filter(option => !available(option))
-                                                 .map(option => qsTr("%1: %2").arg(titleOf(option))
-                                                                              .arg(stateOf(option)?.reason ?? ""))
-                                                 .join("\n")
 
     signal confirmationWanted(var option)
 
@@ -81,7 +77,9 @@ SettingRow {
         id: segments
 
         objectName: "touchMethodSegments"
-        model: row.options.map(option => ({ text: row.titleOf(option), enabled: row.available(option) }))
+        small: true
+        model: row.options.map(option => ({ text: row.titleOf(option), enabled: row.available(option),
+                                            reason: row.stateOf(option)?.reason ?? "" }))
         currentIndex: row.options.indexOf(row.current)
         Accessible.name: row.options.indexOf(row.current) >= 0 ? row.titleOf(row.current) : row.title
         Accessible.description: row.title

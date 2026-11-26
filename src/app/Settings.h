@@ -356,6 +356,7 @@ struct Display {
     bool phoneStatus = false;
     bool cameraGlow = true;
     bool screenOffWhileMirroring = false;
+    bool wakeOnConnect = true;
     bool stayAwake = false;
     bool showTouches = false;
     EditingClose closeWhileEditing = EditingClose::Ask;
@@ -403,6 +404,10 @@ struct Display {
                    .description = GS_TRANSLATE_NOOP("Settings", "The picture, touches and keys keep working."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "screen off dark sleep power saving turn off while "
                                                              "mirroring"),
+                   .scope = Scope::Device});
+        v.boolean("wakeOnConnect", m.wakeOnConnect,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Turn the screen on when connecting"),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "wake screen on light up unlock connect start power on"),
                    .scope = Scope::Device});
         v.boolean("stayAwake", m.stayAwake,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Keep the phone awake while mirroring"),

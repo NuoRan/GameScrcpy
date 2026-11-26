@@ -78,6 +78,9 @@ QtObject {
     final readonly property int fieldSmall: 28
     final readonly property int fieldPadding: 10
     final readonly property int fieldWidth: 200
+    final readonly property int selectWidth: 180
+    final readonly property int rangeNumber: 96
+    final readonly property int bitrateField: 110
     final readonly property int keyCaptureWidth: 260
     final readonly property int codeCellWidth: 36
     final readonly property int codeCellHeight: 44
@@ -172,6 +175,8 @@ QtObject {
     final readonly property int settingRow: 52
     final readonly property int settingRowPaddingH: 18
     final readonly property int settingRowPaddingV: 10
+    final readonly property int settingCompact: 40
+    final readonly property int settingCompactPaddingV: 6
     final readonly property int settingControl: 300
     final readonly property int settingControlWide: 360
     final readonly property int settingNest: 34
@@ -234,8 +239,52 @@ QtObject {
     final readonly property int taskbar: 40
     final readonly property int systemToast: 364
     final readonly property int appIcon: 48
+    final readonly property int appColumns: 6
+    final readonly property int appGapH: 10
+    final readonly property int appGapV: 18
+    final readonly property int appTilePadV: 10
+    final readonly property int appTilePadH: 4
+    final readonly property int appTileGap: 7
+    final readonly property int appLabel: 110
+    final readonly property int appSearch: 260
+    final readonly property int appMenu: 220
+    final readonly property int appsDialogWidth: 900
+    final readonly property int appsDialogHeight: 680
+    final readonly property int filesDialogWidth: 960
+    final readonly property int filesDialogHeight: 700
+    final readonly property int filePlaces: 190
+    final readonly property int fileHeader: 30
+    final readonly property int fileIconColumn: 28
+    final readonly property int fileSizeColumn: 90
+    final readonly property int fileTimeColumn: 130
+    final readonly property int syncDialogWidth: 520
+    final readonly property int syncRow: 42
+    final readonly property int syncListRows: 5
     final readonly property int qr: 168
     final readonly property int fileRow: 38
     final readonly property int phoneBezel: 9
+    final readonly property int heroThumb: 214
+    final readonly property int heroThumbNarrow: 170
+    final readonly property int heroSideThumb: 560
+    final readonly property int heroWideHeight: 330
+    final readonly property int thumbShade: 64
+    final readonly property int bentoRow: 204
+    final readonly property int bentoMin: 240
+    final readonly property int bentoColumns: 4
+    final readonly property int sparkSamples: 12
+    final readonly property int devicesNarrow: 720
+    final readonly property int devicesPadH: 26
+    final readonly property int devicesPadV: 22
+    final readonly property int devicesPadNarrow: 18
+    final readonly property int addPanel: 420
+    final readonly property int addPanelRight: 22
+    final readonly property int addPanelTop: 66
+    final readonly property int emptyArtWidth: 240
+    final readonly property int emptyArtHeight: 140
+    final readonly property real emptyArtStroke: 2.5
+    final readonly property int batchBar: 48
+    final readonly property int batchProgress: 560
+    final readonly property int batchJobs: 240
+    final readonly property int batchAppPicker: 320
     final readonly property int galleryWidth: 1280
 }

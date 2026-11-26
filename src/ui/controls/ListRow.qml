@@ -11,6 +11,7 @@ T.AbstractButton {
     property color iconColor: control.sideNav && control.current ? Theme.colors.accentText : Theme.colors.textSecondary
     property string tileTone
     property string detail
+    property string note
     property bool current: false
     property bool sideNav: false
     property bool tree: false
@@ -68,6 +69,16 @@ T.AbstractButton {
                 text: control.text
                 font: control.font
                 color: control.enabled ? Theme.colors.textPrimary : Theme.colors.textDisabled
+                elide: Text.ElideRight
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: control.note !== ""
+                textFormat: Text.PlainText
+                text: control.note
+                font: Theme.type.cap.figures
+                color: Theme.colors.textTertiary
                 elide: Text.ElideRight
             }
         }

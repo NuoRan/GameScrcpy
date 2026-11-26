@@ -17,7 +17,9 @@ SettingsRow {
     readonly property bool ownValue: deviceValues !== undefined && deviceValues[path] !== undefined
     readonly property var value: ownValue ? deviceValues[path] : globalValue
     property var relatedPaths: []
-    readonly property bool matched: (!SettingsCatalog.searching || SettingsCatalog.hits[path] === true
+    property bool searched: true
+    readonly property bool searching: searched && SettingsCatalog.searching
+    readonly property bool matched: (!searching || SettingsCatalog.hits[path] === true
                                      || relatedPaths.some(other => SettingsCatalog.hits[other] === true))
                                     && (device === "" || (entry?.perDevice ?? false))
     readonly property bool changed: device === "" ? entry !== undefined && value !== undefined && value !== entry.defaultValue
@@ -49,22 +51,27 @@ SettingsRow {
     width: parent ? parent.width : implicitWidth
     property bool shown: true
     visible: matched && shown
-    divider: {
-        const siblings = parent ? parent.visibleChildren : []
-        for (let i = 0; i < siblings.length; ++i) {
-            if ((siblings[i] as SettingRow) !== null)
-                return siblings[i] !== row
-        }
-        return false
-    }
     title: entry ? entry.title : path
     description: entry ? entry.description : ""
-    note: [ownValue ? qsTr("Global default: %1").arg(globalText) : "", fact].filter(text => text !== "").join(" · ")
+    note: {
+        const scope = device === "" ? ""
+                      : ownValue ? qsTr("Set for this phone · global %1").arg(globalText)
+                                 : qsTr("Follows global: %1").arg(globalText)
+        return [scope, fact].filter(text => text !== "").join(" · ")
+    }
     overridden: ownValue
-    phoneMarks: device !== "" ? [] : (DeviceManager.deviceOverrides[path] ?? []).map(own => ({
-        deviceId: own.deviceId, name: own.name, text: qsTr("%1 set its own").arg(own.name)
-    }))
+    resetText: qsTr("Back to global")
+    phoneMarks: {
+        if (device !== "")
+            return []
+        const own = DeviceManager.deviceOverrides[path] ?? []
+        if (own.length === 0)
+            return []
+        return [{ deviceId: own[0].deviceId, name: own[0].name,
+                  text: own.length === 1 ? qsTr("%1 set its own").arg(own[0].name)
+                                         : qsTr("%n phones set their own", "", own.length) }]
+    }
     onMarkActivated: mark => PhoneSettings.open(mark.deviceId, mark.name, "")
-    highlight: SettingsCatalog.searching ? SettingsCatalog.query : ""
+    highlight: searching ? SettingsCatalog.query : ""
     onResetRequested: forget()
 }

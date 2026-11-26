@@ -306,9 +306,19 @@ TEST_CASE("R12: a part of the phone that cannot be used says which feature is lo
     CHECK(sentences[1].contains(QStringLiteral("battery")));
     CHECK(sentences[0] != sentences[1]);
 
+    const QVariantList entries = parts.entries();
+    REQUIRE(entries.size() == 2);
+    for (qsizetype index = 0; index < entries.size(); ++index) {
+        const QVariantMap entry = entries[index].toMap();
+        CHECK_FALSE(entry.value(QStringLiteral("feature")).toString().isEmpty());
+        CHECK(sentences[index].startsWith(entry.value(QStringLiteral("feature")).toString()));
+        CHECK(entry.value(QStringLiteral("sentence")).toString() == sentences[index]);
+    }
+
     parts.clear();
     CHECK(parts.empty());
     CHECK(parts.sentences().isEmpty());
+    CHECK(parts.entries().isEmpty());
 }
 
 TEST_CASE("R12: a part's sentence carries the reason when the phone denied a permission or is too old, and no "

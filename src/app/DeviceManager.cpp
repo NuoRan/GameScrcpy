@@ -965,7 +965,7 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
     case WatchRole:
         return watchOnly(row.serial);
     case UnavailableRole:
-        return row.refusals.partSentences();
+        return row.refusals.partEntries();
     case SourceRole:
         return rowSourceName(row.source);
     case InstanceRole:

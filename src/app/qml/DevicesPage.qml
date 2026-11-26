@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
@@ -17,10 +18,30 @@ Item {
     property bool networkWanted: false
     readonly property bool listShown: !toolDialog.visible
     property string syncSerial
+    property var counts: ({ phones: 0, captures: 0, boxes: 0 })
     readonly property Item headerLast: pairButton
-    readonly property bool narrow: list.columns < 2
-    readonly property real columnWidth: Math.min(page.width - 2 * Theme.size.panelPaddingH, Theme.size.contentMaxWidth)
-    readonly property real columnX: Math.max(Theme.size.panelPaddingH, (page.width - page.columnWidth) / 2)
+    readonly property bool narrow: page.width < Theme.size.devicesNarrow
+    readonly property real padH: page.narrow ? Theme.size.devicesPadNarrow : Theme.size.devicesPadH
+    readonly property real padV: page.narrow ? Theme.size.devicesPadNarrow : Theme.size.devicesPadV
+    readonly property real columnWidth: page.width - 2 * page.padH
+    readonly property real columnX: page.padH
+    readonly property string summary: {
+        if (DeviceManager.batch.selecting)
+            return qsTr("%n selected", "", DeviceManager.batch.selected.length)
+        if (DeviceManager.deviceCount === 0)
+            return qsTr("No device yet")
+        const parts = []
+        if (page.counts.phones > 0)
+            parts.push(qsTr("%n phone(s)", "", page.counts.phones))
+        if (page.counts.captures > 0)
+            parts.push(qsTr("%n capture card(s)", "", page.counts.captures))
+        if (page.counts.boxes > 0)
+            parts.push(qsTr("%n board(s)", "", page.counts.boxes))
+        if (DeviceManager.mirroringCount > 0)
+            parts.push(DeviceManager.deviceCount === 1 ? qsTr("Mirroring")
+                                                         : qsTr("%n mirroring", "", DeviceManager.mirroringCount))
+        return parts.join(" · ")
+    }
 
     onListShownChanged: {
         if (!page.listShown) {
@@ -45,7 +66,6 @@ Item {
 
     function startPairing() {
         toolDialog.close()
-        AppSettings.wirelessCollapsed = false
         page.pairingWanted = true
         page.settlePairing()
     }
@@ -61,7 +81,6 @@ Item {
 
     function showNetwork() {
         toolDialog.close()
-        AppSettings.wirelessCollapsed = false
         page.networkWanted = true
         page.settleNetwork()
     }
@@ -71,149 +90,48 @@ Item {
             return
         page.networkWanted = false
         addPanel.open()
+        if (addPanel.wireless !== null)
+            addPanel.wireless.choose(2)
     }
 
     function openCaptureSheet(serial: string): bool {
         return captureSheet.show(serial)
     }
 
-    component DevicesFooter: Column {
-        id: footer
-
-        required property bool listed
-        readonly property var others: DeviceManager.otherVideoDevices
-
-        spacing: Theme.size.pageSection
-
-        onHeightChanged: list.relink()
-
-        NearbyRow {
-            width: footer.width
+    function recount() {
+        const found = { phones: 0, captures: 0, boxes: 0 }
+        for (const card of list.liveCards()) {
+            if (card.isCapture)
+                ++found.captures
+            else if (card.isProvided)
+                ++found.boxes
+            else
+                ++found.phones
         }
-
-        Card {
-            id: otherVideo
-
-            objectName: "otherVideo"
-            width: footer.width
-            visible: footer.others.length > 0
-            topPadding: Theme.space.sm + Theme.space.xxs
-            bottomPadding: Theme.space.sm + Theme.space.xxs
-            horizontalPadding: Theme.space.lg
-
-            ColumnLayout {
-                width: otherVideo.availableWidth
-                spacing: Theme.space.sm
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.space.md
-
-                    Tile {
-                        iconName: "camera"
-                    }
-
-                    Text {
-                        textFormat: Text.PlainText
-                        text: qsTr("Other video devices")
-                        color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.label.size
-                        font.weight: Font.DemiBold
-                    }
-
-                    InfoButton {
-                        objectName: "otherVideoInfo"
-                        title: qsTr("Other video devices")
-                        info: footer.others.every(other => other.hidden === true)
-                              ? qsTr("You hid these because they are not capture cards. Choose Treat as capture card "
-                                     + "to bring one back.")
-                              : qsTr("Their names do not look like a capture card, so some webcams start out here. "
-                                     + "Choose Treat as capture card to bring one back.")
-                    }
-
-                    Text {
-                        objectName: "otherVideoNames"
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                        text: footer.others.map(other => other.name).join(" · ")
-                        color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
-                        elide: Text.ElideRight
-                    }
-
-                    Button {
-                        objectName: "otherVideoToggle"
-                        small: true
-                        tone: "ghost"
-                        iconName: AppSettings.otherVideoExpanded ? "chevron-up" : "chevron-down"
-                        text: AppSettings.otherVideoExpanded ? qsTr("Collapse") : qsTr("Expand")
-                        onClicked: AppSettings.otherVideoExpanded = !AppSettings.otherVideoExpanded
-                    }
-                }
-
-                Repeater {
-                    model: AppSettings.otherVideoExpanded ? footer.others : []
-
-                    delegate: RowLayout {
-                        id: entry
-
-                        required property var modelData
-
-                        objectName: "otherVideoDevice"
-                        Layout.fillWidth: true
-                        spacing: Theme.space.md
-
-                        Item {
-                            implicitWidth: Theme.size.tile
-                            implicitHeight: Theme.size.controlSmall
-
-                            Icon {
-                                anchors.centerIn: parent
-                                name: "camera"
-                                size: Theme.size.iconSmall
-                                color: Theme.colors.textSecondary
-                            }
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            textFormat: Text.PlainText
-                            text: entry.modelData.name
-                            color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.label.size
-                            elide: Text.ElideRight
-                        }
-
-                        Button {
-                            objectName: "treatAsCaptureCard"
-                            small: true
-                            tone: "ghost"
-                            text: qsTr("Treat as capture card")
-                            onClicked: DeviceManager.showCaptureCard(entry.modelData.serial)
-                        }
-                    }
-                }
-            }
-        }
-
+        page.counts = found
     }
 
-    component NearbyRow: Card {
+    component FoldCard: Card {
+        topPadding: Theme.space.md - Theme.space.xxs
+        bottomPadding: Theme.space.md - Theme.space.xxs
+        leftPadding: Theme.space.md + Theme.space.xxs
+        rightPadding: Theme.space.md + Theme.space.xxs
+    }
+
+    component NearbyRow: FoldCard {
         id: nearbyCard
 
         readonly property NearbyPhones phones: WirelessController.nearbyPhones
 
         objectName: "nearbyPhones"
         visible: nearbyCard.phones !== null && nearbyCard.phones.count > 0
-        topPadding: Theme.space.sm + Theme.space.xxs
-        bottomPadding: Theme.space.sm + Theme.space.xxs
-        horizontalPadding: Theme.space.lg
 
         RowLayout {
             width: nearbyCard.availableWidth
             spacing: Theme.space.md
 
             Tile {
+                small: true
                 iconName: "wifi"
                 tone: "azure"
             }
@@ -222,26 +140,12 @@ Item {
                 textFormat: Text.PlainText
                 text: qsTr("Nearby phones")
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.label.size
-                font.weight: Font.DemiBold
+                font: Theme.type.label.font
             }
 
-            Rectangle {
-                implicitWidth: Math.max(height, nearbyCount.implicitWidth + Theme.space.sm)
-                implicitHeight: Theme.size.iconSmall
-                radius: height / 2
-                color: Theme.glass.chip
-
-                Text {
-                    id: nearbyCount
-
-                    anchors.centerIn: parent
-                    textFormat: Text.PlainText
-                    text: nearbyCard.phones !== null ? String(nearbyCard.phones.count) : ""
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.badge.size
-                    font.weight: Theme.type.badge.weight
-                }
+            Badge {
+                neutral: true
+                text: nearbyCard.phones !== null ? String(nearbyCard.phones.count) : ""
             }
 
             Item {
@@ -259,52 +163,19 @@ Item {
                     required property bool pairing
 
                     objectName: "nearbyPhone"
-                    spacing: Theme.space.xs
+                    spacing: Theme.space.md
 
-                    Rectangle {
+                    Chip {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: nearbyLabel.implicitWidth + 2 * Theme.space.md
-                        height: Theme.size.controlSmall
-                        radius: height / 2
-                        color: Theme.glass.chip
-
-                        Row {
-                            id: nearbyLabel
-
-                            anchors.centerIn: parent
-                            spacing: Theme.space.xs + Theme.space.xxs
-
-                            Icon {
-                                anchors.verticalCenter: parent.verticalCenter
-                                name: "smartphone"
-                                size: Theme.size.iconTiny
-                                color: Theme.colors.textSecondary
-                            }
-
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                textFormat: Text.PlainText
-                                text: nearby.name !== "" ? nearby.name : nearby.address
-                                color: Theme.colors.textPrimary
-                                font.pixelSize: Theme.type.caption.size
-                                font.weight: Font.DemiBold
-                            }
-
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                visible: nearby.name !== ""
-                                textFormat: Text.PlainText
-                                text: nearby.address
-                                color: Theme.colors.textTertiary
-                                font.pixelSize: Theme.type.caption.size
-                                font.family: Theme.type.monoFamily
-                            }
-                        }
+                        large: true
+                        iconName: "phone"
+                        text: nearby.name !== "" ? nearby.name : nearby.address
+                        note: nearby.name !== "" ? nearby.address : ""
                     }
 
                     Button {
                         anchors.verticalCenter: parent.verticalCenter
-                        small: true
+                        tiny: true
                         text: nearby.pairing ? qsTr("Pair") : qsTr("Connect")
                         onClicked: {
                             if (nearby.pairing)
@@ -318,81 +189,87 @@ Item {
         }
     }
 
-    PageHeader {
-        id: header
+    component OtherVideoRow: FoldCard {
+        id: otherVideo
 
-        x: page.columnX
-        y: Theme.size.panelPaddingV
-        width: page.columnWidth
-        title: qsTr("Devices")
-        summary: DeviceManager.deviceCount === 0 ? ""
-                 : DeviceManager.mirroringCount > 0
-                   ? qsTr("%n device(s)", "", DeviceManager.deviceCount) + " · "
-                     + qsTr("%n mirroring", "", DeviceManager.mirroringCount)
-                   : qsTr("%n device(s)", "", DeviceManager.deviceCount)
+        readonly property var others: DeviceManager.otherVideoDevices
 
-        Button {
-            objectName: "gridButton"
-            visible: !page.narrow
-            tone: "ghost"
-            enabled: gridCommand.enabled
-            iconName: "layout-grid"
-            text: qsTr("Grid")
-            onClicked: gridCommand.trigger()
-        }
+        objectName: "otherVideo"
+        visible: otherVideo.others.length > 0
 
-        Button {
-            objectName: "tileButton"
-            visible: !page.narrow
-            tone: "ghost"
-            enabled: tileCommand.enabled
-            iconName: "sidebar"
-            text: tileCommand.title
-            onClicked: tileCommand.trigger()
-        }
+        ColumnLayout {
+            width: otherVideo.availableWidth
+            spacing: Theme.space.sm
 
-        Button {
-            id: headerMore
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.space.md
 
-            objectName: "devicesMore"
-            visible: page.narrow
-            tone: "ghost"
-            iconName: "ellipsis"
-            toolTip: qsTr("More")
-            onClicked: headerMenu.open()
-
-            Menu {
-                id: headerMenu
-
-                x: headerMore.width - width
-                y: headerMore.height + Theme.space.xs
-
-                MenuItem {
-                    objectName: "gridMenuItem"
-                    enabled: gridCommand.enabled
-                    iconName: "layout-grid"
-                    text: qsTr("Grid")
-                    onTriggered: gridCommand.trigger()
+                Tile {
+                    small: true
+                    iconName: "camera"
                 }
 
-                MenuItem {
-                    objectName: "tileWindows"
-                    enabled: tileCommand.enabled
-                    iconName: tileCommand.icon
-                    text: tileCommand.title
-                    onTriggered: tileCommand.trigger()
+                Text {
+                    textFormat: Text.PlainText
+                    text: qsTr("Other video devices")
+                    color: Theme.colors.textPrimary
+                    font: Theme.type.label.font
+                }
+
+                InfoButton {
+                    objectName: "otherVideoInfo"
+                    title: qsTr("Other video devices")
+                    info: otherVideo.others.every(other => other.hidden === true)
+                          ? qsTr("You hid these because they are not capture cards. Choose Treat as capture card "
+                                 + "to bring one back.")
+                          : qsTr("Their names do not look like a capture card, so some webcams start out here. "
+                                 + "Choose Treat as capture card to bring one back.")
+                }
+
+                Text {
+                    objectName: "otherVideoNames"
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    text: otherVideo.others.map(other => other.name).join("、")
+                    color: Theme.colors.textTertiary
+                    font: Theme.type.cap.font
+                    elide: Text.ElideRight
+                }
+
+                Button {
+                    objectName: "otherVideoToggle"
+                    tiny: true
+                    tone: "ghost"
+                    iconName: AppSettings.otherVideoExpanded ? "cu" : "cd"
+                    text: AppSettings.otherVideoExpanded ? qsTr("Collapse") : qsTr("Expand")
+                    onClicked: AppSettings.otherVideoExpanded = !AppSettings.otherVideoExpanded
                 }
             }
-        }
 
-        Button {
-            id: pairButton
+            Repeater {
+                model: AppSettings.otherVideoExpanded ? otherVideo.others : []
 
-            objectName: "devicesPair"
-            tone: "primary"
-            iconName: "plus"
-            text: qsTr("Add device")
-            onClicked: Commands.trigger("wireless.pair")
+                delegate: ListRow {
+                    id: entry
+
+                    required property var modelData
+
+                    objectName: "otherVideoDevice"
+                    Layout.fillWidth: true
+                    iconName: "camera"
+                    text: entry.modelData.name
+
+                    Button {
+                        objectName: "treatAsCaptureCard"
+                        anchors.verticalCenter: parent.verticalCenter
+                        tiny: true
+                        tone: "ghost"
+                        text: qsTr("Treat as capture card")
+                        onClicked: DeviceManager.showCaptureCard(entry.modelData.serial)
+                    }
+                }
+            }
         }
     }
 
@@ -421,66 +298,23 @@ Item {
         command: "adb.retry"
     }
 
-    Column {
-        id: alerts
-
-        x: page.columnX
-        width: page.columnWidth
-        anchors.top: header.bottom
-        anchors.topMargin: Theme.space.xl
-        spacing: Theme.space.md
-
-        InlineAlert {
-            width: parent.width
-            visible: DeviceManager.setupProblem !== ""
-            tone: "warn"
-            title: DeviceManager.setupProblem
-            detail: DeviceManager.setupAction
-            technicalDetail: DeviceManager.setupDetail
-            actionText: DeviceManager.canRetryAdb ? qsTr("Retry") : ""
-            actionEnabled: retryCommand.enabled
-            onActionTriggered: retryCommand.trigger()
-        }
-
-        InlineAlert {
-            width: parent.width
-            visible: DeviceManager.captureDevicesProblem !== ""
-            tone: "warn"
-            title: DeviceManager.captureDevicesProblem
-        }
-
-        InlineAlert {
-            width: parent.width
-            visible: DeviceManager.renderNotice !== ""
-            tone: "info"
-            title: DeviceManager.renderNotice
-            detail: DeviceManager.renderDetail
-        }
-
-        InlineAlert {
-            objectName: "usbCandidates"
-            width: parent.width
-            visible: DeviceManager.usbCandidates > 0
-            tone: "info"
-            title: qsTr("%n USB device(s) may be a phone that Windows cannot tell apart", "",
-                        DeviceManager.usbCandidates)
-            detail: qsTr("These devices have only a vendor interface and the WinUSB driver, as some phones do without adb; GameScrcpy leaves them out of the list until one of them answers as a phone.")
-        }
-    }
-
     Flickable {
         id: list
 
         readonly property int count: cards.count
         readonly property Item footerItem: footerArea
         readonly property Item headerItem: emptyState
-        readonly property real gap: Theme.size.pageGap
-        readonly property int columns: Math.max(1, Math.min(Theme.size.tileColumnsMax,
-                                                             Math.floor((page.columnWidth + gap)
-                                                                        / (Theme.size.tileMinWidth + gap))))
+        readonly property real gap: Theme.space.md
+        readonly property int columns: page.narrow ? 1
+                                       : Math.max(2, Math.min(Theme.size.bentoColumns,
+                                                              Math.floor((page.columnWidth + gap)
+                                                                         / (Theme.size.bentoMin + gap))))
         readonly property real cell: (page.columnWidth - (columns - 1) * gap) / columns
-        readonly property bool featuring: cards.count > 0 && cards.leading !== null && cards.leading.connected
-                                          && columns >= 2
+        readonly property DeviceCard leading: cards.count > 0 ? cards.itemAt(0) as DeviceCard : null
+        readonly property bool featuring: leading !== null && leading.isPhone
+                                          && (leading.connected || (leading.thumbnail !== null
+                                                                    && leading.thumbnail !== undefined))
+        readonly property bool single: cards.count === 1 && featuring && !page.narrow
         readonly property var plan: {
             const heights = []
             for (let index = 0; index < cards.count; ++index) {
@@ -488,7 +322,7 @@ Item {
                 heights.push(card !== null ? card.implicitHeight : 0)
             }
             return BentoLayout.arrange(cards.count, list.columns, list.cell, list.gap, list.featuring, heights,
-                                       Theme.size.tileMinHeight)
+                                       page.narrow ? 0 : Theme.size.bentoRow)
         }
         property var chained: []
 
@@ -513,20 +347,16 @@ Item {
 
         function relink() {
             list.chained = TabOrder.chain(page.headerLast, list.liveCards(), list.footerItem, list.chained)
+            page.recount()
         }
 
         function positionViewAtEnd() {
             list.contentY = Math.max(0, list.contentHeight - list.height)
         }
 
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: alerts.bottom
-        anchors.bottom: batchBar.top
-        anchors.topMargin: Theme.space.xl
-        anchors.bottomMargin: batchBar.shown ? Theme.space.md : 0
+        anchors.fill: parent
         contentWidth: width
-        contentHeight: content.height + Theme.size.panelPaddingV
+        contentHeight: Math.max(content.height + 2 * page.padV, height)
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
@@ -545,14 +375,136 @@ Item {
             id: content
 
             x: page.columnX
+            y: page.padV
             width: page.columnWidth
-            spacing: Theme.size.pageSection
+            height: Math.max(implicitHeight, list.height - 2 * page.padV)
+
+            PageHeader {
+                id: header
+
+                width: parent.width
+                title: qsTr("Devices")
+                summary: page.summary
+
+                Button {
+                    objectName: "gridButton"
+                    visible: !page.narrow && DeviceManager.deviceCount > 1
+                    small: true
+                    tone: "ghost"
+                    enabled: gridCommand.enabled
+                    iconName: "grid"
+                    text: qsTr("Grid")
+                    onClicked: gridCommand.trigger()
+                }
+
+                Button {
+                    objectName: "tileButton"
+                    visible: !page.narrow && DeviceManager.deviceCount > 1
+                    small: true
+                    tone: "ghost"
+                    enabled: tileCommand.enabled
+                    iconName: "layout"
+                    text: qsTr("Tile mirror windows")
+                    onClicked: tileCommand.trigger()
+                }
+
+                Button {
+                    id: headerMore
+
+                    objectName: "devicesMore"
+                    visible: page.narrow
+                    small: true
+                    tone: "ghost"
+                    iconName: "dots"
+                    toolTip: qsTr("More")
+                    onClicked: headerMenu.popup(headerMore, headerMore.width - headerMenu.width,
+                                                headerMore.height + Theme.space.xs)
+
+                    Menu {
+                        id: headerMenu
+
+                        MenuItem {
+                            objectName: "gridMenuItem"
+                            enabled: gridCommand.enabled
+                            iconName: "grid"
+                            text: qsTr("Grid")
+                            onTriggered: gridCommand.trigger()
+                        }
+
+                        MenuItem {
+                            objectName: "tileWindows"
+                            enabled: tileCommand.enabled
+                            iconName: "layout"
+                            text: qsTr("Tile mirror windows")
+                            onTriggered: tileCommand.trigger()
+                        }
+                    }
+                }
+
+                Button {
+                    id: pairButton
+
+                    objectName: "devicesPair"
+                    small: true
+                    tone: "primary"
+                    iconName: "plus"
+                    text: qsTr("Add device")
+                    onClicked: Commands.trigger("wireless.pair")
+                }
+            }
+
+            Column {
+                id: alerts
+
+                width: parent.width
+                topPadding: visibleChildren.length > 0 ? Theme.space.lg : 0
+                spacing: Theme.space.md
+
+                InlineAlert {
+                    width: parent.width
+                    visible: DeviceManager.setupProblem !== ""
+                    tone: "warn"
+                    title: DeviceManager.setupProblem
+                    detail: DeviceManager.setupAction
+                    technicalDetail: DeviceManager.setupDetail
+                    actionText: DeviceManager.canRetryAdb ? qsTr("Retry") : ""
+                    actionEnabled: retryCommand.enabled
+                    onActionTriggered: retryCommand.trigger()
+                }
+
+                InlineAlert {
+                    width: parent.width
+                    visible: DeviceManager.captureDevicesProblem !== ""
+                    tone: "warn"
+                    title: DeviceManager.captureDevicesProblem
+                }
+
+                InlineAlert {
+                    width: parent.width
+                    visible: DeviceManager.renderNotice !== ""
+                    tone: "info"
+                    title: DeviceManager.renderNotice
+                    detail: DeviceManager.renderDetail
+                }
+
+                InlineAlert {
+                    objectName: "usbCandidates"
+                    width: parent.width
+                    visible: DeviceManager.usbCandidates > 0
+                    tone: "info"
+                    title: qsTr("%n USB device(s) may be a phone that Windows cannot tell apart", "",
+                                DeviceManager.usbCandidates)
+                    detail: qsTr("These devices have only a vendor interface and the WinUSB driver, as some phones do without adb; GameScrcpy leaves them out of the list until one of them answers as a phone.")
+                }
+            }
 
             Item {
                 id: emptyState
 
                 width: parent.width
-                height: visible ? emptyColumn.implicitHeight + 2 * Theme.space.x4l : 0
+                height: visible ? Math.max(emptyColumn.implicitHeight,
+                                           content.height - header.height - alerts.height - footerArea.height
+                                           - Theme.space.md) : 0
                 visible: cards.count === 0 && DeviceManager.adbReady
 
                 Column {
@@ -561,11 +513,105 @@ Item {
                     anchors.centerIn: parent
                     spacing: Theme.space.md
 
-                    Icon {
+                    Shape {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        name: "smartphone"
-                        size: Theme.size.iconHero
-                        color: Theme.colors.textTertiary
+                        width: Theme.size.emptyArtWidth
+                        height: Theme.size.emptyArtHeight
+                        preferredRendererType: Shape.CurveRenderer
+
+                        ShapePath {
+                            strokeColor: Theme.colors.textTertiary
+                            strokeWidth: Theme.size.emptyArtStroke
+                            fillColor: "transparent"
+
+                            PathRectangle {
+                                x: 20
+                                y: 20
+                                width: 62
+                                height: 110
+                                radius: 12
+                            }
+                        }
+
+                        ShapePath {
+                            strokeWidth: -1
+                            fillColor: Theme.glass.chip
+
+                            PathRectangle {
+                                x: 30
+                                y: 34
+                                width: 42
+                                height: 74
+                                radius: 4
+                            }
+                        }
+
+                        ShapePath {
+                            strokeColor: Theme.colors.textTertiary
+                            strokeWidth: Theme.size.emptyArtStroke
+                            strokeStyle: ShapePath.DashLine
+                            dashPattern: [2, 2.4]
+                            fillColor: "transparent"
+                            startX: 51
+                            startY: 130
+
+                            PathCubic {
+                                x: 130
+                                y: 112
+                                control1X: 51
+                                control1Y: 150
+                                control2X: 120
+                                control2Y: 150
+                            }
+                        }
+
+                        ShapePath {
+                            strokeColor: Theme.colors.textTertiary
+                            strokeWidth: Theme.size.emptyArtStroke
+                            fillColor: "transparent"
+
+                            PathRectangle {
+                                x: 120
+                                y: 30
+                                width: 110
+                                height: 76
+                                radius: 8
+                            }
+                        }
+
+                        ShapePath {
+                            strokeWidth: -1
+                            fillColor: Theme.glass.accentWash
+
+                            PathRectangle {
+                                x: 130
+                                y: 40
+                                width: 90
+                                height: 56
+                                radius: 4
+                            }
+                        }
+
+                        ShapePath {
+                            strokeColor: Theme.colors.textTertiary
+                            strokeWidth: Theme.size.emptyArtStroke
+                            fillColor: "transparent"
+                            startX: 160
+                            startY: 122
+
+                            PathLine {
+                                x: 190
+                                y: 122
+                            }
+                            PathMove {
+                                x: 175
+                                y: 106
+                            }
+                            PathLine {
+                                x: 175
+                                y: 122
+                            }
+                        }
                     }
 
                     Text {
@@ -573,12 +619,12 @@ Item {
                         textFormat: Text.PlainText
                         text: qsTr("No phone yet")
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.subtitle.size
-                        font.weight: Theme.type.subtitle.weight
+                        font: Theme.type.sub.font
                     }
 
                     Row {
                         anchors.horizontalCenter: parent.horizontalCenter
+                        topPadding: Theme.space.xs
                         spacing: Theme.space.sm
 
                         Button {
@@ -591,7 +637,7 @@ Item {
 
                         Button {
                             tone: "ghost"
-                            iconName: "circle-help"
+                            iconName: "help"
                             text: qsTr("How to turn on USB debugging")
                             onClicked: SetupGuide.open(1, "", "")
                         }
@@ -603,13 +649,11 @@ Item {
                 id: bento
 
                 width: parent.width
-                height: list.plan.height
+                height: visible ? list.plan.height + Theme.space.lg + Theme.space.xxs : 0
                 visible: cards.count > 0
 
                 Repeater {
                     id: cards
-
-                    readonly property DeviceCard leading: count > 0 ? itemAt(0) as DeviceCard : null
 
                     model: DeviceManager.sorted
                     onCountChanged: {
@@ -625,9 +669,12 @@ Item {
                         readonly property var place: list.plan.places[deviceCard.index] ?? null
 
                         objectName: "deviceCard"
-                        featured: deviceCard.index === 0 && list.featuring
+                        featured: deviceCard.index === 0 && list.featuring && !list.single
+                        wide: deviceCard.index === 0 && list.single
+                        row: page.narrow
+                        selectable: DeviceManager.batch.selecting
                         x: deviceCard.place !== null ? deviceCard.place.x : 0
-                        y: deviceCard.place !== null ? deviceCard.place.y : 0
+                        y: Theme.space.lg + Theme.space.xxs + (deviceCard.place !== null ? deviceCard.place.y : 0)
                         width: deviceCard.place !== null ? deviceCard.place.width : list.cell
                         height: deviceCard.place !== null ? deviceCard.place.height : implicitHeight
                         onCaptureSettingsRequested: captureSheet.show(deviceCard.serial)
@@ -640,19 +687,17 @@ Item {
                         Component.onCompleted: list.relink()
 
                         Behavior on x {
-                            enabled: !Theme.reducedMotion
-
-                            SpringAnimation {
-                                spring: Theme.motion.springSnapStrength
-                                damping: Theme.motion.springSnapDamping
+                            NumberAnimation {
+                                duration: Theme.motion.smooth
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: Theme.motion.spring
                             }
                         }
                         Behavior on y {
-                            enabled: !Theme.reducedMotion
-
-                            SpringAnimation {
-                                spring: Theme.motion.springSnapStrength
-                                damping: Theme.motion.springSnapDamping
+                            NumberAnimation {
+                                duration: Theme.motion.smooth
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: Theme.motion.spring
                             }
                         }
                     }
@@ -679,11 +724,22 @@ Item {
                 }
             }
 
-            DevicesFooter {
+            Column {
                 id: footerArea
 
                 width: parent.width
-                listed: cards.count > 0
+                spacing: Theme.space.md
+                topPadding: visibleChildren.length > 0 && cards.count > 0 ? Theme.space.md : 0
+
+                onHeightChanged: list.relink()
+
+                OtherVideoRow {
+                    width: parent.width
+                }
+
+                NearbyRow {
+                    width: parent.width
+                }
             }
         }
     }
@@ -694,35 +750,60 @@ Item {
         readonly property WirelessSection wireless: addLoader.item as WirelessSection
 
         objectName: "addDevicePanel"
-        x: page.columnX + page.columnWidth - width
-        y: header.y + header.height + Theme.space.sm
-        width: Math.min(Theme.size.addDevicePanel, page.columnWidth)
+        x: page.width - Theme.size.addPanelRight - width
+        y: Theme.size.addPanelTop
+        width: Math.min(Theme.size.addPanel, page.width - 2 * Theme.space.lg)
         implicitHeight: implicitContentHeight + topPadding + bottomPadding
         height: Math.min(implicitHeight, page.height - y - Theme.space.lg)
-        padding: Theme.space.lg
+        topPadding: Theme.space.md + Theme.space.xxs
+        bottomPadding: Theme.space.lg
+        leftPadding: Theme.space.lg
+        rightPadding: Theme.space.lg
         focus: true
         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
-        onAboutToShow: AppSettings.wirelessCollapsed = false
 
-        background: PopupSurface {
-            radius: Theme.radius.xl
-        }
+        background: PopupSurface {}
 
         contentItem: Flickable {
-            implicitHeight: addLoader.implicitHeight
-            contentHeight: addLoader.implicitHeight
+            implicitHeight: panelColumn.implicitHeight
+            contentHeight: panelColumn.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
             clip: true
 
             T.ScrollBar.vertical: ScrollBar {}
 
-            Loader {
-                id: addLoader
+            Column {
+                id: panelColumn
 
                 width: parent.width
-                active: addPanel.visible
-                sourceComponent: WirelessSection {
-                    collapsible: false
+
+                RowLayout {
+                    width: parent.width
+
+                    Text {
+                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                        text: qsTr("Add a phone")
+                        color: Theme.colors.textPrimary
+                        font: Theme.type.head.font
+                    }
+
+                    Button {
+                        objectName: "addDeviceClose"
+                        tiny: true
+                        tone: "ghost"
+                        iconName: "x"
+                        description: qsTr("Close")
+                        onClicked: addPanel.close()
+                    }
+                }
+
+                Loader {
+                    id: addLoader
+
+                    width: parent.width
+                    active: addPanel.visible
+                    sourceComponent: WirelessSection {}
                 }
             }
         }
@@ -739,9 +820,9 @@ Item {
                     property: "scale"
                     from: Theme.motion.enterScale
                     to: 1
-                    duration: Theme.motion.base
+                    duration: Theme.motion.smooth
                     easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.motion.emphasized
+                    easing.bezierCurve: Theme.motion.spring
                 }
             }
         }
@@ -751,11 +832,14 @@ Item {
         id: batchBar
 
         objectName: "batchBar"
-        x: page.columnX
-        width: page.columnWidth
+        anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: batchBar.shown ? Theme.size.panelPaddingV : 0
+        anchors.bottomMargin: Theme.size.aiBubbleInset
         visible: batchBar.shown
+        onSyncWanted: serial => {
+            page.syncSerial = serial
+            syncDialog.show()
+        }
     }
 
     PhoneToolDialog {

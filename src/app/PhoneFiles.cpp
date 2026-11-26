@@ -150,16 +150,18 @@ std::vector<PlaceGroup> placeGroups(const QString& root, const QString& cardName
 {
     std::vector<PlaceGroup> groups;
     if (!cardName.isEmpty()) {
-        groups.push_back({cardName, {root}});
+        groups.push_back({cardName, {root}, QStringLiteral("sd")});
         return groups;
     }
-    groups.push_back({QCoreApplication::translate("PhoneFiles", "Internal storage"), {root}});
-    groups.push_back({QCoreApplication::translate("PhoneFiles", "Downloads"), {root + u"/Download"}});
-    groups.push_back({QCoreApplication::translate("PhoneFiles", "DCIM"), {root + u"/DCIM"}});
+    groups.push_back({QCoreApplication::translate("PhoneFiles", "Internal storage"), {root}, QStringLiteral("phone")});
+    groups.push_back({QCoreApplication::translate("PhoneFiles", "Downloads"), {root + u"/Download"},
+                      QStringLiteral("down")});
+    groups.push_back({QCoreApplication::translate("PhoneFiles", "DCIM"), {root + u"/DCIM"}, QStringLiteral("camera")});
     groups.push_back({QCoreApplication::translate("PhoneFiles", "Screenshots"),
-                      {root + u"/Pictures/Screenshots", root + u"/DCIM/Screenshots"}});
+                      {root + u"/Pictures/Screenshots", root + u"/DCIM/Screenshots"}, QStringLiteral("image")});
     groups.push_back({QCoreApplication::translate("PhoneFiles", "Recordings"),
-                      {root + u"/Movies", root + u"/DCIM/Camera", root + u"/Movies/Screenrecords"}});
+                      {root + u"/Movies", root + u"/DCIM/Camera", root + u"/Movies/Screenrecords"},
+                      QStringLiteral("monplay")});
     return groups;
 }
 
@@ -590,7 +592,9 @@ QVariantList PhoneFiles::places() const
     QVariantList found;
     found.reserve(static_cast<qsizetype>(m_places.size()));
     for (const PhoneLocation& place : m_places) {
-        found.append(QVariantMap{{QStringLiteral("name"), place.name}, {QStringLiteral("path"), place.path}});
+        found.append(QVariantMap{{QStringLiteral("name"), place.name},
+                                 {QStringLiteral("path"), place.path},
+                                 {QStringLiteral("icon"), place.icon}});
     }
     return found;
 }
@@ -1048,7 +1052,7 @@ void PhoneFiles::probePlaces()
                         return;
                     }
                     if (stat->has_value()) {
-                        found.push_back({group.name, path});
+                        found.push_back({group.name, path, group.icon});
                         break;
                     }
                 }

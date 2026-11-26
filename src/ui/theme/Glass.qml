@@ -50,6 +50,9 @@ QtObject {
     final readonly property color onPictureBad: "#FF8589"
     final readonly property color pictureDim: "#59000000"
     final readonly property color thumbDim: "#6106080C"
+    final readonly property color thumbShade: "#6B000000"
+    final readonly property color checkOnPicture: "#59000000"
+    final readonly property color checkOnPictureEdge: "#8CFFFFFF"
     final readonly property color keyCap: "#9E12141A"
     final readonly property color keyCapEdge: "#38FFFFFF"
     final readonly property color joyEdge: "#47FFFFFF"
@@ -59,6 +62,7 @@ QtObject {
     final readonly property color select: Qt.rgba(accent.r, accent.g, accent.b, 0.75)
     final readonly property color focusGlow: Qt.rgba(accent.r, accent.g, accent.b, 0.22)
     final readonly property color spinnerTrack: Qt.rgba(accent.r, accent.g, accent.b, 0.25)
+    final readonly property color accentWash: Qt.rgba(accent.r, accent.g, accent.b, 0.18)
     final readonly property color dangerGlow: "#29FF5A5F"
     final readonly property color closeHover: "#C42B1C"
     final readonly property color closePress: "#B22A1C"

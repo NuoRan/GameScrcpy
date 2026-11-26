@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.App
@@ -16,6 +17,7 @@ SettingRow {
     property var marks: []
     property var special
     property string info
+    property int numberWidth: Theme.size.rangeNumber
     readonly property real minimum: entry ? entry.minimum : 0
     readonly property real maximum: entry ? entry.maximum : 0
     readonly property bool whole: entry?.kind !== "number"
@@ -54,6 +56,10 @@ SettingRow {
     }
 
     function store(shown: real) {
+        if (special !== undefined && special.atEnd === true && shown >= numbers.to) {
+            commit(special.value)
+            return
+        }
         const stored = whole ? Math.round(shown * factor) : shown * factor
         commit(stored)
     }
@@ -79,26 +85,18 @@ SettingRow {
         return undefined
     }
 
-    NumberField {
-        id: field
+    fact: field.errorText !== "" ? qsTr("%1 · Esc restores %2").arg(field.errorText).arg(row.textOf(row.value))
+          : row.automatic ? (row.special?.note ?? "") : row.info
 
-        numbers: row.numbers
-        unit: row.unit
-        value: slider.pressed ? row.draggedValue : row.automatic ? row.numbers.to : row.shownValue
-        automatic: row.automatic && !slider.pressed
-        clampInput: row.extension
-        word: automatic ? row.special.word ?? qsTr("Auto") : ""
-        showsMessage: false
-        Accessible.name: row.title
-        onSubmitted: value => row.store(value)
-    }
+    RowLayout {
+        Layout.preferredWidth: Theme.size.settingControl
+        spacing: Theme.space.md - Theme.space.xxs
 
-    below: [
         Slider {
             id: slider
 
             objectName: "slider"
-            width: parent ? parent.width : implicitWidth
+            Layout.fillWidth: true
             from: 0
             to: 1
             showValue: false
@@ -120,44 +118,37 @@ SettingRow {
                 row.store(next)
                 return row.numbers.position(next)
             }
-        },
-        Item {
+        }
+
+        NumberField {
+            id: field
+
+            Layout.preferredWidth: row.numberWidth
+            numbers: row.numbers
+            unit: row.unit
+            value: slider.pressed ? row.draggedValue : row.automatic ? row.numbers.to : row.shownValue
+            automatic: row.automatic && !slider.pressed
+            clampInput: row.extension
+            word: automatic ? row.special.word ?? qsTr("Auto") : ""
+            showsMessage: false
+            Accessible.name: row.title
+            onSubmitted: value => row.store(value)
+        }
+    }
+
+    below: [
+        Checkbox {
+            id: choice
+
             objectName: "meta"
-            width: parent ? parent.width : implicitWidth
-            height: Math.max(row.special !== undefined ? choice.implicitHeight : 0, side.implicitHeight)
-            visible: row.special !== undefined || side.text !== ""
-
-            Checkbox {
-                id: choice
-
-                anchors.verticalCenter: parent.verticalCenter
-                visible: row.special !== undefined
-                text: row.special?.text ?? ""
-                checkState: row.automatic ? Qt.Checked : Qt.Unchecked
-                onToggled: on => {
-                    if (!on)
-                        row.commit(row.special.value)
-                    else
-                        row.store(row.special.fallback / row.factor)
-                }
-            }
-
-            Text {
-                id: side
-
-                objectName: "side"
-                anchors.left: row.special !== undefined ? choice.right : parent.left
-                anchors.leftMargin: row.special !== undefined ? Theme.space.lg : 0
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                horizontalAlignment: Text.AlignRight
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
-                text: field.errorText !== ""
-                      ? qsTr("%1 · Esc restores %2").arg(field.errorText).arg(row.textOf(row.value))
-                      : row.automatic ? (row.special?.note ?? "") : row.info
-                color: field.errorText !== "" ? Theme.colors.dangerText : Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
+            visible: row.special !== undefined && row.special.toggle === true
+            text: row.special?.text ?? ""
+            checkState: row.automatic ? Qt.Checked : Qt.Unchecked
+            onToggled: on => {
+                if (!on)
+                    row.commit(row.special.value)
+                else
+                    row.store(row.special.fallback / row.factor)
             }
         }
     ]

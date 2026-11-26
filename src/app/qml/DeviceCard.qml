@@ -40,7 +40,12 @@ Card {
     required property var connectionStage
     required property var fixes
     required property var lastConnection
+    required property string profileId
+    required property string profileName
     property bool featured: false
+    property bool wide: false
+    property bool row: false
+    property bool selectable: false
 
     readonly property var transports: ["device.transport.adb", "device.transport.wifi", "device.transport.auto"]
     readonly property bool isCapture: card.capture !== undefined && card.capture !== null
@@ -53,14 +58,16 @@ Card {
     readonly property var providedActions: card.isProvided ? card.provided.actions ?? [] : []
     readonly property var settingsAction: card.providedActions.find(each => each.id === "settings") ?? null
     readonly property var menuActions: card.providedActions.filter(each => each.id !== "settings")
+    readonly property var footAction: card.menuActions.length > 0 && !mirrorCommand.enabled ? card.menuActions[0] : null
     readonly property var providedJob: card.isProvided ? card.provided.job ?? {} : {}
     readonly property bool providedTrouble: card.isProvided && (card.provided.state === "busy"
                                                                 || card.provided.state === "problem"
                                                                 || card.providedJob.failed === true)
     readonly property string assignment: card.isCapture ? (card.capture.assignment ?? "standalone") : ""
     readonly property var chosenLink: card.links.find(link => link.chosen) ?? null
+    readonly property bool wireless: card.chosenLink !== null && card.chosenLink.wireless
     readonly property string linkText: card.chosenLink === null ? ""
-                                       : card.chosenLink.wireless ? qsTr("Wireless debugging") : qsTr("USB")
+                                       : card.wireless ? qsTr("Wireless debugging") : qsTr("USB")
     readonly property string kindText: card.isCapture ? qsTr("Capture card")
                                        : card.isProvided ? (card.provided.kindText ?? "") : ""
     readonly property string pictureText: {
@@ -96,11 +103,15 @@ Card {
                     job.finished === true ? qsTr("%1 finished").arg(job.title ?? "") : ""]
                 .filter(text => text !== "").join(" · ")
         }
+        if (card.problem !== "")
+            return card.problem
         return [card.meta, card.pictureText].filter(text => text !== "").join(" · ")
     }
     readonly property string watchText: card.watchOnly ? qsTr("Watch only, no control") : ""
     readonly property int stageStep: card.connectionStage !== undefined && card.connectionStage !== null
                                      ? card.connectionStage.step ?? -1 : -1
+    readonly property bool staging: (card.stageStep >= 0 || card.stage >= 0) && card.isPhone
+                                    && !(card.connectionStage?.done ?? false) && !card.failed
     readonly property var fixList: card.fixes ?? []
     readonly property string lastText: card.lastConnection !== undefined && card.lastConnection !== null
                                        ? card.lastConnection.text ?? "" : ""
@@ -108,17 +119,24 @@ Card {
                                     && !mirrorCommand.enabled
     readonly property string shownSummary: [card.summary, card.watchText, card.offline ? card.lastText : ""]
         .filter(text => text !== "").join(" · ")
-    readonly property real stripHeight: Math.round(Math.min(card.width * 0.42, Theme.size.heroStrip))
-    readonly property bool sideBySide: card.featured && card.width >= Theme.size.heroSideMin
+    readonly property bool hasStats: card.connected && card.stats.fps !== undefined
+    readonly property bool usableProfiles: card.isPhone && ProfileLibrary.entries.some(entry => entry.error === "")
 
     signal captureSettingsRequested()
     signal captureAssignRequested()
     signal syncRequested()
 
-    active: DeviceManager.batch.selected.includes(card.serial)
     lifts: true
-    padding: card.featured ? 0 : Theme.space.lg
-    horizontalPadding: card.featured ? 0 : Theme.space.lg
+    glinted: true
+    padding: card.featured || card.wide ? 0 : card.row ? Theme.space.md : Theme.space.md + Theme.space.xxs
+    topPadding: card.featured || card.wide ? 0 : card.row ? Theme.space.md : Theme.space.md + Theme.space.xxs
+    bottomPadding: card.featured || card.wide ? 0 : card.row ? Theme.space.md : Theme.space.md
+    leftPadding: card.featured || card.wide ? 0 : Theme.space.md + Theme.space.xxs
+    rightPadding: card.featured || card.wide ? 0 : Theme.space.md + Theme.space.xxs
+    implicitHeight: card.wide ? Theme.size.heroWideHeight
+                    : card.featured ? (card.row ? Theme.size.heroThumbNarrow + Theme.size.bentoRow
+                                                : 2 * Theme.size.bentoRow + Theme.space.md)
+                    : body.implicitHeight + topPadding + bottomPadding
 
     HoverHandler {
         id: cardHover
@@ -155,77 +173,6 @@ Card {
     DeviceCommand { id: rebootRecoveryCommand; command: "device.rebootRecovery" }
     DeviceCommand { id: rebootBootloaderCommand; command: "device.rebootBootloader" }
 
-    component Stat: Rectangle {
-        id: stat
-
-        required property string value
-        required property string unit
-        required property string label
-        required property var trend
-        required property color ink
-
-        Layout.fillWidth: true
-        Layout.preferredWidth: 0
-        implicitHeight: statColumn.implicitHeight + Theme.space.sm + Theme.space.md
-        radius: Theme.radius.md + Theme.space.xxs
-        color: Theme.glass.well
-        border.width: Theme.size.stroke
-        border.color: Theme.glass.wellStroke
-
-        Column {
-            id: statColumn
-
-            x: Theme.space.md
-            y: Theme.space.sm + Theme.space.xxs
-            width: stat.width - 2 * x
-            spacing: Theme.space.xxs
-
-            Row {
-                width: parent.width
-                spacing: Theme.space.xs
-
-                Text {
-                    id: statValue
-
-                    textFormat: Text.PlainText
-                    text: stat.value
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.stat.size
-                    font.weight: Theme.type.stat.weight
-                    font.features: ({ "tnum": 1 })
-                }
-
-                Text {
-                    anchors.baseline: statValue.baseline
-                    textFormat: Text.PlainText
-                    text: stat.unit
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                }
-            }
-
-            Text {
-                width: parent.width
-                textFormat: Text.PlainText
-                text: stat.label
-                color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
-                elide: Text.ElideRight
-            }
-
-            Sparkline {
-                width: parent.width
-                values: stat.trend
-                color: stat.ink
-            }
-        }
-    }
-
-    component Tool: Button {
-        small: true
-        tone: "ghost"
-    }
-
     function remember() {
         if (!card.connected || card.stats.fps === undefined)
             return
@@ -237,6 +184,13 @@ Card {
             card.delayTrend = keep(card.delayTrend, delay)
     }
 
+    function copySerial() {
+        clipboard.text = card.serial
+        clipboard.selectAll()
+        clipboard.copy()
+        clipboard.deselect()
+    }
+
     property var fpsTrend: []
     property var delayTrend: []
     property var bitrateTrend: []
@@ -245,12 +199,6 @@ Card {
                                          : card.stats.pictureMs !== undefined ? Math.round(card.stats.pictureMs).toString()
                                                                               : "–"
     readonly property string delayLabel: card.stats.latencyMs !== undefined ? qsTr("Latency") : qsTr("To the picture")
-    readonly property string problemInfo: {
-        const lines = card.unavailableFeatures.map(sentence => "• " + sentence)
-        if (card.problemDetail !== "")
-            lines.push(card.problemDetail)
-        return lines.join("\n")
-    }
 
     onStatsChanged: card.remember()
     onConnectedChanged: {
@@ -261,772 +209,182 @@ Card {
         card.bitrateTrend = []
     }
 
-    GridLayout {
-        id: body
+    TextEdit {
+        id: clipboard
 
-        width: card.availableWidth
-        height: Math.max(implicitHeight, card.availableHeight)
-        columns: card.sideBySide ? 2 : 1
-        columnSpacing: 0
-        rowSpacing: Theme.space.sm
+        visible: false
+        textFormat: TextEdit.PlainText
+    }
 
-        TextEdit {
-            id: clipboard
+    component Tool: Button {
+        tone: "ghost"
+        tiny: !card.featured && !card.wide
+        small: card.featured || card.wide
+    }
 
-            visible: false
-            textFormat: TextEdit.PlainText
-        }
+    component ProfileChooser: Button {
+        id: chooser
 
-        Item {
-            id: strip
+        objectName: "deviceProfile"
+        visible: card.isPhone
+        small: true
+        iconName: "layers"
+        chevron: true
+        text: card.profileName !== "" ? card.profileName : qsTr("No profile")
+        onClicked: profileMenu.popup(chooser, 0, chooser.height + Theme.space.xs)
+    }
 
-            objectName: "deviceThumb"
-            Layout.fillWidth: !card.sideBySide
-            Layout.fillHeight: card.sideBySide
-            Layout.preferredWidth: card.sideBySide ? Theme.size.heroSideStrip : -1
-            Layout.preferredHeight: card.sideBySide ? -1 : card.featured ? card.stripHeight : Theme.size.tileLarge
-            Layout.minimumHeight: card.sideBySide ? Theme.size.heroStrip : 0
-            Layout.bottomMargin: card.featured && !card.sideBySide ? Theme.space.xs : 0
+    component StatsRow: RowLayout {
+        objectName: "deviceStats"
+        spacing: Theme.space.sm
 
-            Rectangle {
-                id: picture
-
-                visible: card.featured
-                anchors.fill: parent
-                topLeftRadius: Theme.radius.lg
-                topRightRadius: card.sideBySide ? 0 : Theme.radius.lg
-                bottomLeftRadius: card.sideBySide ? Theme.radius.lg : 0
-                color: Theme.colors.videoBackdrop
-                clip: true
-
-                ThumbnailView {
-                    anchors.fill: parent
-                    visible: card.connected
-                    image: card.thumbnail
-                }
-
-                Icon {
-                    anchors.centerIn: parent
-                    visible: !card.connected
-                    name: card.isCapture ? "monitor-play" : card.isProvided ? "plug" : "smartphone"
-                    size: Theme.size.iconHero
-                    color: Theme.colors.textTertiary
-                }
-            }
-
-            Row {
-                visible: card.featured
-                x: Theme.space.md
-                y: Theme.space.md
-                spacing: Theme.space.xs + Theme.space.xxs
-
-                OnPicturePill {
-                    text: card.pill
-                    tone: card.tone
-                }
-
-                OnPicturePill {
-                    visible: card.linkText !== ""
-                    iconName: card.chosenLink !== null && card.chosenLink.wireless ? "wifi" : "usb"
-                    text: card.linkText
-                }
-            }
-
-            RowLayout {
-                visible: !card.featured
-                anchors.fill: parent
-                spacing: Theme.space.md
-
-                Tile {
-                    large: true
-                    tone: card.isCapture ? "orange" : card.isProvided ? "amber" : ""
-                    iconName: card.isProvided ? (card.provided.icon !== "" ? ExtensionPanels.iconOf(card.provided.icon) : "plug")
-                              : card.isCapture ? "monitor-play" : "smartphone"
-                    iconPath: card.isProvided ? card.provided.iconPath ?? "" : ""
-
-                    ThumbnailView {
-                        anchors.fill: parent
-                        visible: card.connected && card.thumbnail !== null && card.thumbnail !== undefined
-                        radius: parent.radius
-                        image: card.thumbnail
-                    }
-                }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.space.xs
-
-                    NameText {
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: implicitWidth
-                    }
-
-                    Row {
-                        spacing: Theme.space.xs + Theme.space.xxs
-
-                        StatusPill {
-                            text: card.pill
-                            tone: card.tone
-                        }
-
-                        Chip {
-                            visible: card.linkText !== "" || card.kindText !== ""
-                            iconName: card.isPhone ? (card.chosenLink !== null && card.chosenLink.wireless ? "wifi" : "usb") : ""
-                            text: card.isPhone ? card.linkText : card.kindText
-                        }
-                    }
-                }
-            }
-
-            Checkbox {
-                id: pick
-
-                objectName: "deviceSelect"
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.rightMargin: card.featured ? Theme.space.md : 0
-                anchors.topMargin: card.featured ? Theme.space.md : 0
-                visible: DeviceManager.batch.selecting || cardHover.hovered || pick.checked || pick.visualFocus
-                checkState: DeviceManager.batch.selected.includes(card.serial) ? Qt.Checked : Qt.Unchecked
-                Accessible.name: qsTr("Select %1").arg(card.name)
-                onToggled: on => DeviceManager.batch.setSelected(card.serial, on)
-            }
-        }
-
-        ColumnLayout {
+        Stat {
             Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.leftMargin: card.featured ? Theme.space.lg : 0
-            Layout.rightMargin: card.featured ? Theme.space.lg : 0
-            Layout.topMargin: card.sideBySide ? Theme.space.lg : 0
-            Layout.bottomMargin: card.featured ? Theme.space.md + Theme.space.xxs : 0
-            spacing: Theme.space.sm
+            Layout.preferredWidth: 0
+            value: card.delayValue
+            unit: qsTr("ms")
+            label: card.delayLabel
+            points: card.delayTrend
+            lineColor: Theme.colors.accent
+        }
+        Stat {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            value: Math.round(card.stats.fps ?? 0).toString()
+            unit: qsTr("fps")
+            label: qsTr("Frame rate")
+            points: card.fpsTrend
+            lineColor: Theme.colors.success
+        }
+        Stat {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            value: (card.stats.megabits ?? 0).toFixed(1)
+            unit: qsTr("Mb/s")
+            label: qsTr("Bitrate")
+            points: card.bitrateTrend
+            lineColor: Theme.colors.info
+        }
+    }
 
-            RowLayout {
-                visible: card.featured
-                Layout.fillWidth: true
-                spacing: Theme.space.md
+    component TransportChoice: SegmentedControl {
+        objectName: "deviceTransport"
+        visible: transportCommand.enabled && card.isPhone
+        small: true
+        model: [qsTr("adb tunnel"), qsTr("Direct Wi-Fi"), qsTr("Automatic")]
+        currentIndex: card.transport
+        Accessible.name: qsTr("Connection")
+        onActivated: index => {
+            if (card.connected)
+                DeviceManager.switchTransport(card.serial, index)
+            else
+                Commands.trigger(card.transports[index], card.serial)
+        }
+    }
 
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.space.xxs
+    component LinkChoice: SegmentedControl {
+        objectName: "linkChoice"
+        visible: card.links.length > 1 && transportCommand.enabled
+        small: true
+        model: card.links.map(link => ({ text: link.wireless ? qsTr("Wireless debugging") : qsTr("USB"),
+                                         icon: link.wireless ? "wifi" : "usb" }))
+        currentIndex: card.links.findIndex(link => link.chosen)
+        Accessible.name: qsTr("Link")
+        onActivated: index => DeviceManager.chooseLink(card.links[index].serial)
+    }
 
-                    NameText {
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: implicitWidth
-                    }
+    component Picture: Rectangle {
+        id: picture
 
-                    Text {
-                        Layout.fillWidth: true
-                        visible: text !== ""
-                        textFormat: Text.PlainText
-                        text: card.shownSummary
-                        color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
-                        elide: Text.ElideRight
-                    }
+        property real cornerLeft: Theme.radius.lg
+        property real cornerRight: Theme.radius.lg
+        property bool bottomRound: false
+
+        objectName: "deviceThumb"
+        topLeftRadius: picture.cornerLeft
+        topRightRadius: picture.cornerRight
+        bottomLeftRadius: picture.bottomRound ? picture.cornerLeft : 0
+        color: Theme.colors.videoBackdrop
+        clip: true
+
+        ThumbnailView {
+            anchors.fill: parent
+            visible: card.thumbnail !== null && card.thumbnail !== undefined
+            image: card.thumbnail
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            visible: !card.connected
+            color: Theme.glass.pictureDim
+        }
+
+        Rectangle {
+            width: parent.width
+            height: Theme.size.thumbShade
+            gradient: Gradient {
+                GradientStop {
+                    position: 0
+                    color: Theme.glass.thumbShade
+                }
+                GradientStop {
+                    position: 1
+                    color: "transparent"
                 }
             }
+        }
 
-            RowLayout {
-                visible: !card.featured
-                Layout.fillWidth: true
-                spacing: Theme.space.xs
+        Row {
+            x: Theme.space.md
+            y: Theme.space.md
+            spacing: Theme.space.xs + Theme.space.xxs
 
-                Icon {
-                    objectName: "deviceTransportIcon"
-                    visible: card.isTransported
-                    name: card.isTransported && card.transported.icon !== ""
-                          ? ExtensionPanels.iconOf(card.transported.icon) : "puzzle"
-                    customPath: card.isTransported ? card.transported.iconPath ?? "" : ""
-                    size: Theme.size.iconSmall
-                    color: Theme.colors.textTertiary
-                }
-
-                Text {
-                    objectName: "deviceSummary"
-                    Layout.fillWidth: true
-                    textFormat: Text.PlainText
-                    text: card.shownSummary
-                    color: card.providedTrouble ? Theme.colors.warningText : Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 2
-                    elide: Text.ElideRight
-                }
+            StatusPill {
+                onPicture: true
+                text: card.pill
+                tone: card.tone
             }
 
-            RowLayout {
-                objectName: "deviceStats"
-                Layout.fillWidth: true
-                visible: card.featured && card.connected && card.stats.fps !== undefined
-                spacing: Theme.space.sm
-
-                Stat {
-                    value: card.delayValue
-                    unit: qsTr("ms")
-                    label: card.delayLabel
-                    trend: card.delayTrend
-                    ink: Theme.colors.accentText
-                }
-                Stat {
-                    value: Math.round(card.stats.fps ?? 0).toString()
-                    unit: qsTr("fps")
-                    label: qsTr("Frame rate")
-                    trend: card.fpsTrend
-                    ink: Theme.colors.successText
-                }
-                Stat {
-                    value: (card.stats.megabits ?? 0).toFixed(1)
-                    unit: qsTr("Mb/s")
-                    label: qsTr("Bitrate")
-                    trend: card.bitrateTrend
-                    ink: Theme.colors.infoText
-                }
+            Chip {
+                visible: card.linkText !== ""
+                onPicture: true
+                iconName: card.wireless ? "wifi" : "usb"
+                text: card.linkText
             }
 
-            Row {
-                objectName: "deviceFigures"
-                visible: !card.featured && card.connected && card.stats.fps !== undefined
-                spacing: Theme.space.md
-
-                Repeater {
-                    model: [
-                        { value: Math.round(card.stats.fps ?? 0).toString(), unit: qsTr("fps") },
-                        { value: card.delayValue, unit: qsTr("ms") },
-                        { value: (card.stats.megabits ?? 0).toFixed(1), unit: qsTr("Mb/s") }
-                    ]
-
-                    delegate: Row {
-                        id: figure
-
-                        required property var modelData
-
-                        spacing: Theme.space.xxs
-
-                        Text {
-                            id: figureValue
-
-                            textFormat: Text.PlainText
-                            text: figure.modelData.value
-                            color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.label.size
-                            font.weight: Font.DemiBold
-                            font.features: ({ "tnum": 1 })
-                        }
-
-                        Text {
-                            anchors.baseline: figureValue.baseline
-                            textFormat: Text.PlainText
-                            text: figure.modelData.unit
-                            color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.caption.size
-                        }
-                    }
-                }
+            Chip {
+                objectName: "lastPicture"
+                visible: !card.connected && card.thumbnail !== null && card.thumbnail !== undefined
+                onPicture: true
+                text: qsTr("Last picture")
             }
+        }
 
-            RowLayout {
-                objectName: "captureAsk"
-                Layout.fillWidth: true
-                visible: card.assignment === "ask"
-                spacing: Theme.space.xs
-
-                Text {
-                    objectName: "captureAskText"
-                    Layout.fillWidth: true
-                    textFormat: Text.PlainText
-                    text: qsTr("Which phone is this the picture of?")
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                    elide: Text.ElideRight
-                }
-
-                Tool {
-                    objectName: "captureChoosePhone"
-                    iconName: "link"
-                    text: qsTr("Choose phone…")
-                    onClicked: card.captureAssignRequested()
-                }
-            }
-
-            SegmentedControl {
-                id: linkChoice
-
-                objectName: "linkChoice"
-                visible: card.links.length > 1 && transportCommand.enabled
-                model: card.links.map(link => ({ text: link.name, icon: link.wireless ? "wifi" : "usb" }))
-                currentIndex: card.links.findIndex(link => link.chosen)
-                Accessible.name: qsTr("Link")
-                onActivated: index => DeviceManager.chooseLink(card.links[index].serial)
-            }
-
-            SegmentedControl {
-                id: transportChoice
-
-                objectName: "deviceTransport"
-                visible: transportCommand.enabled && card.isPhone
-                model: [qsTr("adb tunnel"), qsTr("WiFi direct"), qsTr("Auto")]
-                currentIndex: card.transport
-                Accessible.name: qsTr("Connection")
-                onActivated: index => {
-                    if (card.connected)
-                        DeviceManager.switchTransport(card.serial, index)
-                    else
-                        Commands.trigger(card.transports[index], card.serial)
-                }
-            }
-
-            RowLayout {
-                objectName: "deviceProblem"
-                Layout.fillWidth: true
-                visible: card.problem !== "" || card.unavailableFeatures.length > 0
-                spacing: Theme.space.xs
-
-                Text {
-                    Layout.fillWidth: true
-                    textFormat: Text.PlainText
-                    text: card.problem !== "" ? card.problem
-                                              : qsTr("%n feature(s) unavailable", "", card.unavailableFeatures.length)
-                    color: card.problem === "" ? Theme.colors.textTertiary
-                           : card.failed ? Theme.colors.dangerText : Theme.colors.warningText
-                    font.pixelSize: Theme.type.caption.size
-                    font.weight: Font.Medium
-                    wrapMode: Text.Wrap
-                }
-
-                InfoButton {
-                    objectName: "deviceProblemInfo"
-                    Layout.alignment: Qt.AlignTop
-                    visible: card.problemInfo !== ""
-                    title: card.unavailableFeatures.length > 0 ? qsTr("Unavailable on this phone") : qsTr("Details")
-                    info: card.problemInfo
-                }
-            }
-
-            Text {
-                Layout.fillWidth: true
-                visible: card.action !== ""
-                textFormat: Text.PlainText
-                text: card.action
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.caption.size
-                wrapMode: Text.Wrap
-            }
-
-            ConnectionStepper {
-                objectName: "deviceStages"
-                Layout.fillWidth: true
-                visible: (card.stageStep >= 0 || card.stage >= 0) && !card.isCapture && !card.isProvided
-                         && !(card.connectionStage?.done ?? false)
-                current: card.stageStep >= 0 ? card.stageStep : card.stage
-                failed: card.stageStep >= 0 ? card.connectionStage.failed === true : card.failed
-
-                Binding on steps {
-                    when: card.stageStep >= 0 && (card.connectionStage.steps ?? []).length > 0
-                    value: card.connectionStage.steps
-                }
-            }
-
-            Flow {
-                objectName: "deviceFixes"
-                Layout.fillWidth: true
-                visible: card.fixList.length > 0
-                spacing: Theme.space.xs
-
-                Repeater {
-                    model: card.fixList
-
-                    delegate: Button {
-                        required property var modelData
-
-                        objectName: "deviceFix"
-                        small: true
-                        tone: modelData.kind === 2 ? "ghost" : "secondary"
-                        iconName: modelData.kind === 2 ? "circle-help" : "zap"
-                        text: modelData.title
-                        onClicked: DeviceManager.applyFix(card.serial, modelData.id)
-                    }
-                }
-            }
-
-            Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-            }
-
-            RowLayout {
-                id: actions
-
-                objectName: "deviceActions"
-                Layout.fillWidth: true
-                Layout.leftMargin: card.featured ? -Theme.space.xs : 0
-                spacing: Theme.space.xs
-
-                Button {
-                    objectName: card.isProvided ? "providedControl" : "deviceMirror"
-                    visible: mirrorCommand.enabled
-                    small: true
-                    tone: "primary"
-                    iconName: card.failed ? "refresh-cw" : card.isProvided ? "mouse-pointer-click" : "play"
-                    text: card.failed ? qsTr("Try again")
-                          : card.isProvided ? qsTr("Control") : mirrorCommand.title
-                    onClicked: mirrorCommand.trigger()
-                }
-
-                Button {
-                    objectName: "deviceReconnect"
-                    visible: card.offline
-                    small: true
-                    tone: "primary"
-                    iconName: "refresh-cw"
-                    text: qsTr("Reconnect")
-                    onClicked: DeviceManager.reconnectDevice(card.serial)
-                }
-
-                Button {
-                    visible: cancelCommand.enabled
-                    small: true
-                    tone: "ghost"
-                    text: qsTr("Cancel")
-                    onClicked: cancelCommand.trigger()
-                }
-
-                Button {
-                    objectName: "deviceShowWindow"
-                    visible: showCommand.enabled
-                    small: true
-                    tone: "primary"
-                    iconName: showCommand.icon
-                    text: showCommand.title
-                    onClicked: showCommand.trigger()
-                }
-
-                Tool {
-                    visible: card.tunnelOffer
-                    iconName: "plug"
-                    text: qsTr("Use adb tunnel")
-                    onClicked: {
-                        DeviceManager.setTransport(card.serial, 0)
-                        DeviceManager.connectDevice(card.serial)
-                    }
-                }
-
-                Tool {
-                    visible: card.guide !== ""
-                    iconName: "image"
-                    text: qsTr("View guide")
-                    onClicked: {
-                        const parts = card.guide.split("/")
-                        SetupGuide.open(1, parts[0], parts[1] ?? "")
-                    }
-                }
-
-                Tool {
-                    objectName: "driverGuide"
-                    visible: card.help !== ""
-                    iconName: "circle-help"
-                    text: qsTr("How to install the driver")
-                    onClicked: Commands.trigger("app.help", card.help)
-                }
-
-                Tool {
-                    objectName: "deviceAppsQuick"
-                    visible: appsCommand.enabled
-                    iconName: "apps"
-                    text: card.featured ? appsCommand.title : ""
-                    toolTip: card.featured ? "" : appsCommand.title
-                    onClicked: appsCommand.trigger()
-                }
-
-                Tool {
-                    objectName: "deviceFilesQuick"
-                    visible: filesCommand.enabled
-                    iconName: "folder"
-                    text: card.featured ? filesCommand.title : ""
-                    toolTip: card.featured ? "" : filesCommand.title
-                    onClicked: filesCommand.trigger()
-                }
-
-                Tool {
-                    objectName: "deviceSync"
-                    visible: card.isPhone && card.connected && !card.watchOnly
-                    iconName: "sync"
-                    text: card.featured ? qsTr("Sync") : ""
-                    toolTip: card.featured ? "" : qsTr("Sync")
-                    onClicked: card.syncRequested()
-                }
-
-                Item {
-                    Layout.fillWidth: true
-                }
-
-                Tool {
-                    id: volumeButton
-
-                    objectName: "deviceVolume"
-                    visible: muteCommand.enabled
-                    iconName: card.muted ? "volume-x" : "volume-2"
-                    toolTip: qsTr("Volume")
-                    onClicked: volumePopup.open()
-
-                    T.Popup {
-                        id: volumePopup
-
-                        y: -height - Theme.space.xs
-                        x: (volumeButton.width - width) / 2
-                        padding: Theme.space.sm
-                        background: PopupSurface {
-                            radius: Theme.radius.lg
-                        }
-                        contentItem: Row {
-                            spacing: Theme.space.xs
-
-                            Button {
-                                anchors.verticalCenter: parent.verticalCenter
-                                small: true
-                                tone: "ghost"
-                                iconName: muteCommand.icon
-                                toolTip: muteCommand.title
-                                onClicked: muteCommand.trigger()
-                            }
-
-                            Slider {
-                                anchors.verticalCenter: parent.verticalCenter
-                                implicitWidth: Theme.size.sliderCompact + valueWidth
-                                enabled: !card.muted
-                                from: 0
-                                to: 1
-                                value: card.volume
-                                valueText: card.muted ? qsTr("Muted") : Math.round(shownValue * 100) + "%"
-                                onMoved: value => DeviceManager.setVolume(card.serial, value)
-                            }
-                        }
-                    }
-                }
-
-                Tool {
-                    id: settingsButton
-
-                    objectName: card.isCapture ? "captureSettings" : card.isProvided ? "providedSettings" : "deviceSettings"
-                    visible: card.isProvided ? card.settingsAction !== null : !card.isPhone || settingsCommand.enabled
-                    iconName: "settings-2"
-                    toolTip: card.isPhone ? settingsCommand.title
-                             : card.settingsAction !== null ? card.settingsAction.title : qsTr("Settings")
-                    Accessible.name: settingsButton.toolTip
-                    onClicked: {
-                        if (card.isCapture)
-                            card.captureSettingsRequested()
-                        else if (card.isProvided)
-                            DeviceManager.runDeviceAction(card.serial, "settings")
-                        else
-                            settingsCommand.trigger()
-                    }
-                }
-
-                Tool {
-                    id: moreButton
-
-                    readonly property bool ownItems: appsCommand.enabled || desktopCommand.enabled
-                                                     || filesCommand.enabled || screenCommand.enabled
-                                                     || followCommand.enabled || backCommand.enabled
-                                                     || endWirelessCommand.enabled || networkCommand.enabled
-                                                     || screenshotCommand.enabled || rebootCommand.enabled
-                                                     || connectWithoutWindowCommand.enabled
-                                                     || disconnectCommand.enabled
-                                                     || card.isCapture || card.menuActions.length > 0
-
-                    objectName: "deviceMore"
-                    visible: moreButton.ownItems || extensionItems.count > 0
-                    iconName: "ellipsis"
-                    toolTip: qsTr("More")
-                    onClicked: more.open()
-
-                    Menu {
-                        id: more
-
-                        objectName: "deviceMoreMenu"
-                        x: moreButton.width - width
-                        y: moreButton.height + Theme.space.xs
-
-                        Instantiator {
-                            model: card.menuActions.length
-
-                            delegate: MenuItem {
-                                id: actionItem
-
-                                required property int index
-                                readonly property var deviceAction: card.menuActions[actionItem.index] ?? null
-
-                                objectName: "providedAction"
-                                iconName: actionItem.deviceAction === null ? ""
-                                        : actionItem.deviceAction.job !== "" ? "play"
-                                        : actionItem.deviceAction.panel !== "" ? "panel-top" : "zap"
-                                text: actionItem.deviceAction?.title ?? ""
-                                enabled: actionItem.deviceAction !== null
-                                         && !(actionItem.deviceAction.job !== "" && card.providedJob.running === true)
-                                onTriggered: {
-                                    if (actionItem.deviceAction !== null)
-                                        DeviceManager.runDeviceAction(card.serial, actionItem.deviceAction.id)
-                                }
-                            }
-
-                            onObjectAdded: (index, object) => more.insertItem(index, object as Item)
-                            onObjectRemoved: (index, object) => more.removeItem(object as Item)
-                        }
-
-                        CommandMenuItem {
-                            objectName: "deviceConnectWithoutWindow"
-                            commandState: connectWithoutWindowCommand
-                        }
-                        CommandMenuItem {
-                            objectName: "deviceApps"
-                            commandState: appsCommand
-                        }
-                        CommandMenuItem {
-                            objectName: "deviceDesktop"
-                            commandState: desktopCommand
-                        }
-                        CommandMenuItem {
-                            objectName: "deviceFiles"
-                            commandState: filesCommand
-                        }
-                        CommandMenuItem {
-                            objectName: "deviceScreenshot"
-                            commandState: screenshotCommand
-                        }
-                        CommandMenuItem {
-                            objectName: "deviceScreenshotCopy"
-                            commandState: screenshotCopyCommand
-                        }
-                        MenuItem {
-                            objectName: "deviceCopySerial"
-                            visible: card.isPhone
-                            iconName: "copy"
-                            text: qsTr("Copy serial number")
-                            onTriggered: {
-                                clipboard.text = card.serial
-                                clipboard.selectAll()
-                                clipboard.copy()
-                                clipboard.deselect()
-                            }
-                        }
-                        Menu {
-                            objectName: "deviceRebootMenu"
-                            title: qsTr("Restart the phone")
-                            enabled: rebootCommand.enabled
-
-                            MenuItem {
-                                objectName: "deviceReboot"
-                                iconName: rebootCommand.icon
-                                text: rebootCommand.title
-                                onTriggered: rebootCommand.trigger()
-                            }
-                            MenuItem {
-                                objectName: "deviceRebootRecovery"
-                                iconName: rebootCommand.icon
-                                text: rebootRecoveryCommand.title
-                                onTriggered: rebootRecoveryCommand.trigger()
-                            }
-                            MenuItem {
-                                objectName: "deviceRebootBootloader"
-                                iconName: rebootCommand.icon
-                                text: rebootBootloaderCommand.title
-                                onTriggered: rebootBootloaderCommand.trigger()
-                            }
-                        }
-                        MenuSeparator {
-                            visible: (appsCommand.enabled || filesCommand.enabled || screenshotCommand.enabled
-                                      || rebootCommand.enabled)
-                                     && (screenCommand.enabled || followCommand.enabled || backCommand.enabled)
-                        }
-                        CommandMenuItem { commandState: screenCommand }
-                        CommandMenuItem { commandState: followCommand; choice: true }
-                        CommandMenuItem { commandState: portraitCommand; choice: true }
-                        CommandMenuItem { commandState: landscapeCommand; choice: true }
-                        MenuSeparator {
-                            visible: backCommand.enabled
-                        }
-                        CommandMenuItem { commandState: backCommand }
-                        CommandMenuItem { commandState: homeCommand }
-                        CommandMenuItem { commandState: appSwitchCommand }
-                        MenuSeparator {
-                            visible: diagnosticsCommand.enabled
-                        }
-                        CommandMenuItem { commandState: diagnosticsCommand; choice: true }
-                        MenuSeparator {
-                            visible: backCommand.enabled && endWirelessCommand.enabled
-                        }
-                        CommandMenuItem { commandState: endWirelessCommand }
-                        MenuSeparator {
-                            visible: backCommand.enabled && networkCommand.enabled
-                        }
-                        CommandMenuItem { commandState: networkCommand }
-                        MenuSeparator {
-                            visible: disconnectCommand.enabled
-                        }
-                        CommandMenuItem {
-                            objectName: "deviceDisconnect"
-                            commandState: disconnectCommand
-                        }
-                        MenuSeparator {
-                            visible: card.isCapture && (backCommand.enabled || diagnosticsCommand.enabled)
-                        }
-                        MenuItem {
-                            objectName: "assignCaptureCard"
-                            visible: card.assignment === "standalone" || card.assignment === "assigned"
-                            iconName: "link"
-                            text: qsTr("Assign to a phone…")
-                            onTriggered: card.captureAssignRequested()
-                        }
-                        MenuItem {
-                            objectName: "hideCaptureCard"
-                            visible: card.isCapture && card.capture.demo !== true
-                            iconName: "eye-off"
-                            text: qsTr("This is not a capture card, hide it")
-                            onTriggered: DeviceManager.hideCaptureCard(card.serial)
-                        }
-                        MenuItem {
-                            objectName: "hideCaptureDevice"
-                            visible: card.isCapture && card.capture.demo !== true
-                            iconName: "eye-off"
-                            text: qsTr("Don't show this device")
-                            onTriggered: DeviceManager.hideCaptureDevice(card.serial)
-                        }
-                        MenuItem {
-                            objectName: "captureGuide"
-                            visible: card.isCapture
-                            iconName: "circle-help"
-                            text: qsTr("About capture cards")
-                            onTriggered: Commands.trigger("app.help", "capture-card")
-                        }
-                        MenuSeparator {
-                            visible: extensionItems.count > 0 && moreButton.ownItems
-                        }
-
-                        UiCardMenuItems {
-                            id: extensionItems
-
-                            menu: more
-                            kind: "device"
-                            target: card.serial
-                            targetName: card.name
-                        }
-                    }
-                }
-            }
+        Checkbox {
+            objectName: "deviceSelect"
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.rightMargin: Theme.space.md - Theme.space.xxs
+            anchors.topMargin: Theme.space.md - Theme.space.xxs
+            onPicture: true
+            checkState: DeviceManager.batch.selected.includes(card.serial) ? Qt.Checked : Qt.Unchecked
+            Accessible.name: qsTr("Select %1").arg(card.name)
+            onToggled: on => DeviceManager.batch.setSelected(card.serial, on)
         }
     }
 
     component NameText: Text {
         id: nameText
 
+        property TextStyle look: Theme.type.head
+
         objectName: "deviceName"
         textFormat: Text.PlainText
         text: card.name
         color: Theme.colors.textPrimary
-        font.pixelSize: Theme.type.heading.size
-        font.weight: Font.DemiBold
+        font: nameText.look.font
+        lineHeightMode: Text.FixedHeight
+        lineHeight: nameText.look.lineHeight
         elide: Text.ElideRight
 
         HoverHandler {
@@ -1039,89 +397,789 @@ Card {
         }
     }
 
-    component Chip: Rectangle {
-        id: chip
+    component SummaryLine: Row {
+        id: line
 
-        property string iconName
-        property string text
+        property bool tertiary: false
 
-        implicitWidth: chipRow.implicitWidth + 2 * Theme.space.sm
-        implicitHeight: Theme.size.pill
-        radius: height / 2
-        color: Theme.glass.chip
+        objectName: "deviceSummary"
+        spacing: Theme.space.xs
 
-        Row {
-            id: chipRow
+        Icon {
+            objectName: "deviceTransportIcon"
+            anchors.verticalCenter: parent.verticalCenter
+            visible: card.isTransported
+            name: card.isTransported && card.transported.icon !== "" ? ExtensionPanels.iconOf(card.transported.icon) : "puzzle"
+            customPath: card.isTransported ? card.transported.iconPath ?? "" : ""
+            size: Theme.size.iconSmall
+            color: Theme.colors.textTertiary
+        }
 
-            anchors.centerIn: parent
-            spacing: Theme.space.xs
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, line.width - (problemText.visible ? problemText.width + info.width + 2 * line.spacing : 0))
+            visible: text !== ""
+            textFormat: Text.PlainText
+            text: card.shownSummary + (card.unavailableFeatures.length > 0 && card.shownSummary !== "" ? " ·" : "")
+            color: card.failed ? Theme.colors.textSecondary
+                   : card.providedTrouble ? Theme.colors.warningText
+                   : line.tertiary ? Theme.colors.textTertiary : Theme.colors.textSecondary
+            font: Theme.type.cap.font
+            lineHeightMode: Text.FixedHeight
+            lineHeight: Theme.type.cap.lineHeight + Theme.size.stroke
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
+        }
 
-            Icon {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: chip.iconName !== ""
-                name: chip.iconName
-                size: Theme.size.iconTiny
-                color: Theme.colors.textSecondary
-            }
+        Text {
+            id: problemText
 
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: chip.text
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.micro.size
-                font.weight: Font.Medium
+            objectName: "deviceProblem"
+            anchors.verticalCenter: parent.verticalCenter
+            visible: card.unavailableFeatures.length > 0
+            textFormat: Text.PlainText
+            text: qsTr("%n feature(s) unavailable", "", card.unavailableFeatures.length)
+            color: Theme.colors.warningText
+            font: Theme.type.cap.font
+        }
+
+        InfoButton {
+            id: info
+
+            objectName: "deviceProblemInfo"
+            anchors.verticalCenter: parent.verticalCenter
+            visible: card.unavailableFeatures.length > 0
+            tint: Theme.colors.accentText
+            title: qsTr("Unavailable features")
+            extra: Component {
+                Column {
+                    spacing: Theme.space.xs + Theme.size.stroke
+
+                    Repeater {
+                        model: card.unavailableFeatures
+
+                        delegate: Text {
+                            required property var modelData
+
+                            width: Theme.size.tipWidth - 2 * Theme.size.tipPaddingH
+                            textFormat: Text.PlainText
+                            text: modelData.sentence
+                            wrapMode: Text.Wrap
+                            color: Theme.colors.textSecondary
+                            font: Theme.type.small.font
+                        }
+                    }
+
+                    Text {
+                        visible: card.problemDetail !== ""
+                        width: Theme.size.tipWidth - 2 * Theme.size.tipPaddingH
+                        textFormat: Text.PlainText
+                        text: card.problemDetail
+                        wrapMode: Text.Wrap
+                        color: Theme.colors.textTertiary
+                        font: Theme.type.monoSmall.font
+                    }
+                }
             }
         }
     }
 
-    component OnPicturePill: Rectangle {
-        id: onPicture
+    component Actions: RowLayout {
+        id: actions
 
-        property string iconName
-        property string text
-        property string tone: "idle"
+        property bool labels: false
 
-        implicitWidth: pictureRow.implicitWidth + 2 * Theme.space.sm
-        implicitHeight: Theme.size.pill
-        radius: height / 2
-        color: Theme.glass.onPicture
-        border.width: Theme.size.stroke
-        border.color: Theme.glass.onPictureEdge
+        objectName: "deviceActions"
+        spacing: Theme.space.xs
 
-        Row {
-            id: pictureRow
+        Button {
+            objectName: card.isProvided ? "providedControl" : "deviceMirror"
+            visible: mirrorCommand.enabled && !card.failed
+            small: actions.labels
+            tiny: !actions.labels
+            tone: "primary"
+            iconName: card.isProvided ? "pointer" : "play"
+            text: card.isProvided ? qsTr("Control") : qsTr("Mirror")
+            onClicked: mirrorCommand.trigger()
+        }
 
-            anchors.centerIn: parent
-            spacing: Theme.space.xs + Theme.space.xxs
+        Button {
+            objectName: "deviceShowWindow"
+            visible: showCommand.enabled
+            small: actions.labels
+            tiny: !actions.labels
+            tone: "primary"
+            iconName: "monitor"
+            text: qsTr("Show window")
+            onClicked: showCommand.trigger()
+        }
 
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: onPicture.iconName === "" && onPicture.tone !== "idle"
-                width: Theme.size.pillDot
-                height: width
-                radius: width / 2
-                color: onPicture.tone === "live" ? Theme.colors.accent
-                       : onPicture.tone === "ok" ? Theme.colors.success
-                       : onPicture.tone === "warn" ? Theme.colors.warning : Theme.colors.danger
+        Button {
+            objectName: "providedAction"
+            visible: card.footAction !== null
+            tiny: true
+            iconName: "tap"
+            text: card.footAction?.title ?? ""
+            enabled: card.footAction !== null
+                     && !(card.footAction.job !== "" && card.providedJob.running === true)
+            onClicked: DeviceManager.runDeviceAction(card.serial, card.footAction.id)
+        }
+
+        Button {
+            objectName: "deviceCancel"
+            visible: cancelCommand.enabled
+            tiny: true
+            text: qsTr("Cancel")
+            onClicked: cancelCommand.trigger()
+        }
+
+        Repeater {
+            model: card.fixList
+
+            delegate: Button {
+                required property var modelData
+                required property int index
+
+                objectName: "deviceFix"
+                tiny: true
+                tone: modelData.kind === 2 ? "ghost" : index === 0 ? "primary" : "secondary"
+                iconName: modelData.kind === 2 ? "help" : index === 0 ? "refresh" : ""
+                text: modelData.title
+                onClicked: DeviceManager.applyFix(card.serial, modelData.id)
+            }
+        }
+
+        InfoButton {
+            objectName: "deviceProblemDetail"
+            visible: card.failed && card.problemDetail !== ""
+            title: qsTr("Details")
+            info: card.problemDetail
+        }
+
+        Button {
+            objectName: "deviceReconnect"
+            visible: card.offline
+            tiny: true
+            iconName: "refresh"
+            text: qsTr("Reconnect")
+            onClicked: DeviceManager.reconnectDevice(card.serial)
+        }
+
+        Button {
+            objectName: "deviceTunnel"
+            visible: card.tunnelOffer
+            tiny: true
+            tone: "ghost"
+            iconName: "plug"
+            text: qsTr("Use adb tunnel")
+            onClicked: {
+                DeviceManager.setTransport(card.serial, 0)
+                DeviceManager.connectDevice(card.serial)
+            }
+        }
+
+        Button {
+            objectName: "deviceGuide"
+            visible: card.guide !== ""
+            tiny: true
+            tone: "ghost"
+            iconName: "image"
+            text: qsTr("View guide")
+            onClicked: {
+                const parts = card.guide.split("/")
+                SetupGuide.open(1, parts[0], parts[1] ?? "")
+            }
+        }
+
+        Button {
+            objectName: "driverGuide"
+            visible: card.help !== ""
+            tiny: true
+            tone: "ghost"
+            iconName: "help"
+            text: qsTr("How to install the driver")
+            onClicked: Commands.trigger("app.help", card.help)
+        }
+
+        RowLayout {
+            objectName: "captureAsk"
+            visible: card.assignment === "ask"
+            spacing: Theme.space.xs
+
+            Button {
+                objectName: "captureChoosePhone"
+                tiny: true
+                iconName: "link"
+                text: qsTr("Choose phone…")
+                onClicked: card.captureAssignRequested()
+            }
+        }
+
+        Tool {
+            objectName: "deviceAppsQuick"
+            visible: appsCommand.enabled && !card.row
+            iconName: "apps"
+            text: actions.labels ? qsTr("Apps") : ""
+            toolTip: actions.labels ? "" : qsTr("Apps")
+            onClicked: appsCommand.trigger()
+        }
+
+        Tool {
+            objectName: "deviceFilesQuick"
+            visible: filesCommand.enabled && !card.row
+            iconName: "folder"
+            text: actions.labels ? qsTr("Files") : ""
+            toolTip: actions.labels ? "" : qsTr("Files")
+            onClicked: filesCommand.trigger()
+        }
+
+        Tool {
+            objectName: "deviceSync"
+            visible: card.isPhone && card.connected && !card.watchOnly && !card.row
+            iconName: "sync"
+            text: actions.labels ? qsTr("Sync") : ""
+            toolTip: actions.labels ? "" : qsTr("Sync")
+            onClicked: card.syncRequested()
+        }
+
+        Item {
+            Layout.fillWidth: true
+        }
+
+        Tool {
+            id: settingsButton
+
+            objectName: card.isCapture ? "captureSettings" : card.isProvided ? "providedSettings" : "deviceSettings"
+            visible: card.isProvided ? card.settingsAction !== null : !card.isPhone || settingsCommand.enabled
+            iconName: "gear"
+            toolTip: card.isPhone ? qsTr("Settings for this phone")
+                     : card.settingsAction !== null ? card.settingsAction.title : qsTr("Settings")
+            Accessible.name: settingsButton.toolTip
+            onClicked: {
+                if (card.isCapture)
+                    card.captureSettingsRequested()
+                else if (card.isProvided)
+                    DeviceManager.runDeviceAction(card.serial, "settings")
+                else
+                    settingsCommand.trigger()
+            }
+        }
+
+        Tool {
+            id: moreButton
+
+            objectName: "deviceMore"
+            iconName: "dots"
+            toolTip: qsTr("More")
+            onClicked: more.popup(moreButton, moreButton.width - more.width, moreButton.height + Theme.space.xs)
+        }
+    }
+
+    Item {
+        id: body
+
+        implicitHeight: card.row ? rowLayout.implicitHeight : tileLayout.implicitHeight
+        width: card.availableWidth
+        height: card.availableHeight
+
+        ColumnLayout {
+            id: featuredLayout
+
+            visible: card.featured
+            anchors.fill: parent
+            spacing: 0
+
+            Picture {
+                Layout.fillWidth: true
+                Layout.preferredHeight: card.row ? Theme.size.heroThumbNarrow : Theme.size.heroThumb
             }
 
-            Icon {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: onPicture.iconName !== ""
-                name: onPicture.iconName
-                size: Theme.size.iconTiny
-                color: Theme.glass.onPictureText
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.leftMargin: Theme.space.lg
+                Layout.rightMargin: Theme.space.lg
+                Layout.topMargin: Theme.space.md + Theme.space.xxs
+                Layout.bottomMargin: Theme.space.md + Theme.space.xxs
+                spacing: Theme.space.md
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.space.sm
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.space.xxs
+
+                        NameText {
+                            Layout.fillWidth: true
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            visible: text !== ""
+                            textFormat: Text.PlainText
+                            text: card.shownSummary
+                            color: Theme.colors.textTertiary
+                            font: Theme.type.cap.font
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    ProfileChooser {}
+                }
+
+                StatsRow {
+                    Layout.fillWidth: true
+                    visible: card.hasStats
+                }
+
+                RowLayout {
+                    visible: !card.hasStats && card.isPhone && transportCommand.enabled
+                    spacing: Theme.space.md - Theme.space.xxs
+
+                    Text {
+                        textFormat: Text.PlainText
+                        text: qsTr("Connection")
+                        color: Theme.colors.textTertiary
+                        font: Theme.type.cap.font
+                    }
+
+                    TransportChoice {}
+                }
+
+                Item {
+                    Layout.fillHeight: true
+                }
+
+                Actions {
+                    Layout.fillWidth: true
+                    labels: true
+                }
+            }
+        }
+
+        RowLayout {
+            id: wideLayout
+
+            visible: card.wide
+            anchors.fill: parent
+            spacing: 0
+
+            Picture {
+                Layout.fillHeight: true
+                Layout.preferredWidth: Theme.size.heroSideThumb
+                cornerRight: 0
+                bottomRound: true
             }
 
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: onPicture.text
-                color: Theme.glass.onPictureText
-                font.pixelSize: Theme.type.micro.size
-                font.weight: Font.Medium
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.leftMargin: Theme.space.xl
+                Layout.rightMargin: Theme.space.xl
+                Layout.topMargin: Theme.space.lg + Theme.space.xxs
+                Layout.bottomMargin: Theme.space.lg + Theme.space.xxs
+                spacing: Theme.space.md + Theme.space.xxs
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.space.sm
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.space.xxs + Theme.size.stroke
+
+                        NameText {
+                            Layout.fillWidth: true
+                            look: Theme.type.title
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            visible: text !== ""
+                            textFormat: Text.PlainText
+                            text: card.shownSummary
+                            color: Theme.colors.textTertiary
+                            font: Theme.type.cap.font
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    ProfileChooser {}
+                }
+
+                StatsRow {
+                    Layout.fillWidth: true
+                    visible: card.hasStats
+                }
+
+                RowLayout {
+                    spacing: Theme.space.md - Theme.space.xxs
+
+                    Text {
+                        visible: card.links.length > 1 && transportCommand.enabled
+                        textFormat: Text.PlainText
+                        text: qsTr("Link")
+                        color: Theme.colors.textTertiary
+                        font: Theme.type.cap.font
+                    }
+
+                    LinkChoice {}
+
+                    Text {
+                        Layout.leftMargin: card.links.length > 1 && transportCommand.enabled ? Theme.space.md - Theme.space.xxs : 0
+                        visible: transportCommand.enabled && card.isPhone
+                        textFormat: Text.PlainText
+                        text: qsTr("Connection")
+                        color: Theme.colors.textTertiary
+                        font: Theme.type.cap.font
+                    }
+
+                    TransportChoice {}
+                }
+
+                Item {
+                    Layout.fillHeight: true
+                }
+
+                Actions {
+                    Layout.fillWidth: true
+                    labels: true
+                }
             }
+        }
+
+        ColumnLayout {
+            id: tileLayout
+
+            visible: !card.featured && !card.wide && !card.row
+            anchors.fill: parent
+            spacing: Theme.space.md - Theme.space.xxs
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.space.md
+
+                Tile {
+                    Layout.alignment: Qt.AlignTop
+                    large: true
+                    tone: card.isCapture ? "orange" : card.isProvided ? "amber" : "slate"
+                    iconName: card.isProvided ? (card.provided.icon !== "" ? ExtensionPanels.iconOf(card.provided.icon) : "chip")
+                              : card.isCapture ? "monplay" : "phone"
+                    iconPath: card.isProvided ? card.provided.iconPath ?? "" : ""
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignTop
+                    spacing: Theme.space.xs + Theme.size.stroke
+
+                    NameText {
+                        Layout.fillWidth: true
+                    }
+
+                    Row {
+                        spacing: Theme.space.xs + Theme.space.xxs
+
+                        StatusPill {
+                            text: card.pill
+                            tone: card.tone
+                        }
+
+                        Chip {
+                            visible: card.linkText !== "" || card.kindText !== ""
+                            iconName: card.isPhone ? (card.wireless ? "wifi" : "usb") : ""
+                            text: card.isPhone ? card.linkText : card.kindText
+                        }
+                    }
+                }
+
+                Checkbox {
+                    objectName: "deviceSelect"
+                    Layout.alignment: Qt.AlignTop
+                    visible: card.selectable || DeviceManager.batch.selecting || cardHover.hovered
+                    checkState: DeviceManager.batch.selected.includes(card.serial) ? Qt.Checked : Qt.Unchecked
+                    Accessible.name: qsTr("Select %1").arg(card.name)
+                    onToggled: on => DeviceManager.batch.setSelected(card.serial, on)
+                }
+            }
+
+            SummaryLine {
+                Layout.fillWidth: true
+            }
+
+            TransportChoice {
+                visible: transportCommand.enabled && card.isPhone && !card.staging
+            }
+
+            ConnectionStepper {
+                objectName: "deviceStages"
+                visible: card.staging
+                current: card.stageStep >= 0 ? card.stageStep : card.stage
+                failed: card.stageStep >= 0 ? card.connectionStage.failed === true : card.failed
+
+                Binding on steps {
+                    when: card.stageStep >= 0 && (card.connectionStage.steps ?? []).length > 0
+                    value: card.connectionStage.steps
+                }
+            }
+
+            Item {
+                Layout.fillHeight: true
+            }
+
+            Actions {
+                Layout.fillWidth: true
+            }
+        }
+
+        RowLayout {
+            id: rowLayout
+
+            visible: card.row && !card.featured
+            anchors.fill: parent
+            spacing: Theme.space.md
+
+            Tile {
+                large: true
+                tone: card.isCapture ? "orange" : card.isProvided ? "amber" : "slate"
+                iconName: card.isProvided ? "chip" : card.isCapture ? "monplay" : "phone"
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Theme.space.xxs + Theme.size.stroke
+
+                RowLayout {
+                    spacing: Theme.space.sm
+
+                    NameText {
+                        Layout.maximumWidth: implicitWidth
+                    }
+
+                    StatusPill {
+                        text: card.pill
+                        tone: card.tone
+                    }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    text: [card.linkText !== "" ? card.linkText : card.kindText, card.shownSummary]
+                          .filter(part => part !== "").join(" · ")
+                    color: Theme.colors.textTertiary
+                    font: Theme.type.cap.font
+                    elide: Text.ElideRight
+                }
+            }
+
+            Actions {}
+        }
+    }
+
+    Menu {
+        id: profileMenu
+
+        objectName: "deviceProfileMenu"
+
+        Instantiator {
+            model: ProfileLibrary.entries.filter(entry => entry.error === "")
+
+            delegate: MenuItem {
+                required property var modelData
+
+                choice: true
+                chosen: modelData.id === card.profileId
+                text: modelData.name
+                onTriggered: DeviceManager.useProfile(card.serial, modelData.id)
+            }
+
+            onObjectAdded: (index, object) => profileMenu.insertItem(index, object as Item)
+            onObjectRemoved: (index, object) => profileMenu.removeItem(object as Item)
+        }
+
+        MenuItem {
+            choice: true
+            chosen: card.profileId === ""
+            text: qsTr("No profile")
+            onTriggered: DeviceManager.useProfile(card.serial, "")
+        }
+    }
+
+    Menu {
+        id: more
+
+        objectName: "deviceMoreMenu"
+
+        Instantiator {
+            model: card.menuActions.length
+
+            delegate: MenuItem {
+                id: actionItem
+
+                required property int index
+                readonly property var deviceAction: card.menuActions[actionItem.index] ?? null
+
+                objectName: "providedAction"
+                iconName: actionItem.deviceAction === null ? ""
+                        : actionItem.deviceAction.job !== "" ? "play"
+                        : actionItem.deviceAction.panel !== "" ? "panelb" : "zap"
+                text: actionItem.deviceAction?.title ?? ""
+                enabled: actionItem.deviceAction !== null
+                         && !(actionItem.deviceAction.job !== "" && card.providedJob.running === true)
+                onTriggered: {
+                    if (actionItem.deviceAction !== null)
+                        DeviceManager.runDeviceAction(card.serial, actionItem.deviceAction.id)
+                }
+            }
+
+            onObjectAdded: (index, object) => more.insertItem(index, object as Item)
+            onObjectRemoved: (index, object) => more.removeItem(object as Item)
+        }
+
+        MenuItem {
+            objectName: "deviceVolume"
+            visible: muteCommand.enabled
+            iconName: card.muted ? "volx" : "vol"
+            text: muteCommand.title
+            onTriggered: muteCommand.trigger()
+        }
+        CommandMenuItem {
+            objectName: "deviceConnectWithoutWindow"
+            commandState: connectWithoutWindowCommand
+        }
+        CommandMenuItem {
+            objectName: "deviceApps"
+            commandState: appsCommand
+        }
+        CommandMenuItem {
+            objectName: "deviceDesktop"
+            commandState: desktopCommand
+        }
+        CommandMenuItem {
+            objectName: "deviceFiles"
+            commandState: filesCommand
+        }
+        CommandMenuItem {
+            objectName: "deviceScreenshot"
+            commandState: screenshotCommand
+        }
+        CommandMenuItem {
+            objectName: "deviceScreenshotCopy"
+            commandState: screenshotCopyCommand
+        }
+        MenuItem {
+            objectName: "deviceCopySerial"
+            visible: card.isPhone
+            iconName: "copy"
+            text: qsTr("Copy serial number")
+            onTriggered: card.copySerial()
+        }
+        Menu {
+            objectName: "deviceRebootMenu"
+            title: qsTr("Restart the phone")
+            iconName: "power"
+            enabled: rebootCommand.enabled
+
+            MenuItem {
+                objectName: "deviceReboot"
+                iconName: "power"
+                text: rebootCommand.title
+                onTriggered: rebootCommand.trigger()
+            }
+            MenuItem {
+                objectName: "deviceRebootRecovery"
+                iconName: "power"
+                text: rebootRecoveryCommand.title
+                onTriggered: rebootRecoveryCommand.trigger()
+            }
+            MenuItem {
+                objectName: "deviceRebootBootloader"
+                iconName: "power"
+                text: rebootBootloaderCommand.title
+                onTriggered: rebootBootloaderCommand.trigger()
+            }
+        }
+        MenuSeparator {
+            visible: (appsCommand.enabled || filesCommand.enabled || screenshotCommand.enabled
+                      || rebootCommand.enabled)
+                     && (screenCommand.enabled || followCommand.enabled || backCommand.enabled)
+        }
+        CommandMenuItem { commandState: screenCommand }
+        CommandMenuItem { commandState: followCommand; choice: true }
+        CommandMenuItem { commandState: portraitCommand; choice: true }
+        CommandMenuItem { commandState: landscapeCommand; choice: true }
+        MenuSeparator {
+            visible: backCommand.enabled
+        }
+        CommandMenuItem { commandState: backCommand }
+        CommandMenuItem { commandState: homeCommand }
+        CommandMenuItem { commandState: appSwitchCommand }
+        MenuSeparator {
+            visible: diagnosticsCommand.enabled
+        }
+        CommandMenuItem { commandState: diagnosticsCommand; choice: true }
+        MenuSeparator {
+            visible: backCommand.enabled && endWirelessCommand.enabled
+        }
+        CommandMenuItem { commandState: endWirelessCommand }
+        MenuSeparator {
+            visible: backCommand.enabled && networkCommand.enabled
+        }
+        CommandMenuItem { commandState: networkCommand }
+        MenuSeparator {
+            visible: card.isCapture && (backCommand.enabled || diagnosticsCommand.enabled)
+        }
+        MenuItem {
+            objectName: "assignCaptureCard"
+            visible: card.assignment === "standalone" || card.assignment === "assigned"
+            iconName: "link"
+            text: qsTr("Assign to a phone…")
+            onTriggered: card.captureAssignRequested()
+        }
+        MenuItem {
+            objectName: "hideCaptureCard"
+            visible: card.isCapture && card.capture.demo !== true
+            iconName: "eyeoff"
+            text: qsTr("This is not a capture card, hide it")
+            onTriggered: DeviceManager.hideCaptureCard(card.serial)
+        }
+        MenuItem {
+            objectName: "hideCaptureDevice"
+            visible: card.isCapture && card.capture.demo !== true
+            iconName: "eyeoff"
+            text: qsTr("Don't show this device")
+            onTriggered: DeviceManager.hideCaptureDevice(card.serial)
+        }
+        MenuItem {
+            objectName: "captureGuide"
+            visible: card.isCapture
+            iconName: "help"
+            text: qsTr("About capture cards")
+            onTriggered: Commands.trigger("app.help", "capture-card")
+        }
+        MenuSeparator {
+            visible: extensionItems.count > 0
+        }
+
+        UiCardMenuItems {
+            id: extensionItems
+
+            menu: more
+            kind: "device"
+            target: card.serial
+            targetName: card.name
+        }
+
+        MenuSeparator {
+            visible: disconnectCommand.enabled
+        }
+        CommandMenuItem {
+            objectName: "deviceDisconnect"
+            commandState: disconnectCommand
         }
     }
 }

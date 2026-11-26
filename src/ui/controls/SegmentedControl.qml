@@ -145,12 +145,13 @@ T.Control {
                     required property int index
                     readonly property bool selected: index === control.currentIndex
                     readonly property bool plain: typeof modelData === "string"
+                    readonly property bool available: plain || modelData.enabled !== false
+                    readonly property string reason: plain ? "" : modelData.reason ?? ""
                     readonly property string iconName: plain ? "" : modelData.icon ?? ""
-                    readonly property color foreground: !enabled ? Theme.colors.textDisabled
+                    readonly property color foreground: !available ? Theme.colors.textDisabled
                                                         : selected ? Theme.colors.textPrimary
                                                                    : Theme.colors.textSecondary
 
-                    enabled: plain || modelData.enabled !== false
                     text: plain ? modelData : modelData.text ?? ""
                     focusPolicy: Qt.NoFocus
                     hoverEnabled: true
@@ -199,8 +200,15 @@ T.Control {
 
                     background: StateLayer {
                         radius: Theme.radius.segmentItem
-                        hovered: segment.hovered && !segment.selected && segment.enabled
-                        pressed: segment.down && !segment.selected
+                        hovered: segment.hovered && !segment.selected && segment.available
+                        pressed: segment.down && !segment.selected && segment.available
+                    }
+
+                    Tooltip {
+                        objectName: "segmentReason"
+                        y: segment.height + Theme.space.sm
+                        text: segment.reason
+                        wanted: segment.hovered && !segment.available && segment.reason !== ""
                     }
                 }
             }

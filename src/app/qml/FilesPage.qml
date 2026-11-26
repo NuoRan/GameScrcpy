@@ -12,11 +12,9 @@ Item {
     id: page
 
     required property string serial
-    property bool framed: false
-    readonly property real edge: page.framed ? 0 : Theme.size.panelPaddingH
-    readonly property real edgeV: page.framed ? 0 : Theme.size.panelPaddingV
-    readonly property real side: page.framed ? Theme.size.fieldWidth + Theme.space.lg : 0
-    readonly property real start: page.edge + page.side
+    property string openedSerial: ""
+    property bool transfersOpen: false
+    property int lastRow: -1
     readonly property string currentPlace: {
         let best = ""
         for (const place of PhoneFiles.places) {
@@ -26,20 +24,15 @@ Item {
         }
         return best
     }
-    property bool transfersOpen: false
-    property int lastRow: -1
     readonly property bool canChange: PhoneFiles.online && !PhoneFiles.busy
     readonly property string folderName: PhoneFiles.crumbs.length > 1
                                          ? PhoneFiles.crumbs[PhoneFiles.crumbs.length - 1].name : qsTr("Phone storage")
     readonly property bool browsingRoot: PhoneFiles.crumbs.length <= 1
-    readonly property int nameIndent: 2 * Theme.space.md + Theme.size.icon
-    readonly property int dateColumn: Theme.size.fieldWidth
-    readonly property int sizeColumn: Theme.size.numberFieldWide
-    readonly property int transferRow: Theme.size.listItem + Theme.space.md
+    readonly property int transferRow: Theme.size.fileRow + Theme.space.md
+    readonly property var pictures: ["png", "jpg", "jpeg", "webp", "gif", "heic", "bmp"]
+    readonly property var videos: ["mp4", "mkv", "webm", "mov", "3gp"]
 
     signal back()
-
-    property string openedSerial: ""
 
     function openPhone() {
         if (page.serial === page.openedSerial)
@@ -88,7 +81,7 @@ Item {
         const problem = PhoneFiles.prepareDrag()
         if (problem === "")
             return
-        dragNotice.actionText = PhoneFiles.selectedCount > 0 && PhoneFiles.online ? qsTr("Download to…") : ""
+        dragNotice.actionText = PhoneFiles.selectedCount > 0 && PhoneFiles.online ? qsTr("Download to computer") : ""
         dragNotice.show(problem, "warn")
     }
 
@@ -99,6 +92,35 @@ Item {
         PhoneFiles.select(row, modifiers)
         page.lastRow = row
         list.positionViewAtIndex(row, ListView.Contain)
+    }
+
+    function iconOf(name: string, directory: bool): string {
+        if (directory)
+            return "folder"
+        const dot = name.lastIndexOf(".")
+        const extension = dot > 0 ? name.substring(dot + 1).toLowerCase() : ""
+        if (pictures.indexOf(extension) >= 0)
+            return "image"
+        if (videos.indexOf(extension) >= 0)
+            return "monplay"
+        return "file"
+    }
+
+    function whenText(modified: var): string {
+        if (!modified)
+            return ""
+        const now = new Date()
+        const day = new Date(modified.getFullYear(), modified.getMonth(), modified.getDate())
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+        const days = Math.round((today - day) / 86400000)
+        const time = Qt.formatTime(modified, "HH:mm")
+        if (days === 0)
+            return qsTr("Today %1").arg(time)
+        if (days === 1)
+            return qsTr("Yesterday %1").arg(time)
+        if (modified.getFullYear() === now.getFullYear())
+            return Qt.formatDateTime(modified, "MM-dd HH:mm")
+        return Qt.formatDate(modified, "yyyy-MM-dd")
     }
 
     function transferText(status: string, done: real, total: real, message: string): string {
@@ -134,905 +156,576 @@ Item {
     }
 
     Column {
+        id: places
+
         objectName: "filesPlaces"
-        x: page.edge
-        y: 0
-        width: page.side - Theme.space.lg
-        visible: page.framed
+        width: Theme.size.filePlaces
         spacing: Theme.space.xxs
 
         Repeater {
             model: PhoneFiles.places
 
-            delegate: T.AbstractButton {
+            delegate: ListRow {
                 id: place
 
                 required property var modelData
-                readonly property bool current: page.currentPlace === modelData.path
 
                 objectName: "filesPlace"
-                width: parent ? parent.width : implicitWidth
-                implicitHeight: Theme.size.listItem
-                leftPadding: Theme.space.sm + Theme.space.xxs
-                rightPadding: leftPadding
-                hoverEnabled: true
-                focusPolicy: Qt.StrongFocus
+                width: places.width
+                iconName: modelData.icon ?? "folder"
+                text: modelData.name
+                current: page.currentPlace === modelData.path
                 enabled: PhoneFiles.online
                 Accessible.role: Accessible.PageTab
-                Accessible.name: modelData.name
                 Accessible.selected: current
                 onClicked: PhoneFiles.openFolder(modelData.path)
+            }
+        }
+    }
 
-                contentItem: Row {
+    Item {
+        id: main
+
+        anchors.left: places.right
+        anchors.leftMargin: Theme.space.lg
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+
+        Item {
+            id: pathBar
+
+            width: parent.width
+            height: Theme.size.buttonSmall
+
+            Row {
+                id: crumbRow
+
+                objectName: "filesCrumbs"
+                anchors.left: parent.left
+                anchors.right: actions.left
+                anchors.rightMargin: Theme.space.md
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.space.xs
+                clip: true
+
+                Repeater {
+                    model: PhoneFiles.crumbs
+
+                    delegate: T.AbstractButton {
+                        id: crumb
+
+                        required property var modelData
+                        required property int index
+                        readonly property bool last: index === PhoneFiles.crumbs.length - 1
+                        readonly property string label: modelData.name !== "" ? modelData.name : qsTr("Internal storage")
+
+                        objectName: last ? "filesCrumbHere" : "filesCrumb"
+                        anchors.verticalCenter: parent.verticalCenter
+                        enabled: !last
+                        hoverEnabled: true
+                        focusPolicy: Qt.TabFocus
+                        text: label
+                        Accessible.name: label
+                        onClicked: PhoneFiles.openFolder(modelData.path)
+
+                        contentItem: Text {
+                            textFormat: Text.PlainText
+                            text: crumb.last ? crumb.label : crumb.label + " ›"
+                            color: crumb.last ? Theme.colors.textPrimary
+                                              : crumb.hovered ? Theme.colors.textPrimary : Theme.colors.textSecondary
+                            font: crumb.last ? Theme.type.label.font : Theme.type.cap.font
+                            elide: Text.ElideMiddle
+                        }
+
+                        background: FocusRing {
+                            visible: crumb.visualFocus
+                            baseRadius: Theme.radius.xs
+                        }
+                    }
+                }
+            }
+
+            Row {
+                id: actions
+
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.space.sm
+
+                Button {
+                    objectName: "filesNewFolder"
+                    small: true
+                    tone: "ghost"
+                    iconName: "plus"
+                    text: qsTr("New folder")
+                    enabled: page.canChange
+                    onClicked: page.askFolder()
+                }
+
+                Button {
+                    objectName: "filesUpload"
+                    small: true
+                    iconName: "up"
+                    text: qsTr("Upload…")
+                    enabled: PhoneFiles.online
+                    onClicked: DialogFolders.open(uploadPicker, "files")
+                }
+
+                Button {
+                    objectName: "filesDownload"
+                    small: true
+                    tone: "primary"
+                    iconName: "down"
+                    text: qsTr("Download to computer")
+                    enabled: PhoneFiles.online && PhoneFiles.selectedCount > 0
+                    onClicked: page.chooseDownload()
+                }
+            }
+        }
+
+        InlineAlert {
+            id: alert
+
+            objectName: "filesProblem"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: pathBar.bottom
+            anchors.topMargin: Theme.space.md - Theme.space.xxs
+            visible: PhoneFiles.problem !== ""
+            tone: "warn"
+            title: PhoneFiles.problem
+            technicalDetail: PhoneFiles.problemDetail
+            actionText: PhoneFiles.online ? qsTr("Try again") : ""
+            onActionTriggered: PhoneFiles.refresh()
+        }
+
+        Card {
+            id: table
+
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: alert.visible ? alert.bottom : pathBar.bottom
+            anchors.bottom: transfersPanel.visible ? transfersPanel.top : parent.bottom
+            anchors.topMargin: Theme.space.md - Theme.space.xxs
+            anchors.bottomMargin: transfersPanel.visible ? Theme.space.md - Theme.space.xxs : 0
+
+            FileColumns {
+                id: columns
+
+                x: Theme.space.xs + Theme.space.xxs
+                y: Theme.space.xs + Theme.space.xxs
+                width: table.width - 2 * x
+                height: Theme.size.fileHeader
+                iconName: ""
+                name: qsTr("Name")
+                size: qsTr("Size")
+                when: qsTr("Modified")
+                header: true
+            }
+
+            ListView {
+                id: list
+
+                objectName: "filesList"
+                x: columns.x
+                width: columns.width
+                anchors.top: columns.bottom
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: Theme.space.xs + Theme.space.xxs
+                clip: true
+                focus: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: PhoneFiles.entries
+                Accessible.role: Accessible.List
+                Accessible.name: qsTr("Files on the phone")
+
+                T.ScrollBar.vertical: ScrollBar {}
+
+                Keys.onPressed: event => {
+                    if (event.key === Qt.Key_Delete) {
+                        page.askDelete()
+                    } else if (event.key === Qt.Key_F2) {
+                        page.askRename()
+                    } else if (event.key === Qt.Key_Backspace) {
+                        PhoneFiles.up()
+                    } else if (event.key === Qt.Key_F5) {
+                        PhoneFiles.refresh()
+                    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                        if (page.lastRow >= 0 && PhoneFiles.isSelected(page.lastRow))
+                            page.openRow(page.lastRow)
+                    } else if (event.key === Qt.Key_A && (event.modifiers & Qt.ControlModifier)) {
+                        PhoneFiles.selectAll()
+                    } else if (event.key === Qt.Key_Escape) {
+                        PhoneFiles.clearSelection()
+                    } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+                        page.moveSelection(event.key === Qt.Key_Up ? -1 : 1, event.modifiers & Qt.ShiftModifier)
+                    } else {
+                        return
+                    }
+                    event.accepted = true
+                }
+
+                TapHandler {
+                    onTapped: {
+                        PhoneFiles.clearSelection()
+                        list.forceActiveFocus()
+                    }
+                }
+
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: {
+                        PhoneFiles.clearSelection()
+                        folderMenu.popup()
+                    }
+                }
+
+                delegate: FileColumns {
+                    id: row
+
+                    required property int index
+                    required property string name
+                    required property bool directory
+                    required property string sizeText
+                    required property var modified
+                    required property bool selected
+
+                    objectName: "fileRow"
+                    width: ListView.view.width
+                    height: Theme.size.fileRow
+                    iconName: page.iconOf(row.name, row.directory)
+                    iconColor: row.directory ? Theme.colors.warningText : Theme.colors.textSecondary
+                    name: row.name
+                    size: row.directory || row.sizeText === "" ? "—" : row.sizeText
+                    when: page.whenText(row.modified)
+                    chosen: row.selected
+                    hovered: rowMouse.containsMouse
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: row.name
+                    Accessible.selected: row.selected
+
+                    MouseArea {
+                        id: rowMouse
+
+                        property point origin
+                        property bool dragging: false
+
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        hoverEnabled: true
+                        preventStealing: true
+                        cursorShape: rowMouse.dragging && rowMouse.pressed ? Qt.DragCopyCursor : Qt.ArrowCursor
+                        onPressed: mouse => {
+                            rowMouse.origin = Qt.point(mouse.x, mouse.y)
+                            rowMouse.dragging = false
+                            list.forceActiveFocus()
+                        }
+                        onPositionChanged: mouse => {
+                            if (!(rowMouse.pressedButtons & Qt.LeftButton) || rowMouse.dragging)
+                                return
+                            if (Math.abs(mouse.x - rowMouse.origin.x) + Math.abs(mouse.y - rowMouse.origin.y)
+                                    < Application.styleHints.startDragDistance)
+                                return
+                            rowMouse.dragging = true
+                            page.lastRow = row.index
+                            page.dragOut(row.index)
+                        }
+                        onClicked: mouse => {
+                            if (rowMouse.dragging)
+                                return
+                            page.lastRow = row.index
+                            if (mouse.button === Qt.RightButton) {
+                                if (!row.selected)
+                                    PhoneFiles.select(row.index, Qt.NoModifier)
+                                fileMenu.popup()
+                                return
+                            }
+                            PhoneFiles.select(row.index, mouse.modifiers)
+                        }
+                        onDoubleClicked: mouse => {
+                            if (mouse.button === Qt.LeftButton && row.directory)
+                                page.openRow(row.index)
+                        }
+                    }
+                }
+            }
+
+            Text {
+                anchors.centerIn: list
+                width: Math.min(implicitWidth, list.width)
+                visible: list.count === 0 && PhoneFiles.problem === ""
+                horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
+                text: PhoneFiles.loading ? qsTr("Reading the folder…") : qsTr("This folder is empty.")
+                color: Theme.colors.textSecondary
+                font: Theme.type.body.font
+                wrapMode: Text.Wrap
+            }
+
+            DropArea {
+                id: fileDrop
+
+                objectName: "filesDropArea"
+                anchors.fill: parent
+                enabled: PhoneFiles.online && !chipMouse.drag.active
+                onEntered: drag => {
+                    let local = false
+                    for (let i = 0; i < drag.urls.length; ++i) {
+                        if (drag.urls[i].toString().startsWith("file:"))
+                            local = true
+                    }
+                    if (local)
+                        drag.accept(Qt.CopyAction)
+                    else
+                        drag.accepted = false
+                }
+                onDropped: drop => {
+                    drop.accept(Qt.CopyAction)
+                    if (PhoneFiles.upload(drop.urls) > 0)
+                        page.transfersOpen = true
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    visible: fileDrop.containsDrag
+                    radius: Theme.radius.lg
+                    color: Theme.glass.thick
+                    border.width: Theme.size.focusRing
+                    border.color: Theme.colors.accentLine
+
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: Theme.space.md
+
+                        Icon {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            name: "up"
+                            size: Theme.size.iconHero
+                            color: Theme.colors.accentText
+                        }
+
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            textFormat: Text.PlainText
+                            text: qsTr("Upload to %1").arg(page.folderName)
+                            color: Theme.colors.textPrimary
+                            font: Theme.type.sub.font
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                id: dragChip
+
+                objectName: "dragChip"
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: Theme.space.md
+                visible: PhoneFiles.dragPhase !== 0
+                width: chipRow.implicitWidth + Theme.space.lg
+                height: Theme.size.buttonSmall + Theme.space.sm
+                radius: height / 2
+                color: Theme.glass.thick
+                border.width: Theme.size.stroke
+                border.color: PhoneFiles.dragPhase === 2 ? Theme.colors.accentLine : Theme.colors.strokeDefault
+
+                Drag.active: chipMouse.drag.active
+                Drag.dragType: Drag.Automatic
+                Drag.supportedActions: Qt.CopyAction
+                Drag.mimeData: ({ "text/uri-list": PhoneFiles.dragUrls })
+                Drag.onDragFinished: dropAction => {
+                    if (dropAction !== Qt.IgnoreAction)
+                        PhoneFiles.finishDrag()
+                }
+
+                MouseArea {
+                    id: chipMouse
+
+                    anchors.fill: parent
+                    enabled: PhoneFiles.dragPhase === 2
+                    drag.target: dragProxy
+                    cursorShape: Qt.OpenHandCursor
+                }
+
+                Row {
+                    id: chipRow
+
+                    x: Theme.space.md
+                    anchors.verticalCenter: parent.verticalCenter
                     spacing: Theme.space.sm
 
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
-                        name: place.modelData.path.startsWith("/storage/") ? "sd-card"
-                              : place.modelData.path === "/sdcard" ? "smartphone" : "folder"
+                        name: PhoneFiles.dragPhase === 2 ? "move" : "down"
                         size: Theme.size.iconSmall
-                        color: place.current ? Theme.colors.accentText : Theme.colors.textSecondary
+                        color: Theme.colors.accentText
                     }
 
                     Text {
+                        objectName: "dragChipText"
                         anchors.verticalCenter: parent.verticalCenter
-                        width: place.availableWidth - Theme.size.iconSmall - parent.spacing
                         textFormat: Text.PlainText
-                        text: place.modelData.name
-                        elide: Text.ElideRight
-                        color: place.current || place.hovered ? Theme.colors.textPrimary : Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.label.size
-                        font.weight: place.current ? Font.DemiBold : Font.Normal
-                    }
-                }
-
-                background: Rectangle {
-                    id: placeFace
-
-                    radius: Theme.radius.md
-                    color: place.current ? Theme.glass.navPill : "transparent"
-
-                    StateLayer {
-                        anchors.fill: parent
-                        radius: placeFace.radius
-                        hovered: place.hovered && !place.current
-                        pressed: place.down
+                        text: PhoneFiles.dragPhase === 2
+                              ? qsTr("Drag %n file(s) from here to a folder", "", PhoneFiles.dragCount)
+                              : qsTr("Getting %n file(s) ready to drag… %1%", "", PhoneFiles.dragCount)
+                                .arg(Math.round(100 * PhoneFiles.dragDone / Math.max(1, PhoneFiles.dragTotal)))
+                        color: Theme.colors.textPrimary
+                        font: Theme.type.label.font
                     }
 
-                    FocusRing {
-                        visible: place.visualFocus
-                        baseRadius: placeFace.radius
+                    Button {
+                        objectName: "dragCancel"
+                        anchors.verticalCenter: parent.verticalCenter
+                        tiny: true
+                        tone: "ghost"
+                        iconName: "x"
+                        description: qsTr("Cancel")
+                        toolTip: qsTr("Cancel")
+                        onClicked: PhoneFiles.cancelDrag()
                     }
                 }
             }
-        }
-    }
 
-    Rectangle {
-        visible: page.framed
-        x: page.start - Theme.space.lg / 2
-        width: Theme.size.stroke
-        height: parent.height
-        color: Theme.colors.strokeSubtle
-    }
-
-    Row {
-        id: crumbs
-
-        x: page.edge - Theme.space.md
-        y: page.edgeV - Theme.space.sm
-        height: page.framed ? 0 : implicitHeight
-        visible: !page.framed
-        spacing: Theme.space.xs
-
-        Button {
-            objectName: "filesBack"
-            anchors.verticalCenter: parent.verticalCenter
-            small: true
-            tone: "ghost"
-            iconName: "arrow-left"
-            text: qsTr("Devices")
-            onClicked: page.back()
-        }
-
-        Icon {
-            anchors.verticalCenter: parent.verticalCenter
-            name: "chevron-right"
-            size: Theme.size.iconSmall
-            color: Theme.colors.textTertiary
-        }
-
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            textFormat: Text.PlainText
-            text: PhoneFiles.phoneName
-            color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.label.size
-        }
-
-        Icon {
-            anchors.verticalCenter: parent.verticalCenter
-            name: "chevron-right"
-            size: Theme.size.iconSmall
-            color: Theme.colors.textTertiary
-        }
-
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            textFormat: Text.PlainText
-            text: qsTr("Files")
-            color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.label.size
-            font.weight: Font.Medium
-        }
-    }
-
-    Row {
-        id: header
-
-        x: page.start
-        anchors.top: crumbs.bottom
-        anchors.topMargin: page.framed ? 0 : Theme.space.sm
-        height: page.framed ? Theme.size.control : implicitHeight
-        spacing: Theme.space.lg
-
-        Text {
-            id: title
-
-            visible: !page.framed
-            textFormat: Text.PlainText
-            text: qsTr("Files")
-            color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.display.size
-            font.weight: Theme.type.display.weight
-        }
-
-        Text {
-            objectName: "filesSummary"
-            anchors.baseline: title.baseline
-            visible: PhoneFiles.online
-            textFormat: Text.PlainText
-            text: PhoneFiles.selectedCount > 0
-                  ? qsTr("%n selected", "", PhoneFiles.selectedCount)
-                    + (PhoneFiles.selectedBytes > 0 ? " · " + PhoneFiles.sizeText(PhoneFiles.selectedBytes) : "")
-                  : qsTr("%n item(s)", "", PhoneFiles.itemCount)
-            color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.body.size
-        }
-    }
-
-    Row {
-        anchors.right: parent.right
-        anchors.rightMargin: page.edge
-        anchors.verticalCenter: header.verticalCenter
-        spacing: Theme.space.sm
-
-        Button {
-            objectName: "filesNewFolder"
-            anchors.verticalCenter: parent.verticalCenter
-            iconName: "plus"
-            text: qsTr("New folder")
-            enabled: page.canChange
-            onClicked: page.askFolder()
-        }
-
-        Row {
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.size.stroke
-
-            Button {
-                objectName: "filesUpload"
-                tone: "primary"
-                joined: "start"
-                iconName: "share"
-                text: qsTr("Upload…")
-                enabled: PhoneFiles.online
-                onClicked: DialogFolders.open(uploadPicker, "files")
-            }
-
-            Button {
-                id: uploadMore
-
-                objectName: "filesUploadMenu"
-                tone: "primary"
-                joined: "end"
-                iconName: "chevron-down"
-                description: qsTr("More ways to upload")
-                enabled: PhoneFiles.online
-                onClicked: uploadMenu.open()
-
-                Menu {
-                    id: uploadMenu
-
-                    objectName: "uploadMenu"
-                    x: uploadMore.width - width
-                    y: uploadMore.height + Theme.space.xs
-
-                    MenuItem {
-                        objectName: "uploadFiles"
-                        iconName: "doc-page"
-                        text: qsTr("Upload files…")
-                        onTriggered: DialogFolders.open(uploadPicker, "files")
-                    }
-                    MenuItem {
-                        objectName: "uploadFolder"
-                        iconName: "folder-open"
-                        text: qsTr("Upload a folder…")
-                        onTriggered: DialogFolders.open(uploadFolderPicker, "files")
-                    }
-                }
-            }
-        }
-    }
-
-    Item {
-        id: pathBar
-
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: header.bottom
-        anchors.leftMargin: page.start - Theme.space.sm
-        anchors.rightMargin: page.edge
-        anchors.topMargin: Theme.space.lg
-        height: Theme.size.control
-
-        Button {
-            id: upButton
-
-            objectName: "filesUp"
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            small: true
-            tone: "ghost"
-            iconName: "go-up"
-            toolTip: qsTr("Up one folder")
-            Accessible.name: qsTr("Up one folder")
-            enabled: PhoneFiles.canGoUp
-            onClicked: PhoneFiles.up()
-        }
-
-        ListView {
-            id: crumbList
-
-            objectName: "filesCrumbs"
-            anchors.left: upButton.right
-            anchors.right: actions.left
-            anchors.leftMargin: Theme.space.xs
-            anchors.rightMargin: Theme.space.md
-            anchors.verticalCenter: parent.verticalCenter
-            height: Theme.size.controlSmall
-            orientation: ListView.Horizontal
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            model: PhoneFiles.crumbs
-            onCountChanged: Qt.callLater(crumbList.positionViewAtEnd)
-            onWidthChanged: Qt.callLater(crumbList.positionViewAtEnd)
-
-            delegate: Row {
-                id: crumb
-
-                required property var modelData
-                required property int index
-                readonly property bool last: index === crumbList.count - 1
-                readonly property string label: modelData.name !== "" ? modelData.name : qsTr("Phone storage")
-
-                height: crumbList.height
-                spacing: Theme.space.xxs
-
-                Icon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: crumb.index > 0
-                    name: "chevron-right"
-                    size: Theme.size.iconSmall
-                    color: Theme.colors.textTertiary
-                }
-
-                Button {
-                    objectName: "filesCrumb"
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: !crumb.last
-                    small: true
-                    tone: "ghost"
-                    text: crumb.label
-                    onClicked: PhoneFiles.openFolder(crumb.modelData.path)
-                }
-
-                Text {
-                    objectName: "filesCrumbHere"
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: crumb.last
-                    leftPadding: Theme.space.sm
-                    rightPadding: Theme.space.sm
-                    textFormat: Text.PlainText
-                    text: crumb.label
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.caption.size
-                    font.weight: Font.Medium
-                }
+            Item {
+                id: dragProxy
             }
         }
 
-        Row {
-            id: actions
+        Card {
+            id: transfersPanel
 
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.space.xxs
-
-            Button {
-                objectName: "filesDownload"
-                anchors.verticalCenter: parent.verticalCenter
-                small: true
-                tone: "ghost"
-                iconName: "import"
-                text: qsTr("Download to…")
-                enabled: PhoneFiles.online && PhoneFiles.selectedCount > 0
-                onClicked: page.chooseDownload()
-            }
-
-            Button {
-                objectName: "filesRename"
-                anchors.verticalCenter: parent.verticalCenter
-                small: true
-                tone: "ghost"
-                iconName: "pencil"
-                text: qsTr("Rename…")
-                enabled: page.canChange && PhoneFiles.selectedName !== ""
-                onClicked: page.askRename()
-            }
-
-            Button {
-                objectName: "filesDelete"
-                anchors.verticalCenter: parent.verticalCenter
-                small: true
-                tone: "ghost"
-                iconName: "trash-2"
-                text: qsTr("Delete…")
-                enabled: page.canChange && PhoneFiles.selectedCount > 0
-                onClicked: page.askDelete()
-            }
-
-            Button {
-                objectName: "filesRefresh"
-                anchors.verticalCenter: parent.verticalCenter
-                small: true
-                tone: "ghost"
-                iconName: "refresh-cw"
-                toolTip: qsTr("Refresh")
-                Accessible.name: qsTr("Refresh")
-                enabled: PhoneFiles.online
-                onClicked: PhoneFiles.refresh()
-            }
-        }
-    }
-
-    InlineAlert {
-        id: alert
-
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: pathBar.bottom
-        anchors.leftMargin: page.start
-        anchors.rightMargin: page.edge
-        anchors.topMargin: Theme.space.sm
-        visible: PhoneFiles.problem !== ""
-        tone: "warn"
-        title: PhoneFiles.problem
-        technicalDetail: PhoneFiles.problemDetail
-        actionText: PhoneFiles.online ? qsTr("Try again") : ""
-        onActionTriggered: PhoneFiles.refresh()
-    }
-
-    Item {
-        id: columns
-
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: alert.visible ? alert.bottom : pathBar.bottom
-        anchors.leftMargin: page.start
-        anchors.rightMargin: page.edge
-        anchors.topMargin: Theme.space.md
-        height: Theme.type.caption.lineHeight + Theme.space.sm
-
-        Text {
-            x: page.nameIndent
-            textFormat: Text.PlainText
-            text: qsTr("Name")
-            color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size
-        }
-
-        Text {
-            x: parent.width - page.sizeColumn - page.dateColumn - Theme.space.md
-            width: page.dateColumn
-            textFormat: Text.PlainText
-            text: qsTr("Modified")
-            color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size
-        }
-
-        Text {
-            x: parent.width - page.sizeColumn - Theme.space.md
-            width: page.sizeColumn
-            horizontalAlignment: Text.AlignRight
-            textFormat: Text.PlainText
-            text: qsTr("Size")
-            color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size
-        }
-
-        Rectangle {
+            objectName: "filesTransfers"
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            height: Theme.size.stroke
-            color: Theme.colors.strokeSubtle
-        }
-    }
-
-    ListView {
-        id: list
-
-        objectName: "filesList"
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: columns.bottom
-        anchors.bottom: transfersPanel.visible ? transfersPanel.top : parent.bottom
-        anchors.leftMargin: page.start
-        anchors.rightMargin: page.edge
-        anchors.topMargin: Theme.space.xs
-        anchors.bottomMargin: transfersPanel.visible ? Theme.space.md : page.edgeV
-        clip: true
-        focus: true
-        boundsBehavior: Flickable.StopAtBounds
-        model: PhoneFiles.entries
-        Accessible.role: Accessible.List
-        Accessible.name: qsTr("Files on the phone")
-
-        T.ScrollBar.vertical: ScrollBar {}
-
-        Keys.onPressed: event => {
-            if (event.key === Qt.Key_Delete) {
-                page.askDelete()
-            } else if (event.key === Qt.Key_F2) {
-                page.askRename()
-            } else if (event.key === Qt.Key_Backspace) {
-                PhoneFiles.up()
-            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                if (page.lastRow >= 0 && PhoneFiles.isSelected(page.lastRow))
-                    page.openRow(page.lastRow)
-            } else if (event.key === Qt.Key_A && (event.modifiers & Qt.ControlModifier)) {
-                PhoneFiles.selectAll()
-            } else if (event.key === Qt.Key_Escape) {
-                PhoneFiles.clearSelection()
-            } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
-                page.moveSelection(event.key === Qt.Key_Up ? -1 : 1, event.modifiers & Qt.ShiftModifier)
-            } else {
-                return
-            }
-            event.accepted = true
-        }
-
-        TapHandler {
-            onTapped: {
-                PhoneFiles.clearSelection()
-                list.forceActiveFocus()
-            }
-        }
-
-        TapHandler {
-            acceptedButtons: Qt.RightButton
-            onTapped: {
-                PhoneFiles.clearSelection()
-                folderMenu.popup()
-            }
-        }
-
-        delegate: Item {
-            id: row
-
-            required property int index
-            required property string name
-            required property bool directory
-            required property string sizeText
-            required property var modified
-            required property bool selected
-
-            objectName: "fileRow"
-            width: ListView.view.width
-            height: Theme.size.listItem
-            Accessible.role: Accessible.ListItem
-            Accessible.name: name
-            Accessible.selected: selected
-
-            Rectangle {
-                anchors.fill: parent
-                radius: Theme.radius.sm
-                color: row.selected ? Theme.colors.stateSelected
-                                    : rowMouse.containsMouse ? Theme.colors.stateHover : "transparent"
-                border.width: row.selected ? Theme.size.stroke : 0
-                border.color: Theme.colors.strokeDefault
-            }
-
-            Icon {
-                x: Theme.space.md
-                anchors.verticalCenter: parent.verticalCenter
-                name: row.directory ? "folder-open" : "doc-page"
-                size: Theme.size.icon
-                color: row.directory ? Theme.colors.accentText : Theme.colors.textSecondary
-            }
-
-            Text {
-                x: page.nameIndent
-                width: Math.max(0, parent.width - page.nameIndent - page.dateColumn - page.sizeColumn - 2 * Theme.space.md)
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: row.name
-                elide: Text.ElideMiddle
-                color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.body.size
-            }
-
-            Text {
-                x: parent.width - page.sizeColumn - page.dateColumn - Theme.space.md
-                width: page.dateColumn
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: row.modified ? row.modified.toLocaleString(Qt.locale(), Locale.ShortFormat) : ""
-                elide: Text.ElideRight
-                color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
-            }
-
-            Text {
-                x: parent.width - page.sizeColumn - Theme.space.md
-                width: page.sizeColumn
-                anchors.verticalCenter: parent.verticalCenter
-                horizontalAlignment: Text.AlignRight
-                textFormat: Text.PlainText
-                text: row.sizeText
-                color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
-                font.features: ({ "tnum": 1 })
-            }
-
-            MouseArea {
-                id: rowMouse
-
-                property point origin
-                property bool dragging: false
-
-                anchors.fill: parent
-                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                hoverEnabled: true
-                preventStealing: true
-                cursorShape: rowMouse.dragging && rowMouse.pressed ? Qt.DragCopyCursor : Qt.ArrowCursor
-                onPressed: mouse => {
-                    rowMouse.origin = Qt.point(mouse.x, mouse.y)
-                    rowMouse.dragging = false
-                    list.forceActiveFocus()
-                }
-                onPositionChanged: mouse => {
-                    if (!(rowMouse.pressedButtons & Qt.LeftButton) || rowMouse.dragging)
-                        return
-                    if (Math.abs(mouse.x - rowMouse.origin.x) + Math.abs(mouse.y - rowMouse.origin.y)
-                            < Application.styleHints.startDragDistance)
-                        return
-                    rowMouse.dragging = true
-                    page.lastRow = row.index
-                    page.dragOut(row.index)
-                }
-                onClicked: mouse => {
-                    if (rowMouse.dragging)
-                        return
-                    page.lastRow = row.index
-                    if (mouse.button === Qt.RightButton) {
-                        if (!row.selected)
-                            PhoneFiles.select(row.index, Qt.NoModifier)
-                        fileMenu.popup()
-                        return
-                    }
-                    PhoneFiles.select(row.index, mouse.modifiers)
-                }
-                onDoubleClicked: mouse => {
-                    if (mouse.button === Qt.LeftButton && row.directory)
-                        page.openRow(row.index)
-                }
-            }
-        }
-    }
-
-    Text {
-        anchors.centerIn: list
-        width: Math.min(implicitWidth, list.width)
-        visible: list.count === 0 && PhoneFiles.problem === ""
-        horizontalAlignment: Text.AlignHCenter
-        textFormat: Text.PlainText
-        text: PhoneFiles.loading ? qsTr("Reading the folder…")
-                                 : qsTr("This folder is empty.")
-        color: Theme.colors.textSecondary
-        font.pixelSize: Theme.type.body.size
-        wrapMode: Text.Wrap
-    }
-
-    DropArea {
-        id: fileDrop
-
-        objectName: "filesDropArea"
-        anchors.fill: list
-        enabled: PhoneFiles.online && !chipMouse.drag.active
-        onEntered: drag => {
-            let local = false
-            for (let i = 0; i < drag.urls.length; ++i) {
-                if (drag.urls[i].toString().startsWith("file:"))
-                    local = true
-            }
-            if (local)
-                drag.accept(Qt.CopyAction)
-            else
-                drag.accepted = false
-        }
-        onDropped: drop => {
-            drop.accept(Qt.CopyAction)
-            if (PhoneFiles.upload(drop.urls) > 0)
-                page.transfersOpen = true
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            visible: fileDrop.containsDrag
-            radius: Theme.radius.lg
-            color: Theme.colors.bgFrosted
-            border.width: Theme.size.focusRing
-            border.color: Theme.colors.accentLine
-
-            Column {
-                anchors.centerIn: parent
-                spacing: Theme.space.md
-
-                Icon {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    name: "share"
-                    size: Theme.size.iconHero
-                    color: Theme.colors.accentText
-                }
-
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    textFormat: Text.PlainText
-                    text: qsTr("Drop to upload to %1").arg(page.folderName)
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.subtitle.size
-                    font.weight: Theme.type.subtitle.weight
-                }
-            }
-        }
-    }
-
-    Rectangle {
-        id: dragChip
-
-        objectName: "dragChip"
-        anchors.horizontalCenter: list.horizontalCenter
-        anchors.bottom: list.bottom
-        anchors.bottomMargin: Theme.space.md
-        visible: PhoneFiles.dragPhase !== 0
-        width: chipRow.implicitWidth + Theme.space.md + Theme.space.xs
-        height: Theme.size.control + Theme.space.xs
-        radius: height / 2
-        color: Theme.colors.bgElevated
-        border.width: Theme.size.stroke
-        border.color: PhoneFiles.dragPhase === 2 ? Theme.colors.accentLine : Theme.colors.strokeDefault
-
-        Drag.active: chipMouse.drag.active
-        Drag.dragType: Drag.Automatic
-        Drag.supportedActions: Qt.CopyAction
-        Drag.mimeData: ({ "text/uri-list": PhoneFiles.dragUrls })
-        Drag.onDragFinished: dropAction => {
-            if (dropAction !== Qt.IgnoreAction)
-                PhoneFiles.finishDrag()
-        }
-
-        MouseArea {
-            id: chipMouse
-
-            anchors.fill: parent
-            enabled: PhoneFiles.dragPhase === 2
-            drag.target: dragProxy
-            cursorShape: Qt.OpenHandCursor
-        }
-
-        Row {
-            id: chipRow
-
-            x: Theme.space.md
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.space.sm
-
-            Icon {
-                anchors.verticalCenter: parent.verticalCenter
-                name: PhoneFiles.dragPhase === 2 ? "move" : "import"
-                size: Theme.size.iconSmall
-                color: Theme.colors.accentText
-            }
-
-            Text {
-                objectName: "dragChipText"
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: PhoneFiles.dragPhase === 2
-                      ? qsTr("Drag %n file(s) from here to a folder", "", PhoneFiles.dragCount)
-                      : qsTr("Getting %n file(s) ready to drag… %1%", "", PhoneFiles.dragCount)
-                        .arg(Math.round(100 * PhoneFiles.dragDone / Math.max(1, PhoneFiles.dragTotal)))
-                color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.label.size
-            }
-
-            Button {
-                objectName: "dragCancel"
-                anchors.verticalCenter: parent.verticalCenter
-                small: true
-                tone: "ghost"
-                iconName: "x"
-                description: qsTr("Cancel")
-                toolTip: qsTr("Cancel")
-                onClicked: PhoneFiles.cancelDrag()
-            }
-        }
-    }
-
-    Item {
-        id: dragProxy
-    }
-
-    Rectangle {
-        id: transfersPanel
-
-        objectName: "filesTransfers"
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.leftMargin: page.start
-        anchors.rightMargin: page.edge
-        anchors.bottomMargin: page.edgeV
-        visible: PhoneFiles.transferCount > 0
-        height: transfersHeader.height + (page.transfersOpen ? transferList.height + Theme.space.xs : 0)
-        radius: Theme.radius.lg
-        color: Theme.colors.bgOverlay
-        border.width: Theme.size.stroke
-        border.color: Theme.colors.strokeSubtle
-        clip: true
-
-        Item {
-            id: transfersHeader
-
-            width: parent.width
-            height: Theme.size.control + Theme.space.xs
-
-            Button {
-                objectName: "filesTransfersToggle"
-                x: Theme.space.xs
-                anchors.verticalCenter: parent.verticalCenter
-                small: true
-                tone: "ghost"
-                iconName: page.transfersOpen ? "chevron-down" : "chevron-right"
-                text: PhoneFiles.activeTransfers > 0 ? qsTr("Transfers · %n running", "", PhoneFiles.activeTransfers)
-                                                     : qsTr("Transfers")
-                onClicked: page.transfersOpen = !page.transfersOpen
-            }
-
-            Button {
-                objectName: "filesClearTransfers"
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.space.xs
-                anchors.verticalCenter: parent.verticalCenter
-                visible: PhoneFiles.transferCount > PhoneFiles.activeTransfers
-                small: true
-                tone: "ghost"
-                text: qsTr("Clear finished")
-                onClicked: PhoneFiles.clearTransfers()
-            }
-        }
-
-        ListView {
-            id: transferList
-
-            objectName: "transferList"
-            anchors.top: transfersHeader.bottom
-            width: parent.width
-            height: Math.min(count, 4) * page.transferRow
-            visible: page.transfersOpen
+            visible: PhoneFiles.transferCount > 0
+            height: transfersHeader.height + (page.transfersOpen ? transferList.height + Theme.space.xs : 0)
             clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            model: PhoneFiles.transfers
 
-            T.ScrollBar.vertical: ScrollBar {}
+            Item {
+                id: transfersHeader
 
-            delegate: Item {
-                id: transfer
+                width: parent.width
+                height: Theme.size.buttonSmall + Theme.space.sm
 
-                required property real jobId
-                required property string direction
-                required property string name
-                required property real done
-                required property real total
-                required property string status
-                required property string message
-                required property real progress
-                required property bool active
-
-                objectName: "transferRow"
-                width: ListView.view.width
-                height: page.transferRow
-                Accessible.role: Accessible.ListItem
-                Accessible.name: name
-
-                Icon {
-                    id: transferIcon
-
-                    x: Theme.space.md
-                    anchors.verticalCenter: transferName.verticalCenter
-                    name: transfer.direction === "push" ? "share" : "import"
-                    size: Theme.size.iconSmall
-                    color: transfer.status === "failed" ? Theme.colors.dangerText : Theme.colors.textSecondary
-                }
-
-                Text {
-                    id: transferName
-
-                    x: transferIcon.x + transferIcon.width + Theme.space.sm
-                    y: Theme.space.sm
-                    width: Math.max(0, transferState.x - x - Theme.space.md)
-                    textFormat: Text.PlainText
-                    text: transfer.name
-                    elide: Text.ElideMiddle
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                }
-
-                Text {
-                    id: transferState
-
-                    x: cancelTransfer.x - width - Theme.space.sm
-                    anchors.verticalCenter: transferName.verticalCenter
-                    width: Math.min(implicitWidth, transfer.width / 2)
-                    textFormat: Text.PlainText
-                    text: page.transferText(transfer.status, transfer.done, transfer.total, transfer.message)
-                    elide: Text.ElideRight
-                    color: transfer.status === "failed" ? Theme.colors.dangerText : Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
+                Button {
+                    objectName: "filesTransfersToggle"
+                    x: Theme.space.xs
+                    anchors.verticalCenter: parent.verticalCenter
+                    small: true
+                    tone: "ghost"
+                    iconName: page.transfersOpen ? "cd" : "cr"
+                    text: PhoneFiles.activeTransfers > 0 ? qsTr("Transfers · %n running", "", PhoneFiles.activeTransfers)
+                                                         : qsTr("Transfers")
+                    onClicked: page.transfersOpen = !page.transfersOpen
                 }
 
                 Button {
-                    id: cancelTransfer
-
-                    objectName: "cancelTransfer"
-                    x: transfer.width - width - Theme.space.xs
-                    anchors.verticalCenter: transferName.verticalCenter
-                    visible: transfer.active
+                    objectName: "filesClearTransfers"
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.space.xs
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: PhoneFiles.transferCount > PhoneFiles.activeTransfers
                     small: true
                     tone: "ghost"
-                    iconName: "x"
-                    description: qsTr("Cancel the transfer")
-                    toolTip: qsTr("Cancel")
-                    onClicked: PhoneFiles.cancelTransfer(transfer.jobId)
+                    text: qsTr("Clear finished")
+                    onClicked: PhoneFiles.clearTransfers()
                 }
+            }
 
-                Rectangle {
-                    x: transferName.x
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: Theme.space.sm
-                    width: transfer.width - x - Theme.space.md
-                    height: Theme.space.xs
-                    radius: height / 2
-                    visible: transfer.active
-                    color: Theme.colors.strokeSubtle
+            ListView {
+                id: transferList
 
-                    Rectangle {
-                        width: parent.width * transfer.progress
-                        height: parent.height
-                        radius: height / 2
-                        color: Theme.colors.accent
+                objectName: "transferList"
+                anchors.top: transfersHeader.bottom
+                width: parent.width
+                height: Math.min(count, 4) * page.transferRow
+                visible: page.transfersOpen
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: PhoneFiles.transfers
+
+                T.ScrollBar.vertical: ScrollBar {}
+
+                delegate: Item {
+                    id: transfer
+
+                    required property real jobId
+                    required property string direction
+                    required property string name
+                    required property real done
+                    required property real total
+                    required property string status
+                    required property string message
+                    required property real progress
+                    required property bool active
+
+                    objectName: "transferRow"
+                    width: ListView.view.width
+                    height: page.transferRow
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: name
+
+                    Icon {
+                        id: transferIcon
+
+                        x: Theme.space.md
+                        anchors.verticalCenter: transferName.verticalCenter
+                        name: transfer.direction === "push" ? "up" : "down"
+                        size: Theme.size.iconSmall
+                        color: transfer.status === "failed" ? Theme.colors.dangerText : Theme.colors.textSecondary
+                    }
+
+                    Text {
+                        id: transferName
+
+                        x: transferIcon.x + transferIcon.width + Theme.space.sm
+                        y: Theme.space.sm
+                        width: Math.max(0, transferState.x - x - Theme.space.md)
+                        textFormat: Text.PlainText
+                        text: transfer.name
+                        elide: Text.ElideMiddle
+                        color: Theme.colors.textPrimary
+                        font: Theme.type.label.font
+                    }
+
+                    Text {
+                        id: transferState
+
+                        x: cancelTransfer.x - width - Theme.space.sm
+                        anchors.verticalCenter: transferName.verticalCenter
+                        width: Math.min(implicitWidth, transfer.width / 2)
+                        textFormat: Text.PlainText
+                        text: page.transferText(transfer.status, transfer.done, transfer.total, transfer.message)
+                        elide: Text.ElideRight
+                        color: transfer.status === "failed" ? Theme.colors.dangerText : Theme.colors.textTertiary
+                        font: Theme.type.cap.font
+                    }
+
+                    Button {
+                        id: cancelTransfer
+
+                        objectName: "cancelTransfer"
+                        x: transfer.width - width - Theme.space.xs
+                        anchors.verticalCenter: transferName.verticalCenter
+                        visible: transfer.active
+                        tiny: true
+                        tone: "ghost"
+                        iconName: "x"
+                        description: qsTr("Cancel the transfer")
+                        toolTip: qsTr("Cancel")
+                        onClicked: PhoneFiles.cancelTransfer(transfer.jobId)
+                    }
+
+                    ProgressBar {
+                        x: transferName.x
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: Theme.space.sm
+                        width: transfer.width - x - Theme.space.md
+                        visible: transfer.active
+                        value: transfer.progress
                     }
                 }
             }
@@ -1047,14 +740,14 @@ Item {
         MenuItem {
             objectName: "fileMenuOpen"
             visible: page.lastRow >= 0 && PhoneFiles.selectedCount === 1 && PhoneFiles.selectionHasFolders
-            iconName: "folder-open"
+            iconName: "folder"
             text: qsTr("Open")
             onTriggered: page.openRow(page.lastRow)
         }
         MenuItem {
             objectName: "fileMenuDownload"
-            iconName: "import"
-            text: qsTr("Download to…")
+            iconName: "down"
+            text: qsTr("Download to computer")
             enabled: PhoneFiles.online
             onTriggered: page.chooseDownload()
         }
@@ -1062,6 +755,7 @@ Item {
             objectName: "fileMenuRename"
             iconName: "pencil"
             text: qsTr("Rename…")
+            shortcut: "F2"
             enabled: page.canChange && PhoneFiles.selectedName !== ""
             onTriggered: page.askRename()
         }
@@ -1069,8 +763,9 @@ Item {
         }
         MenuItem {
             objectName: "fileMenuDelete"
-            iconName: "trash-2"
+            iconName: "trash"
             text: qsTr("Delete…")
+            shortcut: "Del"
             danger: true
             enabled: page.canChange
             onTriggered: page.askDelete()
@@ -1090,13 +785,14 @@ Item {
             onTriggered: page.askFolder()
         }
         MenuItem {
-            iconName: "share"
+            iconName: "up"
             text: qsTr("Upload files…")
             enabled: PhoneFiles.online
             onTriggered: DialogFolders.open(uploadPicker, "files")
         }
         MenuItem {
-            iconName: "folder-open"
+            objectName: "uploadFolder"
+            iconName: "folder"
             text: qsTr("Upload a folder…")
             enabled: PhoneFiles.online
             onTriggered: DialogFolders.open(uploadFolderPicker, "files")
@@ -1105,7 +801,7 @@ Item {
         }
         MenuItem {
             objectName: "folderMenuUseForDrops"
-            iconName: "import"
+            iconName: "down"
             text: qsTr("Use This Folder for Dropped Files")
             enabled: PhoneFiles.online && !page.browsingRoot
             onTriggered: page.useFolderForDrops()
@@ -1113,10 +809,77 @@ Item {
         MenuSeparator {
         }
         MenuItem {
-            iconName: "refresh-cw"
+            objectName: "filesRefresh"
+            iconName: "refresh"
             text: qsTr("Refresh")
+            shortcut: "F5"
             enabled: PhoneFiles.online
             onTriggered: PhoneFiles.refresh()
+        }
+    }
+
+    component FileColumns: Item {
+        id: columnsRow
+
+        property string iconName
+        property color iconColor: Theme.colors.textSecondary
+        property string name
+        property string size
+        property string when
+        property bool header: false
+        property bool chosen: false
+        property bool hovered: false
+        readonly property real nameX: Theme.space.md + Theme.size.fileIconColumn + Theme.space.md - Theme.space.xxs
+        readonly property real timeX: width - Theme.space.md - Theme.size.fileTimeColumn
+        readonly property real sizeX: timeX - Theme.space.md + Theme.space.xxs - Theme.size.fileSizeColumn
+
+        Rectangle {
+            anchors.fill: parent
+            visible: !columnsRow.header
+            radius: Theme.radius.md
+            color: columnsRow.chosen ? Theme.colors.stateSelected
+                                     : columnsRow.hovered ? Theme.colors.stateHover : "transparent"
+        }
+
+        Icon {
+            x: Theme.space.md
+            anchors.verticalCenter: parent.verticalCenter
+            visible: columnsRow.iconName !== ""
+            name: columnsRow.iconName
+            color: columnsRow.iconColor
+        }
+
+        Text {
+            x: columnsRow.nameX
+            width: Math.max(0, columnsRow.sizeX - Theme.space.md + Theme.space.xxs - x)
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: columnsRow.name
+            elide: Text.ElideMiddle
+            color: columnsRow.header ? Theme.colors.textTertiary : Theme.colors.textPrimary
+            font: columnsRow.header ? Theme.type.tiny.font : Theme.type.text13.font
+        }
+
+        Text {
+            x: columnsRow.sizeX
+            width: Theme.size.fileSizeColumn
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: columnsRow.size
+            elide: Text.ElideRight
+            color: Theme.colors.textTertiary
+            font: columnsRow.header ? Theme.type.tiny.font : Theme.type.cap.figures
+        }
+
+        Text {
+            x: columnsRow.timeX
+            width: Theme.size.fileTimeColumn
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: columnsRow.when
+            elide: Text.ElideRight
+            color: Theme.colors.textTertiary
+            font: columnsRow.header ? Theme.type.tiny.font : Theme.type.cap.figures
         }
     }
 
@@ -1140,37 +903,10 @@ Item {
             nameField.forceActiveFocus()
         }
 
-        function submit() {
-            if (nameDialog.ready)
-                nameDialog.chosen(nameField.text)
-        }
-
-        footer: Item {
-            implicitHeight: nameButtons.implicitHeight + 2 * Theme.space.xl
-
-            Row {
-                id: nameButtons
-
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.space.xxl
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.space.sm
-
-                Button {
-                    objectName: "reject"
-                    text: qsTr("Cancel")
-                    onClicked: nameDialog.reject()
-                }
-
-                Button {
-                    objectName: "accept"
-                    tone: "primary"
-                    text: nameDialog.acceptLabel
-                    enabled: nameDialog.ready
-                    onClicked: nameDialog.submit()
-                }
-            }
-        }
+        acceptText: nameDialog.acceptLabel
+        acceptEnabled: nameDialog.ready
+        acceptCloses: false
+        onAcceptWanted: nameDialog.chosen(nameField.text)
 
         TextField {
             id: nameField
@@ -1181,7 +917,7 @@ Item {
             selectByMouse: true
             errorText: nameDialog.problem
             Accessible.name: qsTr("Name")
-            onAccepted: nameDialog.submit()
+            onAccepted: nameDialog.confirm()
         }
     }
 
@@ -1225,7 +961,7 @@ Item {
                   ? qsTr("“%1” will be deleted from the phone. This cannot be undone.").arg(PhoneFiles.selectedName)
                   : qsTr("They will be deleted from the phone, folders with everything in them. This cannot be undone.")
             color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.body.size
+            font: Theme.type.body.font
         }
 
         onAccepted: PhoneFiles.removeSelected()

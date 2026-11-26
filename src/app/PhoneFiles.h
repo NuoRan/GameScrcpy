@@ -50,11 +50,13 @@ struct FilesAvailability {
 struct PhoneLocation {
     QString name;
     QString path;
+    QString icon;
 };
 
 struct PlaceGroup {
     QString name;
     QStringList paths;
+    QString icon;
 };
 
 struct StorageAmount {

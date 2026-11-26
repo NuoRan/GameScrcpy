@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import GameScrcpy.Theme
 import GameScrcpy.Controls
+import GameScrcpy.Icons
 import GameScrcpy.App
 
 SettingsSheet {
@@ -14,24 +15,25 @@ SettingsSheet {
     property string phoneName
     property var rows: null
     property var facts: null
+    property var details: ({})
     property var snapshot: ({})
-    readonly property var labels: ({
-        "video.codec": { h264: qsTr("H.264 (AVC)"), h265: qsTr("H.265 (HEVC)"), av1: "AV1" },
-        "video.priority": { balanced: qsTr("Balanced"), quality: qsTr("Picture quality"), latency: qsTr("Low latency") },
-        "audio.source": { system: qsTr("The phone's sound"), microphone: qsTr("Microphone") },
-        "picture.source": { phone: qsTr("Phone"), capture: qsTr("Capture card"), none: qsTr("No picture") },
-        "touch.method": { inject: qsTr("Normal"), uhid: qsTr("UHID touch screen"), aoa: qsTr("AOA"), none: qsTr("No touch") },
-        "display.statusCapsule": { auto: qsTr("Automatic"), always: qsTr("Always shown"), hidden: qsTr("Hidden") },
-        "display.toolbar": { dwell: qsTr("Rest the pointer at the top"), pinned: qsTr("Pinned above the picture"),
-                             shortcut: qsTr("Shortcut only") },
-        "display.titleBar": { fixed: qsTr("Fixed above the picture"), auto: qsTr("Shown with the toolbar") }
-    })
-    readonly property var zeroWords: ({ "video.maxSize": qsTr("Same as the phone"), "video.maxFps": qsTr("Follow phone") })
-    readonly property var units: ({ "video.maxSize": "px", "video.maxFps": "fps" })
-    readonly property var groupTitles: ({
-        video: qsTr("Mirrored picture"), audio: qsTr("Audio"), input: qsTr("Keys and controls"),
-        general: qsTr("Phone and connection"), ai: qsTr("AI assistant"), extensions: qsTr("Extensions")
-    })
+    readonly property LiveRow live: {
+        const count = liveRows.count
+        for (let index = 0; index < count; ++index) {
+            const row = liveRows.objectAt(index) as LiveRow
+            if (row !== null && row.deviceId === sheet.deviceId)
+                return row
+        }
+        return null
+    }
+    readonly property bool connected: live !== null && live.connected
+    readonly property var unavailable: live !== null ? live.unavailableFeatures ?? [] : []
+    readonly property var chosenLink: live !== null ? (live.links ?? []).find(link => link.chosen) ?? null : null
+    readonly property int longSide: facts !== null && facts.connected ? Math.max(facts.screenWidth, facts.screenHeight)
+                                                                      : details.longSide ?? 0
+    readonly property int shortSide: facts !== null && facts.connected ? Math.min(facts.screenWidth, facts.screenHeight)
+                                                                       : details.shortSide ?? 0
+    readonly property var transports: ["device.transport.adb", "device.transport.wifi", "device.transport.auto"]
 
     function show(deviceId: string, name: string, serial: string) {
         sheet.deviceId = deviceId
@@ -39,219 +41,317 @@ SettingsSheet {
         sheet.serial = serial
         sheet.rows = DeviceManager.settingsOf(deviceId)
         sheet.facts = DeviceManager.settingFactsOf(deviceId)
+        sheet.details = DeviceManager.phoneDetails(deviceId)
         sheet.open()
     }
 
-    function textOf(path: string, value: var): string {
-        if (value === undefined || value === null)
-            return ""
-        if (typeof value === "boolean")
-            return value ? qsTr("On") : qsTr("Off")
-        if (value === 0 && sheet.zeroWords[path] !== undefined)
-            return sheet.zeroWords[path]
-        const named = sheet.labels[path]
-        return named !== undefined && named[value] !== undefined ? named[value] : String(value)
-    }
-
-    function setValue(path: string, value: var) {
-        AppSettings.setDeviceValue(sheet.deviceId, path, value)
+    function chooseTransport(index: int) {
+        if (sheet.connected)
+            DeviceManager.switchTransport(sheet.serial, index)
+        else
+            Commands.trigger(sheet.transports[index], sheet.serial)
     }
 
     objectName: "phoneSettingsSheet"
-    implicitWidth: Theme.size.phoneSheetWidth
-    iconName: "smartphone"
+    iconName: "phone"
+    tone: "azure"
     title: sheet.phoneName
-    subtitle: sheet.facts !== null && sheet.facts.connected
-              ? qsTr("%1 × %2").arg(sheet.facts.screenWidth).arg(sheet.facts.screenHeight) : ""
+    subtitle: {
+        const parts = [qsTr("Phone")]
+        if ((sheet.details.android ?? 0) > 0)
+            parts.push(qsTr("Android %1").arg(sheet.details.android))
+        if (sheet.longSide > 0)
+            parts.push(qsTr("%1 × %2").arg(sheet.longSide).arg(sheet.shortSide))
+        return parts.join(" · ")
+    }
     alternativeText: sheet.rows !== null && sheet.rows.ownCount > 0 ? qsTr("All back to global") : ""
     onAlternativeChosen: {
         sheet.snapshot = sheet.rows.resetAllToGlobal()
         backNotice.show(qsTr("Back to the global settings"), "info")
-        sheet.open()
     }
 
-    Repeater {
-        id: rowList
+    Instantiator {
+        id: liveRows
 
-        model: sheet.rows
+        model: sheet.visible ? DeviceManager.sorted : null
+        delegate: LiveRow {}
+    }
 
-        delegate: PhoneRow {
-            id: row
+    CommandState {
+        id: transportCommand
 
-            required property int index
-            required property string path
-            required property string title
-            required property string kind
-            required property var choices
-            required property var minimum
-            required property var maximum
-            required property var globalValue
-            required property var value
-            required property bool own
-            group: SettingsCatalog.entries[row.path]?.page ?? ""
-            readonly property string previousGroup: row.index > 0
-                                                    ? (rowList.itemAt(row.index - 1) as PhoneRow)?.group ?? "" : ""
-            readonly property bool heading: row.index === 0 || row.previousGroup !== row.group
+        command: "device.transport.adb"
+        target: sheet.serial
+    }
 
-            objectName: "phoneSettingRow"
-            Layout.fillWidth: true
-            spacing: Theme.space.xs
+    CommandState {
+        id: consoleCommand
 
-            Text {
-                Layout.topMargin: row.index > 0 ? Theme.space.sm : 0
-                visible: row.heading
-                textFormat: Text.PlainText
-                text: sheet.groupTitles[row.group] ?? row.group
-                color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.micro.size
-                font.weight: Theme.type.micro.weight
+        command: "device.adbConsole"
+        target: sheet.serial
+    }
+
+    CommandState {
+        id: rebootCommand
+
+        command: "device.reboot"
+        target: sheet.serial
+    }
+
+    CommandState {
+        id: recoveryCommand
+
+        command: "device.rebootRecovery"
+        target: sheet.serial
+    }
+
+    CommandState {
+        id: bootloaderCommand
+
+        command: "device.rebootBootloader"
+        target: sheet.serial
+    }
+
+    SectionLabel {
+        Layout.fillWidth: true
+        text: qsTr("Picture and touch")
+    }
+
+    Column {
+        Layout.fillWidth: true
+
+        PictureSourceSetting {
+            objectName: "phonePictureSource"
+            path: "picture.source"
+            scopeDevice: sheet.deviceId
+            searched: false
+            labels: ({ phone: qsTr("Phone mirroring"), capture: qsTr("Capture card"), none: qsTr("No picture") })
+        }
+
+        TouchMethodSetting {
+            objectName: "phoneTouchMethod"
+            path: "touch.method"
+            scopeDevice: sheet.deviceId
+            searched: false
+            labels: ({ inject: qsTr("Normal"), uhid: qsTr("UHID"), aoa: qsTr("AOA"), none: qsTr("No touch") })
+        }
+
+        SettingsRow {
+            objectName: "phoneTransport"
+            width: parent.width
+            visible: transportCommand.enabled
+            title: qsTr("Connection")
+            note: !sheet.connected || sheet.chosenLink === null ? ""
+                  : sheet.chosenLink.wireless ? qsTr("Now over wireless debugging") : qsTr("Now over USB")
+
+            SegmentedControl {
+                small: true
+                model: [qsTr("adb tunnel"), qsTr("Direct Wi-Fi"), qsTr("Automatic")]
+                currentIndex: sheet.live !== null ? sheet.live.transport : 0
+                Accessible.name: qsTr("Connection")
+                onActivated: index => sheet.chooseTransport(index)
             }
+        }
+    }
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.space.md
+    SectionLabel {
+        Layout.fillWidth: true
+        topPadding: Theme.space.md
+        text: qsTr("Mirrored picture")
+    }
 
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.space.xxs
+    Column {
+        Layout.fillWidth: true
+
+        SliderSetting {
+            objectName: "phoneMaxSize"
+            path: "video.maxSize"
+            scopeDevice: sheet.deviceId
+            searched: false
+            description: ""
+            unit: "px"
+            step: 8
+            sliderFrom: 480
+            sliderTo: sheet.longSide > 0 ? sheet.longSide : 3200
+            special: ({ value: 0, text: qsTr("Same as the phone"), word: qsTr("Phone"), atEnd: true,
+                        fallback: sheet.longSide > 0 ? sheet.longSide : 1920 })
+        }
+
+        FrameRateSetting {
+            objectName: "phoneMaxFps"
+            scopeDevice: sheet.deviceId
+            searched: false
+            description: ""
+            fieldWidth: Theme.size.selectWidth
+        }
+
+        NumberSetting {
+            objectName: "phoneBitrate"
+            path: "video.bitrateKbps"
+            scopeDevice: sheet.deviceId
+            searched: false
+            description: ""
+            unit: qsTr("Mb/s")
+            factor: 1000
+            decimals: 1
+            fieldWidth: Theme.size.bitrateField
+        }
+    }
+
+    SectionLabel {
+        Layout.fillWidth: true
+        topPadding: Theme.space.md
+        text: qsTr("Screen and sound")
+    }
+
+    Column {
+        Layout.fillWidth: true
+
+        SwitchSetting {
+            path: "display.screenOffWhileMirroring"
+            scopeDevice: sheet.deviceId
+            searched: false
+        }
+
+        SwitchSetting {
+            path: "display.wakeOnConnect"
+            scopeDevice: sheet.deviceId
+            searched: false
+        }
+
+        SoundPlaceSetting {
+            scopeDevice: sheet.deviceId
+            searched: false
+            title: qsTr("Sound")
+            description: ""
+            android: sheet.details.android ?? 0
+            phoneName: sheet.phoneName
+        }
+    }
+
+    SectionLabel {
+        Layout.fillWidth: true
+        topPadding: Theme.space.md
+        visible: sheet.unavailable.length > 0
+        text: qsTr("Unavailable features")
+    }
+
+    Item {
+        objectName: "phoneUnavailable"
+        Layout.fillWidth: true
+        visible: sheet.unavailable.length > 0
+        implicitHeight: Math.max(Theme.size.settingRow, features.implicitHeight + 2 * Theme.size.settingRowPaddingV)
+
+        Column {
+            id: features
+
+            x: Theme.size.settingRowPaddingH
+            y: Theme.size.settingRowPaddingV
+            spacing: Theme.space.xs + Theme.space.xxs
+
+            Repeater {
+                model: sheet.unavailable
+
+                delegate: Row {
+                    id: feature
+
+                    required property var modelData
+
+                    spacing: Theme.space.xs + Theme.space.xxs
+
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "alert"
+                        color: Theme.colors.warningText
+                    }
 
                     Text {
-                        Layout.fillWidth: true
+                        anchors.verticalCenter: parent.verticalCenter
                         textFormat: Text.PlainText
-                        text: row.title
-                        elide: Text.ElideRight
+                        text: feature.modelData.feature ?? ""
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.rowTitle.size
-                        font.weight: Theme.type.rowTitle.weight
+                        font: Theme.type.smallStrong.font
                     }
 
-                    RowLayout {
-                        spacing: Theme.space.xs
-
-                        Text {
-                            objectName: "phoneSettingFollows"
-                            textFormat: Text.PlainText
-                            text: row.own ? qsTr("Set for this phone · global %1").arg(sheet.textOf(row.path, row.globalValue))
-                                          : qsTr("Follows global: %1").arg(sheet.textOf(row.path, row.globalValue))
-                            color: row.own ? Theme.colors.accentText : Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.caption.size
-                        }
-
-                        Button {
-                            objectName: "phoneSettingBack"
-                            visible: row.own
-                            small: true
-                            tone: "ghost"
-                            text: qsTr("Back to global")
-                            onClicked: sheet.rows.resetToGlobal(row.path)
-                        }
+                    InfoButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: (feature.modelData.reason ?? "") !== ""
+                        title: feature.modelData.feature ?? ""
+                        info: feature.modelData.reason ?? ""
                     }
-                }
-
-                Switch {
-                    visible: row.kind === "boolean"
-                    checked: row.value === true
-                    Accessible.name: row.title
-                    onToggled: on => sheet.setValue(row.path, on)
-                }
-
-                SegmentedControl {
-                    visible: row.kind === "choice" && row.choices.length <= 4
-                    model: row.choices.map(choice => sheet.textOf(row.path, choice))
-                    currentIndex: row.choices.indexOf(row.value)
-                    Accessible.name: row.title
-                    onActivated: index => sheet.setValue(row.path, row.choices[index])
-                }
-
-                Select {
-                    visible: row.kind === "choice" && row.choices.length > 4
-                    implicitWidth: Theme.size.fieldWidth
-                    model: row.choices.map(choice => sheet.textOf(row.path, choice))
-                    currentIndex: row.choices.indexOf(row.value)
-                    Accessible.name: row.title
-                    onActivated: index => sheet.setValue(row.path, row.choices[index])
-                }
-
-                NumberField {
-                    visible: row.kind === "integer"
-                    implicitWidth: Theme.size.numberFieldWide
-                    numbers.minimum: Number(row.minimum)
-                    numbers.maximum: Number(row.maximum)
-                    clampInput: true
-                    value: Number(row.value)
-                    unit: sheet.units[row.path] ?? ""
-                    word: Number(row.value) === 0 ? sheet.zeroWords[row.path] ?? "" : ""
-                    Accessible.name: row.title
-                    onSubmitted: value => sheet.setValue(row.path, Math.round(value))
-                }
-
-                TextField {
-                    visible: row.kind === "text"
-                    implicitWidth: Theme.size.fieldWidth
-                    text: row.value ?? ""
-                    Accessible.name: row.title
-                    onEditingFinished: sheet.setValue(row.path, text)
                 }
             }
         }
     }
 
-    Text {
-        Layout.topMargin: Theme.space.sm
-        textFormat: Text.PlainText
-        text: qsTr("Advanced")
-        color: Theme.colors.textTertiary
-        font.pixelSize: Theme.type.micro.size
-        font.weight: Theme.type.micro.weight
-    }
-
-    Flow {
+    SectionLabel {
         Layout.fillWidth: true
-        spacing: Theme.space.sm
+        topPadding: Theme.space.md
+        text: qsTr("Advanced")
+    }
 
-        CommandState {
-            id: consoleCommand
+    Column {
+        Layout.fillWidth: true
 
-            command: "device.adbConsole"
-            target: sheet.serial
+        SettingsRow {
+            width: parent.width
+            title: qsTr("ADB console")
+
+            Button {
+                objectName: "phoneSettingsConsole"
+                small: true
+                iconName: "terminal"
+                text: qsTr("Open")
+                enabled: consoleCommand.enabled
+                onClicked: consoleCommand.trigger()
+            }
         }
 
-        CommandState {
-            id: rebootCommand
+        SettingsRow {
+            width: parent.width
+            title: qsTr("Restart the phone")
 
-            command: "device.reboot"
-            target: sheet.serial
-        }
+            Button {
+                id: rebootButton
 
-        Button {
-            objectName: "phoneSettingsConsole"
-            small: true
-            iconName: "terminal"
-            text: consoleCommand.title
-            enabled: consoleCommand.enabled
-            onClicked: consoleCommand.trigger()
-        }
+                objectName: "phoneSettingsReboot"
+                small: true
+                iconName: "power"
+                chevron: true
+                text: qsTr("Restart")
+                enabled: rebootCommand.enabled
+                onClicked: rebootMenu.popup(rebootButton, 0, rebootButton.height + Theme.space.xs)
 
-        Button {
-            objectName: "phoneSettingsReboot"
-            small: true
-            tone: "danger"
-            iconName: "power"
-            text: rebootCommand.title
-            enabled: rebootCommand.enabled
-            onClicked: rebootCommand.trigger()
+                Menu {
+                    id: rebootMenu
+
+                    CommandMenuItem {
+                        commandState: rebootCommand
+                    }
+                    CommandMenuItem {
+                        commandState: recoveryCommand
+                    }
+                    CommandMenuItem {
+                        commandState: bootloaderCommand
+                    }
+                }
+            }
         }
     }
 
-    component PhoneRow: ColumnLayout {
-        property string group
+    component LiveRow: QtObject {
+        required property string deviceId
+        required property int transport
+        required property bool connected
+        required property var links
+        required property var unavailableFeatures
     }
 
     Toast {
         id: backNotice
 
         capsule: true
-        iconName: "undo-2"
+        iconName: "reset"
         actionText: qsTr("Undo")
         actionDuration: Theme.motion.undoStay
         onActionTriggered: sheet.rows.restoreAll(sheet.snapshot)

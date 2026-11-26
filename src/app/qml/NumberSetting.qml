@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import GameScrcpy.Controls
 import GameScrcpy.App
 
@@ -8,6 +9,7 @@ SettingRow {
     property string unit
     property real factor: 1
     property int decimals: 0
+    property int fieldWidth: -1
     readonly property bool whole: entry?.kind !== "number"
     readonly property NumberScale numbers: NumberScale {
         minimum: (row.entry?.minimum ?? -Infinity) / row.factor
@@ -24,6 +26,7 @@ SettingRow {
     NumberField {
         id: field
 
+        Layout.preferredWidth: row.fieldWidth
         numbers: row.numbers
         unit: row.unit
         value: (row.value ?? 0) / row.factor

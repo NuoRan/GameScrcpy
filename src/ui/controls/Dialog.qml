@@ -7,10 +7,12 @@ T.Dialog {
     id: control
 
     property string acceptText: qsTr("OK")
+    property string acceptIcon
     property string rejectText: qsTr("Cancel")
     property string alternativeText
     property string alternativeIcon
     property bool alternativeCloses: true
+    property bool acceptCloses: true
     property bool acceptEnabled: true
     property bool danger: false
     property bool closable: true
@@ -21,6 +23,16 @@ T.Dialog {
     readonly property bool hasFooter: acceptText !== "" || rejectText !== "" || alternativeText !== ""
 
     signal alternativeChosen()
+    signal acceptWanted()
+
+    function confirm() {
+        if (!control.acceptEnabled)
+            return
+        if (control.acceptCloses)
+            control.accept()
+        else
+            control.acceptWanted()
+    }
 
     function activateFocused() {
         if (alternativeButton.activeFocus) {
@@ -29,8 +41,8 @@ T.Dialog {
             control.alternativeChosen()
         } else if (rejectButton.activeFocus) {
             control.reject()
-        } else if (control.acceptEnabled) {
-            control.accept()
+        } else {
+            control.confirm()
         }
     }
 
@@ -174,8 +186,9 @@ T.Dialog {
                 small: true
                 tone: "primary"
                 danger: control.danger
+                iconName: control.acceptIcon
                 text: control.acceptText
-                onClicked: control.accept()
+                onClicked: control.confirm()
             }
         }
     }

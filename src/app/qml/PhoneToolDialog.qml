@@ -12,6 +12,7 @@ Dialog {
     property string serial
     property string target
     readonly property bool apps: dialog.kind === "apps"
+    readonly property real room: parent ? parent.height - 2 * Theme.space.xxl : Theme.size.appsDialogHeight
 
     function showApps(serial: string, target: string) {
         dialog.kind = "apps"
@@ -34,17 +35,14 @@ Dialog {
                 .filter(part => part !== "").join(" · ")
               : [PhoneFiles.phoneName, PhoneFiles.storageText].filter(part => part !== "").join(" · ")
     iconName: dialog.apps ? "apps" : "folder"
-    tone: "azure"
-    implicitWidth: parent ? Math.min(parent.width - 2 * Theme.space.xxl, Theme.size.timelineSheet + Theme.size.sideNav)
-                          : Theme.size.timelineSheet
-    acceptText: qsTr("Done")
+    tone: dialog.apps ? "teal" : "amber"
+    implicitWidth: Math.min(parent ? parent.width - 2 * Theme.space.xxl : Infinity,
+                            dialog.apps ? Theme.size.appsDialogWidth : Theme.size.filesDialogWidth)
+    implicitHeight: Math.min(dialog.room, dialog.apps ? Theme.size.appsDialogHeight : Theme.size.filesDialogHeight)
+    acceptText: dialog.apps ? "" : qsTr("Done")
     rejectText: ""
 
     contentItem: Item {
-        implicitHeight: (dialog.parent ? dialog.parent.height : Theme.size.timelineSheet) - 2 * Theme.space.x3l
-                        - dialog.implicitHeaderHeight - dialog.implicitFooterHeight - dialog.topPadding
-                        - dialog.bottomPadding
-
         Loader {
             anchors.fill: parent
             active: dialog.visible && dialog.serial !== ""
@@ -58,7 +56,6 @@ Dialog {
         AppsPage {
             serial: dialog.serial
             target: dialog.target
-            framed: true
             onBack: dialog.close()
         }
     }
@@ -68,7 +65,6 @@ Dialog {
 
         FilesPage {
             serial: dialog.serial
-            framed: true
             onBack: dialog.close()
         }
     }
