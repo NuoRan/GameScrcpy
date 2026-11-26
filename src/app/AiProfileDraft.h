@@ -21,8 +21,6 @@ class ProfileLibrary;
 class AiProfileDraft : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_SINGLETON
     Q_PROPERTY(bool ready READ ready NOTIFY stateChanged FINAL)
     Q_PROPERTY(QString missing READ missing NOTIFY stateChanged FINAL)
     Q_PROPERTY(QString state READ state NOTIFY stateChanged FINAL)
@@ -76,6 +74,20 @@ private:
     quint64 m_generation = 0;
 
     static inline AiProfileDraft* s_instance = nullptr;
+};
+
+struct AiProfileDraftSingleton
+{
+    Q_GADGET
+    QML_FOREIGN(AiProfileDraft)
+    QML_NAMED_ELEMENT(AiProfileDraft)
+    QML_SINGLETON
+
+public:
+    static AiProfileDraft* create(QQmlEngine* qmlEngine, QJSEngine* jsEngine)
+    {
+        return AiProfileDraft::create(qmlEngine, jsEngine);
+    }
 };
 
 }
