@@ -76,6 +76,28 @@ TEST_CASE("without a session, adb's state decides")
     CHECK(gone.stage == -1);
 }
 
+TEST_CASE("a phone adb lists but cannot use shows adb's state instead of not detected")
+{
+    CHECK(gs::app::shownReach(DeviceReach::Offline, true) == DeviceReach::Online);
+    CHECK(gs::app::shownReach(DeviceReach::Offline, false) == DeviceReach::Offline);
+    CHECK(gs::app::shownReach(DeviceReach::Reconnecting, false) == DeviceReach::Reconnecting);
+    CHECK(gs::app::shownReach(DeviceReach::Online, true) == DeviceReach::Online);
+
+    const DevicePresentation notDetected =
+        DevicePresentation::of(SessionPhase::Idle, std::nullopt, DeviceReach::Offline, DeviceState::Device);
+    const DevicePresentation waiting = DevicePresentation::of(
+        SessionPhase::Idle, std::nullopt, gs::app::shownReach(DeviceReach::Offline, true), DeviceState::Unauthorized);
+    CHECK(waiting.tone == Tone::Warn);
+    CHECK(waiting.rank == 3);
+    CHECK(waiting.pill != notDetected.pill);
+    CHECK(waiting.pill ==
+          DevicePresentation::of(SessionPhase::Idle, std::nullopt, DeviceReach::Online, DeviceState::Unauthorized).pill);
+
+    const DevicePresentation offline = DevicePresentation::of(
+        SessionPhase::Idle, std::nullopt, gs::app::shownReach(DeviceReach::Offline, true), DeviceState::Offline);
+    CHECK(offline.tone == Tone::Bad);
+}
+
 TEST_CASE("a phone seen only over AOA is ready with its driver, asks for it without one, and follows its session "
           "(HID-003)")
 {

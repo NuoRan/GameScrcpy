@@ -789,7 +789,7 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
     case NameRole:
         return row.name();
     case DeviceStateRole:
-        if (row.reach == DeviceReach::Offline) {
+        if (shownReach(row.reach, listedByAdb(row)) == DeviceReach::Offline) {
             return tr("Not detected");
         }
         if (row.reach == DeviceReach::Reconnecting) {
@@ -863,7 +863,8 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
             : row.aoaOnly   ? DevicePresentation::ofAoa(phase, row.session().failure, row.reach,
                                                         row.usb && row.usb->driver == platform::UsbDriver::Ready)
             : row.transported ? DevicePresentation::of(phase, row.session().failure, row.reach, adb::DeviceState::Device)
-                            : DevicePresentation::of(phase, row.session().failure, row.reach, row.state);
+                            : DevicePresentation::of(phase, row.session().failure, shownReach(row.reach, listedByAdb(row)),
+                                                     row.state);
         switch (role) {
         case PillRole:
             return shown.pill;
@@ -1030,7 +1031,7 @@ std::optional<Advice> DeviceManager::adviceOf(const Row& row)
         return Advice{tr("Screenshots, the app list and file transfer are unavailable"),
                       tr("The phone did not open the channel they use (%1)").arg(*row.bulkChannelProblem)};
     }
-    if (row.reach == DeviceReach::Online && row.state == adb::DeviceState::Unauthorized) {
+    if (shownReach(row.reach, listedByAdb(row)) == DeviceReach::Online && row.state == adb::DeviceState::Unauthorized) {
         session::SessionFailure failure;
         failure.kind = session::FailureKind::DeviceUnauthorized;
         return FailureAdvice::forFailure(failure);
@@ -1063,7 +1064,7 @@ QString DeviceManager::guideOf(const Row& row)
     if (phase == session::SessionPhase::Streaming && row.refusals.code() == protocol::ErrorCode::InjectionDenied) {
         return vendorOf(row) + QStringLiteral("/input");
     }
-    if (row.reach == DeviceReach::Online && row.state == adb::DeviceState::Unauthorized) {
+    if (shownReach(row.reach, listedByAdb(row)) == DeviceReach::Online && row.state == adb::DeviceState::Unauthorized) {
         return vendorOf(row) + QStringLiteral("/allow");
     }
     if (phase == session::SessionPhase::Failed && row.session().failure) {
@@ -1099,7 +1100,8 @@ QVariantMap DeviceManager::leadDevice() const
         state = QStringLiteral("failed");
     } else if (canConnect(*lead)) {
         state = QStringLiteral("ready");
-    } else if (lead->reach == DeviceReach::Online && lead->state == adb::DeviceState::Unauthorized) {
+    } else if (shownReach(lead->reach, listedByAdb(*lead)) == DeviceReach::Online &&
+               lead->state == adb::DeviceState::Unauthorized) {
         state = QStringLiteral("unauthorized");
     } else if (lead->reach == DeviceReach::Reconnecting) {
         state = QStringLiteral("reconnecting");
@@ -10887,7 +10889,8 @@ ConnectionStage DeviceManager::connectionStageOf(const Row& row) const
     }
     const bool pictureArrived = row.controller != nullptr ? row.controller->picturePresent()
                                                           : row.session().phase == session::SessionPhase::Streaming;
-    return ConnectionStage::of(row.session().phase, row.session().failure, row.reach, row.state, pictureArrived);
+    return ConnectionStage::of(row.session().phase, row.session().failure, shownReach(row.reach, listedByAdb(row)), row.state,
+                               pictureArrived);
 }
 
 QVariantList DeviceManager::fixesOf(const Row& row) const
@@ -13396,6 +13399,12 @@ void DeviceManager::matcherSuggested(int matcherTicket, const QString& captureSe
 bool DeviceManager::isBoxRow(const Row& row) noexcept
 {
     return row.provided.has_value();
+}
+
+bool DeviceManager::listedByAdb(const Row& row) noexcept
+{
+    return row.listed && row.demo == nullptr && !row.aoaOnly && row.capture == nullptr && !isBoxRow(row) &&
+           !row.transported;
 }
 
 bool DeviceManager::noPictureOf(const Row& row) noexcept
