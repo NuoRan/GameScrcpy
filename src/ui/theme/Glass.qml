@@ -201,6 +201,10 @@ QtObject {
     final readonly property color visionHit: "#1F3DDC97"
     final readonly property color visionMark: "#B3FFFFFF"
     final readonly property color visionMarkSoft: "#99FFFFFF"
+    final readonly property color timelineStep: Qt.rgba(accent.r, accent.g, accent.b, 0.55)
+    final readonly property color timelineAction: "#8C4C8DFF"
+    final readonly property color keymapDim: "#73000000"
+    final readonly property real minimapNode: 0.7
 
     function shadow(tint: color, x: real, y: real, blur: real, spread: real): var {
         return { color: tint, x: x, y: y, blur: blur, spread: spread }

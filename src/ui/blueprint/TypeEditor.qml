@@ -54,6 +54,17 @@ T.Popup {
              : kind === "class" ? qsTr("Class") : ""
     }
 
+    function summary(): string {
+        const parts = [editor.kindName()]
+        if (editor.kind === "struct")
+            parts.push(qsTr("%n field(s)", "", editor.fields.length))
+        else if (editor.kind === "enum")
+            parts.push(qsTr("%n option(s)", "", editor.options.length))
+        else if (editor.kind === "class")
+            parts.push(qsTr("%n member(s)", "", editor.members.length))
+        return parts.filter(part => part !== "").join(" · ")
+    }
+
     function typeChoices(): var {
         const list = editor.info.types ?? []
         return list.length > 0 ? list : [{ value: "any", text: "any" }]
@@ -110,16 +121,24 @@ T.Popup {
     modal: true
     focus: true
     closePolicy: T.Popup.CloseOnEscape
-    width: Math.min(parent ? parent.width - 2 * Theme.space.xl : Theme.size.workbenchSidebar,
-                    Theme.size.workbenchSidebar + Theme.size.bpSection * 6)
-    height: Math.min((contentItem ? contentItem.implicitHeight : 0) + 2 * Theme.space.lg,
-                     parent ? parent.height - 2 * Theme.space.xl : Theme.size.workbenchCode)
-    padding: Theme.space.lg
-    background: Rectangle {
-        radius: Theme.radius.lg
-        color: Theme.colors.bgElevated
-        border.width: Theme.size.stroke
-        border.color: Theme.colors.strokeDefault
+    width: Math.min(parent ? parent.width - 2 * Theme.space.xl : Theme.size.typeEditor, Theme.size.typeEditor)
+    height: Math.min((contentItem ? contentItem.implicitHeight : 0) + topPadding + bottomPadding,
+                     parent ? parent.height - 2 * Theme.space.xl : Theme.size.typeEditor)
+    topPadding: Theme.space.xxl - Theme.space.xxs
+    bottomPadding: Theme.space.xxl - Theme.space.xxs
+    leftPadding: Theme.size.pagePaddingH
+    rightPadding: Theme.size.pagePaddingH
+
+    background: PopupSurface {
+        radius: Theme.radius.xxl
+    }
+
+    component RowMenuButton: Button {
+        tiny: true
+        tone: "ghost"
+        iconName: "dots"
+        description: qsTr("More")
+        toolTip: description
     }
 
     contentItem: Flickable {
@@ -138,286 +157,335 @@ T.Popup {
             id: content
 
             width: scroller.width
-            spacing: Theme.space.md
+            spacing: Theme.space.lg + Theme.space.xxs
 
-            Row {
+            Item {
                 width: parent.width
-                spacing: Theme.space.sm
+                height: Theme.size.tileLarge
 
-                Icon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: editor.kind === "enum" ? "layers" : "square"
-                    size: Theme.size.iconSmall
-                    color: Theme.colors.accentText
+                Tile {
+                    id: typeTile
+
+                    large: true
+                    iconName: editor.kind === "enum" ? "list" : editor.kind === "class" ? "box" : "struct"
+                    tone: editor.kind === "enum" ? "azure" : editor.kind === "class" ? "violet" : "teal"
                 }
 
-                Text {
-                    id: heading
-
+                Column {
+                    x: typeTile.width + Theme.space.md
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - parent.spacing - Theme.size.iconSmall - closeButton.width
-                    textFormat: Text.PlainText
-                    text: editor.shownName
-                    elide: Text.ElideRight
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.heading.size
-                    font.weight: Theme.type.heading.weight
+                    width: parent.width - x - closeButton.width - Theme.space.sm
+
+                    Text {
+                        id: heading
+
+                        width: parent.width
+                        textFormat: Text.PlainText
+                        text: editor.shownName
+                        elide: Text.ElideRight
+                        color: Theme.colors.textPrimary
+                        font: Theme.type.title.font
+                    }
+
+                    Text {
+                        width: parent.width
+                        textFormat: Text.PlainText
+                        text: editor.summary()
+                        elide: Text.ElideRight
+                        color: Theme.colors.textTertiary
+                        font: Theme.type.cap.font
+                    }
                 }
 
                 Button {
                     id: closeButton
 
                     objectName: "bpTypeEditorClose"
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
                     tone: "ghost"
-                    small: true
+                    tiny: true
                     iconName: "x"
                     description: qsTr("Close")
+                    toolTip: description
                     onClicked: editor.close()
                 }
             }
 
-            Text {
-                width: parent.width
-                textFormat: Text.PlainText
-                text: editor.kindName()
-                color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
-            }
-
-            Text {
+            InlineAlert {
                 objectName: "bpTypeEditorReadOnly"
-
                 width: parent.width
                 visible: editor.readOnly
-                textFormat: Text.PlainText
-                text: qsTr("Defined in code; this type is read-only here")
-                wrapMode: Text.Wrap
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.caption.size
+                tone: "info"
+                compact: true
+                title: qsTr("Defined in code; this type is read-only here")
             }
 
-            Text {
+            InlineAlert {
                 width: parent.width
                 visible: editor.problem !== ""
-                textFormat: Text.PlainText
-                text: editor.problem
-                wrapMode: Text.Wrap
-                color: Theme.colors.danger
-                font.pixelSize: Theme.type.caption.size
+                tone: "bad"
+                compact: true
+                title: editor.problem
             }
 
             DetailField {
-                width: parent.width
+                width: Math.min(parent.width, Theme.size.typeCard)
                 visible: !editor.readOnly
                 spec: ({ name: "name", label: qsTr("Name"), kind: "text", value: editor.shownName })
                 onEdited: value => editor.edit("name", value)
             }
 
             DetailField {
-                width: parent.width
+                width: Math.min(parent.width, Theme.size.typeCard)
                 visible: editor.kind === "class"
                 spec: ({ name: "base", label: qsTr("Parent class"), kind: "choice", value: editor.base,
                          choices: editor.baseChoices() })
                 onEdited: value => editor.edit("base", value)
             }
 
-            Column {
-                width: parent.width
-                spacing: Theme.space.xxs
+            Item {
+                width: Math.min(parent.width, Theme.size.typeCard)
+                height: fieldCard.implicitHeight
                 visible: editor.kind === "struct"
                 enabled: !editor.readOnly
 
-                Repeater {
-                    model: editor.fields.length
+                GlassPanel {
+                    anchors.fill: parent
+                    level: GlassPanel.Card
+                    radius: Theme.radius.lg
+                }
 
-                    delegate: Item {
-                        id: fieldRow
+                Column {
+                    id: fieldCard
 
-                        required property int index
-                        readonly property var modelData: editor.fields[index] ?? ({})
-                        readonly property string fieldName: String(modelData.name ?? "")
-                        readonly property string fieldBase: String(modelData.base ?? "any")
-                        readonly property string fieldContainer: String(modelData.container ?? "")
-                        readonly property bool open: editor.openField === index
+                    x: Theme.space.sm - Theme.space.xxs
+                    width: parent.width - 2 * x
+                    topPadding: Theme.space.sm - Theme.space.xxs
+                    bottomPadding: Theme.space.sm - Theme.space.xxs
 
-                        objectName: "bpTypeField_" + index
-                        width: content.width
-                        height: fieldHead.height + (open ? fieldMore.height + Theme.space.sm : 0)
+                    Repeater {
+                        model: editor.fields.length
 
-                        Row {
-                            id: fieldHead
+                        delegate: Column {
+                            id: fieldRow
 
-                            width: fieldRow.width
-                            height: Theme.size.control
-                            spacing: Theme.space.xs
+                            required property int index
+                            readonly property var modelData: editor.fields[index] ?? ({})
+                            readonly property string fieldName: String(modelData.name ?? "")
+                            readonly property string fieldBase: String(modelData.base ?? "any")
+                            readonly property string fieldContainer: String(modelData.container ?? "")
+                            readonly property bool open: editor.openField === index
 
-                            Button {
-                                id: fieldExpand
+                            objectName: "bpTypeField_" + index
+                            width: fieldCard.width
 
-                                objectName: "bpTypeFieldExpand_" + fieldRow.index
-                                anchors.verticalCenter: parent.verticalCenter
-                                small: true
-                                tone: "ghost"
-                                iconName: "chevron-right"
-                                rotation: fieldRow.open ? 90 : 0
-                                description: fieldRow.open ? qsTr("Hide the details of “%1”").arg(fieldRow.fieldName)
-                                                           : qsTr("Show the details of “%1”").arg(fieldRow.fieldName)
-                                Accessible.name: description
-                                onClicked: editor.openField = fieldRow.open ? -1 : fieldRow.index
-                            }
+                            Item {
+                                id: fieldHead
 
-                            TextField {
-                                id: fieldName
-
-                                objectName: "bpTypeFieldName_" + fieldRow.index
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: fieldHead.width - fieldExpand.width - fieldType.width - removeField.width
-                                       - 3 * fieldHead.spacing
-                                bare: true
-                                dense: true
-                                mono: true
-                                value: fieldRow.fieldName
-                                Accessible.name: qsTr("Field name")
-                                onEdited: entered => {
-                                    if (entered !== fieldRow.fieldName)
-                                        editor.edit("field." + fieldRow.fieldName + ".name", entered)
-                                }
-                            }
-
-                            Select {
-                                id: fieldType
-
-                                objectName: "bpTypeFieldType_" + fieldRow.index
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: Theme.size.numberFieldWide
-                                leftPadding: Theme.space.sm + Theme.size.bpMemberMark + Theme.space.sm
-                                model: editor.typeChoices()
-                                textRole: "text"
-                                currentIndex: editor.indexOfChoices(editor.typeChoices(), fieldRow.fieldBase)
-                                shownText: fieldRow.fieldContainer === ""
-                                           ? editor.textOfChoices(editor.typeChoices(), fieldRow.fieldBase)
-                                           : qsTr("%1 · %2").arg(editor.textOfChoices(editor.typeChoices(), fieldRow.fieldBase))
-                                                            .arg(editor.textOfChoices(editor.containerChoices(),
-                                                                                      fieldRow.fieldContainer))
-                                Accessible.name: displayText
-                                Accessible.description: qsTr("Field type")
-                                onActivated: index => editor.setFieldType(fieldRow.modelData,
-                                                                          String(editor.typeChoices()[index].value
-                                                                                 ?? "any"),
-                                                                          fieldRow.fieldContainer)
+                                width: fieldRow.width
+                                height: Theme.size.settingCompact
 
                                 Rectangle {
-                                    x: Theme.space.sm
+                                    anchors.fill: parent
+                                    radius: Theme.radius.md
+                                    color: fieldRow.open ? Theme.colors.stateSelected
+                                         : headHover.hovered ? Theme.colors.stateHover : "transparent"
+                                }
+
+                                HoverHandler {
+                                    id: headHover
+                                }
+
+                                T.AbstractButton {
+                                    id: fieldExpand
+
+                                    objectName: "bpTypeFieldExpand_" + fieldRow.index
+                                    x: Theme.space.md - Theme.space.xxs
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: Theme.size.bpMemberMark
-                                    height: width
-                                    radius: width / 2
-                                    color: BlueprintLook.pin(BlueprintLook.typeTone(fieldRow.fieldBase,
-                                                                                    fieldRow.fieldContainer))
+                                    width: Theme.size.icon
+                                    height: Theme.size.icon
+                                    focusPolicy: Qt.TabFocus
+                                    Accessible.name: fieldRow.open ? qsTr("Hide the details of “%1”").arg(fieldRow.fieldName)
+                                                                   : qsTr("Show the details of “%1”").arg(fieldRow.fieldName)
+                                    onClicked: editor.openField = fieldRow.open ? -1 : fieldRow.index
+
+                                    contentItem: Icon {
+                                        name: fieldRow.open ? "cd" : "cr"
+                                        color: Theme.colors.textTertiary
+                                    }
+                                }
+
+                                TextField {
+                                    id: fieldName
+
+                                    objectName: "bpTypeFieldName_" + fieldRow.index
+                                    x: fieldExpand.x + fieldExpand.width + Theme.space.md - Theme.space.xxs
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Theme.size.typeFieldName
+                                    bare: true
+                                    dense: true
+                                    mono: true
+                                    value: fieldRow.fieldName
+                                    Accessible.name: qsTr("Field name")
+                                    onEdited: entered => {
+                                        if (entered !== fieldRow.fieldName)
+                                            editor.edit("field." + fieldRow.fieldName + ".name", entered)
+                                    }
+                                }
+
+                                Select {
+                                    id: fieldType
+
+                                    objectName: "bpTypeFieldType_" + fieldRow.index
+                                    x: fieldName.x + fieldName.width + Theme.space.md - Theme.space.xxs
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Theme.size.typeFieldType
+                                    dense: true
+                                    leftPadding: Theme.size.fieldPadding + Theme.size.bpMemberMark + Theme.space.sm
+                                    model: editor.typeChoices()
+                                    textRole: "text"
+                                    currentIndex: editor.indexOfChoices(editor.typeChoices(), fieldRow.fieldBase)
+                                    shownText: fieldRow.fieldContainer === ""
+                                               ? editor.textOfChoices(editor.typeChoices(), fieldRow.fieldBase)
+                                               : qsTr("%1 · %2").arg(editor.textOfChoices(editor.typeChoices(), fieldRow.fieldBase))
+                                                                .arg(editor.textOfChoices(editor.containerChoices(),
+                                                                                          fieldRow.fieldContainer))
+                                    Accessible.name: displayText
+                                    Accessible.description: qsTr("Field type")
+                                    onActivated: index => editor.setFieldType(fieldRow.modelData,
+                                                                              String(editor.typeChoices()[index].value
+                                                                                     ?? "any"),
+                                                                              fieldRow.fieldContainer)
+
+                                    Rectangle {
+                                        x: Theme.size.fieldPadding
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: Theme.size.bpMemberMark
+                                        height: width
+                                        radius: width / 2
+                                        color: BlueprintLook.pin(BlueprintLook.typeTone(fieldRow.fieldBase,
+                                                                                        fieldRow.fieldContainer))
+                                    }
+                                }
+
+                                RowMenuButton {
+                                    id: fieldMore
+
+                                    objectName: "bpTypeFieldMore_" + fieldRow.index
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: Theme.space.sm
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    onClicked: fieldMenu.popup(fieldMore, 0, fieldMore.height)
+
+                                    Menu {
+                                        id: fieldMenu
+
+                                        MenuItem {
+                                            objectName: "bpTypeFieldRemove_" + fieldRow.index
+                                            iconName: "trash"
+                                            danger: true
+                                            text: qsTr("Remove “%1”").arg(fieldRow.fieldName)
+                                            onTriggered: editor.edit("removeField." + fieldRow.fieldName, "")
+                                        }
+                                    }
                                 }
                             }
 
-                            Button {
-                                id: removeField
+                            Item {
+                                x: Theme.size.treeIndent + Theme.space.sm
+                                width: fieldRow.width - x - Theme.space.sm
+                                height: fieldList.implicitHeight
+                                visible: fieldRow.open
 
-                                objectName: "bpTypeFieldRemove_" + fieldRow.index
-                                anchors.verticalCenter: parent.verticalCenter
-                                tone: "ghost"
-                                small: true
-                                iconName: "trash-2"
-                                description: qsTr("Remove “%1”").arg(fieldRow.fieldName)
-                                Accessible.name: description
-                                onClicked: editor.edit("removeField." + fieldRow.fieldName, "")
-                            }
-                        }
-
-                        Item {
-                            id: fieldMore
-
-                            x: fieldName.x
-                            y: fieldHead.height + Theme.space.xxs
-                            width: fieldRow.width - x - removeField.width - fieldHead.spacing
-                            height: fieldList.implicitHeight
-                            visible: fieldRow.open
-
-                            Rectangle {
-                                width: Theme.size.focusRing
-                                height: parent.height
-                                color: Theme.colors.strokeDefault
-                            }
-
-                            Column {
-                                id: fieldList
-
-                                x: Theme.space.md
-                                width: fieldMore.width - x
-                                spacing: Theme.space.sm
+                                Rectangle {
+                                    width: Theme.size.focusRing
+                                    height: parent.height
+                                    color: Theme.colors.strokeDefault
+                                }
 
                                 Column {
-                                    width: fieldList.width
-                                    visible: editor.containerChoices().length > 1
-                                    spacing: Theme.space.xs
+                                    id: fieldList
 
-                                    Text {
-                                        textFormat: Text.PlainText
-                                        text: qsTr("Container")
-                                        color: Theme.colors.textSecondary
-                                        font.pixelSize: Theme.type.caption.size
+                                    x: Theme.space.md - Theme.space.xxs
+                                    width: parent.width - x
+                                    topPadding: Theme.space.sm - Theme.space.xxs
+                                    bottomPadding: Theme.space.md - Theme.space.xxs
+                                    spacing: Theme.space.sm
+
+                                    Row {
+                                        visible: editor.containerChoices().length > 1
+                                        spacing: Theme.space.md
+
+                                        Text {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: Theme.size.typeFieldLabel
+                                            textFormat: Text.PlainText
+                                            text: qsTr("Container")
+                                            color: Theme.colors.textTertiary
+                                            font: Theme.type.cap.font
+                                        }
+
+                                        SegmentedControl {
+                                            objectName: "bpTypeFieldContainer_" + fieldRow.index
+                                            small: true
+                                            model: editor.containerChoices().map(choice => String(choice.text ?? choice.value ?? ""))
+                                            currentIndex: Math.max(0, editor.indexOfChoices(editor.containerChoices(),
+                                                                                            fieldRow.fieldContainer))
+                                            Accessible.name: editor.textOfChoices(editor.containerChoices(),
+                                                                                  fieldRow.fieldContainer)
+                                            Accessible.description: qsTr("Container")
+                                            onActivated: index => editor.setFieldType(
+                                                             fieldRow.modelData, fieldRow.fieldBase,
+                                                             String(editor.containerChoices()[index].value ?? ""))
+                                        }
                                     }
 
-                                    SegmentedControl {
-                                        objectName: "bpTypeFieldContainer_" + fieldRow.index
-                                        width: fieldList.width
-                                        model: editor.containerChoices().map(choice => String(choice.text ?? choice.value ?? ""))
-                                        currentIndex: Math.max(0, editor.indexOfChoices(editor.containerChoices(),
-                                                                                        fieldRow.fieldContainer))
-                                        Accessible.name: editor.textOfChoices(editor.containerChoices(),
-                                                                              fieldRow.fieldContainer)
-                                        Accessible.description: qsTr("Container")
-                                        onActivated: index => editor.setFieldType(
-                                                         fieldRow.modelData, fieldRow.fieldBase,
-                                                         String(editor.containerChoices()[index].value ?? ""))
-                                    }
-                                }
+                                    Row {
+                                        spacing: Theme.space.md
 
-                                Item {
-                                    width: fieldList.width
-                                    height: Theme.size.control
+                                        Text {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: Theme.size.typeFieldLabel
+                                            textFormat: Text.PlainText
+                                            text: qsTr("Optional")
+                                            color: Theme.colors.textTertiary
+                                            font: Theme.type.cap.font
+                                        }
 
-                                    Text {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        textFormat: Text.PlainText
-                                        text: qsTr("Optional")
-                                        color: Theme.colors.textSecondary
-                                        font.pixelSize: Theme.type.caption.size
-                                    }
-
-                                    Switch {
-                                        objectName: "bpTypeFieldOptional_" + fieldRow.index
-                                        anchors.right: parent.right
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        checked: fieldRow.modelData.optional === true
-                                        Accessible.name: qsTr("Optional")
-                                        onToggled: on => editor.edit("field." + fieldRow.fieldName + ".optional", on)
+                                        Switch {
+                                            objectName: "bpTypeFieldOptional_" + fieldRow.index
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            checked: fieldRow.modelData.optional === true
+                                            Accessible.name: qsTr("Optional")
+                                            onToggled: on => editor.edit("field." + fieldRow.fieldName + ".optional", on)
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                Button {
-                    objectName: "bpTypeAddField"
-                    small: true
-                    tone: "ghost"
-                    iconName: "plus"
-                    text: qsTr("Add a field")
-                    onClicked: editor.edit("addField", "")
+                    Item {
+                        width: fieldCard.width
+                        height: Theme.size.buttonTiny + Theme.space.md
+
+                        Button {
+                            objectName: "bpTypeAddField"
+                            x: Theme.space.sm - Theme.space.xxs
+                            anchors.verticalCenter: parent.verticalCenter
+                            tiny: true
+                            tone: "ghost"
+                            iconName: "plus"
+                            text: qsTr("Add a field")
+                            onClicked: editor.edit("addField", "")
+                        }
+                    }
                 }
             }
 
             Column {
-                width: parent.width
+                width: Math.min(parent.width, Theme.size.typeCard)
                 spacing: Theme.space.xs
                 visible: editor.kind === "enum"
                 enabled: !editor.readOnly
@@ -432,7 +500,7 @@ T.Popup {
                         required property int index
 
                         objectName: "bpTypeOption_" + optionRow.index
-                        width: content.width
+                        width: parent.width
                         spacing: Theme.space.xs
 
                         TextField {
@@ -440,6 +508,8 @@ T.Popup {
 
                             objectName: "bpTypeOptionName_" + optionRow.index
                             width: parent.width - removeOption.width - parent.spacing
+                            dense: true
+                            mono: true
                             value: optionRow.modelData ?? ""
                             Accessible.name: qsTr("Option")
                             onEdited: entered => editor.edit("option." + optionRow.modelData, entered)
@@ -449,10 +519,12 @@ T.Popup {
                             id: removeOption
 
                             objectName: "bpTypeOptionRemove_" + optionRow.index
+                            anchors.verticalCenter: parent.verticalCenter
                             tone: "ghost"
-                            small: true
-                            iconName: "trash-2"
+                            tiny: true
+                            iconName: "trash"
                             description: qsTr("Remove the option “%1”").arg(optionName.text)
+                            toolTip: description
                             onClicked: editor.edit("removeOption." + optionRow.modelData, "")
                         }
                     }
@@ -460,7 +532,7 @@ T.Popup {
 
                 Button {
                     objectName: "bpTypeAddOption"
-                    small: true
+                    tiny: true
                     tone: "ghost"
                     iconName: "plus"
                     text: qsTr("Add an option")
@@ -469,7 +541,7 @@ T.Popup {
             }
 
             Column {
-                width: parent.width
+                width: Math.min(parent.width, Theme.size.typeCard)
                 spacing: Theme.space.xs
                 visible: editor.kind === "class"
 
@@ -485,13 +557,16 @@ T.Popup {
                         readonly property string memberKind: memberRow.modelData.kind ?? ""
 
                         objectName: "bpTypeMember_" + memberRow.index
-                        width: content.width
-                        spacing: Theme.space.xs
+                        width: parent.width
+                        spacing: Theme.space.sm
 
                         TextField {
                             id: memberName
 
-                            width: (parent.width - privateSwitch.width - removeMember.width - 2 * parent.spacing) * 0.62
+                            width: parent.width - memberKindText.width - privateSwitch.width - removeMember.width
+                                   - 3 * parent.spacing
+                            dense: true
+                            mono: true
                             value: memberRow.modelData.name ?? ""
                             Accessible.name: qsTr("Name")
                             onEdited: entered => editor.edit(memberRow.memberKind + "." + memberRow.modelData.name + ".name",
@@ -499,19 +574,22 @@ T.Popup {
                         }
 
                         Text {
-                            width: (parent.width - privateSwitch.width - removeMember.width - 2 * parent.spacing) * 0.38
+                            id: memberKindText
+
+                            width: Theme.size.typeFieldLabel
                             anchors.verticalCenter: parent.verticalCenter
                             textFormat: Text.PlainText
                             text: memberRow.memberKind === "function" ? qsTr("Function")
                                 : memberRow.memberKind === "event" ? qsTr("Event") : qsTr("Variable")
                             elide: Text.ElideRight
                             color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.caption.size
+                            font: Theme.type.cap.font
                         }
 
                         Switch {
                             id: privateSwitch
 
+                            anchors.verticalCenter: parent.verticalCenter
                             checked: memberRow.modelData.private === true
                             Accessible.name: qsTr("Private")
                             onToggled: on => editor.edit(memberRow.memberKind + "." + memberRow.modelData.name + ".private",
@@ -521,21 +599,24 @@ T.Popup {
                         Button {
                             id: removeMember
 
+                            anchors.verticalCenter: parent.verticalCenter
                             tone: "ghost"
-                            small: true
-                            iconName: "trash-2"
+                            tiny: true
+                            iconName: "trash"
                             description: qsTr("Remove “%1”").arg(memberRow.modelData.name ?? "")
+                            toolTip: description
                             onClicked: editor.edit(memberRow.memberKind + "." + memberRow.modelData.name + ".remove", "")
                         }
                     }
                 }
 
-                Row {
+                Flow {
+                    width: parent.width
                     spacing: Theme.space.xs
 
                     Button {
                         objectName: "bpTypeAddVariable"
-                        small: true
+                        tiny: true
                         tone: "ghost"
                         iconName: "plus"
                         text: qsTr("Add a variable")
@@ -544,7 +625,7 @@ T.Popup {
 
                     Button {
                         objectName: "bpTypeAddFunction"
-                        small: true
+                        tiny: true
                         tone: "ghost"
                         iconName: "plus"
                         text: qsTr("Add a function")
@@ -553,7 +634,7 @@ T.Popup {
 
                     Button {
                         objectName: "bpTypeAddEvent"
-                        small: true
+                        tiny: true
                         tone: "ghost"
                         iconName: "plus"
                         text: qsTr("Add a dispatcher")
@@ -571,13 +652,14 @@ T.Popup {
                         required property int index
 
                         objectName: "bpTypeParam_" + paramRow.index
-                        width: content.width
+                        width: parent.width
                         spacing: Theme.space.xs
 
                         TextField {
                             id: paramName
 
                             width: parent.width - removeParam.width - parent.spacing
+                            dense: true
                             value: paramRow.modelData.name ?? ""
                             placeholderText: qsTr("Constructor parameter")
                             Accessible.name: qsTr("Constructor parameter")
@@ -592,10 +674,12 @@ T.Popup {
                         Button {
                             id: removeParam
 
+                            anchors.verticalCenter: parent.verticalCenter
                             tone: "ghost"
-                            small: true
-                            iconName: "trash-2"
+                            tiny: true
+                            iconName: "trash"
                             description: qsTr("Remove “%1”").arg(paramRow.modelData.name ?? "")
+                            toolTip: description
                             onClicked: editor.edit("ctor.remove." + paramRow.modelData.name, "")
                         }
                     }
@@ -603,7 +687,7 @@ T.Popup {
 
                 Button {
                     objectName: "bpTypeAddParam"
-                    small: true
+                    tiny: true
                     tone: "ghost"
                     iconName: "plus"
                     text: qsTr("Add a constructor parameter")
@@ -612,7 +696,7 @@ T.Popup {
             }
 
             Column {
-                width: parent.width
+                width: Math.min(parent.width, Theme.size.typeCard)
                 spacing: Theme.space.xs
                 visible: editor.kind === "dispatcher" && Object.keys(editor.paramField).length > 0
 
@@ -624,23 +708,19 @@ T.Popup {
                 }
             }
 
-            Row {
+            Item {
                 width: parent.width
-                spacing: Theme.space.sm
+                height: deleteButton.height
                 visible: !editor.readOnly
-
-                Item {
-                    width: parent.width - deleteButton.width - parent.spacing
-                    height: 1
-                }
 
                 Button {
                     id: deleteButton
 
                     objectName: "bpTypeDelete"
                     small: true
-                    tone: "danger"
-                    iconName: "trash-2"
+                    tone: "ghost"
+                    danger: true
+                    iconName: "trash"
                     text: qsTr("Delete")
                     onClicked: editor.edit("delete", "")
                 }

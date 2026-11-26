@@ -1700,7 +1700,7 @@ FocusScope {
             visible: wirePlus.curve !== null
             x: wirePlus.spot.x - width / 2
             y: wirePlus.spot.y - height / 2
-            width: Theme.size.iconLarge + Theme.space.xs
+            width: Theme.size.wirePlus
             height: width
             hoverEnabled: true
             focusPolicy: Qt.NoFocus
@@ -1716,21 +1716,30 @@ FocusScope {
 
             contentItem: Icon {
                 name: "plus"
-                size: Theme.size.iconSmall
-                color: Theme.colors.textOnAccent
+                size: Theme.size.icon
+                color: Theme.colors.knob
             }
 
-            background: Rectangle {
-                radius: width / 2
-                color: Theme.colors.accent
-                border.width: Theme.size.stroke
-                border.color: Theme.colors.bpCanvas
+            background: Item {
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: parent.width + 2 * Theme.space.xs
+                    height: width
+                    radius: width / 2
+                    color: Theme.colors.accentRing
+                }
 
-                StateLayer {
+                Rectangle {
                     anchors.fill: parent
-                    radius: parent.radius
-                    hovered: wirePlus.hovered
-                    pressed: wirePlus.down
+                    radius: width / 2
+                    color: Theme.colors.accent
+
+                    StateLayer {
+                        anchors.fill: parent
+                        radius: parent.radius
+                        hovered: wirePlus.hovered
+                        pressed: wirePlus.down
+                    }
                 }
             }
         }
@@ -2041,10 +2050,7 @@ FocusScope {
                         textFormat: Text.PlainText
                         text: bubble.lines.join("\n")
                         color: Theme.colors.textPrimary
-                        font.family: Theme.type.monoFamily
-                        font.pixelSize: Theme.type.caption.size
-                        lineHeight: Theme.type.mono.lineHeight - Theme.space.xxs / 2
-                        lineHeightMode: Text.FixedHeight
+                        font: Theme.type.mono.font
                     }
                 }
             }
@@ -2062,28 +2068,31 @@ FocusScope {
             border.color: Theme.colors.accent
         }
 
-        Rectangle {
+        Item {
             objectName: "bpReason"
             visible: internal.reason !== "" && internal.link !== null
             x: Math.min(viewport.width - width - Theme.space.sm,
                         (internal.link !== null ? (internal.link.endX - view.x) * view.zoom : 0) + Theme.space.lg)
             y: Math.max(Theme.space.sm, (internal.link !== null ? (internal.link.endY - view.y) * view.zoom : 0)
                         - height - Theme.space.sm)
-            width: reasonText.implicitWidth + 2 * (Theme.space.sm + Theme.space.xxs)
-            height: Theme.size.tooltip
-            radius: Theme.radius.sm
-            color: Theme.colors.bgElevated
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.dangerLine
+            width: reasonRow.implicitWidth + 2 * Theme.size.tipPaddingH
+            height: reasonRow.implicitHeight + 2 * Theme.size.tipPaddingV
+
+            PopupSurface {
+                anchors.fill: parent
+                radius: Theme.radius.tip
+            }
 
             Row {
+                id: reasonRow
+
                 anchors.centerIn: parent
-                spacing: Theme.space.xs + Theme.space.xxs
+                spacing: Theme.space.sm
 
                 Icon {
                     anchors.verticalCenter: parent.verticalCenter
-                    name: "circle-x"
-                    size: Theme.size.iconSmall - Theme.space.xxs
+                    name: "xc"
+                    size: Theme.size.iconSmall
                     color: Theme.colors.dangerText
                 }
 
@@ -2095,51 +2104,53 @@ FocusScope {
                     textFormat: Text.PlainText
                     text: internal.reason
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.small.font
                 }
             }
         }
 
-        Rectangle {
+        Item {
             objectName: "bpHint"
             visible: internal.hint !== null
             x: internal.hint !== null ? Math.max(Theme.space.sm, Math.min(viewport.width - width - Theme.space.sm,
                                                                           internal.hint.at.x - width / 2)) : 0
             y: internal.hint !== null ? Math.max(Theme.space.sm, internal.hint.at.y - height - Theme.space.xs) : 0
-            width: Math.min(Theme.size.infoBubble, hintText.implicitWidth) + 2 * (Theme.space.sm + Theme.space.xxs)
-            height: hintText.height + 2 * Theme.space.xs + Theme.space.xxs
-            radius: Theme.radius.sm
-            color: Theme.colors.bgElevated
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.strokeStrong
+            width: Math.min(Theme.size.tipWidth, hintText.implicitWidth + 2 * Theme.size.tipPaddingH)
+            height: hintText.height + 2 * Theme.size.tipPaddingV
+
+            PopupSurface {
+                anchors.fill: parent
+                radius: Theme.radius.tip
+            }
 
             Text {
                 id: hintText
 
                 objectName: "bpHintText"
                 anchors.centerIn: parent
-                width: Math.min(Theme.size.infoBubble, implicitWidth)
+                width: Math.min(Theme.size.tipWidth - 2 * Theme.size.tipPaddingH, implicitWidth)
                 textFormat: Text.PlainText
                 text: internal.hint !== null ? internal.hint.text : ""
                 wrapMode: Text.Wrap
-                color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.caption.size
+                color: Theme.colors.textSecondary
+                font: Theme.type.small.font
             }
         }
 
-        Rectangle {
+        Item {
             objectName: "bpInsertHint"
             visible: internal.insertHint !== null
             x: internal.insertHint !== null ? Math.max(Theme.space.sm, Math.min(viewport.width - width - Theme.space.sm,
                                                                           internal.insertHint.at.x - width / 2)) : 0
             y: internal.insertHint !== null ? Math.max(Theme.space.sm,
                                                        internal.insertHint.at.y + Theme.space.md) : 0
-            width: insertHintText.implicitWidth + 2 * (Theme.space.sm + Theme.space.xxs)
-            height: insertHintText.height + 2 * Theme.space.xs + Theme.space.xxs
-            radius: Theme.radius.sm
-            color: Theme.colors.bgElevated
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.accent
+            width: insertHintText.implicitWidth + 2 * Theme.size.tipPaddingH
+            height: insertHintText.height + 2 * Theme.size.tipPaddingV
+
+            PopupSurface {
+                anchors.fill: parent
+                radius: Theme.radius.tip
+            }
 
             Text {
                 id: insertHintText
@@ -2149,7 +2160,7 @@ FocusScope {
                 textFormat: Text.PlainText
                 text: qsTr("Insert between")
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.caption.size
+                font: Theme.type.small.font
             }
         }
 
@@ -2209,9 +2220,8 @@ FocusScope {
 
         Loader {
             anchors.right: parent.right
-            anchors.bottom: tools.top
+            anchors.bottom: parent.bottom
             anchors.margins: Theme.space.md
-            anchors.bottomMargin: Theme.space.sm
             active: canvas.minimap && canvas.problem === ""
             sourceComponent: BlueprintMinimap {
                 model: nodeRows
@@ -2226,90 +2236,164 @@ FocusScope {
             }
         }
 
-        FloatingToolbar {
+        Item {
             id: tools
 
             objectName: "bpToolbar"
-            anchors.right: parent.right
+            anchors.left: parent.left
             anchors.bottom: parent.bottom
             anchors.margins: Theme.space.md
-            pinned: true
-            visible: canvas.problem === "" && opacity > 0
-            Component.onCompleted: reveal()
+            width: toolsRow.implicitWidth + 2 * Theme.space.xs
+            height: Theme.size.canvasToolsSmall
+            visible: canvas.problem === ""
 
-            ToolbarButton {
-                objectName: "bpAddState"
-                visible: !canvas.readOnly && internal.machinePage
-                iconName: "plus"
-                text: qsTr("Add a state")
-                onClicked: internal.addStateAt(internal.center())
+            GlassPanel {
+                anchors.fill: parent
+                level: GlassPanel.Thick
+                radius: height / 2
             }
-            ToolbarButton {
-                objectName: "bpArrange"
-                visible: !canvas.readOnly
-                iconName: "layout-grid"
-                text: internal.machinePage ? qsTr("Tidy up") : qsTr("Arrange")
-                onClicked: canvas.arrangeRequested()
-            }
-            ToolbarButton {
-                objectName: "bpCommentBox"
-                visible: !canvas.readOnly && !internal.machinePage
-                iconName: "panel-top"
-                text: qsTr("Comment box")
-                shortcut: "C"
-                onClicked: canvas.commentRequested((canvas.selection ?? []).slice())
-            }
-            ToolbarSeparator {
-                visible: !canvas.readOnly
-            }
-            ToolbarButton {
-                objectName: "bpZoomOut"
-                iconName: "minus"
-                text: qsTr("Zoom out")
-                enabled: view.zoom > canvas.minimumZoom
-                onClicked: internal.zoomAt(view.zoom / 1.25, internal.center())
-            }
-            Button {
-                id: zoomLevel
 
-                objectName: "bpZoomReset"
-                anchors.verticalCenter: parent.verticalCenter
-                width: zoomMetrics.advanceWidth + leftPadding + rightPadding
-                small: true
-                tone: "ghost"
-                text: qsTr("%1%").arg(Math.round(view.zoom * 100))
-                toolTip: qsTr("Zoom to 100%")
-                Accessible.name: qsTr("Zoom %1%, set to 100%").arg(Math.round(view.zoom * 100))
-                onClicked: internal.zoomAt(1, internal.center())
+            Row {
+                id: toolsRow
 
-                TextMetrics {
-                    id: zoomMetrics
+                anchors.centerIn: parent
+                spacing: Theme.space.xxs
 
-                    font: zoomLevel.font
-                    text: qsTr("%1%").arg(200)
+                ToolbarButton {
+                    objectName: "bpFit"
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "fit"
+                    text: qsTr("Fit everything")
+                    onClicked: canvas.fit()
                 }
-            }
-            ToolbarButton {
-                objectName: "bpZoomIn"
-                iconName: "plus"
-                text: qsTr("Zoom in")
-                enabled: view.zoom < canvas.maximumZoom
-                onClicked: internal.zoomAt(view.zoom * 1.25, internal.center())
-            }
-            ToolbarSeparator {}
-            ToolbarButton {
-                objectName: "bpSnap"
-                iconName: "magnet"
-                text: qsTr("Snap to the grid")
-                selected: canvas.snap
-                onClicked: canvas.snap = !canvas.snap
-            }
-            ToolbarButton {
-                objectName: "bpMinimap"
-                iconName: "picture-in-picture-2"
-                text: qsTr("Minimap")
-                selected: canvas.minimap
-                onClicked: canvas.minimap = !canvas.minimap
+
+                T.AbstractButton {
+                    id: zoomLevel
+
+                    objectName: "bpZoomReset"
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitWidth: zoomMetrics.advanceWidth + 2 * Theme.space.xs
+                    implicitHeight: Theme.size.toolButton
+                    hoverEnabled: true
+                    focusPolicy: Qt.TabFocus
+                    Accessible.name: qsTr("Zoom %1%, set to 100%").arg(Math.round(view.zoom * 100))
+                    onClicked: internal.zoomAt(1, internal.center())
+
+                    contentItem: Text {
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        textFormat: Text.PlainText
+                        text: qsTr("%1%").arg(Math.round(view.zoom * 100))
+                        color: zoomLevel.hovered ? Theme.colors.textPrimary : Theme.colors.textSecondary
+                        font: Theme.type.cap.figures
+                    }
+
+                    background: StateLayer {
+                        radius: Theme.radius.md
+                        hovered: zoomLevel.hovered
+                        pressed: zoomLevel.down
+                    }
+
+                    Tooltip {
+                        y: zoomLevel.height + Theme.space.sm
+                        text: qsTr("Zoom to 100%")
+                        wanted: zoomLevel.hovered && !zoomLevel.down
+                    }
+
+                    TextMetrics {
+                        id: zoomMetrics
+
+                        font: Theme.type.cap.figures
+                        text: qsTr("%1%").arg(200)
+                    }
+                }
+
+                ToolbarButton {
+                    objectName: "bpZoomIn"
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "zoom-in"
+                    text: qsTr("Zoom in")
+                    enabled: view.zoom < canvas.maximumZoom
+                    onClicked: internal.zoomAt(view.zoom * 1.25, internal.center())
+                }
+
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !canvas.readOnly
+                    width: Theme.size.stroke
+                    height: Theme.size.toolbarSeparator - Theme.space.xxs
+                    color: Theme.glass.divider
+                }
+
+                ToolbarButton {
+                    objectName: "bpAddState"
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !canvas.readOnly && internal.machinePage
+                    iconName: "plus"
+                    text: qsTr("Add a state")
+                    onClicked: internal.addStateAt(internal.center())
+                }
+
+                ToolbarButton {
+                    objectName: "bpCommentBox"
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !canvas.readOnly && !internal.machinePage
+                    iconName: "comment"
+                    text: qsTr("Comment box")
+                    shortcut: "C"
+                    onClicked: canvas.commentRequested((canvas.selection ?? []).slice())
+                }
+
+                ToolbarButton {
+                    objectName: "bpArrange"
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !canvas.readOnly
+                    iconName: "layout"
+                    text: internal.machinePage ? qsTr("Tidy up") : qsTr("Arrange")
+                    onClicked: canvas.arrangeRequested()
+                }
+
+                ToolbarButton {
+                    id: toolsMore
+
+                    objectName: "bpToolsMore"
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "dots"
+                    text: qsTr("More")
+                    onClicked: toolsMenu.popup(toolsMore, 0, -toolsMenu.implicitHeight - Theme.space.xs)
+
+                    Menu {
+                        id: toolsMenu
+
+                        MenuItem {
+                            objectName: "bpZoomOut"
+                            iconName: "minus"
+                            text: qsTr("Zoom out")
+                            enabled: view.zoom > canvas.minimumZoom
+                            onTriggered: internal.zoomAt(view.zoom / 1.25, internal.center())
+                        }
+
+                        MenuSeparator {}
+
+                        MenuItem {
+                            objectName: "bpSnap"
+                            iconName: "grip"
+                            text: qsTr("Snap to the grid")
+                            toggle: true
+                            checked: canvas.snap
+                            onTriggered: canvas.snap = !canvas.snap
+                        }
+
+                        MenuItem {
+                            objectName: "bpMinimap"
+                            iconName: "layout"
+                            text: qsTr("Minimap")
+                            toggle: true
+                            checked: canvas.minimap
+                            onTriggered: canvas.minimap = !canvas.minimap
+                        }
+                    }
+                }
             }
         }
     }

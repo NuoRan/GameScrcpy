@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Effects
 import GameScrcpy.Theme
 import GameScrcpy.Icons
 import GameScrcpy.Controls
@@ -23,189 +22,129 @@ Item {
     signal stopClicked()
 
     objectName: "bpDebugBar"
-    implicitWidth: row.implicitWidth + 2 * Theme.space.xs
-    implicitHeight: Theme.size.controlSmall + 2 * Theme.space.xs
+    implicitWidth: row.implicitWidth + Theme.space.md + Theme.space.xxs + Theme.space.sm - Theme.space.xxs
+    implicitHeight: Theme.size.canvasTools
+    width: implicitWidth
+    height: implicitHeight
 
     Accessible.role: Accessible.ToolBar
-    Accessible.name: pill.text
+    Accessible.name: stateText.text
 
-    component StepButton: Button {
-        id: step
-
-        property string glyph
-        property real turn: 0
-
-        anchors.verticalCenter: parent.verticalCenter
-        small: true
-        focusPolicy: Qt.TabFocus
-
-        contentItem: Item {
-            implicitWidth: line.implicitWidth
-            implicitHeight: line.implicitHeight
-
-            Row {
-                id: line
-
-                anchors.centerIn: parent
-                spacing: step.spacing
-
-                Icon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: step.glyph !== ""
-                    name: step.glyph
-                    size: Theme.size.iconSmall
-                    rotation: step.turn
-                    color: step.foreground
-                }
-
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    textFormat: Text.PlainText
-                    text: step.text
-                    font: step.font
-                    color: step.foreground
-                }
-            }
-        }
-    }
-
-    RectangularShadow {
-        anchors.fill: face
-        visible: face.visible
-        radius: face.radius
-        offset.y: Theme.shadow.keyOffset
-        blur: Theme.shadow.keyBlur
-        color: Theme.shadow.key
-    }
-
-    Rectangle {
-        id: face
-
+    GlassPanel {
         anchors.fill: parent
         visible: bar.running || bar.paused
+        level: GlassPanel.Thick
         radius: height / 2
-        color: Theme.reducedTransparency ? Theme.colors.bgElevated : Theme.colors.bgFrosted
-        border.width: Theme.size.stroke
-        border.color: Theme.colors.strokeStrong
     }
 
     Row {
         id: row
 
-        anchors.centerIn: parent
-        height: Theme.size.controlSmall
-        spacing: Theme.space.sm
+        x: Theme.space.md + Theme.space.xxs
+        anchors.verticalCenter: parent.verticalCenter
+        height: Theme.size.toolButton
+        spacing: Theme.space.sm - Theme.space.xxs
         visible: bar.running || bar.paused
 
-        StatusPill {
-            id: pill
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Theme.size.bpMemberMark
+            height: width
+            radius: width / 2
+            color: bar.paused || bar.problem !== "" ? Theme.colors.warning : Theme.colors.accent
+        }
+
+        Text {
+            id: stateText
 
             objectName: "bpDebugState"
             anchors.verticalCenter: parent.verticalCenter
-            tone: bar.paused || bar.problem !== "" ? "warn" : "live"
+            width: Math.min(implicitWidth, Theme.size.debugTitle)
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
             text: bar.problem !== "" ? qsTr("Breakpoints off")
                                      : bar.paused ? (bar.pausedTitle !== "" ? qsTr("Paused · %1").arg(bar.pausedTitle) : qsTr("Paused"))
                                                   : qsTr("Debugging")
+            color: Theme.colors.textPrimary
+            font: Theme.type.label.font
         }
 
         Text {
             objectName: "bpDebugProblem"
-
             anchors.verticalCenter: parent.verticalCenter
             visible: bar.problem !== ""
-            width: Math.min(implicitWidth, Theme.size.workbenchSidebar)
+            width: Math.min(implicitWidth, Theme.size.debugTitle)
             textFormat: Text.PlainText
             elide: Text.ElideRight
             text: bar.problem
             color: Theme.colors.warningText
-            font.pixelSize: Theme.type.caption.size
+            font: Theme.type.cap.font
         }
 
-        StepButton {
+        Chip {
+            objectName: "bpOthersPaused"
+            anchors.verticalCenter: parent.verticalCenter
+            visible: bar.othersPaused > 0
+            iconName: "pause"
+            text: qsTr("%n other task(s) paused", "", bar.othersPaused)
+        }
+
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Theme.size.stroke
+            height: Theme.size.toolbarSeparator
+            color: Theme.glass.divider
+        }
+
+        Button {
             objectName: "bpContinue"
+            anchors.verticalCenter: parent.verticalCenter
             visible: bar.paused
+            tiny: true
             tone: "primary"
-            glyph: "play"
+            iconName: "play"
             text: qsTr("Continue")
             toolTip: qsTr("Continue")
             shortcut: "F5"
             onClicked: bar.continueClicked()
         }
 
-        StepButton {
+        ToolbarButton {
             objectName: "bpStepOver"
+            anchors.verticalCenter: parent.verticalCenter
             visible: bar.paused
-            glyph: "redo-2"
-            text: qsTr("Step")
-            toolTip: qsTr("Run this block and stop at the next one")
+            iconName: "step"
+            text: qsTr("Run this block and stop at the next one")
             shortcut: "F10"
             onClicked: bar.stepOverClicked()
         }
 
-        StepButton {
+        ToolbarButton {
             objectName: "bpStepInto"
+            anchors.verticalCenter: parent.verticalCenter
             visible: bar.paused
-            tone: "ghost"
-            glyph: "arrow-left"
-            turn: -90
-            text: qsTr("Step into")
-            toolTip: qsTr("Go into the function this block calls")
+            iconName: "step-into"
+            text: qsTr("Go into the function this block calls")
             shortcut: "F11"
             onClicked: bar.stepIntoClicked()
         }
 
-        StepButton {
+        ToolbarButton {
             objectName: "bpStepOut"
+            anchors.verticalCenter: parent.verticalCenter
             visible: bar.paused
-            tone: "ghost"
-            glyph: "arrow-left"
-            turn: 90
-            text: qsTr("Step out")
-            toolTip: qsTr("Run to the end of this function")
+            iconName: "go-up"
+            text: qsTr("Run to the end of this function")
             shortcut: "Shift+F11"
             onClicked: bar.stepOutClicked()
         }
 
-        StepButton {
+        ToolbarButton {
             objectName: "bpStopTask"
-            visible: bar.paused
-            tone: "ghost"
-            glyph: "square"
-            text: qsTr("Stop")
-            toolTip: qsTr("Stop this task")
-            onClicked: bar.stopClicked()
-        }
-
-        Rectangle {
-            objectName: "bpOthersPaused"
             anchors.verticalCenter: parent.verticalCenter
-            visible: bar.othersPaused > 0
-            width: othersRow.implicitWidth + 2 * Theme.space.sm
-            height: Theme.size.badge + Theme.space.xxs
-            radius: height / 2
-            color: Theme.colors.statePress
-
-            Row {
-                id: othersRow
-
-                anchors.centerIn: parent
-                spacing: Theme.space.xs
-
-                Icon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: "pause"
-                    size: Theme.size.keyHintTagIcon
-                    color: Theme.colors.textSecondary
-                }
-
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    textFormat: Text.PlainText
-                    text: qsTr("%n other task(s) paused", "", bar.othersPaused)
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                }
-            }
+            iconName: "stop"
+            text: qsTr("Stop debugging")
+            onClicked: bar.stopClicked()
         }
     }
 

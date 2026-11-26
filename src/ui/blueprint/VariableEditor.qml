@@ -35,14 +35,17 @@ Item {
     readonly property bool kindEditable: kind === "bool" || kind === "int" || kind === "float"
                                          || kind === "duration" || kind === "text" || kind === "point"
                                          || kind === "key" || kind === "component" || kind === "image"
+    readonly property var commonKinds: ["bool", "int", "float", "text", "point", "region", "image", "component"]
+    readonly property var quickTypes: editor.commonKinds.filter(value => editor.hasTypeIn(editor.types, value))
+                                                        .map(value => ({ value: value, text: editor.textOf(editor.types, value) }))
 
     signal saved(var spec)
     signal removed()
     signal cancelled()
 
     objectName: "bpVariableEditor"
-    implicitWidth: Theme.size.dialogWidth
-    implicitHeight: column.implicitHeight + 2 * Theme.space.lg
+    implicitWidth: editor.creating ? Theme.size.variableCard : Theme.size.dialogWidth
+    implicitHeight: column.implicitHeight
 
     Accessible.role: Accessible.Dialog
     Accessible.name: editor.creating ? qsTr("New variable") : qsTr("Variable")
@@ -132,6 +135,13 @@ Item {
         }
     }
 
+    function chooseKind(next: string) {
+        if (next === editor.kind)
+            return
+        editor.kind = next
+        editor.resetValue()
+    }
+
     function resetValue() {
         editor.value = editor.defaultTextOf(editor.kind, editor.container === "single" ? "" : editor.container)
         editor.loadedValue = editor.value
@@ -180,296 +190,282 @@ Item {
         return made
     }
 
+    function save() {
+        editor.nameTouched = true
+        if (editor.name.trim() !== "")
+            editor.saved(editor.payload())
+    }
+
     onSpecChanged: load(spec)
+
+    component Label: Text {
+        width: parent ? parent.width : 0
+        topPadding: Theme.space.md
+        bottomPadding: Theme.space.sm - Theme.space.xxs
+        textFormat: Text.PlainText
+        color: Theme.colors.textSecondary
+        font: Theme.type.capMedium.font
+    }
 
     Column {
         id: column
 
-        x: Theme.space.lg
-        y: Theme.space.lg
-        width: parent.width - 2 * Theme.space.lg
-        spacing: Theme.space.md
+        width: parent.width
 
-        Text {
-            objectName: "bpVarTitle"
+        Item {
             width: parent.width
-            textFormat: Text.PlainText
-            text: editor.creating ? qsTr("New variable") : qsTr("Variable")
-            color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.heading.size
-            font.weight: Theme.type.heading.weight
-            elide: Text.ElideRight
+            height: Theme.size.buttonTiny
+
+            Text {
+                objectName: "bpVarTitle"
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - closeButton.width - Theme.space.sm
+                textFormat: Text.PlainText
+                text: editor.creating ? qsTr("New variable") : qsTr("Variable")
+                color: Theme.colors.textPrimary
+                font: editor.creating ? Theme.type.label.font : Theme.type.head.font
+                elide: Text.ElideRight
+            }
+
+            Button {
+                id: closeButton
+
+                objectName: "bpVarClose"
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                tiny: true
+                tone: "ghost"
+                iconName: "x"
+                description: qsTr("Close")
+                toolTip: description
+                onClicked: editor.cancelled()
+            }
         }
 
         Text {
             width: parent.width
-            visible: (editor.spec.pageTitle ?? "") !== ""
+            visible: !editor.creating && (editor.spec.pageTitle ?? "") !== ""
             textFormat: Text.PlainText
             text: editor.spec.pageTitle ?? ""
             color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size
+            font: Theme.type.cap.font
             elide: Text.ElideRight
         }
 
-        Column {
+        Item {
             width: parent.width
-
-            spacing: Theme.space.xs
-
-            Text {
-                textFormat: Text.PlainText
-                text: qsTr("Name")
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.caption.size
-            }
+            height: nameField.height + Theme.space.sm
 
             TextField {
                 id: nameField
 
                 objectName: "bpVarName"
-                Accessible.name: qsTr("Name")
+                y: Theme.space.sm
                 width: parent.width
+                dense: true
                 mono: true
                 text: editor.name
                 placeholderText: qsTr("health")
                 errorText: editor.nameTouched && editor.name.trim() === "" ? qsTr("Enter a name") : ""
+                Accessible.name: qsTr("Name")
+                Component.onCompleted: {
+                    if (editor.creating)
+                        Qt.callLater(nameField.forceActiveFocus)
+                }
                 onTextEdited: {
                     editor.nameTouched = true
                     editor.name = nameField.text
                 }
+                onAccepted: editor.save()
             }
         }
 
-        Row {
+        Flow {
+            id: kindField
+
+            objectName: "bpVarType"
             width: parent.width
-            spacing: Theme.space.md
+            topPadding: Theme.space.md - Theme.space.xxs
+            spacing: Theme.space.sm - Theme.space.xxs
+            Accessible.role: Accessible.List
+            Accessible.name: qsTr("Type")
 
-            Column {
-                width: (parent.width - Theme.space.md) / 2
-                spacing: Theme.space.xs
+            Repeater {
+                model: editor.quickTypes
 
-                Text {
-                    textFormat: Text.PlainText
-                    text: qsTr("Type")
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
+                delegate: FilterChip {
+                    id: typeChip
+
+                    required property var modelData
+
+                    objectName: "bpVarTypeChip_" + typeChip.modelData.value
+                    selected: editor.kind === typeChip.modelData.value
+                    dot: BlueprintLook.pin(BlueprintLook.typeTone(typeChip.modelData.value, ""))
+                    text: typeChip.modelData.text
+                    onClicked: editor.chooseKind(typeChip.modelData.value)
                 }
+            }
 
-                FocusScope {
-                    id: kindField
+            FilterChip {
+                id: moreTypes
 
-                    objectName: "bpVarType"
-                    width: parent.width
-                    height: Theme.size.control
-                    activeFocusOnTab: true
-                    Accessible.role: Accessible.ComboBox
-                    Accessible.name: editor.textOf(editor.types, editor.kind)
-                    Accessible.description: qsTr("Type")
-                    Accessible.onPressAction: kindPopup.opened ? kindPopup.close() : kindPopup.open()
+                objectName: "bpVarTypeMore"
+                readonly property bool other: editor.commonKinds.indexOf(editor.kind) < 0
 
-                    function toggle() {
-                        if (kindPopup.opened)
-                            kindPopup.close()
-                        else
-                            kindPopup.open()
+                selected: moreTypes.other
+                dot: moreTypes.other ? BlueprintLook.pin(BlueprintLook.typeTone(editor.kind, "")) : "transparent"
+                text: moreTypes.other ? editor.textOf(editor.types, editor.kind) : qsTr("More")
+                iconName: "cd"
+                onClicked: kindPopup.opened ? kindPopup.close() : kindPopup.open()
+
+                T.Popup {
+                    id: kindPopup
+
+                    objectName: "bpVarTypePopup"
+                    property int current: 0
+                    x: 0
+                    y: moreTypes.height + Theme.space.xs
+                    width: Theme.size.selectWidth
+                    implicitHeight: typeList.implicitHeight + topPadding + bottomPadding
+                    padding: Theme.size.menuPadding
+                    margins: Theme.space.sm
+                    closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+                    focus: true
+
+                    function move(step: int) {
+                        if (editor.typeRows.length === 0)
+                            return
+                        let at = current
+                        for (let tries = 0; tries < editor.typeRows.length; ++tries) {
+                            at = (at + step + editor.typeRows.length) % editor.typeRows.length
+                            if (editor.typeRows[at].heading !== true) {
+                                current = at
+                                return
+                            }
+                        }
                     }
 
-                    Keys.onSpacePressed: kindField.toggle()
-                    Keys.onEnterPressed: kindField.toggle()
-                    Keys.onReturnPressed: kindField.toggle()
-                    Keys.onDownPressed: {
-                        if (!kindPopup.opened && kindField.activeFocus)
-                            kindPopup.open()
+                    function choose(index: int) {
+                        if (index < 0 || index >= editor.typeRows.length || editor.typeRows[index].heading === true)
+                            return
+                        const next = String(editor.typeRows[index].value ?? "any")
+                        close()
+                        editor.chooseKind(next)
                     }
 
-                    FieldFrame {
-                        anchors.fill: parent
-                        focused: kindField.activeFocus || kindPopup.visible
-                        hovered: kindArea.containsMouse
-                    }
+                    onOpened: current = Math.max(0, editor.typeRowOf(editor.kind))
 
-                    Text {
-                        anchors.left: parent.left
-                        anchors.leftMargin: Theme.space.md
-                        anchors.right: chevron.left
-                        anchors.rightMargin: Theme.space.sm
-                        anchors.verticalCenter: parent.verticalCenter
-                        textFormat: Text.PlainText
-                        text: editor.textOf(editor.types, editor.kind)
-                        elide: Text.ElideRight
-                        color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.label.size
-                    }
+                    background: PopupSurface {}
 
-                    Icon {
-                        id: chevron
+                    contentItem: ListView {
+                        id: typeList
 
-                        anchors.right: parent.right
-                        anchors.rightMargin: Theme.space.md
-                        anchors.verticalCenter: parent.verticalCenter
-                        name: "chevron-down"
-                        size: Theme.size.iconSmall
-                        color: Theme.colors.textSecondary
-                        rotation: kindPopup.visible ? 180 : 0
-                    }
-
-                    MouseArea {
-                        id: kindArea
-
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: kindField.toggle()
-                    }
-
-                    T.Popup {
-                        id: kindPopup
-
-                        objectName: "bpVarTypePopup"
-                        property int current: 0
-                        x: 0
-                        y: kindField.height + Theme.space.xs
-                        width: kindField.width
-                        implicitHeight: typeList.implicitHeight + topPadding + bottomPadding
-                        padding: Theme.space.xs + Theme.space.xxs
-                        margins: Theme.space.sm
-                        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+                        implicitHeight: Math.min(contentHeight, Theme.size.bpPickerList)
+                        clip: true
                         focus: true
+                        model: editor.typeRows
+                        currentIndex: kindPopup.current
+                        boundsBehavior: Flickable.StopAtBounds
 
-                        function move(step: int) {
-                            if (editor.typeRows.length === 0)
-                                return
-                            let at = current
-                            for (let tries = 0; tries < editor.typeRows.length; ++tries) {
-                                at = (at + step + editor.typeRows.length) % editor.typeRows.length
-                                if (editor.typeRows[at].heading !== true) {
-                                    current = at
-                                    return
-                                }
+                        T.ScrollBar.vertical: ScrollBar {}
+
+                        Keys.onUpPressed: kindPopup.move(-1)
+                        Keys.onDownPressed: kindPopup.move(1)
+                        Keys.onReturnPressed: kindPopup.choose(kindPopup.current)
+                        Keys.onEnterPressed: kindPopup.choose(kindPopup.current)
+
+                        delegate: Item {
+                            id: typeRow
+
+                            required property int index
+                            required property var modelData
+                            readonly property bool heading: modelData.heading === true
+                            readonly property bool current: !heading && String(modelData.value ?? "") === editor.kind
+
+                            objectName: heading ? "bpVarTypeHeading" : "bpVarTypeRow_" + String(modelData.value ?? "")
+                            width: ListView.view.width
+                            height: heading ? Theme.size.bpSection : Theme.size.menuItem
+
+                            Accessible.role: heading ? Accessible.Heading : Accessible.MenuItem
+                            Accessible.name: String(modelData.text ?? "")
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: Theme.radius.md
+                                color: typeRow.heading ? "transparent"
+                                       : typeRow.index === kindPopup.current || typeArea.containsMouse
+                                         ? Theme.colors.stateSelected : "transparent"
                             }
-                        }
 
-                        function choose(index: int) {
-                            if (index < 0 || index >= editor.typeRows.length || editor.typeRows[index].heading === true)
-                                return
-                            const next = String(editor.typeRows[index].value ?? "any")
-                            close()
-                            if (next !== editor.kind) {
-                                editor.kind = next
-                                editor.resetValue()
+                            Rectangle {
+                                id: typeDot
+
+                                x: Theme.size.menuItemPadding
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: !typeRow.heading
+                                width: Theme.size.bpMemberMark
+                                height: width
+                                radius: width / 2
+                                color: BlueprintLook.pin(BlueprintLook.typeTone(String(typeRow.modelData.value ?? ""), ""))
                             }
-                        }
 
-                        onOpened: current = Math.max(0, editor.typeRowOf(editor.kind))
+                            Text {
+                                x: typeRow.heading ? Theme.size.menuItemPadding : typeDot.x + typeDot.width + Theme.size.menuGap
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width - x - check.width - Theme.size.menuItemPadding
+                                textFormat: Text.PlainText
+                                text: typeRow.modelData.text ?? ""
+                                elide: Text.ElideRight
+                                color: typeRow.heading ? Theme.colors.textTertiary : Theme.colors.textPrimary
+                                font: typeRow.heading ? Theme.type.micro.font : Theme.type.text13.font
+                            }
 
-                        background: PopupSurface {}
+                            Icon {
+                                id: check
 
-                        contentItem: ListView {
-                            id: typeList
+                                anchors.right: parent.right
+                                anchors.rightMargin: Theme.size.menuItemPadding
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: typeRow.current
+                                name: "check"
+                                size: Theme.size.iconSmall
+                                color: Theme.colors.accentText
+                            }
 
-                            implicitHeight: Math.min(contentHeight, Theme.size.selectListMax)
-                            clip: true
-                            focus: true
-                            model: editor.typeRows
-                            currentIndex: kindPopup.current
-                            boundsBehavior: Flickable.StopAtBounds
+                            MouseArea {
+                                id: typeArea
 
-                            T.ScrollBar.vertical: ScrollBar {}
-
-                            Keys.onUpPressed: kindPopup.move(-1)
-                            Keys.onDownPressed: kindPopup.move(1)
-                            Keys.onReturnPressed: kindPopup.choose(kindPopup.current)
-                            Keys.onEnterPressed: kindPopup.choose(kindPopup.current)
-
-                            delegate: Item {
-                                id: typeRow
-
-                                required property int index
-                                required property var modelData
-                                readonly property bool heading: modelData.heading === true
-                                readonly property bool current: !heading && String(modelData.value ?? "") === editor.kind
-
-                                objectName: heading ? "bpVarTypeHeading" : "bpVarTypeRow_" + String(modelData.value ?? "")
-                                width: ListView.view.width
-                                height: heading ? Theme.size.bpSection : Theme.size.menuItem
-
-                                Accessible.role: heading ? Accessible.Heading : Accessible.MenuItem
-                                Accessible.name: String(modelData.text ?? "")
-
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: Theme.radius.sm
-                                    color: typeRow.heading ? "transparent"
-                                           : typeRow.index === kindPopup.current ? Theme.colors.statePress
-                                           : typeArea.containsMouse ? Theme.colors.stateHover : "transparent"
-                                }
-
-                                Text {
-                                    x: Theme.space.sm
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: parent.width - 2 * x - check.width
-                                    textFormat: Text.PlainText
-                                    text: typeRow.modelData.text ?? ""
-                                    elide: Text.ElideRight
-                                    color: typeRow.heading ? Theme.colors.textTertiary : Theme.colors.textPrimary
-                                    font.pixelSize: typeRow.heading ? Theme.type.micro.size : Theme.type.label.size
-                                    font.weight: typeRow.heading ? Theme.type.micro.weight : Theme.type.label.weight
-                                }
-
-                                Icon {
-                                    id: check
-
-                                    anchors.right: parent.right
-                                    anchors.rightMargin: Theme.space.sm
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    visible: typeRow.current
-                                    name: "check"
-                                    size: Theme.size.iconSmall
-                                    color: Theme.colors.accentText
-                                }
-
-                                MouseArea {
-                                    id: typeArea
-
-                                    anchors.fill: parent
-                                    enabled: !typeRow.heading
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: kindPopup.choose(typeRow.index)
-                                }
+                                anchors.fill: parent
+                                enabled: !typeRow.heading
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: kindPopup.choose(typeRow.index)
                             }
                         }
                     }
                 }
             }
+        }
 
-            Column {
-                width: (parent.width - Theme.space.md) / 2
-                spacing: Theme.space.xs
+        Item {
+            width: parent.width
+            height: containerSelect.height + Theme.space.md - Theme.space.xxs
+            visible: editor.containers.length > 0
 
-                Text {
-                    textFormat: Text.PlainText
-                    text: qsTr("One or many")
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                }
+            SegmentedControl {
+                id: containerSelect
 
-                Select {
-                    id: containerSelect
-
-                    objectName: "bpVarContainer"
-                    width: parent.width
-                    model: editor.containers
-                    textRole: "text"
-                    currentIndex: editor.indexOf(editor.containers, editor.container)
-                    Accessible.name: editor.textOf(editor.containers, editor.container)
-                    Accessible.description: qsTr("One or many")
-                    onActivated: index => {
-                        const next = String(editor.containers[index].value ?? "single")
-                        if (next !== editor.container) {
-                            editor.container = next
-                            editor.resetValue()
-                        }
+                objectName: "bpVarContainer"
+                y: Theme.space.md - Theme.space.xxs
+                small: true
+                model: editor.containers.map(entry => String(entry.text ?? ""))
+                currentIndex: editor.indexOf(editor.containers, editor.container)
+                Accessible.name: qsTr("One or many")
+                onActivated: index => {
+                    const next = String(editor.containers[index].value ?? "single")
+                    if (next !== editor.container) {
+                        editor.container = next
+                        editor.resetValue()
                     }
                 }
             }
@@ -478,13 +474,9 @@ Item {
         Column {
             width: parent.width
             visible: editor.byName
-            spacing: Theme.space.xs
 
-            Text {
-                textFormat: Text.PlainText
+            Label {
                 text: qsTr("Keys are")
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.caption.size
             }
 
             Select {
@@ -492,6 +484,7 @@ Item {
 
                 objectName: "bpVarKeyType"
                 width: parent.width
+                dense: true
                 model: editor.keyKinds
                 textRole: "text"
                 currentIndex: editor.indexOf(editor.keyKinds, editor.keyKind)
@@ -503,23 +496,20 @@ Item {
 
         Column {
             width: parent.width
-
-            spacing: Theme.space.xs
+            visible: !editor.creating
 
             Row {
-                spacing: Theme.space.xs
+                spacing: Theme.space.sm - Theme.space.xxs
 
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    textFormat: Text.PlainText
+                Label {
+                    width: implicitWidth
                     text: qsTr("Starting value")
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
                 }
 
                 InfoButton {
                     objectName: "bpVarValueInfo"
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: Theme.space.sm - Theme.space.xxs
                     title: qsTr("Starting value")
                     info: qsTr("Written as code, such as 0, \"text\", [] or { x: 0.5, y: 0.5 }")
                 }
@@ -536,18 +526,9 @@ Item {
                 placeholderText: editor.many ? "[]" : ""
                 onTextEdited: editor.value = valueField.text
             }
-        }
 
-        Column {
-            width: parent.width
-
-            spacing: Theme.space.xs
-
-            Text {
-                textFormat: Text.PlainText
+            Label {
                 text: qsTr("Category")
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.caption.size
             }
 
             TextField {
@@ -560,18 +541,9 @@ Item {
                 placeholderText: qsTr("Battle")
                 onTextEdited: editor.category = categoryField.text
             }
-        }
 
-        Column {
-            width: parent.width
-
-            spacing: Theme.space.xs
-
-            Text {
-                textFormat: Text.PlainText
+            Label {
                 text: qsTr("Description")
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.caption.size
             }
 
             TextField {
@@ -584,54 +556,56 @@ Item {
                 placeholderText: qsTr("Health of the hero")
                 onTextEdited: editor.description = descriptionField.text
             }
-        }
 
-        Row {
-            spacing: Theme.space.xs
+            Row {
+                topPadding: Theme.space.md
+                spacing: Theme.space.xs
 
-            Checkbox {
-                id: keepBox
+                Checkbox {
+                    id: keepBox
 
-                objectName: "bpVarKeep"
-                anchors.verticalCenter: parent.verticalCenter
-                text: qsTr("Keep it for next time")
-                checkState: editor.keep ? Qt.Checked : Qt.Unchecked
-                onToggled: on => editor.keep = on
+                    objectName: "bpVarKeep"
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("Keep it for next time")
+                    checkState: editor.keep ? Qt.Checked : Qt.Unchecked
+                    onToggled: on => editor.keep = on
+                }
+
+                InfoButton {
+                    objectName: "bpVarKeepInfo"
+                    anchors.verticalCenter: parent.verticalCenter
+                    title: qsTr("Keep it for next time")
+                    info: qsTr("Saved with the program, so it starts where it ended last time")
+                }
             }
 
-            InfoButton {
-                objectName: "bpVarKeepInfo"
-                anchors.verticalCenter: parent.verticalCenter
-                title: qsTr("Keep it for next time")
-                info: qsTr("Saved with the program, so it starts where it ended last time")
-            }
-        }
+            Column {
+                width: parent.width
+                visible: editor.canBeEditable
+                topPadding: Theme.space.sm
+                spacing: Theme.space.xs
 
-        Column {
-            width: parent.width
-            visible: editor.canBeEditable
-            spacing: Theme.space.xs
+                Checkbox {
+                    id: editableBox
 
-            Checkbox {
-                id: editableBox
+                    objectName: "bpVarEditable"
+                    text: qsTr("Change it in the property panel")
+                    enabled: editor.kindEditable
+                    checkState: editor.editable && editor.kindEditable ? Qt.Checked : Qt.Unchecked
+                    onToggled: on => editor.editable = on
+                }
 
-                objectName: "bpVarEditable"
-                text: qsTr("Change it in the property panel")
-                enabled: editor.kindEditable
-                checkState: editor.editable && editor.kindEditable ? Qt.Checked : Qt.Unchecked
-                onToggled: on => editor.editable = on
-            }
-
-            Text {
-                objectName: "bpVarEditableNote"
-                x: Theme.size.checkbox + Theme.space.sm
-                width: parent.width - x
-                visible: !editor.kindEditable
-                textFormat: Text.PlainText
-                text: qsTr("This type cannot be changed in the property panel")
-                color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.micro.size
-                wrapMode: Text.Wrap
+                Text {
+                    objectName: "bpVarEditableNote"
+                    x: Theme.size.check + Theme.space.sm
+                    width: parent.width - x
+                    visible: !editor.kindEditable
+                    textFormat: Text.PlainText
+                    text: qsTr("This type cannot be changed in the property panel")
+                    color: Theme.colors.textTertiary
+                    font: Theme.type.cap.font
+                    wrapMode: Text.Wrap
+                }
             }
         }
 
@@ -639,44 +613,53 @@ Item {
             objectName: "bpVarProblem"
             width: parent.width
             visible: editor.problem !== ""
+            topPadding: Theme.space.sm
             textFormat: Text.PlainText
             text: editor.problem
             color: Theme.colors.dangerText
-            font.pixelSize: Theme.type.caption.size
+            font: Theme.type.cap.font
             wrapMode: Text.Wrap
         }
 
         Item {
             width: parent.width
-            height: Theme.space.xs
-        }
-
-        Row {
-            width: parent.width
-            spacing: Theme.space.sm
-            layoutDirection: Qt.RightToLeft
-
-            Button {
-                objectName: "bpVarSave"
-                tone: "primary"
-                text: qsTr("Save")
-                enabled: editor.name.trim() !== ""
-                onClicked: editor.saved(editor.payload())
-            }
-
-            Button {
-                objectName: "bpVarCancel"
-                tone: "ghost"
-                text: qsTr("Cancel")
-                onClicked: editor.cancelled()
-            }
+            height: actions.height + Theme.space.md
 
             Button {
                 objectName: "bpVarDelete"
-                tone: "ghost"
+                y: Theme.space.md
                 visible: !editor.creating
+                small: true
+                tone: "ghost"
+                danger: true
                 text: qsTr("Delete")
                 onClicked: editor.removed()
+            }
+
+            Row {
+                id: actions
+
+                anchors.right: parent.right
+                y: Theme.space.md
+                spacing: Theme.space.sm
+
+                Button {
+                    objectName: "bpVarCancel"
+                    visible: !editor.creating
+                    small: true
+                    tone: "ghost"
+                    text: qsTr("Cancel")
+                    onClicked: editor.cancelled()
+                }
+
+                Button {
+                    objectName: "bpVarSave"
+                    small: true
+                    tone: "primary"
+                    text: editor.creating ? qsTr("Create") : qsTr("Save")
+                    enabled: editor.name.trim() !== ""
+                    onClicked: editor.save()
+                }
             }
         }
     }

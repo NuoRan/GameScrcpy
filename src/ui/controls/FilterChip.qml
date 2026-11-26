@@ -9,6 +9,7 @@ T.AbstractButton {
     property int count: -1
     property string iconName
     property bool selected: false
+    property color dot: "transparent"
 
     implicitWidth: implicitContentWidth + leftPadding + rightPadding
     implicitHeight: Theme.size.chipLarge
@@ -28,6 +29,15 @@ T.AbstractButton {
 
     contentItem: Row {
         spacing: control.spacing
+
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: control.dot.a > 0
+            width: Theme.size.bpMemberMark
+            height: width
+            radius: width / 2
+            color: control.dot
+        }
 
         Icon {
             anchors.verticalCenter: parent.verticalCenter

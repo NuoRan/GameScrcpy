@@ -287,6 +287,32 @@ QtObject {
     final readonly property int visionTemplate: 96
     final readonly property int visionNumber: 76
     final readonly property int dialogListHeight: 216
+    final readonly property int outlineRow: 28
+    final readonly property int runPicture: 120
+    final readonly property int runPhone: 150
+    final readonly property int panelBar: 38
+    final readonly property int panelRow: 32
+    final readonly property int referenceIndent: 30
+    final readonly property int timelineRow: 34
+    final readonly property int timelineTrack: 22
+    final readonly property int timelineStep: 14
+    final readonly property int timelineValue: 86
+    final readonly property int keymapThumb: 104
+    final readonly property int keymapKey: 20
+    final readonly property int debugLists: 260
+    final readonly property int debugTitle: 260
+    final readonly property int migrationRight: 200
+    final readonly property int wirePlus: 28
+    final readonly property int canvasToolsSmall: 36
+    final readonly property int variableCard: 300
+    final readonly property int typeEditor: 700
+    final readonly property int typeCard: 640
+    final readonly property int typeFieldName: 160
+    final readonly property int typeFieldType: 150
+    final readonly property int typeFieldLabel: 60
+    final readonly property int openingCard: 360
+    final readonly property int skeletonLine: 14
+    final readonly property int skeletonPicture: 110
 
     final readonly property int mirrorBar: 40
     final readonly property int capsule: 44

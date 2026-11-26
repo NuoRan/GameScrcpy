@@ -2,10 +2,11 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import GameScrcpy.Theme
+import GameScrcpy.Controls
 
 import "Geometry.js" as Geometry
 
-Rectangle {
+Item {
     id: map
 
     property var model: null
@@ -53,58 +54,68 @@ Rectangle {
     objectName: "bpMinimapView"
     width: Theme.size.bpMinimapWidth
     height: Theme.size.bpMinimapHeight
-    radius: Theme.radius.md
-    color: Theme.reducedTransparency ? Theme.colors.bgElevated : Theme.colors.bgFrosted
-    border.width: Theme.size.stroke
-    border.color: Theme.colors.strokeStrong
-    clip: true
     Component.onCompleted: measure()
 
     Accessible.role: Accessible.Graphic
     Accessible.name: qsTr("Minimap")
 
-    Item {
-        x: map.originX - map.bounds.x * map.ratio
-        y: map.originY - map.bounds.y * map.ratio
-        scale: map.ratio
-        transformOrigin: Item.TopLeft
-
-        Repeater {
-            model: map.model
-
-            delegate: Rectangle {
-                id: mark
-
-                required property string key
-                readonly property var item: {
-                    const lookup = map.itemOf
-                    return typeof lookup === "function" ? lookup(key) : null
-                }
-
-                visible: item !== null
-                x: item ? item.x : 0
-                y: item ? item.y : 0
-                width: item ? item.width : 0
-                height: item ? item.height : 0
-                radius: Theme.radius.lg
-                color: Theme.colors.textTertiary
-                onXChanged: map.remeasure()
-                onYChanged: map.remeasure()
-                onWidthChanged: map.remeasure()
-                onHeightChanged: map.remeasure()
-            }
-        }
+    GlassPanel {
+        anchors.fill: parent
+        level: GlassPanel.Thick
+        radius: Theme.radius.thumb
+        outlined: false
     }
 
-    Rectangle {
-        objectName: "bpMinimapViewport"
-        x: map.originX + (map.viewRect.x - map.bounds.x) * map.ratio
-        y: map.originY + (map.viewRect.y - map.bounds.y) * map.ratio
-        width: map.viewRect.width * map.ratio
-        height: map.viewRect.height * map.ratio
-        color: Theme.colors.accentSubtle
-        border.width: Theme.size.stroke
-        border.color: Theme.colors.accentLine
+    Item {
+        anchors.fill: parent
+        clip: true
+
+        Item {
+            x: map.originX - map.bounds.x * map.ratio
+            y: map.originY - map.bounds.y * map.ratio
+            scale: map.ratio
+            transformOrigin: Item.TopLeft
+
+            Repeater {
+                model: map.model
+
+                delegate: Rectangle {
+                    id: mark
+
+                    required property string key
+                    readonly property var item: {
+                        const lookup = map.itemOf
+                        return typeof lookup === "function" ? lookup(key) : null
+                    }
+
+                    visible: item !== null
+                    x: item ? item.x : 0
+                    y: item ? item.y : 0
+                    width: item ? item.width : 0
+                    height: item ? item.height : 0
+                    radius: Theme.radius.handle / map.ratio
+                    color: mark.item !== null ? BlueprintLook.tint(String(mark.item.tone ?? ""))
+                                              : Theme.colors.textTertiary
+                    opacity: Theme.glass.minimapNode
+                    onXChanged: map.remeasure()
+                    onYChanged: map.remeasure()
+                    onWidthChanged: map.remeasure()
+                    onHeightChanged: map.remeasure()
+                }
+            }
+        }
+
+        Rectangle {
+            objectName: "bpMinimapViewport"
+            x: map.originX + (map.viewRect.x - map.bounds.x) * map.ratio
+            y: map.originY + (map.viewRect.y - map.bounds.y) * map.ratio
+            width: map.viewRect.width * map.ratio
+            height: map.viewRect.height * map.ratio
+            radius: Theme.radius.mark
+            color: "transparent"
+            border.width: Theme.size.strokeBold
+            border.color: Theme.colors.accent
+        }
     }
 
     MouseArea {

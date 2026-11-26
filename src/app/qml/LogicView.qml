@@ -24,6 +24,7 @@ Item {
     property int closing: -1
     property bool finding: false
     property string timelineKey: ""
+    property var keymapHints: []
     readonly property string selectionText: {
         if (view.blueprint) {
             const details = blueprintModel.details ?? {}
@@ -324,7 +325,6 @@ Item {
     function openReferencesTab() {
         if (!view.blueprint)
             return
-        consolePanel.showConsole()
         const item = blueprintSidebar.currentItem
         const what = item !== null ? view.referenceWhat(String(item.section ?? ""), String(item.item ?? "")) : ""
         if (what !== "")
@@ -905,11 +905,112 @@ Item {
         islands: true
         leftOpen: true
         bottomOpen: true
+        bottomSize: consolePanel.open ? Theme.size.workbenchBottom : consolePanel.barHeight
 
         leftContent: [
+            Item {
+                id: keymapBox
+
+                readonly property string currentKey: view.blueprintDocument !== null ? view.blueprintDocument.keyControl : ""
+
+                objectName: "logicKeymap"
+                width: parent.width
+                height: visible ? keymapPicture.y + keymapPicture.height + Theme.space.sm - Theme.space.xxs : 0
+                visible: view.keymapHints.length > 0
+
+                Text {
+                    x: Theme.space.md
+                    y: Theme.space.md
+                    textFormat: Text.PlainText
+                    text: qsTr("Key map")
+                    color: Theme.colors.textTertiary
+                    font: Theme.type.micro.font
+                }
+
+                Rectangle {
+                    id: keymapPicture
+
+                    x: Theme.space.md
+                    y: Theme.space.md + Theme.type.micro.lineHeight + Theme.space.sm
+                    width: parent.width - 2 * Theme.space.md
+                    height: Theme.size.keymapThumb
+                    radius: Theme.radius.thumb
+                    color: Theme.colors.videoBackdrop
+                    clip: true
+
+                    ThumbnailView {
+                        anchors.fill: parent
+                        visible: view.bench.hasThumbnail
+                        radius: Theme.radius.thumb
+                        image: view.bench.thumbnail
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.radius.thumb
+                        color: Theme.glass.keymapDim
+                    }
+
+                    Repeater {
+                        model: view.keymapHints
+
+                        delegate: Rectangle {
+                            id: keyDot
+
+                            required property var modelData
+                            readonly property string label: String(((keyDot.modelData.keys ?? [])[0] ?? {}).text ?? "")
+                            readonly property bool chosen: keyDot.modelData.id === keymapBox.currentKey
+
+                            objectName: "keymapKey"
+                            x: keyDot.modelData.x / 1000 * keymapPicture.width - width / 2
+                            y: keyDot.modelData.y / 1000 * keymapPicture.height - height / 2
+                            width: Theme.size.keymapKey
+                            height: Theme.size.keymapKey
+                            radius: width / 2
+                            color: Theme.colors.keyHintFill
+                            border.width: keyDot.chosen ? Theme.size.focusRing : Theme.size.stroke
+                            border.color: keyDot.chosen ? Theme.colors.accent : Theme.colors.keyHintStroke
+
+                            Accessible.role: Accessible.Button
+                            Accessible.name: qsTr("Open the logic of %1").arg(keyDot.label)
+                            Accessible.onPressAction: view.openKey(keyDot.modelData.id)
+
+                            Shadows {
+                                anchors.fill: parent
+                                z: -1
+                                visible: keyDot.chosen
+                                radius: width / 2
+                                specs: Theme.glass.keyCapSelectedGlow
+                            }
+
+                            Text {
+                                anchors.centerIn: parent
+                                width: parent.width - Theme.space.xxs
+                                horizontalAlignment: Text.AlignHCenter
+                                textFormat: Text.PlainText
+                                text: keyDot.label
+                                elide: Text.ElideRight
+                                color: Theme.colors.keyHintText
+                                font: Theme.type.keyMini.font
+                            }
+
+                            HoverHandler {
+                                cursorShape: Qt.PointingHandCursor
+                            }
+
+                            TapHandler {
+                                onTapped: view.openKey(keyDot.modelData.id)
+                            }
+                        }
+                    }
+                }
+            },
             ScriptWorkbenchTree {
-                anchors.fill: parent
-                visible: !view.blueprint
+                id: fileTree
+
+                y: keymapBox.height
+                width: parent.width
+                height: view.blueprint ? Math.min(fileTree.wantedHeight, (parent.height - y) / 2) : parent.height - y
                 bench: view.bench
                 onOpened: path => view.bench.open(path)
             },
@@ -917,8 +1018,13 @@ Item {
                 id: blueprintSidebar
 
                 objectName: "blueprintSidebar"
-                anchors.fill: parent
+                y: fileTree.y + fileTree.height + Theme.space.sm - Theme.space.xxs
+                width: parent.width
+                height: Math.max(0, parent.height - y)
                 visible: view.blueprint
+                title: view.blueprintDocument !== null
+                       ? qsTr("My blueprint · %1").arg(view.blueprintDocument.name.replace(/\.gsbp$/, ""))
+                       : qsTr("My blueprint")
                 sections: blueprintModel.sidebar
                 model: blueprintModel
                 onItemActivated: item => view.activateItem(item)
@@ -985,16 +1091,15 @@ Item {
 
                     objectName: "debugRecordHead"
                     width: parent.width
-                    height: view.record.opened ? Theme.size.tab : 0
+                    height: view.record.opened ? Theme.space.md + Theme.size.buttonTiny + Theme.space.xs : 0
                     visible: view.record.opened
 
                     Icon {
                         id: recordIcon
 
-                        x: Theme.space.lg
-                        anchors.verticalCenter: parent.verticalCenter
+                        x: Theme.space.md + Theme.space.xxs
+                        anchors.verticalCenter: closeRecord.verticalCenter
                         name: "history"
-                        size: Theme.size.iconSmall
                         color: Theme.colors.accentText
                     }
 
@@ -1003,13 +1108,12 @@ Item {
                         anchors.leftMargin: Theme.space.sm
                         anchors.right: closeRecord.left
                         anchors.rightMargin: Theme.space.sm
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenter: closeRecord.verticalCenter
                         textFormat: Text.PlainText
                         text: qsTr("Debug record · %1").arg(view.record.name)
                         elide: Text.ElideRight
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.label.size
-                        font.weight: Font.DemiBold
+                        font: Theme.type.label.font
                     }
 
                     Button {
@@ -1017,20 +1121,14 @@ Item {
 
                         objectName: "closeDebugRecord"
                         anchors.right: parent.right
-                        anchors.rightMargin: Theme.space.sm
-                        anchors.verticalCenter: parent.verticalCenter
-                        small: true
+                        anchors.rightMargin: Theme.space.md + Theme.space.xxs
+                        y: Theme.space.md
+                        tiny: true
                         tone: "ghost"
                         iconName: "x"
-                        text: qsTr("Close")
+                        description: qsTr("Close")
+                        toolTip: description
                         onClicked: view.record.close()
-                    }
-
-                    Rectangle {
-                        anchors.bottom: parent.bottom
-                        width: parent.width
-                        height: Theme.size.stroke
-                        color: Theme.colors.strokeSubtle
                     }
                 }
 
@@ -1054,10 +1152,11 @@ Item {
                 id: consolePanel
 
                 anchors.fill: parent
-                visible: !view.blueprint || blueprintModel.blueprintReferences.open !== true
                 bench: view.bench
                 blueprintMode: view.blueprint
                 blueprintProblems: blueprintModel.results
+                timelineAvailable: view.recordShown
+                externalReferences: view.blueprint
                 onJumped: (path, line, column) => view.jump(path, line, column)
                 onBlueprintProblemChosen: (page, node) => {
                     if (node !== "") {
@@ -1073,14 +1172,63 @@ Item {
 
                 objectName: "blueprintReferencesPanel"
                 anchors.fill: parent
-                visible: view.blueprint && blueprintModel.blueprintReferences.open === true
+                anchors.topMargin: consolePanel.bodyTop
+                visible: view.blueprint && consolePanel.open && consolePanel.page === 2
                 references: blueprintModel.blueprintReferences
                 onScopeChosen: whole => blueprintModel.setReferenceScope(whole)
                 onRowChosen: (file, page, node) => view.openReference(file, page, node)
                 onTextSearched: query => blueprintModel.findInProfile(query)
-                onClosed: blueprintModel.closeReferences()
+                onClosed: {
+                    blueprintModel.closeReferences()
+                    consolePanel.open = false
+                }
+            },
+            DebugTimeline {
+                id: timelineBar
+
+                objectName: "logicTimeline"
+                anchors.fill: parent
+                anchors.topMargin: consolePanel.bodyTop
+                visible: view.recordShown && consolePanel.open && consolePanel.page === 3
+                span: view.timelineData.span ?? ({ start: 0, end: 0 })
+                playhead: view.timelineData.playhead ?? 0
+                live: view.record.opened || (view.timelineData.live ?? true)
+                frames: view.timelineData.frames ?? []
+                steps: view.timelineData.steps ?? []
+                lanes: view.timelineData.lanes ?? []
+                onSeeked: at => view.record.seek(at)
+                onLiveClicked: view.record.goLive()
+                onSaveClicked: view.bench.saveDebugRecord()
             }
         ]
+    }
+
+    Connections {
+        target: view.bench
+
+        function onFilesChanged() {
+            view.keymapHints = view.bench.keymapHints()
+        }
+    }
+
+    onRecordShownChanged: {
+        if (view.recordShown)
+            consolePanel.show(3)
+        else if (consolePanel.page === 3)
+            consolePanel.page = 0
+    }
+
+    readonly property bool referencesOpen: blueprintModel.blueprintReferences.open === true
+
+    onReferencesOpenChanged: {
+        if (view.referencesOpen)
+            consolePanel.show(2)
+    }
+
+    function openKey(id: string) {
+        const index = view.bench.openKeyFile(id)
+        if (index >= 0)
+            view.bench.current = index
     }
 
     Item {
@@ -1338,8 +1486,7 @@ Item {
                     wrapMode: Text.Wrap
                     text: qsTr("This profile has no logic yet")
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.subtitle.size
-                    font.weight: Theme.type.subtitle.weight
+                    font: Theme.type.sub.font
                 }
 
                 Button {
@@ -1376,7 +1523,7 @@ Item {
             anchors.topMargin: Theme.space.md
             visible: blueprintCanvas.visible && machinePill.run.running === true
             width: machineRow.implicitWidth + 2 * Theme.space.md
-            height: Theme.size.controlSmall
+            height: Theme.size.buttonSmall
             radius: height / 2
             color: Theme.glass.thick
             border.width: Theme.size.stroke
@@ -1408,8 +1555,7 @@ Item {
                     textFormat: Text.PlainText
                     text: qsTr("%1 · %2").arg(machinePill.run.machineTitle ?? "").arg(machinePill.run.state ?? "")
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.caption.size
-                    font.weight: Font.DemiBold
+                    font: Theme.type.capStrong.font
                 }
 
                 Text {
@@ -1419,9 +1565,8 @@ Item {
                         const seconds = Math.max(0, Math.floor((machinePill.now - (machinePill.run.since ?? machinePill.now)) / 1000))
                         return String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0")
                     }
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                    font.features: ({ "tnum": 1 })
+                    color: Theme.colors.accentText
+                    font: Theme.type.cap.figures
                 }
             }
         }
@@ -1432,7 +1577,7 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: missingNotice.visible ? missingNotice.bottom + Theme.space.sm : tabStrip.bottom
-            anchors.bottom: timelineBar.top
+            anchors.bottom: parent.bottom
             visible: view.blueprint && view.blueprintDocument !== null
             graph: blueprintModel.graph
             selection: blueprintModel.selection
@@ -1512,6 +1657,42 @@ Item {
         }
 
         InlineAlert {
+            id: migrationNotice
+
+            objectName: "migrationNotice"
+            z: 3
+            anchors.left: blueprintCanvas.left
+            anchors.top: blueprintCanvas.top
+            anchors.leftMargin: Theme.space.lg
+            anchors.topMargin: Theme.space.md
+            width: Math.max(0, blueprintCanvas.width - Theme.space.lg - Theme.size.migrationRight)
+            visible: blueprintCanvas.visible && view.bench.migration.notice === true
+            tone: "info"
+            compact: true
+            title: qsTr("This profile's logic is now split into one file per key")
+            detail: qsTr("The variables and functions of the old main file moved to “Global”.")
+            technicalDetail: view.bench.migration.problemDetail ?? ""
+
+            Button {
+                objectName: "undoMigration"
+                tiny: true
+                tone: "ghost"
+                text: qsTr("Undo")
+                onClicked: view.report(String(view.bench.undoMigration().problem ?? ""))
+            }
+
+            Button {
+                objectName: "dismissMigration"
+                tiny: true
+                tone: "ghost"
+                iconName: "x"
+                description: qsTr("Close")
+                toolTip: description
+                onClicked: view.bench.dismissMigrationNotice()
+            }
+        }
+
+        InlineAlert {
             id: missingNotice
 
             objectName: "missingComponents"
@@ -1539,7 +1720,7 @@ Item {
             objectName: "logicDraftRemoved"
             visible: view.preview !== null && view.blueprint && view.blueprintDocument !== null && names.length > 0
             anchors.left: parent.left
-            anchors.bottom: timelineBar.top
+            anchors.bottom: parent.bottom
             anchors.margins: Theme.space.md
             width: Math.min(Theme.size.dialogWidth, parent.width - 2 * Theme.space.md)
             tone: "bad"
@@ -1564,7 +1745,7 @@ Item {
             objectName: "logicDebugBar"
             anchors.horizontalCenter: blueprintCanvas.horizontalCenter
             anchors.top: blueprintCanvas.top
-            anchors.topMargin: Theme.space.sm
+            anchors.topMargin: Theme.space.md
             visible: view.bench.debugging && blueprintCanvas.visible
             running: view.bench.debugging
             paused: view.debugPause !== null
@@ -1586,7 +1767,7 @@ Item {
             anchors.top: tabStrip.bottom
             anchors.rightMargin: Theme.space.md
             anchors.topMargin: Theme.space.md
-            width: Theme.size.workbenchSidebar
+            width: Theme.size.debugLists
             height: Math.min(implicitHeight, Math.max(0, parent.height - tabStrip.height - 2 * Theme.space.md))
             visible: view.bench.debugging && view.blueprint && blueprintCanvas.visible
             breakpoints: blueprintModel.breakpointRows
@@ -1597,26 +1778,6 @@ Item {
             onBreakpointsCleared: blueprintModel.clearBreakpoints()
             onWatchChosen: node => blueprintModel.focusNode(node)
             onWatchRemoved: (node, pin) => blueprintModel.removeWatch(node, pin)
-        }
-
-        DebugTimeline {
-            id: timelineBar
-
-            objectName: "logicTimeline"
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            visible: view.recordShown
-            height: visible ? implicitHeight : 0
-            span: view.timelineData.span ?? ({ start: 0, end: 0 })
-            playhead: view.timelineData.playhead ?? 0
-            live: view.record.opened || (view.timelineData.live ?? true)
-            frames: view.timelineData.frames ?? []
-            steps: view.timelineData.steps ?? []
-            lanes: view.timelineData.lanes ?? []
-            onSeeked: at => view.record.seek(at)
-            onLiveClicked: view.record.goLive()
-            onSaveClicked: view.bench.saveDebugRecord()
         }
     }
 
@@ -1804,15 +1965,26 @@ Item {
     T.Popup {
         id: variablePopup
 
+        readonly property bool creating: (blueprintModel.variableEditor.key ?? "") === ""
+
         objectName: "bpVariablePopup"
         parent: T.Overlay.overlay
-        anchors.centerIn: parent
+        x: variablePopup.creating && parent
+           ? Math.min(blueprintSidebar.addSpot.x, parent.width - width - Theme.space.sm)
+           : parent ? (parent.width - width) / 2 : 0
+        y: variablePopup.creating && parent
+           ? Math.max(Theme.space.sm, Math.min(blueprintSidebar.addSpot.y, parent.height - height - Theme.space.sm))
+           : parent ? (parent.height - height) / 2 : 0
         implicitWidth: implicitContentWidth + leftPadding + rightPadding
         implicitHeight: implicitContentHeight + topPadding + bottomPadding
-        modal: true
+        modal: !variablePopup.creating
+        dim: !variablePopup.creating
         focus: true
-        closePolicy: T.Popup.CloseOnEscape
-        padding: Theme.space.lg
+        closePolicy: variablePopup.creating ? T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside : T.Popup.CloseOnEscape
+        topPadding: variablePopup.creating ? Theme.space.md : Theme.size.dialogPadding
+        bottomPadding: topPadding
+        leftPadding: variablePopup.creating ? Theme.space.md + Theme.space.xxs : Theme.size.dialogPadding
+        rightPadding: leftPadding
         background: PopupSurface {}
 
         property bool editorWanted: false
@@ -1883,6 +2055,7 @@ Item {
 
     Component.onCompleted: {
         view.bench.setColors(view.codeColors)
+        view.keymapHints = view.bench.keymapHints()
         if (view.bench.count === 0 && view.bench.hasLogic)
             view.openInitial()
     }

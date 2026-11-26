@@ -285,7 +285,7 @@ FocusScope {
 
         Item {
             width: column.width
-            height: Theme.size.control
+            height: Theme.size.buttonSmall
 
             Button {
                 id: addTrackButton
@@ -325,27 +325,14 @@ FocusScope {
                 }
             }
 
-            Row {
+            Text {
+                objectName: "bpTimelinePlayhead"
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.space.xs
-
-                Icon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: "timer"
-                    size: Theme.size.iconSmall
-                    color: Theme.colors.textTertiary
-                }
-
-                Text {
-                    objectName: "bpTimelinePlayhead"
-                    anchors.verticalCenter: parent.verticalCenter
-                    textFormat: Text.PlainText
-                    text: qsTr("%1 s").arg(editor.number(editor.playhead))
-                    color: Theme.colors.textSecondary
-                    font.family: Theme.type.monoFamily
-                    font.pixelSize: Theme.type.caption.size
-                }
+                textFormat: Text.PlainText
+                text: qsTr("%1 s").arg(editor.number(editor.playhead))
+                color: Theme.colors.textSecondary
+                font: Theme.type.cap.figures
             }
         }
 
@@ -354,10 +341,10 @@ FocusScope {
 
             width: column.width
             height: Theme.size.timelineRuler + Theme.size.timelineLane * 5
-            radius: Theme.radius.md
-            color: Theme.colors.bgSunken
+            radius: Theme.radius.thumb
+            color: Theme.glass.well
             border.width: Theme.size.stroke
-            border.color: Theme.colors.strokeSubtle
+            border.color: Theme.glass.wellStroke
             clip: true
 
             Item {
@@ -380,21 +367,13 @@ FocusScope {
                         x: editor.timeX(modelData)
                         height: ruler.height
 
-                        Rectangle {
-                            anchors.bottom: parent.bottom
-                            width: Theme.size.stroke
-                            height: Theme.space.xs
-                            color: Theme.colors.strokeStrong
-                        }
-
                         Text {
-                            x: -implicitWidth / 2
-                            y: Theme.space.xxs
+                            x: Theme.space.xs
+                            y: Theme.space.xs
                             textFormat: Text.PlainText
-                            text: editor.number(tick.modelData)
+                            text: qsTr("%1 s").arg(editor.number(tick.modelData))
                             color: Theme.colors.textTertiary
-                            font.family: Theme.type.monoFamily
-                            font.pixelSize: Theme.type.micro.size
+                            font: Theme.type.cap.figures
                         }
                     }
                 }
@@ -520,8 +499,7 @@ FocusScope {
                                         text: lane.name
                                         elide: Text.ElideRight
                                         color: Theme.colors.textPrimary
-                                        font.pixelSize: Theme.type.label.size
-                                        font.weight: Font.Medium
+                                        font: Theme.type.label.font
                                     }
 
                                     TextField {
@@ -552,7 +530,7 @@ FocusScope {
                                         textFormat: Text.PlainText
                                         text: qsTr("%n key(s)", "", lane.list.length)
                                         color: Theme.colors.textTertiary
-                                        font.pixelSize: Theme.type.caption.size
+                                        font: Theme.type.cap.font
                                     }
                                 }
 
@@ -563,9 +541,9 @@ FocusScope {
                                     anchors.right: parent.right
                                     anchors.rightMargin: Theme.space.sm
                                     anchors.verticalCenter: parent.verticalCenter
-                                    small: true
+                                    tiny: true
                                     tone: "ghost"
-                                    iconName: "ellipsis"
+                                    iconName: "dots"
                                     description: qsTr("More for “%1”").arg(lane.name)
                                     Accessible.name: description
                                     onClicked: laneMenu.popup(laneMore, 0, laneMore.height)
@@ -711,13 +689,11 @@ FocusScope {
 
                                         Rectangle {
                                             anchors.centerIn: parent
-                                            width: Theme.size.timelineKey / Math.SQRT2
+                                            width: Theme.size.timelineKey
                                             height: width
                                             rotation: 45
                                             antialiasing: true
                                             color: mark.chosen ? Theme.colors.accent : lane.tone
-                                            border.width: Theme.size.stroke
-                                            border.color: Theme.colors.bgBase
                                         }
 
                                         Rectangle {
@@ -728,8 +704,6 @@ FocusScope {
                                             radius: width / 2
                                             visible: lane.kind === "point"
                                             color: mark.chosen ? Theme.colors.accent : Theme.colors.infoText
-                                            border.width: Theme.size.stroke
-                                            border.color: Theme.colors.bgBase
                                         }
 
                                         MouseArea {
@@ -820,7 +794,7 @@ FocusScope {
                     textFormat: Text.PlainText
                     text: qsTr("No tracks yet")
                     color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.cap.font
                 }
 
                 Button {
@@ -837,19 +811,35 @@ FocusScope {
 
         Item {
             width: column.width
-            height: Theme.size.control
+            height: Theme.size.settingCompact + Theme.space.sm
+
+            Rectangle {
+                width: parent.width
+                height: Theme.size.stroke
+                color: Theme.glass.divider
+            }
 
             Row {
                 id: inspector
 
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.space.sm
+                y: Theme.space.sm
+                height: Theme.size.settingCompact
+                spacing: Theme.space.md - Theme.space.xxs
                 visible: editor.key !== null
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: qsTr("Time")
+                    color: Theme.colors.textTertiary
+                    font: Theme.type.cap.font
+                }
 
                 NumberField {
                     objectName: "bpTimelineKeyTime"
-                    width: Theme.size.numberFieldWide
-                    prefix: qsTr("Time")
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.size.rangeNumber
+                    dense: true
                     unit: qsTr("s")
                     showsMessage: false
                     value: editor.key !== null ? Number(editor.key.t ?? 0) : 0
@@ -864,11 +854,21 @@ FocusScope {
                     onSubmitted: number => editor.changeKey({ t: number })
                 }
 
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: editor.kind === "float"
+                    textFormat: Text.PlainText
+                    text: qsTr("Value")
+                    color: Theme.colors.textTertiary
+                    font: Theme.type.cap.font
+                }
+
                 NumberField {
                     objectName: "bpTimelineKeyValue"
-                    width: Theme.size.numberFieldWide
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.size.timelineValue
+                    dense: true
                     visible: editor.kind === "float"
-                    prefix: qsTr("Value")
                     showsMessage: false
                     value: editor.key !== null && editor.kind === "float" ? Number(editor.key.v ?? 0) : 0
                     numbers: NumberScale {
@@ -884,7 +884,9 @@ FocusScope {
 
                 NumberField {
                     objectName: "bpTimelineKeyX"
-                    width: Theme.size.numberField
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.size.timelineValue
+                    dense: true
                     visible: editor.kind === "point"
                     prefix: qsTr("X")
                     showsMessage: false
@@ -902,7 +904,9 @@ FocusScope {
 
                 NumberField {
                     objectName: "bpTimelineKeyY"
-                    width: Theme.size.numberField
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.size.timelineValue
+                    dense: true
                     visible: editor.kind === "point"
                     prefix: qsTr("Y")
                     showsMessage: false
@@ -918,32 +922,45 @@ FocusScope {
                     onSubmitted: number => editor.changeKey({ v: { x: editor.valueOf(editor.key, "x"), y: number } })
                 }
 
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: editor.kind !== "event"
+                    textFormat: Text.PlainText
+                    text: qsTr("Between keys")
+                    color: Theme.colors.textTertiary
+                    font: Theme.type.cap.font
+                }
+
                 SegmentedControl {
                     objectName: "bpTimelineKeyInterp"
                     anchors.verticalCenter: parent.verticalCenter
                     visible: editor.kind !== "event"
+                    small: true
                     model: editor.interpolations.map(choice => choice.text)
                     currentIndex: Math.max(0, editor.interpolations.findIndex(
                                                choice => choice.value === String(editor.key?.interp ?? "linear")))
                     Accessible.name: qsTr("Between keys")
                     onActivated: index => editor.changeKey({ interp: editor.interpolations[index].value })
                 }
+            }
 
-                Button {
-                    objectName: "bpTimelineKeyDelete"
-                    anchors.verticalCenter: parent.verticalCenter
-                    small: true
-                    tone: "ghost"
-                    iconName: "trash-2"
-                    description: qsTr("Delete this key")
-                    Accessible.name: description
-                    onClicked: editor.removeKey(editor.focusKey)
-                }
+            Button {
+                objectName: "bpTimelineKeyDelete"
+                anchors.right: parent.right
+                y: Theme.space.sm + (Theme.size.settingCompact - height) / 2
+                visible: editor.key !== null
+                tiny: true
+                tone: "ghost"
+                iconName: "trash"
+                description: qsTr("Delete this key")
+                toolTip: description
+                Accessible.name: description
+                onClicked: editor.removeKey(editor.focusKey)
             }
 
             Button {
                 objectName: "bpTimelineAddKey"
-                anchors.verticalCenter: parent.verticalCenter
+                y: Theme.space.sm + (Theme.size.settingCompact - height) / 2
                 visible: editor.track !== null && editor.key === null
                 small: true
                 iconName: "plus"
@@ -954,7 +971,8 @@ FocusScope {
             Text {
                 objectName: "bpTimelineProblem"
                 anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.rightMargin: Theme.size.buttonTiny + Theme.space.sm
+                y: Theme.space.sm + (Theme.size.settingCompact - height) / 2
                 width: Math.min(implicitWidth, parent.width - inspector.width - Theme.space.lg)
                 visible: editor.problem !== ""
                 textFormat: Text.PlainText
@@ -962,7 +980,7 @@ FocusScope {
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignRight
                 color: Theme.colors.dangerText
-                font.pixelSize: Theme.type.caption.size
+                font: Theme.type.cap.font
             }
         }
     }

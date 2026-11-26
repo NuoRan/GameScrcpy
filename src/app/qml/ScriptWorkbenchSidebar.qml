@@ -15,7 +15,7 @@ Item {
     property bool stripShown: true
     property int page: 0
     property int breakpoints: 0
-    readonly property real contentTop: sidebar.stripShown ? tabsLine.y + tabsLine.height : 0
+    readonly property real contentTop: sidebar.stripShown ? head.height : 0
     readonly property var entries: sidebar.bench.api
     readonly property var shownEntries: {
         const query = apiSearch.text.trim().toLowerCase()
@@ -25,10 +25,9 @@ Item {
                                       && (entry.label + " " + entry.detail + " " + entry.documentation)
                                       .toLowerCase().includes(query))
     }
-    readonly property string phoneName: (sidebar.bench.phones.find(phone => phone.serial === sidebar.bench.phone) ?? {}).name
-                                        ?? ""
     readonly property bool componentMode: sidebar.bench.component !== ""
     readonly property bool watching: sidebar.visible && sidebar.page === 0 && !sidebar.componentMode
+    readonly property bool running: sidebar.bench.logicState === "running"
 
     signal recordOpened()
 
@@ -57,8 +56,34 @@ Item {
         return value === "" ? qsTr("(empty)") : String(value)
     }
 
+    function valueColor(value: var): color {
+        if (typeof value === "boolean")
+            return Theme.colors.bpBool
+        if (typeof value === "number")
+            return Theme.colors.bpNumber
+        if (typeof value === "string")
+            return Theme.colors.bpText
+        return Theme.colors.bpAny
+    }
+
     onWatchingChanged: sidebar.bench.setWatching(sidebar.watching)
     Component.onCompleted: sidebar.bench.setWatching(sidebar.watching)
+
+    component SmallHead: Text {
+        width: parent ? parent.width : 0
+        textFormat: Text.PlainText
+        color: Theme.colors.textTertiary
+        font: Theme.type.micro.font
+    }
+
+    component Note: Text {
+        width: parent ? parent.width : 0
+        visible: text !== ""
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: Theme.colors.textSecondary
+        font: Theme.type.cap.font
+    }
 
     FolderDialog {
         id: debugRecordPicker
@@ -71,26 +96,30 @@ Item {
         }
     }
 
-    Tabs {
-        id: tabs
+    RecordingPicker {
+        id: recordingPicker
 
-        objectName: "sideTabs"
-        x: Theme.space.lg
-        y: Theme.space.xs
-        visible: sidebar.stripShown
-        model: sidebar.componentMode ? [qsTr("Component"), qsTr("API")] : [qsTr("Run"), qsTr("API")]
-        currentIndex: sidebar.page
-        onActivated: index => sidebar.page = index
+        objectName: "sideRecordingPicker"
+        onRecordingChosen: file => sidebar.bench.runOnRecording(file)
     }
 
-    Rectangle {
-        id: tabsLine
+    Item {
+        id: head
 
-        visible: sidebar.stripShown
-        y: tabs.y + tabs.height
         width: parent.width
-        height: Theme.size.stroke
-        color: Theme.colors.strokeSubtle
+        height: Theme.space.md + tabs.height + Theme.space.sm - Theme.space.xxs
+        visible: sidebar.stripShown
+
+        Tabs {
+            id: tabs
+
+            objectName: "sideTabs"
+            x: Theme.space.md + Theme.space.xxs
+            y: Theme.space.md
+            model: sidebar.componentMode ? [qsTr("Component"), qsTr("API")] : [qsTr("Run"), qsTr("API")]
+            currentIndex: sidebar.page
+            onActivated: index => sidebar.page = index
+        }
     }
 
     ComponentSettings {
@@ -110,32 +139,29 @@ Item {
         visible: sidebar.page === 0 && !sidebar.componentMode
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        contentHeight: runColumn.implicitHeight + 2 * Theme.space.lg
+        contentHeight: runColumn.implicitHeight + Theme.space.lg
 
         T.ScrollBar.vertical: ScrollBar {}
 
         Column {
             id: runColumn
 
-            x: Theme.space.lg
-            y: Theme.space.lg
-            width: runView.width - 2 * Theme.space.lg
-            spacing: Theme.space.md
+            x: Theme.space.md + Theme.space.xxs
+            y: Theme.space.sm - Theme.space.xxs
+            width: runView.width - 2 * x
 
             Rectangle {
                 objectName: "phonePicture"
                 width: parent.width
-                height: Math.round(width * Theme.size.previewShort / Theme.size.previewLong)
-                radius: Theme.radius.md
-                color: Theme.colors.bgSunken
-                border.width: Theme.size.stroke
-                border.color: Theme.colors.strokeSubtle
+                height: Theme.size.runPicture
+                radius: Theme.radius.thumb
+                color: Theme.colors.videoBackdrop
+                clip: true
 
                 ThumbnailView {
                     anchors.fill: parent
-                    anchors.margins: Theme.size.stroke
                     visible: sidebar.bench.hasThumbnail
-                    radius: Theme.radius.md
+                    radius: Theme.radius.thumb
                     image: sidebar.bench.thumbnail
                 }
 
@@ -147,117 +173,161 @@ Item {
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     text: sidebar.bench.phone === "" ? qsTr("No phone is mirroring") : qsTr("No picture yet")
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
+                    color: Theme.glass.onPictureText
+                    font: Theme.type.cap.font
                 }
-            }
-
-            Row {
-                width: parent.width
-                spacing: Theme.space.sm
 
                 StatusPill {
                     id: stateLabel
 
                     objectName: "logicState"
-                    anchors.verticalCenter: parent.verticalCenter
-                    tone: sidebar.bench.logicState === "running" ? "live"
-                          : sidebar.bench.logicState === "failed" ? "bad" : "idle"
-                    text: sidebar.bench.logicState === "running" ? qsTr("Running")
+                    x: Theme.space.sm
+                    y: Theme.space.sm
+                    onPicture: true
+                    tone: sidebar.running ? "live" : sidebar.bench.logicState === "failed" ? "bad" : "off"
+                    text: sidebar.running ? qsTr("Running")
                           : sidebar.bench.logicState === "failed" ? qsTr("Failed") : qsTr("Stopped")
                 }
+            }
 
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(0, parent.width - stateLabel.width - parent.spacing)
-                    textFormat: Text.PlainText
-                    text: sidebar.phoneName
-                    elide: Text.ElideRight
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.label.size
+            Row {
+                objectName: "runRow"
+                visible: sidebar.bench.task === ""
+                topPadding: Theme.space.md - Theme.space.xxs
+                spacing: Theme.space.sm
+
+                Select {
+                    id: phoneSelect
+
+                    readonly property int chosen: sidebar.bench.phones.findIndex(phone => phone.serial === sidebar.bench.phone)
+
+                    objectName: "runPhone"
+                    width: Theme.size.runPhone
+                    dense: true
+                    enabled: count > 0
+                    model: sidebar.bench.phones
+                    textRole: "name"
+                    currentIndex: phoneSelect.chosen
+                    shownText: count > 0 ? currentText : qsTr("No phone is mirroring")
+                    Accessible.name: qsTr("Phone to run the logic on")
+                    onActivated: index => sidebar.bench.phone = sidebar.bench.phones[index].serial
+                }
+
+                Button {
+                    objectName: "runAgain"
+                    small: true
+                    iconName: "play"
+                    text: sidebar.running ? qsTr("Restart") : qsTr("Run")
+                    enabled: sidebar.bench.canRun
+                    toolTip: sidebar.bench.runNote
+                    onClicked: sidebar.bench.run()
                 }
             }
 
-            Text {
-                objectName: "lastError"
+            Flow {
                 width: parent.width
-                visible: sidebar.bench.lastError !== ""
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                text: sidebar.bench.lastError
-                color: Theme.colors.dangerText
-                font.pixelSize: Theme.type.caption.size
+                topPadding: Theme.space.sm
+                spacing: Theme.space.sm - Theme.space.xxs
+
+                Button {
+                    objectName: "runOnRecording"
+                    tiny: true
+                    tone: "ghost"
+                    iconName: "flask"
+                    text: qsTr("Run on a recording…")
+                    enabled: sidebar.bench.hasLogic && sidebar.bench.task === "" && !sidebar.bench.replaying
+                    onClicked: recordingPicker.ask(sidebar.bench.recordingsFolder())
+                }
+
+                Button {
+                    objectName: "recordRun"
+                    tiny: true
+                    tone: "ghost"
+                    iconName: "record"
+                    visible: sidebar.bench.task === "" && sidebar.bench.component === ""
+                    enabled: sidebar.bench.canRecord || sidebar.bench.recording
+                    text: sidebar.bench.recording ? qsTr("Stop recording · %1").arg(sidebar.bench.recordElapsed)
+                                                  : qsTr("Record a run")
+                    toolTip: sidebar.bench.recordWhy
+                    onClicked: sidebar.bench.toggleRecording()
+                }
+
+                Button {
+                    objectName: "runLastRecording"
+                    tiny: true
+                    tone: "ghost"
+                    iconName: "play"
+                    visible: sidebar.bench.lastRecording.toString() !== "" && !sidebar.bench.recording
+                    enabled: !sidebar.bench.replaying
+                    text: qsTr("Run on what was just recorded")
+                    toolTip: sidebar.bench.lastRecordingNote
+                    onClicked: sidebar.bench.runOnLatestRecording()
+                }
+
+                Button {
+                    objectName: "openDebugRecord"
+                    tiny: true
+                    tone: "ghost"
+                    iconName: "history"
+                    text: qsTr("Debug records…")
+                    enabled: sidebar.bench.hasLogic && !sidebar.bench.debugging
+                    toolTip: sidebar.bench.debugging ? qsTr("Stop debugging first")
+                                                     : qsTr("Look back at a part kept while debugging: the picture, each step and its values")
+                    onClicked: debugRecordPicker.open()
+                }
+
+                Button {
+                    objectName: "runTests"
+                    tiny: true
+                    tone: "ghost"
+                    visible: sidebar.bench.hasTests
+                    iconName: "okc"
+                    text: qsTr("Run tests")
+                    enabled: sidebar.bench.hasLogic && !sidebar.bench.tests.running
+                    onClicked: sidebar.bench.runTests()
+                }
             }
 
-            Text {
-                objectName: "runNoteText"
+            Column {
                 width: parent.width
-                visible: !sidebar.bench.canRun && sidebar.bench.runNote !== ""
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                text: sidebar.bench.runNote
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.caption.size
-            }
+                topPadding: Theme.space.sm
+                spacing: Theme.space.xs
 
-            Text {
-                objectName: "breakpointNote"
-                width: parent.width
-                visible: sidebar.breakpoints > 0 && (sidebar.bench.task !== "" || !sidebar.bench.debugging)
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                text: sidebar.bench.task !== ""
-                      ? qsTr("A task run does not stop at breakpoints. Breakpoints work when a profile's logic runs in Debug.")
-                      : qsTr("Breakpoints stop the logic only while Debug is on.")
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.caption.size
-            }
+                Note {
+                    objectName: "lastError"
+                    text: sidebar.bench.lastError
+                    color: Theme.colors.dangerText
+                }
 
-            Button {
-                objectName: "runTests"
-                visible: sidebar.bench.hasTests
-                iconName: "circle-check"
-                text: qsTr("Run tests")
-                enabled: sidebar.bench.hasLogic && !sidebar.bench.tests.running
-                onClicked: sidebar.bench.runTests()
-            }
+                Note {
+                    objectName: "runNoteText"
+                    text: !sidebar.bench.canRun ? sidebar.bench.runNote : ""
+                }
 
-            Button {
-                objectName: "openDebugRecord"
-                iconName: "history"
-                text: qsTr("Open a debug record…")
-                enabled: sidebar.bench.hasLogic && !sidebar.bench.debugging
-                toolTip: sidebar.bench.debugging ? qsTr("Stop debugging first")
-                                                 : qsTr("Look back at a part kept while debugging: the picture, each step and its values")
-                onClicked: debugRecordPicker.open()
-            }
+                Note {
+                    objectName: "breakpointNote"
+                    text: sidebar.breakpoints > 0 && (sidebar.bench.task !== "" || !sidebar.bench.debugging)
+                          ? (sidebar.bench.task !== ""
+                             ? qsTr("A task run does not stop at breakpoints. Breakpoints work when a profile's logic runs in Debug.")
+                             : qsTr("Breakpoints stop the logic only while Debug is on."))
+                          : ""
+                }
 
-            Text {
-                objectName: "replayNote"
-                width: parent.width
-                visible: sidebar.bench.replayNote !== ""
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                text: sidebar.bench.replayNote
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.caption.size
-            }
+                Note {
+                    objectName: "replayNote"
+                    text: sidebar.bench.replayNote
+                }
 
-            Text {
-                objectName: "testNote"
-                width: parent.width
-                visible: sidebar.bench.hasTests && sidebar.bench.tests.note !== ""
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                text: sidebar.bench.tests.note
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.caption.size
+                Note {
+                    objectName: "testNote"
+                    text: sidebar.bench.hasTests ? sidebar.bench.tests.note : ""
+                }
             }
 
             Repeater {
                 model: sidebar.bench.hasTests ? sidebar.bench.tests.results : []
 
-                delegate: Row {
+                delegate: ListRow {
                     id: testRow
 
                     required property var modelData
@@ -265,70 +335,22 @@ Item {
 
                     objectName: "testResult"
                     width: runColumn.width
-                    spacing: Theme.space.sm
-
-                    Icon {
-                        y: Math.round((testName.height - height) / 2)
-                        name: testRow.result === "pass" ? "circle-check"
-                              : testRow.result === "fail" ? "circle-x" : "triangle-alert"
-                        size: Theme.size.iconSmall
-                        color: testRow.result === "pass" ? Theme.colors.successText
+                    height: Theme.size.outlineRow
+                    leftPadding: 0
+                    iconName: testRow.result === "pass" ? "okc" : testRow.result === "fail" ? "xc" : "alert"
+                    iconColor: testRow.result === "pass" ? Theme.colors.successText
                                : testRow.result === "fail" ? Theme.colors.dangerText : Theme.colors.warningText
-                    }
-
-                    Column {
-                        width: Math.max(0, testRow.width - Theme.size.iconSmall - testRow.spacing)
-                        spacing: Theme.space.xxs
-
-                        Text {
-                            id: testName
-
-                            width: parent.width
-                            textFormat: Text.PlainText
-                            text: testRow.modelData.name
-                            elide: Text.ElideRight
-                            color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.label.size
-                        }
-
-                        Text {
-                            objectName: "testDetail"
-                            width: parent.width
-                            visible: text !== ""
-                            textFormat: Text.PlainText
-                            wrapMode: Text.WrapAnywhere
-                            text: testRow.modelData.text
-                            color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.caption.size
-                        }
-                    }
+                    text: testRow.modelData.name
+                    note: testRow.modelData.text
+                    font: Theme.type.small.font
                 }
             }
 
-            Item {
-                width: parent.width
-                height: componentsTitle.implicitHeight
+            SmallHead {
                 visible: sidebar.bench.liveComponents.length > 0
-
-                Text {
-                    id: componentsTitle
-
-                    topPadding: Theme.space.sm
-                    textFormat: Text.PlainText
-                    text: qsTr("Components")
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Font.Medium
-                }
-
-                Text {
-                    anchors.right: parent.right
-                    anchors.baseline: componentsTitle.baseline
-                    textFormat: Text.PlainText
-                    text: qsTr("Live")
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                }
+                topPadding: Theme.space.lg
+                bottomPadding: Theme.space.sm - Theme.space.xxs
+                text: qsTr("Components · live")
             }
 
             Repeater {
@@ -343,40 +365,39 @@ Item {
 
                     objectName: "liveComponent"
                     width: runColumn.width
-                    height: Theme.size.controlSmall
+                    height: Theme.size.outlineRow
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width / 2
+                        width: parent.width - componentState.width - Theme.space.sm
                         textFormat: Text.PlainText
                         text: componentRow.modelData.name
                         elide: Text.ElideRight
-                        color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.label.size
+                        color: Theme.colors.textPrimary
+                        font: Theme.type.small.font
                     }
 
                     Text {
+                        id: componentState
+
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width / 2
+                        width: Math.min(implicitWidth, parent.width / 2)
                         horizontalAlignment: Text.AlignRight
                         textFormat: Text.PlainText
                         text: sidebar.stateText(componentRow.modelData)
                         elide: Text.ElideRight
                         color: componentRow.busy ? Theme.colors.accentText : Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.label.size
+                        font: Theme.type.small.font
                     }
                 }
             }
 
-            Text {
+            SmallHead {
                 visible: sidebar.bench.liveVars.length > 0
-                topPadding: Theme.space.sm
-                textFormat: Text.PlainText
+                topPadding: Theme.space.md + Theme.space.xxs
+                bottomPadding: Theme.space.sm - Theme.space.xxs
                 text: qsTr("Variables")
-                color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.label.size
-                font.weight: Font.Medium
             }
 
             Repeater {
@@ -389,28 +410,43 @@ Item {
 
                     objectName: "liveVar"
                     width: runColumn.width
-                    height: Theme.size.controlSmall
+                    height: Theme.size.outlineRow
 
-                    Text {
+                    Rectangle {
+                        id: varDot
+
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width / 2
-                        textFormat: Text.PlainText
-                        text: varRow.modelData.name
-                        elide: Text.ElideRight
-                        color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.label.size
+                        width: Theme.size.bpMemberMark
+                        height: width
+                        radius: width / 2
+                        color: sidebar.valueColor(varRow.modelData.value)
                     }
 
                     Text {
+                        anchors.left: varDot.right
+                        anchors.leftMargin: Theme.space.sm
+                        anchors.right: varValue.left
+                        anchors.rightMargin: Theme.space.sm
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: varRow.modelData.name
+                        elide: Text.ElideRight
+                        color: Theme.colors.textPrimary
+                        font: Theme.type.small.font
+                    }
+
+                    Text {
+                        id: varValue
+
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width / 2
+                        width: Math.min(implicitWidth, parent.width / 2)
                         horizontalAlignment: Text.AlignRight
                         textFormat: Text.PlainText
                         text: sidebar.valueText(varRow.modelData.value)
                         elide: Text.ElideRight
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.label.size
+                        font: Theme.type.mono.font
                     }
                 }
             }
@@ -427,9 +463,10 @@ Item {
             id: apiSearch
 
             objectName: "apiSearch"
-            x: Theme.space.lg
-            y: Theme.space.md
-            width: parent.width - 2 * Theme.space.lg
+            x: Theme.space.md - Theme.space.xxs
+            y: Theme.space.xs
+            width: parent.width - 2 * x
+            dense: true
             placeholderText: qsTr("Search the API")
         }
 
@@ -453,8 +490,9 @@ Item {
 
                 objectName: apiEntry.heading ? "apiHeading" : "apiEntry"
                 width: apiList.width
-                leftPadding: Theme.space.lg
-                rightPadding: Theme.space.lg
+                leftPadding: Theme.space.md + Theme.space.xxs
+                rightPadding: Theme.space.md + Theme.space.xxs
+                topPadding: apiEntry.heading ? Theme.space.sm : 0
                 spacing: Theme.space.xxs
                 bottomPadding: apiEntry.heading ? Theme.space.xs : Theme.space.md
 
@@ -464,9 +502,7 @@ Item {
                     wrapMode: Text.WrapAnywhere
                     text: apiEntry.modelData.label
                     color: apiEntry.heading ? Theme.colors.textTertiary : Theme.colors.textPrimary
-                    font.pixelSize: apiEntry.heading ? Theme.type.micro.size : Theme.type.mono.size
-                    font.weight: apiEntry.heading ? Theme.type.micro.weight : Font.Normal
-                    font.family: Theme.type.monoFamily
+                    font: apiEntry.heading ? Theme.type.micro.font : Theme.type.mono.font
                 }
 
                 Text {
@@ -474,10 +510,9 @@ Item {
                     visible: text !== ""
                     textFormat: Text.PlainText
                     wrapMode: Text.WrapAnywhere
-                    text: apiEntry.modelData.detail
+                    text: apiEntry.modelData.detail ?? ""
                     color: Theme.colors.textTertiary
-                    font.family: Theme.type.monoFamily
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.monoSmall.font
                 }
 
                 Text {
@@ -485,9 +520,9 @@ Item {
                     visible: text !== ""
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
-                    text: apiEntry.modelData.documentation
+                    text: apiEntry.modelData.documentation ?? ""
                     color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.cap.font
                 }
 
                 Text {
@@ -495,10 +530,9 @@ Item {
                     visible: text !== ""
                     textFormat: Text.PlainText
                     wrapMode: Text.WrapAnywhere
-                    text: apiEntry.modelData.example
+                    text: apiEntry.modelData.example ?? ""
                     color: Theme.colors.accentText
-                    font.family: Theme.type.monoFamily
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.monoSmall.font
                 }
             }
         }
@@ -513,7 +547,7 @@ Item {
             wrapMode: Text.Wrap
             text: qsTr("Nothing in the API matches “%1”").arg(apiSearch.text.trim())
             color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.label.size
+            font: Theme.type.small.font
         }
     }
 }

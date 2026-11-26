@@ -35,6 +35,7 @@ QtObject {
     final readonly property int swatch: 7
     final readonly property int mark: 4
     final readonly property int handle: 3
+    final readonly property int frame: 5
     final readonly property int phone: 36
     final readonly property int full: 999
 }

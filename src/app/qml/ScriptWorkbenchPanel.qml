@@ -13,6 +13,12 @@ Item {
     required property ScriptWorkbench bench
     property bool blueprintMode: false
     property var blueprintProblems: []
+    property bool open: false
+    property int page: 0
+    property bool timelineAvailable: false
+    property bool externalReferences: false
+    readonly property real barHeight: Theme.size.panelBar
+    readonly property real bodyTop: bar.height + Theme.size.stroke
 
     readonly property var problemRows: {
         const rows = []
@@ -35,12 +41,17 @@ Item {
     signal blueprintProblemChosen(string page, string node)
     signal referencesTabOpened()
 
+    function show(page: int) {
+        panel.page = page
+        panel.open = true
+    }
+
     function showConsole() {
-        tabs.page = 0
+        panel.show(0)
     }
 
     function showProblems() {
-        tabs.page = 1
+        panel.show(1)
     }
 
     function colorOf(level: string): color {
@@ -51,76 +62,148 @@ Item {
         return Theme.colors.textPrimary
     }
 
-    Tabs {
-        id: tabs
-
-        property int page: 0
-
-        objectName: "panelTabs"
-        x: Theme.space.lg
-        y: Theme.space.xs
-        model: [qsTr("Console"), panel.problemCount > 0
-                                 ? { text: qsTr("Problems"), count: panel.problemCount } : qsTr("Problems"),
-                (panel.bench.references.count ?? 0) > 0
-                ? { text: qsTr("References"), count: panel.bench.references.count } : qsTr("References")]
-        currentIndex: page
-        onActivated: index => {
-            page = index
-            if (index === 2)
-                panel.referencesTabOpened()
-        }
-    }
-
     Connections {
         target: panel.bench
 
         function onReferencesChanged() {
-            tabs.page = 2
+            panel.show(2)
         }
     }
 
-    Row {
-        anchors.right: parent.right
-        anchors.rightMargin: Theme.space.sm
-        anchors.verticalCenter: tabs.verticalCenter
-        spacing: Theme.space.xs
+    Item {
+        id: bar
 
-        Text {
-            objectName: "checking"
-            anchors.verticalCenter: parent.verticalCenter
-            visible: tabs.currentIndex === 1 && panel.bench.checking
-            textFormat: Text.PlainText
-            text: qsTr("Checking…")
-            color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size
+        objectName: "panelBar"
+        width: parent.width
+        height: panel.barHeight
+
+        TapHandler {
+            onDoubleTapped: panel.open = !panel.open
         }
 
-        ToolbarButton {
-            objectName: "stopCheck"
+        Tabs {
+            id: tabs
+
+            objectName: "panelTabs"
+            x: Theme.space.md
             anchors.verticalCenter: parent.verticalCenter
-            visible: tabs.currentIndex === 1 && panel.bench.checking
-            iconName: "square"
-            text: qsTr("Stop the check")
-            onClicked: panel.bench.cancelCheck()
+            underline: true
+            divided: false
+            model: {
+                const pages = [qsTr("Log"), { text: qsTr("Problems"), count: panel.problemCount },
+                               (panel.bench.references.count ?? 0) > 0
+                               ? { text: qsTr("References"), count: panel.bench.references.count } : qsTr("References")]
+                if (panel.timelineAvailable)
+                    pages.push(qsTr("Timeline"))
+                return pages
+            }
+            currentIndex: panel.open ? panel.page : -1
+            onActivated: index => {
+                if (panel.open && index === panel.page) {
+                    panel.open = false
+                    return
+                }
+                panel.show(index)
+                if (index === 2)
+                    panel.referencesTabOpened()
+            }
         }
 
-        ToolbarButton {
-            objectName: "clearConsole"
+        ListView {
+            id: lastLine
+
+            objectName: "lastLogLine"
+            anchors.left: tabs.right
+            anchors.leftMargin: Theme.space.lg
+            anchors.right: tools.left
+            anchors.rightMargin: Theme.space.sm
             anchors.verticalCenter: parent.verticalCenter
-            visible: tabs.currentIndex === 0
-            iconName: "trash-2"
-            text: qsTr("Clear the console")
-            onClicked: panel.bench.clearConsole()
+            height: Theme.type.monoSmall.lineHeight
+            visible: !panel.open || panel.page !== 0
+            interactive: false
+            clip: true
+            model: panel.bench.consoleLines
+            onCountChanged: Qt.callLater(lastLine.positionViewAtEnd)
+
+            delegate: Item {
+                id: lastEntry
+
+                required property string text
+                required property string level
+
+                width: ListView.view.width
+                height: ListView.view.height
+
+                Text {
+                    anchors.fill: parent
+                    horizontalAlignment: Text.AlignRight
+                    verticalAlignment: Text.AlignVCenter
+                    textFormat: Text.PlainText
+                    text: lastEntry.text
+                    elide: Text.ElideLeft
+                    color: lastEntry.level === "error" ? Theme.colors.dangerText
+                         : lastEntry.level === "warning" ? Theme.colors.warningText : Theme.colors.textTertiary
+                    font: Theme.type.monoSmall.font
+                }
+            }
+        }
+
+        Row {
+            id: tools
+
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.space.sm
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.space.xxs
+
+            Text {
+                objectName: "checking"
+                anchors.verticalCenter: parent.verticalCenter
+                visible: panel.open && panel.page === 1 && panel.bench.checking
+                rightPadding: Theme.space.xs
+                textFormat: Text.PlainText
+                text: qsTr("Checking…")
+                color: Theme.colors.textTertiary
+                font: Theme.type.cap.font
+            }
+
+            ToolbarButton {
+                objectName: "stopCheck"
+                anchors.verticalCenter: parent.verticalCenter
+                visible: panel.open && panel.page === 1 && panel.bench.checking
+                compact: true
+                iconName: "stop"
+                text: qsTr("Stop the check")
+                onClicked: panel.bench.cancelCheck()
+            }
+
+            ToolbarButton {
+                objectName: "clearConsole"
+                anchors.verticalCenter: parent.verticalCenter
+                visible: panel.open && panel.page === 0
+                compact: true
+                iconName: "trash"
+                text: qsTr("Clear the log")
+                onClicked: panel.bench.clearConsole()
+            }
+
+            ToolbarButton {
+                objectName: "panelToggle"
+                anchors.verticalCenter: parent.verticalCenter
+                compact: true
+                iconName: panel.open ? "cd" : "cu"
+                text: panel.open ? qsTr("Hide the panel") : qsTr("Show the panel")
+                onClicked: panel.open = !panel.open
+            }
         }
     }
 
     Rectangle {
-        id: tabsLine
-
-        y: tabs.y + tabs.height
+        y: bar.height
         width: parent.width
         height: Theme.size.stroke
-        color: Theme.colors.strokeSubtle
+        visible: panel.open
+        color: Theme.glass.divider
     }
 
     ListView {
@@ -130,14 +213,14 @@ Item {
 
         objectName: "console"
         anchors.fill: parent
-        anchors.topMargin: tabsLine.y + tabsLine.height
-        visible: tabs.currentIndex === 0
+        anchors.topMargin: panel.bodyTop
+        visible: panel.open && panel.page === 0
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: panel.bench.consoleLines
 
         Accessible.role: Accessible.List
-        Accessible.name: qsTr("Console")
+        Accessible.name: qsTr("Log")
 
         T.ScrollBar.vertical: ScrollBar {}
 
@@ -159,7 +242,7 @@ Item {
 
             objectName: "consoleLine"
             width: ListView.view.width
-            height: Math.max(Theme.size.listItem, message.implicitHeight + 2 * Theme.space.xs)
+            height: Math.max(Theme.size.treeRow, message.implicitHeight + 2 * Theme.space.xs)
 
             Accessible.role: Accessible.ListItem
             Accessible.name: entry.text
@@ -176,13 +259,12 @@ Item {
 
                 x: Theme.space.lg
                 y: Theme.space.xs
-                height: Theme.size.listItem - 2 * Theme.space.xs
+                height: Theme.size.treeRow - 2 * Theme.space.xs
                 verticalAlignment: Text.AlignVCenter
                 textFormat: Text.PlainText
                 text: entry.time
                 color: Theme.colors.textTertiary
-                font.family: Theme.type.monoFamily
-                font.pixelSize: Theme.type.caption.size
+                font: Theme.type.monoSmall.font
             }
 
             Text {
@@ -193,12 +275,12 @@ Item {
                 anchors.right: source.left
                 anchors.rightMargin: Theme.space.md
                 y: Theme.space.xs
-                topPadding: (Theme.size.listItem - 2 * Theme.space.xs - Theme.type.label.lineHeight) / 2
+                topPadding: (Theme.size.treeRow - 2 * Theme.space.xs - Theme.type.mono.lineHeight) / 2
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 text: entry.text
                 color: panel.colorOf(entry.level)
-                font.pixelSize: Theme.type.label.size
+                font: Theme.type.mono.font
             }
 
             Text {
@@ -208,13 +290,12 @@ Item {
                 anchors.right: parent.right
                 anchors.rightMargin: Theme.space.lg
                 y: Theme.space.xs
-                height: Theme.size.listItem - 2 * Theme.space.xs
+                height: Theme.size.treeRow - 2 * Theme.space.xs
                 verticalAlignment: Text.AlignVCenter
                 textFormat: Text.PlainText
                 text: entry.place
                 color: placeHover.hovered ? Theme.colors.accentText : Theme.colors.textTertiary
-                font.family: Theme.type.monoFamily
-                font.pixelSize: Theme.type.caption.size
+                font: Theme.type.monoSmall.font
 
                 HoverHandler {
                     id: placeHover
@@ -242,7 +323,7 @@ Item {
         text: panel.bench.phone === "" ? qsTr("Mirror a phone to see the logic's log here")
                                        : qsTr("No log lines yet")
         color: Theme.colors.textTertiary
-        font.pixelSize: Theme.type.label.size
+        font: Theme.type.small.font
     }
 
     ListView {
@@ -250,8 +331,10 @@ Item {
 
         objectName: "problems"
         anchors.fill: parent
-        anchors.topMargin: tabsLine.y + tabsLine.height
-        visible: tabs.currentIndex === 1
+        anchors.topMargin: panel.bodyTop
+        anchors.leftMargin: Theme.space.sm
+        anchors.rightMargin: Theme.space.sm
+        visible: panel.open && panel.page === 1
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: panel.problemRows
@@ -262,18 +345,18 @@ Item {
             width: problemsView.width
             visible: panel.bench.checkNotice !== "" && panel.problemCount > 0
             height: visible ? implicitHeight : 0
-            leftPadding: Theme.space.lg
-            rightPadding: Theme.space.lg
+            leftPadding: Theme.space.sm
+            rightPadding: Theme.space.sm
             topPadding: Theme.space.xs
             bottomPadding: Theme.space.xs
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             text: panel.bench.checkNotice
             color: Theme.colors.warningText
-            font.pixelSize: Theme.type.caption.size
+            font: Theme.type.cap.font
         }
 
-        delegate: Rectangle {
+        delegate: ListRow {
             id: problem
 
             required property var modelData
@@ -286,7 +369,7 @@ Item {
                 const text = String(problem.modelData.text ?? "")
                 return text !== "" ? text : String(problem.modelData.title ?? "")
             }
-            readonly property string detail: {
+            readonly property string where: {
                 if (problem.blueprintRow) {
                     const parts = [problem.modelData.title, problem.modelData.pageTitle]
                     const shown = parts.map(part => String(part ?? "")).filter(part => part !== "")
@@ -316,20 +399,24 @@ Item {
 
             objectName: "problemRow"
             width: ListView.view.width
-            height: Theme.size.listItem
-            color: problemHover.hovered && problem.reachable ? Theme.colors.stateHover : "transparent"
-
-            Accessible.role: Accessible.ListItem
-            Accessible.name: {
-                const parts = [problem.label, problem.detail]
-                return parts.filter(part => part !== "").join(" \u00B7 ")
-            }
+            height: Theme.size.treeRow
+            hoverEnabled: problem.reachable
+            iconName: problem.modelData.severity === "error" ? "xc" : "alert"
+            iconColor: problem.modelData.severity === "error" ? Theme.colors.dangerText : Theme.colors.warningText
+            text: problem.label
+            detail: problem.where
+            font: Theme.type.small.font
+            Accessible.name: [problem.label, problem.where].filter(part => part !== "").join(" \u00B7 ")
             Accessible.description: problem.internalDetail
-
-            HoverHandler {
-                id: problemHover
-
-                cursorShape: problem.reachable ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: {
+                if (!problem.reachable)
+                    return
+                if (!problem.codeRow) {
+                    panel.blueprintProblemChosen(String(problem.modelData.page ?? ""),
+                                                 String(problem.modelData.node ?? ""))
+                } else {
+                    panel.jumped(problem.modelData.file, problem.modelData.line, problem.modelData.column)
+                }
             }
 
             TapHandler {
@@ -343,56 +430,6 @@ Item {
                     detailMenu.y = local.y
                     detailMenu.open()
                 }
-            }
-
-            TapHandler {
-                enabled: problem.reachable
-                onTapped: {
-                    if (!problem.codeRow) {
-                        panel.blueprintProblemChosen(String(problem.modelData.page ?? ""),
-                                                     String(problem.modelData.node ?? ""))
-                    } else {
-                        panel.jumped(problem.modelData.file, problem.modelData.line, problem.modelData.column)
-                    }
-                }
-            }
-
-            Icon {
-                id: severity
-
-                x: Theme.space.lg
-                anchors.verticalCenter: parent.verticalCenter
-                name: problem.modelData.severity === "error" ? "circle-x" : "triangle-alert"
-                size: Theme.size.iconSmall
-                color: problem.modelData.severity === "error" ? Theme.colors.dangerText : Theme.colors.warningText
-            }
-
-            Text {
-                objectName: "problemLabel"
-                anchors.left: severity.right
-                anchors.leftMargin: Theme.space.sm
-                anchors.right: where.left
-                anchors.rightMargin: Theme.space.md
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: problem.label
-                elide: Text.ElideRight
-                color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.label.size
-            }
-
-            Text {
-                id: where
-
-                objectName: "problemWhere"
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.space.lg
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: problem.detail
-                color: Theme.colors.textTertiary
-                font.family: Theme.type.monoFamily
-                font.pixelSize: Theme.type.caption.size
             }
         }
     }
@@ -425,7 +462,7 @@ Item {
               : !panel.bench.hasLogic ? qsTr("Add logic to check it")
               : qsTr("No problems")
         color: panel.bench.checkNotice !== "" ? Theme.colors.warningText : Theme.colors.textTertiary
-        font.pixelSize: Theme.type.label.size
+        font: Theme.type.small.font
 
         Accessible.role: Accessible.StaticText
         Accessible.name: text
@@ -440,28 +477,46 @@ Item {
 
         objectName: "references"
         anchors.fill: parent
-        anchors.topMargin: tabsLine.y + tabsLine.height
-        visible: tabs.currentIndex === 2
+        anchors.topMargin: panel.bodyTop
+        anchors.leftMargin: Theme.space.sm
+        anchors.rightMargin: Theme.space.sm
+        visible: panel.open && panel.page === 2 && !panel.externalReferences
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: panel.bench.references.places ?? []
 
         T.ScrollBar.vertical: ScrollBar {}
 
-        header: Text {
+        header: Row {
             objectName: "referencesTitle"
-            width: referencesView.width
             visible: referencesView.found > 0
             height: visible ? implicitHeight : 0
-            leftPadding: Theme.space.lg
-            rightPadding: Theme.space.lg
+            leftPadding: Theme.space.sm - Theme.space.xxs
             topPadding: Theme.space.xs
-            bottomPadding: Theme.space.xs
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-            text: qsTr("%n reference(s) to %1", "", referencesView.found).arg(referencesView.name)
-            color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.caption.size
+            bottomPadding: Theme.space.sm - Theme.space.xxs
+            spacing: Theme.space.sm
+
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: "search"
+                color: Theme.colors.textTertiary
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: qsTr("References to “%1”").arg(referencesView.name)
+                color: Theme.colors.textPrimary
+                font: Theme.type.label.font
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: qsTr("%n place(s)", "", referencesView.found)
+                color: Theme.colors.textTertiary
+                font: Theme.type.cap.font
+            }
         }
 
         footer: Text {
@@ -469,69 +524,30 @@ Item {
             width: referencesView.width
             visible: referencesView.more > 0
             height: visible ? implicitHeight : 0
-            leftPadding: Theme.space.lg
-            rightPadding: Theme.space.lg
+            leftPadding: Theme.space.sm
             topPadding: Theme.space.xs
             bottomPadding: Theme.space.xs
             textFormat: Text.PlainText
             text: qsTr("and %n more", "", referencesView.more)
             color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size
+            font: Theme.type.cap.font
         }
 
-        delegate: Rectangle {
+        delegate: ListRow {
             id: reference
 
             required property var modelData
 
             objectName: "referenceRow"
             width: ListView.view.width
-            height: Theme.size.listItem
-            color: referenceHover.hovered ? Theme.colors.stateHover : "transparent"
-
-            Accessible.role: Accessible.ListItem
-            Accessible.name: {
-                const parts = [String(reference.modelData.place ?? ""), String(reference.modelData.text ?? "")]
-                return parts.filter(part => part !== "").join(" \u00B7 ")
-            }
-
-            HoverHandler {
-                id: referenceHover
-
-                cursorShape: Qt.PointingHandCursor
-            }
-
-            TapHandler {
-                onTapped: panel.jumped(reference.modelData.file, reference.modelData.line, reference.modelData.column)
-            }
-
-            Text {
-                id: referencePlace
-
-                x: Theme.space.lg
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, parent.width / 3)
-                textFormat: Text.PlainText
-                text: reference.modelData.place
-                elide: Text.ElideMiddle
-                color: Theme.colors.textTertiary
-                font.family: Theme.type.monoFamily
-                font.pixelSize: Theme.type.caption.size
-            }
-
-            Text {
-                anchors.left: referencePlace.right
-                anchors.leftMargin: Theme.space.md
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.space.lg
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: reference.modelData.text
-                elide: Text.ElideRight
-                color: Theme.colors.textPrimary
-                font.family: Theme.type.monoFamily
-                font.pixelSize: Theme.type.mono.size
-            }
+            height: Theme.size.panelRow
+            iconName: String(reference.modelData.file ?? "").endsWith(".gsbp") ? "workflow" : "code"
+            text: String(reference.modelData.place ?? "") + (String(reference.modelData.text ?? "") !== ""
+                                                             ? " \u00B7 " + String(reference.modelData.text) : "")
+            font: Theme.type.small.font
+            Accessible.name: [String(reference.modelData.place ?? ""), String(reference.modelData.text ?? "")]
+                             .filter(part => part !== "").join(" \u00B7 ")
+            onClicked: panel.jumped(reference.modelData.file, reference.modelData.line, reference.modelData.column)
         }
     }
 
@@ -544,8 +560,8 @@ Item {
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         text: referencesView.name !== "" ? qsTr("No references to %1 in this profile").arg(referencesView.name)
-                                         : qsTr("Right-click a name in the code and choose Find references to list where it is used")
+                                         : qsTr("Select a variable or block and choose Find references to list where it is used")
         color: Theme.colors.textTertiary
-        font.pixelSize: Theme.type.label.size
+        font: Theme.type.small.font
     }
 }

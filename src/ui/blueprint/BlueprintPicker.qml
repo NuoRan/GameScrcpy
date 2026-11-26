@@ -229,79 +229,66 @@ T.Popup {
     objectName: "bpPicker"
     width: Theme.size.bpPicker
     implicitHeight: column.implicitHeight + topPadding + bottomPadding
-    padding: Theme.space.xs + Theme.space.xxs
+    padding: Theme.size.menuPadding
     margins: Theme.space.sm
     focus: true
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
 
     background: PopupSurface {}
 
-    enter: Transition {
-        NumberAnimation {
-            property: "opacity"
-            from: 0
-            to: 1
-            duration: Theme.motion.fast
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.motion.standard
-        }
-    }
-    exit: Transition {
-        NumberAnimation {
-            property: "opacity"
-            to: 0
-            duration: Theme.motion.fast
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.motion.exit
-        }
-    }
-
     contentItem: Column {
         id: column
-
-        spacing: Theme.space.xs
 
         Text {
             objectName: "bpPickerHeader"
             width: column.width
             visible: picker.fromPin !== ""
-            leftPadding: Theme.space.xs + Theme.space.xxs
+            leftPadding: Theme.space.xs
+            bottomPadding: Theme.space.xs
             textFormat: Text.PlainText
             text: qsTr("From “%1” you can connect:").arg(picker.fromLabel)
             elide: Text.ElideRight
             color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size
+            font: Theme.type.cap.font
         }
 
-        SearchField {
-            id: search
-
-            objectName: "bpPickerSearch"
+        Item {
             width: column.width
-            placeholderText: qsTr("Search blocks")
-            onTextChanged: {
-                picker.openFolder = ""
-                picker.refresh()
-            }
-            Keys.onUpPressed: picker.step(-1)
-            Keys.onDownPressed: picker.step(1)
-            Keys.onReturnPressed: picker.choose(picker.current)
-            Keys.onEnterPressed: picker.choose(picker.current)
-            Keys.onRightPressed: event => {
-                if (picker.isFolder(picker.current))
-                    picker.choose(picker.current)
-                else
-                    event.accepted = false
-            }
-            Keys.onLeftPressed: event => {
-                if (!picker.back())
-                    event.accepted = false
-            }
-            Keys.onPressed: event => {
-                if (event.key !== Qt.Key_Backspace)
-                    return
-                if (picker.back())
-                    event.accepted = true
+            height: search.height + Theme.space.xs + Theme.space.sm
+
+            SearchField {
+                id: search
+
+                objectName: "bpPickerSearch"
+                x: Theme.space.xs
+                y: Theme.space.xs
+                width: parent.width - 2 * x
+                dense: true
+                placeholderText: qsTr("Search blocks")
+                onTextChanged: {
+                    picker.openFolder = ""
+                    picker.refresh()
+                }
+                Keys.onUpPressed: picker.step(-1)
+                Keys.onDownPressed: picker.step(1)
+                Keys.onReturnPressed: picker.choose(picker.current)
+                Keys.onEnterPressed: picker.choose(picker.current)
+                Keys.onRightPressed: event => {
+                    if (picker.isFolder(picker.current))
+                        picker.choose(picker.current)
+                    else
+                        event.accepted = false
+                }
+                Keys.onLeftPressed: event => {
+                    if (!picker.back())
+                        event.accepted = false
+                }
+                Keys.onPressed: event => {
+                    if (event.key !== Qt.Key_Backspace)
+                        return
+                    if (picker.back())
+                        event.accepted = true
+                }
             }
         }
 
@@ -383,47 +370,35 @@ T.Popup {
 
                 Text {
                     visible: row.heading
-                    x: Theme.space.sm
+                    x: Theme.size.menuItemPadding
                     anchors.bottom: parent.bottom
-                    anchors.bottomMargin: Theme.space.xxs
+                    anchors.bottomMargin: Theme.space.xs
                     textFormat: Text.PlainText
                     text: row.modelData.title ?? ""
                     color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.micro.size
-                    font.weight: Theme.type.micro.weight
+                    font: Theme.type.micro.font
                 }
 
                 Rectangle {
                     visible: !row.heading
                     anchors.fill: parent
-                    radius: Theme.radius.sm
-                    color: row.current ? (picker.activeFocus ? Theme.colors.accentSubtle : Theme.colors.statePress)
-                                       : area.containsMouse ? Theme.colors.stateHover : "transparent"
+                    radius: Theme.radius.md
+                    color: row.current || area.containsMouse ? Theme.colors.stateSelected : "transparent"
                 }
 
                 Row {
                     id: itemRow
 
                     visible: row.kind === "item"
-                    x: Theme.space.sm
-                    y: Math.round((row.height - height) / 2)
-                    width: parent.width - 2 * x - star.width - Theme.space.xs
-                    spacing: Theme.space.sm
-
-                    Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Theme.size.bpMemberMark
-                        height: width
-                        radius: Theme.radius.xs / 2
-                        color: BlueprintLook.ink(row.item.tone ?? "")
-                    }
+                    x: Theme.size.menuItemPadding
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - x - star.width - Theme.space.xs
+                    spacing: Theme.size.menuGap
 
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: (row.item.icon ?? "") !== ""
-                        name: row.item.icon ?? ""
-                        size: Theme.size.iconSmall
-                        color: BlueprintLook.ink(row.item.tone ?? "")
+                        name: (row.item.icon ?? "") !== "" ? row.item.icon : "dot"
+                        color: Theme.colors.textSecondary
                     }
 
                     Text {
@@ -436,8 +411,8 @@ T.Popup {
                         textFormat: Text.PlainText
                         text: row.item.title ?? ""
                         elide: Text.ElideRight
-                        color: row.current ? Theme.colors.textPrimary : Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.label.size
+                        color: Theme.colors.textPrimary
+                        font: Theme.type.text13.font
                     }
 
                     Loader {
@@ -452,8 +427,7 @@ T.Popup {
                             textFormat: Text.PlainText
                             text: qsTr("Deprecated")
                             color: Theme.colors.warningText
-                            font.pixelSize: Theme.type.micro.size
-                            font.weight: Font.Medium
+                            font: Theme.type.elevenMedium.font
                         }
                     }
 
@@ -468,7 +442,7 @@ T.Popup {
                         text: row.item.subtitle ?? ""
                         elide: Text.ElideRight
                         color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
+                        font: Theme.type.cap.font
                     }
                 }
 
@@ -476,25 +450,15 @@ T.Popup {
                     id: folderRow
 
                     visible: row.kind === "folder"
-                    x: Theme.space.sm
+                    x: Theme.size.menuItemPadding
                     width: parent.width - 2 * x
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: Theme.space.sm
-
-                    Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Theme.size.bpMemberMark
-                        height: width
-                        radius: Theme.radius.xs / 2
-                        color: BlueprintLook.ink("custom")
-                    }
+                    spacing: Theme.size.menuGap
 
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: (row.modelData.icon ?? "") !== ""
-                        name: row.modelData.icon ?? ""
-                        size: Theme.size.iconSmall
-                        color: BlueprintLook.ink("custom")
+                        name: (row.modelData.icon ?? "") !== "" ? row.modelData.icon : "box"
+                        color: Theme.colors.textSecondary
                     }
 
                     Text {
@@ -503,8 +467,8 @@ T.Popup {
                         textFormat: Text.PlainText
                         text: row.modelData.title ?? ""
                         elide: Text.ElideRight
-                        color: row.current ? Theme.colors.textPrimary : Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.label.size
+                        color: Theme.colors.textPrimary
+                        font: Theme.type.text13.font
                     }
                 }
 
@@ -513,7 +477,7 @@ T.Popup {
 
                     visible: row.kind === "folder"
                     anchors.right: parent.right
-                    anchors.rightMargin: Theme.space.sm
+                    anchors.rightMargin: Theme.size.menuItemPadding
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Theme.space.xs
 
@@ -522,12 +486,12 @@ T.Popup {
                         textFormat: Text.PlainText
                         text: String(row.modelData.count ?? 0)
                         color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
+                        font: Theme.type.cap.figures
                     }
 
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
-                        name: "chevron-right"
+                        name: "cr"
                         size: Theme.size.iconSmall
                         color: Theme.colors.textTertiary
                     }
@@ -535,14 +499,13 @@ T.Popup {
 
                 Row {
                     visible: row.kind === "back"
-                    x: Theme.space.sm
+                    x: Theme.size.menuItemPadding
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Theme.space.xs
 
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
-                        name: "chevron-right"
-                        rotation: 180
+                        name: "chevron-left"
                         size: Theme.size.iconSmall
                         color: Theme.colors.textSecondary
                     }
@@ -553,7 +516,7 @@ T.Popup {
                         text: row.modelData.title ?? ""
                         elide: Text.ElideRight
                         color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.label.size
+                        font: Theme.type.text13.font
                     }
                 }
 
@@ -580,7 +543,7 @@ T.Popup {
                     anchors.right: parent.right
                     anchors.rightMargin: Theme.space.xs
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Theme.size.controlSmall
+                    width: Theme.size.buttonTiny
                     height: width
                     opacity: row.favorite || row.current || area.containsMouse || starArea.containsMouse ? 1 : 0
 
@@ -629,14 +592,14 @@ T.Popup {
             visible: picker.items.length === 0
             topPadding: Theme.space.sm
             bottomPadding: Theme.space.sm
-            leftPadding: Theme.space.sm
+            leftPadding: Theme.size.menuItemPadding
             textFormat: Text.PlainText
             text: search.text !== "" ? qsTr("No blocks match “%1”").arg(search.text)
                                      : picker.fromPin !== "" ? qsTr("Nothing connects here")
                                                              : qsTr("No blocks to add here")
             wrapMode: Text.Wrap
             color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size
+            font: Theme.type.cap.font
         }
 
         Tooltip {

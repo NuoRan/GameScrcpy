@@ -24,9 +24,9 @@ T.AbstractButton {
     implicitHeight: control.tree ? Theme.size.treeRow : control.sideNav ? Theme.size.sideNavRow : Theme.size.listRow
     leftPadding: Theme.space.md - Theme.space.xxs + (control.depth > 0 ? control.depth * Theme.size.treeStep : 0)
     rightPadding: Theme.space.md - Theme.space.xxs
-    spacing: Theme.space.md - Theme.space.xxs
+    spacing: control.tree ? Theme.space.sm : Theme.space.md - Theme.space.xxs
     hoverEnabled: true
-    font: Theme.type.text13.font
+    font: control.tree ? Theme.type.small.font : Theme.type.text13.font
 
     Accessible.role: Accessible.ListItem
     Accessible.name: control.text

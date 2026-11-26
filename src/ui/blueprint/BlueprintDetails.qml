@@ -23,8 +23,8 @@ Item {
     }
 
     objectName: "bpDetails"
-    implicitWidth: Theme.size.workbenchSidebar
-    implicitHeight: Theme.size.workbenchCode
+    implicitWidth: Theme.size.workbenchRight
+    implicitHeight: column.implicitHeight
 
     Accessible.role: Accessible.Pane
     Accessible.name: details?.title ?? ""
@@ -38,7 +38,7 @@ Item {
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
         color: Theme.colors.textTertiary
-        font.pixelSize: Theme.type.caption.size
+        font: Theme.type.small.font
     }
 
     Flickable {
@@ -46,7 +46,7 @@ Item {
 
         anchors.fill: parent
         visible: !panel.empty
-        contentHeight: column.implicitHeight
+        contentHeight: column.implicitHeight + Theme.space.lg
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
@@ -61,59 +61,48 @@ Item {
 
             Item {
                 width: column.width
-                height: headerRow.implicitHeight + 2 * Theme.space.lg
+                height: Theme.space.md + Math.max(titleText.implicitHeight, tag.height) + Theme.space.sm - Theme.space.xxs
+                        + (subtitleText.visible ? subtitleText.implicitHeight : 0)
 
-                Row {
-                    id: headerRow
+                Text {
+                    id: titleText
 
-                    x: Theme.space.lg
-                    y: Theme.space.lg
-                    width: parent.width - 2 * x
-                    spacing: Theme.space.md
-
-                    Tile {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: (panel.details?.icon ?? "") !== ""
-                        large: true
-                        iconName: panel.details?.icon ?? ""
-                        tone: BlueprintLook.tileTone(panel.details?.tone ?? "")
-                    }
-
-                    Column {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - (panel.details?.icon ? Theme.size.tileLarge + parent.spacing : 0)
-                        spacing: Theme.space.xxs
-
-                        Text {
-                            objectName: "bpDetailsTitle"
-                            width: parent.width
-                            textFormat: Text.PlainText
-                            text: panel.details?.title ?? ""
-                            elide: Text.ElideRight
-                            color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.heading.size
-                            font.weight: Theme.type.heading.weight
-                            Accessible.role: Accessible.Heading
-                            Accessible.name: text
-                        }
-
-                        Text {
-                            width: parent.width
-                            visible: text !== ""
-                            textFormat: Text.PlainText
-                            text: panel.details?.subtitle ?? ""
-                            elide: Text.ElideRight
-                            color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.caption.size
-                        }
-                    }
+                    objectName: "bpDetailsTitle"
+                    x: Theme.space.md + Theme.space.xxs
+                    y: Theme.space.md
+                    width: Math.min(implicitWidth, parent.width - 2 * x - (tag.visible ? tag.width + Theme.space.sm : 0))
+                    textFormat: Text.PlainText
+                    text: panel.details?.title ?? ""
+                    elide: Text.ElideRight
+                    color: Theme.colors.textPrimary
+                    font: Theme.type.head.font
+                    Accessible.role: Accessible.Heading
+                    Accessible.name: text
                 }
 
-                Rectangle {
-                    anchors.bottom: parent.bottom
-                    width: parent.width
-                    height: Theme.size.stroke
-                    color: Theme.colors.strokeSubtle
+                Chip {
+                    id: tag
+
+                    objectName: "bpDetailsTag"
+                    x: titleText.x + titleText.width + Theme.space.sm
+                    anchors.verticalCenter: titleText.verticalCenter
+                    visible: text !== ""
+                    tone: panel.details?.tagTone ?? "ok"
+                    text: panel.details?.tag ?? ""
+                }
+
+                Text {
+                    id: subtitleText
+
+                    x: titleText.x
+                    y: titleText.y + titleText.height + Theme.space.xxs
+                    width: parent.width - 2 * x
+                    visible: text !== ""
+                    textFormat: Text.PlainText
+                    text: panel.details?.subtitle ?? ""
+                    elide: Text.ElideRight
+                    color: Theme.colors.textTertiary
+                    font: Theme.type.cap.font
                 }
             }
 
@@ -127,31 +116,28 @@ Item {
                     required property int index
 
                     width: column.width
+                    topPadding: group.index > 0 ? Theme.space.sm : 0
 
                     Rectangle {
                         visible: group.index > 0
-                        width: parent.width
+                        x: Theme.space.md + Theme.space.xxs
+                        width: parent.width - 2 * x
                         height: Theme.size.stroke
-                        color: Theme.colors.strokeSubtle
-                    }
-
-                    Item {
-                        width: parent.width
-                        height: Theme.space.lg
+                        color: Theme.glass.divider
                     }
 
                     Text {
                         objectName: "bpDetailsGroup_" + group.index
-                        x: Theme.space.lg
+                        x: Theme.space.md + Theme.space.xxs
                         width: parent.width - 2 * x
                         visible: (group.modelData.title ?? "") !== ""
-                        bottomPadding: Theme.space.sm
+                        topPadding: Theme.space.md
+                        bottomPadding: Theme.space.sm - Theme.space.xxs
                         textFormat: Text.PlainText
                         text: group.modelData.title ?? ""
                         elide: Text.ElideRight
                         color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.micro.size
-                        font.weight: Theme.type.micro.weight
+                        font: Theme.type.micro.font
 
                         Accessible.role: Accessible.Heading
                         Accessible.name: text
@@ -162,7 +148,9 @@ Item {
 
                         x: Theme.space.lg
                         width: parent.width - 2 * x
-                        spacing: Theme.space.md + Theme.space.xxs
+                        topPadding: (group.modelData.title ?? "") !== "" ? 0 : Theme.space.md
+                        bottomPadding: Theme.space.sm
+                        spacing: Theme.space.md
 
                         Repeater {
                             model: group.modelData.fields ?? []
@@ -181,11 +169,6 @@ Item {
                                 onActivated: panel.actionTriggered(fieldItem.spec.name ?? "")
                             }
                         }
-                    }
-
-                    Item {
-                        width: parent.width
-                        height: Theme.space.lg
                     }
                 }
             }

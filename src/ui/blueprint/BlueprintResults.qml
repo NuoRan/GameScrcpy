@@ -29,12 +29,12 @@ T.Popup {
 
     objectName: "bpResults"
     width: Theme.size.dialogWidth
-    padding: 0
+    padding: Theme.size.menuPadding
     modal: false
     dim: false
     focus: true
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
-    implicitHeight: content.implicitHeight
+    implicitHeight: content.implicitHeight + topPadding + bottomPadding
 
     onOpened: {
         keyed = false
@@ -60,11 +60,11 @@ T.Popup {
         Keys.onEnterPressed: panel.choose(panel.current)
 
         Item {
-            width: panel.width
-            height: Theme.size.toolbar
+            width: panel.availableWidth
+            height: Theme.size.button
 
             Row {
-                x: Theme.space.lg
+                x: Theme.size.menuItemPadding
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Theme.space.sm
 
@@ -74,13 +74,10 @@ T.Popup {
                     textFormat: Text.PlainText
                     text: qsTr("Compile results")
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Font.DemiBold
+                    font: Theme.type.label.font
                 }
 
                 Text {
-                    id: counts
-
                     anchors.verticalCenter: parent.verticalCenter
                     visible: panel.results.length > 0
                     textFormat: Text.PlainText
@@ -88,57 +85,42 @@ T.Popup {
                           ? qsTr("%1 · %2").arg(qsTr("%n error(s)", "", panel.errors)).arg(qsTr("%n warning(s)", "", panel.warnings))
                           : panel.errors > 0 ? qsTr("%n error(s)", "", panel.errors) : qsTr("%n warning(s)", "", panel.warnings)
                     color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.cap.font
                 }
             }
 
             Button {
                 objectName: "bpResultsClose"
                 anchors.right: parent.right
-                anchors.rightMargin: Theme.space.sm
                 anchors.verticalCenter: parent.verticalCenter
-                small: true
+                tiny: true
                 tone: "ghost"
                 iconName: "x"
                 description: qsTr("Close")
+                toolTip: description
                 focusPolicy: Qt.NoFocus
                 onClicked: panel.close()
             }
         }
 
-        Rectangle {
-            width: panel.width
-            height: Theme.size.stroke
-            color: Theme.colors.strokeSubtle
+        MenuSeparator {
+            width: panel.availableWidth
         }
 
-        Row {
+        ListRow {
             objectName: "bpResultsEmpty"
-            x: Theme.space.lg
-            height: Theme.size.toolbar
+            width: panel.availableWidth
             visible: panel.results.length === 0
-            spacing: Theme.space.sm
-
-            Icon {
-                anchors.verticalCenter: parent.verticalCenter
-                name: "circle-check"
-                size: Theme.size.iconSmall
-                color: Theme.colors.successText
-            }
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: qsTr("No problems")
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.label.size
-            }
+            enabled: false
+            iconName: "okc"
+            iconColor: Theme.colors.successText
+            text: qsTr("No problems")
         }
 
         Flickable {
             id: scroller
 
-            width: panel.width
+            width: panel.availableWidth
             height: Math.min(Theme.size.bpPickerList, list.implicitHeight)
             visible: panel.results.length > 0
             contentHeight: list.implicitHeight
@@ -152,8 +134,6 @@ T.Popup {
                 id: list
 
                 width: scroller.width
-                topPadding: Theme.space.xs
-                bottomPadding: Theme.space.xs
 
                 Repeater {
                     model: panel.results.length
@@ -175,31 +155,27 @@ T.Popup {
                         Accessible.name: String(entry.text ?? "") + (place !== "" ? " · " + place : "")
 
                         Rectangle {
-                            x: Theme.space.xs
-                            width: parent.width - 2 * Theme.space.xs
-                            height: parent.height
-                            radius: Theme.radius.sm
-                            color: panel.keyed && panel.current === row.index ? Theme.colors.accentSubtle
-                                   : area.pressed ? Theme.colors.statePress
-                                   : area.containsMouse ? Theme.colors.stateHover : "transparent"
+                            anchors.fill: parent
+                            radius: Theme.radius.md
+                            color: panel.keyed && panel.current === row.index || area.containsMouse ? Theme.colors.stateSelected
+                                   : area.pressed ? Theme.colors.statePress : "transparent"
                         }
 
                         Icon {
                             id: mark
 
-                            x: Theme.space.lg
-                            y: Theme.space.sm + (Theme.type.label.lineHeight - height) / 2
-                            name: row.failed ? "circle-x" : "triangle-alert"
-                            size: Theme.size.iconSmall
+                            x: Theme.size.menuItemPadding
+                            y: Theme.space.sm + (Theme.type.text13.lineHeight - height) / 2
+                            name: row.failed ? "xc" : "alert"
                             color: row.failed ? Theme.colors.dangerText : Theme.colors.warningText
                         }
 
                         Column {
                             id: lines
 
-                            x: mark.x + mark.width + Theme.space.sm
+                            x: mark.x + mark.width + Theme.size.menuGap
                             y: Theme.space.sm
-                            width: row.width - x - Theme.space.lg
+                            width: row.width - x - Theme.size.menuItemPadding
                             spacing: Theme.space.xxs
 
                             Text {
@@ -208,9 +184,7 @@ T.Popup {
                                 text: String(row.entry.text ?? "")
                                 wrapMode: Text.Wrap
                                 color: Theme.colors.textPrimary
-                                font.pixelSize: Theme.type.label.size
-                                lineHeight: Theme.type.label.lineHeight
-                                lineHeightMode: Text.FixedHeight
+                                font: Theme.type.text13.font
                             }
 
                             Text {
@@ -220,7 +194,7 @@ T.Popup {
                                 text: row.place
                                 elide: Text.ElideRight
                                 color: Theme.colors.textTertiary
-                                font.pixelSize: Theme.type.caption.size
+                                font: Theme.type.cap.font
                             }
                         }
 

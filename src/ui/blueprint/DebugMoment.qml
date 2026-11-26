@@ -20,17 +20,25 @@ Item {
     signal stackChosen(int index)
 
     objectName: "bpMoment"
-    implicitWidth: Theme.size.workbenchSidebar
+    implicitWidth: Theme.size.workbenchRight
     implicitHeight: column.implicitHeight
 
     Accessible.role: Accessible.Pane
     Accessible.name: title
 
+    component SmallHead: Text {
+        topPadding: Theme.space.md
+        bottomPadding: Theme.space.xs
+        textFormat: Text.PlainText
+        color: Theme.colors.textTertiary
+        font: Theme.type.micro.font
+    }
+
     Flickable {
         id: scroller
 
         anchors.fill: parent
-        contentHeight: column.implicitHeight
+        contentHeight: column.implicitHeight + Theme.space.lg
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
@@ -39,89 +47,50 @@ Item {
         Column {
             id: column
 
-            width: scroller.width
+            x: Theme.space.md + Theme.space.xxs
+            width: scroller.width - 2 * x
 
-            Item {
-                width: column.width
-                height: headRow.implicitHeight + 2 * Theme.space.lg
-
-                Row {
-                    id: headRow
-
-                    x: Theme.space.lg
-                    y: Theme.space.lg
-                    width: parent.width - 2 * x
-                    spacing: Theme.space.md
-
-                    Tile {
-                        anchors.verticalCenter: parent.verticalCenter
-                        large: true
-                        iconName: "pause"
-                        tone: "amber"
-                    }
-
-                    Column {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - Theme.size.tileLarge - parent.spacing
-                        spacing: Theme.space.xxs
-
-                        Text {
-                            objectName: "bpMomentTitle"
-                            width: parent.width
-                            textFormat: Text.PlainText
-                            text: moment.title
-                            elide: Text.ElideRight
-                            color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.heading.size
-                            font.weight: Theme.type.heading.weight
-                        }
-
-                        Text {
-                            width: parent.width
-                            visible: text !== ""
-                            textFormat: Text.PlainText
-                            text: moment.subtitle
-                            elide: Text.ElideRight
-                            color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.caption.size
-                        }
-                    }
-                }
-
-                Rectangle {
-                    anchors.bottom: parent.bottom
-                    width: parent.width
-                    height: Theme.size.stroke
-                    color: Theme.colors.strokeSubtle
-                }
+            Text {
+                objectName: "bpMomentTitle"
+                width: parent.width
+                topPadding: Theme.space.md
+                bottomPadding: Theme.space.sm - Theme.space.xxs
+                textFormat: Text.PlainText
+                text: moment.title
+                elide: Text.ElideRight
+                color: Theme.colors.textPrimary
+                font: Theme.type.head.font
             }
 
-            Column {
-                x: Theme.space.lg
-                width: column.width - 2 * x
-                topPadding: Theme.space.lg
-                bottomPadding: Theme.space.lg
-                spacing: Theme.space.md
+            Text {
+                width: parent.width
+                visible: text !== ""
+                textFormat: Text.PlainText
+                text: moment.subtitle
+                elide: Text.ElideRight
+                color: Theme.colors.textTertiary
+                font: Theme.type.cap.font
+            }
+
+            Item {
+                width: parent.width
+                height: Theme.size.runPicture + Theme.space.sm
 
                 Rectangle {
                     id: picture
 
-                    readonly property real aspect: shot.implicitWidth > 0 ? shot.implicitHeight / shot.implicitWidth : 9 / 16
-
                     objectName: "bpMomentPicture"
+                    y: Theme.space.sm
                     width: parent.width
-                    height: Math.round(width * Math.min(1, Math.max(9 / 16, aspect)))
-                    radius: Theme.radius.md
-                    color: Theme.colors.bgSunken
-                    border.width: Theme.size.stroke
-                    border.color: Theme.colors.strokeDefault
+                    height: Theme.size.runPicture
+                    radius: Theme.radius.thumb
+                    color: Theme.colors.videoBackdrop
                     clip: true
 
                     Image {
                         id: shot
 
                         anchors.fill: parent
-                        anchors.margins: Theme.size.stroke
                         visible: moment.frame.toString() !== ""
                         source: moment.frame
                         fillMode: Image.PreserveAspectFit
@@ -141,8 +110,8 @@ Item {
                     Item {
                         id: painted
 
-                        x: shot.x + (shot.width - shot.paintedWidth) / 2
-                        y: shot.y + (shot.height - shot.paintedHeight) / 2
+                        x: (shot.width - shot.paintedWidth) / 2
+                        y: (shot.height - shot.paintedHeight) / 2
                         width: shot.paintedWidth
                         height: shot.paintedHeight
                         visible: shot.visible
@@ -165,222 +134,97 @@ Item {
                                 border.width: Theme.size.focusRing
                                 border.color: box.tone
 
-                                Rectangle {
+                                Chip {
                                     visible: (box.modelData.text ?? "") !== ""
-                                    x: -Theme.size.focusRing
                                     y: box.y >= height + Theme.space.xxs ? -height - Theme.space.xxs : box.height + Theme.space.xxs
-                                    width: boxText.implicitWidth + 2 * Theme.space.xs
-                                    height: Theme.size.keyHintTag
-                                    radius: Theme.radius.xs / 2
-                                    color: box.tone
-
-                                    Text {
-                                        id: boxText
-
-                                        anchors.centerIn: parent
-                                        textFormat: Text.PlainText
-                                        text: box.modelData.text ?? ""
-                                        color: Theme.colors.textOnAccent
-                                        font.pixelSize: Theme.type.micro.size
-                                        font.weight: Font.Bold
-                                    }
+                                    onPicture: true
+                                    text: box.modelData.text ?? ""
                                 }
                             }
                         }
                     }
                 }
-
-                Text {
-                    objectName: "bpMomentResult"
-                    width: parent.width
-                    visible: moment.result !== ""
-                    textFormat: Text.PlainText
-                    text: moment.result
-                    wrapMode: Text.Wrap
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                }
             }
 
-            Rectangle {
-                width: column.width
-                height: Theme.size.stroke
-                color: Theme.colors.strokeSubtle
+            Text {
+                objectName: "bpMomentResult"
+                width: parent.width
+                visible: moment.result !== ""
+                topPadding: Theme.space.sm
+                textFormat: Text.PlainText
+                text: moment.result
+                wrapMode: Text.Wrap
+                color: Theme.colors.textSecondary
+                font: Theme.type.cap.font
             }
 
-            Column {
-                x: Theme.space.lg
-                width: column.width - 2 * x
-                topPadding: Theme.space.lg
-                bottomPadding: Theme.space.lg
-                spacing: Theme.space.xs + Theme.space.xxs
+            SmallHead {
                 visible: (moment.variables ?? []).length > 0
+                text: qsTr("Variables")
+            }
 
-                Text {
-                    textFormat: Text.PlainText
-                    text: qsTr("Variables")
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Theme.type.label.weight
-                }
+            Repeater {
+                model: moment.variables ?? []
 
-                Rectangle {
-                    width: parent.width
-                    height: variableRows.implicitHeight + 2 * Theme.space.xs
-                    radius: Theme.radius.md
-                    color: Theme.colors.bgSunken
-                    border.width: Theme.size.stroke
-                    border.color: Theme.colors.strokeDefault
+                delegate: Item {
+                    id: variable
 
-                    Column {
-                        id: variableRows
+                    required property var modelData
 
-                        y: Theme.space.xs
-                        width: parent.width
+                    width: column.width
+                    height: Theme.size.bpKvRow
 
-                        Repeater {
-                            model: moment.variables ?? []
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - variableValue.width - Theme.space.sm
+                        textFormat: Text.PlainText
+                        text: variable.modelData.name ?? ""
+                        elide: Text.ElideRight
+                        color: Theme.colors.textPrimary
+                        font: Theme.type.small.font
+                    }
 
-                            delegate: Item {
-                                id: variable
+                    Text {
+                        id: variableValue
 
-                                required property var modelData
-
-                                width: variableRows.width
-                                height: Theme.size.bpKvRow
-
-                                Text {
-                                    x: Theme.space.sm + Theme.space.xxs
-                                    width: Theme.size.bpKvKey
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    textFormat: Text.PlainText
-                                    text: variable.modelData.name ?? ""
-                                    elide: Text.ElideRight
-                                    color: Theme.colors.textTertiary
-                                    font.pixelSize: Theme.type.caption.size
-                                }
-
-                                Text {
-                                    x: Theme.space.sm + Theme.space.xxs + Theme.size.bpKvKey + Theme.space.md
-                                    width: parent.width - x - Theme.space.sm
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    textFormat: Text.PlainText
-                                    text: variable.modelData.value ?? ""
-                                    elide: Text.ElideRight
-                                    color: Theme.colors.textPrimary
-                                    font.family: Theme.type.monoFamily
-                                    font.pixelSize: Theme.type.caption.size
-                                }
-                            }
-                        }
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth, parent.width / 2)
+                        horizontalAlignment: Text.AlignRight
+                        textFormat: Text.PlainText
+                        text: variable.modelData.value ?? ""
+                        elide: Text.ElideRight
+                        color: Theme.colors.textPrimary
+                        font: Theme.type.mono.font
                     }
                 }
             }
 
-            Rectangle {
-                width: column.width
-                height: Theme.size.stroke
-                color: Theme.colors.strokeSubtle
+            SmallHead {
                 visible: (moment.stack ?? []).length > 0
+                text: qsTr("Call stack")
             }
 
-            Column {
-                x: Theme.space.lg
-                width: column.width - 2 * x
-                topPadding: Theme.space.lg
-                bottomPadding: Theme.space.lg
-                spacing: Theme.space.xs + Theme.space.xxs
-                visible: (moment.stack ?? []).length > 0
+            Repeater {
+                model: moment.stack ?? []
 
-                Text {
-                    textFormat: Text.PlainText
-                    text: qsTr("Call stack")
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Theme.type.label.weight
-                }
+                delegate: ListRow {
+                    id: entry
 
-                Rectangle {
-                    width: parent.width
-                    height: frameRows.implicitHeight + 2 * Theme.space.xs
-                    radius: Theme.radius.md
-                    color: Theme.colors.bgSunken
-                    border.width: Theme.size.stroke
-                    border.color: Theme.colors.strokeDefault
-                    clip: true
+                    required property var modelData
+                    required property int index
 
-                    Column {
-                        id: frameRows
-
-                        y: Theme.space.xs
-                        width: parent.width
-
-                        Repeater {
-                            model: moment.stack ?? []
-
-                            delegate: Item {
-                                id: entry
-
-                                required property var modelData
-                                required property int index
-
-                                objectName: "bpStack_" + entry.index
-                                width: frameRows.width
-                                height: Theme.size.bpKvRow
-
-                                Accessible.role: Accessible.ListItem
-                                Accessible.name: (entry.modelData.title ?? "") + " " + (entry.modelData.place ?? "")
-                                Accessible.selected: entry.modelData.current === true
-
-                                Rectangle {
-                                    anchors.fill: parent
-                                    visible: entry.modelData.current === true || entryArea.containsMouse
-                                    color: Theme.colors.stateHover
-                                }
-
-                                Rectangle {
-                                    visible: entry.modelData.current === true
-                                    width: Theme.size.focusRing
-                                    height: parent.height
-                                    color: Theme.colors.accent
-                                }
-
-                                Text {
-                                    x: Theme.space.sm + Theme.space.xxs
-                                    width: parent.width - x - place.implicitWidth - 2 * Theme.space.sm
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    textFormat: Text.PlainText
-                                    text: entry.modelData.title ?? ""
-                                    elide: Text.ElideRight
-                                    color: Theme.colors.textPrimary
-                                    font.pixelSize: Theme.type.caption.size
-                                }
-
-                                Text {
-                                    id: place
-
-                                    anchors.right: parent.right
-                                    anchors.rightMargin: Theme.space.sm + Theme.space.xxs
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    textFormat: Text.PlainText
-                                    objectName: "bpStackPlace"
-                                    text: entry.modelData.place ?? ""
-                                    color: Theme.colors.textTertiary
-                                    font.family: Theme.type.monoFamily
-                                    font.pixelSize: Theme.type.micro.size
-                                }
-
-                                MouseArea {
-                                    id: entryArea
-
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: moment.stackChosen(entry.index)
-                                }
-                            }
-                        }
-                    }
+                    objectName: "bpStack_" + entry.index
+                    width: column.width
+                    height: Theme.size.outlineRow
+                    current: entry.modelData.current === true
+                    iconName: "cr"
+                    iconColor: Theme.colors.textTertiary
+                    text: entry.modelData.title ?? ""
+                    detail: entry.modelData.place ?? ""
+                    font: Theme.type.cap.font
+                    Accessible.name: (entry.modelData.title ?? "") + " " + (entry.modelData.place ?? "")
+                    onClicked: moment.stackChosen(entry.index)
                 }
             }
         }

@@ -98,10 +98,10 @@ FocusScope {
         id: head
 
         width: panel.width
-        height: Theme.size.control + Theme.space.sm
+        height: Theme.size.segment + Theme.space.sm + Theme.space.sm - Theme.space.xxs
 
         Row {
-            x: Theme.space.lg
+            x: Theme.space.md + Theme.space.xxs
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.space.sm
 
@@ -109,7 +109,6 @@ FocusScope {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !panel.textMode
                 name: "search"
-                size: Theme.size.iconSmall
                 color: Theme.colors.textTertiary
             }
 
@@ -118,8 +117,9 @@ FocusScope {
 
                 objectName: "referencesSearch"
                 anchors.verticalCenter: parent.verticalCenter
-                width: Theme.size.captureField
+                width: Theme.size.keyCaptureWidth + Theme.size.selectWidth
                 visible: panel.textMode
+                dense: true
                 placeholderText: qsTr("Find a title, a note or a name in every blueprint")
                 Accessible.name: qsTr("Find in all blueprints")
                 onTextChanged: {
@@ -146,18 +146,26 @@ FocusScope {
                                : qsTr("No block matches %1").arg(panel.query)
                     if (!panel.searched)
                         return ""
-                    return panel.found > 0 ? qsTr("%n reference(s) to %1", "", panel.found).arg(panel.name)
-                                           : qsTr("No references to %1").arg(panel.name)
+                    return qsTr("References to “%1”").arg(panel.name)
                 }
                 color: panel.textMode ? Theme.colors.textTertiary : Theme.colors.textPrimary
-                font.pixelSize: panel.textMode ? Theme.type.caption.size : Theme.type.label.size
-                font.weight: panel.textMode ? Font.Normal : Font.DemiBold
+                font: panel.textMode ? Theme.type.cap.font : Theme.type.label.font
+            }
+
+            Text {
+                objectName: "referencesCount"
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !panel.textMode && panel.searched
+                textFormat: Text.PlainText
+                text: qsTr("%n place(s)", "", panel.found)
+                color: Theme.colors.textTertiary
+                font: Theme.type.cap.font
             }
         }
 
         Row {
             anchors.right: parent.right
-            anchors.rightMargin: Theme.space.sm
+            anchors.rightMargin: Theme.space.md + Theme.space.xxs
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.space.sm
 
@@ -165,6 +173,7 @@ FocusScope {
                 objectName: "referencesScope"
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !panel.textMode
+                small: true
                 model: [qsTr("This blueprint"), qsTr("Whole profile")]
                 currentIndex: panel.profile ? 1 : 0
                 Accessible.name: panel.profile ? qsTr("Whole profile") : qsTr("This blueprint")
@@ -174,20 +183,14 @@ FocusScope {
             Button {
                 objectName: "referencesClose"
                 anchors.verticalCenter: parent.verticalCenter
-                small: true
+                tiny: true
                 tone: "ghost"
                 iconName: "x"
                 description: qsTr("Close")
+                toolTip: description
                 focusPolicy: Qt.NoFocus
                 onClicked: panel.closed()
             }
-        }
-
-        Rectangle {
-            anchors.bottom: parent.bottom
-            width: parent.width
-            height: Theme.size.stroke
-            color: Theme.colors.strokeSubtle
         }
     }
 
@@ -197,7 +200,6 @@ FocusScope {
         y: head.height
         width: panel.width
         height: panel.height - head.height
-        topMargin: Theme.space.xs
         bottomMargin: Theme.space.xs
         model: panel.lines.length
         boundsBehavior: Flickable.StopAtBounds
@@ -211,11 +213,11 @@ FocusScope {
             required property int index
             readonly property var entry: panel.lines[index] ?? ({ heading: true, text: "" })
             readonly property var row: entry.heading ? ({}) : (panel.rows[entry.row] ?? ({}))
-            readonly property bool chosen: !entry.heading && panel.keyed && panel.current === entry.row
+            readonly property bool chosen: !entry.heading && panel.current === entry.row
 
             objectName: entry.heading ? "blueprintReferenceGroup" : "blueprintReferenceRow"
             width: list.width
-            height: entry.heading ? Theme.size.bpSection : Theme.size.bpItem
+            height: entry.heading ? groupRow.implicitHeight : Theme.size.outlineRow
 
             Accessible.role: entry.heading ? Accessible.Heading : Accessible.ListItem
             Accessible.name: entry.heading ? String(entry.text ?? "")
@@ -224,25 +226,28 @@ FocusScope {
             Accessible.selected: chosen
 
             Rectangle {
-                x: Theme.space.xs
-                width: parent.width - 2 * Theme.space.xs
+                x: Theme.size.referenceIndent
+                width: parent.width - x - Theme.space.md - Theme.space.xxs
                 height: parent.height
-                radius: Theme.radius.sm
+                radius: Theme.radius.md
                 visible: !line.entry.heading
-                color: line.chosen ? Theme.colors.accentSubtle
+                color: line.chosen ? Theme.glass.visionChosen
                        : area.pressed ? Theme.colors.statePress
                        : area.containsMouse ? Theme.colors.stateHover : "transparent"
             }
 
             Row {
-                x: Theme.space.lg
-                anchors.verticalCenter: parent.verticalCenter
+                id: groupRow
+
+                x: Theme.space.md + Theme.space.xxs
                 visible: line.entry.heading
-                spacing: Theme.space.xs
+                topPadding: Theme.space.sm - Theme.space.xxs
+                bottomPadding: Theme.space.xxs
+                spacing: Theme.space.sm - Theme.space.xxs
 
                 Icon {
                     anchors.verticalCenter: parent.verticalCenter
-                    name: "doc-page"
+                    name: "doc"
                     size: Theme.size.iconSmall
                     color: Theme.colors.textTertiary
                 }
@@ -252,13 +257,12 @@ FocusScope {
                     textFormat: Text.PlainText
                     text: String(line.entry.text ?? "")
                     color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.micro.size
-                    font.weight: Theme.type.micro.weight
+                    font: Theme.type.micro.font
                 }
             }
 
             Row {
-                x: Theme.space.lg + Theme.space.xl
+                x: Theme.size.referenceIndent + Theme.space.md - Theme.space.xxs
                 width: parent.width - x - Theme.space.lg
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !line.entry.heading
@@ -273,7 +277,7 @@ FocusScope {
                     text: String(line.row.title ?? "")
                     elide: Text.ElideRight
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
+                    font: Theme.type.small.font
                 }
 
                 Text {
@@ -283,7 +287,7 @@ FocusScope {
                     text: String(line.row.detail ?? "")
                     elide: Text.ElideRight
                     color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.cap.font
                 }
             }
 
@@ -316,13 +320,13 @@ FocusScope {
                 return panel.query === "" ? qsTr("Type to find a block in every blueprint of this profile")
                                           : qsTr("Nothing in this profile matches %1").arg(panel.query)
             if (!panel.searched)
-                return qsTr("Nothing searched yet")
+                return qsTr("Select a variable or block and choose Find references")
             return panel.profile ? qsTr("Nothing in this profile uses %1").arg(panel.name)
                                  : qsTr("Nothing in this blueprint uses %1").arg(panel.name)
         }
         elide: Text.ElideRight
         horizontalAlignment: Text.AlignHCenter
         color: Theme.colors.textTertiary
-        font.pixelSize: Theme.type.caption.size
+        font: Theme.type.small.font
     }
 }

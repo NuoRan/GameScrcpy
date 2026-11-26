@@ -14,15 +14,22 @@ Window {
     property bool leaving: false
     readonly property LogicView logic: logicLoader.item as LogicView
     readonly property ScriptWorkbenchEditor currentEditor: root.logic !== null ? root.logic.currentEditor : null
+    readonly property bool componentMode: root.bench.component !== ""
+    readonly property bool taskMode: root.bench.task !== ""
+    readonly property var progress: root.bench.opening ?? ({})
+    readonly property bool opening: logicLoader.status !== Loader.Ready
+                                    || ((root.progress.step ?? "") !== "" && root.progress.done !== true)
 
-    width: 1280
-    height: 800
-    minimumWidth: 960
-    minimumHeight: 600
+    objectName: "logicWindow"
+    width: Theme.size.editWindowWidth
+    height: Theme.size.editWindowHeight
+    minimumWidth: Theme.size.windowMinWidth
+    minimumHeight: Theme.size.windowMinHeight
     visible: false
     title: (root.bench.dirtyCount > 0 ? "*" : "")
-           + (root.bench.component !== "" ? qsTr("%1 — Component").arg(root.bench.name)
-                                          : qsTr("%1 — Logic").arg(root.bench.name))
+           + (root.componentMode ? qsTr("%1 — Component").arg(root.bench.name)
+              : root.taskMode ? qsTr("%1 — Task").arg(root.bench.name)
+              : qsTr("%1 — Logic").arg(root.bench.name))
     color: Theme.glass.base
 
     onClosing: close => {
@@ -57,25 +64,10 @@ Window {
         }
     }
 
-    RecordingPicker {
-        id: recordingPicker
-
-        objectName: "recordingPicker"
-        onRecordingChosen: file => root.bench.runOnRecording(file)
-    }
-
     AmbientBackdrop {
-        id: ambience
-
-        readonly property Backdrop origin: Backdrops.forWindow(root)
-
         objectName: "logicAmbience"
         z: -1
         anchors.fill: parent
-        kind: origin !== null ? origin.kind : "studio"
-        source: origin !== null ? origin.url : ""
-        screenRect: origin !== null ? origin.monitor : Qt.rect(0, 0, 0, 0)
-        brightest: origin !== null ? origin.brightness : -1
     }
 
     WindowChrome {
@@ -93,6 +85,7 @@ Window {
         id: titleBarItem
 
         window: root
+        searchShown: false
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
@@ -115,19 +108,26 @@ Window {
 
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.space.md
+                spacing: Theme.space.sm
+
+                Tile {
+                    anchors.verticalCenter: parent.verticalCenter
+                    small: true
+                    iconName: root.componentMode ? "workflow" : root.taskMode ? "list" : "layers"
+                    tone: root.componentMode ? "teal" : "slate"
+                }
 
                 Text {
                     objectName: "profileName"
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, Math.max(0, actions.x - Theme.space.lg - saveState.width
-                                                            - titleRow.spacing))
+                    width: Math.min(implicitWidth, Math.max(0, (modes.visible ? modes.x : actions.x) - Theme.space.lg
+                                                            - saveState.width - Theme.size.tileSmall
+                                                            - 3 * titleRow.spacing))
                     textFormat: Text.PlainText
-                    text: root.bench.name
+                    text: root.componentMode ? qsTr("Component: %1").arg(root.bench.name) : root.bench.name
                     elide: Text.ElideRight
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.body.size
-                    font.weight: Font.DemiBold
+                    font: Theme.type.head.font
                 }
 
                 Text {
@@ -136,75 +136,70 @@ Window {
                     objectName: "saveState"
                     anchors.verticalCenter: parent.verticalCenter
                     textFormat: Text.PlainText
-                    text: root.bench.locked ? qsTr("Read only")
-                                            : root.bench.dirtyCount > 0 ? qsTr("Not saved") : qsTr("Saved")
+                    text: root.opening ? qsTr("Reading…")
+                          : root.bench.locked ? qsTr("Read only")
+                          : root.bench.dirtyCount > 0 ? qsTr("Not saved") : qsTr("Saved")
                     color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.cap.font
                 }
+            },
+            SegmentedControl {
+                id: modes
+
+                objectName: "logicModes"
+                anchors.verticalCenter: parent.verticalCenter
+                x: Math.max(titleRow.width + Theme.space.lg,
+                            Math.min((parent.width - width) / 2, actions.x - width - Theme.space.lg))
+                visible: root.taskMode
+                small: true
+                model: [{ text: qsTr("Logic"), icon: "workflow" },
+                        { text: qsTr("Vision"), icon: "scan", enabled: false,
+                          reason: qsTr("A task uses the pictures and regions of the profile it runs with; edit them from that profile") }]
+                currentIndex: 0
+                Accessible.name: qsTr("Edit the logic or the vision resources")
             },
             Row {
                 id: actions
 
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.space.xs
+                spacing: Theme.space.sm
 
-                ToolbarButton {
+                Select {
+                    id: phoneSelect
+
+                    readonly property int chosen: root.bench.phones.findIndex(phone => phone.serial === root.bench.phone)
+
+                    objectName: "phoneSelect"
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: root.taskMode
+                    width: Theme.size.selectWidth - Theme.space.xl
+                    dense: true
+                    enabled: count > 0
+                    model: root.bench.phones
+                    textRole: "name"
+                    currentIndex: chosen
+                    shownText: count > 0 ? currentText : qsTr("No phone is mirroring")
+                    Accessible.name: qsTr("Phone to run the logic on")
+                    onActivated: index => root.bench.phone = root.bench.phones[index].serial
+                }
+
+                Button {
                     objectName: "runAgain"
                     anchors.verticalCenter: parent.verticalCenter
+                    visible: root.taskMode
+                    small: true
                     iconName: "play"
                     text: qsTr("Run")
-                    Accessible.description: root.bench.runNote
+                    toolTip: root.bench.runNote
                     enabled: root.bench.canRun
                     onClicked: root.bench.run()
                 }
 
                 ToolbarButton {
-                    objectName: "runOnRecording"
-                    anchors.verticalCenter: parent.verticalCenter
-                    iconName: "flask-conical"
-                    text: qsTr("Run on a recording…")
-                    enabled: root.bench.hasLogic && root.bench.task === "" && !root.bench.replaying
-                    onClicked: recordingPicker.ask(root.bench.recordingsFolder())
-                }
-
-                ToolbarButton {
-                    objectName: "recordRun"
-                    anchors.verticalCenter: parent.verticalCenter
-                    iconName: "record"
-                    visible: root.bench.task === "" && root.bench.component === ""
-                    enabled: root.bench.canRecord || root.bench.recording
-                    selected: root.bench.recording
-                    text: root.bench.recording ? qsTr("Stop recording · %1").arg(root.bench.recordElapsed) : qsTr("Record a run")
-                    Accessible.description: root.bench.recordWhy
-                    onClicked: root.bench.toggleRecording()
-                }
-
-                ToolbarButton {
-                    objectName: "runLastRecording"
-                    anchors.verticalCenter: parent.verticalCenter
-                    iconName: "play"
-                    visible: root.bench.lastRecording !== "" && !root.bench.recording
-                    text: qsTr("Run on what was just recorded")
-                    Accessible.description: root.bench.lastRecordingNote
-                    enabled: !root.bench.replaying
-                    onClicked: root.bench.runOnLatestRecording()
-                }
-
-                ToolbarButton {
-                    objectName: "debug"
-                    anchors.verticalCenter: parent.verticalCenter
-                    iconName: "activity"
-                    visible: root.bench.task === ""
-                    text: root.bench.debugging ? qsTr("Stop debugging") : qsTr("Debug")
-                    selected: root.bench.debugging
-                    onClicked: root.bench.debug(!root.bench.debugging)
-                }
-
-                ToolbarButton {
                     objectName: "undo"
                     anchors.verticalCenter: parent.verticalCenter
-                    iconName: "undo-2"
+                    iconName: "undo"
                     text: qsTr("Undo")
                     shortcut: "Ctrl+Z"
                     enabled: root.logic !== null && root.logic.canUndo
@@ -217,7 +212,7 @@ Window {
                 ToolbarButton {
                     objectName: "redo"
                     anchors.verticalCenter: parent.verticalCenter
-                    iconName: "redo-2"
+                    iconName: "redo"
                     text: qsTr("Redo")
                     shortcut: "Ctrl+Y"
                     enabled: root.logic !== null && root.logic.canRedo
@@ -227,58 +222,15 @@ Window {
                     }
                 }
 
-                Select {
-                    id: phoneSelect
-
-                    readonly property int chosen: root.bench.phones.findIndex(phone => phone.serial === root.bench.phone)
-
-                    objectName: "phoneSelect"
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: root.bench.component === ""
-                    width: Theme.size.fieldWidth
-                    enabled: count > 0
-                    model: root.bench.phones
-                    textRole: "name"
-                    currentIndex: chosen
-                    shownText: count > 0 ? currentText : qsTr("No phone is mirroring")
-                    Accessible.name: qsTr("Phone to run the logic on")
-                    onActivated: index => root.bench.phone = root.bench.phones[index].serial
-                }
-
                 ToolbarButton {
-                    id: moreButton
-
-                    objectName: "more"
+                    objectName: "debug"
                     anchors.verticalCenter: parent.verticalCenter
-                    iconName: "ellipsis"
-                    text: qsTr("More")
-                    onClicked: moreMenu.open()
-
-                    Menu {
-                        id: moreMenu
-
-                        x: moreButton.width - width
-                        y: moreButton.height + Theme.space.xs
-
-                        MenuItem {
-                            objectName: "openFolder"
-                            iconName: "folder-open"
-                            text: qsTr("Open folder")
-                            onTriggered: root.bench.openFolder()
-                        }
-
-                        MenuItem {
-                            objectName: "openExternal"
-                            iconName: "share"
-                            text: qsTr("Open in external editor")
-                            onTriggered: root.bench.openExternal()
-                        }
-                    }
-                }
-
-                Item {
-                    width: Theme.space.xs
-                    height: 1
+                    visible: !root.taskMode
+                    showText: true
+                    iconName: "activity"
+                    text: qsTr("Debug")
+                    selected: root.bench.debugging
+                    onClicked: root.bench.debug(!root.bench.debugging)
                 }
 
                 Button {
@@ -304,6 +256,100 @@ Window {
                         }
                     }
                 }
+
+                ToolbarButton {
+                    id: moreButton
+
+                    objectName: "more"
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "dots"
+                    text: qsTr("More")
+                    onClicked: moreMenu.open()
+
+                    Menu {
+                        id: moreMenu
+
+                        x: moreButton.width - width
+                        y: moreButton.height + Theme.space.xs
+
+                        MenuItem {
+                            objectName: "openFolder"
+                            iconName: "folder"
+                            text: qsTr("Open folder")
+                            onTriggered: root.bench.openFolder()
+                        }
+
+                        MenuItem {
+                            objectName: "openExternal"
+                            iconName: "external-link"
+                            text: qsTr("Open in external editor")
+                            onTriggered: root.bench.openExternal()
+                        }
+                    }
+                }
+            }
+        ]
+    }
+
+    Workbench {
+        objectName: "logicPlaceholder"
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: frame.bottom
+        anchors.bottom: parent.bottom
+        visible: logicLoader.status !== Loader.Ready
+        barShown: false
+        islands: true
+        leftOpen: true
+
+        leftContent: [
+            Column {
+                x: Theme.space.md + Theme.space.xxs
+                width: parent.width - 2 * x
+                topPadding: Theme.space.md
+                spacing: Theme.space.sm
+
+                Text {
+                    textFormat: Text.PlainText
+                    text: qsTr("Files")
+                    color: Theme.colors.textTertiary
+                    font: Theme.type.micro.font
+                }
+
+                Repeater {
+                    model: 4
+
+                    delegate: Skeleton {
+                        width: parent.width
+                        height: Theme.size.skeletonLine
+                    }
+                }
+            }
+        ]
+
+        sidebarContent: [
+            Column {
+                x: Theme.space.md + Theme.space.xxs
+                width: parent.width - 2 * x
+                topPadding: Theme.space.md
+                spacing: Theme.space.sm
+
+                Text {
+                    textFormat: Text.PlainText
+                    text: qsTr("Run")
+                    color: Theme.colors.textTertiary
+                    font: Theme.type.micro.font
+                }
+
+                Skeleton {
+                    width: parent.width
+                    height: Theme.size.skeletonPicture
+                }
+
+                Skeleton {
+                    width: parent.width / 2
+                    height: Theme.size.skeletonLine
+                }
             }
         ]
     }
@@ -317,9 +363,6 @@ Window {
         anchors.right: parent.right
         anchors.top: frame.bottom
         anchors.bottom: parent.bottom
-        anchors.leftMargin: Theme.glass.islandGap
-        anchors.rightMargin: Theme.glass.islandGap
-        anchors.bottomMargin: Theme.glass.islandGap
 
         sourceComponent: LogicView {
             objectName: "logicView"
@@ -329,58 +372,107 @@ Window {
         onLoaded: root.bench.logicShown()
     }
 
-    Column {
-        id: opening
+    Item {
+        id: openingCard
 
-        readonly property var progress: root.bench.opening ?? ({})
         readonly property var steps: [
             { key: "reading", text: qsTr("Reading the files") },
             { key: "compiling", text: qsTr("Compiling the blueprints") },
-            { key: "connecting", text: (opening.progress.phone ?? "") !== "" ? qsTr("Connecting to %1").arg(opening.progress.phone)
+            { key: "connecting", text: (root.progress.phone ?? "") !== "" ? qsTr("Connecting to %1").arg(root.progress.phone)
                                                                          : qsTr("Connecting to the phone") }
         ]
+        readonly property int at: Math.max(0, (root.progress.index ?? 1) - 1)
 
         objectName: "logicLoading"
         anchors.centerIn: logicLoader
-        visible: logicLoader.status !== Loader.Ready || ((opening.progress.step ?? "") !== "" && opening.progress.done !== true)
-        spacing: Theme.space.sm
+        width: Theme.size.openingCard
+        height: openingColumn.implicitHeight
+        visible: root.opening
 
-        Text {
-            textFormat: Text.PlainText
-            text: (opening.progress.name ?? "") !== "" ? qsTr("Opening %1").arg(opening.progress.name) : qsTr("Reading the logic…")
-            color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.subtitle.size
-            font.weight: Theme.type.subtitle.weight
-        }
+        Column {
+            id: openingColumn
 
-        Repeater {
-            model: (opening.progress.step ?? "") !== "" ? opening.steps : []
+            width: parent.width
+            spacing: Theme.space.md
 
-            delegate: Row {
-                id: openingStep
+            Item {
+                width: parent.width
+                height: openingTitle.implicitHeight
 
-                required property var modelData
-                required property int index
-                readonly property int at: (opening.progress.index ?? 1) - 1
-                readonly property bool done: openingStep.index < openingStep.at || opening.progress.done === true
-                readonly property bool now: openingStep.index === openingStep.at && opening.progress.done !== true
+                Text {
+                    id: openingTitle
 
-                spacing: Theme.space.sm
-
-                Icon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: openingStep.done ? "circle-check" : openingStep.now ? "loader-circle" : "circle-x"
-                    size: Theme.size.iconSmall
-                    color: openingStep.done ? Theme.colors.successText
-                           : openingStep.now ? Theme.colors.accentText : Theme.colors.textDisabled
+                    width: parent.width - openingCount.width - Theme.space.sm
+                    textFormat: Text.PlainText
+                    text: (root.progress.name ?? "") !== "" ? qsTr("Opening “%1”").arg(root.progress.name)
+                                                            : qsTr("Reading the logic…")
+                    elide: Text.ElideRight
+                    color: Theme.colors.textPrimary
+                    font: Theme.type.label.font
                 }
 
                 Text {
-                    anchors.verticalCenter: parent.verticalCenter
+                    id: openingCount
+
+                    anchors.right: parent.right
+                    visible: (root.progress.step ?? "") !== ""
                     textFormat: Text.PlainText
-                    text: openingStep.modelData.text
-                    color: openingStep.done || openingStep.now ? Theme.colors.textSecondary : Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.body.size
+                    text: qsTr("%1 / %2").arg(Math.min(openingCard.steps.length, openingCard.at + 1)).arg(openingCard.steps.length)
+                    color: Theme.colors.textTertiary
+                    font: Theme.type.cap.figures
+                }
+            }
+
+            ProgressBar {
+                width: parent.width
+                value: (root.progress.step ?? "") !== ""
+                       ? (openingCard.at + (root.progress.done === true ? 1 : 0.5)) / openingCard.steps.length : 0
+            }
+
+            Column {
+                width: parent.width
+                spacing: Theme.space.sm - Theme.space.xxs
+
+                Repeater {
+                    model: (root.progress.step ?? "") !== "" ? openingCard.steps : []
+
+                    delegate: Row {
+                        id: openingStep
+
+                        required property var modelData
+                        required property int index
+                        readonly property bool done: openingStep.index < openingCard.at || root.progress.done === true
+                        readonly property bool now: openingStep.index === openingCard.at && root.progress.done !== true
+
+                        spacing: Theme.space.sm
+
+                        Item {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Theme.size.icon
+                            height: Theme.size.icon
+
+                            Icon {
+                                anchors.centerIn: parent
+                                visible: !openingStep.now
+                                name: openingStep.done ? "okc" : "dot"
+                                color: openingStep.done ? Theme.colors.successText : Theme.colors.textDisabled
+                            }
+
+                            Spinner {
+                                anchors.centerIn: parent
+                                visible: openingStep.now
+                            }
+                        }
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
+                            text: openingStep.modelData.text
+                            color: openingStep.done ? Theme.colors.successText
+                                   : openingStep.now ? Theme.colors.textPrimary : Theme.colors.textDisabled
+                            font: Theme.type.small.font
+                        }
+                    }
                 }
             }
         }
@@ -413,7 +505,7 @@ Window {
             wrapMode: Text.Wrap
             text: qsTr("%n file(s) have changes that are not saved.", "", root.bench.dirtyCount)
             color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.body.size
+            font: Theme.type.body.font
         }
     }
 
@@ -421,8 +513,8 @@ Window {
         objectName: "logicAiCorner"
         window: "script"
         context: ({
-            selection: [root.bench.task !== "" ? "the task " + root.bench.name
-                        : root.bench.component !== "" ? "the component " + root.bench.name : root.bench.name,
+            selection: [root.taskMode ? "the task " + root.bench.name
+                        : root.componentMode ? "the component " + root.bench.name : root.bench.name,
                         root.logic !== null ? root.logic.selectionText : ""].filter(part => part !== "").join("; "),
             blueprint: root.logic !== null && root.logic.blueprint && root.logic.blueprintDocument !== null
                        ? root.logic.blueprintDocument.path : ""

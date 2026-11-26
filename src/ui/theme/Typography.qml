@@ -54,6 +54,7 @@ QtObject {
     final readonly property TextStyle monoKey: TextStyle { family: type.monoFamily; size: 12; lineHeight: 12; weight: Font.DemiBold }
     final readonly property TextStyle monoKeyLarge: TextStyle { family: type.monoFamily; size: 13; lineHeight: 13; weight: Font.DemiBold }
     final readonly property TextStyle kbd: TextStyle { family: type.monoFamily; size: 10.5; lineHeight: 10.5; weight: Font.DemiBold }
+    final readonly property TextStyle keyMini: TextStyle { family: type.monoFamily; size: 8.5; lineHeight: 8.5; weight: Font.DemiBold }
     final readonly property TextStyle code: TextStyle { family: type.monoFamily; size: 12.5; lineHeight: 21 }
     final readonly property TextStyle system: TextStyle { family: type.systemFamily; size: 13; lineHeight: 18 }
     final readonly property TextStyle systemSmall: TextStyle { family: type.systemFamily; size: 12; lineHeight: 16 }

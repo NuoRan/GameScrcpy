@@ -16,25 +16,35 @@ Item {
     property var entries: []
     property string renaming: ""
     property string renameProblem: ""
+    property bool scrolls: true
+    readonly property real wantedHeight: heading.height + (tree.adding ? nameField.height + Theme.space.xs : 0)
+                                         + files.contentHeight + (cutOffRow.visible ? cutOffRow.height : 0)
+                                         + Theme.space.xs
 
     signal opened(string path)
     signal renameFocusWanted()
 
     function iconOf(entry: var): string {
+        if (entry.folder)
+            return entry.open ? "cd" : "cr"
         switch (entry.kind) {
-        case "folder":
-            return "folder-open"
         case "code":
-            return "code-xml"
+            return "code"
         case "blueprint":
             return "workflow"
         case "image":
-            return "camera"
+            return "image"
         case "profile":
             return "keyboard"
         default:
-            return "type"
+            return "doc"
         }
+    }
+
+    function inkOf(entry: var): color {
+        if (entry.folder)
+            return Theme.colors.textTertiary
+        return entry.kind === "code" ? Theme.colors.bpText : Theme.colors.textSecondary
     }
 
     function refreshNewMenu() {
@@ -133,30 +143,32 @@ Item {
         id: heading
 
         width: parent.width
-        height: Theme.size.tab + Theme.space.xs
+        height: Theme.space.md + Theme.size.buttonTiny + Theme.space.sm - Theme.space.xxs
 
         Text {
             anchors.left: parent.left
-            anchors.leftMargin: Theme.space.lg
+            anchors.leftMargin: Theme.space.md + Theme.space.xxs
             anchors.right: addButton.left
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenter: addButton.verticalCenter
             textFormat: Text.PlainText
             text: qsTr("Files")
             elide: Text.ElideRight
             color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.micro.size
-            font.weight: Theme.type.micro.weight
+            font: Theme.type.micro.font
         }
 
-        ToolbarButton {
+        Button {
             id: addButton
 
             objectName: "newFile"
             anchors.right: parent.right
-            anchors.rightMargin: Theme.space.xs
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.rightMargin: Theme.space.md + Theme.space.xxs
+            y: Theme.space.md
+            tiny: true
+            tone: "ghost"
             iconName: "plus"
-            text: qsTr("New file")
+            description: qsTr("New file")
+            toolTip: description
             onClicked: tree.openNewMenu()
         }
     }
@@ -191,8 +203,11 @@ Item {
         anchors.right: parent.right
         anchors.top: tree.adding ? nameField.bottom : heading.bottom
         anchors.topMargin: tree.adding ? Theme.space.xs : 0
-        anchors.bottom: cutOffRow.visible ? cutOffRow.top : treeFooter.top
+        anchors.bottom: cutOffRow.visible ? cutOffRow.top : parent.bottom
+        anchors.leftMargin: Theme.space.sm
+        anchors.rightMargin: Theme.space.sm
         clip: true
+        interactive: tree.scrolls
         boundsBehavior: Flickable.StopAtBounds
         model: tree.bench.files
         focus: true
@@ -218,35 +233,31 @@ Item {
             }
         }
 
-        delegate: Rectangle {
+        delegate: ListRow {
             id: row
 
             required property var modelData
-            readonly property bool current: !modelData.folder && modelData.path === tree.bench.currentPath
             readonly property bool renamingHere: tree.renaming !== "" && tree.renaming === modelData.path
 
             objectName: "fileRow"
             width: ListView.view.width
-            height: renamingHere ? Math.max(Theme.size.listItem, renameField.height + Theme.space.sm)
-                                 : Theme.size.listItem
-            color: row.current ? Theme.colors.stateSelected : rowHover.hovered ? Theme.colors.stateHover : "transparent"
-
+            height: renamingHere ? Math.max(Theme.size.treeRow, renameField.height + Theme.space.xs) : Theme.size.treeRow
+            tree: true
+            depth: row.modelData.depth
+            current: !row.modelData.folder && row.modelData.path === tree.bench.currentPath
+            iconName: tree.iconOf(row.modelData)
+            iconColor: tree.inkOf(row.modelData)
+            text: row.renamingHere ? "" : row.modelData.name
+            focusPolicy: Qt.NoFocus
             Accessible.role: row.modelData.folder ? Accessible.TreeItem : Accessible.ListItem
             Accessible.name: row.modelData.name
-
-            HoverHandler {
-                id: rowHover
-            }
-
-            TapHandler {
-                onTapped: {
-                    tree.renaming = ""
-                    files.forceActiveFocus()
-                    if (row.modelData.folder)
-                        tree.bench.toggleFolder(row.modelData.path)
-                    else
-                        tree.opened(row.modelData.path)
-                }
+            onClicked: {
+                tree.renaming = ""
+                files.forceActiveFocus()
+                if (row.modelData.folder)
+                    tree.bench.toggleFolder(row.modelData.path)
+                else
+                    tree.opened(row.modelData.path)
             }
 
             TapHandler {
@@ -260,71 +271,40 @@ Item {
                 }
             }
 
-            Row {
+            TextField {
+                id: renameField
+
+                objectName: "renameFileName"
+                x: row.leftPadding + Theme.size.icon + row.spacing
                 anchors.verticalCenter: parent.verticalCenter
-                x: Theme.space.sm + row.modelData.depth * Theme.space.lg
-                width: Math.max(0, parent.width - x - Theme.space.sm)
-                spacing: Theme.space.xs
+                width: Math.max(0, row.width - x - row.rightPadding)
+                visible: row.renamingHere
+                dense: true
+                mono: true
+                errorText: row.renamingHere ? tree.renameProblem : ""
+                Accessible.name: qsTr("New name")
 
-                Icon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: row.modelData.folder ? (row.modelData.open ? "chevron-down" : "chevron-right") : ""
-                    size: Theme.size.iconSmall
-                    color: Theme.colors.textTertiary
+                function takeFocus() {
+                    forceActiveFocus()
+                    const dot = text.lastIndexOf(".")
+                    select(0, dot > 0 ? dot : text.length)
                 }
 
-                Icon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: tree.iconOf(row.modelData)
-                    size: Theme.size.iconSmall
-                    color: row.modelData.folder ? Theme.colors.accentText : Theme.colors.textSecondary
+                onVisibleChanged: {
+                    if (!visible)
+                        return
+                    text = row.modelData.name
+                    renameField.takeFocus()
                 }
-
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(0, parent.width - 2 * (Theme.size.iconSmall + parent.spacing))
-                    visible: !row.renamingHere
-                    textFormat: Text.PlainText
-                    text: row.modelData.name
-                    elide: Text.ElideRight
-                    color: row.current ? Theme.colors.textPrimary : Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.label.size
+                onTextEdited: tree.renameProblem = ""
+                onAccepted: tree.finishRename(row.modelData.path, row.modelData.name, text)
+                onActiveFocusChanged: {
+                    if (!activeFocus && row.renamingHere && !fileMenu.visible && tree.renameProblem === "")
+                        tree.finishRename(row.modelData.path, row.modelData.name, text)
                 }
-
-                TextField {
-                    id: renameField
-
-                    objectName: "renameFileName"
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(0, parent.width - 2 * (Theme.size.iconSmall + parent.spacing))
-                    visible: row.renamingHere
-                    dense: true
-                    mono: true
-                    errorText: row.renamingHere ? tree.renameProblem : ""
-                    Accessible.name: qsTr("New name")
-
-                    function takeFocus() {
-                        forceActiveFocus()
-                        const dot = text.lastIndexOf(".")
-                        select(0, dot > 0 ? dot : text.length)
-                    }
-
-                    onVisibleChanged: {
-                        if (!visible)
-                            return
-                        text = row.modelData.name
-                        renameField.takeFocus()
-                    }
-                    onTextEdited: tree.renameProblem = ""
-                    onAccepted: tree.finishRename(row.modelData.path, row.modelData.name, text)
-                    onActiveFocusChanged: {
-                        if (!activeFocus && row.renamingHere && !fileMenu.visible && tree.renameProblem === "")
-                            tree.finishRename(row.modelData.path, row.modelData.name, text)
-                    }
-                    Keys.onEscapePressed: {
-                        tree.renameProblem = ""
-                        tree.renaming = ""
-                    }
+                Keys.onEscapePressed: {
+                    tree.renameProblem = ""
+                    tree.renaming = ""
                 }
             }
 
@@ -346,7 +326,7 @@ Item {
 
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: treeFooter.top
+        anchors.bottom: parent.bottom
         height: cutOffText.height + 2 * Theme.space.xs
         visible: tree.bench.filesCutOff
 
@@ -360,38 +340,9 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
             text: qsTr("Not every file is listed here; open the folder in an external editor to see the rest")
-            elide: Text.ElideRight
+            wrapMode: Text.Wrap
             color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.micro.size
-            font.weight: Theme.type.micro.weight
-        }
-    }
-
-    Item {
-        id: treeFooter
-
-        anchors.bottom: parent.bottom
-        width: parent.width
-        height: externalButton.height + 2 * Theme.space.sm
-
-        Rectangle {
-            width: parent.width
-            height: Theme.size.stroke
-            color: Theme.colors.strokeSubtle
-        }
-
-        Button {
-            id: externalButton
-
-            objectName: "openExternalFooter"
-            x: Theme.space.sm
-            anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - 2 * Theme.space.sm
-            small: true
-            tone: "ghost"
-            iconName: "share"
-            text: qsTr("Open in external editor")
-            onClicked: tree.bench.openExternal()
+            font: Theme.type.cap.font
         }
     }
 
@@ -404,17 +355,28 @@ Item {
             model: tree.entries
 
             delegate: MenuItem {
+                id: newEntry
+
                 required property var modelData
 
-                objectName: "newFileMenu_" + modelData.id
-                iconName: modelData.icon
-                text: modelData.title
-                description: modelData.detail
-                onTriggered: tree.startNew(String(modelData.kind), String(modelData.path))
+                objectName: "newFileMenu_" + newEntry.modelData.id
+                iconName: newEntry.modelData.icon
+                text: newEntry.modelData.title
+                description: newEntry.modelData.detail
+                onTriggered: tree.startNew(String(newEntry.modelData.kind), String(newEntry.modelData.path))
             }
 
             onObjectAdded: (index, object) => newMenu.insertItem(index, object)
             onObjectRemoved: (index, object) => newMenu.removeItem(object)
+        }
+
+        MenuSeparator {}
+
+        MenuItem {
+            objectName: "openExternalFooter"
+            iconName: "external-link"
+            text: qsTr("Open in external editor")
+            onTriggered: tree.bench.openExternal()
         }
     }
 
@@ -425,7 +387,7 @@ Item {
 
         property string path: ""
         property string label: ""
-        property string kindIcon: "type"
+        property string kindIcon: "doc"
 
         onClosed: {
             if (tree.renaming !== "")
@@ -448,7 +410,7 @@ Item {
 
         MenuItem {
             objectName: "fileMenuDelete"
-            iconName: "trash-2"
+            iconName: "trash"
             text: qsTr("Delete…")
             onTriggered: tree.startDeleting(fileMenu.path, fileMenu.label)
         }
@@ -458,9 +420,16 @@ Item {
 
         MenuItem {
             objectName: "fileMenuReveal"
-            iconName: "folder-open"
+            iconName: "folder"
             text: qsTr("Show in folder")
             onTriggered: tree.bench.revealFile(fileMenu.path)
+        }
+
+        MenuItem {
+            objectName: "fileMenuExternal"
+            iconName: "external-link"
+            text: qsTr("Open in external editor")
+            onTriggered: tree.bench.openExternal()
         }
     }
 
@@ -487,7 +456,7 @@ Item {
             wrapMode: Text.Wrap
             text: qsTr("It goes to the recycle bin.")
             color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.body.size
+            font: Theme.type.body.font
         }
     }
 }

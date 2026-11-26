@@ -21,7 +21,11 @@ Item {
     property string renaming: ""
     property var blueprintFiles: null
     property var newBlueprints: []
+    property bool divided: true
+    property bool scrolls: true
+    property point addSpot: Qt.point(0, 0)
     readonly property string dragKey: "application/x-gamescrcpy-blueprint"
+    readonly property real wantedHeight: scroller.y + column.implicitHeight + Theme.space.sm
 
     signal itemActivated(var item)
     signal itemContextRequested(var item, point at)
@@ -117,7 +121,7 @@ Item {
         const made = model.addType(kind, "")
         const problem = String(made.problem ?? "")
         if (problem !== "") {
-            sidebar.showTip(problem, Qt.point(sidebar.width / 2, Theme.size.bpSection * 2))
+            sidebar.showTip(problem, Qt.point(sidebar.width / 2, Theme.size.outlineRow * 2))
             return
         }
         const madeKey = String(made.key ?? "")
@@ -149,6 +153,23 @@ Item {
         default:
             return ""
         }
+    }
+
+    function dotColor(item: var): color {
+        const type = String(item.type ?? "")
+        if (type !== "")
+            return BlueprintLook.pin(BlueprintLook.typeTone(type, String(item.container ?? "")))
+        switch (String(item.dot ?? "")) {
+        case "global":
+            return Theme.colors.bpCustomTint
+        case "event":
+            return Theme.colors.bpEventTint
+        case "variable":
+            return Theme.colors.accent
+        case "local":
+            return Theme.colors.textTertiary
+        }
+        return Theme.colors.success
     }
 
     function startDrag(payload: var, scene: point) {
@@ -191,7 +212,7 @@ Item {
 
     objectName: "bpSidebar"
     implicitWidth: Theme.size.workbenchLeft
-    implicitHeight: Theme.size.workbenchSidebar
+    implicitHeight: sidebar.wantedHeight
 
     Accessible.role: Accessible.Tree
     Accessible.name: title
@@ -267,55 +288,78 @@ Item {
         }
     }
 
-    Row {
-        id: header
+    component AddButton: T.AbstractButton {
+        id: add
 
-        x: Theme.space.md
-        y: Theme.space.sm + Theme.space.xxs
-        height: Theme.size.bpItem
-        spacing: Theme.space.sm
+        width: Theme.size.bpChip
+        height: Theme.size.bpChip
+        hoverEnabled: true
+        focusPolicy: Qt.TabFocus
 
-        Icon {
-            anchors.verticalCenter: parent.verticalCenter
-            name: sidebar.iconName
-            size: Theme.size.iconSmall
-            color: sidebar.tone !== "" ? BlueprintLook.ink(sidebar.tone) : Theme.colors.accentText
+        contentItem: Item {
+            Icon {
+                anchors.centerIn: parent
+                name: "plus"
+                size: Theme.size.iconSmall
+                color: add.hovered ? Theme.colors.textPrimary : Theme.colors.textSecondary
+            }
         }
 
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, sidebar.width - 2 * Theme.space.md - Theme.size.iconSmall - parent.spacing
-                                           - newButton.width - Theme.space.xs)
-            textFormat: Text.PlainText
-            text: sidebar.title
-            elide: Text.ElideRight
-            color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.label.size
-            font.weight: Font.DemiBold
+        background: StateLayer {
+            radius: Theme.radius.sm
+            hovered: add.hovered
+            pressed: add.down
         }
     }
 
-    Button {
-        id: newButton
+    Rectangle {
+        visible: sidebar.divided
+        width: parent.width
+        height: Theme.size.stroke
+        color: Theme.glass.divider
+    }
 
-        objectName: "bpNew"
-        anchors.right: parent.right
-        anchors.rightMargin: Theme.space.sm
-        anchors.verticalCenter: header.verticalCenter
-        small: true
-        tone: "ghost"
-        iconName: "plus"
-        text: qsTr("New")
-        Accessible.name: qsTr("Create a file")
-        onClicked: {
-            const ask = sidebar.blueprintFiles
-            const found = typeof ask === "function" ? (ask() ?? []) : []
-            sidebar.newBlueprints = found.length > 0
-                                    ? found
-                                    : [{ id: "none", title: qsTr("Every blueprint here already exists"), detail: "",
-                                         icon: "", path: "" }]
-            const at = newButton.mapToItem(sidebar, 0, newButton.height)
-            newMenu.popup(at.x, at.y)
+    Item {
+        id: header
+
+        width: parent.width
+        height: Theme.space.md + Theme.size.buttonTiny + Theme.space.sm - Theme.space.xxs
+
+        Text {
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.space.md + Theme.space.xxs
+            anchors.right: newButton.left
+            anchors.rightMargin: Theme.space.sm
+            anchors.verticalCenter: newButton.verticalCenter
+            textFormat: Text.PlainText
+            text: sidebar.title
+            elide: Text.ElideRight
+            color: Theme.colors.textTertiary
+            font: Theme.type.micro.font
+        }
+
+        Button {
+            id: newButton
+
+            objectName: "bpNew"
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.space.md + Theme.space.xxs
+            y: Theme.space.md
+            tiny: true
+            tone: "ghost"
+            iconName: "plus"
+            description: qsTr("Create a file")
+            toolTip: description
+            onClicked: {
+                const ask = sidebar.blueprintFiles
+                const found = typeof ask === "function" ? (ask() ?? []) : []
+                sidebar.newBlueprints = found.length > 0
+                                        ? found
+                                        : [{ id: "none", title: qsTr("Every blueprint here already exists"), detail: "",
+                                             icon: "", path: "" }]
+                const at = newButton.mapToItem(sidebar, 0, newButton.height)
+                newMenu.popup(at.x, at.y)
+            }
         }
     }
 
@@ -334,14 +378,16 @@ Item {
                 model: sidebar.newBlueprints
 
                 delegate: MenuItem {
+                    id: newBlueprint
+
                     required property var modelData
 
-                    objectName: "bpNewBlueprint_" + String(modelData.id ?? "")
-                    iconName: String(modelData.icon ?? "")
-                    text: String(modelData.title ?? "")
-                    description: String(modelData.detail ?? "")
-                    enabled: String(modelData.path ?? "") !== ""
-                    onTriggered: sidebar.blueprintFileChosen(String(modelData.path ?? ""))
+                    objectName: "bpNewBlueprint_" + String(newBlueprint.modelData.id ?? "")
+                    iconName: String(newBlueprint.modelData.icon ?? "")
+                    text: String(newBlueprint.modelData.title ?? "")
+                    description: String(newBlueprint.modelData.detail ?? "")
+                    enabled: String(newBlueprint.modelData.path ?? "") !== ""
+                    onTriggered: sidebar.blueprintFileChosen(String(newBlueprint.modelData.path ?? ""))
                 }
 
                 onObjectAdded: (index, object) => blueprintMenu.insertItem(index, object)
@@ -367,14 +413,14 @@ Item {
 
         MenuItem {
             objectName: "bpNewCode"
-            iconName: "code-xml"
+            iconName: "code"
             text: qsTr("Code")
             onTriggered: sidebar.newRequested("code")
         }
 
         MenuItem {
             objectName: "bpNewCodeLibrary"
-            iconName: "code-xml"
+            iconName: "code"
             text: qsTr("Code function library")
             onTriggered: sidebar.newRequested("codeLibrary")
         }
@@ -383,10 +429,11 @@ Item {
     Flickable {
         id: scroller
 
-        y: header.y + header.height + Theme.space.xs
+        y: header.height
         width: parent.width
         height: parent.height - y
-        contentHeight: column.implicitHeight + Theme.space.md
+        contentHeight: column.implicitHeight + Theme.space.sm
+        interactive: sidebar.scrolls
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
@@ -414,13 +461,19 @@ Item {
                     Item {
                         objectName: "bpSection_" + section.key
                         width: parent.width
-                        height: Theme.size.bpSection
+                        height: Theme.size.outlineRow
 
                         Accessible.role: Accessible.Button
                         Accessible.name: section.modelData.title ?? ""
                         Accessible.checkable: true
                         Accessible.checked: !section.closed
                         Accessible.onPressAction: sidebar.toggleSection(section.key)
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Theme.radius.md
+                            color: sectionArea.containsMouse ? Theme.colors.stateHover : "transparent"
+                        }
 
                         MouseArea {
                             id: sectionArea
@@ -432,75 +485,54 @@ Item {
                         }
 
                         Row {
-                            x: Theme.space.xs
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: Theme.space.xs
-                            spacing: Theme.space.xs
+                            x: Theme.space.md - Theme.space.xxs
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: Theme.space.sm
 
                             Icon {
                                 anchors.verticalCenter: parent.verticalCenter
-                                name: "chevron-down"
-                                size: Theme.size.iconSmall - Theme.space.xs - Theme.space.xxs
-                                rotation: section.closed ? -90 : 0
-                                color: sectionArea.containsMouse ? Theme.colors.textSecondary : Theme.colors.textTertiary
+                                name: section.closed ? "cr" : "cd"
+                                color: Theme.colors.textTertiary
                             }
 
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 textFormat: Text.PlainText
                                 text: section.modelData.title ?? ""
-                                color: sectionArea.containsMouse ? Theme.colors.textSecondary : Theme.colors.textTertiary
-                                font.pixelSize: Theme.type.micro.size
-                                font.weight: Theme.type.micro.weight
+                                color: Theme.colors.textSecondary
+                                font: Theme.type.capStrong.font
                             }
                         }
 
                         Text {
                             anchors.right: parent.right
-                            anchors.rightMargin: Theme.space.sm
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: Theme.space.xs
+                            anchors.rightMargin: Theme.space.md - Theme.space.xxs
+                            anchors.verticalCenter: parent.verticalCenter
                             visible: !section.canAdd && text !== ""
                             textFormat: Text.PlainText
                             text: section.modelData.count ?? ""
                             color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.micro.size
+                            font: Theme.type.cap.figures
                         }
 
-                        T.AbstractButton {
+                        AddButton {
                             id: add
 
                             objectName: "bpAdd_" + section.key
                             anchors.right: parent.right
                             anchors.rightMargin: Theme.space.xs
-                            anchors.bottom: parent.bottom
+                            anchors.verticalCenter: parent.verticalCenter
                             visible: section.canAdd
-                            width: Theme.size.bpChip
-                            height: Theme.size.bpChip
-                            hoverEnabled: true
-                            focusPolicy: Qt.TabFocus
                             Accessible.name: qsTr("Add to “%1”").arg(section.modelData.title ?? "")
-                            onClicked: sidebar.addTo(section.key)
+                            onClicked: {
+                                sidebar.addSpot = add.mapToItem(null, add.width + Theme.space.sm, 0)
+                                sidebar.addTo(section.key)
+                            }
                             onHoveredChanged: {
                                 if (add.hovered)
                                     sidebar.showTip(add.Accessible.name, add.mapToItem(sidebar, add.width / 2, 0))
                                 else
                                     sidebar.hideTip()
-                            }
-
-                            contentItem: Item {
-                                Icon {
-                                    anchors.centerIn: parent
-                                    name: "plus"
-                                    size: Theme.size.iconSmall - Theme.space.xxs
-                                    color: add.hovered ? Theme.colors.textPrimary : Theme.colors.textTertiary
-                                }
-                            }
-
-                            background: StateLayer {
-                                radius: Theme.radius.xs
-                                hovered: add.hovered
-                                pressed: add.down
                             }
                         }
                     }
@@ -529,13 +561,12 @@ Item {
                                 width: parent.width
                                 topPadding: Theme.space.sm
                                 bottomPadding: Theme.space.xxs
-                                leftPadding: Theme.space.xs + Theme.space.xxs
+                                leftPadding: Theme.size.treeIndent
                                 textFormat: Text.PlainText
                                 text: entry.category
                                 elide: Text.ElideRight
                                 color: Theme.colors.textTertiary
-                                font.pixelSize: Theme.type.micro.size
-                                font.weight: Theme.type.micro.weight
+                                font: Theme.type.micro.font
                             }
 
                             Item {
@@ -549,7 +580,7 @@ Item {
 
                                 objectName: "bpItem_" + section.key + "_" + entry.key
                                 width: parent.width
-                                height: Theme.size.bpItem
+                                height: Theme.size.outlineRow
 
                                 Accessible.role: Accessible.TreeItem
                                 Accessible.name: entry.modelData.title ?? ""
@@ -557,7 +588,7 @@ Item {
 
                                 Rectangle {
                                     anchors.fill: parent
-                                    radius: Theme.radius.sm
+                                    radius: Theme.radius.md
                                     color: itemRow.chosen ? Theme.colors.stateSelected
                                            : itemGrip.containsMouse ? Theme.colors.stateHover : "transparent"
                                 }
@@ -583,38 +614,37 @@ Item {
                                     }
                                 }
 
-                                Row {
-                                    x: Theme.space.xs + Theme.space.xxs
+                                Item {
+                                    x: Theme.space.sm - Theme.space.xxs
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: parent.width - x - Theme.space.sm
-                                    spacing: Theme.space.xs + Theme.space.xxs
+                                    width: Theme.size.iconSmall
+                                    height: width
+                                    visible: entry.members.length > 0
 
-                                    Item {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: Theme.size.iconSmall - Theme.space.xs
-                                        height: width
-
-                                        Icon {
-                                            anchors.centerIn: parent
-                                            visible: entry.members.length > 0
-                                            name: "chevron-right"
-                                            size: parent.width
-                                            rotation: entry.open ? 90 : 0
-                                            color: Theme.colors.textTertiary
-                                        }
-
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            anchors.margins: -Theme.space.xs
-                                            enabled: entry.members.length > 0
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: sidebar.toggleItem(section.key + "/" + entry.key)
-                                        }
+                                    Icon {
+                                        anchors.centerIn: parent
+                                        name: entry.open ? "cd" : "cr"
+                                        size: Theme.size.iconSmall
+                                        color: Theme.colors.textTertiary
                                     }
 
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        anchors.margins: -Theme.space.xs
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: sidebar.toggleItem(section.key + "/" + entry.key)
+                                    }
+                                }
+
+                                Row {
+                                    x: Theme.size.treeIndent
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width - x - Theme.space.md + Theme.space.xxs
+                                    spacing: Theme.space.sm
+
                                     Item {
                                         anchors.verticalCenter: parent.verticalCenter
-                                        width: Theme.size.iconSmall
+                                        width: Theme.size.icon
                                         height: width
                                         visible: (entry.modelData.icon ?? "") !== "" || (entry.modelData.dot ?? "") !== ""
 
@@ -622,22 +652,17 @@ Item {
                                             anchors.centerIn: parent
                                             visible: (entry.modelData.dot ?? "") === ""
                                             name: entry.modelData.icon ?? ""
-                                            size: Theme.size.iconSmall - Theme.space.xxs
-                                            color: Theme.colors.textTertiary
+                                            color: Theme.colors.textSecondary
                                         }
 
                                         Rectangle {
                                             anchors.centerIn: parent
                                             readonly property string kind: entry.modelData.dot ?? ""
                                             visible: kind !== ""
-                                            width: Theme.size.bpPin
+                                            width: Theme.size.bpMemberMark
                                             height: width
-                                            radius: kind === "event" ? Theme.radius.xs / 2 : width / 2
-                                            color: kind === "global" ? Theme.colors.bpCustomInk
-                                                 : kind === "event" ? Theme.colors.bpEventInk
-                                                 : kind === "variable" ? Theme.colors.accent
-                                                 : kind === "local" ? Theme.colors.textTertiary
-                                                 : Theme.colors.success
+                                            radius: kind === "event" ? Theme.size.stroke : width / 2
+                                            color: sidebar.dotColor(entry.modelData)
                                         }
                                     }
 
@@ -647,10 +672,8 @@ Item {
                                         objectName: "bpRename_" + section.key + "_" + entry.key
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: parent.width - x
-                                        height: Theme.size.bpItem - Theme.space.xxs
                                         visible: itemRow.renamingHere
                                         dense: true
-                                        font.pixelSize: Theme.type.caption.size
                                         Accessible.name: qsTr("New name")
                                         onVisibleChanged: {
                                             if (!visible)
@@ -681,9 +704,8 @@ Item {
                                         text: entry.modelData.title ?? ""
                                         elide: Text.ElideRight
                                         color: entry.modelData.disabled === true ? Theme.colors.textDisabled
-                                               : itemGrip.containsMouse || itemRow.chosen ? Theme.colors.textPrimary
-                                                                                          : Theme.colors.textSecondary
-                                        font.pixelSize: Theme.type.caption.size
+                                                                                 : Theme.colors.textPrimary
+                                        font: Theme.type.small.font
                                     }
                                 }
 
@@ -691,13 +713,13 @@ Item {
                                     id: itemBadge
 
                                     anchors.right: parent.right
-                                    anchors.rightMargin: Theme.space.sm
+                                    anchors.rightMargin: Theme.space.md - Theme.space.xxs
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: text !== "" && !itemRow.renamingHere
                                     textFormat: Text.PlainText
                                     text: entry.modelData.badge ?? ""
                                     color: Theme.colors.textTertiary
-                                    font.pixelSize: Theme.type.micro.size
+                                    font: Theme.type.cap.font
                                 }
                             }
 
@@ -712,14 +734,14 @@ Item {
 
                                     objectName: "bpMember_" + section.key + "_" + entry.key + "_" + (modelData.key ?? "")
                                     width: entry.width
-                                    height: Theme.size.bpMember
+                                    height: Theme.size.outlineRow
 
                                     Accessible.role: Accessible.TreeItem
                                     Accessible.name: modelData.title ?? ""
 
                                     Rectangle {
                                         anchors.fill: parent
-                                        radius: Theme.radius.sm
+                                        radius: Theme.radius.md
                                         color: memberGrip.containsMouse ? Theme.colors.stateHover : "transparent"
                                     }
 
@@ -743,20 +765,20 @@ Item {
                                     }
 
                                     Rectangle {
-                                        x: Theme.space.x4l - Theme.space.sm
+                                        x: Theme.size.treeIndentDeep + (Theme.size.icon - width) / 2
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: Theme.size.bpMemberMark
                                         height: width
                                         radius: member.kind === "state" || member.kind === "function" ? width / 2
-                                                                                                        : Theme.radius.xs / 2
+                                                                                                        : Theme.size.stroke
                                         color: {
                                             switch (member.kind) {
                                             case "state":
                                                 return Theme.colors.success
                                             case "event":
-                                                return Theme.colors.bpEventInk
+                                                return Theme.colors.bpEventTint
                                             case "function":
-                                                return Theme.colors.bpActionInk
+                                                return Theme.colors.bpActionTint
                                             default:
                                                 return Theme.colors.textSecondary
                                             }
@@ -764,27 +786,27 @@ Item {
                                     }
 
                                     Text {
-                                        x: Theme.space.x4l + Theme.space.xs
+                                        x: Theme.size.treeIndentDeep + Theme.size.icon + Theme.space.sm
                                         width: parent.width - x - memberKind.implicitWidth - 2 * Theme.space.sm
                                         anchors.verticalCenter: parent.verticalCenter
                                         textFormat: Text.PlainText
                                         text: member.modelData.title ?? ""
                                         elide: Text.ElideRight
-                                        color: memberGrip.containsMouse ? Theme.colors.textPrimary : Theme.colors.textSecondary
-                                        font.pixelSize: Theme.type.caption.size
+                                        color: Theme.colors.textPrimary
+                                        font: Theme.type.small.font
                                     }
 
                                     Text {
                                         id: memberKind
 
                                         anchors.right: parent.right
-                                        anchors.rightMargin: Theme.space.sm
+                                        anchors.rightMargin: Theme.space.md - Theme.space.xxs
                                         anchors.verticalCenter: parent.verticalCenter
                                         textFormat: Text.PlainText
                                         text: (member.modelData.badge ?? "") !== "" ? member.modelData.badge
                                                                                     : BlueprintLook.memberKindName(member.kind)
                                         color: Theme.colors.textTertiary
-                                        font.pixelSize: Theme.type.micro.size
+                                        font: Theme.type.cap.font
                                     }
                                 }
                             }
@@ -808,7 +830,7 @@ Item {
         model: sidebar.model
     }
 
-    Rectangle {
+    Item {
         id: ghost
 
         property var payload: null
@@ -819,15 +841,25 @@ Item {
         visible: Drag.active
         z: 1
         width: ghostRow.implicitWidth + 2 * Theme.space.md
-        height: Theme.size.chip
-        radius: Theme.radius.md
-        color: Theme.colors.bgElevated
-        border.width: Theme.size.focusRing
-        border.color: Theme.colors.accent
+        height: Theme.size.chipLarge
 
         Drag.keys: [sidebar.dragKey]
         Drag.hotSpot.x: Theme.space.md
         Drag.hotSpot.y: height / 2
+
+        GlassPanel {
+            anchors.fill: parent
+            level: GlassPanel.Thick
+            radius: height / 2
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: height / 2
+            color: "transparent"
+            border.width: Theme.size.strokeBold
+            border.color: Theme.colors.accent
+        }
 
         Row {
             id: ghostRow
@@ -848,7 +880,7 @@ Item {
                 textFormat: Text.PlainText
                 text: ghost.label
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.label.size
+                font: Theme.type.smallMedium.font
             }
         }
     }

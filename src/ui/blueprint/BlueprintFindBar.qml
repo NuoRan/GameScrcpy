@@ -20,7 +20,7 @@ Item {
 
     objectName: "bpFindBar"
     width: Theme.size.bpFind
-    implicitHeight: column.implicitHeight
+    implicitHeight: column.implicitHeight + 2 * Theme.size.menuPadding
 
     Accessible.role: Accessible.Pane
     Accessible.name: qsTr("Find in the blueprint")
@@ -63,25 +63,31 @@ Item {
     }
 
     PopupSurface {
-        anchors.fill: column
+        anchors.fill: parent
     }
 
     Column {
         id: column
 
-        width: bar.width
+        x: Theme.size.menuPadding
+        y: Theme.size.menuPadding
+        width: bar.width - 2 * x
 
-        Item {
+        Row {
             width: column.width
-            height: Theme.size.control + 2 * Theme.space.sm
+            leftPadding: Theme.space.xxs
+            rightPadding: Theme.space.xxs
+            topPadding: Theme.space.xxs
+            bottomPadding: Theme.space.sm - Theme.space.xxs
+            spacing: Theme.space.xs
 
             SearchField {
                 id: field
 
                 objectName: "bpFindField"
-                x: Theme.space.sm
                 anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - x - close.width - 2 * Theme.space.sm
+                width: parent.width - parent.leftPadding - parent.rightPadding - close.width - parent.spacing
+                dense: true
                 placeholderText: qsTr("Find a block, a value or a name")
                 Accessible.name: qsTr("Find in the blueprint")
                 onTextChanged: bar.refresh()
@@ -96,37 +102,29 @@ Item {
                 id: close
 
                 objectName: "bpFindClose"
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.space.sm
                 anchors.verticalCenter: parent.verticalCenter
-                small: true
+                tiny: true
                 tone: "ghost"
                 iconName: "x"
                 description: qsTr("Close")
+                toolTip: description
                 focusPolicy: Qt.NoFocus
                 onClicked: bar.closed()
             }
-        }
-
-        Rectangle {
-            width: column.width
-            height: Theme.size.stroke
-            visible: bar.query !== ""
-            color: Theme.colors.strokeSubtle
         }
 
         Text {
             objectName: "bpFindEmpty"
             width: column.width
             visible: bar.query !== "" && bar.results.length === 0
-            leftPadding: Theme.space.lg
-            topPadding: Theme.space.md
-            bottomPadding: Theme.space.md
+            leftPadding: Theme.size.menuItemPadding
+            topPadding: Theme.space.sm
+            bottomPadding: Theme.space.sm
             textFormat: Text.PlainText
             text: qsTr("No block matches %1").arg(bar.query)
             elide: Text.ElideRight
             color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size
+            font: Theme.type.cap.font
         }
 
         ListView {
@@ -135,8 +133,6 @@ Item {
             width: column.width
             height: Math.min(Theme.size.bpPickerList, contentHeight)
             visible: bar.results.length > 0
-            topMargin: Theme.space.xs
-            bottomMargin: Theme.space.xs
             model: bar.results.length
             currentIndex: bar.current
             boundsBehavior: Flickable.StopAtBounds
@@ -157,24 +153,21 @@ Item {
 
                 objectName: "bpFindResult_" + index
                 width: list.width
-                height: Theme.size.paletteRow
+                height: row.detail !== "" ? Theme.size.menuItem + Theme.type.cap.lineHeight : Theme.size.menuItem
 
                 Accessible.role: Accessible.ListItem
                 Accessible.name: title + (detail !== "" ? " · " + detail : "") + " · " + page
                 Accessible.selected: bar.current === index
 
                 Rectangle {
-                    x: Theme.space.xs
-                    width: parent.width - 2 * Theme.space.xs
-                    height: parent.height
-                    radius: Theme.radius.sm
-                    color: bar.current === row.index ? Theme.colors.accentSubtle
-                           : area.pressed ? Theme.colors.statePress
-                           : area.containsMouse ? Theme.colors.stateHover : "transparent"
+                    anchors.fill: parent
+                    radius: Theme.radius.md
+                    color: bar.current === row.index || area.containsMouse ? Theme.colors.stateSelected
+                           : area.pressed ? Theme.colors.statePress : "transparent"
                 }
 
                 Column {
-                    x: Theme.space.lg
+                    x: Theme.size.menuItemPadding
                     width: pageText.x - x - Theme.space.md
                     anchors.verticalCenter: parent.verticalCenter
 
@@ -184,7 +177,7 @@ Item {
                         text: bar.marked(row.title)
                         elide: Text.ElideRight
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.label.size
+                        font: Theme.type.text13.font
                     }
 
                     Text {
@@ -194,7 +187,7 @@ Item {
                         text: bar.marked(row.detail)
                         elide: Text.ElideRight
                         color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
+                        font: Theme.type.cap.font
                     }
                 }
 
@@ -202,14 +195,14 @@ Item {
                     id: pageText
 
                     anchors.right: parent.right
-                    anchors.rightMargin: Theme.space.lg
+                    anchors.rightMargin: Theme.size.menuItemPadding
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(implicitWidth, row.width / 3)
                     textFormat: Text.PlainText
                     text: row.page
                     elide: Text.ElideRight
                     color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.cap.font
                 }
 
                 MouseArea {
@@ -228,39 +221,53 @@ Item {
             onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
         }
 
-        Rectangle {
-            width: column.width
-            height: Theme.size.stroke
-            visible: bar.query !== ""
-            color: Theme.colors.strokeSubtle
-        }
-
         Item {
             width: column.width
-            height: Theme.size.control + Theme.space.sm
+            height: Theme.space.xs + Theme.size.stroke + Theme.space.sm - Theme.space.xxs + Theme.type.cap.lineHeight
+                    + Theme.space.xxs
             visible: bar.query !== ""
+
+            Rectangle {
+                y: Theme.space.xs
+                width: parent.width
+                height: Theme.size.stroke
+                color: Theme.glass.divider
+            }
 
             Text {
                 objectName: "bpFindCount"
-                x: Theme.space.lg
-                anchors.verticalCenter: parent.verticalCenter
+                x: Theme.size.menuItemPadding
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: Theme.space.xxs
                 textFormat: Text.PlainText
                 text: qsTr("%n result(s)", "", bar.results.length)
                 color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
+                font: Theme.type.cap.font
             }
 
-            Button {
+            Text {
                 objectName: "bpFindAll"
                 anchors.right: parent.right
-                anchors.rightMargin: Theme.space.sm
-                anchors.verticalCenter: parent.verticalCenter
-                small: true
-                tone: "ghost"
-                iconName: "search"
+                anchors.rightMargin: Theme.size.menuItemPadding
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: Theme.space.xxs
+                textFormat: Text.PlainText
                 text: qsTr("Find in all blueprints")
-                focusPolicy: Qt.NoFocus
-                onClicked: bar.allRequested()
+                color: Theme.colors.accentText
+                font: allHover.hovered ? Theme.type.capMedium.font : Theme.type.cap.font
+                Accessible.role: Accessible.Button
+                Accessible.name: text
+                Accessible.onPressAction: bar.allRequested()
+
+                HoverHandler {
+                    id: allHover
+
+                    cursorShape: Qt.PointingHandCursor
+                }
+
+                TapHandler {
+                    onTapped: bar.allRequested()
+                }
             }
         }
     }

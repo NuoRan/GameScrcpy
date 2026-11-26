@@ -7,7 +7,7 @@ import GameScrcpy.Controls
 
 import "Geometry.js" as Geometry
 
-Rectangle {
+Item {
     id: timeline
 
     property var span: ({ start: 0, end: 0 })
@@ -23,7 +23,7 @@ Rectangle {
     readonly property real length: Math.max(1, (span?.end ?? 0) - begin)
     readonly property real shown: dragging ? dragAt : Math.max(begin, Math.min(begin + length, playhead))
     readonly property var rows: (lanes ?? []).length > 1 ? lanes : [{ key: "", title: qsTr("Steps") }]
-    readonly property real trackX: Theme.space.md + Theme.size.bpTrackLabel + Theme.space.md - Theme.space.xxs
+    readonly property real trackX: Theme.space.md + Theme.size.bpTrackLabel + Theme.space.sm
     readonly property real trackWidth: Math.max(1, width - trackX - Theme.space.md)
 
     signal seeked(real at)
@@ -53,194 +53,88 @@ Rectangle {
     }
 
     objectName: "bpTimeline"
-    implicitWidth: Theme.size.workbenchCode
-    implicitHeight: tracks.y + tracks.height + Theme.space.sm
-    color: Theme.colors.bgRaised
+    implicitWidth: Theme.size.workbenchCenter
+    implicitHeight: footer.y + footer.height + Theme.space.xs
 
     Accessible.role: Accessible.Slider
     Accessible.name: qsTr("Timeline")
     Accessible.description: Geometry.preciseClock(shown - begin)
 
-    Rectangle {
-        width: parent.width
-        height: Theme.size.stroke
-        color: Theme.colors.strokeSubtle
-    }
+    Row {
+        id: strip
 
-    Item {
-        id: header
-
-        width: parent.width
-        height: Theme.size.bpTimelineHeader
-
-        Row {
-            x: Theme.space.md
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.space.sm
-
-            Icon {
-                anchors.verticalCenter: parent.verticalCenter
-                name: "history"
-                size: Theme.size.iconSmall
-                color: Theme.colors.accentText
+        readonly property real cell: Theme.size.bpThumbWidth
+        readonly property int slots: Math.max(1, Math.floor((timeline.trackWidth + spacing) / (cell + spacing)))
+        readonly property var picks: {
+            const list = timeline.frames ?? []
+            const result = []
+            if (list.length === 0)
+                return result
+            for (let slot = 0; slot < slots; ++slot) {
+                const at = timeline.begin + (slot + 0.5) / slots * timeline.length
+                let best = list[0]
+                for (const frame of list) {
+                    if (Math.abs(frame.at - at) < Math.abs(best.at - at))
+                        best = frame
+                }
+                result.push({ at: best.at, source: best.source ?? "", from: timeline.begin + slot / slots
+                              * timeline.length, to: timeline.begin + (slot + 1) / slots * timeline.length })
             }
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: qsTr("Timeline")
-                color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.label.size
-                font.weight: Font.DemiBold
-            }
-
-            Text {
-                objectName: "bpTimelineClock"
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: qsTr("%1 / %2").arg(Geometry.preciseClock(timeline.shown - timeline.begin))
-                                     .arg(Geometry.preciseClock(timeline.length))
-                color: Theme.colors.textSecondary
-                font.family: Theme.type.monoFamily
-                font.pixelSize: Theme.type.caption.size
-            }
+            return result
         }
 
-        Row {
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.space.md
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.space.sm
+        objectName: "bpFrames"
+        x: timeline.trackX
+        y: Theme.space.xs
+        width: timeline.trackWidth
+        height: Theme.size.bpThumbHeight
+        spacing: Theme.space.sm - Theme.space.xxs
 
-            Button {
-                objectName: "bpLive"
-                anchors.verticalCenter: parent.verticalCenter
-                visible: !timeline.live
-                small: true
-                tone: "ghost"
-                iconName: "play"
-                text: qsTr("Back to now")
-                onClicked: timeline.liveClicked()
+        Repeater {
+            model: strip.picks
+
+            delegate: Rectangle {
+                id: thumb
+
+                required property var modelData
+                readonly property bool current: timeline.shown >= modelData.from && timeline.shown < modelData.to
+                                                || (timeline.shown >= timeline.begin + timeline.length
+                                                    && modelData.to >= timeline.begin + timeline.length)
+
+                width: strip.cell
+                height: strip.height
+                radius: Theme.radius.frame
+                color: Theme.colors.videoBackdrop
+                opacity: modelData.from > timeline.shown ? Theme.fadedOpacity : 1
+                clip: true
+
+                Image {
+                    anchors.fill: parent
+                    visible: thumb.modelData.source !== ""
+                    source: thumb.modelData.source
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    retainWhileLoading: true
+                    smooth: true
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: parent.radius
+                    visible: thumb.current
+                    color: "transparent"
+                    border.width: Theme.size.focusRing
+                    border.color: Theme.colors.accent
+                }
             }
-
-            Button {
-                objectName: "bpSaveSegment"
-                anchors.verticalCenter: parent.verticalCenter
-                small: true
-                tone: "ghost"
-                iconName: "pin"
-                text: qsTr("Keep this part")
-                toolTip: qsTr("Save the last 5 minutes so they are not lost when debugging stops")
-                onClicked: timeline.saveClicked()
-            }
-        }
-
-        Rectangle {
-            anchors.bottom: parent.bottom
-            width: parent.width
-            height: Theme.size.stroke
-            color: Theme.colors.strokeSubtle
         }
     }
 
     Column {
         id: tracks
 
-        y: header.height + Theme.space.sm + Theme.space.xxs
+        y: strip.y + strip.height + Theme.space.xs
         width: parent.width
-        spacing: Theme.space.xs
-
-        Item {
-            width: parent.width
-            height: Theme.size.bpFrames
-
-            Text {
-                x: Theme.space.md
-                width: Theme.size.bpTrackLabel
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: qsTr("Picture")
-                elide: Text.ElideRight
-                color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
-            }
-
-            Row {
-                id: strip
-
-                readonly property real cell: Math.max(Theme.size.bpThumbWidth, height * 16 / 9)
-                readonly property int slots: Math.max(1, Math.floor((timeline.trackWidth + spacing)
-                                                                    / (cell + spacing)))
-                readonly property var picks: {
-                    const list = timeline.frames ?? []
-                    const result = []
-                    if (list.length === 0)
-                        return result
-                    for (let slot = 0; slot < slots; ++slot) {
-                        const at = timeline.begin + (slot + 0.5) / slots * timeline.length
-                        let best = list[0]
-                        for (const frame of list) {
-                            if (Math.abs(frame.at - at) < Math.abs(best.at - at))
-                                best = frame
-                        }
-                        result.push({ at: best.at, source: best.source ?? "", from: timeline.begin + slot / slots
-                                      * timeline.length, to: timeline.begin + (slot + 1) / slots * timeline.length })
-                    }
-                    return result
-                }
-
-                x: timeline.trackX
-                width: timeline.trackWidth
-                height: parent.height
-                spacing: Theme.space.xs
-
-                Repeater {
-                    model: strip.picks
-
-                    delegate: Rectangle {
-                        id: thumb
-
-                        required property var modelData
-                        readonly property bool current: timeline.shown >= modelData.from && timeline.shown < modelData.to
-                                                        || (timeline.shown >= timeline.begin + timeline.length
-                                                            && modelData.to >= timeline.begin + timeline.length)
-
-                        width: (strip.width - (strip.slots - 1) * strip.spacing) / strip.slots
-                        height: strip.height
-                        radius: Theme.radius.xs
-                        color: Theme.colors.bgSunken
-                        opacity: modelData.from > timeline.shown ? Theme.disabledOpacity : 1
-                        clip: true
-
-                        Image {
-                            anchors.fill: parent
-                            visible: thumb.modelData.source !== ""
-                            source: thumb.modelData.source
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                            retainWhileLoading: true
-                            smooth: true
-                        }
-
-                        Icon {
-                            anchors.centerIn: parent
-                            visible: thumb.modelData.source === ""
-                            name: "image"
-                            size: Theme.size.iconSmall
-                            color: Theme.colors.textDisabled
-                        }
-
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: parent.radius
-                            color: "transparent"
-                            border.width: thumb.current ? Theme.size.focusRing : Theme.size.stroke
-                            border.color: thumb.current ? Theme.colors.accent : Theme.colors.strokeSubtle
-                        }
-                    }
-                }
-            }
-        }
 
         Repeater {
             model: timeline.rows
@@ -249,10 +143,11 @@ Rectangle {
                 id: lane
 
                 required property var modelData
+                required property int index
                 readonly property string key: modelData.key ?? ""
 
                 width: tracks.width
-                height: Theme.size.bpSteps
+                height: Theme.size.timelineRow
 
                 Text {
                     x: Theme.space.md
@@ -261,43 +156,51 @@ Rectangle {
                     textFormat: Text.PlainText
                     text: lane.modelData.title ?? ""
                     elide: Text.ElideRight
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
+                    color: Theme.colors.textSecondary
+                    font: Theme.type.cap.font
                 }
 
-                Repeater {
-                    model: (timeline.steps ?? []).filter(step => timeline.rows.length <= 1 || (step.lane ?? "") === lane.key)
+                Rectangle {
+                    id: track
 
-                    delegate: Rectangle {
-                        id: stepItem
+                    x: timeline.trackX
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: timeline.trackWidth
+                    height: Theme.size.timelineTrack
+                    radius: Theme.radius.sm
+                    color: Theme.glass.well
 
-                        required property var modelData
-                        readonly property bool current: timeline.shown >= modelData.start && timeline.shown <= modelData.end
+                    Repeater {
+                        model: (timeline.steps ?? []).filter(step => timeline.rows.length <= 1 || (step.lane ?? "") === lane.key)
 
-                        objectName: "bpStep"
-                        x: timeline.xOf(modelData.start)
-                        y: (lane.height - height) / 2
-                        width: Math.max(Theme.size.stroke * 2, timeline.xOf(modelData.end) - x)
-                        height: Theme.size.bpStep
-                        radius: Theme.radius.sm
-                        color: BlueprintLook.tint(modelData.tone ?? "")
-                        border.width: current ? Theme.size.focusRing : 0
-                        border.color: Theme.colors.accent
-                        clip: true
+                        delegate: Rectangle {
+                            id: stepItem
 
-                        Accessible.role: Accessible.StaticText
-                        Accessible.name: modelData.text ?? ""
+                            required property var modelData
+                            readonly property bool current: timeline.shown >= modelData.start && timeline.shown <= modelData.end
 
-                        Text {
-                            x: Theme.space.xs + Theme.space.xxs
-                            width: parent.width - 2 * x
-                            anchors.verticalCenter: parent.verticalCenter
-                            textFormat: Text.PlainText
-                            objectName: "bpStepText"
-                            text: stepItem.modelData.text ?? ""
-                            elide: Text.ElideRight
-                            color: BlueprintLook.ink(stepItem.modelData.tone ?? "")
-                            font.pixelSize: Theme.type.micro.size
+                            objectName: "bpStep"
+                            x: timeline.xOf(modelData.start) - timeline.trackX
+                            y: (track.height - height) / 2
+                            width: Math.max(Theme.size.stroke * 2, timeline.xOf(modelData.end) - timeline.trackX - x)
+                            height: Theme.size.timelineStep
+                            radius: Theme.radius.xs
+                            color: lane.index === 0 ? Theme.glass.timelineStep : Theme.glass.timelineAction
+                            border.width: current ? Theme.size.stroke : 0
+                            border.color: Theme.colors.knob
+
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: modelData.text ?? ""
+
+                            HoverHandler {
+                                id: stepHover
+                            }
+
+                            Tooltip {
+                                y: -height - Theme.space.xs
+                                text: stepItem.modelData.text ?? ""
+                                wanted: stepHover.hovered && text !== ""
+                            }
                         }
                     }
                 }
@@ -309,9 +212,9 @@ Rectangle {
         id: scrub
 
         x: timeline.trackX - Theme.size.bpPlayhead / 2
-        y: tracks.y - Theme.size.bpPlayhead
+        y: strip.y
         width: timeline.trackWidth + Theme.size.bpPlayhead
-        height: tracks.height + Theme.size.bpPlayhead
+        height: tracks.y + tracks.height - strip.y
         preventStealing: true
         cursorShape: Qt.SizeHorCursor
         onPressed: mouse => {
@@ -329,37 +232,55 @@ Rectangle {
         onCanceled: timeline.dragging = false
     }
 
-    Item {
-        id: playheadItem
-
+    Rectangle {
         objectName: "bpPlayhead"
         x: timeline.xOf(timeline.shown) - width / 2
-        y: tracks.y - Theme.size.bpPlayhead / 2
-        width: Theme.size.bpPlayhead
-        height: tracks.height + Theme.size.bpPlayhead / 2
+        y: tracks.y + (Theme.size.timelineRow - Theme.size.timelineTrack) / 2 - Theme.space.xs
+        width: Theme.size.focusRing
+        height: tracks.height - (Theme.size.timelineRow - Theme.size.timelineTrack) + 2 * Theme.space.xs
+        color: Theme.colors.accent
+    }
 
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: Theme.size.bpPlayhead / 2
-            width: Theme.size.focusRing
-            height: parent.height - y
-            color: Theme.colors.accent
+    Item {
+        id: footer
+
+        y: tracks.y + tracks.height
+        width: parent.width
+        height: Theme.size.buttonTiny
+
+        Text {
+            objectName: "bpTimelineClock"
+            x: Theme.space.md
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: qsTr("%1 / %2").arg(Geometry.preciseClock(timeline.shown - timeline.begin))
+                                 .arg(Geometry.preciseClock(timeline.length))
+            color: Theme.colors.textTertiary
+            font: Theme.type.cap.figures
         }
 
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: Theme.size.bpPlayhead + 2 * Theme.size.fieldGlow
-            height: width
-            y: -Theme.size.fieldGlow
-            radius: width / 2
-            color: Theme.colors.accentRing
+        Row {
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.space.md
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.space.sm
 
-            Rectangle {
-                anchors.centerIn: parent
-                width: Theme.size.bpPlayhead
-                height: width
-                radius: width / 2
-                color: Theme.colors.accent
+            Button {
+                objectName: "bpLive"
+                visible: !timeline.live
+                tiny: true
+                tone: "ghost"
+                text: qsTr("Back to now")
+                onClicked: timeline.liveClicked()
+            }
+
+            Button {
+                objectName: "bpSaveSegment"
+                tiny: true
+                iconName: "save"
+                text: qsTr("Keep this part")
+                toolTip: qsTr("Save the last 5 minutes so they are not lost when debugging stops")
+                onClicked: timeline.saveClicked()
             }
         }
     }

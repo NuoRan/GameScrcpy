@@ -11,6 +11,7 @@ T.Control {
     property var model: []
     property int currentIndex: 0
     property bool underline: false
+    property bool divided: true
     readonly property Item currentItem: {
         const items = row.children
         for (let index = 0; index < items.length; ++index) {
@@ -58,7 +59,7 @@ T.Control {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            visible: control.underline
+            visible: control.underline && control.divided
             height: Theme.size.stroke
             color: Theme.glass.divider
         }

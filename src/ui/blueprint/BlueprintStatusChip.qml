@@ -25,9 +25,9 @@ T.AbstractButton {
 
     objectName: "bpStatusChip"
     implicitWidth: leftPadding + implicitContentWidth + rightPadding
-    implicitHeight: Theme.size.controlSmall
-    leftPadding: Theme.space.sm
-    rightPadding: Theme.space.sm
+    implicitHeight: Theme.size.chip
+    leftPadding: Theme.size.chipPadding
+    rightPadding: Theme.size.chipPadding
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
 
@@ -36,8 +36,8 @@ T.AbstractButton {
     Accessible.description: qsTr("Compile results")
 
     background: Rectangle {
-        radius: Theme.radius.md
-        color: chip.failed ? Theme.colors.dangerSubtle : chip.warned ? Theme.colors.warningSubtle : "transparent"
+        radius: height / 2
+        color: chip.failed ? Theme.colors.dangerSubtle : chip.warned ? Theme.colors.warningSubtle : Theme.colors.successSubtle
 
         StateLayer {
             anchors.fill: parent
@@ -53,12 +53,12 @@ T.AbstractButton {
     }
 
     contentItem: Row {
-        spacing: Theme.space.xs
+        spacing: Theme.size.chipGap
 
         Icon {
             anchors.verticalCenter: parent.verticalCenter
-            name: chip.failed ? "circle-x" : chip.warned ? "triangle-alert" : "circle-check"
-            size: Theme.size.iconSmall
+            name: chip.failed ? "xc" : chip.warned ? "alert" : "okc"
+            size: Theme.size.iconTiny
             color: chip.tone
         }
 
@@ -67,9 +67,8 @@ T.AbstractButton {
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
             text: chip.summary
-            color: chip.failed || chip.warned ? chip.tone : Theme.colors.textSecondary
-            font.pixelSize: Theme.type.caption.size
-            font.weight: Font.Medium
+            color: chip.tone
+            font: Theme.type.tinyMedium.font
         }
     }
 

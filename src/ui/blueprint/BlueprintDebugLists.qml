@@ -20,7 +20,7 @@ Item {
     signal watchRemoved(string node, string pin)
 
     objectName: "bpDebugLists"
-    implicitWidth: Theme.size.workbenchSidebar
+    implicitWidth: Theme.size.debugLists
     implicitHeight: column.implicitHeight + 2 * Theme.space.sm
 
     Accessible.role: Accessible.Pane
@@ -36,7 +36,6 @@ Item {
         height: Theme.size.bpSection
 
         Row {
-            x: Theme.space.sm
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.space.xs
 
@@ -45,29 +44,14 @@ Item {
                 textFormat: Text.PlainText
                 text: heading.text
                 color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.micro.size
-                font.weight: Theme.type.micro.weight
-                font.letterSpacing: Theme.type.micro.letterSpacing
+                font: Theme.type.micro.font
             }
 
-            Rectangle {
+            Badge {
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.max(height, number.implicitWidth + 2 * Theme.space.xs)
-                height: Theme.size.badge
-                radius: height / 2
                 visible: heading.count > 0
-                color: Theme.colors.statePress
-
-                Text {
-                    id: number
-
-                    anchors.centerIn: parent
-                    textFormat: Text.PlainText
-                    text: heading.count
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.micro.size
-                    font.weight: Theme.type.micro.weight
-                }
+                neutral: true
+                text: String(heading.count)
             }
         }
     }
@@ -79,9 +63,9 @@ Item {
     Flickable {
         id: scroller
 
-        x: Theme.space.sm
+        x: Theme.space.md - Theme.space.xxs
         y: Theme.space.sm
-        width: lists.width - 2 * Theme.space.sm
+        width: lists.width - 2 * x
         height: lists.height - 2 * Theme.space.sm
         contentHeight: column.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
@@ -99,22 +83,35 @@ Item {
                 text: qsTr("Breakpoints")
                 count: lists.breakpoints.length
 
-                Button {
+                Text {
                     objectName: "bpClearBreakpoints"
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    small: true
-                    tone: "ghost"
+                    visible: lists.breakpoints.length > 0
+                    textFormat: Text.PlainText
                     text: qsTr("Remove all")
-                    enabled: lists.breakpoints.length > 0
-                    onClicked: lists.breakpointsCleared()
+                    color: clearHover.hovered ? Theme.colors.textPrimary : Theme.colors.textTertiary
+                    font: Theme.type.cap.font
+                    Accessible.role: Accessible.Button
+                    Accessible.name: text
+                    Accessible.onPressAction: lists.breakpointsCleared()
+
+                    HoverHandler {
+                        id: clearHover
+
+                        cursorShape: Qt.PointingHandCursor
+                    }
+
+                    TapHandler {
+                        onTapped: lists.breakpointsCleared()
+                    }
                 }
             }
 
             Repeater {
                 model: lists.breakpoints.length
 
-                delegate: Item {
+                delegate: ListRow {
                     id: point
 
                     required property int index
@@ -124,89 +121,22 @@ Item {
 
                     objectName: "bpBreakpointRow_" + index
                     width: column.width
-                    height: Theme.size.listItem
-
-                    Accessible.role: Accessible.ListItem
+                    height: Theme.size.treeRow
+                    current: point.paused
+                    iconName: point.paused ? "pause" : ""
+                    iconColor: Theme.colors.warningText
+                    markerSlot: !point.paused
+                    marker: point.active ? Theme.colors.danger : Theme.colors.textDisabled
+                    text: String(point.entry.title ?? "")
+                    detail: String(point.entry.pageTitle ?? "")
+                    font: Theme.type.small.font
                     Accessible.name: String(entry.title ?? "") + " · " + String(entry.pageTitle ?? "")
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Theme.radius.sm
-                        color: point.paused ? Theme.colors.accentSubtle
-                               : pointArea.pressed ? Theme.colors.statePress
-                               : pointArea.containsMouse ? Theme.colors.stateHover : "transparent"
-                    }
-
-                    Item {
-                        id: pointMark
-
-                        x: Theme.space.sm
-                        width: Theme.size.iconSmall
-                        height: parent.height
-
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: Theme.size.bpMemberMark + Theme.space.xxs
-                            height: width
-                            radius: width / 2
-                            visible: !point.paused
-                            color: point.active ? Theme.colors.danger : "transparent"
-                            border.width: Theme.size.focusRing
-                            border.color: Theme.colors.danger
-                        }
-
-                        Icon {
-                            anchors.centerIn: parent
-                            visible: point.paused
-                            name: "pause"
-                            size: Theme.size.iconSmall
-                            color: Theme.colors.accentText
-                        }
-                    }
-
-                    Row {
-                        x: pointMark.x + pointMark.width + Theme.space.sm
-                        width: point.width - x - Theme.space.sm
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: Theme.space.sm
-
-                        Text {
-                            id: pointTitle
-
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(implicitWidth, parent.width * 0.6)
-                            textFormat: Text.PlainText
-                            text: String(point.entry.title ?? "")
-                            elide: Text.ElideRight
-                            color: point.active ? Theme.colors.textPrimary : Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.label.size
-                        }
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - pointTitle.width - parent.spacing
-                            textFormat: Text.PlainText
-                            text: String(point.entry.pageTitle ?? "")
-                            elide: Text.ElideRight
-                            color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.caption.size
-                        }
-                    }
-
-                    MouseArea {
-                        id: pointArea
-
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: lists.breakpointChosen(String(point.entry.position ?? ""))
-                    }
+                    onClicked: lists.breakpointChosen(String(point.entry.position ?? ""))
                 }
             }
 
             Row {
-                x: Theme.space.sm
-                height: Theme.size.listItem
+                height: Theme.size.treeRow
                 visible: lists.breakpoints.length === 0
                 spacing: Theme.space.sm
 
@@ -216,18 +146,13 @@ Item {
                     textFormat: Text.PlainText
                     text: qsTr("No breakpoints")
                     color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.cap.font
                 }
 
                 Keycap {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "F9"
                 }
-            }
-
-            Item {
-                width: column.width
-                height: Theme.space.sm
             }
 
             Heading {
@@ -238,7 +163,7 @@ Item {
             Repeater {
                 model: lists.watches.length
 
-                delegate: Item {
+                delegate: ListRow {
                     id: watch
 
                     required property int index
@@ -252,73 +177,18 @@ Item {
 
                     objectName: "bpWatchRow_" + index
                     width: column.width
-                    height: Theme.size.listItem
-
-                    Accessible.role: Accessible.ListItem
+                    height: Theme.size.treeRow
+                    markerSlot: true
+                    marker: BlueprintLook.pin(String(watch.entry.tone ?? "any"))
+                    text: String(watch.entry.label ?? "")
+                    note: String(watch.entry.title ?? "")
+                    font: Theme.type.small.font
                     Accessible.name: String(entry.label ?? "") + " · " + String(entry.title ?? "") + " · "
                                      + (known ? value : qsTr("No value"))
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Theme.radius.sm
-                        color: watchArea.pressed ? Theme.colors.statePress
-                               : watchArea.containsMouse || drop.hovered ? Theme.colors.stateHover : "transparent"
-                    }
-
-                    MouseArea {
-                        id: watchArea
-
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: lists.watchChosen(String(watch.entry.node ?? ""))
-                    }
-
-                    Icon {
-                        id: watchMark
-
-                        x: Theme.space.sm
-                        anchors.verticalCenter: parent.verticalCenter
-                        name: "eye"
-                        size: Theme.size.iconSmall
-                        color: Theme.colors.textTertiary
-                    }
-
-                    Row {
-                        x: watchMark.x + watchMark.width + Theme.space.sm
-                        width: valueText.x - x - Theme.space.sm
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: Theme.space.sm
-
-                        Text {
-                            id: watchLabel
-
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(implicitWidth, parent.width * 0.6)
-                            textFormat: Text.PlainText
-                            text: String(watch.entry.label ?? "")
-                            elide: Text.ElideRight
-                            color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.label.size
-                        }
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Math.max(0, parent.width - watchLabel.width - parent.spacing)
-                            textFormat: Text.PlainText
-                            text: String(watch.entry.title ?? "")
-                            elide: Text.ElideRight
-                            color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.caption.size
-                        }
-                    }
+                    onClicked: lists.watchChosen(String(watch.entry.node ?? ""))
 
                     Text {
-                        id: valueText
-
                         objectName: "bpWatchValue_" + watch.index
-                        anchors.right: drop.left
-                        anchors.rightMargin: Theme.space.xs
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.min(implicitWidth, watch.width / 2)
                         textFormat: Text.PlainText
@@ -326,18 +196,14 @@ Item {
                         elide: Text.ElideLeft
                         horizontalAlignment: Text.AlignRight
                         color: watch.known ? Theme.colors.textPrimary : Theme.colors.textTertiary
-                        font.family: Theme.type.monoFamily
-                        font.pixelSize: Theme.type.caption.size
+                        font: Theme.type.mono.font
                     }
 
                     Button {
-                        id: drop
-
                         objectName: "bpWatchRemove_" + watch.index
-                        anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        opacity: watchArea.containsMouse || hovered || visualFocus ? 1 : 0
-                        small: true
+                        visible: watch.hovered || hovered || visualFocus
+                        tiny: true
                         tone: "ghost"
                         iconName: "x"
                         description: qsTr("Stop watching")
@@ -348,14 +214,13 @@ Item {
 
             Text {
                 objectName: "bpNoWatches"
-                x: Theme.space.sm
-                height: Theme.size.listItem
+                height: Theme.size.treeRow
                 visible: lists.watches.length === 0
                 verticalAlignment: Text.AlignVCenter
                 textFormat: Text.PlainText
                 text: qsTr("No watched values")
                 color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
+                font: Theme.type.cap.font
             }
         }
     }
