@@ -87,7 +87,7 @@ T.Control {
             x: target === null ? 0 : low ? bottomColumn.x + bottomPages.x + target.x : topItems.x + target.x
             y: target === null ? 0 : low ? bottomColumn.y + bottomPages.y + target.y : topItems.y + target.y
             width: target ? target.width : 0
-            height: target ? target.height : 0
+            height: target ? control.naturalItemHeight : 0
 
             Behavior on y {
                 NumberAnimation {

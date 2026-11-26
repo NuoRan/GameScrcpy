@@ -1,7 +1,7 @@
 #pragma once
 
 #include <QtCore/QObject>
-#include <QtCore/QString>
+#include <QtCore/QStringList>
 #include <QtGui/QFont>
 #include <QtQml/qqmlregistration.h>
 
@@ -14,7 +14,8 @@ class TypeFace : public QObject
 public:
     using QObject::QObject;
 
-    [[nodiscard]] static QFont make(const QString& family, double pixels, int weight, double tracking, bool tabular);
-    [[nodiscard]] Q_INVOKABLE QFont font(const QString& family, double pixels, int weight, double tracking,
+    [[nodiscard]] static QFont make(const QStringList& families, double pixels, int weight, double tracking,
+                                    bool tabular);
+    [[nodiscard]] Q_INVOKABLE QFont font(const QStringList& families, double pixels, int weight, double tracking,
                                          bool tabular) const;
 };

@@ -4,7 +4,6 @@
 #include <QDebug>
 #include <QDir>
 #include <QEvent>
-#include <QFile>
 #include <QFont>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -12,6 +11,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QVariant>
 
 #include <utility>
@@ -177,12 +177,12 @@ QString ItemDump::write(const QQuickWindow& window) const
         return {};
     }
     const QString path = QDir(m_folder).filePath(fileName(window) + QStringLiteral(".json"));
-    QFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly)) {
         return {};
     }
     const QByteArray data = QJsonDocument(itemTree(window)).toJson(QJsonDocument::Indented);
-    if (file.write(data) != data.size()) {
+    if (file.write(data) != data.size() || !file.commit()) {
         return {};
     }
     return path;

@@ -6,6 +6,7 @@ Item {
 
     property string title
     property string summary
+    property bool tabular: true
     default property alias actions: actionRow.data
 
     implicitWidth: titles.implicitWidth + actionRow.implicitWidth + Theme.space.md
@@ -23,6 +24,8 @@ Item {
         Text {
             objectName: "pageTitle"
             width: parent.width
+            topPadding: Theme.type.display.above
+            bottomPadding: Theme.type.display.below
             textFormat: Text.PlainText
             text: header.title
             color: Theme.colors.textPrimary
@@ -38,12 +41,14 @@ Item {
             objectName: "pageSummary"
             width: parent.width
             visible: text !== ""
+            topPadding: Theme.type.smallLine.above
+            bottomPadding: Theme.type.smallLine.below
             textFormat: Text.PlainText
             text: header.summary
             color: Theme.colors.textTertiary
-            font: Theme.type.small.figures
+            font: header.tabular ? Theme.type.smallLine.figures : Theme.type.smallLine.font
             lineHeightMode: Text.FixedHeight
-            lineHeight: Theme.type.small.lineHeight
+            lineHeight: Theme.type.smallLine.lineHeight
             elide: Text.ElideRight
         }
     }
@@ -53,6 +58,6 @@ Item {
 
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        spacing: Theme.space.sm
+        spacing: Theme.space.md
     }
 }

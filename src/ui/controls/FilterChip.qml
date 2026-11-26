@@ -62,7 +62,7 @@ T.AbstractButton {
             textFormat: Text.PlainText
             text: control.count
             color: Theme.colors.textTertiary
-            font: Theme.type.smallMedium.font
+            font: Theme.type.smallMedium.figures
         }
     }
 

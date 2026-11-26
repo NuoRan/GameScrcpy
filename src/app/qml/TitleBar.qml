@@ -13,10 +13,20 @@ Item {
     readonly property Item minimizeButton: minimizeCaption
     readonly property Item maximizeButton: maximizeCaption
     readonly property Item closeButton: closeCaption
-    readonly property real side: Math.max(lead.implicitWidth, captions.width)
+    readonly property real span: width - Theme.size.titleLeft
+    readonly property real leadWidth: Theme.size.logo + lead.spacing + captionText.implicitWidth
     readonly property real middleWidth: Math.max(Theme.size.searchMin,
                                                  Math.min(Theme.size.searchMax,
-                                                          width - Theme.size.titleLeft - 2 * side))
+                                                          span - leadWidth - captions.width))
+    readonly property real leftTrack: {
+        const space = span - middleWidth
+        const share = space / 2
+        if (leadWidth > share)
+            return leadWidth
+        if (captions.width > share)
+            return Math.max(leadWidth, space - captions.width)
+        return share
+    }
 
     implicitHeight: Theme.size.titleBar
 
@@ -32,9 +42,11 @@ Item {
         }
 
         Text {
+            id: captionText
+
             objectName: "windowCaption"
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, Math.max(0, middle.x - lead.x - Theme.size.logo - Theme.space.xl))
+            width: Math.min(implicitWidth, Math.max(0, middle.x - lead.x - Theme.size.logo - lead.spacing))
             textFormat: Text.PlainText
             text: titleBar.caption
             elide: Text.ElideRight
@@ -47,7 +59,7 @@ Item {
         id: middle
 
         visible: titleBar.searchShown
-        x: Theme.size.titleLeft + (titleBar.width - Theme.size.titleLeft - width) / 2
+        x: Theme.size.titleLeft + titleBar.leftTrack
         anchors.verticalCenter: parent.verticalCenter
         width: titleBar.middleWidth
         height: Theme.size.searchHeight

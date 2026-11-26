@@ -97,6 +97,8 @@ T.Dialog {
                 Text {
                     objectName: "dialogTitle"
                     Layout.fillWidth: true
+                    topPadding: Theme.type.dialogTitle.above
+                    bottomPadding: Theme.type.dialogTitle.below
                     textFormat: Text.PlainText
                     text: control.title
                     color: Theme.colors.textPrimary
@@ -115,10 +117,14 @@ T.Dialog {
                         objectName: "dialogSubtitle"
                         Layout.fillWidth: !subtitleInfo.visible
                         Layout.maximumWidth: subtitleInfo.visible ? implicitWidth : -1
+                        topPadding: Theme.type.smallLine.above
+                        bottomPadding: Theme.type.smallLine.below
                         textFormat: Text.PlainText
                         text: control.subtitle
                         color: Theme.colors.textTertiary
-                        font: Theme.type.small.font
+                        font: Theme.type.smallLine.font
+                        lineHeightMode: Text.FixedHeight
+                        lineHeight: Theme.type.smallLine.lineHeight
                         wrapMode: Text.Wrap
                     }
 

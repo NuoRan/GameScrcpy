@@ -79,8 +79,11 @@ Window {
     }
 
     component Lbl: Text {
-        height: Theme.type.docLabel.lineHeight + Theme.space.sm
-        topPadding: Theme.type.docLabel.above
+        property real gapAbove: 0
+        property real gapBelow: Theme.space.sm
+
+        height: gapAbove + Theme.type.docLabel.lineHeight + gapBelow
+        topPadding: gapAbove + Theme.type.docLabel.above
         textFormat: Text.PlainText
         color: Theme.colors.textTertiary
         font: Theme.type.docLabel.font
@@ -158,8 +161,6 @@ Window {
         property bool island: true
         default property alias body: islandBody.data
         property alias over: overLayer.data
-
-        enabled: false
 
         Shadows {
             anchors.fill: parent
@@ -297,7 +298,8 @@ Window {
         property string action
         property bool closable: false
 
-        width: toastRow.implicitWidth + Theme.size.toastLeft + (closable ? Theme.size.toastRight : Theme.size.toastLeft)
+        width: toastRow.implicitWidth + Theme.size.toastLeft
+               + (closable || action !== "" ? Theme.size.toastRight : Theme.size.toastLeft)
         height: Theme.size.toast
 
         PopupSurface {
@@ -390,7 +392,7 @@ Window {
                         text: still.title
                     }
                     Styled {
-                        look: Theme.type.small
+                        look: Theme.type.smallLine
                         color: Theme.colors.textTertiary
                         text: still.subtitle
                     }
@@ -529,7 +531,6 @@ Window {
                         x: Theme.space.xl
                         y: Theme.space.xl
                         width: parent.width - 2 * Theme.space.xl
-                        spacing: Theme.space.sm
 
                         Lbl {
                             text: win.modelData ? qsTr("Content island (solid)") : qsTr("Content island")
@@ -541,8 +542,6 @@ Window {
                             solid: win.modelData
 
                             Column {
-                                spacing: Theme.space.sm
-
                                 Lbl {
                                     text: win.modelData ? qsTr("Card (solid)") : qsTr("Card")
                                 }
@@ -551,7 +550,7 @@ Window {
                                     spacing: Theme.space.sm
 
                                     Button {
-                                        text: qsTr("Button")
+                                        text: qsTr("Plain button")
                                     }
                                     Button {
                                         tone: "primary"
@@ -567,7 +566,7 @@ Window {
 
                         Item {
                             width: 1
-                            height: Theme.space.md - Theme.space.xxs
+                            height: Theme.space.lg + Theme.space.xxs
                         }
 
                         Item {
@@ -588,8 +587,8 @@ Window {
 
                                 Lbl {
                                     leftPadding: Theme.space.sm
-                                    topPadding: Theme.space.xs
-                                    bottomPadding: Theme.space.sm + Theme.space.xs
+                                    gapAbove: Theme.space.xs
+                                    gapBelow: Theme.space.xs
                                     text: win.modelData ? qsTr("Menu (solid)") : qsTr("Thick glass (menu)")
                                 }
                                 StaticItem {
@@ -1476,7 +1475,7 @@ Window {
                     closable: true
                 }
                 Lbl {
-                    topPadding: Theme.space.sm
+                    gapAbove: Theme.space.sm
                     text: qsTr("ⓘ card (pinned)")
                 }
                 Item {
@@ -1608,7 +1607,7 @@ Window {
                     }
                 }
                 Lbl {
-                    topPadding: Theme.space.xs + Theme.space.xxs
+                    gapAbove: Theme.space.xs + Theme.space.xxs
                     text: qsTr("Hover card (0.5 seconds)")
                 }
                 Item {
@@ -1656,9 +1655,12 @@ Window {
                 height: 592
 
                 PageHeader {
+                    id: templateHead
+
                     x: Theme.size.pagePaddingH
                     y: Theme.size.pagePaddingV
                     width: parent.width - 2 * Theme.size.pagePaddingH
+                    tabular: false
                     title: qsTr("Page title")
                     summary: qsTr("A line of status · tabular figures 3 / 12")
 
@@ -1682,7 +1684,7 @@ Window {
                     readonly property real cell: (1216 - 2 * Theme.size.pagePaddingH - 3 * Theme.space.md) / 4
 
                     x: Theme.size.pagePaddingH
-                    y: Theme.size.pagePaddingV + 50 + 18
+                    y: templateHead.y + templateHead.height + 18
                     columns: 4
                     spacing: Theme.space.md
 
@@ -1740,6 +1742,7 @@ Window {
                         id: head
 
                         width: parent.width
+                        tabular: false
                         title: qsTr("Collection")
                         summary: qsTr("12 items · 1 chosen")
 
@@ -1818,16 +1821,22 @@ Window {
                         spacing: Theme.space.md - Theme.space.xxs
 
                         Styled {
-                            look: Theme.type.strong13
+                            look: Theme.type.capBoldLine
                             text: qsTr("Detail island")
                         }
-                        Cap {
+                        Styled {
+                            look: Theme.type.capLine
+                            color: Theme.colors.textTertiary
                             text: qsTr("Large preview · name · status")
                         }
-                        Cap {
+                        Styled {
+                            look: Theme.type.capLine
+                            color: Theme.colors.textTertiary
                             text: qsTr("Settings changed in place")
                         }
-                        Cap {
+                        Styled {
+                            look: Theme.type.capLine
+                            color: Theme.colors.textTertiary
                             text: qsTr("Actions: main button + plain + ⋯")
                         }
                     }
@@ -1841,6 +1850,10 @@ Window {
 
         Item {
             Template {
+                id: settingsBox
+
+                readonly property real squeezedNav: 191.7
+
                 x: 32
                 y: 24
                 width: 740
@@ -1849,7 +1862,7 @@ Window {
                 Column {
                     x: Theme.space.md - Theme.space.xxs
                     y: Theme.space.lg + Theme.space.xxs
-                    width: 200 - 2 * (Theme.space.md - Theme.space.xxs)
+                    width: settingsBox.squeezedNav - 2 * (Theme.space.md - Theme.space.xxs)
 
                     SearchField {
                         width: parent.width
@@ -1882,7 +1895,7 @@ Window {
                 }
 
                 Column {
-                    x: 200 + Theme.space.xs + Theme.space.xxs
+                    x: settingsBox.squeezedNav + Theme.space.xs + Theme.space.xxs
                     y: Theme.space.xl + Theme.space.xxs
                     width: 740 - x - (Theme.space.xl + Theme.space.xxs)
                     spacing: Theme.space.md
@@ -1993,7 +2006,7 @@ Window {
                                 text: qsTr("Name of the thing")
                             }
                             Styled {
-                                look: Theme.type.small
+                                look: Theme.type.smallLine
                                 color: Theme.colors.textTertiary
                                 text: qsTr("Kind · model or state")
                             }
@@ -2191,12 +2204,6 @@ Window {
                     color: Theme.glass.desk
                 }
 
-                AmbientBackdrop {
-                    anchors.fill: parent
-                    seed: 1
-                    pinnedTime: 0
-                }
-
                 Workbench {
                     anchors.fill: parent
                     leftOpen: true
@@ -2210,7 +2217,7 @@ Window {
                             iconName: "layers"
                         }
                         Styled {
-                            look: Theme.type.strong13
+                            look: Theme.type.bodyBold
                             text: qsTr("Profile name")
                         }
                         Cap {
@@ -2479,7 +2486,6 @@ Window {
             width: 1216
 
             Lbl {
-                bottomPadding: Theme.space.sm
                 text: qsTr("Every motion (time runs left to right)")
             }
 

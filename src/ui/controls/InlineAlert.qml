@@ -99,22 +99,28 @@ T.Pane {
 
             Text {
                 Layout.fillWidth: true
+                topPadding: Theme.type.strong13Line.above
+                bottomPadding: Theme.type.strong13Line.below
                 textFormat: Text.PlainText
                 text: control.title
                 color: Theme.colors.textPrimary
-                font: Theme.type.strong13.font
+                font: Theme.type.strong13Line.font
                 lineHeightMode: Text.FixedHeight
-                lineHeight: Theme.type.body.lineHeight
+                lineHeight: Theme.type.strong13Line.lineHeight
                 wrapMode: Text.Wrap
             }
 
             Text {
                 Layout.fillWidth: true
                 visible: control.detail !== ""
+                topPadding: Theme.type.smallLine.above
+                bottomPadding: Theme.type.smallLine.below
                 textFormat: Text.PlainText
                 text: control.detail
                 color: Theme.colors.textSecondary
-                font: Theme.type.small.font
+                font: Theme.type.smallLine.font
+                lineHeightMode: Text.FixedHeight
+                lineHeight: Theme.type.smallLine.lineHeight
                 wrapMode: Text.Wrap
             }
 
