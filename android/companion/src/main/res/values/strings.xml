@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">GameScrcpy Companion</string>
+    <string name="synced_with_computer">Synced with the computer</string>
     <string name="home_subtitle">Works with GameScrcpy on your computer</string>
     <string name="nav_home">Home</string>
     <string name="nav_computers">Computers</string>
@@ -18,7 +19,6 @@
     <string name="home_idle">Mirror this phone in GameScrcpy over USB debugging, or scan the code in GameScrcpy\'s control window to connect over Wi-Fi.</string>
     <string name="home_older_computer">GameScrcpy on this computer is older: switches changed here are kept and sent to a computer that can take them.</string>
     <string name="home_switches">Quick switches</string>
-    <string name="home_switches_synced">These switches are this phone\'s settings in GameScrcpy on the computer too: change them on either side.</string>
     <string name="home_not_sent">Sent when the computer connects</string>
     <string name="home_permissions_title">Some permissions are missing</string>
     <string name="home_permissions_review">Review</string>
@@ -36,8 +36,6 @@
     <string name="feature_auto_connect_short">Connects again by itself on Wi-Fi</string>
     <string name="feature_auto_connect_about">On the same Wi-Fi, this phone connects by itself to the computers it was paired with by scanning, also after the connection drops.</string>
     <string name="features_title">Features</string>
-    <string name="features_subtitle">What the companion does on this phone</string>
-    <string name="features_synced">The four switches are also this phone\'s settings in GameScrcpy on the computer, and a change on either side shows on both. Cursor size and style and the hint bar stay on this phone.</string>
     <string name="option_cursor_size">Size</string>
     <string name="option_cursor_style">Style</string>
     <string name="option_small">Small</string>
@@ -52,7 +50,6 @@
     <string name="option_top">Top</string>
     <string name="option_hint_bar_note">At the top the game is not pushed up; it needs Display over other apps.</string>
     <string name="computers_title">Computers</string>
-    <string name="computers_subtitle">Computers this phone has connected to</string>
     <string name="computers_empty_title">No computers yet</string>
     <string name="computers_empty_text">Mirror this phone in GameScrcpy over USB debugging, or scan the code in GameScrcpy\'s control window.</string>
     <string name="computers_lan_only">Computer paired over Wi-Fi</string>
@@ -69,7 +66,6 @@
     <string name="link_lan">Wi-Fi</string>
     <string name="link_adb">USB or wireless debugging</string>
     <string name="permissions_title">Permissions</string>
-    <string name="permissions_subtitle">What the companion needs and what for</string>
     <string name="perm_overlay">Display over other apps</string>
     <string name="perm_overlay_about">Shows the cursor and the key hints over games.</string>
     <string name="perm_notifications">Notifications</string>
@@ -91,7 +87,6 @@
     <string name="perm_capture_blocked">Needs a permission</string>
     <string name="ime_choose">Choose</string>
     <string name="about_title">About</string>
-    <string name="about_subtitle">Version, help and licenses</string>
     <string name="about_version">Version %1$s (%2$d)</string>
     <string name="about_text">The companion app works with GameScrcpy on your computer: it shows the computer\'s cursor and key hints on this phone, lets you type with the computer\'s keyboard, and connects over Wi-Fi when there is no USB debugging.</string>
     <string name="about_help">Help and instructions</string>

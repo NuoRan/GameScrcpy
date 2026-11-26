@@ -6,7 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 
-class ComputersPage(shell: Shell) : Page(shell, R.string.computers_title, R.string.computers_subtitle) {
+class ComputersPage(shell: Shell) : Page(shell, R.string.computers_title) {
     private val again = ui.button(ButtonKind.SECONDARY, R.string.lan_connect)
     private val list = ui.column(Look.SPACE_MD)
     private val empty = ui.card(gap = Look.SPACE_SM)

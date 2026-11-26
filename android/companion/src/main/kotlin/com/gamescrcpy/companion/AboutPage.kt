@@ -7,7 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 
-class AboutPage(shell: Shell) : Page(shell, R.string.about_title, R.string.about_subtitle) {
+class AboutPage(shell: Shell) : Page(shell, R.string.about_title) {
     private val version = ui.text(Look.CAPTION, ui.palette.textTertiary)
 
     init {

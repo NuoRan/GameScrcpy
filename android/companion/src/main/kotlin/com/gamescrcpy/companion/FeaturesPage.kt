@@ -7,7 +7,7 @@ import android.widget.TextView
 import com.gamescrcpy.protocol.Enums.CompanionItem
 import kotlin.math.roundToInt
 
-class FeaturesPage(shell: Shell) : Page(shell, R.string.features_title, R.string.features_subtitle) {
+class FeaturesPage(shell: Shell) : Page(shell, R.string.features_title) {
     private val toggles = HashMap<Feature, ToggleView>()
     private val notes = HashMap<Feature, TextView>()
     private val opacityValue = ui.text(Look.LABEL, ui.palette.textSecondary)
@@ -34,9 +34,6 @@ class FeaturesPage(shell: Shell) : Page(shell, R.string.features_title, R.string
         for (feature in Feature.entries) {
             body.addView(card(feature), wide())
         }
-        body.addView(ui.text(Look.CAPTION, ui.palette.textTertiary, R.string.features_synced).apply {
-            setPaddingRelative(ui.px(Look.SPACE_XXS), 0, ui.px(Look.SPACE_XXS), 0)
-        })
     }
 
     private fun card(feature: Feature): View {

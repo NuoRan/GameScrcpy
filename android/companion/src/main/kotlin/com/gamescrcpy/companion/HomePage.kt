@@ -61,18 +61,19 @@ class HomePage(shell: Shell) : Page(shell, R.string.app_name, R.string.home_subt
         stop.setOnClickListener { shell.stopCompanion() }
         body.addView(connection, wide())
 
-        body.addView(ui.text(Look.MICRO, ui.palette.textTertiary, R.string.home_switches).apply {
+        val switchesHead = ui.row(Look.SPACE_SM).apply {
+            gravity = Gravity.CENTER_VERTICAL
             setPaddingRelative(ui.px(Look.SPACE_XXS), ui.px(Look.SPACE_SM), 0, 0)
-        })
+        }
+        switchesHead.addView(ui.text(Look.MICRO, ui.palette.textTertiary, R.string.home_switches), weighted())
+        switchesHead.addView(ui.pill(Tone.OK, R.string.synced_with_computer))
+        body.addView(switchesHead, wide())
         Feature.entries.chunked(2).forEach { pair ->
             val line = ui.row(Look.SPACE_MD).apply { gravity = Gravity.FILL_VERTICAL }
             pair.forEach { feature -> line.addView(quickCard(feature), LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.MATCH_PARENT, 1f)) }
             body.addView(line, wide())
         }
-        body.addView(ui.text(Look.CAPTION, ui.palette.textTertiary, R.string.home_switches_synced).apply {
-            setPaddingRelative(ui.px(Look.SPACE_XXS), 0, ui.px(Look.SPACE_XXS), 0)
-        })
 
         val texts = ui.column(Look.SPACE_XXS)
         texts.addView(missingTitle)

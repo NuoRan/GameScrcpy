@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">GameScrcpy 伴侣</string>
+    <string name="synced_with_computer">与电脑同步</string>
     <string name="home_subtitle">和电脑上的 GameScrcpy 一起用</string>
     <string name="nav_home">首页</string>
     <string name="nav_computers">电脑</string>
@@ -18,7 +19,6 @@
     <string name="home_idle">在电脑上的 GameScrcpy 里经 USB 调试投屏这台手机；或者扫 GameScrcpy 控制窗口里的二维码，经 Wi-Fi 连接。</string>
     <string name="home_older_computer">这台电脑上的 GameScrcpy 版本较旧：这里改的开关先记着，连上新版时再发过去。</string>
     <string name="home_switches">快捷开关</string>
-    <string name="home_switches_synced">这些开关也是电脑上 GameScrcpy 里这台手机的设置，在哪边改都可以。</string>
     <string name="home_not_sent">连上电脑后发过去</string>
     <string name="home_permissions_title">还缺一些权限</string>
     <string name="home_permissions_review">去看看</string>
@@ -36,8 +36,6 @@
     <string name="feature_auto_connect_short">在 Wi-Fi 下自己重新连上</string>
     <string name="feature_auto_connect_about">在同一 Wi-Fi 下，这台手机会自己连上扫码配对过的电脑，连接断开后也会再连。</string>
     <string name="features_title">功能</string>
-    <string name="features_subtitle">伴侣在这台手机上做的事</string>
-    <string name="features_synced">这四个开关也是电脑上 GameScrcpy 里这台手机的设置，在哪边改，两边都会变。光标的大小与样式、提示条的位置只在这台手机上。</string>
     <string name="option_cursor_size">大小</string>
     <string name="option_cursor_style">样式</string>
     <string name="option_small">小</string>
@@ -52,7 +50,6 @@
     <string name="option_top">顶部</string>
     <string name="option_hint_bar_note">放在顶部时不会把游戏画面往上推，需要悬浮窗权限。</string>
     <string name="computers_title">电脑</string>
-    <string name="computers_subtitle">这台手机连过的电脑</string>
     <string name="computers_empty_title">还没有连过电脑</string>
     <string name="computers_empty_text">在电脑上的 GameScrcpy 里经 USB 调试投屏这台手机，或者扫 GameScrcpy 控制窗口里的二维码。</string>
     <string name="computers_lan_only">经 Wi-Fi 配对的电脑</string>
@@ -69,7 +66,6 @@
     <string name="link_lan">Wi-Fi</string>
     <string name="link_adb">USB 或无线调试</string>
     <string name="permissions_title">权限</string>
-    <string name="permissions_subtitle">伴侣需要什么、用来做什么</string>
     <string name="perm_overlay">悬浮窗</string>
     <string name="perm_overlay_about">在游戏上显示光标与键位提示。</string>
     <string name="perm_notifications">通知</string>
@@ -91,7 +87,6 @@
     <string name="perm_capture_blocked">缺权限</string>
     <string name="ime_choose">选择</string>
     <string name="about_title">关于</string>
-    <string name="about_subtitle">版本、帮助与开源许可</string>
     <string name="about_version">版本 %1$s（%2$d）</string>
     <string name="about_text">伴侣 App 和电脑上的 GameScrcpy 一起用：在这台手机上显示电脑的光标与键位提示，让你用电脑键盘打字，没有 USB 调试时也能经 Wi-Fi 连接。</string>
     <string name="about_help">帮助与说明</string>

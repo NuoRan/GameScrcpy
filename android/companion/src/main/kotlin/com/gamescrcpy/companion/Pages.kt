@@ -25,7 +25,7 @@ interface Shell {
     fun ask(permission: String): Boolean
 }
 
-abstract class Page(protected val shell: Shell, title: Int, subtitle: Int) {
+abstract class Page(protected val shell: Shell, title: Int, subtitle: Int = 0) {
     protected val ui: Ui = shell.ui
     protected val context: Context = ui.context
     protected val body: LinearLayout = ui.column(Look.SPACE_MD)
@@ -40,7 +40,9 @@ abstract class Page(protected val shell: Shell, title: Int, subtitle: Int) {
     init {
         val header = ui.column(Look.SPACE_XS)
         header.addView(ui.text(Look.DISPLAY, ui.palette.textPrimary, title))
-        header.addView(ui.text(Look.CAPTION, ui.palette.textTertiary, subtitle))
+        if (subtitle != 0) {
+            header.addView(ui.text(Look.CAPTION, ui.palette.textTertiary, subtitle))
+        }
         content.addView(header, wide())
         content.addView(body, wide())
         inset(0)

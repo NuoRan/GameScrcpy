@@ -11,7 +11,7 @@ import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.TextView
 
-class PermissionsPage(shell: Shell) : Page(shell, R.string.permissions_title, R.string.permissions_subtitle) {
+class PermissionsPage(shell: Shell) : Page(shell, R.string.permissions_title) {
     private enum class Kind(val title: Int, val about: Int, val icon: Int) {
         OVERLAY(R.string.perm_overlay, R.string.perm_overlay_about, R.drawable.ic_layers),
         NOTIFICATIONS(R.string.perm_notifications, R.string.perm_notifications_about, R.drawable.ic_bell),
