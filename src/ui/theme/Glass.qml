@@ -179,6 +179,16 @@ QtObject {
     final readonly property var knobShadow: [shadow("#59000000", 0, 1, 4, 0)]
     final readonly property var gridChosenGlow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.6), 0, 0, 24, -6)]
     final readonly property var wheelShadow: [shadow("#B3000000", 0, 20, 50, -16)]
+    final readonly property var nodeSelectedShadow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.65), 0, 0, 32, -6),
+                                                     shadow("#99000000", 0, 14, 30, -12)]
+    final readonly property var stateShadow: dark ? [shadow("#99000000", 0, 12, 28, -12)]
+                                                  : [shadow("#4D1E243C", 0, 10, 24, -14)]
+    final readonly property var stateCurrentShadow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.6), 0, 0, 30, -6),
+                                                     shadow("#99000000", 0, 12, 28, -12)]
+    final readonly property real bpHeadFade: 0.35
+    final readonly property color bpHeadSheen: "#24FFFFFF"
+    final readonly property color bpHeadSheenClear: "#00FFFFFF"
+    final readonly property real bpHeadSheenReach: 0.6
     final readonly property color wheel: "#D1161820"
     final readonly property color wheelEdge: "#1FFFFFFF"
     final readonly property color wheelSlice: "#0FFFFFFF"

@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Shapes
 import GameScrcpy.Theme
 import GameScrcpy.Icons
@@ -156,14 +155,14 @@ Item {
                 width: Theme.size.bpPin
                 height: width
                 radius: width / 2
-                color: Theme.colors.textSecondary
+                color: Theme.colors.bpTransition
             }
 
             Shape {
                 preferredRendererType: Shape.CurveRenderer
 
                 ShapePath {
-                    strokeColor: Theme.colors.textSecondary
+                    strokeColor: Theme.colors.bpTransition
                     strokeWidth: Theme.size.bpTransition
                     fillColor: "transparent"
                     capStyle: ShapePath.RoundCap
@@ -179,7 +178,7 @@ Item {
                 ShapePath {
                     strokeWidth: 0
                     strokeColor: "transparent"
-                    fillColor: Theme.colors.textSecondary
+                    fillColor: Theme.colors.bpTransition
 
                     PathSvg {
                         path: Geometry.arrowHead(Theme.size.bpEntryLead, Theme.size.bpPin / 2, 0,
@@ -201,33 +200,22 @@ Item {
         border.color: Theme.colors.accentEdge
     }
 
-    Rectangle {
-        anchors.fill: face
-        anchors.margins: -Theme.space.xs
-        visible: card.active || card.selected
-        radius: face.radius + Theme.space.xs
-        color: "transparent"
-        border.width: Theme.space.xs
-        border.color: Theme.colors.accentHalo
-    }
-
-    RectangularShadow {
+    Shadows {
         anchors.fill: face
         radius: face.radius
-        offset.y: Theme.shadow.keyOffset
-        blur: Theme.shadow.keyBlur
-        color: Theme.shadow.key
+        specs: card.active ? Theme.glass.stateCurrentShadow : Theme.glass.stateShadow
     }
 
     Rectangle {
         id: face
 
         anchors.fill: parent
-        radius: Theme.radius.lg + Theme.space.xxs
+        radius: Theme.radius.stateNode
         color: Theme.colors.bpNode
-        border.width: card.visited && !card.active && !card.selected ? Theme.size.focusRing : Theme.size.stroke
+        border.width: card.active || card.selected ? Theme.size.focusRing
+                      : card.visited ? Theme.size.strokeBold : Theme.size.stroke
         border.color: card.active || card.selected ? Theme.colors.accent
-                    : card.visited ? Theme.colors.textTertiary : Theme.colors.bpNodeStroke
+                    : card.visited ? Theme.colors.textTertiary : Theme.colors.strokeDefault
     }
 
     MouseArea {
@@ -247,46 +235,38 @@ Item {
     Column {
         id: content
 
-        x: card.pad
+        x: Theme.size.stateNodePaddingH
         y: card.pad
-        width: card.width - 2 * card.pad
+        width: card.width - 2 * x
         spacing: Theme.space.xxs
 
         Item {
             width: parent.width
             height: Math.max(titleText.implicitHeight, nameLoader.active ? nameLoader.height : 0,
-                             clockLoader.active ? clockLoader.height : 0)
+                             clockText.visible ? clockText.implicitHeight : 0)
 
-            Row {
-                id: lead
+            Icon {
+                id: stateIcon
 
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.space.sm
-
-                Icon {
-                    id: stateIcon
-
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: (card.info.icon ?? "") !== ""
-                    name: card.info.icon ?? ""
-                    size: Theme.size.iconSmall
-                    color: card.active ? Theme.colors.accentText : Theme.colors.textSecondary
-                }
+                visible: (card.info.icon ?? "") !== ""
+                name: card.info.icon ?? ""
+                size: Theme.size.iconSmall
+                color: card.active ? Theme.colors.accentText : Theme.colors.textSecondary
             }
 
             Text {
                 id: titleText
 
-                x: stateIcon.visible ? lead.width + Theme.space.xs + Theme.space.xxs : 0
-                width: Math.max(0, (clockLoader.active ? clockLoader.x - Theme.space.xs : parent.width) - x)
+                x: stateIcon.visible ? stateIcon.width + Theme.space.xs + Theme.space.xxs : 0
+                width: Math.max(0, (clockText.visible ? clockText.x - Theme.space.xs : parent.width) - x)
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !card.renaming
                 textFormat: Text.PlainText
                 text: card.info.title ?? ""
                 elide: Text.ElideRight
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.label.size
-                font.weight: Font.DemiBold
+                font: Theme.type.label.font
             }
 
             Loader {
@@ -317,33 +297,28 @@ Item {
                 }
             }
 
-            Loader {
-                id: clockLoader
+            Text {
+                id: clockText
 
+                objectName: "bpStateClock_" + card.key
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                active: card.active && (card.info.activeSince ?? 0) > 0 && !card.renaming
-
-                sourceComponent: StatusPill {
-                    objectName: "bpStateClock_" + card.key
-                    tone: "live"
-                    text: Geometry.clock(card.now - (card.info.activeSince ?? 0))
-                }
+                visible: card.active && (card.info.activeSince ?? 0) > 0 && !card.renaming
+                textFormat: Text.PlainText
+                text: Geometry.clock(card.now - (card.info.activeSince ?? 0))
+                color: Theme.colors.accentText
+                font: Theme.type.cap.figures
             }
         }
 
-        Loader {
+        Text {
             width: parent.width
-            active: (card.info.subtitle ?? "") !== ""
-            visible: active
-
-            sourceComponent: Text {
-                textFormat: Text.PlainText
-                text: card.info.subtitle ?? ""
-                elide: Text.ElideRight
-                color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
-            }
+            visible: (card.info.subtitle ?? "") !== ""
+            textFormat: Text.PlainText
+            text: card.info.subtitle ?? ""
+            elide: Text.ElideRight
+            color: Theme.colors.textTertiary
+            font: Theme.type.cap.font
         }
     }
 }

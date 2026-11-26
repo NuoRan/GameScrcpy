@@ -642,6 +642,15 @@ Item {
         when: overlay.Window.window !== null
     }
 
+    AmbientBackdrop {
+        objectName: "mirrorAmbience"
+        parent: overlay.Window.contentItem
+        z: -1
+        width: parent ? parent.width : 0
+        height: parent ? parent.height : 0
+        visible: overlay.editing || overlay.noPicture
+    }
+
     Timer {
         id: capsuleFlash
 

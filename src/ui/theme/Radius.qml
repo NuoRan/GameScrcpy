@@ -28,6 +28,8 @@ QtObject {
     final readonly property int node: 12
     final readonly property int appIcon: 13
     final readonly property int componentTile: 10
+    final readonly property int stateNode: 14
+    final readonly property int fileTab: 9
     final readonly property int noPicture: 18
     final readonly property int phone: 36
     final readonly property int full: 999

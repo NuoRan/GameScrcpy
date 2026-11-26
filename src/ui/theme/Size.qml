@@ -196,6 +196,70 @@ QtObject {
     final readonly property int workbenchBottom: 220
     final readonly property int canvasTools: 40
     final readonly property int workbenchGap: 8
+    final readonly property int bpArrow: 8
+    final readonly property int bpChip: 20
+    final readonly property int bpChipMax: 140
+    final readonly property int bpCommentMinHeight: 80
+    final readonly property int bpCommentMinWidth: 160
+    final readonly property int bpCommentTitle: 30
+    final readonly property int bpCrumb: 28
+    final readonly property int bpCurve: 36
+    final readonly property int bpEntryLead: 26
+    final readonly property int bpExecHeight: 12
+    final readonly property int bpExecWidth: 9
+    final readonly property int bpFind: 340
+    final readonly property int bpFlowDot: 7
+    final readonly property int bpFrames: 56
+    final readonly property int bpGrid: 22
+    final readonly property real bpGridDot: 1.2
+    final readonly property int bpHeader: 30
+    final readonly property int bpImageRow: 38
+    final readonly property int bpItem: 27
+    final readonly property int bpKvKey: 60
+    final readonly property int bpKvRow: 26
+    final readonly property int bpListRow: 38
+    final readonly property int bpLoop: 44
+    final readonly property int bpMember: 21
+    final readonly property int bpMemberMark: 8
+    final readonly property int bpMinimapHeight: 104
+    final readonly property int bpMinimapWidth: 168
+    final readonly property int bpNodeWidth: 176
+    final readonly property int bpNoteWidth: 260
+    final readonly property int bpPicker: 300
+    final readonly property int bpPickerList: 330
+    final readonly property int bpPin: 10
+    final readonly property int bpPinHit: 16
+    final readonly property int bpPinRow: 24
+    final readonly property int bpPlayhead: 12
+    final readonly property int bpPure: 28
+    final readonly property int bpReroute: 10
+    final readonly property int bpResize: 14
+    final readonly property int bpRing: 10
+    final readonly property int bpSection: 26
+    final readonly property int bpSnap: 8
+    final readonly property int bpStateWidth: 168
+    final readonly property int bpStep: 24
+    final readonly property int bpSteps: 40
+    final readonly property int bpTabRename: 180
+    final readonly property int bpThumbHeight: 34
+    final readonly property int bpThumbWidth: 62
+    final readonly property int bpTimelineHeader: 38
+    final readonly property int bpTrackLabel: 48
+    final readonly property real bpTransition: 2.2
+    final readonly property real bpTransitionActive: 2.6
+    final readonly property real bpWire: 2.2
+    final readonly property int bpWireBend: 40
+    final readonly property real bpWireSelected: 3.4
+    final readonly property int stateNodePaddingH: 14
+    final readonly property int fileTabs: 38
+    final readonly property int fileTab: 32
+    final readonly property int pageTabs: 34
+    final readonly property int timelineHead: 200
+    final readonly property int timelineKey: 10
+    final readonly property int timelineLane: 56
+    final readonly property int timelineRuler: 24
+    final readonly property int timelineSheet: 900
+    final readonly property int timelineTick: 56
     final readonly property int workbenchCenter: 560
     final readonly property int workbenchCenterHeight: 360
     final readonly property int libraryHead: 84

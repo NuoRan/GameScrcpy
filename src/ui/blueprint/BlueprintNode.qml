@@ -250,23 +250,11 @@ Item {
         border.color: Theme.colors.accentEdge
     }
 
-    Rectangle {
-        anchors.fill: face
-        anchors.margins: -Theme.size.fieldGlow
-        visible: node.selected || node.paused
-        radius: face.radius + Theme.size.fieldGlow
-        color: "transparent"
-        border.width: Theme.size.fieldGlow
-        border.color: Theme.colors.accentHalo
-    }
-
-    RectangularShadow {
+    Shadows {
         anchors.fill: face
         visible: !node.reroute
         radius: face.radius
-        offset.y: Theme.shadow.keyOffset
-        blur: Theme.shadow.keyBlur
-        color: Theme.shadow.key
+        specs: node.selected || node.paused ? Theme.glass.nodeSelectedShadow : Theme.glass.nodeShadow
     }
 
     Rectangle {
@@ -275,14 +263,14 @@ Item {
         readonly property color rerouteTone: BlueprintLook.pin(node.info.inputs?.[0]?.type ?? "")
 
         anchors.fill: parent
-        radius: node.reroute ? width / 2 : node.pure ? Theme.radius.xl : Theme.radius.lg
+        radius: node.reroute ? width / 2 : Theme.radius.lg
         color: {
             if (!node.reroute)
                 return Theme.colors.bpNode
             const linked = node.info.inputs?.[0]?.connected === true || node.info.outputs?.[0]?.connected === true
             return linked ? face.rerouteTone : Theme.colors.bpCanvas
         }
-        border.width: node.reroute ? Theme.size.focusRing : Theme.size.stroke
+        border.width: node.reroute ? Theme.size.focusRing : node.selected ? Theme.size.strokeBold : Theme.size.stroke
         border.color: {
             if (node.reroute)
                 return node.selected ? Theme.colors.accent : face.rerouteTone
@@ -292,7 +280,7 @@ Item {
                 return Theme.colors.accentLine
             if (node.problem !== "")
                 return Theme.colors.danger
-            return Theme.colors.bpNodeStroke
+            return Theme.colors.strokeDefault
         }
     }
 
@@ -357,14 +345,38 @@ Item {
         topRightRadius: face.radius - Theme.size.stroke
         bottomLeftRadius: node.compact ? face.radius - Theme.size.stroke : 0
         bottomRightRadius: node.compact ? face.radius - Theme.size.stroke : 0
-        color: node.pure ? "transparent" : BlueprintLook.tint(node.tone)
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+
+            GradientStop {
+                position: 0
+                color: node.pure ? "transparent" : BlueprintLook.tint(node.tone)
+            }
+
+            GradientStop {
+                position: 1
+                color: node.pure ? "transparent" : Theme.alpha(BlueprintLook.tint(node.tone), Theme.glass.bpHeadFade)
+            }
+        }
 
         Rectangle {
             visible: !node.pure
-            anchors.bottom: parent.bottom
-            width: parent.width
-            height: Theme.size.stroke
-            color: Theme.colors.strokeSubtle
+            anchors.fill: parent
+            topLeftRadius: parent.topLeftRadius
+            topRightRadius: parent.topRightRadius
+            bottomLeftRadius: parent.bottomLeftRadius
+            bottomRightRadius: parent.bottomRightRadius
+            gradient: Gradient {
+                GradientStop {
+                    position: 0
+                    color: Theme.glass.bpHeadSheen
+                }
+
+                GradientStop {
+                    position: Theme.glass.bpHeadSheenReach
+                    color: Theme.glass.bpHeadSheenClear
+                }
+            }
         }
 
         Row {
@@ -431,9 +443,8 @@ Item {
             textFormat: Text.PlainText
             text: node.info.title ?? ""
             elide: Text.ElideRight
-            color: Theme.colors.textPrimary
-            font.pixelSize: node.pure ? Theme.type.caption.size : Theme.type.label.size
-            font.weight: Font.DemiBold
+            color: node.pure ? Theme.colors.textPrimary : BlueprintLook.ink(node.tone)
+            font: node.pure ? Theme.type.capStrong.font : Theme.type.capStrong.font
         }
 
         Row {
@@ -455,8 +466,7 @@ Item {
                     textFormat: Text.PlainText
                     text: qsTr("Deprecated")
                     color: Theme.colors.warningText
-                    font.pixelSize: Theme.type.micro.size
-                    font.weight: Font.Medium
+                    font: Theme.type.elevenMedium.font
 
                     HoverHandler {
                         onHoveredChanged: {
@@ -502,8 +512,7 @@ Item {
                     textFormat: Text.PlainText
                     text: node.info.badge ?? ""
                     color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.micro.size
-                    font.weight: Font.Medium
+                    font: Theme.type.elevenMedium.font
                 }
             }
 
@@ -513,7 +522,7 @@ Item {
                 objectName: "bpProblemMark_" + node.key
                 anchors.verticalCenter: parent.verticalCenter
                 visible: node.problem !== ""
-                name: "triangle-alert"
+                name: "alert"
                 size: Theme.size.iconSmall - Theme.space.xxs
                 color: Theme.colors.dangerText
 
@@ -718,8 +727,8 @@ Item {
 
             Icon {
                 anchors.verticalCenter: parent.verticalCenter
-                name: "chevron-down"
-                size: Theme.size.iconSmall - Theme.space.xs
+                name: "cd"
+                size: Theme.size.iconTiny
                 rotation: node.showOptional ? 180 : 0
                 color: moreArea.containsMouse ? Theme.colors.textPrimary : Theme.colors.textTertiary
             }
@@ -729,7 +738,7 @@ Item {
                 textFormat: Text.PlainText
                 text: node.showOptional ? qsTr("Fewer") : qsTr("More")
                 color: moreArea.containsMouse ? Theme.colors.textPrimary : Theme.colors.textTertiary
-                font.pixelSize: Theme.type.micro.size
+                font: Theme.type.eleven.font
             }
         }
 
@@ -781,7 +790,7 @@ Item {
                     text: node.info.note ?? ""
                     wrapMode: Text.Wrap
                     color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.cap.font
                 }
             }
         }
@@ -807,7 +816,7 @@ Item {
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
                         name: "pause"
-                        size: Theme.size.keyHintTagIcon
+                        size: Theme.size.iconTiny
                         color: Theme.colors.textOnAccent
                     }
 
@@ -816,8 +825,7 @@ Item {
                         textFormat: Text.PlainText
                         text: qsTr("Paused here")
                         color: Theme.colors.textOnAccent
-                        font.pixelSize: Theme.type.micro.size
-                        font.weight: Theme.type.micro.weight
+                        font: Theme.type.micro.font
                     }
                 }
             }

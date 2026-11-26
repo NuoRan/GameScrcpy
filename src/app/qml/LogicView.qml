@@ -889,11 +889,6 @@ Item {
         onActivated: view.setBookmark(9)
     }
 
-    Rectangle {
-        anchors.fill: parent
-        color: Theme.colors.bgBase
-    }
-
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.AllButtons
@@ -1098,22 +1093,29 @@ Item {
         height: frame.canvasRect.height
         clip: true
 
-        Rectangle {
+        Item {
             id: tabStrip
 
             objectName: "documentTabs"
             width: parent.width
             height: fileTabs.height + (pagesStrip.visible ? pagesStrip.height : 0)
-            color: Theme.colors.bgBase
+
+            Rectangle {
+                y: fileTabs.height - height
+                width: parent.width
+                height: Theme.size.stroke
+                color: Theme.glass.divider
+            }
 
             Flickable {
                 id: fileTabs
 
                 anchors.left: parent.left
                 anchors.top: parent.top
-                anchors.right: parent.right
-                anchors.rightMargin: view.blueprint ? compileChip.width + 2 * Theme.space.sm : Theme.space.sm
-                height: Theme.size.tab
+                anchors.right: stripTools.left
+                anchors.leftMargin: Theme.space.sm + Theme.space.xxs
+                anchors.rightMargin: Theme.space.sm
+                height: Theme.size.fileTabs
                 clip: true
                 contentWidth: tabRow.width
                 boundsBehavior: Flickable.StopAtBounds
@@ -1122,23 +1124,42 @@ Item {
                 Row {
                     id: tabRow
 
-                    height: parent.height
+                    anchors.bottom: parent.bottom
+                    height: Theme.size.fileTab
+                    spacing: Theme.space.xxs
 
                     Repeater {
                         model: view.bench.documents
 
-                        delegate: Rectangle {
+                        delegate: Item {
                             id: tab
 
                             required property ScriptDocument document
                             required property int index
                             readonly property bool current: index === view.bench.current
+                            readonly property bool code: !tab.document.image && !tab.document.recorded
+                                                         && !tab.document.path.endsWith(".gsbp")
 
                             objectName: "documentTab"
-                            width: tabContent.implicitWidth + Theme.space.md + Theme.space.xs
+                            width: tabContent.implicitWidth + 2 * (Theme.space.sm + Theme.space.xxs)
                             height: tabRow.height
-                            color: tab.current ? Theme.colors.bgRaised
-                                               : tabHover.hovered ? Theme.colors.stateHover : "transparent"
+
+                            Shadows {
+                                anchors.fill: tabFace
+                                visible: tab.current
+                                radius: Theme.radius.fileTab
+                                specs: Theme.glass.cardShadow
+                            }
+
+                            Rectangle {
+                                id: tabFace
+
+                                anchors.fill: parent
+                                topLeftRadius: Theme.radius.fileTab
+                                topRightRadius: Theme.radius.fileTab
+                                color: tab.current ? Theme.glass.card
+                                                   : tabHover.hovered ? Theme.colors.stateHover : "transparent"
+                            }
 
                             HoverHandler {
                                 id: tabHover
@@ -1156,28 +1177,15 @@ Item {
                             Row {
                                 id: tabContent
 
-                                x: Theme.space.md
+                                x: Theme.space.sm + Theme.space.xxs
                                 anchors.verticalCenter: parent.verticalCenter
-                                spacing: Theme.space.xs
+                                spacing: Theme.space.xs + Theme.space.xxs + Theme.size.stroke
 
                                 Icon {
                                     anchors.verticalCenter: parent.verticalCenter
                                     name: tab.document.image ? "camera" : tab.document.recorded ? "history"
-                                          : tab.document.path.endsWith(".gsbp") ? "workflow" : "code-xml"
-                                    size: Theme.size.iconSmall
-                                    color: tab.current ? Theme.colors.accentText : Theme.colors.textTertiary
-                                }
-
-                                Text {
-                                    objectName: "unsavedMark"
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    visible: tab.document.dirty
-                                    textFormat: Text.PlainText
-                                    text: "•"
-                                    color: Theme.colors.accent
-                                    font.pixelSize: Theme.type.label.size
-                                    Accessible.role: Accessible.StaticText
-                                    Accessible.name: qsTr("Not saved")
+                                          : tab.code ? "code" : "workflow"
+                                    color: tab.code ? Theme.colors.bpText : Theme.colors.textSecondary
                                 }
 
                                 Text {
@@ -1185,30 +1193,71 @@ Item {
                                     textFormat: Text.PlainText
                                     text: tab.document.name
                                     color: tab.current ? Theme.colors.textPrimary : Theme.colors.textSecondary
-                                    font.pixelSize: Theme.type.label.size
+                                    font: Theme.type.small.font
                                 }
 
-                                Button {
+                                Rectangle {
+                                    objectName: "unsavedMark"
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: tab.document.dirty
+                                    width: Theme.size.pillDot
+                                    height: width
+                                    radius: width / 2
+                                    color: Theme.colors.accent
+                                    Accessible.role: Accessible.StaticText
+                                    Accessible.name: qsTr("Not saved")
+                                }
+
+                                T.AbstractButton {
+                                    id: closeTab
+
                                     objectName: "closeTab"
                                     anchors.verticalCenter: parent.verticalCenter
-                                    tone: "ghost"
-                                    small: true
-                                    iconName: "x"
-                                    description: qsTr("Close %1").arg(tab.document.name)
+                                    implicitWidth: Theme.size.icon
+                                    implicitHeight: Theme.size.icon
+                                    hoverEnabled: true
                                     focusPolicy: Qt.NoFocus
+                                    Accessible.name: qsTr("Close %1").arg(tab.document.name)
                                     onClicked: view.closeTab(tab.index)
-                                }
-                            }
 
-                            Rectangle {
-                                anchors.bottom: parent.bottom
-                                visible: tab.current
-                                width: parent.width
-                                height: Theme.size.tabIndicator
-                                color: Theme.colors.accent
+                                    contentItem: Icon {
+                                        name: "x"
+                                        color: closeTab.hovered ? Theme.colors.textPrimary : Theme.colors.textDisabled
+                                    }
+                                }
                             }
                         }
                     }
+                }
+            }
+
+            Row {
+                id: stripTools
+
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.space.sm + Theme.space.xxs
+                y: fileTabs.height - Theme.size.fileTab + (Theme.size.fileTab - height) / 2
+                spacing: Theme.space.xs + Theme.space.xxs
+                visible: view.blueprint && !blueprintModel.loading
+
+                Button {
+                    objectName: "findReferences"
+                    anchors.verticalCenter: parent.verticalCenter
+                    tiny: true
+                    tone: "ghost"
+                    iconName: "search"
+                    text: qsTr("Find references")
+                    onClicked: view.openProfileFind()
+                }
+
+                BlueprintStatusChip {
+                    id: compileChip
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    status: blueprintModel.compileState
+                    errorCount: blueprintModel.errorCount
+                    warningCount: blueprintModel.warningCount
+                    onClicked: view.showResults()
                 }
             }
 
@@ -1218,8 +1267,10 @@ Item {
                 objectName: "blueprintPages"
                 anchors.left: parent.left
                 anchors.top: fileTabs.bottom
-                anchors.right: compileChip.left
-                anchors.rightMargin: Theme.space.sm
+                anchors.right: parent.right
+                anchors.leftMargin: Theme.space.sm + Theme.space.xxs
+                anchors.rightMargin: Theme.space.sm + Theme.space.xxs
+                height: Theme.size.pageTabs
                 visible: view.blueprint && view.blueprintDocument !== null
                 pages: blueprintModel.pages
                 crumbs: blueprintModel.crumbs
@@ -1230,26 +1281,6 @@ Item {
                 onParentChosen: view.openParent()
                 onPageRenamed: (key, name) => view.report(blueprintModel.renameMember("graph:" + key, name))
                 onPageDeleted: key => view.report(blueprintModel.deleteMember("graph:" + key))
-            }
-
-            BlueprintStatusChip {
-                id: compileChip
-
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.space.sm
-                y: (Theme.size.tab - height) / 2
-                visible: view.blueprint && !blueprintModel.loading
-                status: blueprintModel.compileState
-                errorCount: blueprintModel.errorCount
-                warningCount: blueprintModel.warningCount
-                onClicked: view.showResults()
-            }
-
-            Rectangle {
-                anchors.bottom: parent.bottom
-                width: parent.width
-                height: Theme.size.stroke
-                color: Theme.colors.strokeSubtle
             }
         }
 
