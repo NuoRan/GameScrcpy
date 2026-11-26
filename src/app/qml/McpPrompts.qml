@@ -64,6 +64,163 @@ Item {
         function onAttentionWanted() {
             prompts.attentionWanted(prompts.question())
         }
+
+        function onDraftWritten(client: string, target: string) {
+            draftNotice.client = client
+            draftNotice.target = target
+            draftNotice.show(qsTr("%1 wrote a draft").arg(client), "info")
+        }
+    }
+
+    function showDraft(client: string, target: string) {
+        draft.client = client
+        draft.target = target
+        draft.failure = ""
+        draft.shown = McpServer.draftPreview(target, client)
+        if ((draft.shown.target ?? "") === "")
+            return
+        draft.open()
+    }
+
+    Toast {
+        id: draftNotice
+
+        property string client
+        property string target
+
+        objectName: "mcpDraftNotice"
+        iconName: "bot"
+        actionText: qsTr("View")
+        onActionTriggered: prompts.showDraft(draftNotice.client, draftNotice.target)
+    }
+
+    Dialog {
+        id: draft
+
+        property string client
+        property string target
+        property var shown: ({})
+        property string failure
+        readonly property var files: draft.shown.files ?? []
+        readonly property real half: (draft.availableWidth - Theme.space.md) / 2
+
+        objectName: "mcpDraft"
+        iconName: "bot"
+        tone: "azure"
+        implicitWidth: Theme.size.timelineSheet
+        title: qsTr("%1 wrote a draft").arg(draft.client)
+        subtitle: qsTr("%1 · through MCP").arg(draft.shown.name ?? "")
+        acceptText: qsTr("Use it")
+        rejectText: qsTr("Discard")
+        alternativeText: draft.shown.previewable === true ? qsTr("View in the editor") : ""
+        onAccepted: {
+            const result = McpServer.applyDraft(draft.target, draft.client)
+            if (result.ok !== true) {
+                draft.failure = result.problem ?? ""
+                draft.open()
+            }
+        }
+        onRejected: McpServer.discardDraft(draft.target, draft.client)
+        onAlternativeChosen: DeviceManager.openDraftPreview(draft.target)
+
+        Column {
+            width: draft.availableWidth
+            spacing: Theme.space.md
+
+            Row {
+                visible: draft.shown.keymap === true
+                spacing: Theme.space.md
+
+                Repeater {
+                    model: [{ label: qsTr("Now"), keys: draft.shown.beforeKeys ?? [] },
+                            { label: qsTr("Draft"), keys: draft.shown.afterKeys ?? [] }]
+
+                    delegate: Column {
+                        id: side
+
+                        required property var modelData
+
+                        width: draft.half
+                        spacing: Theme.space.xs
+
+                        Text {
+                            textFormat: Text.PlainText
+                            text: side.modelData.label
+                            color: Theme.colors.textSecondary
+                            font.pixelSize: Theme.type.caption.size
+                        }
+
+                        DraftKeysPreview {
+                            width: parent.width
+                            keys: side.modelData.keys
+                        }
+                    }
+                }
+            }
+
+            Repeater {
+                model: draft.files
+
+                delegate: Row {
+                    id: fileRow
+
+                    required property var modelData
+
+                    width: parent ? parent.width : implicitWidth
+                    spacing: Theme.space.sm
+
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "file"
+                        size: Theme.size.iconSmall
+                        color: Theme.colors.textSecondary
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: fileRow.modelData.path
+                        color: Theme.colors.textPrimary
+                        font.pixelSize: Theme.type.label.size
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: "+" + fileRow.modelData.added
+                        color: Theme.colors.successText
+                        font.family: Theme.type.monoFamily
+                        font.pixelSize: Theme.type.caption.size
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: "\u2212" + fileRow.modelData.removed
+                        color: Theme.colors.dangerText
+                        font.family: Theme.type.monoFamily
+                        font.pixelSize: Theme.type.caption.size
+                    }
+
+                    StatusPill {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: fileRow.modelData.conflict === true
+                        tone: "warn"
+                        text: qsTr("Changed since the draft")
+                    }
+                }
+            }
+
+            Text {
+                width: parent.width
+                visible: draft.failure !== ""
+                textFormat: Text.PlainText
+                text: draft.failure
+                color: Theme.colors.dangerText
+                font.pixelSize: Theme.type.caption.size
+                wrapMode: Text.Wrap
+            }
+        }
     }
 
     Component.onCompleted: sync()

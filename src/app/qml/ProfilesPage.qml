@@ -211,12 +211,7 @@ Item {
 
     function startExport(entry: var) {
         page.failure = ""
-        exportDialog.profileId = entry.id
-        exportDialog.profileName = entry.name
-        exportDialog.packed = entry.folder ?? false
-        DialogFolders.apply(exportDialog, "profiles")
-        exportDialog.selectedFile = ProfileLibrary.exportName(entry.id)
-        exportDialog.open()
+        exportChoice.start(entry)
     }
 
     function confirmRemoval(entry: var) {
@@ -254,8 +249,7 @@ Item {
 
     function startNewProfile() {
         page.failure = ""
-        startChoices.failure = ""
-        startDialog.open()
+        newProfileDialog.start(page.running.length > 0 ? page.running[0] : "")
     }
 
     function showProfile(id: string) {
@@ -1279,25 +1273,6 @@ Item {
                                                         onTriggered: page.startExport(card.modelData)
                                                     }
 
-                                                    ConvertMenuItems {
-                                                        menu: moreMenu
-                                                        format: "profile"
-                                                        before: exportPackageItem
-                                                        onPicked: converter => convertExport.start(converter, card.modelData.id,
-                                                                                                   card.modelData.name)
-                                                    }
-
-                                                    MenuItem {
-                                                        id: exportPackageItem
-
-                                                        objectName: "exportProfilePackage"
-                                                        visible: !card.readOnly
-                                                        iconName: "puzzle"
-                                                        text: qsTr("Export as extension package…")
-                                                        onTriggered: exportPackage.start("profile", card.modelData.id,
-                                                                                         card.modelData.name)
-                                                    }
-
                                                     MenuItem {
                                                         objectName: "restoreOriginal"
                                                         visible: card.readOnly && card.modelData.userPatch === true
@@ -1706,45 +1681,14 @@ Item {
         }
     }
 
-    FileDialog {
-        id: exportDialog
-
-        property string profileId
-        property string profileName
-        property bool packed
-
-        title: qsTr("Export %1").arg(exportDialog.profileName)
-        fileMode: FileDialog.SaveFile
-        defaultSuffix: exportDialog.packed ? "gsprofile" : "json"
-        nameFilters: exportDialog.packed
-                     ? [qsTr("Profile with its logic and images (*.gsprofile)"), qsTr("Key mapping profile (*.json)")]
-                     : [qsTr("Key mapping profiles (*.json *.gsprofile)")]
-        onAccepted: {
-            DialogFolders.remember(exportDialog, "profiles")
-            if (!ProfileLibrary.exportTo(exportDialog.profileId, exportDialog.selectedFile))
-                page.failed(qsTr("Could not export %1.").arg(exportDialog.profileName))
-        }
-    }
-
-    ExportPackageDialog {
-        id: exportPackage
+    ProfileExportDialog {
+        id: exportChoice
 
         onFinished: (ok, message) => {
             if (ok)
                 page.notify(message, "ok")
             else
                 page.failed(message)
-        }
-    }
-
-    ConvertExportDialog {
-        id: convertExport
-
-        onFinished: (ok, message) => {
-            if (ok)
-                page.notify(message, "ok")
-            else
-                page.failure = message
         }
     }
 
@@ -1814,51 +1758,33 @@ Item {
         importable: true
         onImportRequested: page.openImport()
         onCreated: (id, editing) => page.showCreated(id, editing)
+        onApplied: (id, serial, name, previous) => {
+            appliedNotice.made = id
+            appliedNotice.serial = serial
+            appliedNotice.previous = previous
+            appliedNotice.show(qsTr("Now used on %1").arg(name), "ok")
+        }
+    }
+
+    Toast {
+        id: appliedNotice
+
+        property string made
+        property string serial
+        property string previous
+
+        objectName: "appliedNotice"
+        actionText: qsTr("Undo")
+        onActionTriggered: {
+            if (!ProfileLibrary.undoApply(appliedNotice.serial, appliedNotice.made, appliedNotice.previous))
+                page.failed(qsTr("Could not switch back to the previous profile."))
+        }
     }
 
     RenameProfileDialog {
         id: renameDialog
 
         objectName: "renameProfileDialog"
-    }
-
-    Dialog {
-        id: startDialog
-
-        objectName: "startDialog"
-        implicitWidth: parent ? Math.min(startChoices.implicitWidth, parent.width - 2 * Theme.space.xxl)
-                              : startChoices.implicitWidth
-        horizontalPadding: 0
-        topPadding: 0
-        bottomPadding: 0
-        header: null
-        footer: null
-        background: null
-
-        StartPanel {
-            id: startChoices
-
-            objectName: "startPanel"
-            width: startDialog.availableWidth
-            game: page.running.length > 0 ? page.running[0] : ""
-            onTemplateRequested: {
-                startDialog.close()
-                newProfileDialog.start(startChoices.game)
-            }
-            onCommunityRequested: id => {
-                startDialog.close()
-                page.showProfile(id)
-            }
-            onImportRequested: {
-                startDialog.close()
-                page.openImport()
-            }
-            onCreated: (id, editing) => {
-                startDialog.close()
-                page.showCreated(id, editing)
-            }
-            onCloseRequested: startDialog.close()
-        }
     }
 
     TourOverlay {

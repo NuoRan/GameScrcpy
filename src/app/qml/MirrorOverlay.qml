@@ -2126,10 +2126,28 @@ Item {
     Dialog {
         id: closeEditing
 
+        property var summary: ({})
+
+        objectName: "closeEditing"
         title: qsTr("Save the changes to %1?").arg(overlay.editor !== null ? overlay.editor.profileName : "")
         acceptText: qsTr("Save")
         rejectText: qsTr("Keep editing")
         alternativeText: qsTr("Don't save")
+        onAboutToShow: closeEditing.summary = overlay.editor !== null ? overlay.editor.unsavedChanges() : ({})
+
+        Text {
+            objectName: "unsavedSummary"
+            width: parent.width
+            visible: text !== ""
+            textFormat: Text.PlainText
+            text: [(closeEditing.summary.keys ?? 0) > 0 ? qsTr("%n key(s) changed", "", closeEditing.summary.keys) : "",
+                   (closeEditing.summary.logicFiles ?? 0) > 0
+                   ? qsTr("%n logic file(s) changed", "", closeEditing.summary.logicFiles) : ""]
+                  .filter(part => part !== "").join(" · ")
+            color: Theme.colors.textSecondary
+            font.pixelSize: Theme.type.body.size
+            wrapMode: Text.Wrap
+        }
 
         onAccepted: {
             DeviceManager.finishEditing(overlay.serial, true)

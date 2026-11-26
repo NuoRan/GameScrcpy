@@ -54,6 +54,7 @@ qt_add_qml_module(GameScrcpy
         qml/DialogFolders.qml
         qml/DevicesPage.qml
         qml/DeviceSettingsSheet.qml
+        qml/DraftKeysPreview.qml
         qml/DisclaimerDialog.qml
         qml/ExtensionCompatibilityDialog.qml
         qml/ExtensionLook.js
@@ -116,6 +117,7 @@ qt_add_qml_module(GameScrcpy
         qml/PlaceholderPage.qml
         qml/ProblemList.qml
         qml/ProfileEditWindow.qml
+        qml/ProfileExportDialog.qml
         qml/ProfilesPage.qml
         qml/QrCodeView.qml
         qml/RecordingDialog.qml

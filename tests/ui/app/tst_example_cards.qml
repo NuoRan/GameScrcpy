@@ -125,11 +125,11 @@ Item {
             compare(blank.Accessible.role, Accessible.RadioButton)
             compare(blank.Accessible.name, "Blank")
             compare(blank.Accessible.description, "No keys yet")
-            verify(blank.checked)
+            compare(blank.Accessible.checked, false)
             const shooter = tiles[1]
             compare(shooter.Accessible.name, "Shooter")
             compare(shooter.Accessible.description, "View · Fire")
-            compare(shooter.Accessible.checked, false)
+            verify(shooter.checked)
             dialog.close()
         }
 
@@ -138,12 +138,54 @@ Item {
             dialog.start("")
             tryVerify(() => dialog.opened)
             tryVerify(() => root.templateTiles(dialog).length === 2)
-            const shooter = root.templateTiles(dialog)[1]
-            shooter.forceActiveFocus(Qt.TabFocusReason)
+            const blank = root.templateTiles(dialog)[0]
+            blank.forceActiveFocus(Qt.TabFocusReason)
             keyClick(Qt.Key_Return)
-            compare(dialog.chosen, 1)
-            verify(shooter.checked)
-            compare(shooter.Accessible.checked, true)
+            compare(dialog.chosen, 0)
+            verify(blank.checked)
+            compare(blank.Accessible.checked, true)
+            verify(findChild(dialog.contentItem, "sourceBlank").Accessible.selected)
+            dialog.close()
+        }
+
+        function test_newProfileUsesItOnThePhoneWhenAsked() {
+            DeviceManager.mirrors = [{ serial: "p1", name: "Pixel", app: "com.game", profileId: "" }]
+            const dialog = profileLoader.item
+            dialog.start("com.game")
+            tryVerify(() => dialog.opened)
+            const apply = findChild(dialog.contentItem, "applyAfterCreate")
+            verify(apply.visible)
+            verify(apply.checked)
+            dialog.create()
+            const call = ProfileLibrary.calls.find(each => each.call === "createAndApply")
+            verify(call !== undefined)
+            compare(call.serial, "p1")
+            compare(call.template, "shooter")
+            DeviceManager.mirrors = []
+        }
+
+        function test_newProfileWithoutApplyingOnlyCreates() {
+            DeviceManager.mirrors = [{ serial: "p1", name: "Pixel", app: "", profileId: "" }]
+            const dialog = profileLoader.item
+            dialog.start("")
+            tryVerify(() => dialog.opened)
+            dialog.applyAfter = false
+            dialog.create()
+            compare(ProfileLibrary.calls.filter(each => each.call === "createAndApply").length, 0)
+            compare(ProfileLibrary.calls.filter(each => each.call === "createFromTemplate").length, 1)
+            DeviceManager.mirrors = []
+        }
+
+        function test_aiDraftAsksForAModelInPlace() {
+            AiProfileDraft.ready = false
+            AiProfileDraft.calls = []
+            const dialog = profileLoader.item
+            dialog.start("")
+            tryVerify(() => dialog.opened)
+            findChild(dialog.contentItem, "sourceAi").clicked()
+            compare(dialog.source, "ai")
+            verify(findChild(dialog.contentItem, "aiDraftSetup").visible)
+            verify(!findChild(dialog.contentItem, "templates").visible)
             dialog.close()
         }
     }

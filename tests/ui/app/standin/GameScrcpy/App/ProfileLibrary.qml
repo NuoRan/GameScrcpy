@@ -18,6 +18,22 @@ QtObject {
         return "made"
     }
 
+    function createAndApply(template, name, game, portrait, serial) {
+        calls = calls.concat([{ call: "createAndApply", template: template, name: name, game: game,
+                                portrait: portrait, serial: serial }])
+        return { id: "made", applied: true, previous: "old" }
+    }
+
+    function applyAfterCreate(serial, id) {
+        calls = calls.concat([{ call: "applyAfterCreate", serial: serial, id: id }])
+        return "old"
+    }
+
+    function undoApply(serial, applied, previous) {
+        calls = calls.concat([{ call: "undoApply", serial: serial, applied: applied, previous: previous }])
+        return true
+    }
+
     function setApp(id, app) {
         calls = calls.concat([{ call: "setApp", id: id, app: app }])
     }

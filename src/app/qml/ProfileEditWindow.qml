@@ -142,11 +142,14 @@ Window {
     Dialog {
         id: leaveDialog
 
+        property var summary: ({})
+
         objectName: "aloneUnsavedDialog"
         title: qsTr("Save the changes to %1?").arg(root.session.profileName)
         acceptText: qsTr("Save")
         alternativeText: qsTr("Don't save")
-        rejectText: qsTr("Cancel")
+        rejectText: qsTr("Keep editing")
+        onAboutToShow: leaveDialog.summary = root.session.editor !== null ? root.session.editor.unsavedChanges() : ({})
         onAccepted: {
             if (root.session.save())
                 root.visible = false
@@ -154,6 +157,19 @@ Window {
         onAlternativeChosen: {
             root.session.discard()
             root.visible = false
+        }
+
+        Text {
+            width: parent.width
+            visible: text !== ""
+            textFormat: Text.PlainText
+            text: [(leaveDialog.summary.keys ?? 0) > 0 ? qsTr("%n key(s) changed", "", leaveDialog.summary.keys) : "",
+                   (leaveDialog.summary.logicFiles ?? 0) > 0
+                   ? qsTr("%n logic file(s) changed", "", leaveDialog.summary.logicFiles) : ""]
+                  .filter(part => part !== "").join(" · ")
+            color: Theme.colors.textSecondary
+            font.pixelSize: Theme.type.body.size
+            wrapMode: Text.Wrap
         }
     }
 

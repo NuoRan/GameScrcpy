@@ -3,6 +3,7 @@ singleton AppInfo 1.0 AppInfo.qml
 singleton AppSettings 1.0 AppSettings.qml
 singleton AiAssistant 1.0 AiAssistant.qml
 singleton AiChats 1.0 AiChats.qml
+singleton AiProfileDraft 1.0 AiProfileDraft.qml
 singleton AiConversation 1.0 AiConversation.qml
 AiDrafts 1.0 AiDrafts.qml
 WindowChrome 1.0 WindowChrome.qml
