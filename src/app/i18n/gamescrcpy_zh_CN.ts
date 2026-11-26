@@ -80,6 +80,26 @@
 <context>
     <name>AiAssistant</name>
     <message>
+        <source>This change kept no copy of the profile, so it cannot be undone.</source>
+        <translation>这次改动没有保留方案的副本，无法撤销。</translation>
+    </message>
+    <message>
+        <source>The profile is not open for changes.</source>
+        <translation>这个方案现在不能修改。</translation>
+    </message>
+    <message>
+        <source>The profile changed after this change was applied, so it is left as it is.</source>
+        <translation>改动应用之后方案又被修改过，所以保持现状。</translation>
+    </message>
+    <message>
+        <source>The copy of the profile kept for undo cannot be read.</source>
+        <translation>为撤销保留的方案副本无法读取。</translation>
+    </message>
+    <message>
+        <source>The profile could not be written back.</source>
+        <translation>方案没能写回。</translation>
+    </message>
+    <message>
         <source>Choose the AI provider in Settings &gt; AI.</source>
         <translation>在“设置 &gt; AI”里选择 AI 服务提供者。</translation>
     </message>
@@ -567,6 +587,18 @@
         <translation>你没有允许</translation>
     </message>
     <message>
+        <source>This change can no longer be undone.</source>
+        <translation>这次改动已经不能撤销。</translation>
+    </message>
+    <message>
+        <source>There is no change to undo.</source>
+        <translation>没有可撤销的改动。</translation>
+    </message>
+    <message>
+        <source>This row holds no change to undo.</source>
+        <translation>这一行没有可撤销的改动。</translation>
+    </message>
+    <message>
         <source>The answer reached the service&apos;s length limit.</source>
         <translation>回答达到了模型服务的长度上限。</translation>
     </message>
@@ -753,6 +785,14 @@
 </context>
 <context>
     <name>AiDrafts</name>
+    <message>
+        <source>This change can no longer be undone.</source>
+        <translation>这次改动已经不能撤销。</translation>
+    </message>
+    <message>
+        <source>This change could not be undone.</source>
+        <translation>这次改动没能撤销。</translation>
+    </message>
     <message>
         <source>The draft could not be applied.</source>
         <translation>草稿没能采用。</translation>
@@ -1080,6 +1120,42 @@
     <message>
         <source>No</source>
         <translation>不允许</translation>
+    </message>
+</context>
+<context>
+    <name>AiProfileDraft</name>
+    <message>
+        <source>Describe the key mapping first.</source>
+        <translation>请先描述想要的键位。</translation>
+    </message>
+    <message>
+        <source>New profile</source>
+        <comment>name of a new profile</comment>
+        <translation>新方案</translation>
+    </message>
+    <message>
+        <source>No AI model is set up.</source>
+        <translation>还没有设置 AI 模型。</translation>
+    </message>
+    <message>
+        <source>The draft&apos;s profile.json has problems.</source>
+        <translation>草稿里的 profile.json 有问题。</translation>
+    </message>
+    <message>
+        <source>The profile could not be created.</source>
+        <translation>方案没能创建。</translation>
+    </message>
+    <message>
+        <source>The answer holds no profile.json.</source>
+        <translation>回答里没有 profile.json。</translation>
+    </message>
+    <message>
+        <source>The profile.json it wrote has problems: %1</source>
+        <translation>它写的 profile.json 有问题：%1</translation>
+    </message>
+    <message>
+        <source>The profile.json it wrote has problems.</source>
+        <translation>它写的 profile.json 有问题。</translation>
     </message>
 </context>
 <context>
@@ -9794,6 +9870,29 @@
     </message>
 </context>
 <context>
+    <name>ConnectionStage</name>
+    <message>
+        <source>Connected</source>
+        <translation>已连接</translation>
+    </message>
+    <message>
+        <source>Start the service</source>
+        <translation>启动服务</translation>
+    </message>
+    <message>
+        <source>Handshake</source>
+        <translation>握手</translation>
+    </message>
+    <message>
+        <source>Picture</source>
+        <translation>画面</translation>
+    </message>
+    <message>
+        <source>Waiting for authorization</source>
+        <translation>等待授权</translation>
+    </message>
+</context>
+<context>
     <name>ConnectionStepper</name>
     <message>
         <source>Prepare device</source>
@@ -12026,6 +12125,37 @@
     </message>
 </context>
 <context>
+    <name>Fixes</name>
+    <message>
+        <source>Reset the crop</source>
+        <translation>重置裁剪</translation>
+    </message>
+    <message>
+        <source>Use the main display</source>
+        <translation>改用主显示器</translation>
+    </message>
+    <message>
+        <source>Switch to the adb tunnel</source>
+        <translation>改用 adb 隧道</translation>
+    </message>
+    <message>
+        <source>How to install the driver</source>
+        <translation>安装说明</translation>
+    </message>
+    <message>
+        <source>Try 1080p instead</source>
+        <translation>改用 1080p</translation>
+    </message>
+    <message>
+        <source>Use H.264 instead</source>
+        <translation>改用 H.264</translation>
+    </message>
+    <message>
+        <source>Choose the encoder automatically</source>
+        <translation>自动选择编码器</translation>
+    </message>
+</context>
+<context>
     <name>FolderSetting</name>
     <message>
         <source>Change…</source>
@@ -12080,6 +12210,33 @@
     <message>
         <source>Mouse buttons cannot be global shortcuts</source>
         <translation>鼠标按键不能用作全局快捷键</translation>
+    </message>
+</context>
+<context>
+    <name>GlobalSearch</name>
+    <message>
+        <source>Recent commands</source>
+        <translation>最近用过的命令</translation>
+    </message>
+    <message>
+        <source>Commands</source>
+        <translation>命令</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>设置</translation>
+    </message>
+    <message>
+        <source>Profiles</source>
+        <translation>方案</translation>
+    </message>
+    <message>
+        <source>Phones</source>
+        <translation>手机</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>帮助</translation>
     </message>
 </context>
 <context>
@@ -14308,6 +14465,25 @@
     </message>
 </context>
 <context>
+    <name>LastConnection</name>
+    <message>
+        <source>USB</source>
+        <translation>USB</translation>
+    </message>
+    <message>
+        <source>wireless debugging</source>
+        <translation>无线调试</translation>
+    </message>
+    <message>
+        <source>WiFi direct</source>
+        <translation>WiFi 直连</translation>
+    </message>
+    <message>
+        <source>Last connected %1 over %2</source>
+        <translation>上次 %1 通过 %2 连接</translation>
+    </message>
+</context>
+<context>
     <name>LatencyTestCard</name>
     <message>
         <source>Measuring the real latency: press keys or tap the picture as usual</source>
@@ -15281,6 +15457,29 @@
     </message>
 </context>
 <context>
+    <name>McpServer</name>
+    <message>
+        <source>Look up the script API and the profile format</source>
+        <translation>查阅脚本 API 与方案格式</translation>
+    </message>
+    <message>
+        <source>See a phone&apos;s picture and find pictures in it</source>
+        <translation>查看手机画面并在其中找图</translation>
+    </message>
+    <message>
+        <source>Read the log</source>
+        <translation>读取日志</translation>
+    </message>
+    <message>
+        <source>Change profiles, components and tasks in a draft; you confirm before a draft is used</source>
+        <translation>在草稿里修改方案、组件与任务；草稿要经你确认才会生效</translation>
+    </message>
+    <message>
+        <source>Run scripts on a phone; you confirm every run</source>
+        <translation>在手机上运行脚本；每次运行都要你确认</translation>
+    </message>
+</context>
+<context>
     <name>McpSettings</name>
     <message>
         <source>AI clients</source>
@@ -16095,6 +16294,29 @@
     </message>
 </context>
 <context>
+    <name>PhoneFiles</name>
+    <message>
+        <source>Internal storage</source>
+        <translation>内部存储</translation>
+    </message>
+    <message>
+        <source>Downloads</source>
+        <translation>下载</translation>
+    </message>
+    <message>
+        <source>DCIM</source>
+        <translation>DCIM</translation>
+    </message>
+    <message>
+        <source>Screenshots</source>
+        <translation>截图</translation>
+    </message>
+    <message>
+        <source>Recordings</source>
+        <translation>录屏</translation>
+    </message>
+</context>
+<context>
     <name>PhoneStatus</name>
     <message>
         <source>%1%</source>
@@ -16368,6 +16590,14 @@
         <translation>无法创建文件夹 %1</translation>
     </message>
     <message>
+        <source>The folder %1 is already there</source>
+        <translation>文件夹 %1 已经存在</translation>
+    </message>
+    <message>
+        <source>The folder %1 cannot be made here</source>
+        <translation>不能在这里新建文件夹 %1</translation>
+    </message>
+    <message>
         <source>%1 could not be renamed</source>
         <translation>无法重命名 %1</translation>
     </message>
@@ -16542,6 +16772,38 @@
     <message>
         <source>The blueprint file cannot be read</source>
         <translation>读不出蓝图文件</translation>
+    </message>
+    <message>
+        <source>The file is too large for a profile.</source>
+        <translation>文件太大，不是有效的方案。</translation>
+    </message>
+    <message>
+        <source>The file cannot be read.</source>
+        <translation>文件无法读取。</translation>
+    </message>
+    <message>
+        <source>The file is not valid JSON.</source>
+        <translation>文件不是有效的 JSON。</translation>
+    </message>
+    <message>
+        <source>The file has a mistake in line %1</source>
+        <translation>文件第 %1 行有错误</translation>
+    </message>
+    <message>
+        <source>This is not a GameScrcpy key mapping profile.</source>
+        <translation>这不是 GameScrcpy 的键位方案。</translation>
+    </message>
+    <message>
+        <source>The profile was made for another version of the format.</source>
+        <translation>这个方案是为另一个格式版本制作的。</translation>
+    </message>
+    <message>
+        <source>Something at %1 is not valid.</source>
+        <translation>%1 处的内容无效。</translation>
+    </message>
+    <message>
+        <source>The profile cannot be used.</source>
+        <translation>这个方案无法使用。</translation>
     </message>
     <message>
         <source>This profile&apos;s logic was not moved to one file per component</source>
@@ -16758,6 +17020,38 @@
     <message>
         <source>The service stopped with an error</source>
         <translation>服务出错，已停止</translation>
+    </message>
+    <message>
+        <source>“%1” is no longer where it was</source>
+        <translation>“%1”已不在原来的位置</translation>
+    </message>
+    <message>
+        <source>An item of Recently deleted cannot be deleted again</source>
+        <translation>“最近删除”里的项目不能再次删除</translation>
+    </message>
+    <message>
+        <source>“%1” could not be put in Recently deleted</source>
+        <translation>“%1”没能放进“最近删除”</translation>
+    </message>
+    <message>
+        <source>This item is no longer in Recently deleted</source>
+        <translation>这一项已不在“最近删除”里</translation>
+    </message>
+    <message>
+        <source>“%1” could not be put back</source>
+        <translation>“%1”没能恢复</translation>
+    </message>
+    <message>
+        <source>Recently deleted could not be emptied</source>
+        <translation>“最近删除”没能清空</translation>
+    </message>
+    <message>
+        <source>This Windows cannot look for phones over mDNS, so phones on the network are found only by their address</source>
+        <translation>这台 Windows 无法通过 mDNS 查找手机，网络上的手机只能按地址连接</translation>
+    </message>
+    <message>
+        <source>Phones on this network cannot be looked for; try again, or connect by address</source>
+        <translation>无法查找这个网络上的手机，请重试，或按地址连接</translation>
     </message>
     <message>
         <source>A position, size or region is outside the picture or is missing</source>
@@ -19562,6 +19856,10 @@
         <translation>调用某个扩展的服务，名字写成 &quot;&lt;扩展 id&gt;/&lt;服务&gt;&quot;，即它在清单 contributes.services 里声明的名字；参数要符合它的输入 Schema，结果按输出 Schema 检查。扩展的逻辑可以调用它在 dependencies 里列出的扩展（可选的也算）的服务，以及自己的服务；你自己的逻辑可以调用任何已开启扩展的服务。取消任务即取消这次调用。没有已开启的扩展提供这项服务、或提供方的 app 脚本 10 秒内没有提供时抛出 GS-API-146；本扩展不依赖提供方时抛出 GS-API-147；参数或结果不符合 Schema、或不是至多 252 KiB 的 JSON 时抛出 GS-API-148；服务失败（带上它自己的消息）或超过 10 秒时抛出 GS-API-149。</translation>
     </message>
     <message>
+        <source>The name the editor shows for a state machine, the state it starts in (the first one when left out), and the id of the blueprint state machine it comes from, which the editor uses to light up that machine.</source>
+        <translation>编辑器给这个状态机显示的名字、它从哪个状态开始（不写时从第一个开始），以及它来自的蓝图状态机的 id；编辑器用这个 id 点亮那个状态机。</translation>
+    </message>
+    <message>
         <source>Hands the phone&apos;s picture to a handler: the frame shown when it starts, then new ones, at most fps a second (2 by default), made smaller so that the long side is at most size pixels (640 by default), and cut to region when one is given. The image is a CapturedImage as vision.capture() gives; it stays usable while its handler runs and until two newer frames came. Frames taken inside a task stop when that task ends, unless options.scope is &quot;logic&quot;, which keeps them until dispose() or the logic stops. A handler that starts them writes options.scope as &quot;logic&quot;.</source>
         <translation>把手机画面交给处理函数：先是开始时显示的那一帧，之后是新的帧，每秒最多 fps 帧（默认 2），缩小到长边最多 size 像素（默认 640），给了 region 时裁成这一块。图像是 CapturedImage，与 vision.capture() 给的一样；在它的处理函数运行期间、以及又来了两帧更新的帧之前都可以用。在任务里取的帧随那个任务结束而停止，除非 options.scope 为 &quot;logic&quot;，那样会一直取到 dispose() 或逻辑停止。由处理函数启动时，请把 options.scope 写成 &quot;logic&quot;。</translation>
     </message>
@@ -19868,10 +20166,6 @@
     <message>
         <source>What a state of machine() receives: one function per state that makes the move to it, with an optional reason the editor shows on the transition.</source>
         <translation>machine() 的状态收到的东西：每个状态一个函数，调用它就转到那个状态；可带一个原因，编辑器把它写在转移线上。</translation>
-    </message>
-    <message>
-        <source>The name the editor shows for a state machine, and the state it starts in (the first one when left out).</source>
-        <translation>编辑器给这个状态机显示的名字，以及它从哪个状态开始（不写时从第一个开始）。</translation>
     </message>
     <message>
         <source>An interface made with defineInterface(): its name, and all(), every component of the profile whose class lists it in static implements, so logic can tell each of them at once.</source>
@@ -23426,6 +23720,38 @@
         <translation>语言 中文 英文 界面语言 language</translation>
     </message>
     <message>
+        <source>AI connects through MCP</source>
+        <translation>AI 通过 MCP 连接</translation>
+    </message>
+    <message>
+        <source>notification mcp ai claude cursor connect approve toast</source>
+        <translation>通知 mcp ai claude cursor 连接 批准 弹窗</translation>
+    </message>
+    <message>
+        <source>A recording is saved</source>
+        <translation>录像已保存</translation>
+    </message>
+    <message>
+        <source>notification recording saved video clip toast</source>
+        <translation>通知 录像 保存 视频 片段 弹窗</translation>
+    </message>
+    <message>
+        <source>Logic sends a notification</source>
+        <translation>逻辑发出通知</translation>
+    </message>
+    <message>
+        <source>notification logic script notify toast</source>
+        <translation>通知 逻辑 脚本 提醒 弹窗</translation>
+    </message>
+    <message>
+        <source>A new version is available</source>
+        <translation>有新版本</translation>
+    </message>
+    <message>
+        <source>notification update new version release toast</source>
+        <translation>通知 更新 新版本 发布 弹窗</translation>
+    </message>
+    <message>
         <source>Open the mirror window when a phone is plugged in</source>
         <translation>插上手机时自动打开投屏窗口</translation>
     </message>
@@ -23434,12 +23760,32 @@
         <translation>自动 投屏 USB 数据线 插上 拔下 连接 打开 窗口 启动</translation>
     </message>
     <message>
+        <source>Connect to the last phone when GameScrcpy starts</source>
+        <translation>启动时连接上次用的手机</translation>
+    </message>
+    <message>
+        <source>auto automatic connect startup launch last phone remember reconnect</source>
+        <translation>自动 连接 启动 开机 上次 手机 记住 重连</translation>
+    </message>
+    <message>
         <source>Check extensions for updates</source>
         <translation>检查扩展更新</translation>
     </message>
     <message>
         <source>update upgrade new version check extension index online download</source>
         <translation>更新 升级 新版本 检查 扩展 列表 在线 下载</translation>
+    </message>
+    <message>
+        <source>Check for a new GameScrcpy</source>
+        <translation>检查 GameScrcpy 新版本</translation>
+    </message>
+    <message>
+        <source>Once a day, from the release page on GitHub.</source>
+        <translation>每天一次，从 GitHub 的发布页检查。</translation>
+    </message>
+    <message>
+        <source>update upgrade new version release github check online download</source>
+        <translation>更新 升级 新版本 发布 github 检查 联网 下载</translation>
     </message>
     <message>
         <source>Theme</source>
@@ -23472,6 +23818,30 @@
     <message>
         <source>transparent opacity blur accessibility</source>
         <translation>透明 不透明 模糊 辅助功能</translation>
+    </message>
+    <message>
+        <source>Window background while mirroring</source>
+        <translation>投屏时的窗口背景</translation>
+    </message>
+    <message>
+        <source>The phone&apos;s picture, blurred, behind the window; or a plain colour.</source>
+        <translation>窗口后面显示模糊的手机画面，或纯色。</translation>
+    </message>
+    <message>
+        <source>background backdrop wallpaper blur phone picture mirror solid</source>
+        <translation>背景 壁纸 模糊 手机 画面 投屏 纯色</translation>
+    </message>
+    <message>
+        <source>Window background when not mirroring</source>
+        <translation>未投屏时的窗口背景</translation>
+    </message>
+    <message>
+        <source>The desktop wallpaper of the screen the window is on, lined up with it, or studio light.</source>
+        <translation>窗口所在屏幕的桌面壁纸（与桌面对齐），或影棚光。</translation>
+    </message>
+    <message>
+        <source>background backdrop wallpaper desktop studio light blur</source>
+        <translation>背景 壁纸 桌面 影棚光 模糊</translation>
     </message>
     <message>
         <source>Maximum resolution</source>
@@ -23930,6 +24300,50 @@
         <translation>screenshot picture image png folder location save path 截图 图片 png 文件夹 位置 保存 路径</translation>
     </message>
     <message>
+        <source>Copy screenshots to the clipboard</source>
+        <translation>截图同时复制到剪贴板</translation>
+    </message>
+    <message>
+        <source>screenshot copy clipboard paste image png</source>
+        <translation>截图 复制 剪贴板 粘贴 图片 png</translation>
+    </message>
+    <message>
+        <source>Keep task run records for</source>
+        <translation>任务运行记录的保留方式</translation>
+    </message>
+    <message>
+        <source>Each run of a task keeps its steps and a picture of each step. Older records are removed when GameScrcpy starts.</source>
+        <translation>每次运行任务都会记下每一步和当时的画面。较早的记录会在 GameScrcpy 启动时删除。</translation>
+    </message>
+    <message>
+        <source>task run record history keep days expiry steps pictures disk</source>
+        <translation>任务 运行 记录 历史 保留 天数 过期 步骤 画面 磁盘</translation>
+    </message>
+    <message>
+        <source>Days to keep task run records</source>
+        <translation>任务运行记录保留天数</translation>
+    </message>
+    <message>
+        <source>Used when they are kept by time.</source>
+        <translation>按时间保留时使用。</translation>
+    </message>
+    <message>
+        <source>task run record days keep expiry history</source>
+        <translation>任务 运行 记录 天数 保留 过期 历史</translation>
+    </message>
+    <message>
+        <source>Runs to keep for each task</source>
+        <translation>每个任务保留的运行次数</translation>
+    </message>
+    <message>
+        <source>Used when they are kept by count.</source>
+        <translation>按次数保留时使用。</translation>
+    </message>
+    <message>
+        <source>task run record count keep runs history</source>
+        <translation>任务 运行 记录 次数 保留 历史</translation>
+    </message>
+    <message>
         <source>Folder on the phone for files sent from this computer</source>
         <translation>手机上存放电脑发来文件的文件夹</translation>
     </message>
@@ -23940,6 +24354,18 @@
     <message>
         <source>push upload send folder destination sdcard download drop transfer</source>
         <translation>推送 上传 发送 文件夹 目录 目标 sdcard 下载 拖放 传输</translation>
+    </message>
+    <message>
+        <source>Keep deleted profiles, tasks and recordings for</source>
+        <translation>删除的方案、任务和录像保留天数</translation>
+    </message>
+    <message>
+        <source>They wait in Recently deleted for this many days before they are removed for good. Zero keeps them until you empty Recently deleted.</source>
+        <translation>它们会在“最近删除”里保留这么多天，之后彻底删除。设为 0 则一直保留，直到你清空“最近删除”。</translation>
+    </message>
+    <message>
+        <source>trash recently deleted recycle bin restore undo keep days</source>
+        <translation>回收站 最近删除 恢复 撤销 保留 天数</translation>
     </message>
     <message>
         <source>Show the cursor on the phone</source>
@@ -23982,12 +24408,52 @@
         <translation>自动 连接 重连 无线 局域网 配对 伴侣 手机 wifi</translation>
     </message>
     <message>
+        <source>Size of the cursor on the phone</source>
+        <translation>手机上的光标大小</translation>
+    </message>
+    <message>
+        <source>cursor pointer arrow size small medium large companion</source>
+        <translation>光标 指针 箭头 大小 小 中 大 伴侣</translation>
+    </message>
+    <message>
+        <source>Look of the cursor on the phone</source>
+        <translation>手机上的光标样式</translation>
+    </message>
+    <message>
+        <source>cursor pointer arrow dot look style companion</source>
+        <translation>光标 指针 箭头 圆点 样式 伴侣</translation>
+    </message>
+    <message>
+        <source>Where the typing hint sits on the phone</source>
+        <translation>手机上输入提示条的位置</translation>
+    </message>
+    <message>
+        <source>At the top it needs Display over other apps.</source>
+        <translation>放在顶部需要“显示在其他应用的上层”权限。</translation>
+    </message>
+    <message>
+        <source>typing hint bar keyboard input method top bottom companion</source>
+        <translation>输入 提示条 键盘 输入法 顶部 底部 伴侣</translation>
+    </message>
+    <message>
         <source>Allow AI to connect through MCP</source>
         <translation>允许 AI 通过 MCP 连接</translation>
     </message>
     <message>
         <source>mcp ai assistant agent claude cursor model llm</source>
         <translation>mcp ai assistant agent claude cursor model llm 助手 智能体 模型 大模型</translation>
+    </message>
+    <message>
+        <source>Approval lasts</source>
+        <translation>批准有效期</translation>
+    </message>
+    <message>
+        <source>An approval holds until GameScrcpy closes, or every connection asks again.</source>
+        <translation>批准一直有效到 GameScrcpy 关闭，或者每次连接都重新询问。</translation>
+    </message>
+    <message>
+        <source>mcp ai client approve allow permission remember session forever</source>
+        <translation>mcp ai 客户端 批准 允许 权限 记住 会话 一直</translation>
     </message>
     <message>
         <source>Address</source>
@@ -24244,6 +24710,18 @@
     <message>
         <source>The round button at the bottom right of each window.</source>
         <translation>每个窗口右下角的圆形按钮。</translation>
+    </message>
+    <message>
+        <source>Phone %1 × %2 → sends %3 × %4</source>
+        <translation>手机 %1 × %2 → 发送 %3 × %4</translation>
+    </message>
+    <message>
+        <source>Now %1 Hz</source>
+        <translation>当前 %1 Hz</translation>
+    </message>
+    <message>
+        <source>Supports %1</source>
+        <translation>支持 %1</translation>
     </message>
 </context>
 <context>
@@ -27256,6 +27734,22 @@
         <translation>更早的消息已归档</translation>
     </message>
     <message>
+        <source>Deleted conversations cannot be kept for undo</source>
+        <translation>删除的对话无法保留以便撤销</translation>
+    </message>
+    <message>
+        <source>The conversation could not be deleted</source>
+        <translation>对话没能删除</translation>
+    </message>
+    <message>
+        <source>There is nothing to bring back under this name</source>
+        <translation>这个名字下没有可恢复的内容</translation>
+    </message>
+    <message>
+        <source>Some conversations could not be brought back</source>
+        <translation>有些对话没能恢复</translation>
+    </message>
+    <message>
         <source>These conversations could not be read: %1</source>
         <translation>读不出这些对话：%1</translation>
     </message>
@@ -27337,6 +27831,10 @@
     <message>
         <source>The phone did not answer</source>
         <translation>手机没有响应</translation>
+    </message>
+    <message>
+        <source>The phone did not open the app&apos;s settings</source>
+        <translation>手机没有打开这个应用的设置页</translation>
     </message>
     <message>
         <source>The APK file cannot be read</source>
@@ -27506,6 +28004,10 @@
         <translation>手机没能列出应用</translation>
     </message>
     <message>
+        <source>Could not open the settings of %1: %2</source>
+        <translation>没能打开 %1 的设置页：%2</translation>
+    </message>
+    <message>
         <source>Installing %1…</source>
         <translation>正在安装 %1…</translation>
     </message>
@@ -27667,6 +28169,13 @@
     <message>
         <source>record of extension updates</source>
         <translation>扩展更新记录</translation>
+    </message>
+</context>
+<context>
+    <name>gs::app::Commands</name>
+    <message>
+        <source>Restored the default shortcuts</source>
+        <translation>已恢复默认快捷键</translation>
     </message>
 </context>
 <context>
@@ -27875,6 +28384,10 @@
         <translation>这台手机无法截图</translation>
     </message>
     <message>
+        <source>No profile</source>
+        <translation>无方案</translation>
+    </message>
+    <message>
         <source>This app is not on the phone</source>
         <translation>手机上没有这个应用</translation>
     </message>
@@ -27921,6 +28434,10 @@
     <message>
         <source>Saved</source>
         <translation>已保存</translation>
+    </message>
+    <message>
+        <source>Applied</source>
+        <translation>已套用</translation>
     </message>
 </context>
 <context>
@@ -28520,6 +29037,26 @@
         <translation>输入的文字没有送到手机</translation>
     </message>
     <message>
+        <source>This phone is not there any more</source>
+        <translation>这台手机已经不在了</translation>
+    </message>
+    <message>
+        <source>Record from the mirror window: nothing is coming from this phone right now</source>
+        <translation>从投屏窗口录制：这台手机现在没有内容传来</translation>
+    </message>
+    <message>
+        <source>Record from the mirror window: there is no picture to record</source>
+        <translation>从投屏窗口录制：没有可录的画面</translation>
+    </message>
+    <message>
+        <source>The recorder is not ready</source>
+        <translation>录制器还没准备好</translation>
+    </message>
+    <message>
+        <source>This phone is not being recorded</source>
+        <translation>这台手机没有在录制</translation>
+    </message>
+    <message>
         <source>No profile was in use while recording, so there is no logic to run on it</source>
         <translation>录制时没有使用方案，所以没有可以在上面运行的逻辑</translation>
     </message>
@@ -28562,6 +29099,22 @@
     <message>
         <source>The phone refuses simulated taps and keys</source>
         <translation>手机拒绝了模拟的点击和按键</translation>
+    </message>
+    <message>
+        <source>This phone is no longer in the list</source>
+        <translation>这台手机已不在列表里</translation>
+    </message>
+    <message>
+        <source>This phone is not in the list</source>
+        <translation>这台手机不在列表里</translation>
+    </message>
+    <message>
+        <source>This profile is gone</source>
+        <translation>这个方案已经不在了</translation>
+    </message>
+    <message>
+        <source>This undo is no longer available</source>
+        <translation>这项撤销已经不可用</translation>
     </message>
     <message>
         <source>Open GameScrcpy</source>
@@ -28620,8 +29173,20 @@
         <translation>%1 没在投屏，投屏后才能运行任务</translation>
     </message>
     <message>
+        <source>The profile %1 this task runs with is not there</source>
+        <translation>这个任务使用的方案 %1 不存在</translation>
+    </message>
+    <message>
+        <source>%1 is already running with a profile of its own on this phone. This task switches profiles, so it has to wait until that one ends</source>
+        <translation>%1 已在这台手机上用自己的方案运行。这个任务要切换方案，所以要等它结束</translation>
+    </message>
+    <message>
         <source>Task %1 failed: %2</source>
         <translation>任务“%1”失败：%2</translation>
+    </message>
+    <message>
+        <source>Cleared the recent runs</source>
+        <translation>已清空最近的运行记录</translation>
     </message>
     <message>
         <source>Missed while the computer was asleep</source>
@@ -28704,6 +29269,14 @@
         <translation>%1 是扩展带来的：先复制到你的任务，才能修改它的逻辑</translation>
     </message>
     <message>
+        <source>Run records are not open</source>
+        <translation>运行记录没有打开</translation>
+    </message>
+    <message>
+        <source>This run record is no longer there</source>
+        <translation>这条运行记录已经不在了</translation>
+    </message>
+    <message>
         <source>Following %1</source>
         <translation>正在跟随 %1</translation>
     </message>
@@ -28726,6 +29299,14 @@
     <message>
         <source>These phones are in another sync, so they cannot follow this one: %1</source>
         <translation>这些手机在另一个同步里，无法跟随这一台：%1</translation>
+    </message>
+    <message>
+        <source>Pick at least one thing to sync</source>
+        <translation>至少选择一项要同步的内容</translation>
+    </message>
+    <message>
+        <source>No phone is following this one yet</source>
+        <translation>还没有手机跟随这一台</translation>
     </message>
     <message>
         <source>%1 is not mirroring. Mirror it to run the script</source>
@@ -29598,6 +30179,13 @@
     </message>
 </context>
 <context>
+    <name>gs::app::GameStills</name>
+    <message>
+        <source>Last picture · %1</source>
+        <translation>最后画面 · %1</translation>
+    </message>
+</context>
+<context>
     <name>gs::app::GridWindow</name>
     <message numerus="yes">
         <source>Grid · %n phone(s)</source>
@@ -29671,6 +30259,57 @@
     </message>
 </context>
 <context>
+    <name>gs::app::Notifications</name>
+    <message>
+        <source>%1 wants to use GameScrcpy</source>
+        <translation>%1 想使用 GameScrcpy</translation>
+    </message>
+    <message>
+        <source>It connects through MCP, and an approval lasts until GameScrcpy quits</source>
+        <translation>它通过 MCP 连接；批准后到 GameScrcpy 退出前都有效</translation>
+    </message>
+    <message>
+        <source>Take a look</source>
+        <translation>查看</translation>
+    </message>
+    <message>
+        <source>Refuse</source>
+        <translation>拒绝</translation>
+    </message>
+    <message>
+        <source>Recording saved · %1</source>
+        <translation>录像已保存 · %1</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>打开</translation>
+    </message>
+    <message>
+        <source>Show in folder</source>
+        <translation>在文件夹中显示</translation>
+    </message>
+    <message>
+        <source>GameScrcpy %1 is available</source>
+        <translation>GameScrcpy %1 已发布</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>下载</translation>
+    </message>
+    <message>
+        <source>GameScrcpy is still running in the notification area</source>
+        <translation>GameScrcpy 仍在通知区域运行</translation>
+    </message>
+    <message>
+        <source>Mirror windows and tasks keep going; click the notification area icon to come back</source>
+        <translation>投屏窗口和任务照常运行；点通知区域的图标即可回来</translation>
+    </message>
+</context>
+<context>
     <name>gs::app::PhoneFiles</name>
     <message>
         <source>Type a name</source>
@@ -29710,11 +30349,19 @@
         <source>This phone is not connected</source>
         <translation>这台手机没有连接</translation>
     </message>
+    <message>
+        <source>SD card</source>
+        <translation>SD 卡</translation>
+    </message>
     <message numerus="yes">
         <source>Downloading %n item(s) to %1</source>
         <translation>
             <numerusform>正在把 %n 项下载到 %1</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Used %1 of %2</source>
+        <translation>已用 %1，共 %2</translation>
     </message>
     <message>
         <source>Select the files to drag out first</source>
@@ -29778,6 +30425,17 @@
     <message>
         <source>Phone mirroring needs USB debugging, so there is no picture</source>
         <translation>手机投屏需要 USB 调试，现在没有画面</translation>
+    </message>
+</context>
+<context>
+    <name>gs::app::ProfileEditSession</name>
+    <message>
+        <source>These changes cannot be kept on %1. Copy it to your profiles first</source>
+        <translation>这些改动无法保存在 %1 上。请先把它复制到你的方案里</translation>
+    </message>
+    <message>
+        <source>The profile could not be saved</source>
+        <translation>方案没能保存</translation>
     </message>
 </context>
 <context>
@@ -29960,6 +30618,13 @@
     </message>
 </context>
 <context>
+    <name>gs::app::ProfileExport</name>
+    <message>
+        <source>Choose a file on this computer to export to.</source>
+        <translation>请选择这台电脑上要导出到的文件。</translation>
+    </message>
+</context>
+<context>
     <name>gs::app::ProfileLibrary</name>
     <message>
         <source>Only files on this computer can be imported.</source>
@@ -29994,6 +30659,30 @@
         <translation>%1 副本</translation>
     </message>
     <message>
+        <source>GameScrcpy profile</source>
+        <translation>GameScrcpy 方案</translation>
+    </message>
+    <message>
+        <source>Extension package</source>
+        <translation>扩展包</translation>
+    </message>
+    <message>
+        <source>This profile is no longer there.</source>
+        <translation>这个方案已经不在了。</translation>
+    </message>
+    <message>
+        <source>Choose a file on this computer to export to.</source>
+        <translation>请选择这台电脑上要导出到的文件。</translation>
+    </message>
+    <message>
+        <source>A profile from an extension cannot be packed again; copy it to your profiles first.</source>
+        <translation>扩展带来的方案不能再次打包；请先把它复制到你的方案里。</translation>
+    </message>
+    <message>
+        <source>This format is no longer offered.</source>
+        <translation>这种格式已不再提供。</translation>
+    </message>
+    <message>
         <source>The folder of profiles cannot be read: %1</source>
         <translation>读不出方案文件夹：%1</translation>
     </message>
@@ -30004,30 +30693,6 @@
     <message>
         <source>Your changes no longer fit this profile.</source>
         <translation>你的改动已不适用于这个方案。</translation>
-    </message>
-    <message>
-        <source>The profile cannot be used.</source>
-        <translation>这个方案无法使用。</translation>
-    </message>
-    <message>
-        <source>The file is too large for a profile.</source>
-        <translation>文件太大，不是有效的方案。</translation>
-    </message>
-    <message>
-        <source>The file is not valid JSON.</source>
-        <translation>文件不是有效的 JSON。</translation>
-    </message>
-    <message>
-        <source>This is not a GameScrcpy key mapping profile.</source>
-        <translation>这不是 GameScrcpy 的键位方案。</translation>
-    </message>
-    <message>
-        <source>The profile was made for another version of the format.</source>
-        <translation>这个方案是为另一个格式版本制作的。</translation>
-    </message>
-    <message>
-        <source>Something at %1 is not valid.</source>
-        <translation>%1 处的内容无效。</translation>
     </message>
 </context>
 <context>
@@ -30330,6 +30995,30 @@
         <translation>正在录像 %1 上运行逻辑</translation>
     </message>
     <message>
+        <source>Choose the phone this profile runs on first</source>
+        <translation>请先选择运行这个方案的手机</translation>
+    </message>
+    <message>
+        <source>The recording could not start</source>
+        <translation>录制没能开始</translation>
+    </message>
+    <message>
+        <source>Recording the phone to try the logic on later</source>
+        <translation>正在录制这台手机，之后可以用来试运行逻辑</translation>
+    </message>
+    <message>
+        <source>There is no recording of this phone yet; record one first</source>
+        <translation>这台手机还没有录像；请先录一段</translation>
+    </message>
+    <message>
+        <source>Recorded %1 · %2</source>
+        <translation>已录制 %1 · %2</translation>
+    </message>
+    <message>
+        <source>Recorded %1; run the logic on it with Run on a recording</source>
+        <translation>已录制 %1；用“在录像上运行”可以在上面运行逻辑</translation>
+    </message>
+    <message>
         <source>Could not run on %1</source>
         <translation>无法在 %1 上运行</translation>
     </message>
@@ -30387,6 +31076,13 @@
     </message>
 </context>
 <context>
+    <name>gs::app::SettingsCatalog</name>
+    <message>
+        <source>Restored the defaults of %1</source>
+        <translation>已恢复 %1 的默认值</translation>
+    </message>
+</context>
+<context>
     <name>gs::app::SpeechEngines</name>
     <message>
         <source>This engine is not available now.</source>
@@ -30414,6 +31110,13 @@
     <message>
         <source>The folder of tasks cannot be read: %1</source>
         <translation>读不出任务文件夹：%1</translation>
+    </message>
+</context>
+<context>
+    <name>gs::app::Trash</name>
+    <message>
+        <source>Deleted “%1”</source>
+        <translation>已删除“%1”</translation>
     </message>
 </context>
 <context>

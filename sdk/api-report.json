@@ -3237,7 +3237,7 @@
     },
     {
       "name": "MachineOptions<S>",
-      "definition": "{ name?: string; start?: NoInfer<S & string> }"
+      "definition": "{ name?: string; start?: NoInfer<S & string>; machine?: string }"
     },
     {
       "name": "Interface<T>",
