@@ -1630,6 +1630,7 @@ TEST_CASE("R12: a sync can carry only touches or only keys, and the follower get
                               {{.channel = b, .profile = profile, .actions = {.touches = true, .keys = false}},
                                {.channel = c, .profile = profile, .actions = {.touches = false, .keys = true}}},
                               0us) == 2);
+    host.setCameraLock(input::Switch::On, 0us);
 
     host.key(kSpace, 1000us);
     CHECK(sinkA.frames.size() == 1);
@@ -1665,6 +1666,7 @@ TEST_CASE("R12: changing what a sync carries reaches the follower with the next 
     host.setActive(true, 0us);
     REQUIRE(host.setFollowers(a, {{.channel = b, .profile = profile, .actions = {.touches = false, .keys = true}}},
                               0us) == 1);
+    host.setCameraLock(input::Switch::On, 0us);
     host.key(kSpace, 1000us);
     REQUIRE(sinkB.frames.size() == 1);
     host.key(kSpaceUp, 1500us);

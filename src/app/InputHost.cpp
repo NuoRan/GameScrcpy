@@ -416,7 +416,7 @@ void InputHost::refreshHeld(Microseconds now)
     }
     for (Lane* follower : followersOf(*m_target)) {
         if (input::MappingEngine* engine = engineOf(*follower, now)) {
-            resumeHeld(*engine, now);
+            resumeHeld(*engine, now, follower->leaderActions);
         }
     }
 }
@@ -1103,7 +1103,12 @@ void InputHost::deliverAll(const Events& events, Microseconds now)
 
 bool InputHost::passes(const input::DeviceEvent& event, const SyncActions& actions) noexcept
 {
-    if (event.source.device == input::Device::Mouse) {
+    return passes(event.source, actions);
+}
+
+bool InputHost::passes(const input::InputSource& source, const SyncActions& actions) noexcept
+{
+    if (source.device == input::Device::Mouse) {
         return actions.touches;
     }
     return actions.keys;
@@ -1178,17 +1183,19 @@ void InputHost::noteHeld(const input::DeviceEvent& event)
     }
 }
 
-void InputHost::resumeHeld(input::MappingEngine& engine, Microseconds now) const
+void InputHost::resumeHeld(input::MappingEngine& engine, Microseconds now, const SyncActions& actions) const
 {
     for (const bool modifiers : {true, false}) {
         for (const input::InputSource source : m_down) {
-            if (input::isModifierKey(source) == modifiers) {
+            if (input::isModifierKey(source) == modifiers && passes(source, actions)) {
                 engine.resumeHeld(source, now);
             }
         }
     }
     for (const auto& [source, value] : m_pushed) {
-        engine.axis(source, value, now);
+        if (passes(source, actions)) {
+            engine.axis(source, value, now);
+        }
     }
 }
 
@@ -1329,7 +1336,7 @@ input::MappingEngine* InputHost::engineOf(Lane& lane, Microseconds now)
             anew = true;
         }
         if (anew && m_active && m_target != nullptr && (&lane == m_target || lane.leader == m_target)) {
-            resumeHeld(*lane.engine, now);
+            resumeHeld(*lane.engine, now, &lane == m_target ? SyncActions{} : lane.leaderActions);
         }
         return &*lane.engine;
     }
@@ -1374,7 +1381,7 @@ input::MappingEngine* InputHost::engineOf(Lane& lane, Microseconds now)
         unlock();
     }
     if (m_active && m_target != nullptr && (&lane == m_target || lane.leader == m_target)) {
-        resumeHeld(*lane.engine, now);
+        resumeHeld(*lane.engine, now, &lane == m_target ? SyncActions{} : lane.leaderActions);
     }
     return &*lane.engine;
 }

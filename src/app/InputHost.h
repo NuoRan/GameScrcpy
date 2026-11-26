@@ -225,13 +225,14 @@ private:
     void unlock();
     [[nodiscard]] bool heldSinceActivation(const input::DeviceEvent& event);
     void noteHeld(const input::DeviceEvent& event);
-    void resumeHeld(input::MappingEngine& engine, Microseconds now) const;
+    void resumeHeld(input::MappingEngine& engine, Microseconds now, const SyncActions& actions = {}) const;
     void refreshHeld(Microseconds now);
     void followPad(Microseconds now);
 
     template <typename Events>
     void deliverAll(const Events& events, Microseconds now);
     [[nodiscard]] static bool passes(const input::DeviceEvent& event, const SyncActions& actions) noexcept;
+    [[nodiscard]] static bool passes(const input::InputSource& source, const SyncActions& actions) noexcept;
 
     Callbacks m_callbacks;
     std::function<void()> m_screenWake;
