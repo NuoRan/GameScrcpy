@@ -13,6 +13,7 @@ T.MenuItem {
     property bool danger: false
     property bool choice: false
     property bool chosen: false
+    property bool toggle: false
     property bool arrow: control.subMenu !== null
 
     readonly property color foreground: {
@@ -21,7 +22,7 @@ T.MenuItem {
         return danger ? Theme.colors.dangerText : Theme.colors.textPrimary
     }
     readonly property bool marked: checkable ? checked : choice && chosen
-    readonly property bool marks: checkable || choice
+    readonly property bool marks: (checkable || choice) && !toggle
     readonly property string namedIcon: control.iconName !== "" ? control.iconName
                                                                   : ((control.subMenu as Menu)?.iconName ?? "")
 
@@ -43,6 +44,7 @@ T.MenuItem {
         implicitWidth: row.implicitWidth
                        + (keys.visible ? Theme.size.menuKeyGap + keys.implicitWidth : 0)
                        + (control.arrow ? Theme.size.menuKeyGap + Theme.size.icon : 0)
+                       + (control.toggle ? Theme.size.menuKeyGap + toggleSwitch.implicitWidth : 0)
         implicitHeight: row.implicitHeight
 
         Row {
@@ -108,11 +110,29 @@ T.MenuItem {
 
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            visible: control.shortcut !== "" && !control.arrow
+            visible: control.shortcut !== "" && !control.arrow && !control.toggle
             textFormat: Text.PlainText
             text: control.shortcut
             color: Theme.colors.textTertiary
             font: Theme.type.cap.font
+        }
+
+        Switch {
+            id: toggleSwitch
+
+            objectName: "menuSwitch"
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            visible: control.toggle
+            enabled: control.enabled
+            focusPolicy: Qt.NoFocus
+            checked: control.chosen
+            Accessible.ignored: true
+
+            MouseArea {
+                anchors.fill: parent
+                onClicked: control.click()
+            }
         }
     }
 

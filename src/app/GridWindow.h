@@ -90,6 +90,7 @@ signals:
 
 public slots:
     void releaseTarget();
+    void bringBack(const QString& serial);
 
 protected:
     bool event(QEvent* event) override;

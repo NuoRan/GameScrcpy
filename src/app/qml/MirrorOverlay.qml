@@ -38,11 +38,11 @@ Item {
     readonly property string toolbarMode: AppSettings.values["display.toolbar"]
     readonly property bool cameraGlow: AppSettings.values["display.cameraGlow"]
     property bool closeChosen: false
-    readonly property real captionsWidth: fullScreen ? 0 : captions.width
-    readonly property real titleStatusWidth: (titleStatus.visible ? titleStatus.width + Theme.space.xs : 0)
-                                             + (titleWatchInfo.visible ? titleWatchInfo.width + Theme.space.xs : 0)
-                                             + (titleWidgets.visible ? titleWidgets.width + Theme.space.xs : 0)
+    readonly property real captionsWidth: fullScreen ? 0 : titleBarItem.captionsWidth
+    readonly property real titleStatusWidth: titleBarItem.menuButton.visible
+                                             ? titleBarItem.menuButton.width + Theme.space.sm + Theme.space.xxs : 0
     readonly property int pinnedBarHeight: titleBarItem.titleHeight
+    readonly property real capsuleDrop: (Theme.size.capsule - Theme.size.capsuleButton) / 2 + Theme.size.capsuleDrop
     property bool keymap: true
     property bool cameraLocked: false
     property bool crosshair: false
@@ -74,18 +74,20 @@ Item {
     readonly property bool trying: editor !== null && editor.trying
     readonly property bool playing: !editing || trying
     readonly property int editingTop: titleBarItem.titleHeight + Theme.size.workbenchBar
-    readonly property int editingLeft: keymapItem !== null && keymapItem.libraryShown ? Theme.size.componentLibrary : 0
-    readonly property int editingRight: trying ? 0 : Theme.size.workbenchSidebar
+    readonly property int editingLeft: keymapItem !== null && keymapItem.libraryShown
+                                       ? Theme.size.workbenchLeft + 2 * Theme.size.workbenchGap : 0
+    readonly property int editingRight: trying ? 0 : Theme.size.workbenchRight + 2 * Theme.size.workbenchGap
     readonly property KeymapEditor keymapItem: keymapEditorLoader.item as KeymapEditor
     readonly property int editingBottom: keymapItem !== null ? keymapItem.toolsRoom
-                                                             : Theme.size.toolbar + 2 * Theme.space.md
+                                                             : Theme.size.canvasTools + 2 * Theme.size.workbenchGap
     readonly property var taskRuns: DeviceManager.taskRuns.filter(run => run.serial === overlay.serial)
     readonly property string taskText: taskRuns.length === 0 ? ""
                                        : taskRuns.length === 1 ? qsTr("Task: %1").arg(taskRuns[0].name)
                                                                : qsTr("%n task(s) running", "", taskRuns.length)
-    readonly property int logicWidth: Theme.size.workbenchLeft + Theme.size.workbenchCode + Theme.size.workbenchSidebar
-    readonly property int logicHeight: editingTop + Theme.size.tab + Math.round(Theme.size.workbenchCode * 5 / 8)
-                                       + Theme.size.workbenchBottom
+    readonly property int logicWidth: Theme.size.workbenchLeft + Theme.size.workbenchCenter + Theme.size.workbenchRight
+                                      + 4 * Theme.size.workbenchGap
+    readonly property int logicHeight: editingTop + Theme.size.workbenchCenterHeight + Theme.size.workbenchBottom
+                                       + 3 * Theme.size.workbenchGap
     property rect pictureRect
     property bool firstRun: !AppSettings.mirrorToolbarHintShown
     readonly property string capsuleMode: AppSettings.values["display.statusCapsule"]
@@ -104,7 +106,7 @@ Item {
     property int syncCount: 0
     property string syncLeader
     readonly property var syncHues: ["azure", "teal", "rose", "lime", "amber", "orange"].filter(
-                                        hue => Theme.toneHues[hue] !== Theme.accentName)
+                                        hue => hue !== Theme.accentTone)
     readonly property string syncHue: syncRole !== "" && syncTone >= 0 && syncHues.length > 0
                                       ? syncHues[syncTone % syncHues.length] : ""
     property var companionQr: ({})
@@ -242,6 +244,7 @@ Item {
         if (notice.visible)
             notice.close()
         notice.iconName = icon ?? ""
+        notice.keys = []
         notice.actionText = action ?? ""
         notice.secondActionText = secondAction ?? ""
         notice.show(text, "info")
@@ -262,35 +265,42 @@ Item {
         pin: "tight"
     })
     readonly property var widgetSeparators: [widgetSeparatorA, widgetSeparatorB, widgetSeparatorC, widgetSeparatorD]
-    readonly property var widgetButtons: [notificationsWidget, quickSettingsWidget, wakeWidget, muteWidget, screenshotWidget,
-                                          screenshotCopyWidget, pixelPerfectWidget, miniWidget, latencyWidget, editKeymapWidget,
-                                          hintsWidget, cameraLockWidget, appsWidget, filesWidget]
+    readonly property var widgetButtons: [notificationsWidget, quickSettingsWidget, powerWidget, wakeWidget, muteWidget,
+                                          screenshotWidget, screenshotCopyWidget, pixelPerfectWidget, miniWidget,
+                                          latencyWidget, editKeymapWidget, hintsWidget, cameraLockWidget, appsWidget,
+                                          filesWidget]
     readonly property var widgetCatalog: [
-        { key: "notifications", group: "phone", icon: "bell", text: qsTr("Notifications") },
-        { key: "quickSettings", group: "phone", icon: "layout-grid", text: qsTr("Quick settings") },
+        { key: "notifications", group: "phone", icon: "shade", text: qsTr("Notifications") },
+        { key: "quickSettings", group: "phone", icon: "quick", text: qsTr("Quick settings") },
+        { key: "power", group: "phone", icon: "power", text: qsTr("Power") },
         { key: "screen", group: "phone", icon: "moon", text: qsTr("Screen off") },
         { key: "wake", group: "phone", icon: "sun", text: qsTr("Wake") },
-        { key: "rotate", group: "phone", icon: "rotate-cw", text: qsTr("Rotate") },
-        { key: "mute", group: "phone", icon: "volume-x", text: qsTr("Mute") },
-        { key: "back", group: "phone", icon: "arrow-left", text: qsTr("Back") },
-        { key: "home", group: "phone", icon: "house", text: qsTr("Home") },
-        { key: "appSwitch", group: "phone", icon: "square", text: qsTr("Recent apps") },
-        { key: "volume", group: "phone", icon: "volume-2", text: qsTr("Volume") },
+        { key: "rotate", group: "phone", icon: "rotate", text: qsTr("Rotate") },
+        { key: "mute", group: "phone", icon: "volx", text: qsTr("Mute") },
+        { key: "back", group: "phone", icon: "back", text: qsTr("Back") },
+        { key: "home", group: "phone", icon: "home", text: qsTr("Home") },
+        { key: "appSwitch", group: "phone", icon: "recents", text: qsTr("Recent apps") },
+        { key: "volume", group: "phone", icon: "vol", text: qsTr("Volume") },
         { key: "screenshot", group: "picture", icon: "camera", text: qsTr("Screenshot") },
         { key: "screenshotCopy", group: "picture", icon: "copy", text: qsTr("Copy screenshot") },
         { key: "record", group: "picture", icon: "record", text: qsTr("Record") },
-        { key: "pixelPerfect", group: "picture", icon: "scan", text: qsTr("1:1 pixels") },
-        { key: "fullScreen", group: "picture", icon: "maximize-2", text: qsTr("Full screen") },
-        { key: "mini", group: "picture", icon: "minimize-2", text: qsTr("Mini window") },
+        { key: "recordings", group: "picture", icon: "history", text: qsTr("Recordings") },
+        { key: "pixelPerfect", group: "picture", icon: "max", text: qsTr("1:1 pixels") },
+        { key: "fullScreen", group: "picture", icon: "full", text: qsTr("Full screen") },
+        { key: "mini", group: "picture", icon: "pip", text: qsTr("Mini window") },
         { key: "diagnostics", group: "picture", icon: "activity", text: qsTr("Diagnostics") },
-        { key: "latency", group: "picture", icon: "gauge", text: qsTr("Measure latency") },
+        { key: "latency", group: "picture", icon: "gauge", text: qsTr("Latency test") },
+        { key: "profile", group: "tools", icon: "layers", text: qsTr("Profile switch") },
         { key: "editKeymap", group: "tools", icon: "pencil", text: qsTr("Edit keys") },
-        { key: "keymap", group: "tools", icon: "keyboard", text: qsTr("Key mapping on or off") },
-        { key: "hints", group: "tools", icon: "eye", text: qsTr("Key hints") },
+        { key: "keymap", group: "tools", icon: "eyeoff", text: qsTr("Turn keys off") },
+        { key: "hints", group: "tools", icon: "keyboard", text: qsTr("Key hints") },
         { key: "cameraLock", group: "tools", icon: "lock", text: qsTr("Camera lock") },
         { key: "tasks", group: "tools", icon: "bot", text: qsTr("Tasks") },
+        { key: "sync", group: "tools", icon: "sync", text: qsTr("Sync") },
         { key: "apps", group: "tools", icon: "apps", text: qsTr("Apps") },
         { key: "files", group: "tools", icon: "folder", text: qsTr("Files") },
+        { key: "vision", group: "extensions", icon: "scan", text: qsTr("Image recognition") },
+        { key: "assistant", group: "extensions", icon: "sparkles", text: qsTr("AI assistant") },
         { key: "panels", group: "extensions", icon: "puzzle", text: qsTr("Extension panels") }
     ]
     readonly property var widgetGroups: [
@@ -299,9 +309,9 @@ Item {
         { key: "tools", text: qsTr("Keys and tools") },
         { key: "extensions", text: qsTr("Extensions") }
     ]
-    readonly property var defaultWidgets: ["keymap", "back", "home", "appSwitch", "screenshot", "record", "volume",
-                                           "cameraLock", "hints", "panels"]
-    readonly property var keptOut: ["keymap", "back", "home"]
+    readonly property var defaultWidgets: ["profile", "back", "home", "appSwitch", "screenshot", "record", "volume",
+                                           "cameraLock", "hints"]
+    readonly property var keptOut: ["profile", "back", "home"]
     readonly property var widgets: {
         const stored = String(AppSettings.values["display.widgets"] ?? "").trim()
         if (stored === "")
@@ -336,6 +346,7 @@ Item {
 
     function widgetItems(key: string): var {
         switch (key) {
+        case "profile": return [keymapMenuButton]
         case "back": return [backButton]
         case "keymap": return [keymapButton]
         case "home": return [homeButton]
@@ -345,8 +356,12 @@ Item {
         case "volume": return [volumeButton]
         case "tasks": return [tasksButton]
         case "record": return [recordButton]
+        case "recordings": return [recordingsButton]
         case "diagnostics": return [diagnosticsButton]
         case "fullScreen": return [fullScreenButton]
+        case "sync": return [syncButton]
+        case "vision": return [visionButton]
+        case "assistant": return [assistantButton]
         case "panels": {
             const made = [extensionPanelsButton]
             for (let at = 0; at < extensionButtons.count; ++at) {
@@ -419,25 +434,41 @@ Item {
                            record: recordCommand })[key]
         if (command !== undefined)
             command.trigger()
+        else if (key === "profile")
+            keymapMenu.open()
+        else if (key === "recordings")
+            recordingsDialog.show(overlay.serial)
+        else if (key === "sync")
+            syncDialog.show()
+        else if (key === "vision")
+            visionButton.click()
+        else if (key === "assistant")
+            DeviceManager.showAssistant(overlay.serial)
         else
             moreMenu.open()
     }
+
+    readonly property var widgetBands: ({
+        profile: 0, back: 1, home: 1, appSwitch: 1, notifications: 1, quickSettings: 1, power: 1, screen: 1, wake: 1,
+        rotate: 1, screenshot: 2, screenshotCopy: 2, record: 2, recordings: 2, pixelPerfect: 2, fullScreen: 2, mini: 2,
+        diagnostics: 2, latency: 2
+    })
 
     function arrangeWidgets() {
         const row = keymapButton.parent
         if (row === null)
             return
-        const order = [syncCapsule, syncSeparator, keymapMenuButton, profilePrevious, profileNext, keymapSeparator]
-        let previous = ""
+        const order = [syncCapsule, syncSeparator]
+        let previous = -1
         let used = 0
         for (const key of overlay.widgets) {
-            const group = (overlay.widgetEntry(key)?.group ?? "") === "phone" ? "phone" : "app"
-            if (previous !== "" && group !== previous && used < widgetSeparators.length) {
+            const band = overlay.widgetBands[key] ?? 3
+            if (previous >= 0 && band !== previous && used < widgetSeparators.length) {
                 widgetSeparators[used].before = key
                 order.push(widgetSeparators[used])
                 ++used
             }
-            previous = group
+            previous = band
             for (const item of overlay.widgetItems(key))
                 order.push(item)
         }
@@ -445,6 +476,9 @@ Item {
             widgetSeparators[at].before = ""
         if (overlay.fullScreen && !overlay.widgets.includes("fullScreen"))
             order.push(fullScreenButton)
+        order.push(moreSeparator)
+        if (!overlay.toolbarPinned)
+            order.push(pinButton)
         order.push(moreButton)
         for (const item of row.children.slice()) {
             if (item !== extensionButtons && !order.includes(item))
@@ -508,6 +542,7 @@ Item {
     onToolbarPinnedChanged: {
         if (toolbarPinned)
             floatingToolbar.reveal()
+        Qt.callLater(overlay.arrangeWidgets)
     }
 
     onEditingChanged: {
@@ -517,7 +552,8 @@ Item {
     }
     onFullScreenChanged: {
         if (fullScreen) {
-            toast(qsTr("Press Esc to exit full screen"), "minimize-2")
+            toast(qsTr("Exit full screen"), "")
+            notice.keys = ["Esc"]
         }
         Qt.callLater(overlay.arrangeWidgets)
     }
@@ -584,7 +620,7 @@ Item {
             chromeAttached = chrome.attach()
             if (chromeAttached) {
                 chrome.setHitTestVisible(floatingToolbar, true)
-                chrome.setHitTestVisible(titleStatus, true)
+                chrome.setHitTestVisible(titleBarItem.menuButton, true)
             }
         }
     }
@@ -593,16 +629,16 @@ Item {
         id: chrome
 
         titleBar: titleBarItem
-        minimizeButton: minimizeCaption
-        maximizeButton: maximizeCaption
-        closeButton: closeCaption
+        minimizeButton: titleBarItem.minimizeButton
+        maximizeButton: titleBarItem.maximizeButton
+        closeButton: titleBarItem.closeButton
         darkMode: Theme.dark
     }
 
     Binding {
         target: overlay.Window.window
         property: "color"
-        value: overlay.noPicture || overlay.editing ? Theme.colors.bgBase : Theme.colors.videoBackdrop
+        value: overlay.noPicture || overlay.editing ? Theme.glass.base : Theme.colors.videoBackdrop
         when: overlay.Window.window !== null
     }
 
@@ -623,25 +659,6 @@ Item {
 
     component DeviceCommand: CommandState {
         target: overlay.serial
-    }
-
-    component MenuLabel: Item {
-        property alias text: label.text
-
-        implicitWidth: label.implicitWidth + 2 * (Theme.space.sm + Theme.space.xxs)
-        implicitHeight: Theme.size.pill + Theme.space.xs
-        height: visible ? implicitHeight : 0
-
-        Text {
-            id: label
-
-            x: Theme.space.sm + Theme.space.xxs
-            anchors.bottom: parent.bottom
-            textFormat: Text.PlainText
-            color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size
-            font.weight: Font.DemiBold
-        }
     }
 
     component CapsuleChoice: MenuItem {
@@ -674,6 +691,7 @@ Item {
     component WidgetButton: CommandButton {
         required property string key
 
+        fallbackIcon: overlay.widgetEntry(key)?.icon ?? ""
         visible: overlay.shownAt(key, false, false)
     }
 
@@ -688,16 +706,55 @@ Item {
         property string fallbackIcon
         property string checkedIcon
 
+        capsule: true
         iconName: {
             if (commandState.checked && checkedIcon !== "")
                 return checkedIcon
-            return commandState.icon !== "" ? commandState.icon : fallbackIcon
+            return fallbackIcon !== "" ? fallbackIcon : commandState.icon
         }
         text: commandState.title
         shortcut: commandState.shortcut
         enabled: commandState.enabled
         selected: commandState.checked
         onClicked: commandState.trigger()
+    }
+
+    component ProfileStep: T.AbstractButton {
+        id: step
+
+        required property CommandState commandState
+        property string iconName
+
+        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+        implicitWidth: Theme.size.profileStep
+        implicitHeight: Theme.size.profileStepHeight
+        enabled: commandState.enabled
+        hoverEnabled: true
+        focusPolicy: Qt.NoFocus
+        text: commandState.title
+        Accessible.name: text
+        onClicked: commandState.trigger()
+
+        background: StateLayer {
+            radius: Theme.radius.md
+            hovered: step.hovered
+            pressed: step.down
+        }
+
+        contentItem: Item {
+            Icon {
+                anchors.centerIn: parent
+                name: step.iconName
+                color: step.enabled ? Theme.colors.textSecondary : Theme.colors.textDisabled
+            }
+        }
+
+        Tooltip {
+            y: step.height + Theme.space.sm
+            text: step.commandState.title
+            shortcut: step.commandState.shortcut
+            wanted: step.hovered
+        }
     }
 
     DeviceCommand { id: keymapCommand; command: "device.keymap" }
@@ -726,6 +783,7 @@ Item {
     DeviceCommand { id: quickSettingsCommand; command: "device.quickSettings" }
     DeviceCommand { id: collapsePanelsCommand; command: "device.collapsePanels" }
     DeviceCommand { id: wakeCommand; command: "device.wake" }
+    DeviceCommand { id: powerCommand; command: "device.power" }
     DeviceCommand { id: profilePreviousCommand; command: "device.profile.previous" }
     DeviceCommand { id: profileNextCommand; command: "device.profile.next" }
     DeviceCommand { id: cameraLockCommand; command: "device.cameraLock" }
@@ -741,61 +799,80 @@ Item {
         y: overlay.pictureRect.y
         width: overlay.pictureRect.width
         height: overlay.pictureRect.height
-        color: Theme.glass.well
+        color: Theme.glass.noPicture
 
-        Column {
-            id: noPictureBody
+        Rectangle {
+            id: noPictureCard
 
             anchors.centerIn: parent
-            width: parent.width - 2 * Theme.space.xl
-            spacing: Theme.space.sm
             visible: !overlay.mini
+            width: Math.min(Theme.size.noPictureWidth, parent.width - 2 * Theme.space.xl)
+            height: Math.max(Theme.size.noPictureHeight, noPictureBody.implicitHeight + 2 * Theme.space.xl)
+            radius: Theme.radius.noPicture
+            color: Theme.glass.noPictureCard
+            border.width: Theme.size.stroke
+            border.color: Theme.glass.noPictureEdge
 
-            Icon {
-                anchors.horizontalCenter: parent.horizontalCenter
-                name: "smartphone"
-                size: Theme.size.iconLarge
-                color: Theme.colors.textTertiary
-            }
+            Column {
+                id: noPictureBody
 
-            Row {
-                anchors.horizontalCenter: parent.horizontalCenter
-                spacing: Theme.space.xs
+                anchors.centerIn: parent
+                width: parent.width - 2 * Theme.space.xl
+                spacing: Theme.space.sm
+
+                Icon {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    name: "phone"
+                    color: Theme.colors.textSecondary
+                }
 
                 Text {
                     objectName: "noPictureTitle"
-                    width: Math.min(implicitWidth, noPictureBody.width - noPictureInfo.width - Theme.space.xs)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.min(implicitWidth, parent.width)
                     horizontalAlignment: Text.AlignHCenter
                     textFormat: Text.PlainText
-                    text: qsTr("No picture · Watch the phone")
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.subtitle.size
-                    font.weight: Font.DemiBold
+                    text: qsTr("No picture")
+                    color: Theme.colors.textPrimary
+                    font: Theme.type.label.font
                     wrapMode: Text.Wrap
                 }
 
-                InfoButton {
-                    id: noPictureInfo
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: Theme.space.xs
 
-                    objectName: "noPictureInfo"
-                    anchors.verticalCenter: parent.verticalCenter
-                    title: qsTr("No picture · Watch the phone")
-                    info: qsTr("Not available without a picture: %1")
-                          .arg(DeviceManager.noPictureLimits(overlay.serial).join(qsTr(", ")))
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: qsTr("Some features are unavailable")
+                        color: Theme.colors.textSecondary
+                        font: Theme.type.cap.font
+                    }
+
+                    InfoButton {
+                        id: noPictureInfo
+
+                        objectName: "noPictureInfo"
+                        anchors.verticalCenter: parent.verticalCenter
+                        title: qsTr("No picture")
+                        info: qsTr("Not available without a picture: %1")
+                              .arg(DeviceManager.noPictureLimits(overlay.serial).join(qsTr(", ")))
+                    }
                 }
-            }
 
-            Item {
-                visible: companionQrBlock.shown
-                width: parent.width
-                height: Theme.space.md
-            }
+                Item {
+                    visible: companionQrBlock.shown
+                    width: parent.width
+                    height: Theme.space.md
+                }
 
-            CompanionQrBlock {
-                id: companionQrBlock
+                CompanionQrBlock {
+                    id: companionQrBlock
 
-                width: parent.width
-                qr: overlay.companionQr
+                    width: parent.width
+                    qr: overlay.companionQr
+                }
             }
         }
     }
@@ -807,20 +884,17 @@ Item {
         visible: overlay.desktopHint && !overlay.mini && !overlay.editing
         x: Math.round(overlay.pictureRect.x + (overlay.pictureRect.width - width) / 2)
         y: Math.round(overlay.pictureRect.y + (overlay.pictureRect.height - height) / 2)
-        width: Math.min(Theme.size.toastMaxWidth + Theme.space.x3l, overlay.width - 2 * Theme.space.xl)
+        width: Math.min(Theme.size.toastMaxWidth, overlay.width - 2 * Theme.space.xl)
         height: content.implicitHeight + 2 * Theme.space.lg
         radius: Theme.radius.xl
         color: Theme.glass.thick
         Accessible.role: Accessible.AlertMessage
 
-        SoftShadow {
+        Shadows {
             z: -1
             anchors.fill: parent
             radius: desktopHintCard.radius
-            color: Theme.glass.floatFar.color
-            blur: Theme.glass.floatFar.blur
-            spread: Theme.glass.floatFar.spread
-            offset: Theme.glass.floatFar.offset
+            specs: Theme.glass.floatShadow
         }
 
         Column {
@@ -837,13 +911,14 @@ Item {
                 textFormat: Text.PlainText
                 text: qsTr("This phone shows no desktop on an independent display. Start apps from the Apps page.")
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.body.size
+                font: Theme.type.body.font
                 wrapMode: Text.Wrap
             }
 
             Button {
                 objectName: "desktopHintApps"
                 anchors.horizontalCenter: parent.horizontalCenter
+                small: true
                 tone: "primary"
                 text: qsTr("Open the Apps page")
                 onClicked: Commands.trigger("device.appsHere", overlay.serial)
@@ -857,6 +932,7 @@ Item {
         objectName: "scriptDrawings"
         anchors.fill: parent
         picture: overlay.pictureRect
+        progressTop: floatingToolbar.y + floatingToolbar.height + Theme.size.toastBelowCapsule
         visible: !overlay.editing && !overlay.mini
     }
 
@@ -981,8 +1057,7 @@ Item {
             textFormat: Text.PlainText
             text: phoneStatusLine.text
             color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.caption.size
-            font.features: ({ "tnum": 1 })
+            font: Theme.type.capMedium.figures
         }
     }
 
@@ -1005,174 +1080,37 @@ Item {
                 && !overlay.editing
     }
 
-    Item {
+    MirrorTitleBar {
         id: titleBarItem
 
-        readonly property bool shown: !overlay.mini && (overlay.editing || overlay.toolbarPinned
-                                                        || ((floatingToolbar.shown || overlay.titleFixed) && !overlay.fullScreen))
         readonly property bool fixedRow: overlay.titleFixed && !overlay.toolbarPinned && !overlay.editing
                                          && !overlay.fullScreen
         readonly property bool statusRow: false
-        readonly property int titleHeight: Theme.size.titleBar - Theme.space.xs
 
+        objectName: "mirrorTitleBar"
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        height: titleHeight
-        opacity: shown ? 1 : 0
-        visible: opacity > 0
-
-        Behavior on opacity {
-            NumberAnimation {
-                duration: Theme.motion.fast
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.standard
-            }
+        serial: overlay.serial
+        shown: !overlay.mini && (overlay.editing || overlay.toolbarPinned
+                                 || ((floatingToolbar.shown || overlay.titleFixed) && !overlay.fullScreen))
+        fullScreen: overlay.fullScreen
+        menuShown: !overlay.editing && !overlay.captureCard
+        iconName: overlay.captureCard ? "monplay" : "phone"
+        name: {
+            const title = overlay.Window.window !== null ? overlay.Window.window.title : ""
+            if (overlay.editor !== null && overlay.editor.preview)
+                return qsTr("%1 — %2's draft").arg(title).arg(overlay.editor.previewClient)
+            return title
         }
-
-        Rectangle {
-            anchors.fill: parent
-            color: Theme.glass.bar
+        detail: {
+            if (overlay.editing)
+                return qsTr("Editing keys")
+            if (overlay.noPicture)
+                return [overlay.transport, qsTr("No picture")].filter(part => part !== "").join(" · ")
+            return overlay.keymap ? overlay.profileName : ""
         }
-
-        Icon {
-            id: titleGlyph
-
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.space.md + Theme.space.xxs
-            anchors.verticalCenter: parent.verticalCenter
-            name: overlay.captureCard ? "monitor-play" : "smartphone"
-            size: Theme.size.iconSmall
-            color: Theme.colors.textSecondary
-        }
-
-        Text {
-            anchors.left: titleGlyph.right
-            anchors.leftMargin: Theme.space.sm
-            width: Math.max(0, (titleWidgets.visible ? titleWidgets.x
-                                  : titleStatus.visible ? titleStatus.x : captions.x) - x - Theme.space.md)
-            anchors.verticalCenter: parent.verticalCenter
-            textFormat: Text.PlainText
-            text: {
-                const title = overlay.Window.window !== null ? overlay.Window.window.title : ""
-                if (overlay.editor !== null && overlay.editor.preview)
-                    return qsTr("%1 — %2's draft").arg(title).arg(overlay.editor.previewClient)
-                return overlay.editing ? qsTr("%1 — Edit key mapping").arg(title) : title
-            }
-            elide: Text.ElideRight
-            color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.caption.size
-            font.weight: Font.DemiBold
-        }
-
-        StatusCapsule {
-            id: titleStatus
-
-            objectName: "titleStatus"
-            anchors.right: captions.left
-            anchors.rightMargin: Theme.space.xs
-            anchors.verticalCenter: parent.verticalCenter
-            flat: true
-            visible: titleBarItem.statusRow && !overlay.mini && overlay.capsuleMode !== "hidden" && hasContent
-            framesPerSecond: overlay.framesPerSecond
-            latencyMs: overlay.latencyMs
-            transport: overlay.transport
-            profileName: overlay.keymap ? overlay.profileName : ""
-            task: overlay.taskText
-            cameraLocked: overlay.keymap && overlay.cameraLocked
-            problem: overlay.capsuleProblem
-            recording: overlay.recordingOn
-            recordingText: overlay.recordingText
-            recordingNote: overlay.recordingNote
-
-            HoverHandler {
-                cursorShape: Qt.PointingHandCursor
-            }
-
-            TapHandler {
-                acceptedButtons: Qt.LeftButton
-                gesturePolicy: TapHandler.ReleaseWithinBounds
-                onTapped: diagnosticsCommand.trigger()
-            }
-
-            TapHandler {
-                acceptedButtons: Qt.RightButton
-                gesturePolicy: TapHandler.ReleaseWithinBounds
-                onTapped: titleStatusMenu.open()
-            }
-
-            CapsuleMenu {
-                id: titleStatusMenu
-
-                x: titleStatus.width - width
-                y: titleStatus.height + Theme.space.xs
-            }
-        }
-
-        InfoButton {
-            id: titleWatchInfo
-
-            objectName: "titleWatchInfo"
-            anchors.right: titleStatus.left
-            anchors.rightMargin: Theme.space.xs
-            anchors.verticalCenter: parent.verticalCenter
-            visible: overlay.watchOnly && titleStatus.visible && !overlay.mini
-            title: qsTr("Watch only, no control")
-            info: overlay.watchOnlyReason
-        }
-
-        UiStatusRow {
-            id: titleWidgets
-
-            objectName: "titleStatusWidgets"
-            anchors.right: titleStatus.visible ? (titleWatchInfo.visible ? titleWatchInfo.left : titleStatus.left)
-                                              : captions.left
-            anchors.rightMargin: Theme.space.xs
-            anchors.verticalCenter: parent.verticalCenter
-            visible: titleBarItem.statusRow && !overlay.mini && overlay.capsuleMode !== "hidden"
-                     && overlay.statusWidgets.length > 0
-            flat: true
-            widgets: overlay.statusWidgets
-        }
-
-        Row {
-            id: captions
-
-            anchors.right: parent.right
-            anchors.top: parent.top
-            height: parent.height
-            visible: !overlay.fullScreen
-
-            CaptionButton {
-                id: minimizeCaption
-
-                glyph: "\uE921"
-                description: qsTr("Minimize")
-                onClicked: overlay.Window.window.showMinimized()
-            }
-
-            CaptionButton {
-                id: maximizeCaption
-
-                glyph: overlay.Window.visibility === Window.Maximized ? "\uE923" : "\uE922"
-                description: overlay.Window.visibility === Window.Maximized ? qsTr("Restore") : qsTr("Maximize")
-                onClicked: {
-                    if (overlay.Window.visibility === Window.Maximized)
-                        overlay.Window.window.showNormal()
-                    else
-                        overlay.Window.window.showMaximized()
-                }
-            }
-
-            CaptionButton {
-                id: closeCaption
-
-                glyph: "\uE8BB"
-                destructive: true
-                description: qsTr("Close")
-                onClicked: overlay.Window.window.close()
-            }
-        }
+        onCloseWanted: overlay.Window.window.close()
     }
 
     FloatingToolbar {
@@ -1182,9 +1120,7 @@ Item {
         readonly property real gap: Theme.space.xxs
         readonly property real fixedWidth: (syncCapsule.available ? syncCapsule.implicitWidth + syncSeparator.implicitWidth
                                                                      + 2 * gap : 0)
-                                           + keymapMenuButton.implicitWidth + profilePrevious.implicitWidth
-                                           + profileNext.implicitWidth
-                                           + keymapSeparator.implicitWidth + moreButton.implicitWidth + 4 * gap
+                                           + moreSeparator.implicitWidth + moreButton.implicitWidth + 2 * gap
                                            + 2 * Theme.space.xs
         readonly property bool compact: widthOf("full") > overlay.width - 2 * Theme.space.sm
         readonly property bool tight: compact && widthOf("compact") > overlay.width - 2 * Theme.space.sm
@@ -1192,7 +1128,7 @@ Item {
         visible: !overlay.mini && !overlay.editing && opacity > 0
 
         x: Math.max(Theme.space.xs, (overlay.width - width) / 2)
-        y: overlay.fullScreen ? Theme.space.md : titleBarItem.height + Theme.space.sm
+        y: (overlay.fullScreen ? 0 : titleBarItem.height) + Theme.size.capsuleTop
         flat: false
         readonly property bool menuOpen: keymapMenu.visible || rotateMenu.visible || turnMenu.visible
                                          || captureTurnMenu.visible || volumePanel.visible || moreMenu.visible
@@ -1206,11 +1142,11 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             readonly property bool available: overlay.syncRole === "master"
             visible: available
-            implicitWidth: syncRow.implicitWidth + 2 * Theme.space.md
-            implicitHeight: Theme.size.controlSmall
+            implicitWidth: syncRow.implicitWidth + 2 * Theme.space.sm
+            implicitHeight: Theme.size.capsuleButton
             hoverEnabled: true
             focusPolicy: Qt.TabFocus
-            text: qsTr("Syncing · %n phone(s)", "", overlay.syncCount)
+            text: qsTr("Syncing · %n", "", overlay.syncCount)
             Accessible.name: text
             onClicked: syncDialog.show()
 
@@ -1227,11 +1163,10 @@ Item {
                     anchors.centerIn: parent
                     spacing: Theme.space.xs + Theme.space.xxs
 
-                    Rectangle {
+                    Icon {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Theme.size.pillDot
-                        height: width
-                        radius: width / 2
+                        name: "sync"
+                        size: Theme.size.iconCapsule
                         color: Theme.toneInk(overlay.syncHue)
                     }
 
@@ -1240,8 +1175,7 @@ Item {
                         textFormat: Text.PlainText
                         text: syncCapsule.text
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.caption.size
-                        font.weight: Font.Medium
+                        font: Theme.type.smallMedium.font
                     }
                 }
             }
@@ -1283,40 +1217,88 @@ Item {
             visible: overlay.shownAt("keymap", false, false)
         }
 
-        ToolbarButton {
+        T.AbstractButton {
             id: keymapMenuButton
 
+            readonly property bool iconOnly: floatingToolbar.tight
+
             objectName: "profileWidget"
-            implicitWidth: profileRow.implicitWidth + 2 * Theme.space.md
-            tier: "always"
-            text: overlay.profileName !== "" ? qsTr("Profile: %1").arg(overlay.profileName) : qsTr("Key mapping options")
+            anchors.verticalCenter: parent.verticalCenter
+            visible: overlay.shownAt("profile", false, false)
+            implicitWidth: iconOnly ? Theme.size.capsuleButton : profileRow.implicitWidth + 2 * Theme.size.profileWidgetPadding
+            implicitHeight: Theme.size.capsuleButton
+            hoverEnabled: true
+            focusPolicy: Qt.TabFocus
             enabled: backCommand.enabled
-            selected: keymapMenu.visible
+            text: overlay.profileName !== "" ? qsTr("Profile: %1").arg(overlay.profileName) : qsTr("Key mapping options")
+            Accessible.name: text
             onClicked: keymapMenu.open()
 
+            background: Rectangle {
+                id: profileFace
+
+                radius: height / 2
+                color: keymapMenuButton.iconOnly ? "transparent" : Theme.glass.well
+
+                StateLayer {
+                    anchors.fill: parent
+                    radius: profileFace.radius
+                    hovered: keymapMenuButton.hovered || keymapMenu.visible
+                    pressed: keymapMenuButton.down
+                }
+
+                FocusRing {
+                    visible: keymapMenuButton.visualFocus
+                    baseRadius: profileFace.radius
+                }
+            }
+
             contentItem: Item {
+                Icon {
+                    anchors.centerIn: parent
+                    visible: keymapMenuButton.iconOnly
+                    name: "layers"
+                    size: Theme.size.iconCapsule
+                    color: Theme.colors.textSecondary
+                }
+
                 Row {
                     id: profileRow
 
                     anchors.centerIn: parent
-                    spacing: Theme.space.xs
+                    visible: !keymapMenuButton.iconOnly
+                    spacing: Theme.space.sm
 
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
                         name: "layers"
-                        size: Theme.size.iconSmall
-                        color: keymapMenuButton.foreground
+                        color: Theme.colors.textSecondary
                     }
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, Theme.size.fieldWidth)
+                        width: Math.min(implicitWidth, Theme.size.profileWidgetName)
                         textFormat: Text.PlainText
                         text: overlay.profileName !== "" ? overlay.profileName : qsTr("No profile")
                         elide: Text.ElideRight
-                        color: keymapMenuButton.foreground
-                        font.pixelSize: Theme.type.caption.size
-                        font.weight: Font.DemiBold
+                        color: Theme.colors.textPrimary
+                        font: Theme.type.capStrong.font
+                    }
+
+                    ProfileStep {
+                        id: profilePrevious
+
+                        objectName: "profilePrevious"
+                        commandState: profilePreviousCommand
+                        iconName: "cl"
+                    }
+
+                    ProfileStep {
+                        id: profileNext
+
+                        objectName: "profileNext"
+                        commandState: profileNextCommand
+                        iconName: "cr"
                     }
                 }
             }
@@ -1324,7 +1306,10 @@ Item {
             Menu {
                 id: keymapMenu
 
-                y: keymapMenuButton.height + Theme.space.xs
+                objectName: "profileMenu"
+                width: Theme.size.profileMenu
+                x: -Theme.size.capsulePadding
+                y: keymapMenuButton.height + overlay.capsuleDrop
                 onClosed: {
                     if (!internal.focusStart)
                         return
@@ -1333,81 +1318,22 @@ Item {
                         startPanel.forceActiveFocus(Qt.PopupFocusReason)
                 }
 
+                MenuLabel {
+                    text: overlay.foregroundApp !== "" ? qsTr("Profile · %1").arg(overlay.foregroundApp)
+                                                       : qsTr("Profile")
+                }
+
                 MenuItem {
                     objectName: "keymapOnItem"
                     enabled: keymapCommand.enabled
-                    choice: true
+                    toggle: true
                     chosen: keymapCommand.checked
                     text: qsTr("Key mapping on")
-                    shortcut: keymapCommand.shortcut
                     onTriggered: keymapCommand.trigger()
                 }
 
-                MenuSeparator {}
-
-                MenuItem {
-                    enabled: hintsCommand.enabled
-                    choice: true
-                    chosen: hintsCommand.checked
-                    text: qsTr("Show key hints")
-                    shortcut: hintsCommand.shortcut
-                    onTriggered: hintsCommand.trigger()
-                }
-
-                Item {
-                    implicitWidth: opacityRow.implicitWidth + 2 * (Theme.space.sm + Theme.space.xxs)
-                    implicitHeight: Theme.size.menuItem
-                    enabled: hintsCommand.enabled && hintsCommand.checked
-
-                    Row {
-                        id: opacityRow
-
-                        anchors.verticalCenter: parent.verticalCenter
-                        x: Theme.space.sm + Theme.space.xxs
-                        spacing: Theme.space.md
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            textFormat: Text.PlainText
-                            text: qsTr("Opacity")
-                            color: parent.enabled ? Theme.colors.textPrimary : Theme.colors.textDisabled
-                            font.pixelSize: Theme.type.label.size
-                        }
-
-                        Slider {
-                            anchors.verticalCenter: parent.verticalCenter
-                            implicitWidth: Theme.size.sliderCompact + valueWidth
-                            from: 10
-                            to: 100
-                            stepSize: 5
-                            value: AppSettings.values["keymap.hintOpacity"]
-                            valueText: Math.round(shownValue) + "%"
-                            Accessible.name: qsTr("Key hint opacity")
-                            onMoved: AppSettings.setValue("keymap.hintOpacity", Math.round(value))
-                        }
-                    }
-                }
-
-                MenuSeparator {}
-
-                Item {
+                MenuSeparator {
                     id: profileAnchor
-
-                    implicitWidth: profileLabel.implicitWidth + 2 * (Theme.space.sm + Theme.space.xxs)
-                    implicitHeight: Theme.size.pill + Theme.space.xs
-
-                    Text {
-                        id: profileLabel
-
-                        x: Theme.space.sm + Theme.space.xxs
-                        anchors.bottom: parent.bottom
-                        textFormat: Text.PlainText
-                        text: overlay.foregroundApp !== "" ? qsTr("Profile · %1").arg(overlay.foregroundApp)
-                                                           : qsTr("Profile")
-                        color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
-                        font.weight: Font.DemiBold
-                    }
                 }
 
                 Instantiator {
@@ -1423,6 +1349,7 @@ Item {
                     delegate: MenuItem {
                         required property var modelData
 
+                        objectName: "profileChoice"
                         choice: true
                         chosen: modelData.id === overlay.profileId
                         text: modelData.name
@@ -1443,16 +1370,12 @@ Item {
                     onObjectRemoved: (index, object) => keymapMenu.removeItem(object as Item)
                 }
 
-                MenuItem {
-                    choice: true
-                    chosen: overlay.profileId === "" && overlay.profileName === ""
-                    text: qsTr("No profile")
-                    onTriggered: DeviceManager.useProfile(overlay.serial, "")
-                }
-
                 MenuSeparator {}
 
-                CommandMenuItem { commandState: editKeymapCommand }
+                CommandMenuItem {
+                    iconName: "pencil"
+                    commandState: editKeymapCommand
+                }
 
                 MenuItem {
                     objectName: "newProfile"
@@ -1463,7 +1386,8 @@ Item {
                 }
 
                 MenuItem {
-                    iconName: "settings-2"
+                    objectName: "manageProfiles"
+                    iconName: "layers"
                     text: qsTr("Manage profiles…")
                     onTriggered: profilesCommand.trigger()
                 }
@@ -1478,37 +1402,18 @@ Item {
             }
         }
 
-        CommandButton {
-            id: profilePrevious
-
-            objectName: "profilePrevious"
-            compact: true
-            commandState: profilePreviousCommand
-            fallbackIcon: "chevron-left"
-        }
-
-        CommandButton {
-            id: profileNext
-
-            objectName: "profileNext"
-            compact: true
-            commandState: profileNextCommand
-            fallbackIcon: "chevron-right"
-        }
-
-        ToolbarSeparator { id: keymapSeparator; objectName: "keymapSeparator" }
-
-        CommandButton { id: backButton; commandState: backCommand; fallbackIcon: "arrow-left" }
-        CommandButton { id: homeButton; commandState: homeCommand; fallbackIcon: "house" }
-        CommandButton { id: appSwitchButton; commandState: appSwitchCommand; fallbackIcon: "square" }
+        CommandButton { id: backButton; commandState: backCommand; fallbackIcon: "back" }
+        CommandButton { id: homeButton; commandState: homeCommand; fallbackIcon: "home" }
+        CommandButton { id: appSwitchButton; commandState: appSwitchCommand; fallbackIcon: "recents" }
 
         ToolbarButton {
             id: rotateButton
 
             objectName: "rotateButton"
             tier: "tight"
+            capsule: true
             visible: overlay.shownAt("rotate", floatingToolbar.compact, floatingToolbar.tight)
-            iconName: "rotate-cw"
+            iconName: "rotate"
             text: overlay.noPicture ? qsTr("How the phone is held")
                                     : overlay.captureCard ? qsTr("Which way the phone turns") : qsTr("Orientation")
             enabled: overlay.noPicture || overlay.captureCard || followCommand.enabled || portraitCommand.enabled
@@ -1564,7 +1469,7 @@ Item {
 
             tier: "compact"
             commandState: screenCommand
-            fallbackIcon: "power"
+            fallbackIcon: "moon"
             visible: overlay.shownAt("screen", floatingToolbar.compact, floatingToolbar.tight)
         }
 
@@ -1572,8 +1477,9 @@ Item {
             id: volumeButton
 
             tier: "tight"
+            capsule: true
             visible: overlay.shownAt("volume", floatingToolbar.compact, floatingToolbar.tight)
-            iconName: muteCommand.checked ? "volume-x" : "volume-2"
+            iconName: muteCommand.checked ? "volx" : "vol"
             text: qsTr("Volume")
             enabled: muteCommand.enabled
             selected: volumePanel.visible
@@ -1584,43 +1490,15 @@ Item {
                     volumePanel.open()
             }
 
-            T.Popup {
+            VolumePanel {
                 id: volumePanel
 
+                objectName: "volumePanel"
                 x: (volumeButton.width - width) / 2
-                y: volumeButton.height + Theme.space.xs
-                implicitWidth: implicitContentWidth + leftPadding + rightPadding
-                implicitHeight: implicitContentHeight + topPadding + bottomPadding
-                padding: Theme.space.xs
-                rightPadding: Theme.space.md
-                closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent
-
-                background: PopupSurface {
-                    radius: height / 2
-                }
-
-                contentItem: Row {
-                    spacing: Theme.space.xs
-
-                    CommandButton {
-                        anchors.verticalCenter: parent.verticalCenter
-                        commandState: muteCommand
-                        fallbackIcon: "volume-2"
-                        checkedIcon: "volume-x"
-                    }
-
-                    Slider {
-                        anchors.verticalCenter: parent.verticalCenter
-                        implicitWidth: Theme.size.sliderCompact + valueWidth
-                        enabled: !muteCommand.checked
-                        from: 0
-                        to: 1
-                        value: overlay.volume
-                        valueText: muteCommand.checked ? qsTr("Muted") : Math.round(shownValue * 100) + "%"
-                        Accessible.name: qsTr("Volume")
-                        onMoved: DeviceManager.setVolume(overlay.serial, value)
-                    }
-                }
+                y: volumeButton.height + overlay.capsuleDrop
+                muteCommand: muteCommand
+                volume: overlay.volume
+                onVolumeEdited: value => DeviceManager.setVolume(overlay.serial, value)
             }
         }
 
@@ -1629,6 +1507,7 @@ Item {
 
             objectName: "tasksButton"
             tier: "tight"
+            capsule: true
             visible: overlay.shownAt("tasks", floatingToolbar.compact, floatingToolbar.tight)
             iconName: "bot"
             text: overlay.taskRuns.length > 0 ? qsTr("Tasks: %n running", "", overlay.taskRuns.length) : qsTr("Tasks")
@@ -1695,21 +1574,66 @@ Item {
 
             objectName: "recordButton"
             tier: "tight"
+            capsule: true
             visible: overlay.shownAt("record", floatingToolbar.compact, floatingToolbar.tight)
+            iconName: "record"
+            alert: true
             text: recordCommand.title
             shortcut: recordCommand.shortcut
             enabled: recordCommand.enabled
             selected: recordCommand.checked
-            alert: true
             onClicked: recordCommand.trigger()
+        }
 
-            Rectangle {
-                anchors.centerIn: parent
-                width: Theme.size.lockHalo
-                height: width
-                radius: width / 2
-                color: recordCommand.checked ? Theme.colors.danger : recordButton.foreground
+        ToolbarButton {
+            id: recordingsButton
+
+            objectName: "recordingsButton"
+            capsule: true
+            visible: overlay.shownAt("recordings", floatingToolbar.compact, floatingToolbar.tight)
+            iconName: "history"
+            text: qsTr("Recordings")
+            enabled: !overlay.noPicture
+            onClicked: recordingsDialog.show(overlay.serial)
+        }
+
+        ToolbarButton {
+            id: syncButton
+
+            objectName: "syncButton"
+            capsule: true
+            visible: overlay.shownAt("sync", floatingToolbar.compact, floatingToolbar.tight)
+            iconName: "sync"
+            text: qsTr("Sync…")
+            selected: overlay.syncRole === "master"
+            onClicked: syncDialog.show()
+        }
+
+        ToolbarButton {
+            id: visionButton
+
+            objectName: "visionButton"
+            capsule: true
+            visible: overlay.shownAt("vision", floatingToolbar.compact, floatingToolbar.tight)
+            iconName: "scan"
+            text: qsTr("Image recognition")
+            enabled: overlay.profileId !== "" && !overlay.noPicture
+            onClicked: {
+                const problem = DeviceManager.openVisionWorkbench(overlay.serial, overlay.profileId)
+                if (problem !== "")
+                    overlay.toast(problem, "alert")
             }
+        }
+
+        ToolbarButton {
+            id: assistantButton
+
+            objectName: "assistantButton"
+            capsule: true
+            visible: overlay.shownAt("assistant", floatingToolbar.compact, floatingToolbar.tight)
+            iconName: "sparkles"
+            text: qsTr("AI assistant")
+            onClicked: DeviceManager.showAssistant(overlay.serial)
         }
 
         ToolbarButton {
@@ -1784,20 +1708,21 @@ Item {
         WidgetSeparator { id: widgetSeparatorB }
         WidgetSeparator { id: widgetSeparatorC }
         WidgetSeparator { id: widgetSeparatorD }
-        WidgetButton { id: notificationsWidget; key: "notifications"; commandState: notificationsCommand; fallbackIcon: "bell" }
-        WidgetButton { id: quickSettingsWidget; key: "quickSettings"; commandState: quickSettingsCommand; fallbackIcon: "layout-grid" }
-        WidgetButton { id: wakeWidget; key: "wake"; commandState: wakeCommand; fallbackIcon: "sun" }
-        WidgetButton { id: muteWidget; key: "mute"; commandState: muteCommand; fallbackIcon: "volume-x" }
-        WidgetButton { id: screenshotWidget; key: "screenshot"; commandState: screenshotCommand; fallbackIcon: "camera" }
-        WidgetButton { id: screenshotCopyWidget; key: "screenshotCopy"; commandState: screenshotCopyCommand; fallbackIcon: "copy" }
-        WidgetButton { id: pixelPerfectWidget; key: "pixelPerfect"; commandState: pixelPerfectCommand; fallbackIcon: "scan" }
-        WidgetButton { id: miniWidget; key: "mini"; commandState: miniCommand; fallbackIcon: "minimize-2" }
-        WidgetButton { id: latencyWidget; key: "latency"; commandState: latencyCommand; fallbackIcon: "gauge" }
-        WidgetButton { id: editKeymapWidget; key: "editKeymap"; commandState: editKeymapCommand; fallbackIcon: "pencil" }
-        WidgetButton { id: hintsWidget; key: "hints"; commandState: hintsCommand; fallbackIcon: "eye" }
-        WidgetButton { id: cameraLockWidget; key: "cameraLock"; commandState: cameraLockCommand; fallbackIcon: "lock" }
-        WidgetButton { id: appsWidget; key: "apps"; commandState: appsCommand; fallbackIcon: "apps" }
-        WidgetButton { id: filesWidget; key: "files"; commandState: filesCommand; fallbackIcon: "folder" }
+        WidgetButton { id: notificationsWidget; key: "notifications"; commandState: notificationsCommand }
+        WidgetButton { id: quickSettingsWidget; key: "quickSettings"; commandState: quickSettingsCommand }
+        WidgetButton { id: powerWidget; key: "power"; commandState: powerCommand }
+        WidgetButton { id: wakeWidget; key: "wake"; commandState: wakeCommand }
+        WidgetButton { id: muteWidget; key: "mute"; commandState: muteCommand }
+        WidgetButton { id: screenshotWidget; key: "screenshot"; commandState: screenshotCommand }
+        WidgetButton { id: screenshotCopyWidget; key: "screenshotCopy"; commandState: screenshotCopyCommand }
+        WidgetButton { id: pixelPerfectWidget; key: "pixelPerfect"; commandState: pixelPerfectCommand }
+        WidgetButton { id: miniWidget; key: "mini"; commandState: miniCommand }
+        WidgetButton { id: latencyWidget; key: "latency"; commandState: latencyCommand }
+        WidgetButton { id: editKeymapWidget; key: "editKeymap"; commandState: editKeymapCommand }
+        WidgetButton { id: hintsWidget; key: "hints"; commandState: hintsCommand }
+        WidgetButton { id: cameraLockWidget; key: "cameraLock"; commandState: cameraLockCommand }
+        WidgetButton { id: appsWidget; key: "apps"; commandState: appsCommand }
+        WidgetButton { id: filesWidget; key: "files"; commandState: filesCommand }
 
         CommandButton {
             id: diagnosticsButton
@@ -1813,46 +1738,33 @@ Item {
             tier: "tight"
             visible: overlay.shownAt("fullScreen", floatingToolbar.compact, floatingToolbar.tight) || overlay.fullScreen
             commandState: fullScreenCommand
-            fallbackIcon: "maximize-2"
-            checkedIcon: "minimize-2"
+            fallbackIcon: "full"
+            checkedIcon: "min2"
+            showText: overlay.fullScreen
+        }
+
+        ToolbarSeparator {
+            id: moreSeparator
+
+            objectName: "moreSeparator"
         }
 
         ToolbarButton {
             id: moreButton
 
             objectName: "moreButton"
-            iconName: "ellipsis"
+            capsule: true
+            iconName: "dots"
             text: overlay.collapsed.length > 0 ? qsTr("More · %n tucked away", "", overlay.collapsed.length) : qsTr("More")
+            badge: overlay.collapsed.length > 0 ? String(overlay.collapsed.length) : ""
             selected: widgetLibrary.visible
             onClicked: widgetLibrary.open()
-
-            Rectangle {
-                objectName: "collapsedBadge"
-                visible: overlay.collapsed.length > 0
-                x: parent.width - width + Theme.space.xxs
-                y: -Theme.space.xxs
-                width: Math.max(height, collapsedCount.implicitWidth + 2 * Theme.space.xs)
-                height: Theme.size.badge
-                radius: height / 2
-                color: Theme.colors.accent
-
-                Text {
-                    id: collapsedCount
-
-                    anchors.centerIn: parent
-                    textFormat: Text.PlainText
-                    text: overlay.collapsed.length
-                    color: Theme.colors.textOnAccent
-                    font.pixelSize: Theme.type.micro.size
-                    font.weight: Font.DemiBold
-                }
-            }
 
             WidgetLibrary {
                 id: widgetLibrary
 
-                x: moreButton.width - width
-                y: moreButton.height + Theme.space.xs
+                x: Theme.size.capsulePadding - moreButton.mapToItem(floatingToolbar, 0, 0).x
+                y: moreButton.height + overlay.capsuleDrop
                 catalog: overlay.widgetCatalog
                 groups: overlay.widgetGroups
                 chosen: overlay.widgets
@@ -2212,21 +2124,14 @@ Item {
             }
         }
 
-        ToolbarSeparator {
-            objectName: "pinSeparator"
-            tier: "tight"
-            visible: overlay.shownAt("pin", floatingToolbar.compact, floatingToolbar.tight)
-        }
-
         ToolbarButton {
             id: pinButton
 
-            tier: "tight"
-            visible: overlay.shownAt("pin", floatingToolbar.compact, floatingToolbar.tight)
+            objectName: "pinButton"
+            capsule: true
             iconName: "pin"
-            text: overlay.toolbarPinned ? qsTr("Unpin the toolbar") : qsTr("Pin the toolbar above the picture")
-            selected: overlay.toolbarPinned
-            onClicked: AppSettings.setValue("display.toolbar", overlay.toolbarPinned ? "dwell" : "pinned")
+            text: qsTr("Pin the toolbar above the picture")
+            onClicked: AppSettings.setValue("display.toolbar", "pinned")
         }
     }
 
@@ -2250,8 +2155,8 @@ Item {
 
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.margins: Theme.space.lg
-            anchors.rightMargin: Theme.space.lg + (extensionSide.shown ? extensionSide.width + Theme.space.sm : 0)
+            anchors.bottomMargin: Theme.size.statusCapsuleBottom
+            anchors.rightMargin: Theme.size.statusCapsuleRight + (extensionSide.shown ? extensionSide.width + Theme.space.sm : 0)
             framesPerSecond: overlay.framesPerSecond
             latencyMs: overlay.latencyMs
             transport: overlay.transport
@@ -2310,15 +2215,22 @@ Item {
         }
     }
 
+    MouseArea {
+        objectName: "startOutside"
+        anchors.fill: parent
+        visible: overlay.startShown
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onPressed: overlay.closeStart()
+    }
+
     StartPanel {
         id: startPanel
 
         objectName: "startPanel"
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: overlay.capsuleMode !== "hidden" && !titleBarItem.statusRow
-                              ? Theme.space.lg + Theme.size.capsule + Theme.space.sm : Theme.space.x3l
+        x: Math.round(overlay.pictureRect.x + (overlay.pictureRect.width - width) / 2)
+        y: Math.round(overlay.pictureRect.y + Math.max(Theme.space.lg, (overlay.pictureRect.height - height) / 2))
         width: Math.min(implicitWidth, overlay.width - 2 * Theme.space.lg)
+        height: implicitHeight
         visible: overlay.startShown
         serial: overlay.serial
         game: overlay.startGame
@@ -2382,7 +2294,7 @@ Item {
 
         objectName: "scriptPrompt"
         anchors.horizontalCenter: parent.horizontalCenter
-        y: floatingToolbar.y + floatingToolbar.height + Theme.space.sm
+        y: floatingToolbar.y + floatingToolbar.height + Theme.size.toastBelowCapsule
         onAnswered: (request, json) => {
             DeviceManager.answerPrompt(overlay.serial, Number(request), json)
             overlay.nextPrompt()
@@ -2393,8 +2305,8 @@ Item {
         id: latencyCard
 
         objectName: "latencyCard"
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: floatingToolbar.y + floatingToolbar.height + Theme.space.sm
+        x: overlay.pictureRect.x + Theme.size.overlayCardEdge
+        y: floatingToolbar.y + floatingToolbar.height + Theme.size.toastBelowCapsule
         progress: overlay.latencyTest
         visible: shown && !overlay.mini && !overlay.editing
         onStopRequested: latencyCommand.trigger()
@@ -2485,7 +2397,7 @@ Item {
                    ? qsTr("%n logic file(s) changed", "", closeEditing.summary.logicFiles) : ""]
                   .filter(part => part !== "").join(" · ")
             color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.body.size
+            font: Theme.type.body.font
             wrapMode: Text.Wrap
         }
 
@@ -2588,12 +2500,17 @@ Item {
             onDoubleClicked: miniCommand.trigger()
         }
 
-        Row {
+        Rectangle {
             objectName: "miniActions"
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.margins: Theme.space.sm
-            spacing: Theme.space.xs
+            width: miniRow.implicitWidth + 2 * Theme.space.xs
+            height: Theme.size.capsuleButton
+            radius: height / 2
+            color: Theme.glass.capsule
+            border.width: Theme.size.stroke
+            border.color: Theme.colors.strokeDefault
             opacity: miniHover.hovered ? 1 : 0
             visible: opacity > 0
 
@@ -2603,32 +2520,34 @@ Item {
                 }
             }
 
-            Button {
-                small: true
-                tone: "secondary"
-                iconName: "maximize-2"
-                text: qsTr("Restore")
-                onClicked: miniCommand.trigger()
+            Shadows {
+                z: -1
+                anchors.fill: parent
+                radius: parent.radius
+                specs: Theme.glass.floatShadow
             }
 
-            Button {
-                objectName: "miniScreenButton"
-                small: true
-                tone: "secondary"
-                iconName: screenCommand.icon
-                toolTip: screenCommand.title
-                Accessible.name: screenCommand.title
-                enabled: screenCommand.enabled
-                onClicked: screenCommand.trigger()
-            }
+            Row {
+                id: miniRow
 
-            Button {
-                small: true
-                tone: "secondary"
-                iconName: "x"
-                toolTip: qsTr("Close")
-                Accessible.name: qsTr("Close")
-                onClicked: overlay.Window.window.close()
+                anchors.centerIn: parent
+
+                ToolbarButton {
+                    objectName: "miniRestore"
+                    capsule: true
+                    showText: true
+                    iconName: "max"
+                    text: qsTr("Restore")
+                    onClicked: miniCommand.trigger()
+                }
+
+                ToolbarButton {
+                    objectName: "miniClose"
+                    capsule: true
+                    iconName: "x"
+                    text: qsTr("Close")
+                    onClicked: overlay.Window.window.close()
+                }
             }
         }
     }
@@ -2680,7 +2599,7 @@ Item {
 
                 Icon {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    name: fileDrop.others === 0 ? "smartphone" : "share"
+                    name: fileDrop.others === 0 ? "phone" : "up"
                     size: Theme.size.iconHero
                     color: Theme.colors.accentText
                 }
@@ -2695,8 +2614,7 @@ Item {
                           : fileDrop.apks === 0 ? qsTr("Drop to copy to the phone's Download folder")
                                                 : qsTr("Drop to install the APKs and copy the other files to Download")
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.subtitle.size
-                    font.weight: Theme.type.subtitle.weight
+                    font: Theme.type.sub.font
                 }
             }
         }
@@ -2727,8 +2645,7 @@ Item {
         parent: toastArea
         capsule: true
         y: overlay.editing ? Theme.space.sm
-                           : floatingToolbar.y + floatingToolbar.height + Theme.space.sm
-                             + (latencyCard.visible ? latencyCard.height + Theme.space.sm : 0)
+                           : floatingToolbar.y + floatingToolbar.height + Theme.size.toastBelowCapsule
         onActionTriggered: DeviceManager.toastAction(overlay.serial, 0)
         onSecondActionTriggered: DeviceManager.toastAction(overlay.serial, 1)
     }

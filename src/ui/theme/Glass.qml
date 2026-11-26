@@ -49,6 +49,9 @@ QtObject {
     final readonly property color onPictureWarn: "#FFC44D"
     final readonly property color onPictureBad: "#FF8589"
     final readonly property color pictureDim: "#59000000"
+    final readonly property color noPicture: "#0B0C10"
+    final readonly property color noPictureCard: "#08FFFFFF"
+    final readonly property color noPictureEdge: "#1FFFFFFF"
     final readonly property color thumbDim: "#6106080C"
     final readonly property color thumbShade: "#6B000000"
     final readonly property color checkOnPicture: "#59000000"
@@ -174,6 +177,14 @@ QtObject {
     final readonly property var phoneShadow: [shadow("#B3000000", 0, 30, 70, -20)]
     final readonly property var appIconShadowSpec: [shadow("#80000000", 0, 6, 14, -8)]
     final readonly property var knobShadow: [shadow("#59000000", 0, 1, 4, 0)]
+    final readonly property var gridChosenGlow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.6), 0, 0, 24, -6)]
+    final readonly property var wheelShadow: [shadow("#B3000000", 0, 20, 50, -16)]
+    final readonly property color wheel: "#D1161820"
+    final readonly property color wheelEdge: "#1FFFFFFF"
+    final readonly property color wheelSlice: "#0FFFFFFF"
+    final readonly property color wheelSliceEdge: "#1AFFFFFF"
+    final readonly property color wheelHub: "#E60A0C12"
+    final readonly property color wheelHubEdge: "#24FFFFFF"
     final readonly property color knobEdge: "#0F000000"
 
     function shadow(tint: color, x: real, y: real, blur: real, spread: real): var {

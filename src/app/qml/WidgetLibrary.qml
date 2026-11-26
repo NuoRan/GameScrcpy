@@ -3,8 +3,9 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Templates as T
 import GameScrcpy.Theme
-import GameScrcpy.Icons
 import GameScrcpy.Controls
+import GameScrcpy.Icons
+import GameScrcpy.App
 
 T.Popup {
     id: library
@@ -17,8 +18,10 @@ T.Popup {
     property bool pinned: false
     property string capsuleMode: "auto"
     property string dragged
-    readonly property real tileWidth: (library.availableWidth - 6 * Theme.space.sm) / 7
+    readonly property real tileWidth: (library.availableWidth - (Theme.size.widgetColumns - 1) * Theme.space.sm)
+                                      / Theme.size.widgetColumns
     readonly property real most: T.Overlay.overlay ? T.Overlay.overlay.height - 2 * Theme.space.xxl : 0
+    readonly property var capsuleModes: ["auto", "always", "hidden"]
 
     signal addWanted(string key)
     signal removeWanted(string key)
@@ -33,12 +36,25 @@ T.Popup {
         return library.catalog.find(entry => entry.key === key) ?? null
     }
 
+    function textOf(key: string): string {
+        const entry = library.entryOf(key)
+        return entry !== null ? entry.text : key
+    }
+
+    function iconOf(key: string): string {
+        const entry = library.entryOf(key)
+        return entry !== null ? entry.icon : ""
+    }
+
     objectName: "widgetLibrary"
-    implicitWidth: Theme.size.sheetWidth
+    implicitWidth: Theme.size.widgetLibrary
     implicitHeight: Math.min(implicitContentHeight + topPadding + bottomPadding,
                              library.most > 0 ? library.most : implicitContentHeight + topPadding + bottomPadding)
-    padding: Theme.space.lg
-    transformOrigin: Item.TopRight
+    topPadding: Theme.space.lg
+    bottomPadding: Theme.space.md + Theme.space.xxs
+    leftPadding: Theme.size.widgetLibraryPadding
+    rightPadding: Theme.size.widgetLibraryPadding
+    transformOrigin: Item.TopLeft
     onClosed: search.clear()
 
     enter: Transition {
@@ -47,15 +63,15 @@ T.Popup {
                 property: "opacity"
                 from: 0
                 to: 1
-                duration: Theme.reducedMotion ? 0 : Theme.motion.snappy
+                duration: Theme.motion.snappy
             }
             NumberAnimation {
                 property: "scale"
                 from: Theme.motion.dialogScale
                 to: 1
-                duration: Theme.reducedMotion ? 0 : Theme.motion.bouncy
-                easing.type: Easing.OutBack
-                easing.overshoot: Theme.motion.overshoot
+                duration: Theme.motion.bouncy
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.motion.spring
             }
         }
     }
@@ -65,18 +81,18 @@ T.Popup {
             NumberAnimation {
                 property: "opacity"
                 to: 0
-                duration: Theme.reducedMotion ? 0 : Theme.motion.fast
+                duration: Theme.motion.fast
             }
             NumberAnimation {
                 property: "scale"
                 to: Theme.motion.dialogScale
-                duration: Theme.reducedMotion ? 0 : Theme.motion.fast
+                duration: Theme.motion.fast
             }
         }
     }
 
     background: PopupSurface {
-        radius: Theme.radius.xl
+        radius: Theme.radius.lg
     }
 
     contentItem: Flickable {
@@ -92,29 +108,53 @@ T.Popup {
         Column {
             id: body
 
-            width: parent.width - Theme.space.md
-            spacing: Theme.space.md
+            width: parent.width
 
-            Row {
-                spacing: Theme.space.sm
+            Column {
+                objectName: "tuckedWidgets"
+                width: parent.width
+                visible: library.tucked.length > 0
+                bottomPadding: Theme.space.md + Theme.space.xxs
+                spacing: Theme.space.sm + Theme.space.xxs
 
                 Text {
-                    id: chosenTitle
-
                     textFormat: Text.PlainText
-                    text: qsTr("Widgets on the toolbar")
+                    text: qsTr("Tucked away")
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Font.DemiBold
+                    font: Theme.type.head.font
                 }
 
-                Text {
-                    anchors.baseline: chosenTitle.baseline
-                    textFormat: Text.PlainText
-                    text: qsTr("Drag to reorder · × takes one off")
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
+                Flow {
+                    width: parent.width
+                    spacing: Theme.space.xs + Theme.space.xxs
+
+                    Repeater {
+                        model: library.tucked
+
+                        delegate: WidgetChip {
+                            required property string modelData
+
+                            objectName: "tuckedWidget"
+                            key: modelData
+                            onClicked: {
+                                library.close()
+                                library.runWanted(modelData)
+                            }
+                        }
+                    }
                 }
+            }
+
+            Text {
+                textFormat: Text.PlainText
+                text: qsTr("Widgets on the capsule")
+                color: Theme.colors.textPrimary
+                font: Theme.type.head.font
+            }
+
+            Item {
+                width: parent.width
+                height: Theme.space.sm + Theme.space.xxs
             }
 
             Flow {
@@ -122,30 +162,36 @@ T.Popup {
 
                 objectName: "chosenWidgets"
                 width: parent.width
-                spacing: Theme.space.xs
+                spacing: Theme.space.xs + Theme.space.xxs
 
                 Repeater {
                     model: library.chosen
 
-                    delegate: Rectangle {
+                    delegate: WidgetChip {
                         id: chip
 
                         required property string modelData
                         required property int index
-                        readonly property var entry: library.entryOf(modelData)
-                        readonly property bool fixed: library.fixedKeys.includes(modelData)
 
                         objectName: "chosenWidget"
-                        width: chipRow.implicitWidth + 2 * Theme.space.sm
-                        height: Theme.size.controlSmall
-                        radius: height / 2
+                        key: modelData
+                        movable: true
+                        removable: !library.fixedKeys.includes(modelData)
+                        target: drop.containsDrag
                         opacity: library.dragged === modelData ? Theme.disabledOpacity : 1
-                        color: drop.containsDrag ? Theme.colors.accentSubtle : Theme.colors.bgRaised
-                        border.width: Theme.size.stroke
-                        border.color: library.tucked.includes(modelData) ? Theme.colors.strokeSubtle
-                                      : drop.containsDrag ? Theme.colors.accent : Theme.colors.strokeDefault
-                        Accessible.role: Accessible.ListItem
-                        Accessible.name: chip.entry !== null ? chip.entry.text : chip.modelData
+                        onRemoveWanted: library.removeWanted(chip.modelData)
+                        onDragStarted: {
+                            const at = chip.mapToItem(ghost.parent, 0, 0)
+                            ghost.x = at.x
+                            ghost.y = at.y
+                            ghost.key = chip.modelData
+                            library.dragged = chip.modelData
+                        }
+                        onDragFinished: {
+                            ghost.Drag.drop()
+                            library.dragged = ""
+                        }
+                        dragTarget: ghost
 
                         DropArea {
                             id: drop
@@ -157,130 +203,25 @@ T.Popup {
                                 library.moveWanted(library.dragged, chip.index)
                             }
                         }
-
-                        Row {
-                            id: chipRow
-
-                            anchors.centerIn: parent
-                            spacing: Theme.space.xs
-
-                            Icon {
-                                anchors.verticalCenter: parent.verticalCenter
-                                name: "grip"
-                                size: Theme.size.iconSmall
-                                color: Theme.colors.textTertiary
-
-                                DragHandler {
-                                    id: grab
-
-                                    target: ghost
-                                    onActiveChanged: {
-                                        if (active) {
-                                            const at = chip.mapToItem(ghost.parent, 0, 0)
-                                            ghost.x = at.x
-                                            ghost.y = at.y
-                                            ghost.text = chip.entry !== null ? chip.entry.text : chip.modelData
-                                            ghost.iconName = chip.entry !== null ? chip.entry.icon : ""
-                                            library.dragged = chip.modelData
-                                        } else {
-                                            ghost.Drag.drop()
-                                            library.dragged = ""
-                                        }
-                                    }
-                                }
-                            }
-
-                            Icon {
-                                anchors.verticalCenter: parent.verticalCenter
-                                name: chip.entry !== null ? chip.entry.icon : ""
-                                size: Theme.size.iconSmall
-                                color: Theme.colors.textSecondary
-                            }
-
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                textFormat: Text.PlainText
-                                text: chip.entry !== null ? chip.entry.text : chip.modelData
-                                color: Theme.colors.textPrimary
-                                font.pixelSize: Theme.type.caption.size
-                            }
-
-                            T.AbstractButton {
-                                id: removeChip
-
-                                objectName: "removeWidget"
-                                anchors.verticalCenter: parent.verticalCenter
-                                visible: !chip.fixed
-                                width: Theme.size.iconSmall + Theme.space.xs
-                                height: width
-                                hoverEnabled: true
-                                Accessible.name: qsTr("Take %1 off").arg(chip.entry !== null ? chip.entry.text : chip.modelData)
-                                onClicked: library.removeWanted(chip.modelData)
-
-                                contentItem: Icon {
-                                    name: "x"
-                                    size: Theme.size.iconSmall
-                                    color: removeChip.hovered ? Theme.colors.textPrimary : Theme.colors.textTertiary
-                                }
-
-                                background: StateLayer {
-                                    radius: width / 2
-                                    hovered: removeChip.hovered
-                                    pressed: removeChip.down
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Column {
-                width: parent.width
-                visible: library.tucked.length > 0
-                spacing: Theme.space.xs
-
-                Text {
-                    textFormat: Text.PlainText
-                    text: qsTr("Tucked away because the window is narrow")
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                }
-
-                Flow {
-                    objectName: "tuckedWidgets"
-                    width: parent.width
-                    spacing: Theme.space.xs
-
-                    Repeater {
-                        model: library.tucked
-
-                        delegate: Button {
-                            required property string modelData
-                            readonly property var entry: library.entryOf(modelData)
-
-                            small: true
-                            iconName: entry !== null ? entry.icon : ""
-                            text: entry !== null ? entry.text : modelData
-                            onClicked: {
-                                library.close()
-                                library.runWanted(modelData)
-                            }
-                        }
                     }
                 }
             }
 
             Item {
                 width: parent.width
-                height: search.implicitHeight
+                height: Theme.space.md + Theme.space.xxs
+            }
+
+            Item {
+                width: parent.width
+                height: search.height
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     textFormat: Text.PlainText
                     text: qsTr("All widgets")
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Font.DemiBold
+                    font: Theme.type.head.font
                 }
 
                 SearchField {
@@ -288,7 +229,8 @@ T.Popup {
 
                     objectName: "widgetSearch"
                     anchors.right: parent.right
-                    width: Theme.size.fieldWidth
+                    width: Theme.size.widgetSearch
+                    dense: true
                     placeholderText: qsTr("Search widgets")
                 }
             }
@@ -301,21 +243,24 @@ T.Popup {
 
                     required property var modelData
                     readonly property var members: library.catalog.filter(entry => entry.group === group.modelData.key
+                        && !library.chosen.includes(entry.key)
                         && (search.text === "" || entry.text.toLowerCase().includes(search.text.toLowerCase())))
 
                     width: parent.width
                     visible: group.members.length > 0
-                    spacing: Theme.space.xs
+                    topPadding: Theme.space.md
+                    spacing: Theme.space.xs + Theme.space.xxs
 
                     Text {
                         textFormat: Text.PlainText
                         text: group.modelData.text
                         color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
+                        font: Theme.type.micro.font
                     }
 
-                    Flow {
+                    Grid {
                         width: parent.width
+                        columns: Theme.size.widgetColumns
                         spacing: Theme.space.sm
 
                         Repeater {
@@ -325,52 +270,57 @@ T.Popup {
                                 id: tile
 
                                 required property var modelData
-                                readonly property bool onToolbar: library.chosen.includes(modelData.key)
 
                                 objectName: "widgetTile"
                                 width: library.tileWidth
-                                implicitHeight: Theme.size.componentTile
+                                implicitHeight: Theme.size.widgetTile
                                 hoverEnabled: true
                                 focusPolicy: Qt.StrongFocus
-                                enabled: !tile.onToolbar
-                                Accessible.name: tile.onToolbar ? qsTr("%1 (on the toolbar)").arg(modelData.text)
-                                                                : qsTr("Add %1").arg(modelData.text)
+                                text: modelData.text
+                                Accessible.name: qsTr("Add %1").arg(modelData.text)
                                 onClicked: library.addWanted(modelData.key)
 
-                                contentItem: Column {
-                                    spacing: Theme.space.xxs
-                                    topPadding: Theme.space.sm
-
-                                    Icon {
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        name: tile.modelData.icon
-                                        size: Theme.size.icon
-                                        color: tile.onToolbar ? Theme.colors.accentText : Theme.colors.textSecondary
-                                    }
-
-                                    Text {
+                                contentItem: Item {
+                                    Column {
+                                        anchors.centerIn: parent
                                         width: parent.width
-                                        horizontalAlignment: Text.AlignHCenter
-                                        textFormat: Text.PlainText
-                                        text: tile.modelData.text
-                                        color: Theme.colors.textPrimary
-                                        font.pixelSize: Theme.type.micro.size
-                                        elide: Text.ElideRight
+                                        spacing: Theme.space.xs + Theme.size.stroke
+
+                                        Icon {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            name: tile.modelData.icon
+                                            size: Theme.size.iconToolLabel
+                                            color: Theme.colors.textPrimary
+                                        }
+
+                                        Text {
+                                            width: parent.width
+                                            horizontalAlignment: Text.AlignHCenter
+                                            textFormat: Text.PlainText
+                                            text: tile.modelData.text
+                                            elide: Text.ElideRight
+                                            color: Theme.colors.textSecondary
+                                            font: Theme.type.tiny.font
+                                        }
                                     }
                                 }
 
                                 background: Rectangle {
                                     id: tileFace
 
-                                    radius: Theme.radius.md
-                                    color: Theme.colors.bgRaised
-                                    border.width: Theme.size.stroke
-                                    border.color: tile.onToolbar ? Theme.colors.accentLine : Theme.colors.strokeSubtle
+                                    radius: Theme.radius.lg
+                                    color: tile.hovered ? Theme.glass.cardHover : Theme.glass.card
+
+                                    Shadows {
+                                        z: -1
+                                        anchors.fill: parent
+                                        radius: tileFace.radius
+                                        specs: Theme.glass.cardShadow
+                                    }
 
                                     StateLayer {
                                         anchors.fill: parent
                                         radius: tileFace.radius
-                                        hovered: tile.hovered
                                         pressed: tile.down
                                     }
 
@@ -385,20 +335,28 @@ T.Popup {
                 }
             }
 
-            Rectangle {
+            Item {
                 width: parent.width
-                height: Theme.size.stroke
-                color: Theme.colors.strokeSubtle
+                height: Theme.space.md + Theme.space.xxs + Theme.size.stroke + Theme.space.sm + Theme.space.xxs
+
+                Rectangle {
+                    x: -library.leftPadding
+                    y: Theme.space.md + Theme.space.xxs
+                    width: library.width
+                    height: Theme.size.stroke
+                    color: Theme.glass.divider
+                }
             }
 
             Item {
                 width: parent.width
-                height: footRow.implicitHeight
+                height: Math.max(footRow.implicitHeight, footEnd.implicitHeight)
 
                 Row {
                     id: footRow
 
-                    spacing: Theme.space.md
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Theme.space.md + Theme.space.xxs
 
                     Switch {
                         objectName: "pinToolbar"
@@ -408,25 +366,33 @@ T.Popup {
                         onToggled: on => library.pinWanted(on)
                     }
 
-                    Text {
+                    Row {
                         anchors.verticalCenter: parent.verticalCenter
-                        textFormat: Text.PlainText
-                        text: qsTr("Status capsule")
-                        color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.caption.size
-                    }
+                        spacing: Theme.space.sm
 
-                    SegmentedControl {
-                        objectName: "capsuleMode"
-                        anchors.verticalCenter: parent.verticalCenter
-                        model: [qsTr("Automatic"), qsTr("Always shown"), qsTr("Hidden")]
-                        currentIndex: ["auto", "always", "hidden"].indexOf(library.capsuleMode)
-                        Accessible.name: qsTr("Status capsule")
-                        onActivated: index => library.capsuleWanted(["auto", "always", "hidden"][index])
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
+                            text: qsTr("Status capsule")
+                            color: Theme.colors.textSecondary
+                            font: Theme.type.cap.font
+                        }
+
+                        SegmentedControl {
+                            objectName: "capsuleMode"
+                            anchors.verticalCenter: parent.verticalCenter
+                            small: true
+                            model: [qsTr("Automatic"), qsTr("Always shown"), qsTr("Hidden")]
+                            currentIndex: library.capsuleModes.indexOf(library.capsuleMode)
+                            Accessible.name: qsTr("Status capsule")
+                            onActivated: index => library.capsuleWanted(library.capsuleModes[index])
+                        }
                     }
                 }
 
                 Row {
+                    id: footEnd
+
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Theme.space.xxs
@@ -435,7 +401,7 @@ T.Popup {
                         objectName: "moreActions"
                         small: true
                         tone: "ghost"
-                        iconName: "ellipsis"
+                        iconName: "dots"
                         text: qsTr("More…")
                         onClicked: {
                             library.close()
@@ -447,7 +413,7 @@ T.Popup {
                         objectName: "resetWidgets"
                         small: true
                         tone: "ghost"
-                        iconName: "rotate-ccw"
+                        iconName: "reset"
                         text: qsTr("Restore default")
                         onClicked: library.resetWanted()
                     }
@@ -458,40 +424,149 @@ T.Popup {
         Rectangle {
             id: ghost
 
-            property string text
-            property string iconName
+            property string key
 
             visible: library.dragged !== ""
-            width: ghostRow.implicitWidth + 2 * Theme.space.sm
-            height: Theme.size.controlSmall
+            width: ghostRow.implicitWidth + Theme.size.widgetChipLead + Theme.size.widgetChipTail
+            height: Theme.size.widgetChip
             radius: height / 2
+            rotation: Theme.size.dragTilt
             color: Theme.glass.thick
-            border.width: Theme.size.stroke
+            border.width: Theme.size.strokeBold
             border.color: Theme.colors.accent
             Drag.active: library.dragged !== ""
             Drag.keys: ["gs-widget"]
             Drag.hotSpot.x: width / 2
             Drag.hotSpot.y: height / 2
 
+            Shadows {
+                z: -1
+                anchors.fill: parent
+                radius: ghost.radius
+                specs: Theme.glass.floatShadow
+            }
+
             Row {
                 id: ghostRow
 
-                anchors.centerIn: parent
-                spacing: Theme.space.xs
+                x: Theme.size.widgetChipLead
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.space.xs + Theme.space.xxs
 
                 Icon {
                     anchors.verticalCenter: parent.verticalCenter
-                    name: ghost.iconName
-                    size: Theme.size.iconSmall
+                    name: library.iconOf(ghost.key)
+                    size: Theme.size.widgetChipIcon
                     color: Theme.colors.accentText
                 }
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     textFormat: Text.PlainText
-                    text: ghost.text
+                    text: library.textOf(ghost.key)
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.cap.font
+                }
+            }
+        }
+    }
+
+    component WidgetChip: T.AbstractButton {
+        id: chipButton
+
+        property string key
+        property bool movable: false
+        property bool removable: false
+        property bool target: false
+        property Item dragTarget: null
+
+        signal removeWanted()
+        signal dragStarted()
+        signal dragFinished()
+
+        implicitWidth: chipRow.implicitWidth + Theme.size.widgetChipLead + Theme.size.widgetChipTail
+        implicitHeight: Theme.size.widgetChip
+        hoverEnabled: true
+        focusPolicy: Qt.TabFocus
+        text: library.textOf(key)
+        Accessible.role: movable ? Accessible.ListItem : Accessible.Button
+        Accessible.name: text
+
+        background: Rectangle {
+            id: chipFace
+
+            radius: height / 2
+            color: chipButton.target ? Theme.colors.accentSubtle
+                                     : chipButton.hovered && !chipButton.movable ? Theme.glass.cardHover : Theme.glass.card
+            border.width: chipButton.target ? Theme.size.strokeBold : 0
+            border.color: Theme.colors.accentLine
+
+            Shadows {
+                z: -1
+                anchors.fill: parent
+                radius: chipFace.radius
+                specs: Theme.glass.cardShadow
+            }
+
+            FocusRing {
+                visible: chipButton.visualFocus
+                baseRadius: chipFace.radius
+            }
+        }
+
+        contentItem: Item {
+            Row {
+                id: chipRow
+
+                x: Theme.size.widgetChipLead
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.space.xs + Theme.space.xxs
+
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: chipButton.movable
+                    name: "grip"
+                    size: Theme.size.widgetChipIcon
+                    color: Theme.colors.textDisabled
+
+                    DragHandler {
+                        enabled: chipButton.movable && chipButton.dragTarget !== null
+                        target: chipButton.dragTarget
+                        onActiveChanged: {
+                            if (active)
+                                chipButton.dragStarted()
+                            else
+                                chipButton.dragFinished()
+                        }
+                    }
+                }
+
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: library.iconOf(chipButton.key)
+                    size: Theme.size.widgetChipIcon
+                    color: Theme.colors.textPrimary
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: chipButton.text
+                    color: Theme.colors.textPrimary
+                    font: Theme.type.cap.font
+                }
+
+                Button {
+                    objectName: "removeWidget"
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: chipButton.removable
+                    width: Theme.size.widgetChipRemove
+                    height: Theme.size.widgetChipRemove
+                    tiny: true
+                    tone: "ghost"
+                    iconName: "x"
+                    description: qsTr("Take %1 off").arg(chipButton.text)
+                    onClicked: chipButton.removeWanted()
                 }
             }
         }

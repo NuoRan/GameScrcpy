@@ -11,6 +11,7 @@ namespace {
 
 constexpr int kKeyHome = 3;
 constexpr int kKeyBack = 4;
+constexpr int kKeyPower = 26;
 constexpr int kKeyAppSwitch = 187;
 constexpr double kVolumeStep = 0.1;
 
@@ -229,6 +230,13 @@ void addDeviceCommands(CommandTable& table, DeviceCommandHost& host, const UiReq
          .icon = "power",
          .enabled = [](const DeviceFacts& facts) { return facts.screenControl; },
          .run = [&host](const DeviceFacts& facts) { host.wakeScreen(facts.serial); }});
+    add(table, host,
+        {.id = "device.power",
+         .title = GS_TRANSLATE_NOOP("Commands", "Power button"),
+         .keywords = GS_TRANSLATE_NOOP("Commands", "power key button lock sleep wake press"),
+         .icon = "power",
+         .enabled = connected,
+         .run = [&host](const DeviceFacts& facts) { host.pressKey(facts.serial, kKeyPower); }});
 
     const Variant orientations[] = {
         {"device.orientation.follow", GS_TRANSLATE_NOOP("Commands", "Follow the device's rotation"), "rotate-cw"},

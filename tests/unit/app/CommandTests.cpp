@@ -360,6 +360,12 @@ TEST_CASE("toggles report their state and name what they will do")
     CHECK(host.calls == QStringList{QStringLiteral("wake B")});
     host.list.front().screenControl = false;
     CHECK_FALSE(commands.isEnabled(QStringLiteral("device.wake"), QStringLiteral("B")));
+
+    host.calls.clear();
+    CHECK(commands.title(QStringLiteral("device.power"), QStringLiteral("B")) == QStringLiteral("Power button"));
+    CHECK(commands.isEnabled(QStringLiteral("device.power"), QStringLiteral("B")));
+    CHECK(commands.trigger(QStringLiteral("device.power"), QStringLiteral("B")));
+    CHECK(host.calls == QStringList{QStringLiteral("key B 26")});
 }
 
 TEST_CASE("the toolbar command belongs to the mirror window, has no key until the user gives it one, and acts on its device")

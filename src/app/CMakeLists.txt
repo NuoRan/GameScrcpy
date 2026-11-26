@@ -110,6 +110,7 @@ qt_add_qml_module(GameScrcpy
         qml/McpPrompts.qml
         qml/McpSettings.qml
         qml/MirrorOverlay.qml
+        qml/MirrorTitleBar.qml
         qml/NewComponentDialog.qml
         qml/NewProfileDialog.qml
         qml/NumberSetting.qml
@@ -168,6 +169,7 @@ qt_add_qml_module(GameScrcpy
         qml/VideoDisplaySetting.qml
         qml/VideoEncoderSetting.qml
         qml/VisionWorkbenchWindow.qml
+        qml/VolumePanel.qml
         qml/WidgetLibrary.qml
         qml/WirelessSection.qml
         qml/ExportPackageDialog.qml

@@ -24,15 +24,8 @@ FocusScope {
         const free = mirrors.filter(mirror => (mirror.editingId ?? "") === "" && (mirror.previewId ?? "") === "")
         return free.find(mirror => panel.game !== "" && mirror.app === panel.game) ?? free[0] ?? null
     }
-    readonly property string kinds: visible ? ProfileLibrary.templates().filter(each => each.controls > 0)
-                                                  .map(each => each.name).join(qsTr(", ", "list separator"))
-                                            : ""
-    readonly property real gap: Theme.space.sm + Theme.space.xxs
-    readonly property real choiceWidth: Theme.size.previewLong + Theme.space.x5l
-    readonly property int columns: width - 2 * Theme.space.lg >= 4 * choiceWidth + 3 * gap ? 4 : 2
-    readonly property real cellWidth: (layout.width - (columns - 1) * gap) / columns
-    readonly property real cellHeight: Math.max(templateChoice.implicitHeight, communityChoice.implicitHeight,
-                                                draftChoice.implicitHeight, blankChoice.implicitHeight)
+    readonly property real gap: Theme.space.sm
+    readonly property real cellWidth: (layout.width - gap) / 2
 
     signal templateRequested()
     signal draftRequested()
@@ -73,8 +66,8 @@ FocusScope {
         }
     }
 
-    implicitWidth: 4 * choiceWidth + 3 * gap + 2 * Theme.space.lg
-    implicitHeight: layout.implicitHeight + 2 * Theme.space.lg
+    implicitWidth: Theme.size.startPanel
+    implicitHeight: head.height + layout.implicitHeight + Theme.size.dialogBodyTop + Theme.space.lg
 
     Accessible.role: Accessible.Grouping
     Accessible.name: title.text
@@ -92,78 +85,58 @@ FocusScope {
     component Choice: T.AbstractButton {
         id: choice
 
-        property string detail
-        property string note
         property string glyph
-        property string tone
 
         width: panel.cellWidth
-        height: panel.cellHeight
-        implicitHeight: implicitContentHeight + topPadding + bottomPadding
+        implicitHeight: Theme.size.startChoice
         padding: Theme.space.md
         hoverEnabled: true
-        focusPolicy: Qt.NoFocus
+        focusPolicy: Qt.TabFocus
         Accessible.name: text
-        Accessible.description: [detail, note].filter(part => part !== "").join(" ")
 
-        background: Rectangle {
-            radius: Theme.radius.lg
-            color: choice.down ? Theme.colors.statePress
-                 : choice.hovered ? Theme.colors.stateSelected : Theme.colors.stateHover
-            border.width: Theme.size.stroke
-            border.color: choice.hovered ? Theme.colors.strokeStrong : Theme.colors.strokeDefault
+        background: Item {
+            Card {
+                anchors.fill: parent
+                padding: 0
+            }
+
+            StateLayer {
+                anchors.fill: parent
+                radius: Theme.radius.lg
+                hovered: choice.hovered
+                pressed: choice.down
+            }
+
+            FocusRing {
+                visible: choice.visualFocus
+                baseRadius: Theme.radius.lg
+            }
         }
 
-        contentItem: Column {
+        contentItem: Row {
             spacing: Theme.space.sm + Theme.space.xxs
 
             Tile {
+                anchors.verticalCenter: parent.verticalCenter
+                small: true
                 iconName: choice.glyph
-                tone: choice.tone
+                tone: "slate"
             }
 
-            Column {
-                width: parent.width
-                spacing: Theme.space.xxs
-
-                Text {
-                    width: parent.width
-                    textFormat: Text.PlainText
-                    text: choice.text
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                }
-
-                Text {
-                    width: parent.width
-                    visible: text !== ""
-                    textFormat: Text.PlainText
-                    text: choice.detail
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 3
-                    elide: Text.ElideRight
-                }
-
-                Text {
-                    width: parent.width
-                    visible: text !== ""
-                    textFormat: Text.PlainText
-                    text: choice.note
-                    color: Theme.colors.infoText
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
-                }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: choice.text
+                color: Theme.colors.textPrimary
+                font: Theme.type.label.font
+                elide: Text.ElideRight
             }
         }
     }
 
     PopupSurface {
         anchors.fill: parent
-        radius: Theme.radius.xl
+        radius: Theme.radius.xxl
     }
 
     MouseArea {
@@ -175,100 +148,87 @@ FocusScope {
         }
     }
 
+    Item {
+        id: head
+
+        x: Theme.size.dialogPadding
+        y: Theme.size.dialogHeadTop
+        width: panel.width - 2 * Theme.size.dialogPadding
+        height: gameTile.height + Theme.size.dialogHeadBottom
+
+        Tile {
+            id: gameTile
+
+            large: true
+            iconName: "layers"
+            tone: "orange"
+        }
+
+        Text {
+            id: title
+
+            objectName: "startTitle"
+            anchors.left: gameTile.right
+            anchors.leftMargin: Theme.space.md
+            anchors.right: parent.right
+            anchors.verticalCenter: gameTile.verticalCenter
+            textFormat: Text.PlainText
+            text: {
+                if (panel.offered && panel.game !== "")
+                    return qsTr("%1 has no profile yet").arg(panel.game)
+                if (panel.game !== "")
+                    return qsTr("New profile for %1").arg(panel.game)
+                return qsTr("New key mapping profile")
+            }
+            color: Theme.colors.textPrimary
+            font: Theme.type.dialogTitle.font
+            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+            maximumLineCount: 2
+            elide: Text.ElideRight
+        }
+    }
+
     Column {
         id: layout
 
-        x: Theme.space.lg
-        y: Theme.space.lg
-        width: panel.width - 2 * Theme.space.lg
-        spacing: Theme.space.md
-
-        Item {
-            width: parent.width
-            implicitHeight: Math.max(gameTile.implicitHeight, heading.implicitHeight, closeButton.implicitHeight)
-
-            Tile {
-                id: gameTile
-
-                anchors.verticalCenter: parent.verticalCenter
-                large: true
-                iconName: "gamepad-2"
-                tone: "orange"
-            }
-
-            Column {
-                id: heading
-
-                anchors.left: gameTile.right
-                anchors.leftMargin: Theme.space.md
-                anchors.right: closeButton.left
-                anchors.rightMargin: Theme.space.sm
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.space.xxs
-
-                Text {
-                    id: title
-
-                    objectName: "startTitle"
-                    width: parent.width
-                    textFormat: Text.PlainText
-                    text: {
-                        if (panel.offered && panel.game !== "")
-                            return qsTr("%1 has no key mapping profile yet").arg(panel.game)
-                        if (panel.game !== "")
-                            return qsTr("New profile for %1").arg(panel.game)
-                        return qsTr("New key mapping profile")
-                    }
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.heading.size
-                    font.weight: Theme.type.heading.weight
-                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                    maximumLineCount: 2
-                    elide: Text.ElideRight
-                }
-            }
-
-            Button {
-                id: closeButton
-
-                objectName: "startClose"
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                tone: "ghost"
-                small: true
-                iconName: "x"
-                description: qsTr("Close")
-                focusPolicy: Qt.NoFocus
-                onClicked: panel.closeRequested()
-            }
-        }
+        x: Theme.size.dialogPadding
+        anchors.top: head.bottom
+        anchors.topMargin: Theme.size.dialogBodyTop
+        width: panel.width - 2 * Theme.size.dialogPadding
+        spacing: Theme.space.sm
 
         Grid {
             objectName: "startChoices"
-            columns: panel.columns
+            columns: 2
             spacing: panel.gap
 
             Choice {
-                id: templateChoice
-
                 objectName: "startTemplate"
-                glyph: "layers"
-                tone: "orange"
-                text: qsTr("Use a template")
-                detail: panel.kinds
+                glyph: "layout"
+                text: qsTr("From a template")
                 onClicked: panel.templateRequested()
+            }
+
+            Choice {
+                objectName: "startDraft"
+                glyph: "sparkles"
+                text: qsTr("AI draft")
+                onClicked: panel.startDraft()
+            }
+
+            Choice {
+                objectName: "startBlank"
+                glyph: "plus"
+                text: qsTr("Blank")
+                onClicked: panel.startBlank(false)
             }
 
             Choice {
                 id: communityChoice
 
                 objectName: "startCommunity"
-                glyph: "puzzle"
-                tone: "teal"
-                text: qsTr("Community profiles")
-                detail: panel.community.length > 0
-                        ? qsTr("%n from installed extensions, or import a profile file", "", panel.community.length)
-                        : qsTr("Import a profile file someone shared")
+                glyph: "import"
+                text: qsTr("Import")
                 onClicked: {
                     if (panel.community.length > 0)
                         communityMenu.open()
@@ -280,7 +240,11 @@ FocusScope {
                     id: communityMenu
 
                     objectName: "startCommunityMenu"
-                    y: -height - Theme.space.xs
+                    y: communityChoice.height + Theme.space.xs
+
+                    MenuLabel {
+                        text: qsTr("From installed extensions")
+                    }
 
                     Instantiator {
                         model: panel.community
@@ -293,7 +257,7 @@ FocusScope {
                             onTriggered: panel.communityRequested(modelData.id)
                         }
 
-                        onObjectAdded: (index, object) => communityMenu.insertItem(index, object as Item)
+                        onObjectAdded: (index, object) => communityMenu.insertItem(index + 1, object as Item)
                         onObjectRemoved: (index, object) => communityMenu.removeItem(object as Item)
                     }
 
@@ -307,25 +271,6 @@ FocusScope {
                     }
                 }
             }
-
-            Choice {
-                id: draftChoice
-
-                objectName: "startDraft"
-                glyph: "sparkles"
-                tone: "azure"
-                text: qsTr("AI draft")
-                onClicked: panel.startDraft()
-            }
-
-            Choice {
-                id: blankChoice
-
-                objectName: "startBlank"
-                glyph: "plus"
-                text: qsTr("Start blank")
-                onClicked: panel.startBlank(false)
-            }
         }
 
         Text {
@@ -335,7 +280,7 @@ FocusScope {
             textFormat: Text.PlainText
             text: panel.failure
             color: Theme.colors.dangerText
-            font.pixelSize: Theme.type.caption.size
+            font: Theme.type.cap.font
             wrapMode: Text.Wrap
         }
     }

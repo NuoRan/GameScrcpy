@@ -34,6 +34,7 @@ device.notifications
 device.orientation.follow
 device.orientation.landscape
 device.orientation.portrait
+device.power
 device.profile.next
 device.profile.previous
 device.quickSettings

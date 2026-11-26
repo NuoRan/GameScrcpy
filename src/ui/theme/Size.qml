@@ -16,6 +16,7 @@ QtObject {
     final readonly property int iconLarge: 20
     final readonly property int iconApp: 22
     final readonly property int iconHuge: 26
+    final readonly property int iconHero: 32
     final readonly property int iconTile: 17
     final readonly property real iconStrokeThin: 1.5
     final readonly property real iconStrokeCheck: 2.6
@@ -147,6 +148,7 @@ QtObject {
     final readonly property int toastMaxWidth: 560
     final readonly property int toastLeft: 14
     final readonly property int toastRight: 8
+    final readonly property int toastBelowCapsule: 18
 
     final readonly property int dialogWidth: 480
     final readonly property int sheetWidth: 620
@@ -194,10 +196,61 @@ QtObject {
     final readonly property int workbenchBottom: 220
     final readonly property int canvasTools: 40
     final readonly property int workbenchGap: 8
+    final readonly property int workbenchCenter: 560
+    final readonly property int workbenchCenterHeight: 360
 
     final readonly property int mirrorBar: 40
     final readonly property int capsule: 44
     final readonly property int capsuleButton: 34
+    final readonly property int capsuleDrop: 10
+    final readonly property int capsuleTop: 14
+    final readonly property int noPictureWidth: 420
+    final readonly property int noPictureHeight: 220
+    final readonly property int statusCapsuleRight: 16
+    final readonly property int statusCapsuleBottom: 14
+    final readonly property int syncFrame: 2
+    final readonly property int syncFrameFollower: 1
+    final readonly property int profileWidgetPadding: 10
+    final readonly property int profileWidgetName: 160
+    final readonly property int profileStep: 22
+    final readonly property int profileStepHeight: 26
+    final readonly property int profileMenu: 300
+    final readonly property int volumePanel: 72
+    final readonly property int volumeTrack: 150
+    final readonly property int volumeRail: 6
+    final readonly property int volumeKnob: 18
+    final readonly property int widgetLibrary: 620
+    final readonly property int widgetLibraryPadding: 18
+    final readonly property int widgetColumns: 7
+    final readonly property int widgetTile: 56
+    final readonly property int widgetSearch: 200
+    final readonly property int widgetChip: 34
+    final readonly property int widgetChipLead: 4
+    final readonly property int widgetChipTail: 6
+    final readonly property int widgetChipIcon: 15
+    final readonly property int widgetChipRemove: 20
+    final readonly property real dragTilt: -4
+    final readonly property int promptCard: 320
+    final readonly property int promptWide: 420
+    final readonly property int latencyCard: 330
+    final readonly property int latencyCardHeight: 52
+    final readonly property int progressCard: 300
+    final readonly property int progressCardRight: 60
+    final readonly property int startPanel: 400
+    final readonly property int startChoice: 52
+    final readonly property int overlayCardTop: 76
+    final readonly property int overlayCardEdge: 24
+    final readonly property int gridMargin: 12
+    final readonly property int gridToolbar: 44
+    final readonly property int gridToolbarGap: 8
+    final readonly property int gridHeader: 32
+    final readonly property int gridHeaderPadding: 10
+    final readonly property int gridRelease: 18
+    final readonly property int gridMore: 24
+    final readonly property int actionWheel: 220
+    final readonly property int actionWheelRadius: 100
+    final readonly property int actionWheelHub: 34
+    final readonly property real actionWheelGap: 2
     final readonly property int toolbarSeparator: 20
     final readonly property int capsulePadding: 6
     final readonly property int statusPill: 26
@@ -212,6 +265,9 @@ QtObject {
     final readonly property int keyCapLarge: 46
     final readonly property int keyCapSquareRadius: 9
     final readonly property int conflictDot: 9
+    final readonly property int keyHintReach: 30
+    final readonly property int keyHintArrow: 6
+    final readonly property int keyHintDot: 8
     final readonly property int toolbarReveal: 24
     final readonly property int revealLine: 3
     final readonly property int gripWidth: 72
@@ -238,6 +294,8 @@ QtObject {
     final readonly property real sparkStroke: 1.6
     final readonly property int taskbar: 40
     final readonly property int systemToast: 364
+    final readonly property int mirrorTitle: 40
+    final readonly property int mirrorTitleLead: 14
     final readonly property int appIcon: 48
     final readonly property int appColumns: 6
     final readonly property int appGapH: 10

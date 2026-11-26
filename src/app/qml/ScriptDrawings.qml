@@ -2,11 +2,13 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import GameScrcpy.Theme
+import GameScrcpy.Controls
 
 Item {
     id: drawingLayer
 
     property rect picture
+    property real progressTop: picture.y + Theme.space.md
     property var progress: []
 
     function draw(id: string, shown: var) {
@@ -97,7 +99,7 @@ Item {
         case "bad":
             return Theme.colors.danger
         case "white":
-            return "#FFFFFF"
+            return Theme.glass.onPictureText
         default:
             return Theme.colors.accent
         }
@@ -149,7 +151,7 @@ Item {
                 anchors.fill: parent
                 visible: shape.area
                 color: "transparent"
-                border.width: shape.kind === "image" ? Theme.size.stroke : 2
+                border.width: shape.kind === "image" ? Theme.size.stroke : Theme.size.focusRing
                 border.color: drawingLayer.colorOf(shape.tone)
             }
 
@@ -162,7 +164,7 @@ Item {
                 objectName: "scriptDrawingLine"
                 visible: shape.line
                 width: Math.sqrt(stroke.dx * stroke.dx + stroke.dy * stroke.dy)
-                height: Theme.space.xxs
+                height: Theme.size.focusRing
                 y: -height / 2
                 transformOrigin: Item.Left
                 rotation: Math.atan2(stroke.dy, stroke.dx) * 180 / Math.PI
@@ -178,7 +180,7 @@ Item {
                 height: Theme.space.lg
                 radius: width / 2
                 color: "transparent"
-                border.width: Theme.space.xxs
+                border.width: Theme.size.focusRing
                 border.color: drawingLayer.colorOf(shape.tone)
 
                 Rectangle {
@@ -197,10 +199,10 @@ Item {
                 visible: shape.tagText !== ""
                 x: shape.mark ? ring.width + Theme.space.xs + Theme.space.xxs : 0
                 y: shape.area ? -height : shape.mark ? (ring.height - height) / 2 : 0
-                width: caption.implicitWidth + 2 * Theme.space.xs
+                width: caption.implicitWidth + 2 * Theme.space.xs + 2 * Theme.space.xxs
                 height: caption.implicitHeight + 2 * Theme.space.xxs
                 radius: Theme.radius.xs
-                color: Qt.alpha(Theme.colors.bgElevated, 0.85)
+                color: Theme.glass.onPicture
 
                 Text {
                     id: caption
@@ -209,7 +211,7 @@ Item {
                     textFormat: Text.PlainText
                     text: shape.tagText
                     color: drawingLayer.colorOf(shape.tone)
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.capMedium.font
                 }
             }
         }
@@ -217,38 +219,39 @@ Item {
 
     Column {
         objectName: "scriptProgress"
-        x: drawingLayer.picture.x + (drawingLayer.picture.width - width) / 2
-        y: drawingLayer.picture.y + Theme.space.md
-        width: Math.min(drawingLayer.picture.width - 2 * Theme.space.lg, Theme.size.infoBubble)
-        spacing: Theme.space.xs
+        x: drawingLayer.picture.x + drawingLayer.picture.width - width - Theme.size.progressCardRight
+        y: drawingLayer.progressTop
+        width: Math.min(drawingLayer.picture.width - 2 * Theme.space.lg, Theme.size.progressCard)
+        spacing: Theme.space.sm
         visible: drawingLayer.progress.length > 0
 
         Repeater {
             model: drawingLayer.progress
 
-            delegate: Rectangle {
+            delegate: Item {
                 id: card
 
                 required property var modelData
 
                 objectName: "scriptProgressCard"
                 width: parent.width
-                height: cardColumn.implicitHeight + 2 * Theme.space.sm
-                radius: Theme.radius.md
-                color: Qt.alpha(Theme.colors.bgElevated, 0.92)
-                border.width: Theme.size.stroke
-                border.color: Theme.colors.strokeSubtle
+                height: cardColumn.implicitHeight + 2 * (Theme.space.sm + Theme.space.xxs)
 
                 Accessible.role: Accessible.ProgressBar
                 Accessible.name: card.modelData.title ?? ""
 
+                PopupSurface {
+                    anchors.fill: parent
+                    radius: Theme.radius.lg
+                }
+
                 Column {
                     id: cardColumn
 
-                    x: Theme.space.md
-                    y: Theme.space.sm
+                    x: Theme.space.md + Theme.space.xxs
+                    y: Theme.space.sm + Theme.space.xxs
                     width: parent.width - 2 * x
-                    spacing: Theme.space.xs
+                    spacing: Theme.space.sm
 
                     Item {
                         width: parent.width
@@ -262,34 +265,24 @@ Item {
                             text: card.modelData.title ?? ""
                             elide: Text.ElideRight
                             color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.label.size
-                            font.weight: Theme.type.label.weight
+                            font: Theme.type.label.font
                         }
 
                         Text {
                             id: percent
 
                             anchors.right: parent.right
+                            anchors.verticalCenter: title.verticalCenter
                             textFormat: Text.PlainText
                             text: qsTr("%1%").arg(Math.round((card.modelData.value ?? 0) * 100))
-                            color: Theme.colors.textSecondary
-                            font.family: Theme.type.monoFamily
-                            font.pixelSize: Theme.type.caption.size
+                            color: Theme.colors.textTertiary
+                            font: Theme.type.cap.figures
                         }
                     }
 
-                    Rectangle {
+                    ProgressBar {
                         width: parent.width
-                        height: Theme.space.xs
-                        radius: height / 2
-                        color: Theme.colors.strokeSubtle
-
-                        Rectangle {
-                            width: parent.width * (card.modelData.value ?? 0)
-                            height: parent.height
-                            radius: height / 2
-                            color: Theme.colors.accent
-                        }
+                        value: card.modelData.value ?? 0
                     }
                 }
             }

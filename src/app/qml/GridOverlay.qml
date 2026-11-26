@@ -12,19 +12,22 @@ Item {
 
     property var cells: []
     readonly property var chosen: overlay.cells.find(entry => entry.target === true) ?? null
-    readonly property real topInset: titleBarItem.height + toolbar.height
-    readonly property int headerHeight: Theme.size.control
-    readonly property int menuWidth: Theme.size.controlSmall + Theme.space.xs
-    readonly property int gap: Theme.space.sm
-    readonly property int margin: Theme.space.sm
-    readonly property int inset: Theme.size.focusRing
-    readonly property bool popupOpen: cellMenu.visible || syncDialog.visible || toolbarMenu.visible
+    readonly property int margin: Theme.size.gridMargin
+    readonly property real topInset: titleBarItem.height + toolbar.height + Theme.size.gridToolbarGap - overlay.margin
+    readonly property int headerHeight: Theme.size.gridHeader
+    readonly property int gap: Theme.size.gridMargin
+    readonly property int inset: 0
+    readonly property bool popupOpen: cellMenu.visible || syncDialog.visible
     readonly property rect noticeArea: notice.visible ? Qt.rect(notice.x, notice.y, notice.width, notice.height)
                                                       : Qt.rect(0, 0, 0, 0)
+    readonly property var takenAreas: overlay.cells.filter(entry => entry.separate === true)
+                                          .map(entry => Qt.rect(entry.x, entry.y + overlay.headerHeight, entry.width,
+                                                                Math.max(0, entry.height - overlay.headerHeight)))
     readonly property var syncHues: ["azure", "teal", "rose", "lime", "amber", "orange"].filter(
-                                        hue => Theme.toneHues[hue] !== Theme.accentName)
+                                        hue => hue !== Theme.accentTone)
 
     signal releaseWanted()
+    signal backWanted(string serial)
 
     function toast(text, icon) {
         if (notice.visible)
@@ -77,6 +80,8 @@ Item {
                 return
             chrome.window = overlay.Window.window
             chromeAttached = chrome.attach()
+            if (chromeAttached)
+                chrome.setHitTestVisible(searchField, true)
         }
     }
 
@@ -84,9 +89,9 @@ Item {
         id: chrome
 
         titleBar: titleBarItem
-        minimizeButton: minimizeCaption
-        maximizeButton: maximizeCaption
-        closeButton: closeCaption
+        minimizeButton: titleBarItem.minimizeButton
+        maximizeButton: titleBarItem.maximizeButton
+        closeButton: titleBarItem.closeButton
         darkMode: Theme.dark
     }
 
@@ -104,74 +109,26 @@ Item {
         target: cellMenu.serial
     }
 
-    Item {
+    AmbientBackdrop {
+        objectName: "gridAmbience"
+        anchors.fill: parent
+    }
+
+    TitleBar {
         id: titleBarItem
 
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        height: minimizeCaption.implicitHeight
+        window: overlay.Window.window
 
-        Icon {
-            id: titleIcon
+        GlobalSearchField {
+            id: searchField
 
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.space.md + Theme.space.xxs
-            anchors.verticalCenter: parent.verticalCenter
-            name: "layout-grid"
-            size: Theme.size.iconSmall
-            color: Theme.colors.textTertiary
-        }
-
-        Text {
-            objectName: "gridTitle"
-            anchors.left: titleIcon.right
-            anchors.leftMargin: Theme.space.sm + Theme.space.xxs
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(0, captions.x - x - Theme.space.md)
-            textFormat: Text.PlainText
-            text: overlay.Window.window !== null ? overlay.Window.window.title : ""
-            elide: Text.ElideRight
-            color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.caption.size
-            font.weight: Font.Medium
-        }
-
-        Row {
-            id: captions
-
-            anchors.right: parent.right
-            anchors.top: parent.top
-            height: parent.height
-
-            CaptionButton {
-                id: minimizeCaption
-
-                glyph: "\uE921"
-                description: qsTr("Minimize")
-                onClicked: overlay.Window.window.showMinimized()
-            }
-
-            CaptionButton {
-                id: maximizeCaption
-
-                glyph: overlay.Window.visibility === Window.Maximized ? "\uE923" : "\uE922"
-                description: overlay.Window.visibility === Window.Maximized ? qsTr("Restore") : qsTr("Maximize")
-                onClicked: {
-                    if (overlay.Window.visibility === Window.Maximized)
-                        overlay.Window.window.showNormal()
-                    else
-                        overlay.Window.window.showMaximized()
-                }
-            }
-
-            CaptionButton {
-                id: closeCaption
-
-                glyph: "\uE8BB"
-                destructive: true
-                description: qsTr("Close")
-                onClicked: overlay.Window.window.close()
+            anchors.fill: parent
+            onOpened: {
+                searchField.input.focus = false
+                Commands.trigger("app.commandPalette", "")
             }
         }
     }
@@ -179,114 +136,142 @@ Item {
     Item {
         id: toolbar
 
-        readonly property real leftPadding: Theme.space.md + Theme.space.xxs
-        readonly property real rightPadding: Theme.space.sm + Theme.space.xxs
-
         objectName: "gridToolbar"
         anchors.left: parent.left
         anchors.right: parent.right
+        anchors.leftMargin: overlay.margin
+        anchors.rightMargin: overlay.margin
         anchors.top: titleBarItem.bottom
-        height: Theme.size.toolbar
+        height: Theme.size.gridToolbar
 
-        Rectangle {
+        Row {
+            id: lead
+
             anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: Theme.size.stroke
-            color: Theme.colors.strokeSubtle
-        }
-
-        Rectangle {
-            id: who
-
-            readonly property bool aimed: overlay.chosen !== null
-
-            objectName: "gridTargetCapsule"
-            anchors.left: parent.left
-            anchors.leftMargin: toolbar.leftPadding
             anchors.verticalCenter: parent.verticalCenter
-            implicitWidth: Theme.space.md + Theme.size.iconSmall + Theme.space.sm + whoText.implicitWidth
-                           + (aimed ? Theme.space.xs + release.implicitWidth + Theme.space.xxs : Theme.space.md)
-            width: Math.max(0, Math.min(implicitWidth, actions.x - x - Theme.space.md))
-            height: Theme.size.chip
-            radius: height / 2
-            color: aimed ? Theme.colors.accentSubtle : Theme.colors.statePress
-            clip: true
+            spacing: Theme.space.sm
 
-            Icon {
-                id: whoIcon
+            Rectangle {
+                id: who
 
-                anchors.left: parent.left
-                anchors.leftMargin: Theme.space.md
+                readonly property bool aimed: overlay.chosen !== null
+
+                objectName: "gridTargetCapsule"
                 anchors.verticalCenter: parent.verticalCenter
-                name: "keyboard"
-                size: Theme.size.iconSmall
-                color: who.aimed ? Theme.colors.accentText : Theme.colors.textTertiary
-            }
+                implicitWidth: whoRow.implicitWidth + Theme.size.chipPaddingLarge
+                               + (aimed ? Theme.space.xs : Theme.size.chipPaddingLarge)
+                width: Math.max(0, Math.min(implicitWidth, actions.x - Theme.space.md - syncChip.width))
+                height: Theme.size.chipLarge
+                radius: height / 2
+                color: aimed ? Theme.colors.accentSubtle : Theme.glass.chip
+                clip: true
 
-            Text {
-                id: whoText
+                Row {
+                    id: whoRow
 
-                objectName: "gridTargetText"
-                x: whoIcon.x + whoIcon.width + Theme.space.sm
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.max(0, (who.aimed ? release.x - Theme.space.xs : who.width - Theme.space.md) - x)
-                textFormat: Text.PlainText
-                text: who.aimed ? qsTr("Keys and mouse go to: %1").arg(overlay.chosen.name)
-                                : qsTr("Click a cell to give it the keys and mouse")
-                elide: Text.ElideRight
-                color: who.aimed ? Theme.colors.accentText : Theme.colors.textSecondary
-                font.pixelSize: Theme.type.label.size
-                font.weight: who.aimed ? Font.DemiBold : Font.Medium
+                    x: Theme.size.chipPaddingLarge
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Theme.size.chipGap
+
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "keyboard"
+                        size: Theme.size.iconTiny
+                        color: who.aimed ? Theme.colors.accentText : Theme.colors.textSecondary
+                    }
+
+                    Text {
+                        objectName: "gridTargetText"
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: who.aimed ? qsTr("Keys and mouse: %1").arg(overlay.chosen.name)
+                                        : qsTr("Click a cell to give it the keys and mouse")
+                        elide: Text.ElideRight
+                        color: who.aimed ? Theme.colors.accentText : Theme.colors.textSecondary
+                        font: Theme.type.smallMedium.font
+                    }
+
+                    Button {
+                        id: release
+
+                        objectName: "gridRelease"
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: who.aimed
+                        width: Theme.size.gridRelease
+                        height: Theme.size.gridRelease
+                        tiny: true
+                        tone: "ghost"
+                        iconName: "x"
+                        description: qsTr("Let go of the keys and mouse")
+                        toolTip: description
+                        onClicked: overlay.releaseWanted()
+                    }
+                }
             }
 
             T.AbstractButton {
-                id: release
+                id: syncChip
 
-                objectName: "gridRelease"
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.space.xxs
+                readonly property int followers: overlay.chosen?.syncCount ?? 0
+                readonly property string hue: overlay.hueOf(overlay.chosen?.syncTone ?? -1)
+
+                objectName: "gridSyncCapsule"
                 anchors.verticalCenter: parent.verticalCenter
-                visible: who.aimed
-                implicitWidth: Theme.size.chip - 2 * Theme.space.xxs
-                implicitHeight: implicitWidth
+                visible: overlay.chosen?.syncRole === "master"
+                implicitWidth: syncRow.implicitWidth + 2 * Theme.size.chipPaddingLarge
+                implicitHeight: Theme.size.chipLarge
                 hoverEnabled: true
                 focusPolicy: Qt.TabFocus
-                text: qsTr("Let go of the keys and mouse")
+                text: qsTr("Syncing · %n", "", syncChip.followers)
                 Accessible.name: text
-                onClicked: overlay.releaseWanted()
+                onClicked: overlay.openSync(overlay.chosen?.serial ?? "")
 
                 Tooltip {
-                    y: release.height + Theme.space.xs
-                    text: release.text
-                    wanted: release.hovered && !release.down
+                    y: syncChip.height + Theme.space.xs
+                    text: qsTr("Change or stop syncing")
+                    wanted: syncChip.hovered && !syncChip.down
                 }
 
                 contentItem: Item {
-                    Icon {
+                    Row {
+                        id: syncRow
+
                         anchors.centerIn: parent
-                        name: "x"
-                        size: Theme.size.iconSmall
-                        color: Theme.colors.accentText
+                        spacing: Theme.size.chipGap
+
+                        Icon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: "sync"
+                            size: Theme.size.iconTiny
+                            color: syncChip.hue !== "" ? Theme.toneInk(syncChip.hue) : Theme.colors.textSecondary
+                        }
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
+                            text: syncChip.text
+                            color: Theme.colors.textSecondary
+                            font: Theme.type.smallMedium.font
+                        }
                     }
                 }
 
                 background: Rectangle {
-                    id: releaseFace
+                    id: syncFace
 
                     radius: height / 2
-                    color: "transparent"
+                    color: Theme.glass.chip
 
                     StateLayer {
                         anchors.fill: parent
-                        radius: releaseFace.radius
-                        hovered: release.hovered
-                        pressed: release.down
+                        radius: syncFace.radius
+                        hovered: syncChip.hovered
+                        pressed: syncChip.down
                     }
 
                     FocusRing {
-                        visible: release.visualFocus
-                        baseRadius: releaseFace.radius
+                        visible: syncChip.visualFocus
+                        baseRadius: syncFace.radius
                     }
                 }
             }
@@ -296,82 +281,10 @@ Item {
             id: actions
 
             anchors.right: parent.right
-            anchors.rightMargin: toolbar.rightPadding
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.space.sm
 
-            T.AbstractButton {
-                id: syncCapsule
-
-                readonly property int followers: overlay.chosen?.syncCount ?? 0
-                readonly property string hue: overlay.hueOf(overlay.chosen?.syncTone ?? -1)
-
-                objectName: "gridSyncCapsule"
-                anchors.verticalCenter: parent.verticalCenter
-                visible: overlay.chosen?.syncRole === "master"
-                implicitWidth: syncRow.implicitWidth + 2 * Theme.space.md
-                implicitHeight: Theme.size.controlSmall
-                hoverEnabled: true
-                focusPolicy: Qt.TabFocus
-                text: qsTr("Syncing · %n phone(s)", "", syncCapsule.followers)
-                Accessible.name: text
-                onClicked: overlay.openSync(overlay.chosen?.serial ?? "")
-
-                Tooltip {
-                    y: syncCapsule.height + Theme.space.xs
-                    text: qsTr("Change or stop syncing")
-                    wanted: syncCapsule.hovered && !syncCapsule.down
-                }
-
-                contentItem: Item {
-                    Row {
-                        id: syncRow
-
-                        anchors.centerIn: parent
-                        spacing: Theme.space.xs + Theme.space.xxs
-
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Theme.size.pillDot
-                            height: width
-                            radius: width / 2
-                            color: Theme.toneInk(syncCapsule.hue)
-                        }
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            textFormat: Text.PlainText
-                            text: syncCapsule.text
-                            color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.caption.size
-                            font.weight: Font.Medium
-                        }
-                    }
-                }
-
-                background: Rectangle {
-                    id: syncFace
-
-                    radius: height / 2
-                    color: Theme.toneFill(syncCapsule.hue)
-
-                    StateLayer {
-                        anchors.fill: parent
-                        radius: syncFace.radius
-                        hovered: syncCapsule.hovered
-                        pressed: syncCapsule.down
-                    }
-
-                    FocusRing {
-                        visible: syncCapsule.visualFocus
-                        baseRadius: syncFace.radius
-                    }
-                }
-            }
-
             Button {
-                id: syncButton
-
                 objectName: "gridSync"
                 anchors.verticalCenter: parent.verticalCenter
                 tone: "ghost"
@@ -384,46 +297,15 @@ Item {
             }
 
             Button {
-                id: openButton
-
                 objectName: "gridOwnWindow"
                 anchors.verticalCenter: parent.verticalCenter
                 tone: "ghost"
                 small: true
-                iconName: "popout"
+                iconName: "ext"
                 text: qsTr("Open in its own window")
                 enabled: overlay.chosen !== null
                 focusPolicy: Qt.TabFocus
                 onClicked: DeviceManager.showWindow(overlay.chosen?.serial ?? "")
-            }
-
-            Button {
-                id: gridMore
-
-                objectName: "gridToolbarMore"
-                anchors.verticalCenter: parent.verticalCenter
-                tone: "ghost"
-                small: true
-                iconName: "ellipsis"
-                toolTip: qsTr("More")
-                Accessible.name: toolTip
-                focusPolicy: Qt.TabFocus
-                onClicked: toolbarMenu.open()
-
-                Menu {
-                    id: toolbarMenu
-
-                    objectName: "gridToolbarMenu"
-                    x: gridMore.width - width
-                    y: gridMore.height + Theme.space.xs
-
-                    MenuItem {
-                        objectName: "gridFitMenu"
-                        iconName: "expand"
-                        text: qsTr("Fit the grid to its cells")
-                        onTriggered: DeviceManager.fitGrid()
-                    }
-                }
             }
         }
     }
@@ -446,6 +328,12 @@ Item {
             width: entry.width ?? 0
             height: entry.height ?? 0
 
+            Shadows {
+                anchors.fill: parent
+                radius: Theme.radius.lg
+                specs: cell.chosen ? Theme.glass.gridChosenGlow : Theme.glass.cardShadow
+            }
+
             Rectangle {
                 objectName: "gridFrame"
                 anchors.fill: parent
@@ -461,9 +349,9 @@ Item {
                 y: overlay.headerHeight
                 width: Math.max(0, parent.width - 2 * overlay.inset)
                 height: Math.max(0, parent.height - overlay.headerHeight - overlay.inset)
-                bottomLeftRadius: Math.max(0, Theme.radius.lg - overlay.inset)
-                bottomRightRadius: Math.max(0, Theme.radius.lg - overlay.inset)
-                color: Theme.glass.well
+                bottomLeftRadius: Theme.radius.lg
+                bottomRightRadius: Theme.radius.lg
+                color: cell.away ? Theme.glass.well : Theme.colors.videoBackdrop
             }
 
             Item {
@@ -471,80 +359,76 @@ Item {
                 width: parent.width
                 height: overlay.headerHeight
 
-                Rectangle {
-                    id: dot
-
-                    objectName: "gridStatusDot"
-                    x: Theme.space.md
+                Row {
+                    x: Theme.size.gridHeaderPadding
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Theme.size.pillDot
-                    height: width
-                    radius: width / 2
-                    color: cell.entry.tone === "warn" ? Theme.colors.warning
-                         : cell.entry.tone === "ok" ? Theme.colors.success : Theme.colors.textTertiary
+                    width: moreButton.x - x - Theme.space.sm
+                    spacing: Theme.space.sm
+
+                    StatusPill {
+                        objectName: "gridStatusDot"
+                        anchors.verticalCenter: parent.verticalCenter
+                        tone: cell.entry.tone === "warn" ? "warn" : cell.entry.tone === "ok" ? "ok" : "off"
+                    }
+
+                    Text {
+                        id: nameText
+
+                        objectName: "gridName"
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth, parent.width - rateText.implicitWidth - statusText.implicitWidth
+                                                       - 3 * parent.spacing - Theme.size.pill)
+                        textFormat: Text.PlainText
+                        text: cell.entry.name ?? ""
+                        elide: Text.ElideRight
+                        color: cell.chosen ? Theme.colors.accentText : Theme.colors.textPrimary
+                        font: Theme.type.label.font
+                    }
+
+                    Text {
+                        id: rateText
+
+                        objectName: "gridRate"
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: text !== ""
+                        textFormat: Text.PlainText
+                        text: cell.away ? "—" : cell.rate >= 0 ? qsTr("%1 fps").arg(cell.rate) : "—"
+                        color: Theme.colors.textTertiary
+                        font: Theme.type.cap.figures
+                    }
+
+                    Text {
+                        id: statusText
+
+                        objectName: "gridStatus"
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: text !== ""
+                        textFormat: Text.PlainText
+                        text: cell.entry.status ?? ""
+                        elide: Text.ElideRight
+                        color: Theme.colors.warningText
+                        font: Theme.type.cap.font
+                    }
                 }
 
-                Text {
-                    id: nameText
-
-                    objectName: "gridName"
-                    x: dot.x + dot.width + Theme.space.sm
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(0, Math.min(implicitWidth,
-                                                (statusText.visible ? statusText.x : moreButton.x) - x - Theme.space.sm
-                                                - (rateText.visible ? rateText.implicitWidth + Theme.space.sm : 0)))
-                    textFormat: Text.PlainText
-                    text: cell.entry.name ?? ""
-                    elide: Text.ElideRight
-                    color: cell.chosen ? Theme.colors.accentText : Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.body.size
-                    font.weight: Font.DemiBold
-                }
-
-                Text {
-                    id: rateText
-
-                    objectName: "gridRate"
-                    x: nameText.x + nameText.width + Theme.space.sm
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: text !== ""
-                    textFormat: Text.PlainText
-                    text: cell.away ? "—" : cell.rate >= 0 ? qsTr("%1 fps").arg(cell.rate) : ""
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                    font.features: ({ "tnum": 1 })
-                }
-
-                Text {
-                    id: statusText
-
-                    objectName: "gridStatus"
-                    anchors.right: moreButton.left
-                    anchors.rightMargin: Theme.space.xs
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: text !== ""
-                    width: Math.min(implicitWidth, parent.width / 3)
-                    textFormat: Text.PlainText
-                    text: cell.entry.status ?? ""
-                    elide: Text.ElideRight
-                    color: Theme.colors.warningText
-                    font.pixelSize: Theme.type.caption.size
-                }
-
-                Button {
+                ToolbarButton {
                     id: moreButton
 
                     objectName: "gridMore"
                     anchors.right: parent.right
                     anchors.rightMargin: Theme.space.xs
                     anchors.verticalCenter: parent.verticalCenter
-                    tone: "ghost"
-                    small: true
-                    iconName: "ellipsis"
-                    toolTip: qsTr("More")
-                    focusPolicy: Qt.TabFocus
+                    width: Theme.size.gridMore
+                    height: Theme.size.gridMore
+                    iconName: "dots"
+                    text: qsTr("More")
                     onClicked: overlay.openMenu(moreButton, cell.entry.serial ?? "")
                 }
+            }
+
+            TapHandler {
+                enabled: cell.away
+                onDoubleTapped: overlay.backWanted(cell.entry.serial ?? "")
             }
 
             Column {
@@ -552,26 +436,25 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.verticalCenterOffset: overlay.headerHeight / 2
-                width: Math.max(0, parent.width - 2 * Theme.space.md)
                 visible: cell.away
                 spacing: Theme.space.sm
 
-                Icon {
+                Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    name: "popout"
-                    size: Theme.size.iconLarge
-                    color: Theme.colors.textTertiary
+                    textFormat: Text.PlainText
+                    text: qsTr("In its own window")
+                    color: Theme.colors.textSecondary
+                    font: Theme.type.small.font
                 }
 
-                Text {
-                    width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    textFormat: Text.PlainText
-                    text: qsTr("In its own window · double-click to bring it back")
-                    wrapMode: Text.Wrap
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Font.Medium
+                Button {
+                    objectName: "gridBringBack"
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    tiny: true
+                    tone: "ghost"
+                    iconName: "min2"
+                    text: qsTr("Back to the grid")
+                    onClicked: overlay.backWanted(cell.entry.serial ?? "")
                 }
             }
         }
@@ -586,7 +469,7 @@ Item {
 
         Icon {
             anchors.horizontalCenter: parent.horizontalCenter
-            name: "layout-grid"
+            name: "grid"
             size: Theme.size.iconHero
             color: Theme.colors.textTertiary
         }
@@ -596,7 +479,7 @@ Item {
             textFormat: Text.PlainText
             text: qsTr("No phone is mirroring")
             color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.body.size
+            font: Theme.type.body.font
         }
     }
 
@@ -614,13 +497,14 @@ Item {
 
         MenuItem {
             objectName: "gridMenuOwnWindow"
-            iconName: "popout"
+            iconName: "ext"
             text: qsTr("Open in its own window")
             onTriggered: DeviceManager.showWindow(cellMenu.serial)
         }
 
         CommandMenuItem {
             objectName: "gridMenuMute"
+            iconName: "volx"
             commandState: muteCommand
         }
 
@@ -633,20 +517,28 @@ Item {
                     : cellMenu.syncRole === "master" ? qsTr("%n phone(s)", "", cellMenu.followers) : ""
             onTriggered: overlay.openSync(cellMenu.serial)
         }
+
+        MenuSeparator {}
+
+        MenuItem {
+            objectName: "gridFitMenu"
+            iconName: "full"
+            text: qsTr("Fit the grid to its cells")
+            onTriggered: DeviceManager.fitGrid()
+        }
     }
 
     SyncDialog {
         id: syncDialog
 
         serial: internal.syncSerial
-        syncing: overlay.cellOf(internal.syncSerial)?.syncRole === "master"
-        onNotified: message => overlay.toast(message, "triangle-alert")
+        onNotified: message => overlay.toast(message, "alert")
     }
 
     Toast {
         id: notice
 
         capsule: true
-        y: overlay.topInset + Theme.space.sm
+        y: overlay.topInset + overlay.margin + Theme.space.sm
     }
 }

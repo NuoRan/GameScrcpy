@@ -97,6 +97,7 @@ void GridWindow::attachOverlay(QQmlEngine& engine)
     m_metrics.inset = metric("inset", m_metrics.inset);
     m_metrics.menu = metric("menuWidth", m_metrics.menu);
     connect(overlay, SIGNAL(releaseWanted()), this, SLOT(releaseTarget()));
+    connect(overlay, SIGNAL(backWanted(QString)), this, SLOT(bringBack(QString)));
     QQmlComponent hintComponent(&engine, QStringLiteral("GameScrcpy.App"), QStringLiteral("GridHintLayer"));
     QObject* hintObject = hintComponent.create();
     if (auto* hints = qobject_cast<QQuickItem*>(hintObject); hints != nullptr) {
@@ -479,7 +480,24 @@ bool GridWindow::popupOpen() const
 
 bool GridWindow::overlayTakes(QPointF at) const
 {
-    return popupOpen() || (m_overlay != nullptr && m_overlay->property("noticeArea").toRectF().contains(at));
+    if (popupOpen()) {
+        return true;
+    }
+    if (m_overlay == nullptr) {
+        return false;
+    }
+    if (m_overlay->property("noticeArea").toRectF().contains(at)) {
+        return true;
+    }
+    const QVariantList taken = m_overlay->property("takenAreas").toList();
+    return std::ranges::any_of(taken, [at](const QVariant& area) { return area.toRectF().contains(at); });
+}
+
+void GridWindow::bringBack(const QString& serial)
+{
+    if (separate(serial)) {
+        emit backToGridWanted(serial);
+    }
 }
 
 void GridWindow::keyPressEvent(QKeyEvent* event)

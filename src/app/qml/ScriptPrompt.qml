@@ -17,8 +17,10 @@ Item {
     property string profileName
     property var changes: []
     property string extensionName
-    readonly property real widest: parent ? Math.min(Theme.size.toastMaxWidth, parent.width - 2 * Theme.space.sm)
-                                          : Theme.size.toastMaxWidth
+    readonly property real widest: parent ? Math.min(kind === "save" || kind === "ask" ? Theme.size.promptWide
+                                                                                       : Theme.size.promptCard,
+                                                     parent.width - 2 * Theme.space.sm)
+                                          : Theme.size.promptCard
 
     signal answered(string request, string json)
 
@@ -69,23 +71,23 @@ Item {
 
     visible: false
     width: widest
-    height: body.implicitHeight + 2 * Theme.space.md
+    height: body.implicitHeight + Theme.space.md + Theme.space.md
 
     Accessible.role: Accessible.Dialog
     Accessible.name: card.kind === "save" ? saveTitle.text : card.question
 
     PopupSurface {
         anchors.fill: parent
-        radius: Theme.radius.xl
+        radius: Theme.radius.lg
     }
 
     Column {
         id: body
 
-        x: Theme.space.md
+        x: Theme.space.md + Theme.space.xxs
         y: Theme.space.md
-        width: card.width - 2 * Theme.space.md
-        spacing: Theme.space.sm
+        width: card.width - 2 * x
+        spacing: Theme.space.sm + Theme.space.xxs
 
         Text {
             objectName: "scriptPromptSource"
@@ -94,8 +96,8 @@ Item {
             textFormat: Text.PlainText
             text: qsTr("From %1").arg(card.extensionName)
             elide: Text.ElideRight
-            color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.caption.size
+            color: Theme.colors.textTertiary
+            font: Theme.type.cap.font
         }
 
         Text {
@@ -104,7 +106,7 @@ Item {
             textFormat: Text.PlainText
             text: card.question
             color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.body.size
+            font: Theme.type.label.font
             wrapMode: Text.Wrap
         }
 
@@ -118,8 +120,7 @@ Item {
                   ? qsTr("Save the changes of %1 to the profile %2?").arg(card.extensionName).arg(card.profileName)
                   : qsTr("Save the changes the logic made to %1?").arg(card.profileName)
             color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.body.size
-            font.weight: Theme.type.label.weight
+            font: Theme.type.label.font
             wrapMode: Text.Wrap
         }
 
@@ -148,7 +149,7 @@ Item {
                         text: qsTr("%1 · %2").arg(change.modelData.name ?? "").arg(card.propLabel(change.modelData.prop ?? ""))
                         elide: Text.ElideRight
                         color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.caption.size
+                        font: Theme.type.cap.font
                     }
 
                     Text {
@@ -158,8 +159,7 @@ Item {
                         textFormat: Text.PlainText
                         text: qsTr("%1 → %2").arg(change.modelData.before ?? "").arg(change.modelData.after ?? "")
                         color: Theme.colors.textPrimary
-                        font.family: Theme.type.monoFamily
-                        font.pixelSize: Theme.type.caption.size
+                        font: Theme.type.monoSmall.font
                     }
                 }
             }
@@ -177,7 +177,7 @@ Item {
 
         Flow {
             width: parent.width
-            spacing: Theme.space.xs
+            spacing: Theme.space.sm
             visible: card.kind === "choose"
 
             Repeater {
@@ -187,6 +187,7 @@ Item {
                     required property string modelData
                     required property int index
 
+                    small: true
                     text: modelData
                     onClicked: card.finish(String(index))
                 }
@@ -195,10 +196,11 @@ Item {
 
         Row {
             anchors.right: parent.right
-            spacing: Theme.space.xs
+            spacing: Theme.space.sm
 
             Button {
                 objectName: "scriptPromptCancel"
+                small: true
                 text: card.cancelText !== "" ? card.cancelText
                       : card.kind === "save" ? qsTr("Don't save")
                       : card.kind === "confirm" ? qsTr("No") : qsTr("Cancel")
@@ -208,6 +210,7 @@ Item {
             Button {
                 objectName: "scriptPromptOk"
                 visible: card.kind !== "choose"
+                small: true
                 tone: "primary"
                 text: card.okText !== "" ? card.okText
                       : card.kind === "save" ? qsTr("Save")

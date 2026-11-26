@@ -27,6 +27,7 @@ QtObject {
     final readonly property int option: 14
     final readonly property int node: 12
     final readonly property int appIcon: 13
+    final readonly property int noPicture: 18
     final readonly property int phone: 36
     final readonly property int full: 999
 }

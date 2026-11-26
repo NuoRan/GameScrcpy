@@ -20,6 +20,15 @@ QtObject {
         rose: "#FF4D8D",
         amber: "#FFB020"
     })
+    readonly property var accentTones: ({
+        ember: "orange",
+        teal: "teal",
+        azure: "azure",
+        lime: "lime",
+        rose: "rose",
+        amber: "amber"
+    })
+    readonly property string accentTone: accentTones[accentName] ?? "orange"
     readonly property var accentTextDarkChoices: ({
         ember: "#FF7A4F",
         teal: "#4FDDD1",
@@ -85,5 +94,6 @@ QtObject {
         reduced: theme.reducedMotion
     }
     readonly property real disabledOpacity: 0.42
+    readonly property real fadedOpacity: 0.6
     readonly property real switchDisabledOpacity: 0.4
 }

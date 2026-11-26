@@ -29,6 +29,7 @@ QtObject {
     readonly property int volumeStay: 3000
     readonly property int scrollBarLinger: 700
     readonly property int pulse: 1000
+    readonly property int hintIntro: 3000
     readonly property int tick: 1000
     readonly property int spin: 800
 
@@ -38,6 +39,7 @@ QtObject {
     readonly property real bubbleScale: reduced ? 1 : 0.2
 
     readonly property list<real> standard: [0.2, 0.0, 0.0, 1.0, 1.0, 1.0]
+    readonly property list<real> exit: [0.4, 0.0, 1.0, 1.0, 1.0, 1.0]
     readonly property list<real> spring: [0.34, 1.36, 0.64, 1.0, 1.0, 1.0]
     readonly property list<real> bouncyCurve: [0.34, 1.56, 0.64, 1.0, 1.0, 1.0]
 }

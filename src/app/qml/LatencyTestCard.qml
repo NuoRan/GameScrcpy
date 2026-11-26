@@ -13,7 +13,7 @@ Item {
     readonly property bool measured: progress.medianMs !== undefined
     readonly property bool overRange: progress.overRange === true
     readonly property real slowAfterSeconds: Math.round((progress.slowAfterMs ?? 0) / 100) / 10
-    readonly property string tone: running ? "info" : overRange ? "warn" : measured ? "ok" : "warn"
+    readonly property string tone: running ? "azure" : overRange ? "amber" : measured ? "teal" : "amber"
     readonly property string headline: {
         if (running)
             return qsTr("Measuring the real latency: press keys or tap the picture as usual")
@@ -35,27 +35,26 @@ Item {
                 .arg((progress.slow ?? 0) + (progress.measured ?? 0)).arg(card.slowAfterSeconds)
         if (measured)
             return (progress.slow ?? 0) > 0
-                    ? qsTr("median of %1 presses, %2 to %3 ms; %4 slower than %5 s").arg(progress.samples)
+                    ? qsTr("Median of %1 · %2–%3 ms · %4 slower than %5 s").arg(progress.samples)
                       .arg(Math.round(progress.lowMs)).arg(Math.round(progress.highMs)).arg(progress.slow)
                       .arg(card.slowAfterSeconds)
-                    : qsTr("median of %1 presses, %2 to %3 ms").arg(progress.samples)
+                    : qsTr("Median of %1 · %2–%3 ms").arg(progress.samples)
                       .arg(Math.round(progress.lowMs)).arg(Math.round(progress.highMs))
         if ((progress.slow ?? 0) > 0)
             return qsTr("%1 of %2 presses were slower than %3 s").arg(progress.slow ?? 0)
                 .arg((progress.slow ?? 0) + (progress.measured ?? 0)).arg(card.slowAfterSeconds)
         return ""
     }
-    readonly property real widest: parent ? Math.min(Theme.size.toastMaxWidth, parent.width - 2 * Theme.space.sm)
-                                          : Theme.size.toastMaxWidth
+    readonly property real widest: parent ? Math.min(Theme.size.latencyCard, parent.width - 2 * Theme.space.sm)
+                                          : Theme.size.latencyCard
 
     signal stopRequested()
     signal againRequested()
     signal dismissed()
 
     visible: shown
-    implicitWidth: Math.min(widest, content.implicitWidth + Theme.space.xs + Theme.space.xxs
-                            + Theme.space.xs + Theme.space.xxs)
-    implicitHeight: Math.max(Theme.size.toast, content.implicitHeight + 2 * Theme.space.xs)
+    implicitWidth: widest
+    implicitHeight: Math.max(Theme.size.latencyCardHeight, texts.implicitHeight + 2 * (Theme.space.sm + Theme.space.xxs))
     width: implicitWidth
     height: implicitHeight
 
@@ -64,83 +63,75 @@ Item {
 
     PopupSurface {
         anchors.fill: parent
-        radius: Math.min(height, Theme.size.toast) / 2
+        radius: Theme.radius.lg
     }
 
-    Row {
-        id: content
+    Tile {
+        id: badge
 
-        x: Theme.space.xs + Theme.space.xxs
+        x: Theme.space.md
         anchors.verticalCenter: parent.verticalCenter
-        spacing: Theme.space.sm
+        small: true
+        iconName: card.running ? "gauge" : card.measured && !card.overRange ? "okc" : "alert"
+        tone: card.tone
+    }
 
-        Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            width: Theme.size.icon + 2 * Theme.space.sm
-            height: width
-            radius: width / 2
-            color: card.tone === "info" ? Theme.colors.infoSubtle
-                 : card.tone === "ok" ? Theme.colors.successSubtle : Theme.colors.warningSubtle
+    Column {
+        id: texts
 
-            Icon {
-                anchors.centerIn: parent
-                name: "gauge"
-                size: Theme.size.icon
-                color: card.tone === "info" ? Theme.colors.info
-                     : card.tone === "ok" ? Theme.colors.success : Theme.colors.warning
-            }
-        }
+        anchors.left: badge.right
+        anchors.leftMargin: Theme.space.sm + Theme.space.xxs
+        anchors.right: actions.left
+        anchors.rightMargin: Theme.space.sm
+        anchors.verticalCenter: parent.verticalCenter
 
         Text {
-            id: headlineText
-
             objectName: "headline"
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, card.widest - 2 * (Theme.space.xs + Theme.space.xxs)
-                            - Theme.size.icon - 2 * Theme.space.sm - detailText.width - action.width
-                            - dismiss.width - 5 * content.spacing)
+            width: parent.width
             textFormat: Text.PlainText
             text: card.headline
             color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.label.size
-            font.weight: card.measured ? Font.DemiBold : Theme.type.label.weight
+            font: Theme.type.label.figures
             wrapMode: Text.Wrap
             maximumLineCount: 2
             elide: Text.ElideRight
         }
 
         Text {
-            id: detailText
-
             objectName: "detail"
-            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width
             visible: text !== ""
             textFormat: Text.PlainText
             text: card.detail
-            color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.label.size
-            font.features: ({ "tnum": 1 })
+            elide: Text.ElideRight
+            color: Theme.colors.textTertiary
+            font: Theme.type.cap.figures
         }
+    }
+
+    Row {
+        id: actions
+
+        anchors.right: parent.right
+        anchors.rightMargin: Theme.space.md
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Theme.space.xxs
 
         Button {
-            id: action
-
             objectName: "action"
             anchors.verticalCenter: parent.verticalCenter
             tone: "ghost"
-            small: true
+            tiny: true
             text: card.running ? qsTr("Stop") : qsTr("Measure again")
             focusPolicy: Qt.NoFocus
             onClicked: card.running ? card.stopRequested() : card.againRequested()
         }
 
         Button {
-            id: dismiss
-
             objectName: "dismiss"
             anchors.verticalCenter: parent.verticalCenter
             tone: "ghost"
-            small: true
+            tiny: true
             iconName: "x"
             description: qsTr("Close")
             focusPolicy: Qt.NoFocus
