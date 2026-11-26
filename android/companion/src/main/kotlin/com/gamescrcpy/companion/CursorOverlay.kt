@@ -104,8 +104,8 @@ class CursorOverlay(context: Context, private val report: (OverlayInfo) -> Unit)
             cursor.visibility = View.INVISIBLE
             return
         }
-        cursor.translationX = CursorMapper.x(sample, placed) - cursor.tip
-        cursor.translationY = CursorMapper.y(sample, placed) - cursor.tip
+        cursor.translationX = CursorMapper.x(sample, placed) - cursor.tipX
+        cursor.translationY = CursorMapper.y(sample, placed) - cursor.tipY
         val scale = if (sample.pressed) PRESSED_SCALE else 1f
         cursor.scaleX = scale
         cursor.scaleY = scale

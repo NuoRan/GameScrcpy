@@ -22,12 +22,14 @@ class TopHint(context: Context, private val onTap: () -> Unit) {
             return
         }
         val ui = Ui(windowContext, Look.palette(windowContext, null))
-        val pill = ui.text(Look.LABEL, ui.palette.textPrimary, R.string.ime_typing_top).apply {
-            background = ui.pressable(ui.rounded(ui.palette.bgElevated, PILL_RADIUS, ui.palette.strokeStrong), PILL_RADIUS)
+        val pill = ui.text(Look.CAP, ui.palette.t1, R.string.ime_typing_top).apply {
+            val density = windowContext.resources.displayMetrics.density
+            background = ui.pressable(Surface(density, ui.palette.thick, Look.HINT_BAR_RADIUS, inner = ui.palette.stroke),
+                Look.HINT_BAR_RADIUS)
             gravity = Gravity.CENTER_VERTICAL
-            minHeight = ui.px(Look.CONTROL)
-            setPaddingRelative(ui.px(Look.SPACE_MD), ui.px(Look.SPACE_XS), ui.px(Look.SPACE_LG), ui.px(Look.SPACE_XS))
-            ui.lead(this, R.drawable.ic_keyboard, ui.palette.accent)
+            setPaddingRelative(ui.px(Look.HINT_BAR_PADDING_H), ui.px(Look.HINT_BAR_PADDING_V),
+                ui.px(Look.HINT_BAR_PADDING_H), ui.px(Look.HINT_BAR_PADDING_V))
+            ui.lead(this, R.drawable.ic_keyboard, ui.palette.accentText, Look.ICON, Look.HINT_BAR_GAP)
             isClickable = true
             isFocusable = false
             setOnClickListener { onTap() }
@@ -55,7 +57,7 @@ class TopHint(context: Context, private val onTap: () -> Unit) {
         if (!Look.reducedMotion()) {
             pill.alpha = 0f
             pill.translationY = -Look.dp(windowContext, Look.PAGE_SHIFT)
-            pill.animate().alpha(1f).translationY(0f).setDuration(Look.BASE).setInterpolator(Look.emphasized).start()
+            pill.animate().alpha(1f).translationY(0f).setDuration(Look.BASE).setInterpolator(Look.standard).start()
         }
     }
 
@@ -76,7 +78,6 @@ class TopHint(context: Context, private val onTap: () -> Unit) {
     private companion object {
         const val TAG = "GameScrcpy"
         const val TITLE = "GameScrcpy typing hint"
-        const val PILL_RADIUS = 999f
 
         fun windowContextOf(context: Context): Context {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {

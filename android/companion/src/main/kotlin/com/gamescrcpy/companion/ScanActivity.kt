@@ -50,10 +50,10 @@ class ScanActivity : Activity(), LifecycleOwner {
         val padding = ui.px(Look.SPACE_XL)
         val margin = ui.px(Look.SPACE_MD)
         preview = PreviewView(this).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
-        status = ui.text(Look.BODY, ui.palette.textPrimary, R.string.scan_title).apply {
+        status = ui.text(Look.BODY, ui.palette.t1, R.string.scan_title).apply {
             gravity = Gravity.CENTER
         }
-        settings = ui.button(ButtonKind.SECONDARY, R.string.scan_open_settings).apply {
+        settings = ui.button(ButtonKind.CONTROL, R.string.scan_open_settings).apply {
             visibility = View.GONE
             setOnClickListener {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
@@ -64,14 +64,15 @@ class ScanActivity : Activity(), LifecycleOwner {
         }
         val wide = { LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) }
         val panel = ui.column(Look.SPACE_MD).apply {
-            background = ui.rounded(Look.alpha(ui.palette.bgElevated, PANEL_ALPHA), Look.RADIUS_XL, ui.palette.strokeStrong)
+            background = Surface(resources.displayMetrics.density, ui.palette.thick, Look.RADIUS_XXL,
+                inner = ui.palette.stroke)
             setPadding(padding, padding, padding, ui.px(Look.SPACE_MD))
             addView(status, wide())
             addView(settings, wide())
             addView(cancel, wide())
         }
         val root = FrameLayout(this)
-        root.setBackgroundColor(ui.palette.bgBase)
+        root.setBackgroundColor(ui.palette.base)
         root.addView(preview, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         val placed = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM)
@@ -226,6 +227,5 @@ class ScanActivity : Activity(), LifecycleOwner {
     private companion object {
         const val TAG = "GameScrcpy"
         const val REQUEST_CAMERA = 1
-        const val PANEL_ALPHA = 0.92f
     }
 }

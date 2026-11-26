@@ -3,14 +3,15 @@ package com.gamescrcpy.companion
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.SeekBar
-import android.widget.TextView
 import com.gamescrcpy.protocol.Enums.CompanionItem
 import kotlin.math.roundToInt
 
 class FeaturesPage(shell: Shell) : Page(shell, R.string.features_title) {
     private val toggles = HashMap<Feature, ToggleView>()
-    private val notes = HashMap<Feature, TextView>()
-    private val opacityValue = ui.text(Look.LABEL, ui.palette.textSecondary)
+    private val cursorPreview = Preview(ui)
+    private val hintsPreview = Preview(ui)
+    private val barPreview = Preview(ui)
+    private val opacityValue = ui.text(Look.CAP, ui.palette.t2)
     private var dragging = false
     private val opacity: SeekBar = ui.slider(
         SyncValues.MIN_OPACITY,
@@ -31,66 +32,72 @@ class FeaturesPage(shell: Shell) : Page(shell, R.string.features_title) {
     )
 
     init {
-        for (feature in Feature.entries) {
-            body.addView(card(feature), wide())
-        }
+        val cursor = card(Feature.CURSOR, cursorPreview)
+        option(cursor, R.string.option_cursor_size, ui.segments(
+            listOf(R.string.option_small to 0, R.string.option_medium to 0, R.string.option_large to 0),
+            CursorSize.entries.indexOf(shell.options.cursorSize),
+        ) {
+            shell.options.chooseCursorSize(CursorSize.entries[it])
+            refresh()
+        }, first = true)
+        option(cursor, R.string.option_cursor_style, ui.segments(
+            listOf(R.string.option_arrow to R.drawable.ic_pointer, R.string.option_dot to R.drawable.ic_dot),
+            CursorStyle.entries.indexOf(shell.options.cursorStyle),
+        ) {
+            shell.options.chooseCursorStyle(CursorStyle.entries[it])
+            refresh()
+        }, first = false)
+        body.addView(cursor, wide())
+
+        val hints = card(Feature.HINTS, hintsPreview)
+        val line = ui.row(Look.SPACE_SM)
+        opacityValue.minWidth = ui.px(VALUE_WIDTH)
+        opacityValue.textAlignment = View.TEXT_ALIGNMENT_VIEW_END
+        line.addView(opacity, LinearLayout.LayoutParams(ui.px(SLIDER_WIDTH), LinearLayout.LayoutParams.WRAP_CONTENT))
+        line.addView(opacityValue)
+        option(hints, R.string.option_opacity, line, first = true)
+        showOpacity(shell.sync.values.hintOpacity)
+        body.addView(hints, wide())
+
+        val keyboard = card(Feature.KEYBOARD, barPreview)
+        option(keyboard, R.string.option_hint_bar, ui.segments(
+            listOf(R.string.option_bottom to 0, R.string.option_top to 0),
+            ImeBar.entries.indexOf(shell.options.imeBar),
+        ) {
+            shell.options.chooseImeBar(ImeBar.entries[it])
+            refresh()
+        }, first = true)
+        body.addView(keyboard, wide())
+
+        hintsPreview.showHints()
     }
 
-    private fun card(feature: Feature): View {
-        val card = ui.card(gap = Look.SPACE_MD)
-        val head = ui.row(Look.SPACE_MD)
-        head.addView(ui.tile(feature.icon, feature.hue))
-        head.addView(ui.text(Look.HEADING, ui.palette.textPrimary, feature.title), weighted())
-        val toggle = ui.toggle(shell.sync.values.valueOf(feature.item) != 0, context.getString(feature.title)) { on ->
+    private fun card(feature: Feature, preview: Preview): LinearLayout {
+        val card = ui.card(padding = Look.CARD_PADDING_TIGHT, horizontal = Look.CARD_PADDING)
+        val toggle = ui.toggle(shell.sync.values.valueOf(feature.item) != 0) { on ->
             shell.sync.change(feature.item, if (on) 1 else 0)
         }
         toggles[feature] = toggle
+        val head = ui.switchHost(feature.title, toggle)
+        head.showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
+        head.dividerDrawable = ui.spacer(Look.FEATURE_HEAD_GAP)
+        head.background = null
+        head.addView(ui.tile(feature.icon, feature.hue))
+        head.addView(ui.text(Look.LABEL, ui.palette.t1, feature.title), weighted())
         head.addView(toggle)
         card.addView(head, wide())
-        card.addView(ui.text(Look.BODY, ui.palette.textSecondary, feature.about))
-        val note = ui.text(Look.CAPTION, ui.palette.warningText, R.string.home_not_sent)
-        notes[feature] = note
-        card.addView(note)
-        when (feature) {
-            Feature.CURSOR -> {
-                card.addView(ui.divider())
-                option(card, R.string.option_cursor_size, ui.segments(
-                    listOf(R.string.option_small, R.string.option_medium, R.string.option_large),
-                    CursorSize.entries.indexOf(shell.options.cursorSize),
-                ) { shell.options.chooseCursorSize(CursorSize.entries[it]) })
-                option(card, R.string.option_cursor_style, ui.segments(
-                    listOf(R.string.option_arrow, R.string.option_dot),
-                    CursorStyle.entries.indexOf(shell.options.cursorStyle),
-                ) { shell.options.chooseCursorStyle(CursorStyle.entries[it]) })
-            }
-            Feature.HINTS -> {
-                card.addView(ui.divider())
-                val line = ui.row(Look.SPACE_SM)
-                line.addView(opacity, weighted())
-                opacityValue.minWidth = ui.px(VALUE_WIDTH)
-                opacityValue.textAlignment = View.TEXT_ALIGNMENT_VIEW_END
-                line.addView(opacityValue)
-                option(card, R.string.option_opacity, line)
-                showOpacity(shell.sync.values.hintOpacity)
-            }
-            Feature.KEYBOARD -> {
-                card.addView(ui.divider())
-                option(card, R.string.option_hint_bar, ui.segments(
-                    listOf(R.string.option_bottom, R.string.option_top),
-                    ImeBar.entries.indexOf(shell.options.imeBar),
-                ) { shell.options.chooseImeBar(ImeBar.entries[it]) })
-                card.addView(ui.text(Look.CAPTION, ui.palette.textTertiary, R.string.option_hint_bar_note))
-            }
-            Feature.AUTO_CONNECT -> Unit
-        }
+        card.addView(preview.view, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+            ui.px(Look.PREVIEW_HEIGHT)).apply { topMargin = ui.px(Look.PAGE_GAP) })
         return card
     }
 
-    private fun option(card: LinearLayout, label: Int, control: View) {
-        val block = ui.column(Look.SPACE_SM)
-        block.addView(ui.text(Look.LABEL, ui.palette.textPrimary, label))
-        block.addView(control, wide())
-        card.addView(block, wide())
+    private fun option(card: LinearLayout, label: Int, control: View, first: Boolean) {
+        val line = ui.row()
+        line.addView(ui.text(Look.CAP, ui.palette.t2, label), weighted())
+        line.addView(control)
+        card.addView(line, LinearLayout.LayoutParams(wide()).apply {
+            topMargin = ui.px(if (first) Look.OPTION_FIRST else Look.OPTION_NEXT)
+        })
     }
 
     private fun showOpacity(value: Int) {
@@ -99,24 +106,23 @@ class FeaturesPage(shell: Shell) : Page(shell, R.string.features_title) {
 
     override fun refresh() {
         val values = shell.sync.values
-        val unsent = shell.sync.pendingItems
-        val delivering = shell.sync.connected != null
         for ((feature, toggle) in toggles) {
             val on = values.valueOf(feature.item) != 0
             if (toggle.isChecked() != on) {
                 toggle.set(on, animate = true)
             }
-            notes[feature]?.visibility =
-                if (feature.item in unsent && !delivering) View.VISIBLE else View.GONE
         }
         if (!dragging && opacity.progress != values.hintOpacity) {
             opacity.progress = values.hintOpacity
             showOpacity(values.hintOpacity)
         }
+        cursorPreview.showCursor(shell.options.cursorSize, shell.options.cursorStyle)
+        barPreview.showBar(shell.options.imeBar == ImeBar.TOP)
     }
 
     private companion object {
         const val OPACITY_STEP = 5
-        const val VALUE_WIDTH = 48f
+        const val VALUE_WIDTH = 36f
+        const val SLIDER_WIDTH = 140f
     }
 }

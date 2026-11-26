@@ -32,7 +32,8 @@ class MainActivity : Activity(), Shell {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        current = savedInstanceState?.getInt(PAGE, Page.HOME)?.coerceIn(Page.HOME, Page.ABOUT) ?: Page.HOME
+        current = savedInstanceState?.getInt(PAGE, Page.HOME)?.coerceIn(Page.HOME, Page.PERMISSIONS) ?: Page.HOME
+        edgeToEdge()
         build()
     }
 
@@ -93,6 +94,10 @@ class MainActivity : Activity(), Shell {
         startService(Intent(this, CompanionService::class.java).setAction(CompanionService.ACTION_STOP))
     }
 
+    override fun about() {
+        AboutSheet(this).show()
+    }
+
     override fun ask(permission: String): Boolean {
         if (checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED || !asked.add(permission)) {
             return false
@@ -101,30 +106,50 @@ class MainActivity : Activity(), Shell {
         return true
     }
 
+    private fun edgeToEdge() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+        } else {
+            legacyEdgeToEdge()
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun legacyEdgeToEdge() {
+        window.decorView.systemUiVisibility = window.decorView.systemUiVisibility or
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+    }
+
     private fun build() {
         accent = wantedAccent()
         ui = Ui(this, Look.palette(this, accent))
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(ui.palette.bgRaised)
-        }
+        val root = FrameLayout(this).apply { setBackgroundColor(ui.palette.base) }
+        root.addView(AmbientView(this).apply { dark = ui.palette.dark }, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(column, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT))
         host = FrameLayout(this)
-        root.addView(host, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        column.addView(host, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         nav = NavBar(ui) { open(it) }
-        nav.add(NavBar.Entry(R.drawable.ic_nav_home, R.string.nav_home))
-        nav.add(NavBar.Entry(R.drawable.ic_nav_computers, R.string.nav_computers))
-        nav.add(NavBar.Entry(R.drawable.ic_nav_features, R.string.nav_features))
-        nav.add(NavBar.Entry(R.drawable.ic_nav_permissions, R.string.nav_permissions))
-        nav.add(NavBar.Entry(R.drawable.ic_nav_about, R.string.nav_about))
-        root.addView(nav.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        nav.add(NavBar.Entry(R.drawable.ic_home, R.string.nav_home))
+        nav.add(NavBar.Entry(R.drawable.ic_sliders, R.string.nav_features))
+        nav.add(NavBar.Entry(R.drawable.ic_monitor, R.string.nav_computers))
+        nav.add(NavBar.Entry(R.drawable.ic_shield, R.string.nav_permissions))
+        column.addView(nav.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT))
-        pages = listOf(HomePage(this), ComputersPage(this), FeaturesPage(this), PermissionsPage(this), AboutPage(this))
-        root.setOnApplyWindowInsetsListener { view, insets ->
+        pages = listOf(HomePage(this), FeaturesPage(this), ComputersPage(this), PermissionsPage(this))
+        root.setOnApplyWindowInsetsListener { _, insets ->
             val bars = barsOf(insets)
-            view.setPadding(bars[0], 0, bars[2], 0)
+            column.setPadding(bars[0], 0, bars[2], 0)
             top = bars[1]
             pages.forEach { it.inset(top) }
-            nav.view.setPadding(0, 0, 0, bars[3])
+            nav.view.setPadding(0, 0, 0, bars[3] + ui.px(Look.NAV_BOTTOM))
             insets
         }
         setContentView(root)

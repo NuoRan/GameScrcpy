@@ -50,9 +50,9 @@ class CompanionIme : InputMethodService(), ImeTarget {
             return Space(this)
         }
         val ui = Ui(this, Look.palette(this, null))
-        val face = ColorDrawable(ui.palette.bgElevated)
-        val edge = ColorDrawable(ui.palette.strokeSubtle)
-        val view = ui.text(Look.LABEL, ui.palette.textPrimary).apply {
+        val face = ColorDrawable(ui.palette.thick)
+        val edge = ColorDrawable(ui.palette.divider)
+        val view = ui.text(Look.LABEL, ui.palette.t1).apply {
             gravity = Gravity.CENTER
             minHeight = ui.px(STRIP_HEIGHT_DP)
             setPaddingRelative(ui.px(Look.SPACE_MD), ui.px(Look.SPACE_XS), ui.px(Look.SPACE_MD), ui.px(Look.SPACE_XS))
@@ -60,7 +60,7 @@ class CompanionIme : InputMethodService(), ImeTarget {
                 setLayerGravity(1, Gravity.TOP or Gravity.FILL_HORIZONTAL)
                 setLayerHeight(1, ui.px(Look.STROKE))
             }
-            ui.lead(this, R.drawable.ic_keyboard, ui.palette.accent)
+            ui.lead(this, R.drawable.ic_keyboard, ui.palette.accentText)
             setOnClickListener { switchToPhoneKeyboard() }
         }
         strip = view
