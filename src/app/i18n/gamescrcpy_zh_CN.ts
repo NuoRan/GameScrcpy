@@ -6632,6 +6632,14 @@
         <translation>类型</translation>
     </message>
     <message>
+        <source>Pin</source>
+        <translation>引脚</translation>
+    </message>
+    <message>
+        <source>Base component</source>
+        <translation>基础组件</translation>
+    </message>
+    <message>
         <source>From %1</source>
         <translation>来自 %1</translation>
     </message>
@@ -24108,6 +24116,18 @@
         <translation>音频 音质 opus kbps</translation>
     </message>
     <message>
+        <source>Sound delay compensation</source>
+        <translation>声音延迟补偿</translation>
+    </message>
+    <message>
+        <source>Plays the sound this many milliseconds later, to line it up with the picture when it runs ahead.</source>
+        <translation>把声音推迟这么多毫秒播放，声音比画面快时用它对齐。</translation>
+    </message>
+    <message>
+        <source>audio sound delay sync lip latency alignment compensate</source>
+        <translation>音频 声音 延迟 同步 口型 延时 对齐 补偿</translation>
+    </message>
+    <message>
         <source>Speech engine</source>
         <translation>朗读引擎</translation>
     </message>
@@ -29011,6 +29031,10 @@
     <message>
         <source>Measured with touch dots: %1 ms, the median of %2 presses (%3 to %4 ms); %5 slower than %6 s</source>
         <translation>触摸点实测：%1 ms，%2 次的中位数（%3～%4 ms）；%5 次慢于 %6 秒</translation>
+    </message>
+    <message>
+        <source>Sound delay compensation: %1 ms (the buffered sound above includes it)</source>
+        <translation>声音延迟补偿：%1 毫秒（上面的声音缓冲已包含这部分）</translation>
     </message>
     <message>
         <source>Audio: %1 packets lost</source>
