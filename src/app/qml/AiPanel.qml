@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Layouts
 import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
@@ -1078,6 +1079,71 @@ Rectangle {
             text: qsTr("Allow or refuse the change above, or press Stop.")
             color: Theme.colors.warningText
             font.pixelSize: Theme.type.caption.size
+        }
+
+        GlassPanel {
+            id: changeBar
+
+            readonly property var change: drafts.lastChange ?? ({})
+            readonly property bool shownChange: (changeBar.change.applied ?? false) === true
+
+            objectName: "aiChangePreview"
+            width: parent.width
+            height: changeRow.implicitHeight + 2 * Theme.space.sm
+            visible: changeBar.shownChange
+            level: GlassPanel.Card
+            radius: Theme.radius.lg
+
+            RowLayout {
+                id: changeRow
+
+                x: Theme.space.md
+                y: Theme.space.sm
+                width: changeBar.width - 2 * Theme.space.md
+                spacing: Theme.space.sm
+
+                Icon {
+                    name: "diff"
+                    size: Theme.size.iconSmall
+                    color: Theme.colors.accentText
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    text: [changeBar.change.name ?? "",
+                           (changeBar.change.keysAdded ?? 0) > 0 ? qsTr("%n key(s) added", "", changeBar.change.keysAdded) : "",
+                           (changeBar.change.keysChanged ?? 0) > 0 ? qsTr("%n key(s) changed", "", changeBar.change.keysChanged) : "",
+                           (changeBar.change.keysRemoved ?? 0) > 0 ? qsTr("%n key(s) removed", "", changeBar.change.keysRemoved) : "",
+                           (changeBar.change.files ?? []).length > 0 ? qsTr("%n file(s)", "", changeBar.change.files.length) : ""]
+                          .filter(part => part !== "").join(" · ")
+                    elide: Text.ElideRight
+                    color: Theme.colors.textSecondary
+                    font.pixelSize: Theme.type.caption.size
+                }
+
+                Button {
+                    objectName: "aiUndoChange"
+                    small: true
+                    tone: "ghost"
+                    iconName: "undo-2"
+                    text: qsTr("Undo this change")
+                    enabled: (changeBar.change.undo ?? "") !== ""
+                    onClicked: {
+                        const problem = drafts.undoChange(changeBar.change.undo)
+                        if (problem !== "")
+                            panel.conversation.note(problem)
+                    }
+                }
+
+                Button {
+                    small: true
+                    tone: "ghost"
+                    iconName: "x"
+                    description: qsTr("Dismiss")
+                    onClicked: drafts.clearLastChange()
+                }
+            }
         }
 
         FieldFrame {

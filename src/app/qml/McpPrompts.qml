@@ -35,7 +35,6 @@ Item {
         if (McpServer.approval !== "") {
             approval.client = McpServer.approval
             approval.answered = false
-            remember.checkState = Qt.Unchecked
             approval.open()
             return
         }
@@ -76,20 +75,31 @@ Item {
         property bool answered: false
 
         objectName: "mcpApproval"
+        iconName: "plug"
+        tone: "azure"
         title: qsTr("Let %1 use GameScrcpy?").arg(approval.client)
-        acceptText: qsTr("Allow")
-        rejectText: qsTr("Deny")
+        subtitle: qsTr("Connects through MCP")
+        acceptText: McpServer.approvalLastsRun ? qsTr("Allow until GameScrcpy closes") : qsTr("Allow")
+        alternativeText: McpServer.approvalLastsRun ? qsTr("Just this once") : ""
+        rejectText: qsTr("Refuse")
         onAccepted: {
             approval.answered = true
-            McpServer.approve(approval.client, true, remember.checked)
+            if (McpServer.approvalLastsRun)
+                McpServer.approveForRun(approval.client)
+            else
+                McpServer.approveOnce(approval.client)
+        }
+        onAlternativeChosen: {
+            approval.answered = true
+            McpServer.approveOnce(approval.client)
         }
         onRejected: {
             approval.answered = true
-            McpServer.approve(approval.client, false, false)
+            McpServer.refuseClient(approval.client)
         }
         onClosed: {
             if (!approval.answered && McpServer.approval === approval.client)
-                McpServer.approve(approval.client, false, false)
+                McpServer.refuseClient(approval.client)
             Qt.callLater(prompts.sync)
         }
 
@@ -100,7 +110,7 @@ Item {
             Text {
                 width: parent.width
                 textFormat: Text.PlainText
-                text: qsTr("%1 asks to connect through MCP. Once you allow it, it can:").arg(approval.client)
+                text: qsTr("Once allowed, %1 can:").arg(approval.client)
                 color: Theme.colors.textPrimary
                 font.pixelSize: Theme.type.body.size
                 wrapMode: Text.Wrap
@@ -149,13 +159,6 @@ Item {
                 }
             }
 
-            Checkbox {
-                id: remember
-
-                objectName: "mcpRemember"
-                text: qsTr("Remember this client")
-                onToggled: on => checkState = on ? Qt.Checked : Qt.Unchecked
-            }
         }
     }
 
