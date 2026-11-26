@@ -17,7 +17,7 @@ Item {
     readonly property bool still: Theme.reducedMotion || BackdropClock.fixed || pinnedTime >= 0
     readonly property real stillTime: pinnedTime >= 0 ? pinnedTime : BackdropClock.fixed ? BackdropClock.fixedTime : 0
     readonly property real at: still ? stillTime : time
-    readonly property Window window: backdrop.Window.window
+    readonly property var window: backdrop.Window.window
     readonly property bool covered: BackdropClock.revision >= 0 && BackdropClock.covered(backdrop.window)
     readonly property bool shown: window !== null && window.visible && window.visibility !== Window.Minimized
                                   && window.visibility !== Window.Hidden && !covered

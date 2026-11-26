@@ -5,8 +5,8 @@ import GameScrcpy.Controls
 Item {
     id: titleBar
 
-    required property Window window
-    property string caption: titleBar.window.title
+    required property var window
+    property string caption: titleBar.window?.title ?? ""
     property bool searchShown: true
     default property alias center: middle.data
 

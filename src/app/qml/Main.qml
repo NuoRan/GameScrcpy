@@ -963,19 +963,19 @@ Window {
                 id: settingsPage
 
                 page: Component {
-                    SettingsPage {
-                        onExtensionWanted: id => root.showExtension(id)
-                    }
+                    SettingsPage {}
                 }
+                onItemReady: loaded => (loaded as SettingsPage).extensionWanted.connect(id => root.showExtension(id))
             }
 
             LazyPage {
                 id: helpPage
 
                 page: Component {
-                    HelpPage {
-                        tourChapters: root.tourNames()
-                    }
+                    HelpPage {}
+                }
+                onItemReady: loaded => {
+                    (loaded as HelpPage).tourChapters = Qt.binding(() => root.tourNames())
                 }
             }
 
@@ -1281,6 +1281,8 @@ Window {
                 model: updateDialog.changes
 
                 delegate: Row {
+                    id: changeRow
+
                     required property string modelData
 
                     spacing: Theme.space.sm
@@ -1293,9 +1295,9 @@ Window {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: updateDialog.availableWidth - Theme.size.icon - Theme.space.sm
+                        width: (changeRow.parent?.width ?? 0) - Theme.size.icon - Theme.space.sm
                         textFormat: Text.PlainText
-                        text: modelData
+                        text: changeRow.modelData
                         wrapMode: Text.Wrap
                         color: Theme.colors.textPrimary
                         font: Theme.type.text13.font

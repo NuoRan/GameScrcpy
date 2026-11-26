@@ -17,7 +17,7 @@ Item {
     component Caption: Text {
         textFormat: Text.PlainText
         color: Theme.colors.textTertiary
-        font.pixelSize: Theme.type.caption.size
+        font.pixelSize: Theme.type.cap.size
         horizontalAlignment: Text.AlignHCenter
     }
 
@@ -85,7 +85,7 @@ Item {
 
                     x: preview.width * modelData[0]
                     y: preview.height * modelData[1] - height / 2
-                    width: Theme.size.previewDot
+                    width: Theme.size.pillDot
                     height: width
                     radius: width / 2
                     color: Theme.colors.accent
@@ -101,7 +101,7 @@ Item {
             textFormat: Text.PlainText
             text: card.name
             color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.caption.size
+            font.pixelSize: Theme.type.cap.size
             font.weight: Font.DemiBold
             elide: Text.ElideRight
         }
@@ -137,7 +137,7 @@ Item {
             text: file.label
             color: Theme.colors.textSecondary
             font.family: Theme.type.monoFamily
-            font.pixelSize: Theme.type.caption.size
+            font.pixelSize: Theme.type.cap.size
         }
     }
 
@@ -266,7 +266,7 @@ Item {
                         textFormat: Text.PlainText
                         text: qsTr("My MOBA keys")
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.caption.size
+                        font.pixelSize: Theme.type.cap.size
                         font.weight: Font.DemiBold
                     }
                 }
@@ -365,7 +365,7 @@ Item {
                 Rectangle {
                     anchors.centerIn: parent
                     width: importRow.implicitWidth + 2 * Theme.space.md
-                    height: Theme.size.controlSmall
+                    height: Theme.size.buttonSmall
                     radius: Theme.radius.md
                     color: Theme.colors.bgOverlay
                     border.width: Theme.size.stroke
@@ -389,7 +389,7 @@ Item {
                             textFormat: Text.PlainText
                             text: qsTr("Import…")
                             color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.caption.size
+                            font.pixelSize: Theme.type.cap.size
                         }
                     }
                 }

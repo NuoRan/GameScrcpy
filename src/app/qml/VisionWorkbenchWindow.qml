@@ -950,10 +950,10 @@ Window {
                 id: canvas
 
                 readonly property real side: Theme.size.visionPictureInset
-                readonly property real top: Theme.space.md + Theme.size.canvasTools + Theme.space.md
+                readonly property real topRoom: Theme.space.md + Theme.size.canvasTools + Theme.space.md
                 readonly property real middle: canvas.height * Theme.size.visionPictureCenter
                 readonly property real roomWidth: Math.max(1, canvas.width - 2 * canvas.side)
-                readonly property real roomHeight: Math.max(1, 2 * Math.min(canvas.middle - canvas.top,
+                readonly property real roomHeight: Math.max(1, 2 * Math.min(canvas.middle - canvas.topRoom,
                                                                             canvas.height - canvas.middle - canvas.side))
                 readonly property real fit: root.hasPicture
                                             ? Math.min(canvas.roomWidth / root.picture.width,
@@ -1176,25 +1176,25 @@ Window {
                             readonly property real baseY: regionBox.modelData.y * view.height
                             readonly property real baseWidth: regionBox.modelData.width * view.width
                             readonly property real baseHeight: regionBox.modelData.height * view.height
-                            property real left: 0
-                            property real top: 0
-                            property real right: 0
-                            property real bottom: 0
+                            property real shiftLeft: 0
+                            property real shiftTop: 0
+                            property real shiftRight: 0
+                            property real shiftBottom: 0
 
                             function commit() {
                                 root.bench.setArea(regionBox.modelData.name, regionBox.x / view.width, regionBox.y / view.height,
                                                    regionBox.width / view.width, regionBox.height / view.height)
-                                regionBox.left = 0
-                                regionBox.top = 0
-                                regionBox.right = 0
-                                regionBox.bottom = 0
+                                regionBox.shiftLeft = 0
+                                regionBox.shiftTop = 0
+                                regionBox.shiftRight = 0
+                                regionBox.shiftBottom = 0
                             }
 
                             objectName: "regionBox"
-                            x: regionBox.baseX + regionBox.left
-                            y: regionBox.baseY + regionBox.top
-                            width: Math.max(Theme.space.sm, regionBox.baseWidth - regionBox.left + regionBox.right)
-                            height: Math.max(Theme.space.sm, regionBox.baseHeight - regionBox.top + regionBox.bottom)
+                            x: regionBox.baseX + regionBox.shiftLeft
+                            y: regionBox.baseY + regionBox.shiftTop
+                            width: Math.max(Theme.space.sm, regionBox.baseWidth - regionBox.shiftLeft + regionBox.shiftRight)
+                            height: Math.max(Theme.space.sm, regionBox.baseHeight - regionBox.shiftTop + regionBox.shiftBottom)
 
                             Rectangle {
                                 anchors.fill: parent
@@ -1233,13 +1233,13 @@ Window {
                                                                                    view.width - regionBox.baseX - regionBox.baseWidth))
                                     const dy = Math.max(-regionBox.baseY, Math.min(at.y - start.y,
                                                                                    view.height - regionBox.baseY - regionBox.baseHeight))
-                                    regionBox.left = dx
-                                    regionBox.right = dx
-                                    regionBox.top = dy
-                                    regionBox.bottom = dy
+                                    regionBox.shiftLeft = dx
+                                    regionBox.shiftRight = dx
+                                    regionBox.shiftTop = dy
+                                    regionBox.shiftBottom = dy
                                 }
                                 onReleased: {
-                                    if (regionBox.left !== 0 || regionBox.top !== 0)
+                                    if (regionBox.shiftLeft !== 0 || regionBox.shiftTop !== 0)
                                         regionBox.commit()
                                 }
                             }
@@ -1276,13 +1276,13 @@ Window {
                                             const dx = at.x - start.x
                                             const dy = at.y - start.y
                                             if (corner.east)
-                                                regionBox.right = Math.min(dx, view.width - regionBox.baseX - regionBox.baseWidth)
+                                                regionBox.shiftRight = Math.min(dx, view.width - regionBox.baseX - regionBox.baseWidth)
                                             else
-                                                regionBox.left = Math.max(dx, -regionBox.baseX)
+                                                regionBox.shiftLeft = Math.max(dx, -regionBox.baseX)
                                             if (corner.south)
-                                                regionBox.bottom = Math.min(dy, view.height - regionBox.baseY - regionBox.baseHeight)
+                                                regionBox.shiftBottom = Math.min(dy, view.height - regionBox.baseY - regionBox.baseHeight)
                                             else
-                                                regionBox.top = Math.max(dy, -regionBox.baseY)
+                                                regionBox.shiftTop = Math.max(dy, -regionBox.baseY)
                                         }
                                         onReleased: regionBox.commit()
                                     }
@@ -2222,7 +2222,7 @@ Window {
                 T.ScrollBar.vertical: ScrollBar {}
 
                 delegate: Item {
-                    id: placeRow
+                    id: renameRow
 
                     required property var modelData
 
@@ -2236,9 +2236,9 @@ Window {
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.min(implicitWidth, parent.width / 3)
                         textFormat: Text.PlainText
-                        text: placeRow.modelData.place
+                        text: renameRow.modelData.place
                         elide: Text.ElideMiddle
-                        color: placeRow.modelData.unsaved === true ? Theme.colors.warningText : Theme.colors.textTertiary
+                        color: renameRow.modelData.unsaved === true ? Theme.colors.warningText : Theme.colors.textTertiary
                         font: Theme.type.monoSmall.font
                     }
 
@@ -2248,7 +2248,7 @@ Window {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         textFormat: Text.PlainText
-                        text: placeRow.modelData.text
+                        text: renameRow.modelData.text
                         elide: Text.ElideRight
                         color: Theme.colors.textPrimary
                         font: Theme.type.mono.font

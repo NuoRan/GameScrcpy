@@ -77,7 +77,7 @@ Item {
             to: 1
             duration: Theme.motion.base
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.motion.emphasized
+            easing.bezierCurve: Theme.motion.standard
         }
         PauseAnimation { duration: Theme.motion.guideHold }
         NumberAnimation {
@@ -153,13 +153,13 @@ Item {
                 id: header
 
                 x: Theme.space.md
-                y: Theme.space.x3l
+                y: Theme.space.x3
                 width: parent.width - 2 * Theme.space.md
                 visible: phone.listed
                 textFormat: Text.PlainText
                 text: phone.title
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.subtitle.size
+                font.pixelSize: Theme.type.sub.size
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
             }
@@ -212,7 +212,7 @@ Item {
                             textFormat: Text.PlainText
                             text: row.modelData.text ?? ""
                             color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.caption.size
+                            font.pixelSize: Theme.type.cap.size
                             font.weight: row.hot ? Font.DemiBold : Font.Normal
                             elide: Text.ElideRight
                         }
@@ -251,7 +251,7 @@ Item {
                                     NumberAnimation {
                                         duration: Theme.motion.base
                                         easing.type: Easing.BezierSpline
-                                        easing.bezierCurve: Theme.motion.emphasized
+                                        easing.bezierCurve: Theme.motion.standard
                                     }
                                 }
                             }
@@ -293,7 +293,7 @@ Item {
                     textFormat: Text.PlainText
                     text: qsTr("You are now a developer!")
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.caption.size
+                    font.pixelSize: Theme.type.cap.size
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                 }
@@ -373,7 +373,7 @@ Item {
                                     textFormat: Text.PlainText
                                     text: choice.modelData
                                     color: choice.chosen ? Theme.colors.textPrimary : Theme.colors.textSecondary
-                                    font.pixelSize: Theme.type.caption.size
+                                    font.pixelSize: Theme.type.cap.size
                                     font.weight: choice.chosen ? Font.DemiBold : Font.Normal
                                     elide: Text.ElideRight
                                 }
@@ -427,7 +427,7 @@ Item {
                             textFormat: Text.PlainText
                             text: qsTr("Cancel")
                             color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.caption.size
+                            font.pixelSize: Theme.type.cap.size
                         }
                     }
                 }
@@ -492,7 +492,7 @@ Item {
                     textFormat: Text.PlainText
                     text: qsTr("Scan the QR code on the computer")
                     color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
+                    font.pixelSize: Theme.type.cap.size
                     wrapMode: Text.Wrap
                 }
             }
@@ -577,7 +577,7 @@ Item {
                                 textFormat: Text.PlainText
                                 text: qsTr("Always allow from this computer")
                                 color: Theme.colors.textSecondary
-                                font.pixelSize: Theme.type.caption.size
+                                font.pixelSize: Theme.type.cap.size
                                 wrapMode: Text.Wrap
                             }
                         }
@@ -591,7 +591,7 @@ Item {
                                 textFormat: Text.PlainText
                                 text: qsTr("Cancel")
                                 color: Theme.colors.textSecondary
-                                font.pixelSize: Theme.type.caption.size
+                                font.pixelSize: Theme.type.cap.size
                             }
 
                             Rectangle {
@@ -609,7 +609,7 @@ Item {
                                     textFormat: Text.PlainText
                                     text: qsTr("Allow")
                                     color: Theme.colors.accentText
-                                    font.pixelSize: Theme.type.caption.size
+                                    font.pixelSize: Theme.type.cap.size
                                     font.weight: Font.DemiBold
                                 }
                             }
@@ -668,7 +668,7 @@ Item {
                     textFormat: Text.PlainText
                     text: phone.caption
                     color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
+                    font.pixelSize: Theme.type.cap.size
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                 }

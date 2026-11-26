@@ -122,9 +122,9 @@ Window {
         anchors.right: parent.right
         anchors.top: titleBarItem.bottom
         anchors.bottom: parent.bottom
-        anchors.leftMargin: Theme.glass.islandGap
-        anchors.rightMargin: Theme.glass.islandGap
-        anchors.bottomMargin: Theme.glass.islandGap
+        anchors.leftMargin: Theme.size.islandGap
+        anchors.rightMargin: Theme.size.islandGap
+        anchors.bottomMargin: Theme.size.islandGap
 
         GlassPanel {
             id: listIsland
@@ -317,9 +317,9 @@ Window {
 
             objectName: "aiWindowMain"
             anchors.left: listIsland.right
-            anchors.leftMargin: Theme.glass.islandGap
+            anchors.leftMargin: Theme.size.islandGap
             anchors.right: sightIsland.left
-            anchors.rightMargin: Theme.glass.islandGap
+            anchors.rightMargin: Theme.size.islandGap
             height: parent.height
             level: GlassPanel.Island
 

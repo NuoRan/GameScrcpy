@@ -17,7 +17,7 @@ Column {
         textFormat: Text.PlainText
         text: qsTr("Problems")
         color: Theme.colors.textTertiary
-        font.pixelSize: Theme.type.caption.size
+        font.pixelSize: Theme.type.cap.size
         font.weight: Font.DemiBold
     }
 
@@ -67,7 +67,7 @@ Column {
                     textFormat: Text.PlainText
                     text: problem.hint
                     color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
+                    font.pixelSize: Theme.type.cap.size
                     wrapMode: Text.Wrap
                 }
 
@@ -78,7 +78,7 @@ Column {
                     text: [problem.detail !== "" ? problem.code : "", problem.path].filter(part => part !== "").join(" · ")
                     color: Theme.colors.textTertiary
                     font.family: Theme.type.monoFamily
-                    font.pixelSize: Theme.type.caption.size
+                    font.pixelSize: Theme.type.cap.size
                     wrapMode: Text.Wrap
                 }
             }

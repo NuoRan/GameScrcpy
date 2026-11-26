@@ -368,7 +368,7 @@ FocusScope {
                             enabled: row.modelData.enabled !== false
                             checkable: row.modelData.checkable === true
                             checked: row.modelData.checked === true
-                            arrow: row.modelData.kind === "phone"
+                            opensMenu: row.modelData.kind === "phone"
                             shortcut: command.shortcut
                             highlighted: row.index === panel.current
                             hoverEnabled: false
@@ -438,28 +438,28 @@ FocusScope {
                 model: panel.actions
 
                 delegate: MenuItem {
-                    id: action
+                    id: subItem
 
                     required property var modelData
                     required property int index
 
-                    objectName: "traySub_" + action.modelData.kind.replace("phone.", "")
+                    objectName: "traySub_" + subItem.modelData.kind.replace("phone.", "")
                     width: subColumn.width
-                    text: action.modelData.text
-                    iconName: action.modelData.icon
-                    enabled: action.modelData.enabled
+                    text: subItem.modelData.text
+                    iconName: subItem.modelData.icon
+                    enabled: subItem.modelData.enabled
                     shortcut: actionCommand.shortcut
-                    highlighted: action.index === panel.subCurrent
+                    highlighted: subItem.index === panel.subCurrent
                     hoverEnabled: false
                     focusPolicy: Qt.NoFocus
                     activeFocusOnTab: false
-                    onClicked: panel.chooseAction(action.index)
+                    onClicked: panel.chooseAction(subItem.index)
 
                     CommandState {
                         id: actionCommand
 
-                        command: action.modelData.command
-                        target: action.modelData.serial
+                        command: subItem.modelData.command
+                        target: subItem.modelData.serial
                     }
                 }
             }

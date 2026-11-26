@@ -487,7 +487,7 @@ Window {
             case "SY3.6":
                 return dialogTemplate
             case "SY3.7":
-                return states
+                return stateSheet
             case "SY4.1":
                 return motion
             case "A1.3":
@@ -788,15 +788,15 @@ Window {
             id: grid
 
             readonly property real column: (1216 - 140 - 6 * 22) / 6
-            readonly property var states: [qsTr("Default"), qsTr("Hover"), qsTr("Pressed"), qsTr("Keyboard focus"),
-                                           qsTr("Unavailable"), qsTr("Busy")]
+            readonly property var stateNames: [qsTr("Default"), qsTr("Hover"), qsTr("Pressed"), qsTr("Keyboard focus"),
+                                               qsTr("Unavailable"), qsTr("Busy")]
             readonly property var kinds: [[qsTr("Main button"), "primary", "play", qsTr("Mirror")],
                                           [qsTr("Plain"), "secondary", "copy", qsTr("Copy")],
                                           [qsTr("Ghost"), "ghost", "folder", qsTr("Open folder")],
                                           [qsTr("Danger"), "danger", "trash", qsTr("Delete…")]]
 
             Repeater {
-                model: grid.states
+                model: grid.stateNames
 
                 delegate: Lbl {
                     required property string modelData
@@ -1584,7 +1584,7 @@ Window {
                             iconName: "power"
                             text: qsTr("Restart")
                             highlighted: true
-                            arrow: true
+                            opensMenu: true
                         }
                         MenuSeparator {
                             width: parent.width
@@ -1725,7 +1725,7 @@ Window {
                 height: 592
 
                 Item {
-                    id: left
+                    id: leftColumn
 
                     x: Theme.size.pagePaddingH
                     y: Theme.size.pagePaddingV
@@ -1773,8 +1773,8 @@ Window {
                     Grid {
                         id: cards
 
-                        readonly property real cell: (left.width - 2 * Theme.space.md) / 3
-                        readonly property real rowHeight: (left.height - y - Theme.space.md) / 2
+                        readonly property real cell: (leftColumn.width - 2 * Theme.space.md) / 3
+                        readonly property real rowHeight: (leftColumn.height - y - Theme.space.md) / 2
 
                         y: filters.y + filters.height + Theme.space.md + Theme.space.xxs
                         columns: 3
@@ -2312,7 +2312,7 @@ Window {
     }
 
     Component {
-        id: states
+        id: stateSheet
 
         Item {
             id: quarters

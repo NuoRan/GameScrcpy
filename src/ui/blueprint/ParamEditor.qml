@@ -199,7 +199,7 @@ Column {
                 id: head
 
                 width: entry.width
-                height: Theme.size.control
+                height: Theme.size.field
                 spacing: Theme.space.xs
 
                 Button {
@@ -342,7 +342,7 @@ Column {
                             textFormat: Text.PlainText
                             text: qsTr("Container")
                             color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.caption.size
+                            font.pixelSize: Theme.type.cap.size
                         }
 
                         SegmentedControl {
@@ -359,7 +359,7 @@ Column {
 
                     Item {
                         width: list.width
-                        height: Theme.size.control
+                        height: Theme.size.field
                         visible: entry.takesDefault && entry.switched
 
                         Text {
@@ -367,7 +367,7 @@ Column {
                             textFormat: Text.PlainText
                             text: qsTr("Default value")
                             color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.caption.size
+                            font.pixelSize: Theme.type.cap.size
                         }
 
                         Switch {
@@ -389,7 +389,7 @@ Column {
                             textFormat: Text.PlainText
                             text: qsTr("Default value")
                             color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.caption.size
+                            font.pixelSize: Theme.type.cap.size
                         }
 
                         TextField {

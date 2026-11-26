@@ -70,7 +70,7 @@ Column {
         required property int index
         readonly property bool major: (heading.modelData.level ?? 2) === 2
         readonly property int gap: heading.index === 0 ? Theme.space.lg
-                                 : heading.major ? Theme.space.x5l - Theme.space.xxs : Theme.space.xxl + Theme.space.xs
+                                 : heading.major ? Theme.size.helpMajorGap : Theme.space.xxl + Theme.space.xs
 
         signal linkActivated(string link)
 
@@ -93,9 +93,9 @@ Column {
                 width: Math.min(implicitWidth, headingRow.width - (note.visible ? note.implicitWidth + headingRow.spacing : 0))
                 html: heading.modelData.html ?? ""
                 color: Theme.colors.textPrimary
-                font.pixelSize: heading.major ? Theme.type.title.size + 1 : Theme.type.subtitle.size
+                font.pixelSize: heading.major ? Theme.type.title.size + 1 : Theme.type.sub.size
                 font.weight: Font.DemiBold
-                lineSize: heading.major ? Theme.type.title.lineHeight + Theme.space.xxs : Theme.type.subtitle.lineHeight
+                lineSize: heading.major ? Theme.type.title.lineHeight + Theme.space.xxs : Theme.type.sub.lineHeight
                 onLinkActivated: link => heading.linkActivated(link)
             }
 
@@ -107,7 +107,7 @@ Column {
                 textFormat: Text.PlainText
                 text: heading.modelData.note ?? ""
                 color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
+                font.pixelSize: Theme.type.cap.size
                 font.weight: Font.Medium
             }
         }
@@ -192,7 +192,7 @@ Column {
                             textFormat: Text.PlainText
                             text: linkCard.modelData.lead ?? ""
                             color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.caption.size
+                            font.pixelSize: Theme.type.cap.size
                             elide: Text.ElideRight
                         }
 
@@ -330,7 +330,7 @@ Column {
 
                 Rectangle {
                     x: Theme.space.xs
-                    y: (Theme.type.prose.lineHeight - height) / 2
+                    y: (Theme.type.helpProse.lineHeight - height) / 2
                     width: Theme.size.pillDot - 1
                     height: width
                     radius: width / 2
@@ -406,7 +406,7 @@ Column {
                             topPadding: Theme.space.sm
                             html: choice.modelData.title ?? ""
                             color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.prose.size
+                            font.pixelSize: Theme.type.helpProse.size
                             font.weight: Font.DemiBold
                             lineSize: Theme.type.title.lineHeight - Theme.space.sm + Theme.space.xxs
                             onLinkActivated: link => choices.linkActivated(link)
@@ -416,8 +416,8 @@ Column {
                             width: parent.width
                             html: choice.modelData.html ?? ""
                             color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.caption.size + 0.5
-                            lineSize: Theme.type.caption.lineHeight + 3
+                            font.pixelSize: Theme.type.cap.size + 0.5
+                            lineSize: Theme.type.cap.lineHeight + 3
                             onLinkActivated: link => choices.linkActivated(link)
                         }
                     }
@@ -571,9 +571,9 @@ Column {
                                     width: parent.width - 2 * x
                                     html: headerCell.modelData
                                     color: Theme.colors.textTertiary
-                                    font.pixelSize: Theme.type.caption.size
+                                    font.pixelSize: Theme.type.cap.size
                                     font.weight: Font.DemiBold
-                                    lineSize: Theme.type.caption.lineHeight
+                                    lineSize: Theme.type.cap.lineHeight
                                 }
                             }
                         }
@@ -669,7 +669,7 @@ Column {
                         required property int index
 
                         width: keysColumn.width
-                        height: Math.max(Theme.size.listItem + Theme.space.sm, keyText.implicitHeight + 2 * Theme.space.sm)
+                        height: Math.max(Theme.size.listRow + Theme.space.sm, keyText.implicitHeight + 2 * Theme.space.sm)
 
                         Rectangle {
                             visible: keyRow.index > 0
@@ -861,8 +861,8 @@ Column {
             textFormat: Text.PlainText
             text: figureBlock.caption
             color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size + 0.5
-            lineHeight: Theme.type.caption.lineHeight + 3
+            font.pixelSize: Theme.type.cap.size + 0.5
+            lineHeight: Theme.type.cap.lineHeight + 3
             lineHeightMode: Text.FixedHeight
             wrapMode: Text.Wrap
         }
@@ -916,7 +916,7 @@ Column {
                                 textFormat: Text.PlainText
                                 text: legendItem.index + 1
                                 color: Theme.colors.textOnAccent
-                                font.pixelSize: Theme.type.caption.size
+                                font.pixelSize: Theme.type.cap.size
                                 font.weight: Font.Bold
                                 font.features: ({ "tnum": 1 })
                             }
@@ -962,8 +962,8 @@ Column {
                                 visible: (legendItem.modelData.html ?? "") !== ""
                                 html: legendItem.modelData.html ?? ""
                                 color: Theme.colors.textTertiary
-                                font.pixelSize: Theme.type.caption.size + 0.5
-                                lineSize: Theme.type.caption.lineHeight + 3
+                                font.pixelSize: Theme.type.cap.size + 0.5
+                                lineSize: Theme.type.cap.lineHeight + 3
                             }
                         }
                     }

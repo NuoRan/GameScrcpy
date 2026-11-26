@@ -138,7 +138,7 @@ Item {
         objectName: "changedOnDisk"
         visible: editor.document.changedOnDisk
         width: parent.width
-        height: visible ? Theme.size.control + 2 * Theme.space.sm : 0
+        height: visible ? Theme.size.button + 2 * Theme.space.sm : 0
         color: Theme.colors.warningSubtle
 
         Row {
@@ -193,7 +193,7 @@ Item {
         y: diskBar.height
         visible: editor.document.readOnly && !editor.document.image
         width: parent.width
-        height: visible ? Theme.size.listItem : 0
+        height: visible ? Theme.size.listRow : 0
         color: Theme.colors.bgRaised
 
         Text {
@@ -209,7 +209,7 @@ Item {
                   : editor.profile ? qsTr("Read only here: change the keys in the key mapping editor")
                                    : qsTr("This kind of file is read only here")
             color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.caption.size
+            font.pixelSize: Theme.type.cap.size
         }
     }
 
@@ -265,7 +265,7 @@ Item {
         anchors.topMargin: diskBar.height + readOnlyBar.height
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        contentWidth: Math.max(width, edit.x + edit.contentWidth + Theme.space.x3l)
+        contentWidth: Math.max(width, edit.x + edit.contentWidth + Theme.space.x3)
         contentHeight: Math.max(height, edit.contentHeight + 2 * Theme.space.sm)
 
         T.ScrollBar.vertical: ScrollBar {}
@@ -419,7 +419,7 @@ Item {
                     text: mark.modelData.message
                     elide: Text.ElideRight
                     color: mark.tint
-                    font.pixelSize: Theme.type.caption.size
+                    font.pixelSize: Theme.type.cap.size
                     font.italic: true
                 }
             }
@@ -546,7 +546,7 @@ Item {
                     }
                     color: Theme.colors.accentText
                     font.family: Theme.type.monoFamily
-                    font.pixelSize: Theme.type.caption.size
+                    font.pixelSize: Theme.type.cap.size
                 }
 
                 Text {
@@ -573,7 +573,7 @@ Item {
                     elide: Text.ElideRight
                     color: Theme.colors.textTertiary
                     font.family: Theme.type.monoFamily
-                    font.pixelSize: Theme.type.caption.size
+                    font.pixelSize: Theme.type.cap.size
                 }
             }
         }
@@ -591,7 +591,7 @@ Item {
             elide: Text.ElideRight
             text: completion.chosen !== null ? completion.chosen.documentation : ""
             color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.caption.size
+            font.pixelSize: Theme.type.cap.size
         }
     }
 

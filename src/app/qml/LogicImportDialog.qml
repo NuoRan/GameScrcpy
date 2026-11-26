@@ -39,6 +39,8 @@ Dialog {
             model: dialog.logic
 
             delegate: Row {
+                id: logicFile
+
                 required property string modelData
 
                 spacing: Theme.space.sm
@@ -52,7 +54,7 @@ Dialog {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     textFormat: Text.PlainText
-                    text: modelData
+                    text: logicFile.modelData
                     color: Theme.colors.textPrimary
                     font: Theme.type.mono.font
                 }

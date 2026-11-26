@@ -26,7 +26,7 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             visible: pill.iconName !== ""
             name: pill.iconName
-            size: Theme.size.infoIcon
+            size: Theme.size.iconSmall
             color: pill.hot ? Theme.colors.accentText : Theme.colors.textSecondary
         }
 

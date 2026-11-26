@@ -90,8 +90,6 @@ SettingsSheet {
     title: sheet.device !== null ? sheet.device.name : ""
     subtitle: (sheet.capture.format ?? "") !== "" ? qsTr("Capture card · %1").arg(sheet.formatLabel(sheet.capture.format))
                                                   : qsTr("Capture card")
-    statusText: sheet.device !== null ? sheet.device.pill : ""
-    statusTone: sheet.device !== null ? sheet.device.tone : "idle"
     alternativeText: qsTr("About capture cards")
     alternativeIcon: "info"
     onAlternativeChosen: Commands.trigger("app.help", "capture-card")

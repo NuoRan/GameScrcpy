@@ -16,7 +16,7 @@ Column {
 
     Rectangle {
         width: table.width
-        height: Theme.size.listItem
+        height: Theme.size.listRow
         radius: Theme.radius.sm
         color: Theme.colors.stateHover
 
@@ -33,14 +33,14 @@ Column {
 
                     objectName: "tableHeader"
                     width: table.cellWidth
-                    height: Theme.size.listItem
+                    height: Theme.size.listRow
                     leftPadding: Theme.space.sm
                     rightPadding: Theme.space.sm
                     verticalAlignment: Text.AlignVCenter
                     textFormat: Text.PlainText
                     text: table.columns[header.index] ?? ""
                     color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
+                    font.pixelSize: Theme.type.cap.size
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                     Accessible.role: Accessible.ColumnHeader
@@ -60,7 +60,7 @@ Column {
             readonly property var cells: (table.node?.rows ?? [])[line.index] ?? []
 
             width: table.width
-            height: Theme.size.listItem
+            height: Theme.size.listRow
 
             Accessible.role: Accessible.Row
             Accessible.name: line.cells.join(qsTr(", ", "list separator"))
@@ -78,7 +78,7 @@ Column {
 
                         objectName: "tableCell"
                         width: table.cellWidth
-                        height: Theme.size.listItem
+                        height: Theme.size.listRow
                         leftPadding: Theme.space.sm
                         rightPadding: Theme.space.sm
                         verticalAlignment: Text.AlignVCenter

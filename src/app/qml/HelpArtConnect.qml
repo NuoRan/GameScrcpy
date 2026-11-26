@@ -29,7 +29,7 @@ Item {
     component Caption: Text {
         textFormat: Text.PlainText
         color: Theme.colors.textTertiary
-        font.pixelSize: Theme.type.caption.size
+        font.pixelSize: Theme.type.cap.size
         horizontalAlignment: Text.AlignHCenter
     }
 
@@ -287,7 +287,7 @@ Item {
                 textFormat: Text.PlainText
                 text: qsTr("Scan it with the phone")
                 color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
+                font.pixelSize: Theme.type.cap.size
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
             }

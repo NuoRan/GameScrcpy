@@ -83,7 +83,7 @@ Item {
 
         Row {
             anchors.centerIn: parent
-            spacing: Theme.space.x6l
+            spacing: Theme.size.tourArtSpread
 
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
@@ -110,7 +110,7 @@ Item {
             id: cable
 
             anchors.centerIn: parent
-            width: Theme.space.x6l + Theme.space.md
+            width: Theme.size.tourArtSpread + Theme.space.md
             height: Theme.size.focusRing
             color: Theme.colors.strokeStrong
         }
@@ -136,7 +136,7 @@ Item {
 
             anchors.centerIn: parent
             width: Theme.size.previewLong
-            height: Theme.size.control
+            height: Theme.size.button
             radius: Theme.radius.md
             color: Theme.colors.accent
 
@@ -145,7 +145,7 @@ Item {
                 textFormat: Text.PlainText
                 text: qsTr("Mirroring")
                 color: Theme.colors.textOnAccent
-                font.pixelSize: Theme.type.caption.size
+                font.pixelSize: Theme.type.cap.size
                 font.weight: Font.DemiBold
             }
         }
@@ -167,7 +167,7 @@ Item {
 
         Row {
             anchors.centerIn: parent
-            anchors.horizontalCenterOffset: -Theme.space.x6l
+            anchors.horizontalCenterOffset: -Theme.size.tourArtSpread
             spacing: Theme.space.xs
 
             Repeater {
@@ -181,7 +181,7 @@ Item {
 
                     readonly property bool lit: index === Math.floor(art.flow * 4)
 
-                    width: Theme.size.control
+                    width: Theme.size.button
                     height: width
                     radius: Theme.radius.sm
                     color: keycap.lit ? Theme.colors.accentSubtle : Theme.colors.bgElevated
@@ -193,7 +193,7 @@ Item {
                         textFormat: Text.PlainText
                         text: keycap.modelData
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.caption.size
+                        font.pixelSize: Theme.type.cap.size
                         font.weight: Font.DemiBold
                     }
                 }
@@ -237,7 +237,7 @@ Item {
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.size.stepWidth
-                height: Theme.size.control
+                height: Theme.size.button
                 radius: Theme.radius.sm
                 color: Theme.colors.bpNode
                 border.width: Theme.size.stroke
@@ -255,8 +255,8 @@ Item {
 
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
-                width: Theme.size.stepWidth - Theme.space.x4l
-                height: Theme.size.control
+                width: Theme.size.stepWidth - Theme.space.x4
+                height: Theme.size.button
                 radius: Theme.radius.sm
                 color: Theme.colors.bpNode
                 border.width: Theme.size.stroke
@@ -292,7 +292,7 @@ Item {
 
         Row {
             anchors.centerIn: parent
-            anchors.horizontalCenterOffset: Theme.size.stepWidth / 2 - Theme.space.x3l
+            anchors.horizontalCenterOffset: Theme.size.stepWidth / 2 - Theme.space.x3
             spacing: Theme.space.xxs
 
             Repeater {
@@ -318,7 +318,7 @@ Item {
             id: bubbleFace
 
             anchors.centerIn: parent
-            width: Math.min(parent.width - 2 * Theme.space.x5l, Theme.size.aiModelPicker)
+            width: Math.min(parent.width - 2 * Theme.size.tourArtMargin, Theme.size.aiModelPicker)
             height: steps.implicitHeight + 2 * Theme.space.md
             radius: Theme.radius.md
             color: Theme.colors.bgElevated
@@ -359,7 +359,7 @@ Item {
                             textFormat: Text.PlainText
                             text: stepRow.modelData
                             color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.caption.size
+                            font.pixelSize: Theme.type.cap.size
                             elide: Text.ElideRight
                         }
                     }

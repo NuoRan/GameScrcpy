@@ -40,6 +40,8 @@ QtObject {
     readonly property real pulseLow: 0.4
     readonly property int tourNudge: 320
     readonly property int guideStep: 2400
+    readonly property int guideHold: 1400
+    readonly property int tourRing: 1600
 
     readonly property list<real> standard: [0.2, 0.0, 0.0, 1.0, 1.0, 1.0]
     readonly property list<real> exit: [0.4, 0.0, 1.0, 1.0, 1.0, 1.0]

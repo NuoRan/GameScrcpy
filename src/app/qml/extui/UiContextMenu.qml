@@ -61,7 +61,7 @@ Item {
                 anchors.bottom: parent.bottom
                 textFormat: Text.PlainText
                 color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
+                font.pixelSize: Theme.type.cap.size
                 font.weight: Font.DemiBold
             }
         }

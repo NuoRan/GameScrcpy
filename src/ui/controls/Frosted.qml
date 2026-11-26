@@ -11,14 +11,12 @@ Item {
     property Item behind: Frost.holders.length >= 0 ? Frost.itemFor(frosted.Window.window) : null
     readonly property bool active: !Theme.reducedTransparency && frosted.behind !== null && frosted.visible
                                    && frosted.width > 0 && frosted.height > 0
-    readonly property rect area: {
-        if (!frosted.active)
-            return Qt.rect(0, 0, 0, 0)
-        frosted.x
-        frosted.y
-        frosted.width
-        frosted.height
-        return frosted.mapToItem(frosted.behind, 0, 0, frosted.width, frosted.height)
+    readonly property rect area: frosted.active ? frosted.areaOf(frosted.x, frosted.y, frosted.width, frosted.height)
+                                                : Qt.rect(0, 0, 0, 0)
+
+    function areaOf(left: real, top: real, wide: real, high: real): rect {
+        return frosted.parent !== null ? frosted.parent.mapToItem(frosted.behind, left, top, wide, high)
+                                       : Qt.rect(0, 0, 0, 0)
     }
 
     ShaderEffectSource {

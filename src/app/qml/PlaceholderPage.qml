@@ -14,8 +14,8 @@ Item {
     signal actionChosen()
 
     Text {
-        x: Theme.size.panelPaddingH
-        y: Theme.size.panelPaddingV
+        x: Theme.size.pagePaddingH
+        y: Theme.size.pagePaddingV
         textFormat: Text.PlainText
         text: page.title
         color: Theme.colors.textPrimary
@@ -25,7 +25,7 @@ Item {
 
     Column {
         anchors.centerIn: parent
-        width: Math.min(summaryText.implicitWidth, page.width - 2 * Theme.size.panelPaddingH)
+        width: Math.min(summaryText.implicitWidth, page.width - 2 * Theme.size.pagePaddingH)
         spacing: Theme.space.lg
 
         Icon {

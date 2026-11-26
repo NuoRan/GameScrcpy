@@ -48,9 +48,9 @@ Item {
     Row {
         id: header
 
-        x: Theme.size.panelPaddingH
-        y: Theme.size.panelPaddingV
-        width: page.width - 2 * Theme.size.panelPaddingH
+        x: Theme.size.pagePaddingH
+        y: Theme.size.pagePaddingV
+        width: page.width - 2 * Theme.size.pagePaddingH
         spacing: Theme.space.md
 
         Tile {
@@ -90,10 +90,10 @@ Item {
 
     UiPanelView {
         objectName: "extensionPageView"
-        x: Theme.size.panelPaddingH - Theme.space.lg
+        x: Theme.size.pagePaddingH - Theme.space.lg
         y: header.y + header.height + Theme.space.lg
         width: Math.min(page.width - 2 * x, Theme.size.readableWidth)
-        height: Math.max(0, page.height - y - Theme.size.panelPaddingV)
+        height: Math.max(0, page.height - y - Theme.size.pagePaddingV)
         visible: !page.gone
         entry: page.panel
         waitingFor: page.installed !== null ? page.installed.name : ""
@@ -102,7 +102,7 @@ Item {
 
     Text {
         objectName: "extensionPageGone"
-        x: Theme.size.panelPaddingH
+        x: Theme.size.pagePaddingH
         y: header.y + header.height + Theme.space.lg
         width: Math.min(page.width - 2 * x, Theme.size.readableWidth)
         visible: page.gone

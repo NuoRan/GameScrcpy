@@ -72,7 +72,7 @@ Item {
             textFormat: Text.PlainText
             text: part.label
             color: part.hot ? Theme.colors.textPrimary : Theme.colors.textSecondary
-            font.pixelSize: Theme.type.caption.size
+            font.pixelSize: Theme.type.cap.size
             font.weight: part.hot ? Font.DemiBold : Font.Normal
         }
     }
@@ -169,7 +169,7 @@ Item {
                 x: art.drop.x - width / 2
                 y: art.drop.y - height / 2
                 visible: art.stage === "drag"
-                width: Theme.size.keyHintRound + Theme.space.sm
+                width: Theme.size.keyCap + Theme.space.sm
                 height: width
                 radius: width / 2
                 color: Theme.colors.accentGlow
@@ -186,8 +186,7 @@ Item {
                 shape: "tap"
                 text: art.stage === "capture" ? "" : "J"
                 iconName: art.stage === "capture" ? "keyboard" : ""
-                border.color: art.stage === "capture" ? Theme.colors.accent : Theme.colors.keyHintStroke
-                border.width: art.stage === "capture" ? Theme.size.focusRing : Theme.size.stroke
+                selected: art.stage === "capture"
             }
 
             Rectangle {
@@ -214,7 +213,7 @@ Item {
                         textFormat: Text.PlainText
                         text: qsTr("Press a key")
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.caption.size
+                        font.pixelSize: Theme.type.cap.size
                         font.weight: Font.DemiBold
                     }
 
@@ -262,7 +261,7 @@ Item {
                     textFormat: Text.PlainText
                     text: qsTr("My MOBA keys")
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.caption.size
+                    font.pixelSize: Theme.type.cap.size
                     font.weight: Font.DemiBold
                 }
 
@@ -305,7 +304,7 @@ Item {
 
                 anchors.centerIn: parent
                 width: modeRow.implicitWidth + 2 * Theme.space.xxs
-                height: Theme.size.controlSmall - Theme.space.xs
+                height: Theme.size.buttonSmall - Theme.space.xs
                 radius: height / 2
                 color: Theme.colors.bgSunken
                 border.width: Theme.size.stroke
@@ -361,7 +360,7 @@ Item {
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     width: doneText.implicitWidth + 2 * Theme.space.md
-                    height: Theme.size.controlSmall - Theme.space.xs
+                    height: Theme.size.buttonSmall - Theme.space.xs
                     radius: Theme.radius.md
                     color: Theme.colors.accent
 
@@ -427,7 +426,7 @@ Item {
                             anchors.bottom: parent.bottom
                             visible: tab.index === 0
                             width: parent.width
-                            height: Theme.size.tabIndicator
+                            height: Theme.size.underline
                             radius: height / 2
                             color: Theme.colors.accent
                         }

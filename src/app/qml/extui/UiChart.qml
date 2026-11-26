@@ -103,7 +103,7 @@ Item {
             })
         }
         ctx.fillStyle = Theme.colors.textTertiary
-        ctx.font = Theme.type.caption.size + "px \"" + fontProbe.family + "\""
+        ctx.font = Theme.type.cap.size + "px \"" + fontProbe.family + "\""
         ctx.textBaseline = "top"
         ctx.fillText(chart.shortNumber(high), Theme.space.xxs, yOf(high) + Theme.space.xxs)
         ctx.textBaseline = "bottom"
@@ -143,7 +143,7 @@ Item {
         textFormat: Text.PlainText
         text: chart.title
         color: Theme.colors.textSecondary
-        font.pixelSize: Theme.type.caption.size
+        font.pixelSize: Theme.type.cap.size
         font.weight: Font.Medium
         elide: Text.ElideRight
     }
@@ -191,7 +191,7 @@ Item {
                     textFormat: Text.PlainText
                     text: key.modelData.title ?? ""
                     color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
+                    font.pixelSize: Theme.type.cap.size
                 }
             }
         }

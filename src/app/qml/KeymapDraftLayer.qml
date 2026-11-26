@@ -36,7 +36,7 @@ Item {
             property point moved
             property bool dragging: false
 
-            readonly property real ring: Math.max(Theme.size.keyHintRound, 2 * Math.max(modelData.rx, modelData.ry))
+            readonly property real ring: Math.max(Theme.size.keyCap, 2 * Math.max(modelData.rx, modelData.ry))
 
             objectName: "keymapDraft"
             x: draftLayer.stage.x + modelData.x + moved.x - ring / 2
@@ -72,7 +72,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
                 color: Theme.colors.keyHintText
-                font.pixelSize: Theme.type.caption.size
+                font.pixelSize: Theme.type.cap.size
                 font.weight: Font.DemiBold
             }
 
@@ -131,7 +131,7 @@ Item {
                         textFormat: Text.PlainText
                         text: draft.modelData.name !== "" ? draft.modelData.name : draft.modelData.type
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.caption.size
+                        font.pixelSize: Theme.type.cap.size
                     }
 
                     Row {

@@ -128,7 +128,7 @@ Column {
                     readonly property bool bounded: entry.modelData.bounded === true
                     readonly property real shown: Number(entry.value ?? 0)
 
-                    implicitHeight: Theme.size.control
+                    implicitHeight: Theme.size.button
 
                     Slider {
                         id: slider
@@ -286,7 +286,7 @@ Column {
                 id: colorEditor
 
                 Item {
-                    implicitHeight: Theme.size.control
+                    implicitHeight: Theme.size.button
 
                     Rectangle {
                         id: swatch

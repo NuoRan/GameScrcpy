@@ -134,7 +134,7 @@ Item {
         visible: text !== ""
         textFormat: Text.PlainText
         color: Theme.colors.textSecondary
-        font.pixelSize: Theme.type.caption.size
+        font.pixelSize: Theme.type.cap.size
         font.weight: Font.Medium
         wrapMode: Text.Wrap
     }
@@ -298,12 +298,12 @@ Item {
                 text: words.marked ? UiMarkdown.styled(root.node?.text ?? "", String(Theme.colors.accentText))
                                    : root.node?.text ?? ""
                 color: root.toneColor(root.node?.tone ?? "normal", words.look === "caption")
-                font.pixelSize: words.look === "heading" ? Theme.type.heading.size
-                                                        : words.look === "caption" ? Theme.type.caption.size
+                font.pixelSize: words.look === "heading" ? Theme.type.head.size
+                                                        : words.look === "caption" ? Theme.type.cap.size
                                                                                    : Theme.type.body.size
-                font.weight: words.look === "heading" ? Theme.type.heading.weight : Font.Normal
-                lineHeight: words.look === "caption" ? Theme.type.caption.lineHeight
-                                                     : words.look === "heading" ? Theme.type.heading.lineHeight
+                font.weight: words.look === "heading" ? Theme.type.head.weight : Font.Normal
+                lineHeight: words.look === "caption" ? Theme.type.cap.lineHeight
+                                                     : words.look === "heading" ? Theme.type.head.lineHeight
                                                                                : Theme.type.body.lineHeight
                 lineHeightMode: Text.FixedHeight
                 wrapMode: Text.Wrap
@@ -530,7 +530,7 @@ Item {
         id: sliderPart
 
         Item {
-            implicitWidth: Math.max(Theme.size.sliderWidth + Theme.space.md + Theme.size.sliderValue,
+            implicitWidth: Math.max(Theme.size.fieldWidth + Theme.space.md + Theme.size.sliderValue,
                                     sliderTitle.implicitWidth)
             implicitHeight: sliderColumn.implicitHeight
 
@@ -654,7 +654,7 @@ Item {
             readonly property real amount: root.node?.value ?? -1
             readonly property bool known: bar.amount >= 0
 
-            implicitWidth: Theme.size.sliderWidth
+            implicitWidth: Theme.size.fieldWidth
             implicitHeight: progressColumn.implicitHeight
 
             Accessible.role: Accessible.ProgressBar
@@ -679,7 +679,7 @@ Item {
                         text: root.title
                         elide: Text.ElideRight
                         color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.caption.size
+                        font.pixelSize: Theme.type.cap.size
                         font.weight: Font.Medium
                     }
 
@@ -692,7 +692,7 @@ Item {
                         text: qsTr("%1%").arg(Math.round(bar.amount * 100))
                         color: Theme.colors.textSecondary
                         font.family: Theme.type.monoFamily
-                        font.pixelSize: Theme.type.caption.size
+                        font.pixelSize: Theme.type.cap.size
                     }
                 }
 
@@ -813,7 +813,7 @@ Item {
                     textFormat: Text.PlainText
                     text: root.node?.subtitle ?? ""
                     color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
+                    font.pixelSize: Theme.type.cap.size
                     elide: Text.ElideRight
                 }
             }
@@ -858,7 +858,7 @@ Item {
             readonly property int stepCount: (root.node?.steps ?? []).length
 
             implicitWidth: stepCount * Theme.size.stepWidth
-            implicitHeight: stepCount > 0 ? Theme.size.stepDot + Theme.space.sm + Theme.type.caption.lineHeight : 0
+            implicitHeight: stepCount > 0 ? Theme.size.stepDot + Theme.space.sm + Theme.type.cap.lineHeight : 0
             steps: root.node?.steps ?? []
             current: root.node?.current ?? 0
             failed: root.node?.failed === true
@@ -923,7 +923,7 @@ Item {
                     textFormat: Text.PlainText
                     text: cell.isKey ? cell.row.key ?? "" : cell.row.value ?? ""
                     color: cell.isKey ? Theme.colors.textTertiary : Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.caption.size
+                    font.pixelSize: Theme.type.cap.size
                     wrapMode: cell.isKey ? Text.NoWrap : Text.Wrap
                     elide: cell.isKey ? Text.ElideRight : Text.ElideNone
                 }

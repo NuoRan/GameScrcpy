@@ -51,8 +51,6 @@ SettingsSheet {
               ? [qsTr("Extension"), sheet.entry.version, sheet.entry.builtin ? qsTr("Built-in") : (sheet.entry.authors ?? "")]
                 .filter(part => part !== "").join(" · ")
               : ""
-    statusText: ExtensionHost.addOnProblem !== "" ? qsTr("Not saved") : ""
-    statusTone: "bad"
     iconName: ExtensionLook.icon(sheet.lead)
     tone: ExtensionLook.tone(sheet.lead)
     alternativeText: qsTr("Restore defaults")

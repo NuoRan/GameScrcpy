@@ -527,14 +527,14 @@ Item {
                     objectName: "onErrorStop"
                     text: qsTr("Stop")
                     checked: settings.task === null || settings.task.onError !== "retry"
-                    onClicked: TaskLibrary.setOption(settings.task.id, "onError", "stop")
+                    onToggled: TaskLibrary.setOption(settings.task.id, "onError", "stop")
                 }
 
                 RadioButton {
                     objectName: "onErrorRetry"
                     text: qsTr("Retry once")
                     checked: settings.task !== null && settings.task.onError === "retry"
-                    onClicked: TaskLibrary.setOption(settings.task.id, "onError", "retry")
+                    onToggled: TaskLibrary.setOption(settings.task.id, "onError", "retry")
                 }
             }
 

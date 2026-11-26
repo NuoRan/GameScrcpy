@@ -76,7 +76,7 @@ FocusScope {
         NumberAnimation {
             duration: Theme.motion.base
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: side.shown ? Theme.motion.emphasized : Theme.motion.exit
+            easing.bezierCurve: side.shown ? Theme.motion.standard : Theme.motion.exit
         }
     }
 
@@ -132,7 +132,7 @@ FocusScope {
         id: header
 
         width: parent.width
-        height: Theme.size.toolbar
+        height: Theme.size.capsule
 
         T.AbstractButton {
             id: titleButton
@@ -144,7 +144,7 @@ FocusScope {
             x: Theme.space.xs
             anchors.verticalCenter: parent.verticalCenter
             width: Math.max(0, closeButton.x - titleButton.x - Theme.space.xs)
-            height: Theme.size.toolbarButton
+            height: Theme.size.capsuleButton
             hoverEnabled: true
             focusPolicy: Qt.TabFocus
             enabled: side.panels.length > 1
@@ -205,7 +205,7 @@ FocusScope {
                             textFormat: Text.PlainText
                             text: side.entry !== null ? side.entry.extensionName : ""
                             color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.caption.size
+                            font.pixelSize: Theme.type.cap.size
                             elide: Text.ElideRight
                         }
                     }

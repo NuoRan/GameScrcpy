@@ -32,8 +32,8 @@ Item {
     readonly property int inset: compact ? 0 : Theme.size.settingRowPaddingH
     readonly property int lead: blocked ? 0 : nested ? Theme.size.settingNest : inset
     readonly property int padding: compact ? Theme.size.settingCompactPaddingV : Theme.size.settingRowPaddingV
-    readonly property int minimum: compact ? Theme.size.settingCompact : blocked ? Theme.size.settingBlockRow
-                                                                                : Theme.size.settingRow
+    readonly property int baseHeight: compact ? Theme.size.settingCompact : blocked ? Theme.size.settingBlockRow
+                                                                                   : Theme.size.settingRow
     readonly property bool explainedInline: highlight !== "" && description !== ""
     readonly property bool stacked: !headless && (stack || belowArea.visibleChildren.length > 0)
     readonly property real controlWidth: compact ? trailing.implicitWidth
@@ -72,7 +72,7 @@ Item {
                     ? row.padding + headHeight + Theme.space.md - Theme.space.xxs
                       + (stack ? trailing.implicitHeight : 0) + (belowArea.visibleChildren.length > 0 ? belowArea.implicitHeight : 0)
                       + row.padding
-                    : Math.max(row.minimum, headHeight + 2 * row.padding)
+                    : Math.max(row.baseHeight, headHeight + 2 * row.padding)
 
     Accessible.role: Accessible.Grouping
     Accessible.name: title

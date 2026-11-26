@@ -33,7 +33,7 @@ Item {
     }
 
     function sync() {
-        if (approval.visible || confirm.visible)
+        if (approval.visible || runConfirm.visible)
             return
         if (McpServer.approval !== "") {
             approval.client = McpServer.approval
@@ -42,10 +42,10 @@ Item {
             return
         }
         if (McpServer.confirmation.id !== undefined) {
-            confirm.shown = McpServer.confirmation
-            confirm.answered = false
+            runConfirm.shown = McpServer.confirmation
+            runConfirm.answered = false
             quiet.checkState = Qt.Unchecked
-            confirm.open()
+            runConfirm.open()
         }
     }
 
@@ -80,8 +80,8 @@ Item {
         }
 
         function onConfirmationChanged() {
-            if (confirm.visible && !confirm.answered && McpServer.confirmation.id !== confirm.shown.id)
-                confirm.close()
+            if (runConfirm.visible && !runConfirm.answered && McpServer.confirmation.id !== runConfirm.shown.id)
+                runConfirm.close()
             Qt.callLater(prompts.sync)
         }
 
@@ -477,58 +477,58 @@ Item {
     }
 
     Dialog {
-        id: confirm
+        id: runConfirm
 
         property var shown: ({})
         property bool answered: false
-        readonly property string kind: confirm.shown.kind ?? ""
-        readonly property bool applying: confirm.kind === "apply"
-        readonly property bool running: confirm.kind === "run"
-        readonly property bool recording: confirm.kind === "record"
-        readonly property bool tooling: confirm.kind === "tool"
-        readonly property var files: confirm.shown.files ?? []
-        readonly property int conflicts: confirm.shown.conflicts ?? 0
-        readonly property real bodyLimit: (confirm.parent ? confirm.parent.height : 0) - 2 * Theme.space.x4
-                                          - confirm.implicitHeaderHeight - confirm.implicitFooterHeight
-                                          - confirm.topPadding - confirm.bottomPadding
+        readonly property string kind: runConfirm.shown.kind ?? ""
+        readonly property bool applying: runConfirm.kind === "apply"
+        readonly property bool running: runConfirm.kind === "run"
+        readonly property bool recording: runConfirm.kind === "record"
+        readonly property bool tooling: runConfirm.kind === "tool"
+        readonly property var files: runConfirm.shown.files ?? []
+        readonly property int conflicts: runConfirm.shown.conflicts ?? 0
+        readonly property real bodyLimit: (runConfirm.parent ? runConfirm.parent.height : 0) - 2 * Theme.space.x4
+                                          - runConfirm.implicitHeaderHeight - runConfirm.implicitFooterHeight
+                                          - runConfirm.topPadding - runConfirm.bottomPadding
 
         objectName: "mcpConfirm"
-        iconName: confirm.applying ? "pencil" : confirm.recording ? "record" : confirm.tooling ? "puzzle" : "terminal"
+        iconName: runConfirm.applying ? "pencil" : runConfirm.recording ? "record" : runConfirm.tooling ? "puzzle" : "terminal"
         tone: "violet"
         implicitWidth: Theme.size.mcpConfirmDialog
-        title: prompts.questionOf(confirm.shown)
-        subtitle: confirm.applying ? qsTr("Through MCP · %n file(s)", "", confirm.files.length)
-                  : confirm.running || confirm.tooling
-                    ? qsTr("Through MCP · %n second(s) at most", "", confirm.shown.seconds ?? 60)
+        title: prompts.questionOf(runConfirm.shown)
+        subtitle: runConfirm.applying ? qsTr("Through MCP · %n file(s)", "", runConfirm.files.length)
+                  : runConfirm.running || runConfirm.tooling
+                    ? qsTr("Through MCP · %n second(s) at most", "", runConfirm.shown.seconds ?? 60)
                     : qsTr("Through MCP")
-        acceptText: confirm.applying ? qsTr("Save the changes")
-                    : confirm.recording ? qsTr("Start recording")
+        acceptText: runConfirm.applying ? qsTr("Save the changes")
+                    : runConfirm.recording ? qsTr("Start recording")
                     : qsTr("Run")
         rejectText: qsTr("Refuse")
-        alternativeText: confirm.applying ? qsTr("View the draft") : ""
+        alternativeText: runConfirm.applying ? qsTr("View the draft") : ""
         alternativeIcon: "diff"
         alternativeCloses: false
         onAccepted: {
-            confirm.answered = true
-            McpServer.answer(confirm.shown.id, true, (confirm.running || confirm.tooling) && quiet.checked)
+            runConfirm.answered = true
+            McpServer.answer(runConfirm.shown.id, true, (runConfirm.running || runConfirm.tooling) && quiet.checked)
         }
         onRejected: {
-            confirm.answered = true
-            McpServer.answer(confirm.shown.id, false)
+            runConfirm.answered = true
+            McpServer.answer(runConfirm.shown.id, false)
         }
-        onAlternativeChosen: prompts.showDraft(confirm.shown.client ?? "", confirm.shown.target ?? "", true)
+        onAlternativeChosen: prompts.showDraft(runConfirm.shown.client ?? "", runConfirm.shown.target ?? "", true)
         onClosed: {
-            if (!confirm.answered && McpServer.confirmation.id === confirm.shown.id)
-                McpServer.answer(confirm.shown.id, false)
+            if (!runConfirm.answered && McpServer.confirmation.id === runConfirm.shown.id)
+                McpServer.answer(runConfirm.shown.id, false)
             Qt.callLater(prompts.sync)
         }
 
         Flickable {
             id: scroller
 
-            width: confirm.availableWidth
+            width: runConfirm.availableWidth
             height: implicitHeight
-            implicitHeight: Math.max(0, Math.min(body.implicitHeight, confirm.bodyLimit))
+            implicitHeight: Math.max(0, Math.min(body.implicitHeight, runConfirm.bodyLimit))
             contentWidth: width
             contentHeight: body.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
@@ -545,10 +545,10 @@ Item {
                 Text {
                     objectName: "mcpConflicts"
                     width: parent.width
-                    visible: confirm.applying && confirm.conflicts > 0
+                    visible: runConfirm.applying && runConfirm.conflicts > 0
                     textFormat: Text.PlainText
                     text: qsTr("%n file(s) changed in GameScrcpy after the AI made its draft; saving replaces them with the draft.", "",
-                               confirm.conflicts)
+                               runConfirm.conflicts)
                     color: Theme.colors.warningText
                     font: Theme.type.cap.font
                     wrapMode: Text.Wrap
@@ -557,11 +557,11 @@ Item {
                 Column {
                     objectName: "mcpFiles"
                     width: parent.width
-                    visible: confirm.applying
+                    visible: runConfirm.applying
                     spacing: Theme.space.sm - Theme.space.xxs
 
                     Repeater {
-                        model: confirm.files
+                        model: runConfirm.files
 
                         delegate: FileLine {
                             id: confirmFile
@@ -577,10 +577,10 @@ Item {
 
                 Text {
                     width: parent.width
-                    visible: confirm.recording
+                    visible: runConfirm.recording
                     textFormat: Text.PlainText
                     text: qsTr("It records like the record button of the mirror window. %1 can stop it and try its logic on the recording.")
-                          .arg(confirm.shown.client ?? "")
+                          .arg(runConfirm.shown.client ?? "")
                     color: Theme.colors.textSecondary
                     font: Theme.type.text13.font
                     wrapMode: Text.Wrap
@@ -588,10 +588,10 @@ Item {
 
                 Text {
                     width: parent.width
-                    visible: confirm.running && (confirm.shown.functionName ?? "") !== ""
+                    visible: runConfirm.running && (runConfirm.shown.functionName ?? "") !== ""
                     textFormat: Text.PlainText
-                    text: qsTr("Runs the function %1 from the logic of %2 (%3):").arg(confirm.shown.functionName ?? "")
-                          .arg(confirm.shown.profile ?? "").arg(confirm.shown.file ?? "")
+                    text: qsTr("Runs the function %1 from the logic of %2 (%3):").arg(runConfirm.shown.functionName ?? "")
+                          .arg(runConfirm.shown.profile ?? "").arg(runConfirm.shown.file ?? "")
                     color: Theme.colors.textSecondary
                     font: Theme.type.text13.font
                     wrapMode: Text.Wrap
@@ -600,9 +600,9 @@ Item {
                 Text {
                     objectName: "mcpToolDescription"
                     width: parent.width
-                    visible: confirm.tooling
+                    visible: runConfirm.tooling
                     textFormat: Text.PlainText
-                    text: qsTr("The extension says the tool does this: %1").arg(confirm.shown.description ?? "")
+                    text: qsTr("The extension says the tool does this: %1").arg(runConfirm.shown.description ?? "")
                     color: Theme.colors.textSecondary
                     font: Theme.type.text13.font
                     wrapMode: Text.Wrap
@@ -610,10 +610,10 @@ Item {
 
                 Text {
                     width: parent.width
-                    visible: confirm.tooling
+                    visible: runConfirm.tooling
                     textFormat: Text.PlainText
                     text: qsTr("Its logic runs in the extension's sandbox and may act on your phones. %1 gives it:")
-                          .arg(confirm.shown.client ?? "")
+                          .arg(runConfirm.shown.client ?? "")
                     color: Theme.colors.textSecondary
                     font: Theme.type.text13.font
                     wrapMode: Text.Wrap
@@ -622,7 +622,7 @@ Item {
                 Rectangle {
                     width: parent.width
                     height: code.implicitHeight + 2 * Theme.space.sm + Theme.space.xxs
-                    visible: confirm.running || confirm.tooling
+                    visible: runConfirm.running || runConfirm.tooling
                     radius: Theme.radius.thumb
                     color: Theme.glass.codeBg
 
@@ -636,7 +636,7 @@ Item {
                         readOnly: true
                         selectByMouse: true
                         textFormat: TextEdit.PlainText
-                        text: confirm.tooling ? (confirm.shown.arguments ?? "") : (confirm.shown.code ?? "")
+                        text: runConfirm.tooling ? (runConfirm.shown.arguments ?? "") : (runConfirm.shown.code ?? "")
                         color: Theme.colors.textPrimary
                         selectionColor: Theme.colors.accentLine
                         selectedTextColor: Theme.colors.textPrimary
@@ -649,8 +649,8 @@ Item {
                     id: quiet
 
                     objectName: "mcpQuiet"
-                    visible: (confirm.running || confirm.tooling) && confirm.shown.quiet === true
-                    text: confirm.tooling ? qsTr("Don't ask again for this tool until GameScrcpy closes")
+                    visible: (runConfirm.running || runConfirm.tooling) && runConfirm.shown.quiet === true
+                    text: runConfirm.tooling ? qsTr("Don't ask again for this tool until GameScrcpy closes")
                                           : qsTr("Don't ask again for this phone until GameScrcpy closes")
                     onToggled: on => checkState = on ? Qt.Checked : Qt.Unchecked
                 }

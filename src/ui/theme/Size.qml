@@ -213,6 +213,32 @@ QtObject {
     final readonly property int guideCableHeight: 260
     final readonly property int guidePhoneWidth: 150
     final readonly property int guidePhoneHeight: 250
+    final readonly property int guidePhoneBezel: 6
+    final readonly property int guideDot: 6
+    final readonly property int guideDotActive: 20
+    final readonly property int guideTile: 32
+    final readonly property int guideRow: 34
+    final readonly property int guideBar: 8
+    final readonly property int guideToggleWidth: 28
+    final readonly property int guideToggleHeight: 16
+    final readonly property int guideToggleKnob: 12
+    final readonly property int guideRipple: 40
+    final readonly property int guidePulse: 76
+    final readonly property int guideWindowWidth: 256
+    final readonly property int guideWindowHeight: 156
+    final readonly property int guideHandsetWidth: 136
+    final readonly property int guideHandsetHeight: 66
+    final readonly property int guideCable: 44
+    final readonly property int phoneWidth: 44
+    final readonly property int phoneHeight: 76
+    final readonly property int keyHintTag: 16
+    final readonly property int keyHintTagIcon: 10
+    final readonly property int keyHintRing: 2
+    final readonly property int helpMarker: 22
+    final readonly property int helpMajorGap: 46
+    final readonly property int componentTile: 64
+    final readonly property int tourArtSpread: 64
+    final readonly property int tourArtMargin: 48
     final readonly property int badgePadding: 4
     final readonly property int kbd: 20
     final readonly property int kbdPadding: 5
@@ -299,6 +325,9 @@ QtObject {
     final readonly property int workbenchBottom: 220
     final readonly property int canvasTools: 40
     final readonly property int workbenchGap: 8
+    final readonly property int bpFitMargin: 48
+    final readonly property int bpBubbleIndent: 48
+    final readonly property int fieldGlow: 3
     final readonly property int bpArrow: 8
     final readonly property int bpChip: 20
     final readonly property int bpChipMax: 140
@@ -454,6 +483,16 @@ QtObject {
     final readonly property int extensionDescription: 34
     final readonly property int extensionDescriptionLine: 17
     final readonly property int extensionDetails: 600
+    final readonly property int extensionPanel: 320
+    final readonly property int extensionPanelMin: 240
+    final readonly property int extensionPanelMax: 480
+    final readonly property int extensionStatusBar: 48
+    final readonly property int readableWidth: 960
+    final readonly property int numberFieldWide: 112
+    final readonly property int sliderValue: 52
+    final readonly property int stepWidth: 104
+    final readonly property int stepDot: 20
+    final readonly property int dialogMargin: 64
     final readonly property int detailsLine: 19
 
     final readonly property int mirrorBar: 40

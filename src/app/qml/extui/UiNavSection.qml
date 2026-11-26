@@ -11,7 +11,7 @@ Column {
     property var pages: []
     property string currentId: ""
     property bool active: false
-    property real maximumHeight: Theme.size.navItemHeight
+    property real maximumHeight: Theme.size.railItemHeight
 
     signal picked(var entry)
 
@@ -24,7 +24,7 @@ Column {
 
     Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
-        width: Theme.size.navItemWidth / 2
+        width: Theme.size.railItemWidth / 2
         height: Theme.size.stroke
         color: Theme.colors.strokeSubtle
     }
@@ -32,7 +32,7 @@ Column {
     Text {
         id: heading
 
-        width: Theme.size.navItemWidth
+        width: Theme.size.railItemWidth
         horizontalAlignment: Text.AlignHCenter
         textFormat: Text.PlainText
         text: qsTr("Extensions")
@@ -45,9 +45,9 @@ Column {
     Flickable {
         id: scroller
 
-        width: Theme.size.navItemWidth
+        width: Theme.size.railItemWidth
         height: Math.min(items.implicitHeight,
-                         Math.max(Theme.size.navItemHeight, section.maximumHeight - heading.implicitHeight
+                         Math.max(Theme.size.railItemHeight, section.maximumHeight - heading.implicitHeight
                                   - Theme.size.stroke - 2 * section.spacing))
         contentWidth: width
         contentHeight: items.implicitHeight
@@ -85,7 +85,7 @@ Column {
                         font: item.font
                         text: item.modelData.title
                         elide: Qt.ElideRight
-                        elideWidth: Theme.size.navItemWidth - Theme.space.xs
+                        elideWidth: Theme.size.railItemWidth - Theme.space.xs
                     }
 
                     Tooltip {

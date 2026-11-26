@@ -1217,16 +1217,16 @@ Item {
     }
 
     Item {
-        id: detail
+        id: detailPane
 
         readonly property var entry: page.chosenEntry
-        readonly property var users: detail.entry !== null ? page.usersOf(detail.entry.id) : []
-        readonly property var others: detail.entry !== null ? page.mirrors.filter(mirror => mirror.profileId !== detail.entry.id) : []
-        readonly property var stats: detail.entry !== null ? ProfileLibrary.stats[detail.entry.id] ?? ({}) : ({})
-        readonly property var editOn: detail.users.length > 0 ? detail.users[0]
+        readonly property var users: detailPane.entry !== null ? page.usersOf(detailPane.entry.id) : []
+        readonly property var others: detailPane.entry !== null ? page.mirrors.filter(mirror => mirror.profileId !== detailPane.entry.id) : []
+        readonly property var stats: detailPane.entry !== null ? ProfileLibrary.stats[detailPane.entry.id] ?? ({}) : ({})
+        readonly property var editOn: detailPane.users.length > 0 ? detailPane.users[0]
                                       : page.mirrors.length > 0 ? page.mirrors[0] : null
-        readonly property bool usable: detail.entry !== null && detail.entry.error === ""
-        readonly property string draftBy: detail.entry !== null ? McpServer.draftProfiles[detail.entry.id] ?? "" : ""
+        readonly property bool usable: detailPane.entry !== null && detailPane.entry.error === ""
+        readonly property string draftBy: detailPane.entry !== null ? McpServer.draftProfiles[detailPane.entry.id] ?? "" : ""
 
         objectName: "profileDetail"
         anchors.right: parent.right
@@ -1263,8 +1263,8 @@ Item {
                     width: parent.width
                     height: Theme.size.profileDetailThumb
                     radius: Theme.radius.lg
-                    visible: detail.usable
-                    entry: detail.entry
+                    visible: detailPane.usable
+                    entry: detailPane.entry
                 }
 
                 Column {
@@ -1279,7 +1279,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - detailMore.width - Theme.space.sm
                             textFormat: Text.PlainText
-                            text: detail.entry !== null ? detail.entry.displayName ?? detail.entry.name : ""
+                            text: detailPane.entry !== null ? detailPane.entry.displayName ?? detailPane.entry.name : ""
                             elide: Text.ElideRight
                             color: Theme.colors.textPrimary
                             font: Theme.type.title.font
@@ -1295,8 +1295,8 @@ Item {
                             iconName: "dots"
                             description: qsTr("More")
                             toolTip: description
-                            enabled: detail.entry !== null
-                            onClicked: page.openMenu(detail.entry, detailMore, Qt.point(detailMore.width, detailMore.height))
+                            enabled: detailPane.entry !== null
+                            onClicked: page.openMenu(detailPane.entry, detailMore, Qt.point(detailMore.width, detailMore.height))
                         }
                     }
 
@@ -1304,20 +1304,20 @@ Item {
                         width: parent.width
                         topPadding: Theme.space.xxs + Theme.size.stroke
                         textFormat: Text.PlainText
-                        text: detail.entry !== null ? (detail.usable ? page.detailText(detail.entry)
-                                                                     : detail.entry.error) : ""
+                        text: detailPane.entry !== null ? (detailPane.usable ? page.detailText(detailPane.entry)
+                                                                     : detailPane.entry.error) : ""
                         wrapMode: Text.Wrap
-                        color: detail.usable ? Theme.colors.textTertiary : Theme.colors.dangerText
+                        color: detailPane.usable ? Theme.colors.textTertiary : Theme.colors.dangerText
                         font: Theme.type.cap.font
                     }
                 }
 
                 LabelRow {
-                    visible: page.mirrors.length > 0 && detail.usable
+                    visible: page.mirrors.length > 0 && detailPane.usable
                     label: qsTr("Apply to")
 
                     Repeater {
-                        model: detail.users
+                        model: detailPane.users
 
                         delegate: Chip {
                             required property var modelData
@@ -1331,7 +1331,7 @@ Item {
                     }
 
                     Repeater {
-                        model: detail.others
+                        model: detailPane.others
 
                         delegate: Button {
                             required property var modelData
@@ -1340,23 +1340,23 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             tiny: true
                             text: qsTr("Apply to %1").arg(modelData.name)
-                            onClicked: DeviceManager.useProfile(modelData.serial, detail.entry.id)
+                            onClicked: DeviceManager.useProfile(modelData.serial, detailPane.entry.id)
                         }
                     }
                 }
 
                 LabelRow {
-                    visible: detail.usable
+                    visible: detailPane.usable
                     label: qsTr("Linked game")
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - linkButton.width - parent.spacing
+                        width: parent.width - linkButton.width - Theme.space.sm
                         textFormat: Text.PlainText
-                        text: detail.entry !== null && detail.entry.app !== "" ? detail.entry.app : qsTr("No game linked")
+                        text: detailPane.entry !== null && detailPane.entry.app !== "" ? detailPane.entry.app : qsTr("No game linked")
                         elide: Text.ElideMiddle
                         color: Theme.colors.textSecondary
-                        font: detail.entry !== null && detail.entry.app !== "" ? Theme.type.monoSmall.font : Theme.type.small.font
+                        font: detailPane.entry !== null && detailPane.entry.app !== "" ? Theme.type.monoSmall.font : Theme.type.small.font
                     }
 
                     Button {
@@ -1364,7 +1364,7 @@ Item {
 
                         objectName: "detailLink"
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: detail.entry !== null && !detail.entry.readOnly
+                        visible: detailPane.entry !== null && !detailPane.entry.readOnly
                         tiny: true
                         tone: "ghost"
                         iconName: "pencil"
@@ -1376,7 +1376,7 @@ Item {
                             id: linkMenu
 
                             Instantiator {
-                                model: detail.entry !== null ? page.runningApps(detail.entry.app) : []
+                                model: detailPane.entry !== null ? page.runningApps(detailPane.entry.app) : []
 
                                 delegate: MenuItem {
                                     id: linkItem
@@ -1385,7 +1385,7 @@ Item {
 
                                     iconName: "link"
                                     text: qsTr("Link to %1").arg(linkItem.modelData)
-                                    onTriggered: page.link(detail.entry, linkItem.modelData)
+                                    onTriggered: page.link(detailPane.entry, linkItem.modelData)
                                 }
 
                                 onObjectAdded: (index, object) => linkMenu.insertItem(index, object as Item)
@@ -1393,10 +1393,10 @@ Item {
                             }
 
                             MenuItem {
-                                enabled: detail.entry !== null && detail.entry.app !== ""
+                                enabled: detailPane.entry !== null && detailPane.entry.app !== ""
                                 iconName: "unlink"
                                 text: qsTr("Unlink the game")
-                                onTriggered: page.link(detail.entry, "")
+                                onTriggered: page.link(detailPane.entry, "")
                             }
                         }
                     }
@@ -1404,11 +1404,11 @@ Item {
 
                 LabelRow {
                     objectName: "patchedBy"
-                    visible: detail.usable && (detail.entry.patchedBy ?? []).length > 0
+                    visible: detailPane.usable && (detailPane.entry.patchedBy ?? []).length > 0
                     label: qsTr("Patches")
 
                     Repeater {
-                        model: detail.entry !== null ? detail.entry.patchedBy ?? [] : []
+                        model: detailPane.entry !== null ? detailPane.entry.patchedBy ?? [] : []
 
                         delegate: Chip {
                             required property string modelData
@@ -1416,8 +1416,8 @@ Item {
 
                             anchors.verticalCenter: parent.verticalCenter
                             iconName: "puzzle"
-                            text: (detail.entry.patchCounts ?? [])[index] !== undefined
-                                  ? qsTr("%1 · %n change(s)", "", (detail.entry.patchCounts ?? [])[index]).arg(modelData)
+                            text: (detailPane.entry.patchCounts ?? [])[index] !== undefined
+                                  ? qsTr("%1 · %n change(s)", "", (detailPane.entry.patchCounts ?? [])[index]).arg(modelData)
                                   : modelData
                         }
                     }
@@ -1426,10 +1426,10 @@ Item {
                 Text {
                     objectName: "userEdits"
                     width: parent.width
-                    visible: detail.entry !== null && detail.entry.readOnly && (detail.entry.userEdits ?? 0) > 0
+                    visible: detailPane.entry !== null && detailPane.entry.readOnly && (detailPane.entry.userEdits ?? 0) > 0
                     textFormat: Text.PlainText
-                    text: detail.entry !== null ? qsTr("From %1 · %2 · you changed %n item(s)", "", detail.entry.userEdits ?? 0)
-                                                  .arg(detail.entry.extensionName ?? "").arg(detail.entry.version ?? "") : ""
+                    text: detailPane.entry !== null ? qsTr("From %1 · %2 · you changed %n item(s)", "", detailPane.entry.userEdits ?? 0)
+                                                  .arg(detailPane.entry.extensionName ?? "").arg(detailPane.entry.version ?? "") : ""
                     wrapMode: Text.Wrap
                     color: Theme.colors.accentText
                     font: Theme.type.cap.font
@@ -1437,29 +1437,29 @@ Item {
 
                 InlineAlert {
                     width: parent.width
-                    visible: detail.usable && ((detail.entry.conflicts ?? []).length > 0
-                                               || (detail.entry.userPatchProblem ?? "") !== "")
+                    visible: detailPane.usable && ((detailPane.entry.conflicts ?? []).length > 0
+                                               || (detailPane.entry.userPatchProblem ?? "") !== "")
                     tone: "warn"
                     compact: true
-                    title: detail.entry === null ? ""
-                           : (detail.entry.conflicts ?? []).length > 0 ? page.conflictText(detail.entry.conflicts)
-                           : detail.entry.userPatchProblem ?? ""
+                    title: detailPane.entry === null ? ""
+                           : (detailPane.entry.conflicts ?? []).length > 0 ? page.conflictText(detailPane.entry.conflicts)
+                           : detailPane.entry.userPatchProblem ?? ""
                 }
 
                 InlineAlert {
                     width: parent.width
-                    visible: detail.draftBy !== ""
+                    visible: detailPane.draftBy !== ""
                     tone: "info"
                     compact: true
                     iconName: "sparkles"
-                    title: qsTr("%1's draft, not in effect yet").arg(detail.draftBy)
+                    title: qsTr("%1's draft, not in effect yet").arg(detailPane.draftBy)
                     actionText: qsTr("See the changes")
-                    onActionTriggered: DeviceManager.openDraftPreview("profile:" + detail.entry.id)
+                    onActionTriggered: DeviceManager.openDraftPreview("profile:" + detailPane.entry.id)
                 }
 
                 Card {
                     width: parent.width
-                    visible: detail.usable
+                    visible: detailPane.usable
                     topPadding: Theme.space.xs
                     bottomPadding: Theme.space.xs
                     leftPadding: Theme.space.sm - Theme.space.xxs
@@ -1472,32 +1472,32 @@ Item {
                             objectName: "detailPicture"
                             iconName: "image"
                             title: qsTr("Picture")
-                            note: detail.entry === null ? ""
-                                  : [qsTr("%n key(s)", "", detail.entry.controls ?? 0),
-                                     (detail.entry.conflicts ?? []).length > 0
-                                     ? qsTr("%n conflict(s)", "", (detail.entry.conflicts ?? []).length) : ""]
+                            note: detailPane.entry === null ? ""
+                                  : [qsTr("%n key(s)", "", detailPane.entry.controls ?? 0),
+                                     (detailPane.entry.conflicts ?? []).length > 0
+                                     ? qsTr("%n conflict(s)", "", (detailPane.entry.conflicts ?? []).length) : ""]
                                       .filter(part => part !== "").join(" · ")
-                            warn: detail.entry !== null && (detail.entry.conflicts ?? []).length > 0
-                            onClicked: page.edit(detail.entry, detail.editOn)
+                            warn: detailPane.entry !== null && (detailPane.entry.conflicts ?? []).length > 0
+                            onClicked: page.edit(detailPane.entry, detailPane.editOn)
                         }
 
                         DetailRow {
                             objectName: "detailLogic"
                             iconName: "workflow"
                             title: qsTr("Logic")
-                            note: detail.stats.logicFiles === undefined ? ""
-                                  : [qsTr("%n file(s)", "", detail.stats.logicFiles),
-                                     detail.stats.logicChanged > 0 ? qsTr("%n changed", "", detail.stats.logicChanged) : ""]
+                            note: detailPane.stats.logicFiles === undefined ? ""
+                                  : [qsTr("%n file(s)", "", detailPane.stats.logicFiles),
+                                     detailPane.stats.logicChanged > 0 ? qsTr("%n changed", "", detailPane.stats.logicChanged) : ""]
                                       .filter(part => part !== "").join(" · ")
-                            onClicked: page.openLogic(detail.entry)
+                            onClicked: page.openLogic(detailPane.entry)
                         }
 
                         DetailRow {
                             objectName: "detailVision"
                             iconName: "scan"
                             title: qsTr("Vision")
-                            note: detail.stats.resources === undefined ? "" : qsTr("%n resource(s)", "", detail.stats.resources)
-                            onClicked: page.openVision(detail.entry)
+                            note: detailPane.stats.resources === undefined ? "" : qsTr("%n resource(s)", "", detailPane.stats.resources)
+                            onClicked: page.openVision(detailPane.entry)
                         }
                     }
                 }
@@ -1519,25 +1519,25 @@ Item {
                 small: true
                 iconName: "pencil"
                 text: qsTr("Edit")
-                enabled: detail.usable
-                onClicked: page.edit(detail.entry, detail.editOn)
+                enabled: detailPane.usable
+                onClicked: page.edit(detailPane.entry, detailPane.editOn)
             }
 
             Button {
                 objectName: "duplicate"
                 small: true
                 iconName: "copy"
-                text: detail.entry !== null && detail.entry.readOnly === true ? qsTr("Copy to mine") : qsTr("Duplicate")
-                enabled: detail.usable
-                onClicked: page.duplicate(detail.entry)
+                text: detailPane.entry !== null && detailPane.entry.readOnly === true ? qsTr("Copy to mine") : qsTr("Duplicate")
+                enabled: detailPane.usable
+                onClicked: page.duplicate(detailPane.entry)
             }
 
             Button {
                 small: true
                 iconName: "share"
                 text: qsTr("Export…")
-                enabled: detail.usable
-                onClicked: page.startExport(detail.entry)
+                enabled: detailPane.usable
+                onClicked: page.startExport(detailPane.entry)
             }
         }
     }

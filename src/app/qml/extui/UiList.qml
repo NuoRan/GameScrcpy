@@ -40,7 +40,7 @@ Column {
             readonly property string subtitle: row.item.subtitle ?? ""
 
             width: list.width
-            implicitHeight: Math.max(Theme.size.listItem, body.implicitHeight + 2 * Theme.space.xs)
+            implicitHeight: Math.max(Theme.size.listRow, body.implicitHeight + 2 * Theme.space.xs)
             hoverEnabled: list.selectable
             focusPolicy: list.selectable ? Qt.TabFocus : Qt.NoFocus
             text: row.item.title ?? ""
@@ -113,7 +113,7 @@ Column {
                             textFormat: Text.PlainText
                             text: row.subtitle
                             color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.caption.size
+                            font.pixelSize: Theme.type.cap.size
                             elide: Text.ElideRight
                         }
                     }

@@ -775,7 +775,7 @@ Item {
     DeviceCommand { id: portraitCommand; command: "device.orientation.portrait" }
     DeviceCommand { id: landscapeCommand; command: "device.orientation.landscape" }
     DeviceCommand { id: screenCommand; command: "device.screenOff" }
-    DeviceCommand { id: muteCommand; command: "device.mute" }
+    DeviceCommand { id: muteState; command: "device.mute" }
     DeviceCommand { id: diagnosticsCommand; command: "device.diagnostics" }
     DeviceCommand { id: fullScreenCommand; command: "device.fullscreen" }
     DeviceCommand { id: miniCommand; command: "device.mini" }
@@ -1488,9 +1488,9 @@ Item {
             tier: "tight"
             capsule: true
             visible: overlay.shownAt("volume", floatingToolbar.compact, floatingToolbar.tight)
-            iconName: muteCommand.checked ? "volx" : "vol"
+            iconName: muteState.checked ? "volx" : "vol"
             text: qsTr("Volume")
-            enabled: muteCommand.enabled
+            enabled: muteState.enabled
             selected: volumePanel.visible
             onClicked: {
                 if (volumePanel.visible)
@@ -1505,7 +1505,7 @@ Item {
                 objectName: "volumePanel"
                 x: (volumeButton.width - width) / 2
                 y: volumeButton.height + overlay.capsuleDrop
-                muteCommand: muteCommand
+                muteCommand: muteState
                 volume: overlay.volume
                 onVolumeEdited: value => DeviceManager.setVolume(overlay.serial, value)
             }
@@ -1721,7 +1721,7 @@ Item {
         WidgetButton { id: quickSettingsWidget; key: "quickSettings"; commandState: quickSettingsCommand }
         WidgetButton { id: powerWidget; key: "power"; commandState: powerCommand }
         WidgetButton { id: wakeWidget; key: "wake"; commandState: wakeCommand }
-        WidgetButton { id: muteWidget; key: "mute"; commandState: muteCommand }
+        WidgetButton { id: muteWidget; key: "mute"; commandState: muteState }
         WidgetButton { id: screenshotWidget; key: "screenshot"; commandState: screenshotCommand }
         WidgetButton { id: screenshotCopyWidget; key: "screenshotCopy"; commandState: screenshotCopyCommand }
         WidgetButton { id: pixelPerfectWidget; key: "pixelPerfect"; commandState: pixelPerfectCommand }
@@ -1819,7 +1819,7 @@ Item {
                              && commandState.enabled
                 }
                 CommandMenuItem {
-                    commandState: muteCommand
+                    commandState: muteState
                     visible: overlay.hiddenByTier("mute", floatingToolbar.compact, floatingToolbar.tight) && commandState.enabled
                 }
                 MenuItem {

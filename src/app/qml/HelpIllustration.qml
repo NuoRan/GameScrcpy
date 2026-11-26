@@ -23,13 +23,9 @@ Item {
     Accessible.ignored: true
 
     component Box: Rectangle {
-        property real left
-        property real top
         property color stroke: art.line
         property real strokeWidth: 2
 
-        x: left
-        y: top
         color: art.fill
         border.color: stroke
         border.width: strokeWidth
@@ -66,8 +62,8 @@ Item {
             visible: art.kind === "connect"
 
             Box {
-                left: 40
-                top: 22
+                x: 40
+                y: 22
                 width: 44
                 height: 78
                 radius: 9
@@ -100,8 +96,8 @@ Item {
             }
 
             Box {
-                left: 128
-                top: 28
+                x: 128
+                y: 28
                 width: 96
                 height: 64
                 radius: 7
@@ -122,8 +118,8 @@ Item {
             visible: art.kind === "mirror"
 
             Box {
-                left: 30
-                top: 18
+                x: 30
+                y: 18
                 width: 200
                 height: 88
                 radius: 8
@@ -165,8 +161,8 @@ Item {
             visible: art.kind === "editor"
 
             Box {
-                left: 30
-                top: 18
+                x: 30
+                y: 18
                 width: 200
                 height: 88
                 radius: 8
@@ -224,8 +220,8 @@ Item {
                 delegate: Box {
                     required property int index
 
-                    left: 56 + index * 16
-                    top: 22 + index * 10
+                    x: 56 + index * 16
+                    y: 22 + index * 10
                     width: 120
                     height: 70
                     radius: 8
@@ -257,8 +253,8 @@ Item {
             visible: art.kind === "logic"
 
             Box {
-                left: 30
-                top: 30
+                x: 30
+                y: 30
                 width: 70
                 height: 40
                 radius: 7
@@ -267,8 +263,8 @@ Item {
             }
 
             Box {
-                left: 150
-                top: 20
+                x: 150
+                y: 20
                 width: 76
                 height: 40
                 radius: 7
@@ -277,8 +273,8 @@ Item {
             }
 
             Box {
-                left: 150
-                top: 70
+                x: 150
+                y: 70
                 width: 76
                 height: 40
                 radius: 7
@@ -307,8 +303,8 @@ Item {
             visible: art.kind === "faq"
 
             Box {
-                left: 54
-                top: 20
+                x: 54
+                y: 20
                 width: 110
                 height: 56
                 radius: 14

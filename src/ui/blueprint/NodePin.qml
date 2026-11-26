@@ -117,7 +117,7 @@ Item {
                 textFormat: Text.PlainText
                 text: side.pin.label ?? ""
                 color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.caption.size
+                font.pixelSize: Theme.type.cap.size
             }
         }
 

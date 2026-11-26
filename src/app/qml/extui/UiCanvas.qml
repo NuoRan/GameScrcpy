@@ -29,9 +29,9 @@ Item {
 
     function sizeOf(look: string): int {
         if (look === "heading")
-            return Theme.type.heading.size
+            return Theme.type.head.size
         if (look === "caption")
-            return Theme.type.caption.size
+            return Theme.type.cap.size
         return Theme.type.body.size
     }
 
@@ -127,7 +127,7 @@ Item {
         textFormat: Text.PlainText
         text: drawing.title
         color: Theme.colors.textSecondary
-        font.pixelSize: Theme.type.caption.size
+        font.pixelSize: Theme.type.cap.size
         font.weight: Font.Medium
         elide: Text.ElideRight
     }

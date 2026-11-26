@@ -52,7 +52,7 @@ Rectangle {
             return
         const near = points.some(point => {
             const at = pixelOf(point)
-            return Math.abs(at.x - px) < Theme.size.sliderHandle && Math.abs(at.y - py) < Theme.size.sliderHandle
+            return Math.abs(at.x - px) < Theme.size.sliderKnob && Math.abs(at.y - py) < Theme.size.sliderKnob
         })
         if (near)
             return
@@ -124,8 +124,8 @@ Rectangle {
             objectName: "curvePoint"
             x: at.x - width / 2
             y: at.y - height / 2
-            width: Theme.size.sliderHandle
-            height: Theme.size.sliderHandle
+            width: Theme.size.sliderKnob
+            height: Theme.size.sliderKnob
             radius: width / 2
             color: Theme.colors.knob
             border.width: Theme.size.focusRing

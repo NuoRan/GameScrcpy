@@ -100,7 +100,7 @@ Item {
                 text: step.detail
                 color: Theme.colors.textSecondary
                 font.family: Theme.type.monoFamily
-                font.pixelSize: Theme.type.caption.size
+                font.pixelSize: Theme.type.cap.size
                 elide: Text.ElideRight
             }
 
@@ -368,7 +368,7 @@ Item {
                     textFormat: Text.PlainText
                     text: qsTr("Not true by timeoutMs: the action is done again, at most retry times. If it never comes true, a TimeoutError names the line.")
                     color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size + 0.5
+                    font.pixelSize: Theme.type.cap.size + 0.5
                     lineHeight: 19
                     lineHeightMode: Text.FixedHeight
                     wrapMode: Text.Wrap
@@ -410,7 +410,7 @@ Item {
                     x: Theme.space.md
                     anchors.verticalCenter: parent.verticalCenter
                     width: liveRow.implicitWidth + 2 * Theme.space.xxs
-                    height: Theme.size.controlSmall - Theme.space.xs
+                    height: Theme.size.buttonSmall - Theme.space.xs
                     radius: height / 2
                     color: Theme.colors.bgSunken
                     border.width: Theme.size.stroke
@@ -457,7 +457,7 @@ Item {
                     anchors.rightMargin: Theme.space.md
                     anchors.verticalCenter: parent.verticalCenter
                     width: testRow.implicitWidth + 2 * Theme.space.md
-                    height: Theme.size.controlSmall - Theme.space.xs
+                    height: Theme.size.buttonSmall - Theme.space.xs
                     radius: Theme.radius.md
                     color: art.stage === "test" ? Theme.colors.accent : Theme.colors.bgOverlay
                     border.width: art.stage === "test" ? 0 : Theme.size.stroke
@@ -656,7 +656,7 @@ Item {
 
                     Rectangle {
                         width: parent.width
-                        height: Theme.size.controlSmall
+                        height: Theme.size.buttonSmall
                         radius: Theme.radius.md
                         color: Theme.colors.bgSunken
                         border.width: Theme.size.stroke
@@ -668,7 +668,7 @@ Item {
                             textFormat: Text.PlainText
                             text: art.stage === "freeze" || art.stage === "draw" ? "" : qsTr("Start button")
                             color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.caption.size
+                            font.pixelSize: Theme.type.cap.size
                         }
                     }
 
@@ -681,7 +681,7 @@ Item {
 
                     Item {
                         width: parent.width
-                        height: Theme.size.sliderHandle
+                        height: Theme.size.sliderKnob
 
                         Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
@@ -700,7 +700,7 @@ Item {
 
                         Rectangle {
                             x: parent.width * 0.86 - width / 2
-                            width: Theme.size.sliderHandle - Theme.space.xs
+                            width: Theme.size.sliderKnob - Theme.space.xs
                             height: width
                             y: (parent.height - height) / 2
                             radius: width / 2

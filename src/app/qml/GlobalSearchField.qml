@@ -7,16 +7,16 @@ FocusScope {
     id: field
 
     property bool compact: false
-    property alias text: input.text
-    readonly property alias input: input
-    readonly property bool searching: input.activeFocus
+    property alias text: editor.text
+    readonly property alias input: editor
+    readonly property bool searching: editor.activeFocus
     readonly property string placeholderText: qsTr("Search commands, settings, profiles and phones")
 
     signal opened()
     signal keyPressed(var event)
 
     function begin() {
-        input.forceActiveFocus(Qt.ShortcutFocusReason)
+        editor.forceActiveFocus(Qt.ShortcutFocusReason)
         field.opened()
     }
 
@@ -57,7 +57,7 @@ FocusScope {
     }
 
     TextInput {
-        id: input
+        id: editor
 
         objectName: "globalSearchInput"
         visible: !field.compact
@@ -80,10 +80,10 @@ FocusScope {
 
         Text {
             anchors.fill: parent
-            visible: input.length === 0 && input.preeditText === ""
+            visible: editor.length === 0 && editor.preeditText === ""
             textFormat: Text.PlainText
             text: field.placeholderText
-            font: input.font
+            font: editor.font
             color: Theme.colors.textTertiary
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
@@ -96,7 +96,7 @@ FocusScope {
         anchors.right: parent.right
         anchors.rightMargin: Theme.size.searchRight
         anchors.verticalCenter: parent.verticalCenter
-        visible: !field.compact && input.length === 0
+        visible: !field.compact && editor.length === 0
         spacing: Theme.size.kbdGap
 
         Keycap {

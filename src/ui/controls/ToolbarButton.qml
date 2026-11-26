@@ -20,7 +20,7 @@ T.AbstractButton {
     property bool available: true
 
     readonly property bool labelled: (control.showText || control.stacked) && control.text !== ""
-    readonly property int side: control.capsule ? Theme.size.capsuleButton : Theme.size.toolButton
+    readonly property int square: control.capsule ? Theme.size.capsuleButton : Theme.size.toolButton
     readonly property color ink: control.selected || control.hovered ? Theme.colors.textPrimary
                                                                      : Theme.colors.textSecondary
     readonly property color iconInk: {
@@ -31,9 +31,9 @@ T.AbstractButton {
         return control.ink
     }
 
-    implicitWidth: Math.max(control.stacked ? Theme.size.toolLabelWidth : control.side,
+    implicitWidth: Math.max(control.stacked ? Theme.size.toolLabelWidth : control.square,
                             implicitContentWidth + leftPadding + rightPadding)
-    implicitHeight: control.stacked ? Theme.size.toolLabelHeight : control.side
+    implicitHeight: control.stacked ? Theme.size.toolLabelHeight : control.square
     leftPadding: control.labelled ? Theme.size.toolButtonPadding : 0
     rightPadding: leftPadding
     topPadding: 0

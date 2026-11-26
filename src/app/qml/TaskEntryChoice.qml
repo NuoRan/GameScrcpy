@@ -72,7 +72,7 @@ Item {
             wrapMode: Text.Wrap
             text: TaskLibrary.entryClashText()
             color: Theme.colors.warningText
-            font.pixelSize: Theme.type.caption.size
+            font.pixelSize: Theme.type.cap.size
         }
     }
 }

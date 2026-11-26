@@ -242,7 +242,7 @@ Item {
             objectName: "fileRow"
             width: ListView.view.width
             height: renamingHere ? Math.max(Theme.size.treeRow, renameField.height + Theme.space.xs) : Theme.size.treeRow
-            tree: true
+            treeStyle: true
             depth: row.modelData.depth
             current: !row.modelData.folder && row.modelData.path === tree.bench.currentPath
             iconName: tree.iconOf(row.modelData)

@@ -14,19 +14,19 @@ T.AbstractButton {
     property string note
     property bool current: false
     property bool sideNav: false
-    property bool tree: false
+    property bool treeStyle: false
     property int depth: 0
     property bool markerSlot: false
     property color marker: "transparent"
     default property alias trailing: trailingRow.data
 
     implicitWidth: implicitContentWidth + leftPadding + rightPadding
-    implicitHeight: control.tree ? Theme.size.treeRow : control.sideNav ? Theme.size.sideNavRow : Theme.size.listRow
+    implicitHeight: control.treeStyle ? Theme.size.treeRow : control.sideNav ? Theme.size.sideNavRow : Theme.size.listRow
     leftPadding: Theme.space.md - Theme.space.xxs + (control.depth > 0 ? control.depth * Theme.size.treeStep : 0)
     rightPadding: Theme.space.md - Theme.space.xxs
-    spacing: control.tree ? Theme.space.sm : Theme.space.md - Theme.space.xxs
+    spacing: control.treeStyle ? Theme.space.sm : Theme.space.md - Theme.space.xxs
     hoverEnabled: true
-    font: control.tree ? Theme.type.small.font : Theme.type.text13.font
+    font: control.treeStyle ? Theme.type.small.font : Theme.type.text13.font
 
     Accessible.role: Accessible.ListItem
     Accessible.name: control.text

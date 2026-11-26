@@ -7,7 +7,7 @@ import GameScrcpy.Theme
 Item {
     id: art
 
-    property string state: ""
+    property string phase: ""
     readonly property real fit: Math.min(art.width / Theme.size.guideCableWidth, art.height / Theme.size.guideCableHeight)
     readonly property color accent: Theme.colors.accent
     readonly property color line: Theme.colors.textTertiary
@@ -45,12 +45,12 @@ Item {
             width: 60
             height: 110
             radius: 5
-            color: art.state === "ok" ? Theme.glass.guideOk : art.tint(0.22)
+            color: art.phase === "ok" ? Theme.glass.guideOk : art.tint(0.22)
         }
 
         Shape {
             anchors.fill: parent
-            visible: art.state === "ok"
+            visible: art.phase === "ok"
             preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
@@ -71,7 +71,7 @@ Item {
             width: 44
             height: 44
             radius: 22
-            visible: art.state === "wait"
+            visible: art.phase === "wait"
             color: "transparent"
             border.color: art.accent
             border.width: 2
@@ -84,14 +84,14 @@ Item {
             width: 68
             height: 68
             radius: 34
-            visible: art.state === "wait"
+            visible: art.phase === "wait"
             color: "transparent"
             border.color: art.accent
             border.width: 1.5
             opacity: 0.4
 
             SequentialAnimation on opacity {
-                running: art.state === "wait" && art.visible && !Theme.reducedMotion
+                running: art.phase === "wait" && art.visible && !Theme.reducedMotion
                 loops: Animation.Infinite
 
                 NumberAnimation {

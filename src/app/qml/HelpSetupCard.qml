@@ -57,7 +57,7 @@ Rectangle {
                 textFormat: Text.PlainText
                 text: qsTr("Your phone")
                 color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
+                font.pixelSize: Theme.type.cap.size
             }
 
             Repeater {

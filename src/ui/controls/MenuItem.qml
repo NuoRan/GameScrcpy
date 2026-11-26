@@ -14,7 +14,7 @@ T.MenuItem {
     property bool choice: false
     property bool chosen: false
     property bool toggle: false
-    property bool arrow: control.subMenu !== null
+    property bool opensMenu: control.subMenu !== null
 
     readonly property color foreground: {
         if (!enabled)
@@ -43,7 +43,7 @@ T.MenuItem {
     contentItem: Item {
         implicitWidth: row.implicitWidth
                        + (keys.visible ? Theme.size.menuKeyGap + keys.implicitWidth : 0)
-                       + (control.arrow ? Theme.size.menuKeyGap + Theme.size.icon : 0)
+                       + (control.opensMenu ? Theme.size.menuKeyGap + Theme.size.icon : 0)
                        + (control.toggle ? Theme.size.menuKeyGap + toggleSwitch.implicitWidth : 0)
         implicitHeight: row.implicitHeight
 
@@ -100,7 +100,7 @@ T.MenuItem {
             objectName: "subMenuArrow"
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            visible: control.arrow
+            visible: control.opensMenu
             name: "cr"
             color: Theme.colors.textSecondary
         }
@@ -110,7 +110,7 @@ T.MenuItem {
 
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            visible: control.shortcut !== "" && !control.arrow && !control.toggle
+            visible: control.shortcut !== "" && !control.opensMenu && !control.toggle
             textFormat: Text.PlainText
             text: control.shortcut
             color: Theme.colors.textTertiary

@@ -47,7 +47,7 @@ Column {
         textFormat: Text.PlainText
         text: block.problem
         color: Theme.colors.dangerText
-        font.pixelSize: Theme.type.caption.size
+        font.pixelSize: Theme.type.cap.size
         wrapMode: Text.Wrap
     }
 
@@ -59,7 +59,7 @@ Column {
         textFormat: Text.PlainText
         text: qsTr("Not installed yet? Scan with the phone's camera to download it from this computer.")
         color: Theme.colors.textTertiary
-        font.pixelSize: Theme.type.caption.size
+        font.pixelSize: Theme.type.cap.size
         wrapMode: Text.Wrap
     }
 
@@ -71,7 +71,7 @@ Column {
         textFormat: Text.PlainText
         text: block.qr.address ?? ""
         color: Theme.colors.textTertiary
-        font.pixelSize: Theme.type.caption.size
+        font.pixelSize: Theme.type.cap.size
         font.family: Theme.type.monoFamily
         elide: Text.ElideMiddle
     }

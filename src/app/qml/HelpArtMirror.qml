@@ -35,7 +35,7 @@ Item {
         for (const entry of art.entries) {
             const wide = entry.separator ? Theme.size.stroke + 2 * Theme.space.xs
                        : entry.gap !== undefined ? entry.gap
-                       : entry.compact ? Theme.size.toolbarChevron : Theme.size.toolbarButton
+                       : entry.compact ? Theme.size.iconLarge : Theme.size.capsuleButton
             placed.push(Object.assign({ x: at, w: wide }, entry))
             at += wide + Theme.space.xxs
         }
@@ -71,7 +71,7 @@ Item {
 
         property var layout: []
 
-        height: Theme.size.toolbar
+        height: Theme.size.capsule
         radius: height / 2
         color: Theme.reducedTransparency ? Theme.colors.bgElevated : Theme.colors.bgFrosted
         border.width: Theme.size.stroke
@@ -88,7 +88,7 @@ Item {
                 x: slot.modelData.x
                 y: (bar.height - height) / 2
                 width: slot.modelData.w
-                height: Theme.size.toolbarButton
+                height: Theme.size.capsuleButton
 
                 Rectangle {
                     anchors.centerIn: parent
@@ -119,7 +119,7 @@ Item {
     component Caption: Text {
         textFormat: Text.PlainText
         color: Theme.colors.textTertiary
-        font.pixelSize: Theme.type.caption.size
+        font.pixelSize: Theme.type.cap.size
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
     }
@@ -187,7 +187,7 @@ Item {
             textFormat: Text.PlainText
             text: key.label
             color: key.hot ? Theme.colors.accentText : Theme.colors.textSecondary
-            font.pixelSize: key.hot ? Theme.type.title.size : Theme.type.caption.size + 0.5
+            font.pixelSize: key.hot ? Theme.type.title.size : Theme.type.cap.size + 0.5
             font.weight: key.hot ? Font.Bold : Font.Normal
         }
     }
@@ -272,7 +272,7 @@ Item {
         HelpMarker {
             number: 1
             x: overviewWindow.x + (overviewWindow.width - overviewBar.width * overviewBar.scale) / 2 - width - Theme.space.xs
-            y: overviewWindow.y + Theme.space.md + (Theme.size.toolbar * overviewBar.scale - height) / 2
+            y: overviewWindow.y + Theme.space.md + (Theme.size.capsule * overviewBar.scale - height) / 2
         }
 
         HelpMarker {
@@ -413,7 +413,7 @@ Item {
             anchors.horizontalCenter: keyboard.horizontalCenter
             anchors.top: keyboard.bottom
             anchors.topMargin: Theme.space.md
-            width: keyboard.width + Theme.space.x3l
+            width: keyboard.width + Theme.space.x3
             text: qsTr("The camera lock key: above Tab, left of 1")
         }
 

@@ -376,7 +376,7 @@ T.Popup {
                             width: Theme.size.guideCableWidth
                             height: Theme.size.guideCableHeight
                             visible: guide.page !== 1
-                            state: guide.page === 0 ? "" : guide.found ? "ok" : "wait"
+                            phase: guide.page === 0 ? "" : guide.found ? "ok" : "wait"
                         }
 
                         GuidePhone {

@@ -541,7 +541,7 @@ FocusScope {
         function animateTo(rect: var) {
             if (viewport.width <= 0 || viewport.height <= 0)
                 return
-            const margin = Theme.space.x5l
+            const margin = Theme.size.bpFitMargin
             let zoom = 1
             let x = -margin
             let y = -margin
@@ -1205,7 +1205,7 @@ FocusScope {
             choiceMenu.pin = pin
             choiceMenu.raw = info.raw
             choiceMenu.choices = info.choices ?? []
-            choiceMenu.width = Math.max(Theme.size.menuMinWidth, widest + Theme.size.iconSmall + 4 * Theme.space.sm
+            choiceMenu.width = Math.max(Theme.size.menuWidth, widest + Theme.size.iconSmall + 4 * Theme.space.sm
                                         + choiceMenu.leftPadding + choiceMenu.rightPadding)
             choiceMenu.x = at.x
             choiceMenu.y = at.y + Theme.space.xxs
@@ -1638,7 +1638,7 @@ FocusScope {
             property: "x"
             duration: Theme.motion.medium
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.motion.emphasized
+            easing.bezierCurve: Theme.motion.standard
         }
         NumberAnimation {
             id: glideY
@@ -1647,7 +1647,7 @@ FocusScope {
             property: "y"
             duration: Theme.motion.medium
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.motion.emphasized
+            easing.bezierCurve: Theme.motion.standard
         }
         NumberAnimation {
             id: glideZoom
@@ -1656,7 +1656,7 @@ FocusScope {
             property: "zoom"
             duration: Theme.motion.medium
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.motion.emphasized
+            easing.bezierCurve: Theme.motion.standard
         }
     }
 
@@ -2029,7 +2029,7 @@ FocusScope {
 
                 objectName: "bpBubble"
                 visible: item !== null && lines.length > 0
-                x: item !== null ? item.x + Theme.space.x5l : 0
+                x: item !== null ? item.x + Theme.size.bpBubbleIndent : 0
                 y: item !== null ? item.y + item.height + Theme.space.sm : 0
                 z: 2
                 width: bubbleText.implicitWidth + 2 * (Theme.space.sm + Theme.space.xxs / 2)
@@ -2430,7 +2430,7 @@ FocusScope {
         property var choices: []
 
         objectName: "bpChoices"
-        width: Theme.size.menuMinWidth
+        width: Theme.size.menuWidth
         padding: Theme.space.xs + Theme.space.xxs
         margins: Theme.space.sm
         implicitHeight: choiceList.implicitHeight + topPadding + bottomPadding

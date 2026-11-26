@@ -261,7 +261,7 @@ Column {
         id: sliderEditor
 
         Item {
-            implicitHeight: Theme.size.control
+            implicitHeight: Theme.size.field
 
             Slider {
                 id: slider
@@ -397,7 +397,7 @@ Column {
                         wrapMode: TextEdit.Wrap
                         selectByMouse: true
                         font.family: Theme.type.monoFamily
-                        font.pixelSize: Theme.type.caption.size
+                        font.pixelSize: Theme.type.cap.size
                         Accessible.name: field.spec.label ?? ""
                         onActiveFocusChanged: {
                             if (!activeFocus)
@@ -417,7 +417,7 @@ Column {
                 textFormat: Text.PlainText
                 text: field.errorText
                 color: Theme.colors.dangerText
-                font.pixelSize: Theme.type.caption.size
+                font.pixelSize: Theme.type.cap.size
                 wrapMode: Text.Wrap
             }
         }
@@ -577,7 +577,7 @@ Column {
                             elide: Text.ElideRight
                             color: (entry.modelData.tone ?? "") === "" ? Theme.colors.textPrimary
                                                                        : BlueprintLook.statusText(entry.modelData.tone)
-                            font.pixelSize: Theme.type.caption.size
+                            font.pixelSize: Theme.type.cap.size
                         }
                     }
                 }
