@@ -47,6 +47,11 @@ QtObject {
         return true
     }
 
+    function setProfile(id, profile) {
+        remember({ call: "setProfile", id: id, profile: profile })
+        return true
+    }
+
     function setValue(id, name, value) {
         remember({ call: "setValue", id: id, name: name, value: value })
         return true

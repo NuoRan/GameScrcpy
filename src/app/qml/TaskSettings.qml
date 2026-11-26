@@ -357,6 +357,25 @@ Item {
             }
 
             SectionTitle {
+                text: qsTr("Profile")
+            }
+
+            Select {
+                id: profileChoice
+
+                readonly property var usable: ProfileLibrary.entries.filter(entry => entry.error === "")
+                readonly property string chosen: settings.task !== null ? settings.task.profile ?? "" : ""
+
+                objectName: "taskProfile"
+                width: body.width
+                enabled: !settings.readOnly && settings.task !== null
+                model: [qsTr("Follow the phone's profile")].concat(profileChoice.usable.map(entry => entry.displayName ?? entry.name))
+                currentIndex: profileChoice.chosen === "" ? 0 : profileChoice.usable.findIndex(entry => entry.id === profileChoice.chosen) + 1
+                Accessible.name: qsTr("Profile")
+                onActivated: index => TaskLibrary.setProfile(settings.task.id, index === 0 ? "" : profileChoice.usable[index - 1].id)
+            }
+
+            SectionTitle {
                 text: qsTr("Settings")
                 visible: settings.task !== null && settings.task.params.length > 0
             }

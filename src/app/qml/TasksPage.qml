@@ -478,6 +478,19 @@ Item {
                     text: qsTr("Clear")
                     onClicked: DeviceManager.clearTaskHistory()
                 }
+
+                Button {
+                    objectName: "taskRunRecords"
+                    anchors.right: clearHistory.left
+                    anchors.rightMargin: Theme.space.xs
+                    anchors.bottom: parent.bottom
+                    visible: page.current !== null
+                    small: true
+                    tone: "ghost"
+                    iconName: "history"
+                    text: qsTr("Run records")
+                    onClicked: runsDialog.show(page.current.id, page.current.name)
+                }
             }
 
             Repeater {
@@ -593,6 +606,12 @@ Item {
             dayNames: page.dayNames
             onNotify: (message, tone) => page.notify(message, tone)
         }
+    }
+
+    TaskRunsDialog {
+        id: runsDialog
+
+        onNotify: (message, tone) => page.notify(message, tone)
     }
 
     TaskExampleDialog {

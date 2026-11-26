@@ -266,6 +266,7 @@ QtObject {
     final readonly property int detailIsland: 340
     final readonly property int phoneSheetWidth: 640
     final readonly property int addDevicePanel: 560
+    final readonly property int runRecords: 420
     final readonly property int detailPageMin: 980
     final readonly property int detailPreview: 180
     final readonly property int detailLabel: 72
