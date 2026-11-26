@@ -310,7 +310,8 @@ TEST_CASE("R12: a deleted profile and a deleted recording land in the trash unde
     CHECK(entries.front().owner == QStringLiteral("Pixel 8"));
     CHECK(entries.back().kind == QStringLiteral("profile"));
 
-    for (const TrashEntry& entry : trash.entries()) {
+    const std::vector<TrashEntry> listed = trash.entries();
+    for (const TrashEntry& entry : listed) {
         CHECK(trash.restore(entry.id).isEmpty());
     }
     CHECK(QFileInfo::exists(profile));
