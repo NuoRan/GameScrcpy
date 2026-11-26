@@ -1,14 +1,17 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
+import GameScrcpy.Icons
 
 Item {
     id: tour
 
     property string tourKey: ""
+    property string title: ""
     property var settings: null
     property var steps: []
     property bool startWhen: false
@@ -59,6 +62,7 @@ Item {
     readonly property string chapter: tour.current !== null ? (tour.current.chapter ?? "") : ""
     readonly property string tip: tour.current !== null ? (tour.current.tip ?? "") : ""
     readonly property string nextText: tour.current !== null ? (tour.current.next ?? "") : ""
+    readonly property string clickText: tour.current !== null ? (tour.current.clickHint ?? "") : ""
     readonly property rect hole: {
         const item = tour.targetItem
         if (item === null)
@@ -66,8 +70,7 @@ Item {
         const spot = item.parent !== null ? item.parent.mapToItem(tour, item.x, item.y) : item.mapToItem(tour, 0, 0)
         return Qt.rect(Math.round(spot.x), Math.round(spot.y), Math.round(item.width), Math.round(item.height))
     }
-    readonly property real bubbleWidth: Math.max(Theme.space.x6l,
-                                                 Math.min(Theme.size.tourCard, tour.width - 2 * Theme.space.lg))
+    readonly property real bubbleWidth: Math.min(Theme.size.tourCard, tour.width - 2 * Theme.space.lg)
     readonly property real cardHeight: bubble.height
     readonly property point cardSpot: {
         const margin = Theme.space.lg
@@ -118,6 +121,10 @@ Item {
         return { at: 0, size: 0 }
     }
     readonly property bool hasContents: tour.wholeApp && tour.chapters.length > 0
+    readonly property string kickerText: tour.wholeApp && tour.chapter !== "" && tour.chapterSpot.size > 0
+                                         ? qsTr("%1 · %2 / %3").arg(tour.chapter).arg(tour.chapterSpot.at).arg(tour.chapterSpot.size)
+                                         : tour.title !== "" ? qsTr("%1 · %2 / %3").arg(tour.title).arg(tour.step + 1).arg(tour.stepCount)
+                                         : qsTr("%1 / %2").arg(tour.step + 1).arg(tour.stepCount)
 
     signal started()
     signal ended(bool completed)
@@ -440,17 +447,18 @@ Item {
             property: "opacity"
             from: 0
             to: 1
-            duration: Theme.reducedMotion ? Theme.motion.fade : Theme.motion.medium
-            easing.type: Easing.OutCubic
+            duration: Theme.reducedMotion ? Theme.motion.fadeIn : Theme.motion.snappy
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.motion.standard
         }
         NumberAnimation {
             target: slider
             property: "y"
             from: Theme.reducedMotion ? 0 : Theme.space.sm
             to: 0
-            duration: Theme.motion.medium
+            duration: Theme.motion.snappy
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.motion.emphasized
+            easing.bezierCurve: Theme.motion.standard
         }
     }
 
@@ -477,8 +485,18 @@ Item {
         }
     }
 
+    component Moving: Behavior {
+        enabled: !Theme.reducedMotion
+
+        NumberAnimation {
+            duration: Theme.motion.medium
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.motion.standard
+        }
+    }
+
     component Shade: Rectangle {
-        color: Theme.colors.scrim
+        color: Theme.dark ? Theme.glass.tourDim : Theme.glass.tourDimLight
 
         MouseArea {
             anchors.fill: parent
@@ -488,58 +506,28 @@ Item {
             onClicked: tour.nudge()
         }
 
-        Behavior on x {
-            enabled: !Theme.reducedMotion
-            NumberAnimation {
-                duration: Theme.motion.medium
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
-            }
-        }
-        Behavior on y {
-            enabled: !Theme.reducedMotion
-            NumberAnimation {
-                duration: Theme.motion.medium
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
-            }
-        }
-        Behavior on width {
-            enabled: !Theme.reducedMotion
-            NumberAnimation {
-                duration: Theme.motion.medium
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
-            }
-        }
-        Behavior on height {
-            enabled: !Theme.reducedMotion
-            NumberAnimation {
-                duration: Theme.motion.medium
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
-            }
-        }
+        Moving on x {}
+        Moving on y {}
+        Moving on width {}
+        Moving on height {}
     }
 
     component StepDots: Row {
-        id: stepDots
-
-        spacing: Theme.space.xs
+        spacing: Theme.space.sm - Theme.space.xxs
 
         Repeater {
-            model: tour.stepCount
+            model: tour.wholeApp && tour.chapterSpot.size > 0 ? tour.chapterSpot.size : tour.stepCount
 
             Rectangle {
                 required property int index
+                readonly property bool lit: tour.wholeApp && tour.chapterSpot.size > 0
+                                            ? index === tour.chapterSpot.at - 1 : index === tour.step
 
-                width: index === tour.step ? Theme.size.tourDotActive : Theme.size.tourDot
+                anchors.verticalCenter: parent.verticalCenter
+                width: lit ? Theme.size.tourDotActive : Theme.size.tourDot
                 height: Theme.size.tourDot
                 radius: height / 2
-                color: index === tour.step ? Theme.colors.accent
-                     : tour.visited[index] === true ? Theme.colors.textTertiary
-                     : index < tour.step ? Theme.colors.accentLine
-                                         : Theme.colors.strokeStrong
+                color: lit ? Theme.colors.accent : Theme.colors.strokeStrong
 
                 Behavior on width {
                     enabled: !Theme.reducedMotion
@@ -587,82 +575,38 @@ Item {
         height: tour.hole.height
     }
 
-    Rectangle {
-        id: glow
-
-        property real breath: 0
-
-        visible: !tour.missing && !Theme.reducedMotion
-        x: ring.x - glow.breath * Theme.space.md
-        y: ring.y - glow.breath * Theme.space.md
-        width: ring.width + 2 * glow.breath * Theme.space.md
-        height: ring.height + 2 * glow.breath * Theme.space.md
-        radius: ring.radius + glow.breath * Theme.space.md
-        color: "transparent"
-        border.width: Theme.size.focusRing
-        border.color: Theme.colors.accentEdge
-        opacity: 1 - glow.breath
-
-        SequentialAnimation on breath {
-            running: tour.shown && !tour.missing && !Theme.reducedMotion
-            loops: Animation.Infinite
-
-            NumberAnimation {
-                from: 0
-                to: 1
-                duration: Theme.motion.pulse
-                easing.type: Easing.OutCubic
-            }
-            PauseAnimation {
-                duration: Theme.motion.pulse / 2
-            }
-        }
-    }
-
-    Rectangle {
+    Item {
         id: ring
 
+        objectName: "tourSpot"
         visible: !tour.missing
-        x: tour.hole.x - Theme.size.stroke
-        y: tour.hole.y - Theme.size.stroke
-        width: tour.hole.width + 2 * Theme.size.stroke
-        height: tour.hole.height + 2 * Theme.size.stroke
-        radius: Theme.radius.md
-        color: "transparent"
-        border.width: Theme.size.focusRing
-        border.color: Theme.colors.accentEdge
+        x: tour.hole.x
+        y: tour.hole.y
+        width: tour.hole.width
+        height: tour.hole.height
+        layer.enabled: !Theme.reducedTransparency
+        layer.effect: MultiEffect {
+            shadowEnabled: true
+            shadowColor: Theme.glass.tourGlow
+            shadowBlur: 1
+            blurMax: Theme.size.tourGlow
+            shadowHorizontalOffset: 0
+            shadowVerticalOffset: 0
+            autoPaddingEnabled: true
+        }
 
-        Behavior on x {
-            enabled: !Theme.reducedMotion
-            NumberAnimation {
-                duration: Theme.motion.medium
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
-            }
-        }
-        Behavior on y {
-            enabled: !Theme.reducedMotion
-            NumberAnimation {
-                duration: Theme.motion.medium
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
-            }
-        }
-        Behavior on width {
-            enabled: !Theme.reducedMotion
-            NumberAnimation {
-                duration: Theme.motion.medium
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
-            }
-        }
-        Behavior on height {
-            enabled: !Theme.reducedMotion
-            NumberAnimation {
-                duration: Theme.motion.medium
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
-            }
+        Moving on x {}
+        Moving on y {}
+        Moving on width {}
+        Moving on height {}
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -Theme.size.focusRing
+            radius: Theme.radius.lg
+            color: "transparent"
+            border.width: Theme.size.focusRing
+            border.color: Theme.colors.accent
         }
     }
 
@@ -673,7 +617,7 @@ Item {
         x: tour.cardSpot.x
         y: tour.cardSpot.y
         width: tour.bubbleWidth
-        height: content.implicitHeight + 2 * Theme.space.xl
+        height: content.implicitHeight + 2 * Theme.space.md + Theme.space.xxs
         transform: [
             Translate {
                 id: slider
@@ -691,7 +635,7 @@ Item {
             NumberAnimation {
                 duration: Theme.motion.medium
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
+                easing.bezierCurve: Theme.motion.standard
             }
         }
         Behavior on y {
@@ -699,35 +643,14 @@ Item {
             NumberAnimation {
                 duration: Theme.motion.medium
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
+                easing.bezierCurve: Theme.motion.standard
             }
         }
 
-        PopupSurface {
+        GlassPanel {
             anchors.fill: parent
-            radius: Theme.radius.lg
-        }
-
-        Rectangle {
-            id: progress
-
-            objectName: "progress"
-            visible: tour.wholeApp && !tour.missing
-            x: Theme.radius.lg
-            y: 0
-            width: Math.max(0, (bubble.width - 2 * Theme.radius.lg) * (tour.step + 1) / Math.max(1, tour.stepCount))
-            height: Theme.size.tourProgress
-            radius: height / 2
-            color: Theme.colors.accent
-
-            Behavior on width {
-                enabled: !Theme.reducedMotion
-                NumberAnimation {
-                    duration: Theme.motion.slow
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.motion.emphasized
-                }
-            }
+            level: GlassPanel.Thick
+            radius: Theme.radius.xl
         }
 
         MouseArea {
@@ -739,12 +662,9 @@ Item {
         Column {
             id: content
 
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: Theme.space.xl
-            anchors.rightMargin: Theme.space.xl
-            spacing: Theme.space.sm
+            x: Theme.space.lg
+            y: Theme.space.md + Theme.space.xxs / 2
+            width: parent.width - 2 * Theme.space.lg
 
             Item {
                 id: artPanel
@@ -752,62 +672,76 @@ Item {
                 objectName: "art"
                 visible: tour.art !== ""
                 width: parent.width
-                height: visible ? Theme.size.tourArt : 0
+                height: visible ? Theme.size.tourArt + Theme.space.sm + Theme.space.xxs : 0
 
                 Rectangle {
-                    anchors.fill: parent
-                    anchors.topMargin: Theme.space.xs
-                    radius: Theme.radius.md
-                    color: Theme.colors.bgSunken
-                    border.width: Theme.size.stroke
-                    border.color: Theme.colors.strokeSubtle
-                }
+                    width: parent.width
+                    height: Theme.size.tourArt
+                    radius: Theme.radius.lg
+                    color: Theme.glass.well
 
-                TourArt {
-                    anchors.fill: parent
-                    anchors.margins: Theme.space.sm
-                    anchors.topMargin: Theme.space.sm + Theme.space.xs
-                    kind: tour.art
+                    TourArt {
+                        anchors.fill: parent
+                        anchors.margins: Theme.space.sm
+                        kind: tour.art
+                    }
                 }
             }
 
-            Row {
+            Item {
                 id: kicker
 
                 objectName: "kicker"
-                visible: tour.wholeApp && tour.chapter !== ""
                 width: parent.width
-                spacing: Theme.space.sm
+                height: Theme.type.micro.lineHeight
 
-                StatusPill {
-                    id: chapterPill
-
+                Text {
                     objectName: "chapter"
+                    anchors.left: parent.left
+                    anchors.right: contentsHint.visible ? contentsHint.left : parent.right
+                    anchors.rightMargin: Theme.space.sm
                     anchors.verticalCenter: parent.verticalCenter
-                    tone: "live"
-                    text: tour.chapterSpot.size > 0
-                          ? tour.chapter + " · " + tour.chapterSpot.at + "/" + tour.chapterSpot.size
-                          : tour.chapter
+                    textFormat: Text.PlainText
+                    text: tour.kickerText
+                    elide: Text.ElideRight
+                    color: Theme.colors.accentText
+                    font: Theme.type.micro.figures
                 }
 
-                StepDots {
-                    id: chapterDots
+                Row {
+                    id: contentsHint
 
-                    objectName: "chapterDots"
+                    objectName: "contents"
+                    anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: implicitWidth + chapterPill.width + kicker.spacing <= kicker.width
-                }
-            }
+                    visible: tour.hasContents
+                    spacing: Theme.space.xs
 
-            Text {
-                objectName: "counter"
-                width: parent.width
-                visible: !tour.wholeApp
-                textFormat: Text.PlainText
-                text: qsTr("Step %1 of %2").arg(tour.step + 1).arg(tour.stepCount)
-                color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
-                font.weight: Font.DemiBold
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Contents")
+                    Accessible.onPressAction: tour.openContents()
+
+                    Keycap {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "T"
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: qsTr("Contents")
+                        color: Theme.colors.textTertiary
+                        font: Theme.type.cap.font
+                    }
+
+                    HoverHandler {
+                        cursorShape: Qt.PointingHandCursor
+                    }
+
+                    TapHandler {
+                        onTapped: tour.openContents()
+                    }
+                }
             }
 
             Text {
@@ -816,11 +750,11 @@ Item {
                 objectName: "title"
                 width: parent.width
                 visible: text !== ""
+                topPadding: Theme.space.sm
                 textFormat: Text.PlainText
                 text: tour.current !== null ? (tour.current.title ?? "") : ""
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.subtitle.size
-                font.weight: Font.DemiBold
+                font: Theme.type.head.font
                 wrapMode: Text.Wrap
             }
 
@@ -829,72 +763,34 @@ Item {
 
                 objectName: "sentence"
                 width: parent.width
+                topPadding: Theme.space.xs
                 textFormat: Text.PlainText
                 text: tour.current !== null ? (tour.current.text ?? "") : ""
-                color: title.visible ? Theme.colors.textSecondary : Theme.colors.textPrimary
-                font.pixelSize: Theme.type.body.size
-                lineHeight: Theme.type.body.lineHeight
+                color: Theme.colors.textSecondary
+                font: Theme.type.cap.font
+                lineHeight: Theme.size.helpStepLine
                 lineHeightMode: Text.FixedHeight
                 wrapMode: Text.Wrap
             }
 
-            Rectangle {
+            Text {
                 objectName: "tip"
                 visible: tour.tip !== ""
                 width: parent.width
-                height: visible ? tipRow.implicitHeight + 2 * Theme.space.sm : 0
-                radius: Theme.radius.sm
-                color: Theme.colors.bgOverlay
-                border.width: Theme.size.stroke
-                border.color: Theme.colors.strokeSubtle
-
-                Row {
-                    id: tipRow
-
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: Theme.space.md
-                    anchors.rightMargin: Theme.space.md
-                    spacing: Theme.space.sm
-
-                    Text {
-                        id: tipLabel
-
-                        anchors.top: parent.top
-                        anchors.topMargin: Theme.space.xxs
-                        textFormat: Text.PlainText
-                        text: qsTr("Tip")
-                        color: Theme.colors.accentText
-                        font.pixelSize: Theme.type.micro.size
-                        font.weight: Theme.type.micro.weight
-                    }
-
-                    Text {
-                        width: tipRow.width - tipLabel.width - tipRow.spacing
-                        textFormat: Text.PlainText
-                        text: tour.tip
-                        color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.caption.size
-                        wrapMode: Text.Wrap
-                    }
-                }
+                topPadding: Theme.space.sm - Theme.space.xxs
+                textFormat: Text.PlainText
+                text: tour.tip
+                color: Theme.colors.textTertiary
+                font: Theme.type.cap.font
+                wrapMode: Text.Wrap
             }
 
             Flow {
                 objectName: "keys"
                 width: parent.width
                 visible: tour.keys.length > 0
-                spacing: Theme.space.xs
-
-                Text {
-                    height: Theme.size.keycap
-                    verticalAlignment: Text.AlignVCenter
-                    textFormat: Text.PlainText
-                    text: qsTr("Shortcut")
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                }
+                topPadding: Theme.space.sm
+                spacing: Theme.size.kbdGap
 
                 Repeater {
                     model: tour.keys
@@ -907,69 +803,72 @@ Item {
                 }
             }
 
+            Row {
+                objectName: "waiting"
+                visible: tour.waitingForClick
+                topPadding: Theme.space.sm + Theme.space.xxs
+                spacing: Theme.space.sm - Theme.space.xxs
+
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "pointer"
+                    color: Theme.colors.accentText
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: tour.clickText !== "" ? tour.clickText : qsTr("Click the highlighted part to go on")
+                    color: Theme.colors.accentText
+                    font: Theme.type.cap.font
+                }
+            }
+
             Item {
                 width: parent.width
-                height: Math.max(dots.visible ? dots.height : 0, buttons.height)
+                height: Theme.space.md + Math.max(dots.height, buttons.height)
 
                 StepDots {
                     id: dots
 
                     objectName: "dots"
-                    visible: !tour.wholeApp && (implicitWidth + buttons.implicitWidth + Theme.space.md <= parent.width)
                     anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.bottom: parent.bottom
+                    height: buttons.height
+                    visible: implicitWidth + buttons.implicitWidth + Theme.space.md <= parent.width
                 }
 
                 Row {
                     id: buttons
 
                     anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.bottom: parent.bottom
                     spacing: Theme.space.xs
-
-                    Button {
-                        objectName: "later"
-                        visible: tour.wholeApp && tour.step === 0
-                        small: true
-                        tone: "ghost"
-                        focusPolicy: Qt.NoFocus
-                        text: qsTr("Later")
-                        onClicked: tour.later()
-                    }
-
-                    Button {
-                        objectName: "skip"
-                        visible: !tour.wholeApp && !tour.last
-                        small: true
-                        tone: "ghost"
-                        focusPolicy: Qt.NoFocus
-                        text: qsTr("Skip")
-                        onClicked: tour.skip()
-                    }
 
                     Button {
                         objectName: "previous"
                         visible: tour.step > 0
-                        small: true
+                        tiny: true
+                        tone: "ghost"
                         focusPolicy: Qt.NoFocus
                         text: qsTr("Back")
                         onClicked: tour.previous()
                     }
 
                     Button {
-                        objectName: "contents"
-                        visible: tour.wholeApp && tour.hasContents && tour.last
-                        small: true
+                        objectName: "later"
+                        visible: tour.wholeApp || !tour.last
+                        tiny: true
+                        tone: "ghost"
                         focusPolicy: Qt.NoFocus
-                        text: qsTr("Contents")
-                        onClicked: tour.openContents()
+                        text: qsTr("Later")
+                        onClicked: tour.wholeApp ? tour.later() : tour.cancel()
                     }
 
                     Button {
                         objectName: "skipStep"
                         visible: tour.waitingForClick
-                        small: true
-                        tone: "ghost"
+                        tiny: true
                         focusPolicy: Qt.NoFocus
                         text: qsTr("Skip this step")
                         onClicked: tour.forward()
@@ -977,14 +876,11 @@ Item {
 
                     Button {
                         objectName: "next"
-                        small: true
+                        visible: !tour.waitingForClick
+                        tiny: true
                         tone: "primary"
                         focusPolicy: Qt.NoFocus
-                        enabled: !tour.waitingForClick
-                        text: tour.waitingForClick ? qsTr("Waiting for your click…")
-                              : tour.nextText !== "" ? tour.nextText
-                              : tour.last ? qsTr("Done")
-                              : qsTr("Next")
+                        text: tour.nextText !== "" ? tour.nextText : tour.last ? qsTr("Done") : qsTr("Next")
                         onClicked: tour.forward()
                     }
                 }
@@ -1018,12 +914,13 @@ Item {
             readonly property real room: tour.height - 2 * Theme.space.lg
 
             anchors.centerIn: parent
-            width: Math.min(tour.bubbleWidth + Theme.space.x6l, tour.width - 2 * Theme.space.lg)
-            height: Math.min(sheetColumn.implicitHeight + 2 * Theme.space.xxl, sheet.room)
+            width: Math.min(Theme.size.tourContents, tour.width - 2 * Theme.space.lg)
+            height: Math.min(sheetColumn.implicitHeight, sheet.room)
 
-            PopupSurface {
+            GlassPanel {
                 anchors.fill: parent
-                radius: Theme.radius.xl
+                level: GlassPanel.Thick
+                radius: Theme.radius.xxl
             }
 
             MouseArea {
@@ -1035,186 +932,188 @@ Item {
             Column {
                 id: sheetColumn
 
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: Theme.space.xxl
-                anchors.rightMargin: Theme.space.xxl
-                spacing: Theme.space.md
+                width: parent.width
 
-                Text {
-                    width: parent.width
-                    textFormat: Text.PlainText
-                    text: qsTr("Tour contents")
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.title.size
-                    font.weight: Theme.type.title.weight
-                }
+                Row {
+                    x: Theme.size.dialogPadding
+                    topPadding: Theme.size.dialogHeadTop
+                    bottomPadding: Theme.size.dialogHeadBottom
+                    spacing: Theme.space.md
 
-                Text {
-                    width: parent.width
-                    textFormat: Text.PlainText
-                    text: qsTr("Pick a chapter to start it at its first step. Steps you have seen are filled in.")
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
+                    Tile {
+                        large: true
+                        tone: "accent"
+                        iconName: "play"
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: qsTr("Tours")
+                        color: Theme.colors.textPrimary
+                        font: Theme.type.dialogTitle.font
+                    }
                 }
 
                 Flickable {
                     id: chapterScroll
 
-                    width: parent.width
-                    height: Math.min(chapterGrid.implicitHeight,
-                                     Math.max(Theme.size.control * 3,
-                                              sheet.room - 2 * Theme.space.xxl - sheetColumn.spacing * 3
-                                              - closeRow.height - 2 * Theme.type.label.lineHeight))
+                    x: Theme.size.dialogPadding
+                    width: parent.width - 2 * x
+                    height: Math.min(chapterList.implicitHeight + Theme.size.dialogBodyTop + Theme.size.dialogBodyBottom,
+                                     Math.max(Theme.size.buttonSmall * 3,
+                                              sheet.room - Theme.size.tileLarge - Theme.size.dialogHeadTop
+                                              - Theme.size.dialogHeadBottom - closeRow.height))
                     contentWidth: width
-                    contentHeight: chapterGrid.implicitHeight
+                    contentHeight: chapterList.implicitHeight + Theme.size.dialogBodyTop + Theme.size.dialogBodyBottom
                     boundsBehavior: Flickable.StopAtBounds
                     clip: true
 
                     T.ScrollBar.vertical: ScrollBar {}
 
-                    Grid {
-                        id: chapterGrid
+                    Column {
+                        id: chapterList
 
+                        y: Theme.size.dialogBodyTop
                         width: chapterScroll.width
-                        columns: width >= Theme.size.tourCard + Theme.space.x4l ? 2 : 1
-                        spacing: Theme.space.md
+                        spacing: Theme.space.sm
 
                         Repeater {
-                            id: chapterList
-
                             model: tour.chapters
 
-                            delegate: Rectangle {
+                            delegate: Item {
                                 id: chapterFace
 
                                 required property var modelData
                                 required property int index
-
-                                width: (chapterGrid.width - (chapterGrid.columns - 1) * chapterGrid.spacing)
-                                       / chapterGrid.columns
-                                implicitHeight: chapterColumn.implicitHeight + 2 * Theme.space.md
-                                radius: Theme.radius.md
-                                color: chapterHover.hovered ? Theme.colors.stateHover : Theme.colors.bgOverlay
-                                border.width: Theme.size.stroke
-                                border.color: chapterHover.hovered ? Theme.colors.accentLine
-                                                                   : Theme.colors.strokeSubtle
-
-                                HoverHandler {
-                                    id: chapterHover
-
-                                    cursorShape: Qt.PointingHandCursor
+                                readonly property bool seen: {
+                                    for (let step = 0; step < chapterFace.modelData.count; ++step) {
+                                        if (tour.visited[chapterFace.modelData.first + step] !== true)
+                                            return false
+                                    }
+                                    return true
+                                }
+                                readonly property bool here: tour.step >= chapterFace.modelData.first
+                                                             && tour.step < chapterFace.modelData.first + chapterFace.modelData.count
+                                readonly property string summary: {
+                                    const names = []
+                                    for (let step = 0; step < chapterFace.modelData.count; ++step)
+                                        names.push(tour.steps[chapterFace.modelData.first + step]?.title ?? "")
+                                    return names.filter(name => name !== "").join(qsTr(", ", "list separator"))
                                 }
 
-                                TapHandler {
-                                    gesturePolicy: TapHandler.ReleaseWithinBounds
-                                    onTapped: tour.startFromChapter(chapterFace.index)
+                                width: chapterList.width
+                                height: Math.max(Theme.size.badgeLarge, chapterText.implicitHeight) + 2 * Theme.space.md
+
+                                Shadows {
+                                    anchors.fill: parent
+                                    radius: Theme.radius.lg
+                                    specs: Theme.glass.cardShadow
+                                }
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: Theme.radius.lg
+                                    color: Theme.glass.card
+                                    border.width: chapterFace.here ? Theme.size.selectRing : 0
+                                    border.color: Theme.colors.accent
+                                }
+
+                                Rectangle {
+                                    id: chapterNumber
+
+                                    x: Theme.space.md
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Theme.size.badgeLarge
+                                    height: width
+                                    radius: width / 2
+                                    color: chapterFace.seen ? Theme.colors.statePress : Theme.colors.accent
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        textFormat: Text.PlainText
+                                        text: chapterFace.index + 1
+                                        color: chapterFace.seen ? Theme.colors.textSecondary : Theme.colors.textOnAccent
+                                        font: Theme.type.badge.figures
+                                    }
                                 }
 
                                 Column {
-                                    id: chapterColumn
+                                    id: chapterText
 
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.left: chapterNumber.right
                                     anchors.leftMargin: Theme.space.md
+                                    anchors.right: chapterStart.left
                                     anchors.rightMargin: Theme.space.md
-                                    spacing: Theme.space.xxs
+                                    anchors.verticalCenter: parent.verticalCenter
 
-                                    Row {
+                                    Text {
                                         width: parent.width
-                                        spacing: Theme.space.sm
-
-                                        Text {
-                                            id: chapterName
-
-                                            textFormat: Text.PlainText
-                                            text: chapterFace.modelData.name
-                                            color: Theme.colors.textPrimary
-                                            font.pixelSize: Theme.type.label.size
-                                            font.weight: Font.DemiBold
-                                        }
-
-                                        Text {
-                                            anchors.baseline: chapterName.baseline
-                                            textFormat: Text.PlainText
-                                            text: qsTr("%n step(s)", "", chapterFace.modelData.count)
-                                            color: Theme.colors.textTertiary
-                                            font.pixelSize: Theme.type.caption.size
-                                        }
+                                        textFormat: Text.PlainText
+                                        text: chapterFace.modelData.name
+                                        elide: Text.ElideRight
+                                        color: Theme.colors.textPrimary
+                                        font: Theme.type.label.font
                                     }
 
-                                    Repeater {
-                                        model: chapterFace.modelData.count
-
-                                        Row {
-                                            id: chapterStep
-
-                                            required property int index
-
-                                            width: chapterColumn.width
-                                            spacing: Theme.space.xs + Theme.space.xxs
-
-                                            Rectangle {
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                width: Theme.size.tourDot
-                                                height: width
-                                                radius: width / 2
-                                                color: tour.visited[chapterFace.modelData.first + chapterStep.index]
-                                                       === true ? Theme.colors.success
-                                                                : Theme.colors.strokeStrong
-                                            }
-
-                                            Text {
-                                                width: parent.width - Theme.size.tourDot - parent.spacing
-                                                textFormat: Text.PlainText
-                                                text: tour.steps[chapterFace.modelData.first
-                                                                 + chapterStep.index]?.title ?? ""
-                                                color: Theme.colors.textSecondary
-                                                font.pixelSize: Theme.type.caption.size
-                                                elide: Text.ElideRight
-                                            }
-                                        }
+                                    Text {
+                                        width: parent.width
+                                        textFormat: Text.PlainText
+                                        text: [chapterFace.summary, qsTr("%n step(s)", "", chapterFace.modelData.count),
+                                               chapterFace.seen ? qsTr("Seen") : ""].filter(part => part !== "").join(" · ")
+                                        elide: Text.ElideRight
+                                        color: Theme.colors.textTertiary
+                                        font: Theme.type.cap.font
                                     }
+                                }
+
+                                Button {
+                                    id: chapterStart
+
+                                    objectName: "contentsChapter"
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: Theme.space.md
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    tiny: true
+                                    focusPolicy: Qt.NoFocus
+                                    text: qsTr("Start")
+                                    onClicked: tour.startFromChapter(chapterFace.index)
                                 }
                             }
                         }
                     }
                 }
 
-                Row {
+                Item {
                     id: closeRow
 
                     width: parent.width
-                    spacing: Theme.space.sm
-
-                    Item {
-                        width: Math.max(0, parent.width - closeButton.width - startButton.width - 2 * parent.spacing)
-                        height: Theme.size.control
-                    }
+                    height: Theme.size.buttonSmall + Theme.size.dialogFootTop + Theme.size.dialogFootBottom
 
                     Button {
-                        id: closeButton
-
-                        objectName: "contentsClose"
-                        focusPolicy: Qt.NoFocus
-                        text: qsTr("Close")
-                        onClicked: tour.closeContents()
-                    }
-
-                    Button {
-                        id: startButton
-
                         objectName: "contentsStart"
-                        tone: "primary"
+                        x: Theme.size.dialogPadding
+                        y: Theme.size.dialogFootTop
+                        small: true
+                        tone: "ghost"
                         focusPolicy: Qt.NoFocus
                         text: qsTr("Start from the beginning")
                         onClicked: {
                             tour.closeContents()
                             tour.startAt(0)
                         }
+                    }
+
+                    Button {
+                        objectName: "contentsClose"
+                        anchors.right: parent.right
+                        anchors.rightMargin: Theme.size.dialogPadding
+                        y: Theme.size.dialogFootTop
+                        small: true
+                        tone: "primary"
+                        focusPolicy: Qt.NoFocus
+                        text: qsTr("Close")
+                        onClicked: tour.closeContents()
                     }
                 }
             }

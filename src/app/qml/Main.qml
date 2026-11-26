@@ -969,7 +969,9 @@ Window {
                 id: helpPage
 
                 page: Component {
-                    HelpPage {}
+                    HelpPage {
+                        tourChapters: root.tourNames()
+                    }
                 }
             }
 

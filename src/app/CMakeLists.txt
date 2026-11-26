@@ -68,6 +68,7 @@ qt_add_qml_module(GameScrcpy
         qml/GlobalSearchField.qml
         qml/GridOverlay.qml
         qml/GridHintLayer.qml
+        qml/GuideCable.qml
         qml/GuideHero.qml
         qml/GuideOverlay.qml
         qml/GuidePhone.qml
@@ -84,6 +85,7 @@ qt_add_qml_module(GameScrcpy
         qml/HelpFaq.qml
         qml/HelpFigure.qml
         qml/HelpHome.qml
+        qml/HelpIllustration.qml
         qml/HelpMarker.qml
         qml/HelpPage.qml
         qml/HelpPill.qml
@@ -93,6 +95,7 @@ qt_add_qml_module(GameScrcpy
         qml/HelpSetupCard.qml
         qml/HelpSteps.qml
         qml/HelpText.qml
+        qml/HelpTours.qml
         qml/InstallDialog.qml
         qml/KeyFieldRow.qml
         qml/KeyHintLayer.qml

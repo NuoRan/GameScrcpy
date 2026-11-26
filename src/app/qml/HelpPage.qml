@@ -16,12 +16,15 @@ Item {
     property bool apiOpen: false
     property string pendingAnchor: ""
     property Item pendingTarget: null
+    property var tourChapters: []
     readonly property bool searching: HelpLibrary.query.trim() !== ""
     readonly property bool reading: page.current !== ""
     readonly property var shown: page.visible && page.reading ? HelpLibrary.article(page.current, HelpLibrary.language) : ({})
     readonly property var homeData: page.visible && !page.reading ? HelpLibrary.home(HelpLibrary.language) : ({})
     readonly property string problem: HelpLibrary.problem ?? ""
     readonly property bool inReference: page.current === "api" || page.current.startsWith("api/")
+    readonly property real readable: page.reading && (page.shown.layout ?? "guide") === "guide"
+                                     ? Theme.size.helpArticle : Theme.size.helpWide
     readonly property var nav: {
         const contents = HelpLibrary.contents
         if (page.searching)
@@ -154,101 +157,12 @@ Item {
         search.forceActiveFocus(Qt.ShortcutFocusReason)
     }
 
-    component ContentsEntry: T.AbstractButton {
-        id: navItem
-
-        property string iconName
-        property string iconPath
-        property string tone
-        property bool current: false
-        property bool mono: false
-        property bool code: navItem.mono
-        property bool lead: false
-
-        implicitWidth: implicitContentWidth + leftPadding + rightPadding
-        implicitHeight: Math.max(navItem.mono ? Theme.size.listItem - Theme.space.xs : Theme.size.listItem + Theme.space.xxs,
-                                 implicitContentHeight + topPadding + bottomPadding)
-        leftPadding: navItem.mono ? Theme.size.tile + Theme.space.lg + Theme.space.xxs : Theme.space.sm
-        rightPadding: Theme.space.sm
-        topPadding: Theme.space.xs + Theme.space.xxs
-        bottomPadding: Theme.space.xs + Theme.space.xxs
-        spacing: Theme.space.sm + Theme.space.xxs
-        hoverEnabled: true
-        focusPolicy: Qt.StrongFocus
-        font.pixelSize: navItem.mono ? Theme.type.caption.size : Theme.type.label.size
-        font.weight: navItem.current ? Font.DemiBold : Font.Normal
-        font.family: navItem.code ? Theme.type.monoFamily : Application.font.family
-
-        Accessible.role: Accessible.PageTab
-        Accessible.name: navItem.text
-        Accessible.selectable: true
-        Accessible.selected: navItem.current
-
-        contentItem: Row {
-            spacing: navItem.spacing
-
-            Item {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: !navItem.mono
-                width: Theme.size.tile - Theme.space.xs
-                height: width
-
-                Tile {
-                    anchors.centerIn: parent
-                    visible: !navItem.lead
-                    iconName: navItem.iconName
-                    iconPath: navItem.iconPath
-                    tone: navItem.tone
-                    scale: 0.86
-                }
-
-                Icon {
-                    anchors.centerIn: parent
-                    visible: navItem.lead
-                    name: navItem.iconName
-                    size: Theme.size.iconSmall
-                    color: navItem.current ? Theme.colors.accentText : Theme.colors.textTertiary
-                }
-            }
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                width: navItem.availableWidth - (navItem.mono ? 0 : Theme.size.tile - Theme.space.xs + navItem.spacing)
-                textFormat: Text.PlainText
-                text: navItem.text
-                wrapMode: Text.Wrap
-                maximumLineCount: 2
-                elide: Text.ElideRight
-                font: navItem.font
-                color: navItem.current || navItem.hovered ? Theme.colors.textPrimary : Theme.colors.textSecondary
-            }
-        }
-
-        background: Rectangle {
-            id: navFace
-
-            radius: Theme.radius.md
-            color: navItem.current ? Theme.colors.statePress : "transparent"
-
-            StateLayer {
-                anchors.fill: parent
-                radius: navFace.radius
-                hovered: navItem.hovered && !navItem.current
-                pressed: navItem.down
-            }
-
-            FocusRing {
-                visible: navItem.visualFocus
-                baseRadius: navFace.radius
-            }
-        }
-    }
-
     component TocItem: T.AbstractButton {
         id: tocItem
 
         property bool current: false
         property bool hit: false
+        property bool code: false
 
         implicitHeight: Theme.size.helpTocRow
         hoverEnabled: true
@@ -259,14 +173,14 @@ Item {
 
         contentItem: Item {
             Rectangle {
-                x: Theme.space.lg + Theme.space.xxs
+                x: Theme.size.helpTocIndent
                 width: tocItem.current ? Theme.size.focusRing : Theme.size.stroke
                 height: parent.height
-                color: tocItem.current ? Theme.colors.accent : Theme.colors.strokeDefault
+                color: tocItem.current ? Theme.colors.accent : Theme.glass.divider
             }
 
             Row {
-                x: Theme.space.x3l + Theme.space.xs
+                x: Theme.size.helpTocIndent + Theme.space.md
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - x - Theme.space.sm
                 spacing: Theme.space.xs
@@ -275,19 +189,19 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: tocItem.hit
                     name: "search"
-                    size: Theme.size.keyHintTag - Theme.space.xxs
+                    size: Theme.size.iconSmall
                     color: Theme.colors.textTertiary
                 }
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - (tocItem.hit ? Theme.size.keyHintTag : 0)
+                    width: parent.width - (tocItem.hit ? Theme.size.iconSmall + parent.spacing : 0)
                     textFormat: Text.PlainText
                     text: tocItem.text
                     elide: Text.ElideRight
-                    color: tocItem.current || tocItem.hovered ? Theme.colors.textPrimary : Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size + 0.5
-                    font.weight: tocItem.current ? Font.Medium : Font.Normal
+                    color: tocItem.current ? Theme.colors.accentText
+                         : tocItem.hovered ? Theme.colors.textPrimary : Theme.colors.textSecondary
+                    font: tocItem.code ? Theme.type.mono.font : Theme.type.small.font
                 }
             }
         }
@@ -301,7 +215,7 @@ Item {
     Item {
         id: sideNav
 
-        width: Theme.size.sideNav
+        width: Theme.size.helpNav
         anchors.top: parent.top
         anchors.bottom: parent.bottom
 
@@ -309,9 +223,10 @@ Item {
             id: search
 
             objectName: "helpSearch"
-            x: Theme.space.md + Theme.space.xxs
-            y: Theme.space.xl
-            width: parent.width - x - Theme.space.md
+            x: Theme.space.md
+            y: Theme.space.lg + Theme.space.xxs
+            width: parent.width - 2 * Theme.space.md
+            dense: true
             placeholderText: qsTr("Search help")
             text: HelpLibrary.query
             Keys.onEscapePressed: HelpLibrary.query = ""
@@ -323,28 +238,14 @@ Item {
             }
         }
 
-        ContentsEntry {
-            id: sponsorEntry
-
-            objectName: "helpSponsor"
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: Theme.space.lg
-            x: search.x
-            width: search.width
-            lead: true
-            iconName: "heart"
-            text: qsTr("Sponsor")
-            onClicked: page.sponsorRequested()
-        }
-
         ListView {
             id: contentsList
 
             objectName: "helpContents"
             anchors.top: search.bottom
-            anchors.topMargin: Theme.space.sm
-            anchors.bottom: sponsorEntry.top
-            anchors.bottomMargin: Theme.space.sm
+            anchors.topMargin: Theme.space.sm + Theme.space.xxs
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Theme.space.lg
             x: search.x
             width: search.width
             clip: true
@@ -359,13 +260,13 @@ Item {
                 DelegateChoice {
                     roleValue: "home"
 
-                    ContentsEntry {
+                    ListRow {
                         objectName: "helpHome"
                         width: ListView.view.width
-                        lead: true
-                        iconName: "house"
+                        sideNav: true
+                        iconName: "home"
                         text: qsTr("Home")
-                        current: !page.reading
+                        current: !page.reading && !page.searching
                         onClicked: page.open("")
                     }
                 }
@@ -377,29 +278,28 @@ Item {
 
                         width: ListView.view.width
                         leftPadding: Theme.space.sm + Theme.space.xxs
-                        topPadding: Theme.space.lg
-                        bottomPadding: Theme.space.sm - Theme.space.xxs
+                        topPadding: Theme.space.md + Theme.space.xxs
+                        bottomPadding: Theme.space.xs
                         textFormat: Text.PlainText
                         text: modelData.label ?? ""
                         elide: Text.ElideRight
                         color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.micro.size + 0.5
-                        font.weight: Font.DemiBold
-                        font.letterSpacing: 0.3
+                        font: Theme.type.micro.font
                     }
                 }
                 DelegateChoice {
                     roleValue: "article"
 
-                    ContentsEntry {
+                    ListRow {
                         required property var modelData
 
                         objectName: "helpEntry"
                         width: ListView.view.width
+                        sideNav: true
                         text: modelData.title ?? ""
                         iconName: modelData.icon ?? ""
                         iconPath: modelData.iconPath ?? ""
-                        tone: modelData.tile ?? ""
+                        tileTone: modelData.tile !== undefined && modelData.tile !== "" ? modelData.tile : "slate"
                         current: modelData.slug === page.current
                         onClicked: page.open(modelData.slug)
                     }
@@ -407,19 +307,39 @@ Item {
                 DelegateChoice {
                     roleValue: "reference"
 
-                    ContentsEntry {
-                        required property var modelData
-                        readonly property bool overview: modelData.slug === "api"
+                    Loader {
+                        id: referenceEntry
 
-                        objectName: "helpEntry"
+                        required property var modelData
+                        readonly property bool overview: referenceEntry.modelData.slug === "api"
+
                         width: ListView.view.width
-                        mono: !overview
-                        code: !overview && /^[A-Za-z_$][\w$]*$/.test(modelData.title ?? "")
-                        text: overview ? qsTr("API overview") : modelData.title ?? ""
-                        iconName: "terminal"
-                        tone: "gray"
-                        current: modelData.slug === page.current
-                        onClicked: page.open(modelData.slug)
+                        sourceComponent: referenceEntry.overview ? overviewRow : namespaceRow
+
+                        Component {
+                            id: overviewRow
+
+                            ListRow {
+                                objectName: "helpEntry"
+                                sideNav: true
+                                iconName: "code"
+                                text: qsTr("Script API")
+                                current: referenceEntry.modelData.slug === page.current
+                                onClicked: page.open(referenceEntry.modelData.slug)
+                            }
+                        }
+
+                        Component {
+                            id: namespaceRow
+
+                            TocItem {
+                                objectName: "helpEntry"
+                                code: /^[A-Za-z_$][\w$]*$/.test(referenceEntry.modelData.title ?? "")
+                                text: referenceEntry.modelData.title ?? ""
+                                current: referenceEntry.modelData.slug === page.current
+                                onClicked: page.open(referenceEntry.modelData.slug)
+                            }
+                        }
                     }
                 }
                 DelegateChoice {
@@ -427,6 +347,7 @@ Item {
 
                     TocItem {
                         required property var modelData
+                        required property int index
 
                         objectName: "helpToc"
                         width: ListView.view.width
@@ -451,46 +372,13 @@ Item {
                 DelegateChoice {
                     roleValue: "more"
 
-                    T.AbstractButton {
-                        id: moreItem
-
+                    TocItem {
                         required property var modelData
 
                         objectName: "helpMoreApi"
                         width: ListView.view.width
-                        implicitHeight: Theme.size.helpTocRow + Theme.space.xxs
-                        hoverEnabled: true
+                        text: qsTr("%n namespace(s)", "", modelData.count ?? 0)
                         onClicked: page.apiOpen = true
-
-                        Accessible.role: Accessible.Button
-                        Accessible.name: moreText.text
-
-                        contentItem: Row {
-                            leftPadding: Theme.size.tile + Theme.space.lg + Theme.space.xxs
-                            spacing: Theme.space.xs
-
-                            Text {
-                                id: moreText
-
-                                anchors.verticalCenter: parent.verticalCenter
-                                textFormat: Text.PlainText
-                                text: qsTr("%n namespace(s)", "", moreItem.modelData.count ?? 0)
-                                color: moreItem.hovered ? Theme.colors.textPrimary : Theme.colors.textTertiary
-                                font.pixelSize: Theme.type.caption.size
-                            }
-
-                            Icon {
-                                anchors.verticalCenter: parent.verticalCenter
-                                name: "chevron-down"
-                                size: Theme.size.keyHintTag - Theme.space.xxs
-                                color: Theme.colors.textTertiary
-                            }
-                        }
-
-                        background: FocusRing {
-                            visible: moreItem.visualFocus
-                            baseRadius: Theme.radius.sm
-                        }
                     }
                 }
             }
@@ -507,14 +395,7 @@ Item {
             text: qsTr("No article matches “%1”.").arg(HelpLibrary.query.trim())
             wrapMode: Text.Wrap
             color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.label.size
-        }
-
-        Rectangle {
-            anchors.right: parent.right
-            width: Theme.size.stroke
-            height: parent.height
-            color: Theme.colors.strokeSubtle
+            font: Theme.type.text13.font
         }
     }
 
@@ -526,7 +407,7 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         contentWidth: width
-        contentHeight: column.y + column.implicitHeight + Theme.space.x6l
+        contentHeight: column.y + column.implicitHeight + Theme.space.x4
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         onContentYChanged: page.track()
@@ -540,9 +421,10 @@ Item {
         Column {
             id: column
 
-            x: Math.max(Theme.space.xxl, (content.width - width) / 2)
-            y: Theme.space.x3l - Theme.space.xxs
-            width: Math.min(content.width - 2 * (Theme.space.x4l + Theme.space.xs), Theme.size.readableWidth)
+            x: Theme.size.helpPadH
+            y: Theme.space.xxl
+            width: page.reading || page.searching ? Math.min(content.width - 2 * Theme.size.helpPadH, page.readable)
+                                                  : content.width - 2 * Theme.size.helpPadH
 
             Text {
                 objectName: "helpProblem"
@@ -552,7 +434,7 @@ Item {
                 wrapMode: Text.Wrap
                 text: page.problem
                 color: Theme.colors.warningText
-                font.pixelSize: Theme.type.label.size
+                font: Theme.type.text13.font
                 bottomPadding: Theme.space.md
             }
 
@@ -563,18 +445,28 @@ Item {
                 visible: !page.reading
                 width: parent.width
                 homeData: page.homeData
+                tours: page.tourChapters.slice(0, 3)
                 onLinkActivated: link => page.follow(link)
+                onTourWanted: key => page.tourRequested(key)
             }
 
             HelpArticle {
                 id: articleView
 
                 objectName: "helpArticleView"
-                visible: page.reading
-                width: Math.min(parent.width, Theme.size.helpArticle)
+                visible: page.reading && page.current !== "tours"
+                width: parent.width
                 shown: page.shown
                 onLinkActivated: link => page.follow(link)
                 onAnchorRegistered: anchor => page.settleAnchor()
+            }
+
+            HelpTours {
+                objectName: "helpToursView"
+                visible: page.current === "tours"
+                width: parent.width
+                chapters: page.tourChapters
+                onTourWanted: key => page.tourRequested(key)
             }
         }
     }

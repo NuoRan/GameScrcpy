@@ -175,6 +175,13 @@ QtObject {
     final readonly property color previewPanelDark: "#0FFFFFFF"
     final readonly property color previewPanelLight: "#CCFFFFFF"
     final readonly property color maskOpaque: "#FF000000"
+    final readonly property color helpArtRed: "#59B8322C"
+    final readonly property color helpArtBlue: "#592F63C6"
+    final readonly property color helpArtGreen: "#663C6E47"
+    final readonly property color tourDim: "#8C040508"
+    final readonly property color guideOk: "#403DDC97"
+    final readonly property color tourDimLight: "#591C2030"
+    final readonly property color tourGlow: Qt.rgba(accent.r, accent.g, accent.b, 0.5)
     final readonly property color codeBg: dark ? "#52000000" : "#0D141E32"
     final readonly property color conflictRing: "#80000000"
     final readonly property color grip: "#E01A1C24"

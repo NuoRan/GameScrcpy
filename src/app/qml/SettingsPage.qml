@@ -419,8 +419,8 @@ Item {
                         text: entry.modelData.text ?? ""
                         iconName: entry.modelData.icon ?? ""
                         current: !SettingsCatalog.searching && page.current === entry.modelData.name
-                        note: SettingsCatalog.searching ? (entry.hits > 0 ? String(entry.hits) : "")
-                                                        : entry.own > 0 ? String(entry.own) : ""
+                        detail: SettingsCatalog.searching ? (entry.hits > 0 ? String(entry.hits) : "")
+                                                          : entry.own > 0 ? String(entry.own) : ""
                         Accessible.role: Accessible.PageTab
                         Accessible.description: entry.own > 0 ? qsTr("%n setting(s) of its own", "", entry.own) : ""
                         onClicked: page.open(entry.modelData.name)

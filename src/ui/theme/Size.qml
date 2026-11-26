@@ -125,6 +125,33 @@ QtObject {
     final readonly property int aboutLogo: 56
     final readonly property int scopeName: 140
     final readonly property int aiServiceSelect: 240
+    final readonly property int helpNav: 240
+    final readonly property int helpPadH: 40
+    final readonly property int helpArticle: 760
+    final readonly property int helpWide: 820
+    final readonly property int helpTocRow: 28
+    final readonly property int helpTocIndent: 22
+    final readonly property int helpGridThree: 720
+    final readonly property int helpHeroMin: 760
+    final readonly property int helpHeroArtWidth: 300
+    final readonly property int helpHeroArtHeight: 150
+    final readonly property int helpCardArt: 118
+    final readonly property int helpCardRow: 30
+    final readonly property int helpSearch: 42
+    final readonly property int helpSummaryLine: 17
+    final readonly property int helpArtWidth: 260
+    final readonly property int helpArtHeight: 124
+    final readonly property int helpStepNumber: 26
+    final readonly property int helpStepColumn: 30
+    final readonly property int helpStepLine: 18
+    final readonly property int helpStepsArt: 220
+    final readonly property int helpStepsArtHeight: 180
+    final readonly property int helpSignatureLine: 20
+    final readonly property int helpParamName: 110
+    final readonly property int helpParamType: 150
+    final readonly property int helpFaqRow: 48
+    final readonly property int helpAnswerIndent: 52
+    final readonly property int helpProse: 680
     final readonly property int aiKeyField: 220
     final readonly property int bitrateField: 110
     final readonly property int keyCaptureWidth: 260
@@ -160,6 +187,23 @@ QtObject {
     final readonly property int pillDot: 6
     final readonly property int pillHalo: 3
     final readonly property int badge: 16
+    final readonly property int badgeLarge: 24
+    final readonly property real selectRing: 1.5
+    final readonly property int tourCard: 340
+    final readonly property int tourDot: 7
+    final readonly property int tourDotActive: 22
+    final readonly property int tourArt: 120
+    final readonly property int tourGlow: 30
+    final readonly property int tourContents: 540
+    final readonly property int guideWidth: 900
+    final readonly property int guideHeight: 580
+    final readonly property int guideArt: 340
+    final readonly property int guidePad: 34
+    final readonly property int guideBadge: 22
+    final readonly property int guideCableWidth: 300
+    final readonly property int guideCableHeight: 260
+    final readonly property int guidePhoneWidth: 150
+    final readonly property int guidePhoneHeight: 250
     final readonly property int badgePadding: 4
     final readonly property int kbd: 20
     final readonly property int kbdPadding: 5

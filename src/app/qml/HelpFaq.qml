@@ -72,8 +72,8 @@ Column {
         id: chips
 
         width: parent.width
-        topPadding: Theme.space.xl
-        spacing: Theme.space.sm
+        topPadding: Theme.space.md + Theme.space.xxs
+        spacing: Theme.space.sm - Theme.space.xxs
 
         FilterChip {
             objectName: "helpFaqAll"
@@ -103,17 +103,19 @@ Column {
 
     Item {
         width: parent.width
-        height: Theme.space.lg
+        height: Theme.space.md
     }
 
-    Rectangle {
-        width: Math.min(parent.width, Theme.size.helpArticle)
+    Item {
+        width: parent.width
         height: list.implicitHeight
-        radius: Theme.radius.xl
-        color: Theme.colors.bgOverlay
-        border.width: Theme.size.stroke
-        border.color: Theme.colors.strokeSubtle
-        clip: true
+
+        GlassPanel {
+            anchors.fill: parent
+            level: GlassPanel.Card
+            radius: Theme.radius.lg
+            clipped: true
+        }
 
         Column {
             id: list
@@ -136,19 +138,11 @@ Column {
                     Component.onCompleted: faq.register(row.modelData.anchor, row)
                     Component.onDestruction: faq.forget(row.modelData.anchor, row)
 
-                    Rectangle {
-                        visible: row.index > 0
-                        width: parent.width
-                        height: Theme.size.stroke
-                        color: Theme.colors.strokeSubtle
-                    }
-
                     T.AbstractButton {
                         id: header
 
                         width: parent.width
-                        height: Math.max(Theme.size.toolbar + Theme.space.sm + Theme.space.xxs,
-                                         questionText.implicitHeight + 2 * Theme.space.md)
+                        height: Math.max(Theme.size.helpFaqRow, questionText.implicitHeight + 2 * Theme.space.md)
                         hoverEnabled: true
                         focusPolicy: Qt.StrongFocus
                         onClicked: faq.setOpen(row.modelData.anchor, !row.open)
@@ -158,13 +152,17 @@ Column {
                         Accessible.checkable: true
                         Accessible.checked: row.open
 
-                        background: Rectangle {
-                            color: row.open ? Theme.colors.stateHover : "transparent"
-
-                            StateLayer {
+                        background: Item {
+                            Rectangle {
                                 anchors.fill: parent
-                                hovered: header.hovered && !row.open
-                                pressed: header.down
+                                color: header.hovered && !row.open ? Theme.colors.stateHover : "transparent"
+                            }
+
+                            Rectangle {
+                                anchors.bottom: parent.bottom
+                                width: parent.width
+                                height: Theme.size.stroke
+                                color: Theme.glass.divider
                             }
 
                             FocusRing {
@@ -177,34 +175,35 @@ Column {
                             Tile {
                                 id: questionTile
 
-                                x: Theme.space.lg
+                                x: Theme.space.md + Theme.space.xxs
                                 anchors.verticalCenter: parent.verticalCenter
+                                small: true
+                                tone: "slate"
                                 iconName: row.modelData.icon
-                                tone: row.modelData.tone
                             }
 
                             Text {
                                 id: questionText
 
-                                x: questionTile.x + questionTile.width + Theme.space.md
+                                anchors.left: questionTile.right
+                                anchors.leftMargin: Theme.space.md
+                                anchors.right: groupChip.visible ? groupChip.left : chevron.left
+                                anchors.rightMargin: Theme.space.md
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width - x - groupPill.width - chevron.width - 3 * Theme.space.md
                                 textFormat: Text.PlainText
                                 text: row.modelData.title ?? ""
                                 color: Theme.colors.textPrimary
-                                font.pixelSize: Theme.type.prose.size
-                                font.weight: row.open ? Font.DemiBold : Font.Medium
+                                font: Theme.type.helpQuestion.font
                                 wrapMode: Text.Wrap
                             }
 
-                            StatusPill {
-                                id: groupPill
+                            Chip {
+                                id: groupChip
 
                                 anchors.right: chevron.left
                                 anchors.rightMargin: Theme.space.md
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: faq.category < 0
-                                width: visible ? implicitWidth : 0
                                 text: row.modelData.groupTitle
                             }
 
@@ -212,18 +211,10 @@ Column {
                                 id: chevron
 
                                 anchors.right: parent.right
-                                anchors.rightMargin: Theme.space.lg
+                                anchors.rightMargin: Theme.space.md + Theme.space.xxs
                                 anchors.verticalCenter: parent.verticalCenter
-                                name: "chevron-down"
-                                size: Theme.size.iconSmall
+                                name: row.open ? "cu" : "cd"
                                 color: Theme.colors.textTertiary
-                                rotation: row.open ? 180 : 0
-
-                                Behavior on rotation {
-                                    NumberAnimation {
-                                        duration: Theme.motion.fast
-                                    }
-                                }
                             }
                         }
                     }
@@ -231,7 +222,7 @@ Column {
                     Item {
                         visible: row.open
                         width: parent.width
-                        height: visible ? answer.implicitHeight + Theme.space.xl : 0
+                        height: visible ? answer.implicitHeight + Theme.space.md + Theme.space.lg - Theme.space.xxs : 0
 
                         Rectangle {
                             anchors.fill: parent
@@ -242,9 +233,9 @@ Column {
                             id: answer
 
                             objectName: "helpAnswer"
-                            x: Theme.space.lg + Theme.size.tile + Theme.space.md
-                            y: -Theme.space.sm
-                            width: parent.width - x - Theme.space.xl
+                            x: Theme.size.helpAnswerIndent
+                            y: -Theme.space.xs
+                            width: parent.width - x - Theme.space.md - Theme.space.xxs
                             model: row.open ? row.modelData.blocks ?? [] : []
                             onLinkActivated: link => faq.linkActivated(link)
                         }

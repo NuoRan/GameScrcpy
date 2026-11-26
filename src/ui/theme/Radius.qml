@@ -32,6 +32,8 @@ QtObject {
     final readonly property int fileTab: 9
     final readonly property int tool: 9
     final readonly property int bubble: 14
+    final readonly property int helpCard: 14
+    final readonly property int guide: 22
     final readonly property int noPicture: 18
     final readonly property int resource: 10
     final readonly property int swatch: 7

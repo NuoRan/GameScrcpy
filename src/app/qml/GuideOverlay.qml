@@ -33,7 +33,7 @@ T.Popup {
         case "unauthorized":
             return qsTr("Allow this computer on the phone")
         case "ready":
-            return qsTr("%1 is ready").arg(guide.leadName)
+            return qsTr("%1 is connected").arg(guide.leadName)
         case "busy":
             return qsTr("Connecting to %1").arg(guide.leadName)
         case "streaming":
@@ -53,11 +53,10 @@ T.Popup {
         case "unauthorized":
             return qsTr("Unlock the phone. When it asks “Allow USB debugging?”, tick “Always allow from this computer” and tap Allow.")
         case "ready":
-            return qsTr("Start mirroring to see and control the phone on this computer.")
         case "busy":
-            return qsTr("The first connection takes a few seconds.")
         case "streaming":
-            return qsTr("Its window is open. You can close this guide.")
+            return [guide.lead.connection ?? "", guide.lead.android ? qsTr("Android %1").arg(guide.lead.android) : ""]
+                .filter(part => part !== "").join(" · ")
         case "failed":
             return qsTr("%1. %2").arg(guide.lead.problem ?? "").arg(guide.lead.action ?? "")
         default:
@@ -123,8 +122,8 @@ T.Popup {
 
     parent: T.Overlay.overlay
     anchors.centerIn: parent
-    width: Math.min(Theme.size.guideWidth, (guide.parent?.width ?? Theme.size.guideWidth) - 2 * Theme.space.x3l)
-    height: Math.min(Theme.size.guideHeight, (guide.parent?.height ?? Theme.size.guideHeight) - 2 * Theme.space.x3l)
+    width: Math.min(Theme.size.guideWidth, (guide.parent?.width ?? Theme.size.guideWidth) - 2 * Theme.space.x4)
+    height: Math.min(Theme.size.guideHeight, (guide.parent?.height ?? Theme.size.guideHeight) - 2 * Theme.space.x4)
     modal: true
     focus: true
     padding: 0
@@ -162,7 +161,7 @@ T.Popup {
 
             Behavior on y {
                 NumberAnimation {
-                    duration: Theme.motion.base
+                    duration: Theme.motion.snappy
                     easing.type: Easing.BezierSpline
                     easing.bezierCurve: Theme.motion.standard
                 }
@@ -171,7 +170,7 @@ T.Popup {
 
         Behavior on opacity {
             NumberAnimation {
-                duration: Theme.motion.base
+                duration: Theme.motion.snappy
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Theme.motion.standard
             }
@@ -187,35 +186,23 @@ T.Popup {
 
         spacing: Theme.space.md
 
-        Rectangle {
+        Tile {
             id: tile
 
-            width: Theme.size.guideTile
-            height: width
-            radius: Theme.radius.md
-            color: Theme.colors.bgOverlay
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.strokeSubtle
-
-            Icon {
-                anchors.centerIn: parent
-                name: feature.iconName
-                size: Theme.size.icon
-                color: Theme.colors.accentText
-            }
+            tone: "accent"
+            iconName: feature.iconName
         }
 
         Column {
+            anchors.verticalCenter: tile.verticalCenter
             width: feature.width - tile.width - feature.spacing
-            spacing: Theme.space.xxs
 
             Text {
                 width: parent.width
                 textFormat: Text.PlainText
                 text: feature.title
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.label.size
-                font.weight: Font.Medium
+                font: Theme.type.label.font
                 wrapMode: Text.Wrap
             }
 
@@ -224,53 +211,8 @@ T.Popup {
                 textFormat: Text.PlainText
                 text: feature.detail
                 color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
+                font: Theme.type.cap.font
                 wrapMode: Text.Wrap
-            }
-        }
-    }
-
-    component Chip: T.Button {
-        id: chip
-
-        property bool selected: false
-
-        implicitWidth: chipLabel.implicitWidth + 2 * Theme.space.md
-        implicitHeight: Theme.size.controlSmall
-        hoverEnabled: true
-        font.pixelSize: Theme.type.caption.size
-        font.weight: chip.selected ? Font.DemiBold : Font.Medium
-        Accessible.name: chip.text
-
-        contentItem: Text {
-            id: chipLabel
-
-            textFormat: Text.PlainText
-            text: chip.text
-            font: chip.font
-            color: chip.selected ? Theme.colors.accentText : Theme.colors.textSecondary
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-        }
-
-        background: Rectangle {
-            id: chipFace
-
-            radius: height / 2
-            color: chip.selected ? Theme.colors.accentSubtle : Theme.colors.bgElevated
-            border.width: Theme.size.stroke
-            border.color: chip.selected ? Theme.colors.accentLine : Theme.colors.strokeDefault
-
-            StateLayer {
-                anchors.fill: parent
-                radius: chipFace.radius
-                hovered: chip.hovered
-                pressed: chip.down
-            }
-
-            FocusRing {
-                visible: chip.visualFocus
-                baseRadius: chipFace.radius
             }
         }
     }
@@ -284,31 +226,13 @@ T.Popup {
         property string note
         property bool current: false
 
-        implicitHeight: stepContent.implicitHeight + topPadding + bottomPadding
-        topPadding: Theme.space.sm
-        bottomPadding: Theme.space.sm
+        implicitHeight: stepContent.implicitHeight
         hoverEnabled: true
         Accessible.name: stepRow.title
 
-        background: Rectangle {
-            id: stepFace
-
-            radius: Theme.radius.lg
-            color: stepRow.current ? Theme.colors.bgOverlay : "transparent"
-            border.width: stepRow.current ? Theme.size.stroke : 0
-            border.color: Theme.colors.strokeSubtle
-
-            StateLayer {
-                anchors.fill: parent
-                radius: stepFace.radius
-                hovered: stepRow.hovered && !stepRow.current
-                pressed: stepRow.down
-            }
-
-            FocusRing {
-                visible: stepRow.visualFocus
-                baseRadius: stepFace.radius
-            }
+        background: FocusRing {
+            visible: stepRow.visualFocus
+            baseRadius: Theme.radius.sm
         }
 
         contentItem: Item {
@@ -319,21 +243,17 @@ T.Popup {
             Rectangle {
                 id: badge
 
-                x: Theme.space.sm
                 width: Theme.size.guideBadge
                 height: width
                 radius: width / 2
-                color: stepRow.current ? Theme.colors.accent : Theme.colors.bgOverlay
-                border.width: stepRow.current ? 0 : Theme.size.stroke
-                border.color: Theme.colors.strokeDefault
+                color: stepRow.current ? Theme.colors.accent : Theme.colors.statePress
 
                 Text {
                     anchors.centerIn: parent
                     textFormat: Text.PlainText
                     text: stepRow.number.toString()
                     color: stepRow.current ? Theme.colors.textOnAccent : Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                    font.weight: Font.DemiBold
+                    font: Theme.type.badge.figures
                 }
             }
 
@@ -341,48 +261,48 @@ T.Popup {
                 id: texts
 
                 anchors.left: badge.right
-                anchors.leftMargin: Theme.space.md
+                anchors.leftMargin: Theme.space.sm + Theme.space.xxs
                 anchors.right: parent.right
-                anchors.rightMargin: Theme.space.sm
-                spacing: Theme.space.xxs
 
                 Text {
                     width: parent.width
                     height: Math.max(implicitHeight, Theme.size.guideBadge)
                     textFormat: Text.PlainText
                     text: stepRow.title
-                    color: stepRow.current ? Theme.colors.textPrimary : Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Font.Medium
+                    color: stepRow.current || stepRow.hovered ? Theme.colors.textPrimary : Theme.colors.textSecondary
+                    font: Theme.type.label.font
                     verticalAlignment: Text.AlignVCenter
                     wrapMode: Text.Wrap
                 }
 
                 Text {
                     width: parent.width
-                    visible: stepRow.current
+                    visible: stepRow.current && text !== ""
+                    topPadding: Theme.space.xxs
                     textFormat: Text.PlainText
                     text: stepRow.detail
                     color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.cap.font
                     wrapMode: Text.Wrap
                 }
 
                 Text {
                     width: parent.width
                     visible: stepRow.current && stepRow.note !== ""
+                    topPadding: Theme.space.xxs
                     textFormat: Text.PlainText
                     text: stepRow.note
                     color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.cap.font
                     wrapMode: Text.Wrap
                 }
             }
         }
     }
 
-    background: PopupSurface {
-        radius: Theme.radius.xl
+    background: GlassPanel {
+        level: GlassPanel.Thick
+        radius: Theme.radius.guide
     }
 
     T.Overlay.modal: Rectangle {
@@ -401,17 +321,17 @@ T.Popup {
                 property: "opacity"
                 from: 0
                 to: 1
-                duration: Theme.motion.base
+                duration: Theme.motion.snappy
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
+                easing.bezierCurve: Theme.motion.standard
             }
             NumberAnimation {
                 property: "scale"
-                from: Theme.motion.enterScale
+                from: Theme.motion.dialogScale
                 to: 1
-                duration: Theme.motion.base
+                duration: Theme.motion.bouncy
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
+                easing.bezierCurve: Theme.motion.spring
             }
         }
     }
@@ -430,21 +350,18 @@ T.Popup {
         id: frame
 
         focus: true
+        clip: true
         Keys.onReturnPressed: guide.advance()
         Keys.onEnterPressed: guide.advance()
 
         Rectangle {
             id: art
 
-            x: Theme.space.sm
-            y: Theme.space.sm
             width: Theme.size.guideArt
-            height: frame.height - 2 * Theme.space.sm
-            radius: Theme.radius.lg
-            color: Theme.colors.bgSunken
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.strokeSubtle
-            clip: true
+            height: frame.height
+            topLeftRadius: Theme.radius.guide
+            bottomLeftRadius: Theme.radius.guide
+            color: Theme.glass.well
 
             Loader {
                 anchors.fill: parent
@@ -454,47 +371,20 @@ T.Popup {
                     Item {
                         anchors.fill: parent
 
-                        GuideHero {
+                        GuideCable {
                             anchors.centerIn: parent
-                            opacity: guide.page === 0 ? 1 : 0
-                            visible: opacity > 0
-
-                            Behavior on opacity {
-                                NumberAnimation {
-                                    duration: Theme.motion.base
-                                }
-                            }
+                            width: Theme.size.guideCableWidth
+                            height: Theme.size.guideCableHeight
+                            visible: guide.page !== 1
+                            state: guide.page === 0 ? "" : guide.found ? "ok" : "wait"
                         }
 
                         GuidePhone {
                             anchors.centerIn: parent
-                            opacity: guide.page === 1 ? 1 : 0
-                            visible: opacity > 0
+                            visible: guide.page === 1
                             screen: guide.current.screen
                             title: guide.current.phoneTitle
                             target: guide.current.target
-
-                            Behavior on opacity {
-                                NumberAnimation {
-                                    duration: Theme.motion.base
-                                }
-                            }
-                        }
-
-                        GuidePhone {
-                            anchors.centerIn: parent
-                            opacity: guide.page === 2 ? 1 : 0
-                            visible: opacity > 0
-                            screen: guide.found ? "ready"
-                                  : guide.leadState === "unauthorized" ? "allow"
-                                  : guide.leadState === "failed" ? "failed" : "waiting"
-                            caption: guide.found || guide.leadState === "failed" ? guide.leadName : qsTr("Waiting for the phone")
-
-                            Behavior on opacity {
-                                NumberAnimation {
-                                    duration: Theme.motion.base
-                                }
-                            }
                         }
                     }
                 }
@@ -502,9 +392,10 @@ T.Popup {
         }
 
         Button {
+            objectName: "guideSkip"
             anchors.top: parent.top
             anchors.right: parent.right
-            anchors.margins: Theme.space.lg
+            anchors.margins: Theme.space.md + Theme.space.xxs
             visible: guide.page < 2
             small: true
             tone: "ghost"
@@ -519,10 +410,10 @@ T.Popup {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: footer.top
-            anchors.leftMargin: Theme.space.x3l
-            anchors.rightMargin: Theme.space.x3l
-            anchors.topMargin: Theme.space.x5l
-            anchors.bottomMargin: Theme.space.lg
+            anchors.leftMargin: Theme.size.guidePad
+            anchors.rightMargin: Theme.size.guidePad
+            anchors.topMargin: Theme.size.guidePad
+            anchors.bottomMargin: Theme.space.md
 
             GuidePage {
                 anchors.fill: parent
@@ -530,63 +421,54 @@ T.Popup {
 
                 Column {
                     width: parent.width
-                    spacing: Theme.space.lg
+                    spacing: Theme.space.md
 
                     Text {
                         width: parent.width
                         textFormat: Text.PlainText
                         text: qsTr("Welcome to GameScrcpy")
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.display.size
-                        font.weight: Theme.type.display.weight
+                        font: Theme.type.display.font
                         wrapMode: Text.Wrap
                     }
 
                     Text {
                         width: parent.width
                         textFormat: Text.PlainText
-                        text: qsTr("Mirror your Android phone on this computer and play its games with a keyboard and mouse.")
+                        text: qsTr("Mirror your phone to this computer and play with a keyboard, mouse and gamepad.")
                         color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.body.size
+                        font: Theme.type.lead.font
+                        lineHeight: Theme.type.lead.lineHeight
+                        lineHeightMode: Text.FixedHeight
                         wrapMode: Text.Wrap
                     }
 
                     Column {
                         width: parent.width
-                        topPadding: Theme.space.sm
-                        spacing: Theme.space.lg
+                        topPadding: Theme.space.sm + Theme.space.xxs
+                        spacing: Theme.space.md
 
                         Feature {
                             width: parent.width
-                            iconName: "monitor-play"
+                            iconName: "monplay"
                             title: qsTr("Low-latency mirroring")
-                            detail: qsTr("Over USB or WiFi, with the phone's picture and sound.")
+                            detail: qsTr("Over a cable or wireless")
                         }
 
                         Feature {
                             width: parent.width
                             iconName: "keyboard"
-                            title: qsTr("Keyboard and mouse for games")
-                            detail: qsTr("A key mapping profile for each game, switched as you open it.")
+                            title: qsTr("Key mapping")
+                            detail: qsTr("Turns keys into touches")
                         }
 
                         Feature {
                             width: parent.width
-                            iconName: "puzzle"
-                            title: qsTr("Make it yours")
-                            detail: qsTr("Extensions add picture filters and themes.")
+                            iconName: "workflow"
+                            title: qsTr("Logic and vision")
+                            detail: qsTr("Write logic for a key")
                         }
                     }
-                }
-
-                Text {
-                    anchors.bottom: parent.bottom
-                    width: parent.width
-                    textFormat: Text.PlainText
-                    text: qsTr("Open source under the Apache License 2.0. Please follow local laws and each game's terms of use.")
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
                 }
             }
 
@@ -603,30 +485,21 @@ T.Popup {
                         textFormat: Text.PlainText
                         text: qsTr("Turn on USB debugging")
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.display.size
-                        font.weight: Theme.type.display.weight
-                        wrapMode: Text.Wrap
-                    }
-
-                    Text {
-                        width: parent.width
-                        textFormat: Text.PlainText
-                        text: qsTr("A one-time setup on the phone. Choose its brand for the exact steps.")
-                        color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.body.size
+                        font: Theme.type.title.font
                         wrapMode: Text.Wrap
                     }
 
                     Flow {
                         width: parent.width
-                        spacing: Theme.space.xs
+                        spacing: Theme.space.sm - Theme.space.xxs
 
                         Repeater {
                             model: guide.vendors
 
-                            delegate: Chip {
+                            delegate: FilterChip {
                                 required property var modelData
 
+                                objectName: "guideVendor"
                                 text: guide.text(modelData.name)
                                 selected: modelData.id === guide.vendorId
                                 onClicked: guide.choose(modelData.id)
@@ -638,8 +511,8 @@ T.Popup {
                         id: stepList
 
                         width: parent.width
-                        topPadding: Theme.space.xs
-                        spacing: Theme.space.xxs
+                        topPadding: Theme.space.sm - Theme.space.xxs
+                        spacing: Theme.space.sm + Theme.space.xxs
 
                         HoverHandler {
                             id: stepsHover
@@ -667,26 +540,14 @@ T.Popup {
                     }
                 }
 
-                Row {
+                Text {
                     anchors.bottom: parent.bottom
                     width: parent.width
-                    spacing: Theme.space.xs
-
-                    Icon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        name: "search"
-                        size: Theme.size.iconSmall
-                        color: Theme.colors.textTertiary
-                    }
-
-                    Text {
-                        width: parent.width - Theme.size.iconSmall - parent.spacing
-                        textFormat: Text.PlainText
-                        text: qsTr("Can't find it? Search the phone's Settings for “Developer”.")
-                        color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
-                        wrapMode: Text.Wrap
-                    }
+                    textFormat: Text.PlainText
+                    text: qsTr("Can't find it? Search the phone's Settings for “Developer”.")
+                    color: Theme.colors.textTertiary
+                    font: Theme.type.cap.font
+                    wrapMode: Text.Wrap
                 }
             }
 
@@ -703,64 +564,72 @@ T.Popup {
                         textFormat: Text.PlainText
                         text: guide.connectTitle
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.display.size
-                        font.weight: Theme.type.display.weight
+                        font: Theme.type.title.font
                         wrapMode: Text.Wrap
                     }
 
                     Text {
                         width: parent.width
+                        visible: text !== ""
                         textFormat: Text.PlainText
                         text: guide.connectDetail
                         color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.body.size
+                        font: Theme.type.cap.font
                         wrapMode: Text.Wrap
+                    }
+
+                    Item {
+                        objectName: "guidePhoneCard"
+                        visible: guide.found
+                        width: parent.width
+                        height: Theme.size.tileLarge + 2 * Theme.space.md
+
+                        GlassPanel {
+                            anchors.fill: parent
+                            level: GlassPanel.Card
+                            radius: Theme.radius.lg
+                        }
+
+                        Tile {
+                            id: phoneTile
+
+                            x: Theme.space.md + Theme.space.xxs
+                            anchors.verticalCenter: parent.verticalCenter
+                            large: true
+                            tone: "azure"
+                            iconName: "phone"
+                        }
+
+                        Column {
+                            anchors.left: phoneTile.right
+                            anchors.leftMargin: Theme.space.md
+                            anchors.verticalCenter: parent.verticalCenter
+
+                            Text {
+                                textFormat: Text.PlainText
+                                text: guide.leadName
+                                color: Theme.colors.textPrimary
+                                font: Theme.type.label.font
+                            }
+
+                            Text {
+                                textFormat: Text.PlainText
+                                text: guide.leadState === "streaming" ? qsTr("Mirroring")
+                                      : guide.leadState === "busy" ? qsTr("Connecting") : qsTr("Online")
+                                color: Theme.colors.successText
+                                font: Theme.type.cap.font
+                            }
+                        }
                     }
 
                     InlineAlert {
                         width: parent.width
                         visible: !DeviceManager.adbReady && DeviceManager.setupProblem !== ""
+                        compact: true
                         tone: "warn"
                         title: DeviceManager.setupProblem
                         detail: DeviceManager.setupAction
                         technicalDetail: DeviceManager.setupDetail
-                    }
-
-                    Row {
-                        visible: guide.waiting && DeviceManager.adbReady
-                        spacing: Theme.space.sm
-
-                        Rectangle {
-                            id: beacon
-
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Theme.size.pillDot
-                            height: width
-                            radius: width / 2
-                            color: Theme.colors.accent
-
-                            SequentialAnimation on opacity {
-                                running: !Theme.reducedMotion && beacon.visible && beacon.Window.active
-                                loops: Animation.Infinite
-
-                                NumberAnimation {
-                                    to: Theme.motion.pulseLow
-                                    duration: Theme.motion.pulse / 2
-                                }
-                                NumberAnimation {
-                                    to: 1
-                                    duration: Theme.motion.pulse / 2
-                                }
-                            }
-                        }
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            textFormat: Text.PlainText
-                            text: qsTr("Waiting for a phone…")
-                            color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.caption.size
-                        }
                     }
 
                     Column {
@@ -768,7 +637,6 @@ T.Popup {
 
                         width: parent.width
                         visible: guide.waiting
-                        topPadding: Theme.space.xs
                         spacing: Theme.space.xs
 
                         Repeater {
@@ -785,7 +653,7 @@ T.Popup {
                                 spacing: Theme.space.sm
 
                                 Rectangle {
-                                    y: (Theme.type.caption.lineHeight - height) / 2
+                                    y: (Theme.type.cap.lineHeight - height) / 2
                                     width: Theme.space.xs
                                     height: width
                                     radius: width / 2
@@ -793,13 +661,11 @@ T.Popup {
                                 }
 
                                 Text {
-                                    id: tipText
-
                                     width: tip.width - Theme.space.xs - tip.spacing
                                     textFormat: Text.PlainText
                                     text: tip.modelData
                                     color: Theme.colors.textTertiary
-                                    font.pixelSize: Theme.type.caption.size
+                                    font: Theme.type.cap.font
                                     wrapMode: Text.Wrap
                                 }
                             }
@@ -812,13 +678,15 @@ T.Popup {
                         Button {
                             visible: guide.leadState === "unauthorized"
                                      || (guide.leadState === "failed" && (guide.lead.guide ?? "") !== "")
-                            iconName: "circle-help"
+                            small: true
+                            iconName: "help"
                             text: qsTr("See the steps")
                             onClicked: guide.showSteps()
                         }
 
                         Button {
                             visible: !guide.found
+                            small: true
                             tone: "ghost"
                             iconName: "wifi"
                             text: qsTr("Connect over WiFi instead")
@@ -836,28 +704,30 @@ T.Popup {
             anchors.right: column.right
             anchors.bottom: parent.bottom
             anchors.bottomMargin: Theme.space.xxl
-            height: Theme.size.control
+            height: Theme.size.button
 
             Row {
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.space.xs
+                spacing: Theme.space.sm - Theme.space.xxs
 
                 Repeater {
-                    model: 3
+                    model: 4
 
                     delegate: Rectangle {
                         required property int index
+                        readonly property bool lit: index === (guide.page === 0 ? 0 : guide.page + 1)
 
-                        width: index === guide.page ? Theme.size.guideDotActive : Theme.size.guideDot
-                        height: Theme.size.guideDot
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: lit ? Theme.size.tourDotActive : Theme.size.tourDot
+                        height: Theme.size.tourDot
                         radius: height / 2
-                        color: index === guide.page ? Theme.colors.accent : Theme.colors.strokeStrong
+                        color: lit ? Theme.colors.accent : Theme.colors.strokeStrong
 
                         Behavior on width {
                             NumberAnimation {
                                 duration: Theme.motion.base
                                 easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Theme.motion.emphasized
+                                easing.bezierCurve: Theme.motion.standard
                             }
                         }
                     }
@@ -870,13 +740,22 @@ T.Popup {
                 spacing: Theme.space.sm
 
                 Button {
+                    objectName: "guideBack"
                     visible: guide.page > 0
-                    text: qsTr("Back")
-                    onClicked: guide.page -= 1
+                    tone: "ghost"
+                    text: guide.page === 2 && guide.found ? qsTr("Connect later") : qsTr("Back")
+                    onClicked: {
+                        if (guide.page === 2 && guide.found)
+                            guide.close()
+                        else
+                            guide.page -= 1
+                    }
                 }
 
                 Button {
+                    objectName: "guideNext"
                     tone: "primary"
+                    iconName: guide.page === 2 && guide.canMirror ? "play" : ""
                     text: guide.primaryText
                     onClicked: guide.advance()
                 }

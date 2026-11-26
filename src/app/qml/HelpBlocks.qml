@@ -226,59 +226,53 @@ Column {
         readonly property var art: stepsBlock.modelData.figure ?? ({})
         readonly property var names: stepsBlock.art.names ?? []
         readonly property bool framed: stepsBlock.names.length > 0 && stepFigure.known
-        readonly property real artRoom: Theme.size.helpStepsArt - 2 * Theme.space.lg
-        readonly property bool wide: stepsBlock.framed && stepFigure.implicitWidth > stepsBlock.artRoom
+        readonly property bool wide: stepsBlock.framed && stepFigure.implicitWidth > Theme.size.helpStepsArt
         property int chosen: -1
         readonly property int keyStep: Math.min(Math.max(0, stepsBlock.art.focus ?? 0), stepsBlock.items.length - 1)
         readonly property int shown: !stepsBlock.framed ? -1
                                    : stepList.hovered >= 0 ? stepList.hovered
                                    : stepsBlock.chosen >= 0 ? stepsBlock.chosen : stepsBlock.keyStep
-
-        readonly property real listRoom: stepList.implicitHeight + 2 * Theme.space.lg + Theme.space.xxs
-        readonly property real sideBySide: Math.max(stepsBlock.listRoom, artPanel.implicitHeight)
+        readonly property real pad: Theme.space.lg
 
         signal linkActivated(string link)
 
-        implicitHeight: Theme.space.lg + stepsCard.height
+        implicitHeight: Theme.space.md + stepsCard.height
 
-        Rectangle {
+        Item {
             id: stepsCard
 
-            y: Theme.space.lg
-            width: stepsBlock.framed ? Math.min(stepsBlock.width, Theme.size.helpArticle) : stepsBlock.width
+            y: Theme.space.md
+            width: stepsBlock.width
             height: !stepsBlock.framed ? stepList.implicitHeight
-                  : stepsBlock.wide ? artPanel.implicitHeight + stepsBlock.listRoom
-                  : stepsBlock.sideBySide
-            radius: Theme.radius.xl
-            color: stepsBlock.framed ? Theme.colors.bgOverlay : "transparent"
-            border.width: stepsBlock.framed ? Theme.size.stroke : 0
-            border.color: Theme.colors.strokeSubtle
-            clip: stepsBlock.framed
+                    : stepsBlock.wide ? artPanel.height + stepList.implicitHeight + 3 * stepsBlock.pad
+                    : Math.max(stepList.implicitHeight, artPanel.height) + 2 * stepsBlock.pad
+
+            GlassPanel {
+                anchors.fill: parent
+                visible: stepsBlock.framed
+                level: GlassPanel.Card
+                radius: Theme.radius.lg
+            }
 
             Rectangle {
                 id: artPanel
 
                 visible: stepsBlock.framed
-                x: stepsBlock.wide ? 0 : stepsCard.width - width
-                width: stepsBlock.wide ? stepsCard.width : Theme.size.helpStepsArt
-                height: stepsBlock.wide ? implicitHeight : stepsBlock.sideBySide
-                implicitHeight: figureBox.height + stepDots.height + 3 * Theme.space.lg
-                color: Theme.colors.bgSunken
-
-                Rectangle {
-                    y: stepsBlock.wide ? parent.height - height : 0
-                    width: stepsBlock.wide ? parent.width : Theme.size.stroke
-                    height: stepsBlock.wide ? Theme.size.stroke : parent.height
-                    color: Theme.colors.strokeSubtle
-                }
+                x: stepsBlock.wide ? stepsBlock.pad : stepsCard.width - width - stepsBlock.pad
+                y: stepsBlock.pad
+                width: stepsBlock.wide ? stepsCard.width - 2 * stepsBlock.pad : Theme.size.helpStepsArt
+                height: stepsBlock.wide ? figureBox.height + 2 * Theme.space.lg : Theme.size.helpStepsArtHeight
+                radius: Theme.radius.lg
+                color: Theme.glass.well
 
                 Item {
                     id: figureBox
 
-                    readonly property real fit: Math.min(1, (artPanel.width - 2 * Theme.space.lg) / Math.max(1, stepFigure.implicitWidth))
+                    readonly property real fit: Math.min(1, (artPanel.width - 2 * Theme.space.lg) / Math.max(1, stepFigure.implicitWidth),
+                                                         stepsBlock.wide ? 1 : (artPanel.height - 2 * Theme.space.lg)
+                                                                              / Math.max(1, stepFigure.implicitHeight))
 
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: (parent.height - height - stepDots.height - Theme.space.lg) / 2
+                    anchors.centerIn: parent
                     width: stepFigure.implicitWidth * figureBox.fit
                     height: stepFigure.implicitHeight * figureBox.fit
 
@@ -294,54 +288,16 @@ Column {
                         Accessible.name: stepsBlock.art.caption ?? ""
                     }
                 }
-
-                Row {
-                    id: stepDots
-
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: Theme.space.lg
-                    spacing: Theme.space.sm - Theme.space.xxs
-
-                    Repeater {
-                        model: stepsBlock.items.length
-
-                        delegate: Rectangle {
-                            id: stepDot
-
-                            required property int index
-
-                            y: (stepDots.height - height) / 2
-                            width: stepDot.index === stepsBlock.shown ? Theme.size.guideDotActive : Theme.size.guideDot
-                            height: Theme.size.guideDot
-                            radius: height / 2
-                            color: stepDot.index === stepsBlock.shown ? Theme.colors.accent : Theme.colors.strokeStrong
-
-                            Behavior on width {
-                                NumberAnimation {
-                                    duration: Theme.motion.base
-                                    easing.type: Easing.BezierSpline
-                                    easing.bezierCurve: Theme.motion.standard
-                                }
-                            }
-
-                            TapHandler {
-                                onTapped: stepsBlock.chosen = stepDot.index
-                            }
-                        }
-                    }
-                }
             }
 
             HelpSteps {
                 id: stepList
 
-                x: stepsBlock.framed ? Theme.space.xl : 0
-                y: !stepsBlock.framed ? 0
-                 : stepsBlock.wide ? artPanel.height + Theme.space.lg + Theme.space.xxs : Theme.space.lg + Theme.space.xxs
-                width: !stepsBlock.framed ? Math.min(stepsCard.width, Theme.size.helpProse)
-                     : stepsBlock.wide ? stepsCard.width - 2 * Theme.space.xl
-                     : stepsCard.width - Theme.size.helpStepsArt - 2 * Theme.space.xl
+                x: stepsBlock.framed ? stepsBlock.pad : 0
+                y: !stepsBlock.framed ? 0 : stepsBlock.wide ? artPanel.height + 2 * stepsBlock.pad : stepsBlock.pad
+                width: !stepsBlock.framed ? stepsCard.width
+                     : stepsBlock.wide ? stepsCard.width - 2 * stepsBlock.pad
+                     : stepsCard.width - Theme.size.helpStepsArt - 3 * stepsBlock.pad
                 items: stepsBlock.items
                 interactive: stepsBlock.framed
                 current: stepsBlock.shown
@@ -481,7 +437,7 @@ Column {
 
         signal linkActivated(string link)
 
-        implicitHeight: Theme.space.lg + calloutBox.height
+        implicitHeight: Theme.space.md + calloutBox.height
 
         Accessible.role: Accessible.Note
         Accessible.name: calloutTitle.plain
@@ -489,27 +445,24 @@ Column {
         Rectangle {
             id: calloutBox
 
-            y: Theme.space.lg
-            width: Math.min(callout.width, Theme.size.helpArticle)
-            height: calloutRow.implicitHeight + 2 * (Theme.space.md + Theme.space.xxs)
-            radius: Theme.radius.xl - Theme.space.xxs
-            color: callout.tone === "warning" ? Theme.colors.warningSubtle
-                 : callout.tone === "tip" ? Theme.colors.infoSubtle : Theme.colors.statePress
-            border.width: Theme.size.stroke
-            border.color: callout.tone === "warning" ? Theme.colors.warningLine : Theme.colors.strokeSubtle
+            y: Theme.space.md
+            width: callout.width
+            height: calloutRow.implicitHeight + 2 * Theme.size.bannerPaddingV
+            radius: Theme.radius.lg
+            color: callout.tone === "warning" ? Theme.glass.bannerWarn
+                 : callout.tone === "tip" ? Theme.glass.bannerInfo : Theme.glass.card
 
             Row {
                 id: calloutRow
 
-                x: Theme.space.lg
-                y: Theme.space.md + Theme.space.xxs
-                width: parent.width - 2 * Theme.space.lg
-                spacing: Theme.space.md
+                x: Theme.size.bannerPaddingH
+                y: Theme.size.bannerPaddingV
+                width: parent.width - 2 * Theme.size.bannerPaddingH
+                spacing: Theme.space.sm + Theme.space.xxs
 
                 Icon {
                     y: Theme.space.xxs
-                    name: callout.tone === "warning" ? "triangle-alert" : callout.tone === "tip" ? "sparkles" : "info"
-                    size: Theme.size.icon
+                    name: callout.tone === "warning" ? "alert" : callout.tone === "tip" ? "sparkles" : "info"
                     color: callout.ink
                 }
 
@@ -525,9 +478,8 @@ Column {
                         width: parent.width
                         html: callout.modelData.title ?? ""
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.label.size + 0.5
-                        font.weight: Font.DemiBold
-                        lineSize: Theme.type.body.lineHeight
+                        font: Theme.type.strong13.font
+                        lineSize: Theme.type.helpProse.lineHeight
                         onLinkActivated: link => callout.linkActivated(link)
                     }
 
@@ -535,8 +487,8 @@ Column {
                         visible: (callout.modelData.html ?? "") !== ""
                         width: parent.width
                         html: callout.modelData.html ?? ""
-                        font.pixelSize: Theme.type.label.size
-                        lineSize: Theme.type.code.lineHeight
+                        font: Theme.type.small.font
+                        lineSize: Theme.type.small.lineHeight
                         onLinkActivated: link => callout.linkActivated(link)
                     }
                 }
@@ -768,35 +720,33 @@ Column {
 
         signal copyRequested(string text)
 
-        implicitHeight: Theme.space.md + Theme.space.xxs + codeBox.height
+        implicitHeight: Theme.space.md + codeBox.height
 
         Rectangle {
             id: codeBox
 
-            y: Theme.space.md + Theme.space.xxs
-            width: Math.min(code.width, Theme.size.helpArticle)
+            y: Theme.space.md
+            width: code.width
             height: codeHead.height + codeBody.height
-            radius: Theme.radius.xl - Theme.space.xxs
-            color: Theme.colors.bgCode
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.strokeDefault
+            radius: Theme.radius.thumb
+            color: Theme.glass.codeBg
             clip: true
 
             Item {
                 id: codeHead
 
                 width: parent.width
-                height: Theme.size.listItem + Theme.space.xxs
+                height: Theme.size.buttonTiny + Theme.space.sm
 
                 Row {
-                    x: Theme.space.md + Theme.space.xxs
+                    x: Theme.space.md
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: Theme.space.sm
+                    spacing: Theme.space.sm - Theme.space.xxs
 
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
-                        name: "code-xml"
-                        size: Theme.size.infoIcon
+                        name: "code"
+                        size: Theme.size.iconSmall
                         color: Theme.colors.textTertiary
                     }
 
@@ -808,7 +758,7 @@ Column {
                             : (code.modelData.language ?? "") === "js" ? "JavaScript"
                             : (code.modelData.language ?? "") !== "" ? code.modelData.language : qsTr("Command")
                         color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
+                        font: Theme.type.cap.font
                     }
                 }
 
@@ -817,7 +767,7 @@ Column {
                     anchors.right: parent.right
                     anchors.rightMargin: Theme.space.xs
                     anchors.verticalCenter: parent.verticalCenter
-                    small: true
+                    tiny: true
                     tone: "ghost"
                     iconName: code.copied ? "check" : "copy"
                     text: code.copied ? qsTr("Copied") : qsTr("Copy")
@@ -830,13 +780,6 @@ Column {
                             code.copied = false
                     }
                 }
-
-                Rectangle {
-                    anchors.bottom: parent.bottom
-                    width: parent.width
-                    height: Theme.size.stroke
-                    color: Theme.colors.strokeSubtle
-                }
             }
 
             Flickable {
@@ -844,8 +787,8 @@ Column {
 
                 y: codeHead.height
                 width: parent.width
-                height: codeText.implicitHeight + 2 * Theme.space.md
-                contentWidth: codeText.implicitWidth + 2 * Theme.space.lg
+                height: codeText.implicitHeight + Theme.space.sm + Theme.space.xxs
+                contentWidth: codeText.implicitWidth + 2 * Theme.space.md
                 contentHeight: height
                 flickableDirection: Flickable.HorizontalFlick
                 boundsBehavior: Flickable.StopAtBounds
@@ -857,14 +800,12 @@ Column {
                 HelpText {
                     id: codeText
 
-                    x: Theme.space.lg
-                    y: Theme.space.md
+                    x: Theme.space.md
                     wrapMode: Text.NoWrap
                     html: code.modelData.html ?? ""
                     color: Theme.colors.textPrimary
-                    font.family: Theme.type.monoFamily
-                    font.pixelSize: Theme.type.code.size
-                    lineSize: Theme.type.code.lineHeight
+                    font: Theme.type.helpCode.font
+                    lineSize: Theme.type.helpCode.lineHeight
                 }
             }
         }
@@ -1218,31 +1159,32 @@ Column {
         signal copyRequested(string text)
 
         objectName: "helpFunction"
-        implicitHeight: Theme.space.lg + fnCard.height
+        implicitHeight: Theme.space.md + fnCard.height
 
-        Rectangle {
+        Item {
             id: fnCard
 
-            y: Theme.space.lg
-            width: Math.min(fn.width, Theme.size.helpArticle)
+            y: Theme.space.md
+            width: fn.width
             height: fnColumn.implicitHeight
-            radius: Theme.radius.xl
-            color: Theme.colors.bgOverlay
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.strokeSubtle
-            clip: true
+
+            GlassPanel {
+                anchors.fill: parent
+                level: GlassPanel.Card
+                radius: Theme.radius.helpCard
+            }
 
             Column {
                 id: fnColumn
 
                 width: parent.width
-                bottomPadding: fn.open ? Theme.space.lg + Theme.space.xxs : 0
+                bottomPadding: fn.open ? Theme.space.lg : 0
 
                 T.AbstractButton {
                     id: fnHead
 
                     width: parent.width
-                    height: fnTitle.implicitHeight + 2 * Theme.space.lg
+                    height: fnTitle.implicitHeight + Theme.space.lg + (fn.open ? 0 : Theme.space.lg)
                     hoverEnabled: true
                     onClicked: fn.open = !fn.open
 
@@ -1252,95 +1194,91 @@ Column {
                     background: Item {
                         FocusRing {
                             visible: fnHead.visualFocus
-                            baseRadius: Theme.radius.xl
+                            baseRadius: Theme.radius.helpCard
                         }
                     }
 
                     contentItem: Item {
-                        Text {
-                            id: fnTitle
+                        Row {
+                            x: Theme.size.settingRowPaddingH
+                            y: Theme.space.lg
+                            width: parent.width - x - fnChevron.width - 2 * Theme.size.settingRowPaddingH
+                            spacing: Theme.space.sm
 
-                            x: Theme.space.lg + Theme.space.xxs
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - x - fnBadge.width - fnChevron.width - 3 * Theme.space.md
-                            textFormat: Text.PlainText
-                            text: fn.modelData.title ?? ""
-                            color: Theme.colors.textPrimary
-                            font.family: Theme.type.monoFamily
-                            font.pixelSize: Theme.type.subtitle.size
-                            font.weight: Font.DemiBold
-                            wrapMode: Text.Wrap
-                        }
+                            Text {
+                                id: fnTitle
 
-                        StatusPill {
-                            id: fnBadge
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.min(implicitWidth, parent.width - fnBadge.width - parent.spacing)
+                                textFormat: Text.PlainText
+                                text: fn.modelData.title ?? ""
+                                color: Theme.colors.textPrimary
+                                font: Theme.type.monoHead.font
+                                elide: Text.ElideRight
+                            }
 
-                            anchors.right: fnChevron.left
-                            anchors.rightMargin: Theme.space.md
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: fn.stability !== ""
-                            tone: (fn.modelData.stability ?? "") === "stable" ? "ok" : "warn"
-                            text: (fn.modelData.since ?? "") !== "" ? qsTr("%1 · API %2").arg(fn.stability).arg(fn.modelData.since)
-                                                                     : fn.stability
+                            Chip {
+                                id: fnBadge
+
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: fn.stability !== ""
+                                tone: (fn.modelData.stability ?? "") === "stable" ? "ok" : "warn"
+                                text: (fn.modelData.since ?? "") !== "" ? qsTr("%1 · API %2").arg(fn.stability).arg(fn.modelData.since)
+                                                                         : fn.stability
+                            }
                         }
 
                         Icon {
                             id: fnChevron
 
                             anchors.right: parent.right
-                            anchors.rightMargin: Theme.space.lg
-                            anchors.verticalCenter: parent.verticalCenter
-                            name: "chevron-down"
-                            size: Theme.size.iconSmall
+                            anchors.rightMargin: Theme.size.settingRowPaddingH
+                            y: Theme.space.lg + (fnTitle.implicitHeight - height) / 2
+                            name: fn.open ? "cu" : "cd"
                             color: Theme.colors.textTertiary
-                            rotation: fn.open ? 180 : 0
-
-                            Behavior on rotation {
-                                NumberAnimation {
-                                    duration: Theme.motion.fast
-                                }
-                            }
                         }
                     }
                 }
 
                 Column {
-                    x: Theme.space.lg + Theme.space.xxs
+                    x: Theme.size.settingRowPaddingH
                     width: parent.width - 2 * x
                     visible: fn.open
-                    spacing: Theme.space.md
 
                     HelpText {
                         width: parent.width
                         visible: (fn.modelData.html ?? "") !== ""
+                        topPadding: Theme.space.sm - Theme.space.xxs
                         html: fn.modelData.html ?? ""
-                        font.pixelSize: Theme.type.label.size + 0.5
-                        lineSize: Theme.type.subtitle.lineHeight
+                        font: Theme.type.cap.font
+                        lineSize: Theme.type.cap.lineHeight
                         onLinkActivated: link => fn.linkActivated(link)
+                    }
+
+                    Item {
+                        width: parent.width
+                        height: Theme.space.sm + Theme.space.xxs
                     }
 
                     Rectangle {
                         width: parent.width
                         visible: (fn.modelData.signatureHtml ?? "") !== ""
-                        height: signature.implicitHeight + 2 * Theme.space.sm + Theme.space.xxs
-                        radius: Theme.radius.lg
-                        color: Theme.colors.bgCode
-                        border.width: Theme.size.stroke
-                        border.color: Theme.colors.strokeDefault
+                        height: signature.implicitHeight + 2 * (Theme.space.sm + Theme.space.xxs)
+                        radius: Theme.radius.thumb
+                        color: Theme.glass.codeBg
                         clip: true
 
                         HelpText {
                             id: signature
 
-                            x: Theme.space.md + Theme.space.xxs
+                            x: Theme.space.md
                             y: Theme.space.sm + Theme.space.xxs
                             width: parent.width - 2 * x
                             wrapMode: Text.Wrap
                             html: (fn.modelData.signatureHtml ?? "").replace(/,&nbsp;/g, ", ")
                             color: Theme.colors.textPrimary
-                            font.family: Theme.type.monoFamily
-                            font.pixelSize: Theme.type.caption.size + 0.5
-                            lineSize: Theme.type.body.lineHeight
+                            font: Theme.type.mono.font
+                            lineSize: Theme.size.helpSignatureLine
                         }
                     }
 
@@ -1348,21 +1286,13 @@ Column {
                         id: paramColumn
 
                         width: parent.width
-                        visible: fn.params.length > 0
-
-                        Text {
-                            bottomPadding: Theme.space.sm
-                            textFormat: Text.PlainText
-                            text: qsTr("Parameters")
-                            color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.micro.size
-                            font.weight: Theme.type.micro.weight
-                            font.capitalization: Font.AllUppercase
-                            font.letterSpacing: 0.4
-                        }
+                        topPadding: Theme.space.sm + Theme.space.xxs
+                        visible: fn.params.length > 0 || (fn.modelData.returns ?? "") !== ""
 
                         Repeater {
-                            model: fn.params
+                            model: fn.params.concat((fn.modelData.returns ?? "") !== ""
+                                                    ? [{ name: qsTr("Returns"), type: "", html: fn.modelData.returns, returns: true }]
+                                                    : [])
 
                             delegate: Item {
                                 id: param
@@ -1370,168 +1300,101 @@ Column {
                                 required property var modelData
 
                                 width: paramColumn.width
-                                height: Math.max(paramName.implicitHeight, paramText.implicitHeight) + 2 * Theme.space.sm + Theme.space.xxs
+                                height: Math.max(paramName.implicitHeight, paramText.implicitHeight)
+                                        + 2 * (Theme.space.sm - Theme.space.xxs / 2)
 
                                 Rectangle {
                                     width: parent.width
                                     height: Theme.size.stroke
-                                    color: Theme.colors.strokeSubtle
+                                    color: Theme.glass.divider
                                 }
 
                                 Column {
                                     id: paramName
 
-                                    y: Theme.space.sm + Theme.space.xxs
-                                    width: Theme.size.numberFieldWide + Theme.space.sm
+                                    x: Theme.space.xs
+                                    y: Theme.space.sm - Theme.space.xxs / 2
+                                    width: Theme.size.helpParamName - Theme.space.xs
 
                                     Text {
                                         width: parent.width
                                         textFormat: Text.PlainText
                                         text: param.modelData.name ?? ""
                                         color: Theme.colors.textPrimary
-                                        font.family: Theme.type.monoFamily
-                                        font.pixelSize: Theme.type.caption.size + 0.5
+                                        font: param.modelData.returns === true ? Theme.type.small.font : Theme.type.mono.font
                                         elide: Text.ElideRight
-                                    }
-
-                                    Text {
-                                        visible: param.modelData.optional === true
-                                        textFormat: Text.PlainText
-                                        text: qsTr("optional")
-                                        color: Theme.colors.textTertiary
-                                        font.pixelSize: Theme.type.micro.size
-                                        font.weight: Font.Normal
                                     }
                                 }
 
                                 Text {
                                     id: paramType
 
-                                    x: paramName.width + Theme.space.md
-                                    y: Theme.space.sm + Theme.space.xxs
-                                    width: Theme.size.numberField - Theme.space.lg
+                                    x: Theme.size.helpParamName
+                                    y: Theme.space.sm - Theme.space.xxs / 2
+                                    width: Theme.size.helpParamType
                                     textFormat: Text.PlainText
-                                    text: param.modelData.type ?? ""
+                                    text: (param.modelData.type ?? "") + (param.modelData.optional === true ? qsTr(" · optional") : "")
                                     color: Theme.colors.infoText
-                                    font.family: Theme.type.monoFamily
-                                    font.pixelSize: Theme.type.caption.size
+                                    font: Theme.type.mono.font
                                     wrapMode: Text.Wrap
                                 }
 
                                 HelpText {
                                     id: paramText
 
-                                    x: paramType.x + paramType.width + Theme.space.md
-                                    y: Theme.space.sm + Theme.space.xxs
+                                    x: paramType.x + paramType.width
+                                    y: Theme.space.sm - Theme.space.xxs / 2
                                     width: parent.width - x
                                     html: param.modelData.html ?? ""
-                                    font.pixelSize: Theme.type.caption.size + 0.5
-                                    lineSize: Theme.type.caption.lineHeight + 3
+                                    font: Theme.type.small.font
+                                    lineSize: Theme.type.small.lineHeight
                                     onLinkActivated: link => fn.linkActivated(link)
                                 }
                             }
                         }
                     }
 
-                    Row {
-                        width: parent.width
-                        visible: (fn.modelData.returns ?? "") !== ""
-                        spacing: Theme.space.md
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            textFormat: Text.PlainText
-                            text: qsTr("Returns")
-                            color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.micro.size
-                            font.weight: Theme.type.micro.weight
-                            font.capitalization: Font.AllUppercase
-                            font.letterSpacing: 0.4
-                        }
-
-                        HelpText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - x
-                            html: fn.modelData.returns ?? ""
-                            font.pixelSize: Theme.type.caption.size + 0.5
-                            lineSize: Theme.type.caption.lineHeight + 3
-                        }
-                    }
-
                     HelpText {
                         width: parent.width
                         visible: (fn.modelData.extra ?? "") !== ""
+                        topPadding: Theme.space.sm
                         html: fn.modelData.extra ?? ""
                         color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size + 0.5
-                        lineSize: Theme.type.caption.lineHeight + 3
+                        font: Theme.type.cap.font
+                        lineSize: Theme.type.cap.lineHeight
                     }
 
                     Column {
                         id: failureColumn
 
                         width: parent.width
+                        topPadding: Theme.space.sm + Theme.space.xxs
+                        spacing: Theme.space.sm - Theme.space.xxs
                         visible: fn.failures.length > 0
-
-                        Text {
-                            bottomPadding: Theme.space.sm
-                            textFormat: Text.PlainText
-                            text: qsTr("Errors")
-                            color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.micro.size
-                            font.weight: Theme.type.micro.weight
-                            font.capitalization: Font.AllUppercase
-                            font.letterSpacing: 0.4
-                        }
 
                         Repeater {
                             model: fn.failures
 
-                            delegate: Item {
+                            delegate: Row {
                                 id: failure
 
                                 required property var modelData
 
                                 width: failureColumn.width
-                                height: failureText.implicitHeight + 2 * Theme.space.sm
+                                spacing: Theme.space.sm
 
-                                Rectangle {
-                                    width: parent.width
-                                    height: Theme.size.stroke
-                                    color: Theme.colors.strokeSubtle
-                                }
-
-                                StatusPill {
-                                    id: failureCode
-
-                                    y: Theme.space.sm
+                                Chip {
                                     visible: (failure.modelData.code ?? "") !== ""
                                     tone: "bad"
                                     text: failure.modelData.code ?? ""
                                 }
 
-                                Column {
-                                    id: failureText
-
-                                    x: Theme.size.numberFieldWide
-                                    y: Theme.space.sm
-                                    width: parent.width - x
-
-                                    HelpText {
-                                        width: parent.width
-                                        html: failure.modelData.html ?? ""
-                                        font.pixelSize: Theme.type.caption.size + 0.5
-                                        lineSize: Theme.type.caption.lineHeight + 3
-                                    }
-
-                                    HelpText {
-                                        width: parent.width
-                                        visible: (failure.modelData.fix ?? "") !== ""
-                                        html: failure.modelData.fix ?? ""
-                                        color: Theme.colors.textTertiary
-                                        font.pixelSize: Theme.type.caption.size + 0.5
-                                        lineSize: Theme.type.caption.lineHeight + 3
-                                    }
+                                HelpText {
+                                    width: failure.width - x
+                                    html: [failure.modelData.html ?? "", failure.modelData.fix ?? ""]
+                                          .filter(part => part !== "").join(" · ")
+                                    font: Theme.type.cap.font
+                                    lineSize: Theme.size.chip
                                 }
                             }
                         }

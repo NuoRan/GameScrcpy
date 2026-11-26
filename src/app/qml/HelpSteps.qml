@@ -14,6 +14,8 @@ Column {
     signal picked(int index)
     signal linkActivated(string link)
 
+    spacing: Theme.space.md + Theme.space.xxs
+
     Repeater {
         model: list.items
 
@@ -22,24 +24,14 @@ Column {
 
             required property var modelData
             required property int index
-            readonly property bool last: step.index === list.items.length - 1
             readonly property bool lit: step.index === list.current
 
             objectName: "helpStep"
             width: list.width
-            height: body.implicitHeight + (step.last ? 0 : Theme.space.lg + Theme.space.xxs)
+            height: Math.max(number.height, body.implicitHeight)
 
             Accessible.role: Accessible.ListItem
             Accessible.name: (step.index + 1) + ". " + titleText.plain
-
-            Rectangle {
-                visible: !step.last
-                x: (Theme.size.helpStepNumber - width) / 2
-                y: Theme.size.helpStepNumber + Theme.space.xs + Theme.space.xxs
-                width: Theme.size.stroke
-                height: step.height - y - Theme.space.xs - Theme.size.stroke
-                color: Theme.colors.strokeDefault
-            }
 
             Rectangle {
                 id: number
@@ -47,9 +39,7 @@ Column {
                 width: Theme.size.helpStepNumber
                 height: width
                 radius: width / 2
-                color: step.lit ? Theme.colors.accent : Theme.colors.bgElevated
-                border.width: step.lit ? 0 : Theme.size.stroke
-                border.color: Theme.colors.strokeDefault
+                color: step.lit ? Theme.colors.accent : Theme.glass.chip
 
                 Behavior on color {
                     ColorAnimation {
@@ -57,35 +47,20 @@ Column {
                     }
                 }
 
-                Rectangle {
-                    anchors.centerIn: parent
-                    visible: step.lit
-                    width: parent.width + 2 * Theme.space.xs
-                    height: width
-                    radius: width / 2
-                    color: "transparent"
-                    border.width: Theme.space.xs
-                    border.color: Theme.colors.accentSubtle
-                }
-
                 Text {
                     anchors.centerIn: parent
                     textFormat: Text.PlainText
                     text: step.index + 1
                     color: step.lit ? Theme.colors.textOnAccent : Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                    font.weight: Font.Bold
-                    font.features: ({ "tnum": 1 })
+                    font: Theme.type.capStrong.figures
                 }
             }
 
             Column {
                 id: body
 
-                x: Theme.size.helpStepNumber + Theme.space.md + Theme.space.xxs
+                x: Theme.size.helpStepColumn + Theme.space.md
                 width: step.width - x
-                topPadding: Theme.space.xxs
-                spacing: Theme.space.xxs
 
                 HelpText {
                     id: titleText
@@ -94,18 +69,18 @@ Column {
                     width: parent.width
                     html: (step.modelData.title ?? "").replace(/;font-weight:\d+/g, "")
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.prose.size
-                    font.weight: Font.DemiBold
-                    lineSize: Theme.type.subtitle.lineHeight
+                    font: Theme.type.label.font
+                    lineSize: Theme.type.label.lineHeight
                     onLinkActivated: link => list.linkActivated(link)
                 }
 
                 HelpText {
                     visible: (step.modelData.html ?? "") !== ""
                     width: parent.width
+                    topPadding: Theme.space.xxs + Theme.space.xxs / 2
                     html: step.modelData.html ?? ""
-                    font.pixelSize: Theme.type.label.size
-                    lineSize: Theme.type.code.lineHeight
+                    font: Theme.type.cap.font
+                    lineSize: Theme.size.helpStepLine
                     onLinkActivated: link => list.linkActivated(link)
                 }
 
@@ -116,8 +91,8 @@ Column {
                     textFormat: Text.PlainText
                     text: step.modelData.note ?? ""
                     color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                    lineHeight: Theme.type.caption.lineHeight + Theme.space.xxs
+                    font: Theme.type.cap.font
+                    lineHeight: Theme.size.helpStepLine
                     lineHeightMode: Text.FixedHeight
                     wrapMode: Text.Wrap
                 }

@@ -7,7 +7,6 @@ import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
 import GameScrcpy.App
-import "HelpRich.js" as HelpRich
 
 Column {
     id: home
@@ -15,12 +14,29 @@ Column {
     property var homeData: ({})
     readonly property var guides: home.homeData.guides ?? []
     readonly property var popular: home.homeData.popular ?? []
-    readonly property var reference: (home.homeData.reference ?? []).filter(entry => entry.slug !== "api")
     readonly property bool searching: HelpLibrary.query.trim() !== ""
-    readonly property var results: HelpLibrary.contents.filter(entry => entry.kind !== "group")
-    readonly property int across: home.width >= 720 ? 3 : 2
+    readonly property var groups: {
+        const list = []
+        for (const entry of HelpLibrary.contents) {
+            if (entry.kind === "group")
+                continue
+            if (entry.kind === "section") {
+                if (list.length > 0)
+                    list[list.length - 1].sections.push(entry)
+                continue
+            }
+            list.push({ entry: entry, sections: [] })
+        }
+        return list
+    }
+    readonly property int hitCount: home.groups.reduce((sum, group) => sum + Math.max(1, group.sections.length), 0)
+    readonly property int across: home.width >= Theme.size.helpGridThree ? 3 : 2
+    readonly property var drawn: ({ connecting: "connect", "mirror-window": "mirror", "keymap-editor": "editor",
+                                    profiles: "profiles", scripts: "logic", blueprints: "logic", faq: "faq" })
+    property var tours: []
 
     signal linkActivated(string link)
+    signal tourWanted(string key)
 
     function capsOf(state: CommandState): list<string> {
         return state.shortcut !== "" ? Commands.shortcutCaps(state.command) : []
@@ -28,6 +44,20 @@ Column {
 
     function focusSearch() {
         bigSearch.forceActiveFocus(Qt.ShortcutFocusReason)
+    }
+
+    function marked(text: string): string {
+        const query = HelpLibrary.query.trim().toLowerCase()
+        const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }
+        const plain = Array.from(text).map(letter => entities[letter] ?? letter).join("")
+        if (query === "")
+            return plain
+        const at = text.toLowerCase().indexOf(query)
+        if (at < 0)
+            return plain
+        const escape = part => Array.from(part).map(letter => entities[letter] ?? letter).join("")
+        return escape(text.slice(0, at)) + "<font color=\"" + Theme.colors.accentText.toString() + "\">"
+               + escape(text.slice(at, at + query.length)) + "</font>" + escape(text.slice(at + query.length))
     }
 
     spacing: 0
@@ -45,366 +75,317 @@ Column {
     }
 
     CommandState {
+        id: assistantCommand
+
+        command: "app.assistant"
+    }
+
+    CommandState {
         id: fullScreenCommand
 
         command: "device.fullscreen"
     }
 
-    CommandState {
-        id: saveCommand
+    component SmallCard: Item {
+        id: smallCard
 
-        command: "editor.save"
+        property string title
+        default property alias rows: cardRows.data
+
+        implicitHeight: cardColumn.implicitHeight + 2 * Theme.space.md
+
+        GlassPanel {
+            anchors.fill: parent
+            level: GlassPanel.Card
+            radius: Theme.radius.lg
+        }
+
+        Column {
+            id: cardColumn
+
+            x: Theme.space.md + Theme.space.xxs
+            y: Theme.space.md
+            width: parent.width - 2 * x
+
+            Text {
+                textFormat: Text.PlainText
+                text: smallCard.title
+                color: Theme.colors.textPrimary
+                font: Theme.type.label.font
+            }
+
+            Column {
+                id: cardRows
+
+                width: parent.width
+            }
+        }
     }
 
-    component CardHeader: Row {
-        id: cardHeader
+    component LineButton: T.AbstractButton {
+        id: lineButton
 
         property string iconName
-        property string tone
-        property string title
-        property string linkText
+        property color iconColor: Theme.colors.textTertiary
 
-        signal linkClicked()
-
-        width: parent ? parent.width : 0
-        spacing: Theme.space.sm + Theme.space.xxs
-        bottomPadding: Theme.space.sm
-
-        Tile {
-            anchors.verticalCenter: parent.verticalCenter
-            iconName: cardHeader.iconName
-            tone: cardHeader.tone
-            scale: 0.86
-        }
-
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - Theme.size.tile - cardLink.width - 2 * parent.spacing
-            textFormat: Text.PlainText
-            text: cardHeader.title
-            color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.prose.size
-            font.weight: Font.DemiBold
-            elide: Text.ElideRight
-        }
-
-        T.AbstractButton {
-            id: cardLink
-
-            anchors.verticalCenter: parent.verticalCenter
-            visible: cardHeader.linkText !== ""
-            width: visible ? implicitWidth : 0
-            implicitWidth: cardLinkRow.implicitWidth
-            implicitHeight: Theme.size.controlSmall
-            hoverEnabled: true
-            onClicked: cardHeader.linkClicked()
-
-            Accessible.role: Accessible.Link
-            Accessible.name: cardHeader.linkText
-
-            contentItem: Row {
-                id: cardLinkRow
-
-                spacing: Theme.space.xxs
-
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    textFormat: Text.PlainText
-                    text: cardHeader.linkText
-                    color: Theme.colors.accentText
-                    font.pixelSize: Theme.type.caption.size
-                    font.weight: Font.Medium
-                    font.underline: cardLink.hovered
-                }
-
-                Icon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: "chevron-right"
-                    size: Theme.size.infoIcon
-                    color: Theme.colors.accentText
-                }
-            }
-
-            background: FocusRing {
-                visible: cardLink.visualFocus
-                baseRadius: Theme.radius.sm
-            }
-        }
-    }
-
-    component ListRow: T.AbstractButton {
-        id: listRow
-
-        property string label
-
-        implicitHeight: Theme.size.listItem + Theme.space.xs
+        width: parent ? parent.width : implicitWidth
+        implicitHeight: Theme.size.helpCardRow
         hoverEnabled: true
         focusPolicy: Qt.StrongFocus
 
         Accessible.role: Accessible.Link
-        Accessible.name: listRow.label
+        Accessible.name: lineButton.text
 
-        background: Item {
-            Rectangle {
-                width: parent.width
-                height: Theme.size.stroke
-                color: Theme.colors.strokeSubtle
-            }
-
-            FocusRing {
-                visible: listRow.visualFocus
-                baseRadius: Theme.radius.sm
-            }
-        }
-
-        contentItem: Item {
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - Theme.size.infoIcon - Theme.space.sm
-                textFormat: Text.PlainText
-                text: listRow.label
-                color: listRow.hovered ? Theme.colors.textPrimary : Theme.colors.textSecondary
-                font.pixelSize: Theme.type.label.size
-                elide: Text.ElideRight
-            }
+        contentItem: Row {
+            spacing: Theme.space.sm
 
             Icon {
-                anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                name: "chevron-right"
-                size: Theme.size.infoIcon
-                color: Theme.colors.textTertiary
+                name: lineButton.iconName
+                color: lineButton.iconColor
             }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                width: lineButton.width - Theme.size.icon - parent.spacing
+                textFormat: Text.PlainText
+                text: lineButton.text
+                elide: Text.ElideRight
+                color: lineButton.hovered ? Theme.colors.accentText : Theme.colors.textPrimary
+                font: Theme.type.small.font
+            }
+        }
+
+        background: FocusRing {
+            visible: lineButton.visualFocus
+            baseRadius: Theme.radius.sm
         }
     }
 
-    component Panel: Rectangle {
-        radius: Theme.radius.xl
-        color: Theme.colors.bgOverlay
-        border.width: Theme.size.stroke
-        border.color: Theme.colors.strokeSubtle
-    }
-
-    Panel {
+    Item {
         id: hero
 
+        visible: !home.searching
         width: parent.width
-        height: Math.max(heroText.implicitHeight, heroArt.visible ? heroArt.height : 0) + 2 * (Theme.space.xxl + Theme.space.xxs)
-        radius: Theme.radius.xxl - Theme.space.xs
+        height: Math.max(heroText.implicitHeight, heroArt.visible ? heroArt.height : 0) + 2 * Theme.space.xl + Theme.space.xxs
+
+        GlassPanel {
+            anchors.fill: parent
+            level: GlassPanel.Card
+            radius: Theme.radius.lg
+        }
 
         Column {
             id: heroText
 
-            x: Theme.space.x3l
-            y: Theme.space.xxl + Theme.space.xxs
-            width: parent.width - x - Theme.space.xxl - (heroArt.visible ? heroArt.width + Theme.space.xxl : 0)
-            spacing: Theme.space.sm
+            x: Theme.space.xxl
+            y: Theme.space.xl + Theme.space.xxs
+            width: parent.width - 2 * Theme.space.xxl - (heroArt.visible ? heroArt.width + Theme.space.xxl : 0)
 
             Text {
-                topPadding: Theme.space.xs
                 textFormat: Text.PlainText
                 text: qsTr("Help")
                 color: Theme.colors.accentText
-                font.pixelSize: Theme.type.caption.size
-                font.weight: Font.DemiBold
-                font.letterSpacing: 0.3
+                font: Theme.type.micro.font
             }
 
             Text {
                 objectName: "helpHomeTitle"
                 width: parent.width
+                topPadding: Theme.space.sm - Theme.space.xxs
                 textFormat: Text.PlainText
                 text: qsTr("What can we help you with?")
                 wrapMode: Text.Wrap
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.display.size + Theme.space.xxs
-                font.weight: Theme.type.display.weight
-                font.letterSpacing: -0.3
-
+                font: Theme.type.display.font
                 Accessible.role: Accessible.Heading
-            }
-
-            HelpText {
-                width: parent.width
-                html: {
-                    const key = home.capsOf(helpCommand)
-                    const keyHtml = key.length > 0
-                        ? "<span style=\"background-color:%KEYBG%;color:%T1%;font-weight:600\">&nbsp;"
-                          + HelpRich.escaped(key.join("+")) + "&nbsp;</span>"
-                        : ""
-                    return keyHtml !== ""
-                        ? HelpRich.escaped(qsTr("Start with a guide below, or search. Press %1 at any time to come back here.")).replace("%1", keyHtml)
-                        : HelpRich.escaped(qsTr("Start with a guide below, or search."))
-                }
-                lineSize: Theme.type.subtitle.lineHeight
             }
 
             Item {
                 width: parent.width
-                height: Theme.space.md
-            }
+                height: Theme.space.md + Theme.space.xxs + Theme.size.helpSearch
 
-            SearchField {
-                id: bigSearch
+                SearchField {
+                    id: bigSearch
 
-                objectName: "helpHomeSearch"
-                width: parent.width
-                implicitHeight: Theme.size.helpSearch
-                font.pixelSize: Theme.type.prose.size
-                placeholderText: qsTr("Search help, for example “no sound” or “camera lock”")
-                text: HelpLibrary.query
-                onTextEdited: HelpLibrary.query = text
-                Keys.onEscapePressed: HelpLibrary.query = ""
-                onAccepted: {
-                    const first = home.results.find(entry => entry.slug !== undefined || entry.of !== undefined)
-                    if (first !== undefined)
-                        home.linkActivated("help:" + (first.of ?? first.slug) + (first.anchor !== undefined ? "#" + first.anchor : ""))
+                    objectName: "helpHomeSearch"
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    implicitHeight: Theme.size.helpSearch
+                    font: Theme.type.body.font
+                    placeholderText: qsTr("Search help")
+                    shortcut: helpCommand.shortcut
+                    text: HelpLibrary.query
+                    onTextEdited: HelpLibrary.query = text
+                    Keys.onEscapePressed: HelpLibrary.query = ""
+                    onAccepted: {
+                        const first = home.groups[0]
+                        if (first !== undefined)
+                            home.linkActivated("help:" + (first.sections.length > 0
+                                                          ? first.sections[0].of + "#" + first.sections[0].anchor
+                                                          : first.entry.slug))
+                    }
                 }
             }
 
             Flow {
                 width: parent.width
-                topPadding: Theme.space.xs
-                spacing: Theme.space.xs + Theme.space.xxs
-
-                Text {
-                    height: Theme.size.chip
-                    verticalAlignment: Text.AlignVCenter
-                    rightPadding: Theme.space.xxs
-                    textFormat: Text.PlainText
-                    text: qsTr("Popular:")
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                }
+                topPadding: Theme.space.sm + Theme.space.xxs
+                spacing: Theme.space.sm - Theme.space.xxs
 
                 Repeater {
-                    model: [qsTr("USB debugging"), qsTr("Wireless pairing"), qsTr("Camera lock"), qsTr("Share a profile"),
-                            qsTr("Find a picture")]
+                    model: [qsTr("USB debugging"), qsTr("Wireless pairing"), qsTr("Keys do nothing"), qsTr("Recording"),
+                            qsTr("First blueprint")]
 
-                    delegate: FilterChip {
+                    delegate: Chip {
+                        id: suggestion
+
                         required property string modelData
 
                         objectName: "helpSuggestion"
                         text: modelData
-                        onClicked: HelpLibrary.query = modelData
+                        Accessible.role: Accessible.Button
+
+                        HoverHandler {
+                            cursorShape: Qt.PointingHandCursor
+                        }
+
+                        TapHandler {
+                            onTapped: HelpLibrary.query = suggestion.modelData
+                        }
                     }
                 }
             }
         }
 
-        Rectangle {
+        HelpIllustration {
             id: heroArt
 
             anchors.right: parent.right
-            anchors.rightMargin: Theme.space.xxl + Theme.space.xxs
+            anchors.rightMargin: Theme.space.xxl
             anchors.verticalCenter: parent.verticalCenter
-            visible: home.width >= 760
+            visible: home.width >= Theme.size.helpHeroMin
             width: Theme.size.helpHeroArtWidth
             height: Theme.size.helpHeroArtHeight
-            radius: Theme.radius.xl - Theme.space.xxs
-            color: Theme.colors.bgSunken
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.strokeSubtle
-            clip: true
-
-            HelpArtHome {
-                anchors.centerIn: parent
-                kind: "hero"
-            }
+            kind: "connect"
         }
     }
 
     Column {
+        objectName: "helpResults"
         width: parent.width
         visible: home.searching
-        topPadding: Theme.space.x3l
-        spacing: Theme.space.md
+        spacing: Theme.space.sm + Theme.space.xxs
 
         Text {
+            bottomPadding: Theme.space.xs
             textFormat: Text.PlainText
-            text: home.results.length > 0 ? qsTr("Results") : qsTr("No article matches “%1”.").arg(HelpLibrary.query.trim())
+            text: home.groups.length > 0 ? qsTr("“%1” · %n result(s)", "", home.hitCount).arg(HelpLibrary.query.trim())
+                                         : qsTr("No article matches “%1”.").arg(HelpLibrary.query.trim())
             color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.title.size - 2
-            font.weight: Font.DemiBold
+            font: Theme.type.title.font
         }
 
-        Panel {
-            width: Math.min(parent.width, Theme.size.helpArticle)
-            visible: home.results.length > 0
-            height: resultColumn.implicitHeight + Theme.space.sm
+        Repeater {
+            model: home.groups
 
-            Column {
-                id: resultColumn
+            delegate: Item {
+                id: result
 
-                x: Theme.space.lg
-                y: Theme.space.xs
-                width: parent.width - 2 * Theme.space.lg
+                required property var modelData
 
-                Repeater {
-                    model: home.results
+                objectName: "helpResult"
+                width: parent ? parent.width : 0
+                height: resultColumn.implicitHeight + 2 * Theme.space.md
 
-                    delegate: T.AbstractButton {
-                        id: result
+                GlassPanel {
+                    anchors.fill: parent
+                    level: GlassPanel.Card
+                    radius: Theme.radius.lg
+                }
 
-                        required property var modelData
-                        required property int index
-                        readonly property bool section: result.modelData.kind === "section"
+                Column {
+                    id: resultColumn
 
-                        objectName: "helpResult"
-                        width: resultColumn.width
-                        implicitHeight: result.section ? Theme.size.listItem : Theme.size.listItem + Theme.space.md
+                    x: Theme.space.md + Theme.space.xxs
+                    y: Theme.space.md
+                    width: parent.width - 2 * x
+
+                    T.AbstractButton {
+                        id: articleLink
+
+                        width: parent.width
+                        implicitHeight: Theme.size.tileSmall
                         hoverEnabled: true
-                        focusPolicy: Qt.StrongFocus
-                        onClicked: home.linkActivated("help:" + (result.section ? result.modelData.of + "#" + result.modelData.anchor
-                                                                              : result.modelData.slug))
+                        onClicked: home.linkActivated("help:" + (result.modelData.entry.slug ?? ""))
 
                         Accessible.role: Accessible.Link
-                        Accessible.name: result.modelData.title ?? ""
-
-                        background: Item {
-                            Rectangle {
-                                visible: result.index > 0 && !result.section
-                                width: parent.width
-                                height: Theme.size.stroke
-                                color: Theme.colors.strokeSubtle
-                            }
-
-                            FocusRing {
-                                visible: result.visualFocus
-                                baseRadius: Theme.radius.sm
-                            }
-                        }
+                        Accessible.name: result.modelData.entry.title ?? ""
 
                         contentItem: Row {
-                            spacing: Theme.space.md
-                            leftPadding: result.section ? Theme.size.tile + Theme.space.md : 0
+                            spacing: Theme.space.sm
 
                             Tile {
                                 anchors.verticalCenter: parent.verticalCenter
-                                visible: !result.section
-                                iconName: result.modelData.icon ?? ""
-                                tone: result.modelData.tile ?? ""
-                            }
-
-                            Icon {
-                                anchors.verticalCenter: parent.verticalCenter
-                                visible: result.section
-                                name: "chevron-right"
-                                size: Theme.size.infoIcon
-                                color: Theme.colors.textTertiary
+                                small: true
+                                tone: "slate"
+                                iconName: result.modelData.entry.icon ?? "doc"
                             }
 
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
-                                textFormat: Text.PlainText
-                                text: result.modelData.title ?? ""
-                                color: result.hovered ? Theme.colors.accentText
-                                     : result.section ? Theme.colors.textSecondary : Theme.colors.textPrimary
-                                font.pixelSize: result.section ? Theme.type.label.size : Theme.type.prose.size
-                                font.weight: result.section ? Font.Normal : Font.DemiBold
-                                font.family: result.modelData.kind === "reference"
-                                             && /^[A-Za-z_$][\w$]*$/.test(result.modelData.title ?? "")
-                                             ? Theme.type.monoFamily : Application.font.family
+                                textFormat: Text.StyledText
+                                text: home.marked(result.modelData.entry.title ?? "")
+                                color: articleLink.hovered ? Theme.colors.accentText : Theme.colors.textPrimary
+                                font: Theme.type.label.font
+                            }
+                        }
+
+                        background: FocusRing {
+                            visible: articleLink.visualFocus
+                            baseRadius: Theme.radius.sm
+                        }
+                    }
+
+                    Repeater {
+                        model: result.modelData.sections
+
+                        delegate: T.AbstractButton {
+                            id: sectionLink
+
+                            required property var modelData
+
+                            objectName: "helpResultSection"
+                            x: Theme.size.tileSmall + Theme.space.sm
+                            width: parent.width - x
+                            implicitHeight: Theme.size.helpCardRow
+                            hoverEnabled: true
+                            onClicked: home.linkActivated("help:" + sectionLink.modelData.of + "#" + sectionLink.modelData.anchor)
+
+                            Accessible.role: Accessible.Link
+                            Accessible.name: sectionLink.modelData.title ?? ""
+
+                            contentItem: Row {
+                                spacing: Theme.space.sm
+
+                                Icon {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    name: "cr"
+                                    color: Theme.colors.textTertiary
+                                }
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    textFormat: Text.StyledText
+                                    text: home.marked(sectionLink.modelData.title ?? "")
+                                    color: sectionLink.hovered ? Theme.colors.accentText : Theme.colors.textPrimary
+                                    font: Theme.type.text13.font
+                                }
+                            }
+
+                            background: FocusRing {
+                                visible: sectionLink.visualFocus
+                                baseRadius: Theme.radius.sm
                             }
                         }
                     }
@@ -413,39 +394,24 @@ Column {
         }
     }
 
-    Row {
+    Text {
         visible: !home.searching
-        topPadding: Theme.space.x3l
-        bottomPadding: Theme.space.md + Theme.space.xxs
-        spacing: Theme.space.sm + Theme.space.xxs
-
-        Text {
-            anchors.baseline: guideCount.baseline
-            textFormat: Text.PlainText
-            text: qsTr("Guides")
-            color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.title.size - 2
-            font.weight: Font.DemiBold
-
-            Accessible.role: Accessible.Heading
-        }
-
-        Text {
-            id: guideCount
-
-            textFormat: Text.PlainText
-            text: qsTr("%n guide(s)", "", home.guides.length)
-            color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size
-        }
+        width: parent.width
+        topPadding: Theme.space.xl
+        bottomPadding: Theme.space.sm + Theme.space.xxs
+        textFormat: Text.PlainText
+        text: qsTr("Guides")
+        color: Theme.colors.textPrimary
+        font: Theme.type.head.font
+        Accessible.role: Accessible.Heading
     }
 
     GridLayout {
         visible: !home.searching
         width: parent.width
         columns: home.across
-        columnSpacing: Theme.space.md + Theme.space.xxs
-        rowSpacing: Theme.space.md + Theme.space.xxs
+        columnSpacing: Theme.space.md
+        rowSpacing: Theme.space.md
         uniformCellWidths: true
         uniformCellHeights: true
 
@@ -457,6 +423,7 @@ Column {
 
                 required property var modelData
                 readonly property bool faq: guide.modelData.layout === "faq"
+                readonly property string drawing: home.drawn[guide.modelData.slug] ?? ""
 
                 objectName: "helpGuideCard"
                 Layout.fillWidth: true
@@ -470,43 +437,45 @@ Column {
                 Accessible.name: guide.modelData.title ?? ""
                 Accessible.description: guide.modelData.summary ?? ""
 
-                background: Rectangle {
-                    id: guideFace
-
-                    radius: Theme.radius.xl
-                    color: Theme.colors.bgOverlay
-                    border.width: Theme.size.stroke
-                    border.color: guide.hovered ? Theme.colors.strokeDefault : Theme.colors.strokeSubtle
-                    clip: true
-
-                    Rectangle {
-                        width: parent.width
-                        height: Theme.size.helpCardArt
-                        color: Theme.colors.bgSunken
-
-                        HelpArtHome {
-                            anchors.centerIn: parent
-                            kind: guide.modelData.slug
-                        }
-
-                        Rectangle {
-                            anchors.bottom: parent.bottom
-                            width: parent.width
-                            height: Theme.size.stroke
-                            color: Theme.colors.strokeSubtle
-                        }
+                background: Item {
+                    Shadows {
+                        anchors.fill: parent
+                        radius: Theme.radius.helpCard
+                        specs: guide.hovered ? Theme.glass.cardHoverShadow : Theme.glass.cardShadow
                     }
 
-                    StateLayer {
+                    Rectangle {
+                        id: guideFace
+
                         anchors.fill: parent
-                        radius: guideFace.radius
-                        hovered: guide.hovered
-                        pressed: guide.down
+                        radius: Theme.radius.helpCard
+                        color: guide.hovered ? Theme.glass.cardHover : Theme.glass.card
+                        clip: true
+
+                        Rectangle {
+                            width: parent.width
+                            height: Theme.size.helpCardArt
+                            topLeftRadius: guideFace.radius
+                            topRightRadius: guideFace.radius
+                            color: Theme.glass.well
+
+                            HelpIllustration {
+                                anchors.fill: parent
+                                visible: guide.drawing !== ""
+                                kind: guide.drawing
+                            }
+
+                            HelpArtHome {
+                                anchors.centerIn: parent
+                                visible: guide.drawing === ""
+                                kind: guide.modelData.slug
+                            }
+                        }
                     }
 
                     FocusRing {
                         visible: guide.visualFocus
-                        baseRadius: guideFace.radius
+                        baseRadius: Theme.radius.helpCard
                     }
                 }
 
@@ -514,75 +483,58 @@ Column {
                     Column {
                         id: guideBody
 
-                        x: Theme.space.lg
-                        y: Theme.size.helpCardArt + Theme.space.md + Theme.space.xxs
-                        width: parent.width - 2 * Theme.space.lg
-                        bottomPadding: Theme.space.md + Theme.space.xxs
-                        spacing: Theme.space.xs + Theme.space.xxs
+                        x: Theme.space.md + Theme.space.xxs
+                        y: Theme.size.helpCardArt + Theme.space.md
+                        width: parent.width - 2 * x
+                        bottomPadding: Theme.space.md
 
                         Row {
                             width: parent.width
-                            spacing: Theme.space.sm + Theme.space.xxs
+                            spacing: Theme.space.sm
 
                             Tile {
                                 anchors.verticalCenter: parent.verticalCenter
+                                small: true
                                 iconName: guide.modelData.icon ?? ""
-                                tone: guide.modelData.tile ?? ""
-                                scale: 0.86
+                                tone: guide.modelData.tile ?? "slate"
                             }
 
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width - Theme.size.tile - parent.spacing
+                                width: parent.width - Theme.size.tileSmall - parent.spacing
                                 textFormat: Text.PlainText
                                 text: guide.modelData.title ?? ""
                                 color: Theme.colors.textPrimary
-                                font.pixelSize: Theme.type.heading.size
-                                font.weight: Font.DemiBold
-                                wrapMode: Text.Wrap
-                                maximumLineCount: 2
+                                font: Theme.type.head.font
                                 elide: Text.ElideRight
                             }
                         }
 
                         Text {
                             width: parent.width
+                            topPadding: Theme.space.sm - Theme.space.xxs
                             textFormat: Text.PlainText
                             text: guide.modelData.summary ?? ""
-                            color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.caption.size + 0.5
-                            lineHeight: Theme.type.caption.lineHeight + 3
+                            color: Theme.colors.textSecondary
+                            font: Theme.type.cap.font
+                            lineHeight: Theme.size.helpSummaryLine
                             lineHeightMode: Text.FixedHeight
                             wrapMode: Text.Wrap
-                            maximumLineCount: 3
+                            maximumLineCount: 2
                             elide: Text.ElideRight
                         }
 
-                        Item {
+                        Text {
                             width: parent.width
-                            height: guideMeta.implicitHeight + Theme.space.xs
-
-                            Text {
-                                id: guideMeta
-
-                                y: Theme.space.xs
-                                textFormat: Text.PlainText
-                                text: guide.faq
-                                      ? qsTr("%n question(s)", "", guide.modelData.count ?? 0) + "  ·  "
-                                        + qsTr("%n group(s)", "", guide.modelData.groups ?? 0)
-                                      : qsTr("%n section(s)", "", guide.modelData.count ?? 0) + "  ·  "
-                                        + qsTr("About %n min", "", guide.modelData.minutes ?? 1)
-                                color: Theme.colors.textTertiary
-                                font.pixelSize: Theme.type.caption.size
-                            }
-
-                            Icon {
-                                anchors.right: parent.right
-                                y: Theme.space.xs
-                                name: "chevron-right"
-                                size: Theme.size.infoIcon
-                                color: guide.hovered ? Theme.colors.textPrimary : Theme.colors.textSecondary
-                            }
+                            topPadding: Theme.space.sm - Theme.space.xxs
+                            textFormat: Text.PlainText
+                            text: guide.faq
+                                  ? qsTr("%n question(s)", "", guide.modelData.count ?? 0) + " · "
+                                    + qsTr("%n group(s)", "", guide.modelData.groups ?? 0)
+                                  : qsTr("%n section(s)", "", guide.modelData.count ?? 0) + " · "
+                                    + qsTr("About %n min", "", guide.modelData.minutes ?? 1)
+                            color: Theme.colors.textTertiary
+                            font: Theme.type.cap.figures
                         }
                     }
                 }
@@ -593,116 +545,80 @@ Column {
     Item {
         visible: !home.searching
         width: parent.width
-        height: Theme.space.md + Theme.space.xxs
+        height: Theme.space.md
     }
 
-    GridLayout {
+    RowLayout {
         visible: !home.searching
         width: parent.width
-        columns: home.across
-        columnSpacing: Theme.space.md + Theme.space.xxs
-        rowSpacing: Theme.space.md + Theme.space.xxs
+        spacing: Theme.space.md
 
-        Panel {
+        SmallCard {
+            objectName: "helpQuestions"
             Layout.fillWidth: true
-            Layout.fillHeight: true
             Layout.preferredWidth: 1
             Layout.horizontalStretchFactor: 5
-            implicitHeight: popularColumn.implicitHeight + Theme.space.sm
+            Layout.alignment: Qt.AlignTop
+            title: qsTr("Common questions")
 
-            Column {
-                id: popularColumn
+            Repeater {
+                model: home.popular.slice(0, 3)
 
-                x: Theme.space.lg
-                y: Theme.space.md + Theme.space.xxs
-                width: parent.width - 2 * Theme.space.lg
+                delegate: LineButton {
+                    required property var modelData
 
-                CardHeader {
-                    iconName: "circle-help"
-                    tone: "amber"
-                    title: qsTr("Common questions")
-                    linkText: qsTr("All")
-                    onLinkClicked: home.linkActivated("help:faq")
-                }
-
-                Repeater {
-                    model: home.popular
-
-                    delegate: ListRow {
-                        required property var modelData
-
-                        objectName: "helpPopular"
-                        width: popularColumn.width
-                        label: modelData.title ?? ""
-                        onClicked: home.linkActivated("help:" + modelData.slug + "#" + modelData.anchor)
-                    }
+                    objectName: "helpPopular"
+                    iconName: "help"
+                    text: modelData.title ?? ""
+                    onClicked: home.linkActivated("help:" + modelData.slug + "#" + modelData.anchor)
                 }
             }
         }
 
-        Panel {
+        SmallCard {
+            objectName: "helpShortcuts"
             Layout.fillWidth: true
-            Layout.fillHeight: true
             Layout.preferredWidth: 1
             Layout.horizontalStretchFactor: 4
-            implicitHeight: shortcutColumn.implicitHeight + Theme.space.sm
+            Layout.alignment: Qt.AlignTop
+            title: qsTr("Keyboard shortcuts")
 
-            Column {
-                id: shortcutColumn
+            Repeater {
+                model: [paletteCommand, assistantCommand, fullScreenCommand]
 
-                x: Theme.space.lg
-                y: Theme.space.md + Theme.space.xxs
-                width: parent.width - 2 * Theme.space.lg
+                delegate: Item {
+                    id: shortcutRow
 
-                CardHeader {
-                    iconName: "keyboard"
-                    tone: "gray"
-                    title: qsTr("Keyboard shortcuts")
-                }
+                    required property CommandState modelData
 
-                Repeater {
-                    model: [helpCommand, paletteCommand, fullScreenCommand, saveCommand]
+                    visible: shortcutRow.modelData.shortcut !== ""
+                    width: parent ? parent.width : 0
+                    height: visible ? Theme.size.helpCardRow : 0
 
-                    delegate: Item {
-                        id: shortcutRow
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - keycaps.width - Theme.space.sm
+                        textFormat: Text.PlainText
+                        text: shortcutRow.modelData.title
+                        color: Theme.colors.textSecondary
+                        font: Theme.type.small.font
+                        elide: Text.ElideRight
+                    }
 
-                        required property CommandState modelData
+                    Row {
+                        id: keycaps
 
-                        visible: shortcutRow.modelData.shortcut !== ""
-                        width: shortcutColumn.width
-                        height: visible ? Theme.size.listItem + Theme.space.xs : 0
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Theme.size.kbdGap
 
-                        Rectangle {
-                            width: parent.width
-                            height: Theme.size.stroke
-                            color: Theme.colors.strokeSubtle
-                        }
+                        Repeater {
+                            model: home.capsOf(shortcutRow.modelData)
 
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - keycaps.width - Theme.space.sm
-                            textFormat: Text.PlainText
-                            text: shortcutRow.modelData.title
-                            color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.label.size
-                            elide: Text.ElideRight
-                        }
+                            Keycap {
+                                required property string modelData
 
-                        Row {
-                            id: keycaps
-
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: Theme.space.xs
-
-                            Repeater {
-                                model: home.capsOf(shortcutRow.modelData)
-
-                                Keycap {
-                                    required property string modelData
-
-                                    text: modelData
-                                }
+                                text: modelData
                             }
                         }
                     }
@@ -710,76 +626,25 @@ Column {
             }
         }
 
-        Panel {
+        SmallCard {
+            objectName: "helpTours"
             Layout.fillWidth: true
-            Layout.fillHeight: true
             Layout.preferredWidth: 1
             Layout.horizontalStretchFactor: 4
-            Layout.columnSpan: home.across === 3 ? 1 : 2
-            implicitHeight: apiColumn.implicitHeight + Theme.space.lg
+            Layout.alignment: Qt.AlignTop
+            title: qsTr("Tours")
 
-            Column {
-                id: apiColumn
+            Repeater {
+                model: home.tours
 
-                x: Theme.space.lg
-                y: Theme.space.md + Theme.space.xxs
-                width: parent.width - 2 * Theme.space.lg
-                spacing: Theme.space.xs
+                delegate: LineButton {
+                    required property var modelData
 
-                CardHeader {
-                    iconName: "terminal"
-                    tone: "rose"
-                    title: qsTr("Script API")
-                    linkText: qsTr("Overview")
-                    onLinkClicked: home.linkActivated("help:api")
-                }
-
-                Flow {
-                    width: parent.width
-                    topPadding: Theme.space.xs
-                    spacing: Theme.space.xs + Theme.space.xxs
-
-                    Repeater {
-                        model: home.reference
-
-                        delegate: T.AbstractButton {
-                            id: space
-
-                            required property var modelData
-
-                            objectName: "helpNamespace"
-                            implicitWidth: spaceText.implicitWidth + 2 * Theme.space.sm
-                            implicitHeight: Theme.size.badge + Theme.space.sm - Theme.space.xxs
-                            hoverEnabled: true
-                            onClicked: home.linkActivated("help:" + space.modelData.slug)
-
-                            Accessible.role: Accessible.Link
-                            Accessible.name: spaceText.text
-
-                            background: Rectangle {
-                                radius: Theme.radius.sm
-                                color: space.hovered ? Theme.colors.accentSubtle : Theme.colors.statePress
-
-                                FocusRing {
-                                    visible: space.visualFocus
-                                    baseRadius: Theme.radius.sm
-                                }
-                            }
-
-                            contentItem: Text {
-                                id: spaceText
-
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                textFormat: Text.PlainText
-                                text: space.modelData.title ?? ""
-                                color: space.hovered ? Theme.colors.accentText : Theme.colors.textPrimary
-                                font.family: /^[A-Za-z_$][\w$]*$/.test(space.modelData.title ?? "") ? Theme.type.monoFamily
-                                                                                                    : Application.font.family
-                                font.pixelSize: Theme.type.caption.size
-                            }
-                        }
-                    }
+                    objectName: "helpTour"
+                    iconName: "play"
+                    iconColor: Theme.colors.accentText
+                    text: modelData.name
+                    onClicked: home.tourWanted(modelData.key)
                 }
             }
         }

@@ -23,54 +23,14 @@ Column {
                                          || (article.nextEntry.slug ?? "") !== ""
 
     signal linkActivated(string link)
+    signal anchorRegistered(string anchor)
 
     function target(anchor: string): Item {
         return article.faq ? faqView.target(anchor) : body.target(anchor)
     }
 
-    signal anchorRegistered(string anchor)
-
     function find(anchor: string): Item {
         return article.faq ? null : body.find(anchor)
-    }
-
-    component Badge: Rectangle {
-        id: badge
-
-        property string iconName
-        property string text
-        property string tone
-
-        implicitWidth: badgeRow.implicitWidth + 2 * Theme.space.sm
-        implicitHeight: Theme.size.badge + Theme.space.xs
-        radius: height / 2
-        color: badge.tone === "ok" ? Theme.colors.successSubtle : Theme.colors.bgOverlay
-        border.width: badge.tone === "ok" ? 0 : Theme.size.stroke
-        border.color: Theme.colors.strokeDefault
-
-        Row {
-            id: badgeRow
-
-            anchors.centerIn: parent
-            spacing: Theme.space.xs + Theme.space.xxs
-
-            Icon {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: badge.iconName !== ""
-                name: badge.iconName
-                size: Theme.size.infoIcon - 1
-                color: badge.tone === "ok" ? Theme.colors.successText : Theme.colors.textSecondary
-            }
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: badge.text
-                color: badge.tone === "ok" ? Theme.colors.successText : Theme.colors.textSecondary
-                font.pixelSize: Theme.type.caption.size
-                font.weight: Font.Medium
-            }
-        }
     }
 
     component Neighbour: T.AbstractButton {
@@ -80,31 +40,24 @@ Column {
         property bool after: false
 
         visible: (neighbour.entry.slug ?? "") !== "" || neighbour.entry.home === true
-        implicitHeight: neighbourColumn.implicitHeight + 2 * Theme.space.md + Theme.space.xxs
+        implicitHeight: neighbourColumn.implicitHeight + 2 * Theme.space.md
         hoverEnabled: true
         focusPolicy: Qt.StrongFocus
 
         Accessible.role: Accessible.Link
         Accessible.name: neighbourTitle.text
 
-        background: Rectangle {
-            id: neighbourFace
-
-            radius: Theme.radius.xl - Theme.space.xxs
-            color: "transparent"
-            border.width: Theme.size.stroke
-            border.color: neighbour.hovered ? Theme.colors.strokeStrong : Theme.colors.strokeDefault
-
-            StateLayer {
+        background: Item {
+            GlassPanel {
                 anchors.fill: parent
-                radius: neighbourFace.radius
+                level: GlassPanel.Card
+                radius: Theme.radius.lg
                 hovered: neighbour.hovered
-                pressed: neighbour.down
             }
 
             FocusRing {
                 visible: neighbour.visualFocus
-                baseRadius: neighbourFace.radius
+                baseRadius: Theme.radius.lg
             }
         }
 
@@ -112,10 +65,10 @@ Column {
             Column {
                 id: neighbourColumn
 
-                x: Theme.space.lg + Theme.space.xxs
+                x: Theme.space.md + Theme.space.xxs
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - 2 * x
-                spacing: Theme.space.xs
+                spacing: Theme.space.xxs
 
                 Text {
                     width: parent.width
@@ -123,7 +76,7 @@ Column {
                     textFormat: Text.PlainText
                     text: neighbour.after ? qsTr("Next") : qsTr("Previous")
                     color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.cap.font
                 }
 
                 Row {
@@ -133,8 +86,7 @@ Column {
 
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
-                        name: neighbour.after ? "chevron-right" : "arrow-left"
-                        size: Theme.size.iconSmall
+                        name: neighbour.after ? "cr" : "chevron-left"
                         color: Theme.colors.textSecondary
                     }
 
@@ -145,79 +97,57 @@ Column {
                         textFormat: Text.PlainText
                         text: neighbour.entry.title ?? ""
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.prose.size
-                        font.weight: Font.DemiBold
+                        font: Theme.type.label.font
                     }
                 }
             }
         }
     }
 
-    Row {
-        spacing: Theme.space.xs + Theme.space.xxs
-
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            textFormat: Text.PlainText
-            text: article.shown.group ?? ""
-            color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size
-        }
-
-        Icon {
-            anchors.verticalCenter: parent.verticalCenter
-            name: "chevron-right"
-            size: Theme.size.keyHintTagIcon + Theme.space.xxs
-            color: Theme.colors.textTertiary
-        }
-
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            textFormat: Text.PlainText
-            text: article.shown.title ?? ""
-            color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size
-        }
+    Text {
+        objectName: "helpBreadcrumb"
+        width: parent.width
+        textFormat: Text.PlainText
+        text: [qsTr("Help"), article.shown.group ?? ""].filter(part => part !== "").join(" › ")
+        elide: Text.ElideRight
+        color: Theme.colors.textTertiary
+        font: Theme.type.cap.font
     }
 
     Text {
         objectName: "helpTitle"
         width: parent.width
-        topPadding: Theme.space.sm
-        bottomPadding: Theme.space.sm + Theme.space.xxs
+        topPadding: Theme.space.sm - Theme.space.xxs
         textFormat: Text.PlainText
         text: article.shown.title ?? ""
         wrapMode: Text.Wrap
         color: Theme.colors.textPrimary
-        font.family: article.codeTitle ? Theme.type.monoFamily : Application.font.family
-        font.pixelSize: Theme.type.display.size + (article.codeTitle ? 0 : Theme.space.xxs)
-        font.weight: Theme.type.display.weight
-        font.letterSpacing: article.codeTitle ? 0 : -0.3
-        lineHeight: Theme.type.display.lineHeight + Theme.space.xs
-        lineHeightMode: Text.FixedHeight
-
+        font: article.codeTitle ? Theme.type.monoDisplay.font : Theme.type.display.font
         Accessible.role: Accessible.Heading
     }
 
     HelpText {
         objectName: "helpLead"
         visible: html !== ""
-        width: Math.min(parent.width, Theme.size.helpProse - Theme.space.xl)
+        width: parent.width
+        topPadding: Theme.space.sm
+        bottomPadding: Theme.space.sm
         html: article.shown.lead ?? ""
-        font.pixelSize: Theme.type.lead.size
+        color: Theme.colors.textSecondary
+        font: Theme.type.lead.font
         lineSize: Theme.type.lead.lineHeight
         onLinkActivated: link => article.linkActivated(link)
     }
 
     Flow {
         width: parent.width
-        topPadding: Theme.space.md + Theme.space.xxs
-        spacing: Theme.space.sm
+        topPadding: article.shown.lead ? 0 : Theme.space.sm
+        spacing: Theme.space.sm - Theme.space.xxs
 
         Repeater {
             model: article.shown.meta ?? []
 
-            delegate: Badge {
+            delegate: Chip {
                 required property var modelData
 
                 iconName: modelData.icon ?? ""
@@ -225,21 +155,13 @@ Column {
             }
         }
 
-        Badge {
+        Chip {
             visible: !article.reference && !article.faq
-            iconName: "timer"
             text: qsTr("About %n min", "", article.shown.minutes ?? 1)
         }
 
-        Badge {
-            visible: article.faq
-            iconName: "circle-help"
-            text: qsTr("%n question(s)", "", faqView.questions.length)
-        }
-
-        Badge {
+        Chip {
             visible: article.reference && article.functions.length > 0
-            iconName: "code-xml"
             text: qsTr("%n function(s)", "", article.functions.length)
         }
     }
@@ -247,20 +169,18 @@ Column {
     Item {
         width: parent.width
         visible: (article.shown.hero ?? "") !== ""
-        height: visible ? heroPanel.height + Theme.space.lg + Theme.space.xxs : 0
+        height: visible ? heroPanel.height + Theme.space.md : 0
 
         Rectangle {
             id: heroPanel
 
             readonly property real fit: Math.min(1, (width - 2 * Theme.space.xl) / Math.max(1, heroArt.implicitWidth))
 
-            y: Theme.space.lg + Theme.space.xxs
-            width: Math.min(parent.width, Theme.size.helpArticle)
+            y: Theme.space.md
+            width: parent.width
             height: heroArt.implicitHeight * heroPanel.fit + 2 * Theme.space.lg
-            radius: Theme.radius.xl
-            color: Theme.colors.bgSunken
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.strokeSubtle
+            radius: Theme.radius.lg
+            color: Theme.glass.well
             clip: true
 
             HelpFigure {
@@ -300,21 +220,14 @@ Column {
     }
 
     Item {
-        width: Math.min(parent.width, Theme.size.helpArticle)
+        width: parent.width
         visible: article.hasNeighbour
-        height: visible ? Theme.space.x5l + Theme.space.xxl + neighbours.height : 0
-
-        Rectangle {
-            y: Theme.space.x5l
-            width: parent.width
-            height: Theme.size.stroke
-            color: Theme.colors.strokeSubtle
-        }
+        height: visible ? Theme.space.x4 + neighbours.height : 0
 
         Item {
             id: neighbours
 
-            y: Theme.space.x5l + Theme.space.xxl
+            y: Theme.space.x4
             width: parent.width
             height: Math.max(previous.implicitHeight, next.implicitHeight)
 
