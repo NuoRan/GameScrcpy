@@ -1,136 +1,178 @@
 <div align="center">
 
-<img src="docs/images/logo.png" width="96" height="96" alt="GameScrcpy">
+<img src="docs/images/logo.png" width="88" height="88" alt="GameScrcpy">
 
 # GameScrcpy
 
-**Android screen mirroring and key mapping for Windows**
+**Play Android games on Windows with a keyboard, a mouse and a gamepad**
 
-[![Release](https://img.shields.io/github/v/release/NuoRan/GameScrcpy?style=flat-square)](https://github.com/NuoRan/GameScrcpy/releases/latest)
-[![CI](https://img.shields.io/github/actions/workflow/status/NuoRan/GameScrcpy/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/NuoRan/GameScrcpy/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square)](LICENSE)
-[![Platform](https://img.shields.io/badge/Windows%2010%20%2F%2011-x64-0078D4?style=flat-square)](#requirements)
+Low-latency mirroring · keys placed right on the picture · logic in blueprints or TypeScript · vision and automated tasks
 
-[简体中文](README.md) | English
+[![Release](https://img.shields.io/github/v/release/NuoRan/GameScrcpy?style=flat-square&color=FF6B3D)](https://github.com/NuoRan/GameScrcpy/releases/latest) [![Downloads](https://img.shields.io/github/downloads/NuoRan/GameScrcpy/total?style=flat-square&color=4C8DFF)](https://github.com/NuoRan/GameScrcpy/releases) [![CI](https://img.shields.io/github/actions/workflow/status/NuoRan/GameScrcpy/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/NuoRan/GameScrcpy/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-Apache%202.0-2DD4BF?style=flat-square)](LICENSE) [![Platform](https://img.shields.io/badge/Windows%2010%20%2F%2011-x64-0078D4?style=flat-square)](#download-and-requirements)
 
-[Download](https://github.com/NuoRan/GameScrcpy/releases/latest) · [User guide](docs/README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.en.md)
+[**Download**](https://github.com/NuoRan/GameScrcpy/releases/latest) · [Help](docs/README.md) · [Changelog](CHANGELOG.md) · [简体中文](README.md)
 
 </div>
 
-GameScrcpy mirrors an Android phone to a Windows PC with low latency and maps keyboard, mouse and gamepad input to touches on the phone. Key mappings are edited directly on the mirrored picture. When a mapping needs conditions or repeated actions, its logic can be written as a blueprint or in TypeScript.
+<br>
 
-The PC application, the phone-side server and the protocol of GameScrcpy 2.x are new implementations whose design draws on [scrcpy](https://github.com/Genymobile/scrcpy).
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.webp">
+  <img src="docs/images/hero-light.webp" alt="The Devices page and a mirror window of GameScrcpy">
+</picture>
 
-<p align="center">
-  <img src="docs/images/keymap-editor.png" width="860" alt="Key mapping editor">
-</p>
+<br>
+
+GameScrcpy mirrors an Android phone to a Windows computer with low latency and turns keyboard, mouse and gamepad input into touches on the phone. You place keys right on the mirrored picture, bind them and try them on the spot; anything that needs a decision or repeats is written as logic in blueprints or TypeScript, with vision and tasks to run it for you. Free and open source.
+
+## Why GameScrcpy
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**Fast and sharp**<br>
+Hardware decoding of H.264, H.265 and AV1 with the phone's sound in sync; measure the end-to-end latency from the mirror window at any time.
+
+</td>
+<td width="50%" valign="top">
+
+**Keys on the picture**<br>
+Drag a component onto a game button, press a key to bind it and play. One profile per game, chosen automatically when the game opens.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**Keys that think**<br>
+Rapid fire, recoil control, combos, find-and-tap: wire blocks in a blueprint or write TypeScript, call one from the other, and debug with breakpoints.
+
+</td>
+<td width="50%" valign="top">
+
+**Open and extensible**<br>
+Extension packs add themes, filters, blocks and device support; the AI assistant helps write logic, and a local MCP server lets Claude or Cursor read and write profiles.
+
+</td>
+</tr>
+</table>
 
 ## Features
 
 ### Mirroring
 
-- Hardware decoding of H.264, H.265 and AV1.
-- Phone audio played on the PC (Android 11 and later).
-- USB, wireless debugging (pairing code or QR code) and network debugging connections, with optional Wi-Fi direct video transport.
-- Several phones at once, with a grid view and synchronized input.
-- Recording of picture, audio and input, exported as MP4 or replayed for testing.
-- File and app management, apps on a separate virtual display, and end-to-end latency measurement.
+<img src="docs/images/mirror.webp" alt="A mirror window">
 
-### Key mapping
+- Connect over USB, wireless debugging (QR code or pairing code) or network debugging; video can go over direct Wi-Fi, and the connection can be switched while mirroring.
+- Phones on the same Wi-Fi with wireless debugging on appear under Phones nearby, ready to pair in one click.
+- The toolbar is made of widgets you pick and arrange: screenshot, record, volume, rotate, screen off, camera lock, latency test and about thirty more.
+- Mirror several phones at once, watch them in a grid, and let one lead the others in sync.
+- Record the picture, sound and input, export to MP4, or replay a recording to test your logic.
 
-- Keys placed, adjusted and tried out directly on the mirrored picture.
-- Built-in components including tap, long press, turbo, swipe, WASD stick, camera, skill, direction wheel and action wheel.
-- One profile per game, switched automatically when the game in the foreground changes.
-- Xbox, PlayStation and Switch Pro controllers.
-- Profiles can be exported and imported; a profile with logic and images can be packed as a whole.
+### Editing a profile: picture · logic · vision
 
-### Logic and automation
+<img src="docs/images/editor.webp" alt="The picture view of the profile editor">
 
-- **Blueprints**: logic built from blocks and wires, compiled to JavaScript on save.
-- **TypeScript**: code and blueprints can call each other, and shared functions live in a function library.
-- **Vision**: image and color search on the phone's screen, and text recognition with the OCR built into Windows.
-- **Tasks**: automations that run on a schedule or on demand.
-- **Debugging**: breakpoints, stepping and variable inspection, with recordings in place of a phone.
-- **`gs` command-line tool**: profile scaffolding, type checking and replay tests; `gs device` also works a phone without mirroring (list, screenshot, install, push and pull, shell, logcat, battery, recording, a windowless session), all with `--json`.
+- One editor, three modes: place keys on the picture, write blueprints and code in Logic, mark templates and colors in Vision.
+- Built-in tap, hold, rapid fire, swipe, WASD stick, camera, skill, direction wheel and action wheel components, bound right where you drop them.
+- Key conflicts are shown at a glance and fixed in one click; with no phone mirroring, the game's last picture is used.
+- Xbox, PlayStation and Switch Pro controllers can be mapped to keys or handed straight to the game.
 
-### Extensions
+### Logic and vision
 
-- Extension packages (`.gsext`) can provide themes, picture filters, profiles, logic, native plug-ins, device support, interface languages and AI model services.
-- Permissions are granted per extension; packages can be signed and publishers verified; restricted native extensions run in a separate process.
-- Bundles (`.gsbundle`) install several extensions at once; update checks and troubleshooting are built in.
-- GameScrcpy ships without extensions. See the [extension guide](docs/extensions/README.en.md) to write one.
+<img src="docs/images/logic.webp" alt="The logic view with blueprints and code">
 
-### AI assistance
+- **Blueprints**: one file per key, blocks and wires; a block inserted on a wire connects itself to both sides.
+- **TypeScript**: calls blueprints and is called by them; a code function shows which blueprints use it.
+- **Debugging**: breakpoints, stepping, variables and watches, a live state machine; record a run in the editor and test on the recording.
+- **Vision**: find images and colors and read text on the picture; a test that finds nothing says how close the nearest place came.
 
-- **AI assistant**: helps write blueprints, explains blocks and troubleshoots connections, aware of what is being edited. It uses your own OpenAI- or Anthropic-compatible endpoint; the key is stored in the Windows Credential Manager.
-- **Local MCP server**: lets tools such as Claude and Cursor read and write profiles and blueprints, run tests and inspect recordings.
+<img src="docs/images/vision.webp" alt="The vision mode">
 
-### Other
+### Devices and many phones
 
-- **Companion app** (optional, installed on the phone): shows the cursor and key hints on the phone and accepts typing from the PC keyboard.
-- Dark and light themes, a command palette (Ctrl+K) and customizable shortcuts.
-- Illustrated built-in help (F1) and guided tours; the interface is available in Simplified Chinese and English, and language packs can add more.
+<img src="docs/images/devices.webp" alt="The Devices page">
 
-### Experimental
+- The phone being mirrored takes the lead: live picture, latency, frame rate and bitrate trends and its current profile.
+- Connecting shows each step; an error comes with the fix, such as "Reconnect at 1080p".
+- Each phone can have its own quality, sound and input settings while the rest follow the global ones.
+- Apps and files work without mirroring: install apps, push and pull files, run apps on an independent display.
 
-- **AOA touch**: the phone sees the PC as a USB touch screen, so USB debugging is not required.
-- **Touch boxes**: hardware provided by an extension acts as the phone's touch screen and keyboard. The ESP32 touch box is published separately in [GameScrcpy-ESP32](https://github.com/NuoRan/GameScrcpy-ESP32).
-- **Capture cards**: an HDMI capture card as the picture source.
-- **Gamepad pass-through**: the gamepad is handed directly to the game.
+### Tasks and automation
 
-## Screenshots
+<img src="docs/images/task-runs.webp" alt="The run records of a task">
 
-| Devices | Mirror window |
-|:---:|:---:|
-| <img src="docs/images/devices.png" alt="Devices page" width="420"> | <img src="docs/images/mirror.png" alt="Mirror window" width="420"> |
-| **Key mapping editor** | **Blueprint editor** |
-| <img src="docs/images/keymap-editor.png" alt="Key mapping editor" width="420"> | <img src="docs/images/blueprint.png" alt="Blueprint editor" width="420"> |
+- Tasks run logic on a schedule or on demand, on the phones you choose and with the profile you choose for the run.
+- Every step of every run is kept with the picture at that moment; click a step to open it in the logic.
+- The `gs` command line creates profiles, type-checks and runs replay tests, and works a phone without mirroring, all with `--json` output.
 
-## Requirements
+### AI assistant and MCP
 
-| Item | Requirement |
-|:--|:--|
-| Operating system | Windows 10 or Windows 11, 64-bit |
-| Graphics | Direct3D 11 recommended; without a usable graphics card the processor decodes and draws, with lower performance |
-| Phone | Android 9 or later; audio and wireless pairing require Android 11 or later |
-| Connection | A USB cable, or the same local network as the PC |
+<img src="docs/images/assistant.webp" alt="The AI assistant window">
 
-## Installation
+- Helps with the profile and blueprint you are editing: writes logic, explains blocks and tracks down connection problems. Reading runs by itself, changes ask first and can be undone.
+- Switch the model, deep thinking and context length inside a conversation; use your own OpenAI- or Anthropic-compatible service, with the key kept in Windows Credential Manager.
+- A local MCP server lets Claude Desktop, Cursor and other tools read and write profiles, run tests and view recordings; drafts from an outside AI are previewed before you adopt them.
 
-Download one of the following from [Releases](https://github.com/NuoRan/GameScrcpy/releases/latest):
+### Appearance
 
-| Package | File | Notes |
-|:--|:--|:--|
-| Installer | `GameScrcpy-<version>-setup.exe` | Installs for the current user without administrator rights. Data is kept in `%APPDATA%\GameScrcpy` and survives uninstallation. |
-| Portable | `GameScrcpy-<version>-portable.zip` | Unzip and run `GameScrcpy.exe`. Data is kept in the `data` folder next to it. |
+<img src="docs/images/themes.webp" alt="Dark and light themes in blue and neutral styles">
 
-Both packages include adb and the runtime libraries; neither the Android SDK nor the Visual C++ runtime needs to be installed.
+- Dark and light themes, blue and neutral styles; the light behind the windows moves slowly and is different every time the program opens.
+- Reduced transparency and reduced motion follow Windows or can be set on their own.
+- Global search in the title bar (Ctrl K) covers commands, settings, profiles, phones and help; deleting and restoring defaults can be undone.
 
-> [!NOTE]
-> The program is not code-signed yet. If Windows shows "Windows protected your PC" on first launch, choose "More info", then "Run anyway".
+### More
+
+- **Extensions**: extension packs (`.gsext`) can provide themes, picture filters, profiles, logic blocks, native plugins, device support, interface languages and AI model services, with per-permission consent and signature checks. See the [extension guide](docs/extensions/README.md).
+- **Companion app** (optional, on the phone): shows a pointer and a key hint bar on the phone, with quick switches kept in sync with the computer.
+- **Experimental**: AOA touch (no USB debugging needed), an HDMI capture card as the picture source, and the ESP32 touch box (see [GameScrcpy-ESP32](https://github.com/NuoRan/GameScrcpy-ESP32)).
+- **Help**: built-in illustrated help (F1 opens the article for the current page) and tours by chapter; the interface comes in Simplified Chinese and English.
 
 ## Getting started
 
-1. On the phone, turn on Developer options and USB debugging. The guide shown at first launch gives the steps for each phone brand.
-2. Connect the phone with a USB cable and allow USB debugging on the phone.
-3. On the Devices page, select the phone and choose Mirror.
-4. In the mirror window's toolbar, open Edit key mapping, drag components onto the game's buttons and assign keys.
-5. Press F1 for the complete user guide.
+1. Turn on Developer options and USB debugging on the phone. On the first start, the guide shows the exact steps for your phone's brand.
+2. Connect the phone with a cable, allow USB debugging on the phone, then choose Mirror on the Devices page.
+3. In the mirror window's toolbar choose Edit keys, drag components onto the game's buttons, press the keys you want and save.
+
+See the [help](docs/README.md) for more, or press F1 in the program.
+
+## Download and requirements
+
+Download from [Releases](https://github.com/NuoRan/GameScrcpy/releases/latest):
+
+| File | What it is |
+|:--|:--|
+| `GameScrcpy-<version>-setup.exe` | **The installer (recommended).** Installs for the current user without administrator rights; installing over an older version upgrades it. |
+| `GameScrcpy-<version>-portable.zip` | **The portable build.** Unzip and run `GameScrcpy.exe`; data stays in the `data` folder next to it. |
+
+Both include adb and the runtime; there is no Android SDK or Visual C++ runtime to install.
+
+| | Requirement |
+|:--|:--|
+| System | Windows 10 or Windows 11, 64-bit |
+| Graphics | Direct3D 11 recommended; without a usable GPU the processor decodes and draws, more slowly |
+| Phone | Android 9 or later; audio and wireless pairing need Android 11 or later |
+| Connection | A USB cable, or the same local network as the computer |
+
+> [!NOTE]
+> The program is not code-signed yet. If Windows says "Windows protected your PC" on the first run, choose "More info", then "Run anyway".
 
 ## Documentation
 
 | Document | Contents |
 |:--|:--|
-| [User guide](docs/README.md) | Connecting, mirroring, key mapping, profiles, scripts, extensions and troubleshooting; the same pages as F1 in the app |
-| [Script API reference](sdk/docs/README.md) | Every interface available to blueprints and TypeScript |
-| [Extension guide](docs/extensions/README.en.md) | Manifest, logic and native interfaces, testing, signing and publishing |
-| [Architecture](docs/architecture.md) | The modules and how they fit together |
-| [Protocol](protocol/SPEC.md) | The protocol between the PC and the phone |
-| [Changelog](CHANGELOG.md) | Changes in each release |
+| [Help](docs/README.md) | Connecting, mirroring, keys, profiles, logic, extensions and FAQ; the same as F1 in the program |
+| [Script API reference](sdk/docs/README.md) | Everything blueprints and TypeScript can use |
+| [Extension guide](docs/extensions/README.md) | Manifests, logic and native interfaces, testing, signing and publishing |
+| [Architecture](docs/architecture.md) | What each module does and how they fit together |
+| [Protocol](protocol/SPEC.md) | The protocol between the computer and the phone |
+| [Changelog](CHANGELOG.md) | What changed in each version |
 
 ## Building from source
 
-Building requires Windows 10/11 x64, Visual Studio 2022 (MSVC), Qt 6.12 (msvc2022_64), CMake 3.28 or later and Python 3.10 or later; the phone side also needs JDK 17 and the Android SDK. All third-party dependencies are in the repository, and the build does not download anything.
+You need Windows 10/11 x64, Visual Studio 2022 (MSVC), Qt 6.12 (msvc2022_64), CMake 3.28 or later and Python 3.10 or later; the phone side also needs JDK 17 and the Android SDK. All third-party dependencies are in the repository, and building never goes online.
 
 ```powershell
 $env:GS_QT_DIR = 'C:\Qt\6.12.1\msvc2022_64'
@@ -138,25 +180,20 @@ $env:GS_QT_DIR = 'C:\Qt\6.12.1\msvc2022_64'
 cmake --workflow --preset msvc-debug
 ```
 
-The output is in `build/msvc-debug/bin`. Build presets, the Android build, tests and coding conventions are described in the [contributing guide](CONTRIBUTING.en.md).
+The output is in `build/msvc-debug/bin`. Presets, the phone-side build, tests and code conventions are in the [contributor guide](CONTRIBUTING.en.md).
 
-## Contributing
+## Getting involved
 
-Issues and pull requests are welcome. Please read the [contributing guide](CONTRIBUTING.en.md) and the [code of conduct](CODE_OF_CONDUCT.md) first, and open an issue to discuss larger changes before starting.
-
-## Support
-
-- **Bug reports**: [GitHub Issues](https://github.com/NuoRan/GameScrcpy/issues). Attach the file created by Settings > About > Export diagnostics.
-- **Security issues**: report them privately as described in [SECURITY.md](SECURITY.md), not in public.
+- **Issues**: [GitHub Issues](https://github.com/NuoRan/GameScrcpy/issues). Please attach the file from Settings › About › Export diagnostics.
+- **Contributing**: read the [contributor guide](CONTRIBUTING.en.md) and the [code of conduct](CODE_OF_CONDUCT.md) first; open an issue to discuss larger changes.
+- **Security**: report privately as described in [SECURITY.md](SECURITY.md), not in public.
 - **Community**: QQ group 762961615
-- **Sponsoring**: GameScrcpy is free and open source; development can be supported on [Afdian](https://afdian.com/a/GameScrcpy).
+- **Sponsoring**: GameScrcpy is free and open source; you can support it on [Afdian](https://afdian.com/a/GameScrcpy).
 
-## License
+## License and thanks
 
 GameScrcpy is released under the [Apache License 2.0](LICENSE).
 
-## Acknowledgements
-
-- [scrcpy](https://github.com/Genymobile/scrcpy): the reference design for GameScrcpy.
-- [QtScrcpy](https://github.com/barry-ran/QtScrcpy): the basis of GameScrcpy 1.x.
-- Third-party components, their versions and licenses are listed in [third_party/README.md](third_party/README.md) and in the app under Settings > About > Open-source licenses.
+- [scrcpy](https://github.com/Genymobile/scrcpy): the design reference for GameScrcpy.
+- [QtScrcpy](https://github.com/barry-ran/QtScrcpy): GameScrcpy 1.x was built on it.
+- Third-party components with their versions and licenses are listed in [third_party/README.md](third_party/README.md), and in the program under Settings › About › Open source licenses.
