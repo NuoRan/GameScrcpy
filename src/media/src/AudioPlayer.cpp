@@ -13,6 +13,7 @@ extern "C" {
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstring>
 #include <format>
 #include <mutex>
@@ -28,6 +29,12 @@ namespace {
 
 constexpr std::string_view kLog = "audio";
 constexpr std::int64_t kResamplerSlack = 256;
+constexpr std::int32_t kMostDelay = 500;
+
+[[nodiscard]] std::uint32_t framesFor(int sampleRate, std::int32_t milliseconds) noexcept
+{
+    return static_cast<std::uint32_t>(static_cast<std::int64_t>(sampleRate) * milliseconds / 1000);
+}
 
 const char* decoderName(protocol::AudioCodec codec) noexcept
 {
@@ -73,6 +80,22 @@ struct AudioPlayer::State {
         pcmRaw = false;
     }
 
+    [[nodiscard]] std::uint32_t delayFrames(int sampleRate) const noexcept
+    {
+        const std::lock_guard guard(delayLock);
+        return static_cast<std::uint32_t>(static_cast<std::int64_t>(sampleRate) * std::max(delayMs, 0) / 1000);
+    }
+
+    void applyDelay() noexcept
+    {
+        const std::lock_guard guard(lock);
+        if (regulator != nullptr) {
+            regulator->setTarget(static_cast<std::uint32_t>(playbackRate * target.count() / 1000) +
+                                 delayFrames(playbackRate));
+            publishStats();
+        }
+    }
+
     Expected<void, std::string> openPcm(int channels, int sampleRate, AVSampleFormat inputFormat)
     {
         closePcm();
@@ -96,9 +119,11 @@ struct AudioPlayer::State {
         }
         if (regulator == nullptr || shown != playbackChannels || sampleRate != playbackRate) {
             stopPlayback();
-            const auto targetFrames = static_cast<std::uint32_t>(sampleRate * target.count() / 1000);
+            const auto base = static_cast<std::uint32_t>(sampleRate * target.count() / 1000);
+            const std::uint32_t delay = delayFrames(sampleRate);
             const std::lock_guard guard(lock);
-            regulator = std::make_unique<AudioRegulator>(shown, sampleRate, targetFrames);
+            regulator = std::make_unique<AudioRegulator>(shown, sampleRate, base + delay,
+                                                         base + framesFor(sampleRate, kMostDelay));
             output = std::make_unique<AudioOutput>(*regulator, shown, sampleRate, gain);
             playbackChannels = shown;
             playbackRate = sampleRate;
@@ -234,9 +259,11 @@ struct AudioPlayer::State {
         const int sampleRate = decoder->sample_rate;
         if (regulator == nullptr || channels != playbackChannels || sampleRate != playbackRate) {
             stopPlayback();
-            const auto targetFrames = static_cast<std::uint32_t>(sampleRate * target.count() / 1000);
+            const auto base = static_cast<std::uint32_t>(sampleRate * target.count() / 1000);
+            const std::uint32_t delay = delayFrames(sampleRate);
             const std::lock_guard guard(lock);
-            regulator = std::make_unique<AudioRegulator>(channels, sampleRate, targetFrames);
+            regulator = std::make_unique<AudioRegulator>(channels, sampleRate, base + delay,
+                                                         base + framesFor(sampleRate, kMostDelay));
             output = std::make_unique<AudioOutput>(*regulator, channels, sampleRate, gain);
             playbackChannels = channels;
             playbackRate = sampleRate;
@@ -338,6 +365,9 @@ struct AudioPlayer::State {
     }
 
     const std::chrono::milliseconds target;
+
+    mutable std::mutex delayLock;
+    std::int32_t delayMs = 0;
 
     std::optional<protocol::AudioSessionInfo> described;
     std::uint16_t session = 0;
@@ -468,6 +498,21 @@ void AudioPlayer::setMuted(bool muted) noexcept
     m_state->updateGain();
 }
 
+void AudioPlayer::setDelay(std::chrono::milliseconds delay) noexcept
+{
+    {
+        const std::lock_guard guard(m_state->delayLock);
+        m_state->delayMs = static_cast<std::int32_t>(std::clamp<std::int64_t>(delay.count(), 0, kMostDelay));
+    }
+    m_state->applyDelay();
+}
+
+std::chrono::milliseconds AudioPlayer::delay() const noexcept
+{
+    const std::lock_guard guard(m_state->delayLock);
+    return std::chrono::milliseconds(m_state->delayMs);
+}
+
 void AudioPlayer::setTap(AudioTap tap)
 {
     const std::lock_guard guard(m_state->tapLock);
@@ -485,6 +530,10 @@ AudioStats AudioPlayer::stats() const
     stats.periodFrames = state.statPeriod.load(std::memory_order_relaxed);
     stats.lowLatency = state.statLowLatency.load(std::memory_order_relaxed);
     stats.sampleRate = state.statRate.load(std::memory_order_relaxed);
+    {
+        const std::lock_guard guard(state.delayLock);
+        stats.delayMs = state.delayMs;
+    }
     {
         const std::lock_guard guard(state.statProblemLock);
         stats.problem = state.statProblem;

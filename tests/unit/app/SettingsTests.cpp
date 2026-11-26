@@ -528,6 +528,33 @@ TEST_CASE("R12: the sound comes from the phone's output, the phone stays silent,
     CHECK(effectiveSettings(Settings{}, device).audio.phoneSound);
 }
 
+TEST_CASE("R12: the sound delay is a per-phone number of milliseconds, 0 to 500, off by default")
+{
+    const Entry* delay = findSetting("audio.delayMs");
+    REQUIRE(delay != nullptr);
+    CHECK(delay->kind == Kind::Integer);
+    CHECK(delay->page == Page::Audio);
+    CHECK(delay->facets.scope == Scope::Device);
+    CHECK(delay->facets.live);
+    CHECK(delay->min == 0);
+    CHECK(delay->max == 500);
+    CHECK(delay->defaultValue == Value(std::int64_t{0}));
+    CHECK(Settings{}.audio.delayMs == 0);
+
+    DeviceSettings device;
+    CHECK(setOverride(device, "audio.delayMs", Value(std::int64_t{120})));
+    CHECK(effectiveSettings(Settings{}, device).audio.delayMs == 120);
+    CHECK_FALSE(setOverride(device, "audio.delayMs", Value(std::int64_t{501})));
+    CHECK_FALSE(setOverride(device, "audio.delayMs", Value(std::int64_t{-1})));
+
+    Settings settings;
+    CHECK(assign(settings, "audio.delayMs", Value(std::int64_t{250})));
+    CHECK(valueOf(settings, "audio.delayMs") == Value(std::int64_t{250}));
+    const Loaded<Settings> loaded = load<Settings>(save(settings));
+    CHECK(loaded.diagnostics.empty());
+    CHECK(loaded.document.audio.delayMs == 250);
+}
+
 TEST_CASE("every shown setting takes what its declaration allows, through the file, and nothing else (UI-016)")
 {
     REQUIRE_FALSE(catalog().empty());

@@ -112,6 +112,7 @@ public:
 
     void setAudioMuted(bool muted) noexcept { m_audio.setMuted(muted); }
     void setAudioVolume(float volume) noexcept { m_audio.setVolume(volume); }
+    void setAudioDelay(std::chrono::milliseconds delay) noexcept { m_audio.setDelay(delay); }
     void setAudioTap(media::AudioTap tap) { m_audio.setTap(std::move(tap)); }
 
     void onVideoOpened() override
@@ -1380,6 +1381,7 @@ void SessionController::start(session::TransportChoice transport, const settings
         host = std::make_unique<session::AdbServerHost>(m_adb, m_serial.toStdString(), m_package, transport);
     }
     m_session = std::make_unique<session::Session>(std::move(host), options, *m_bridge);
+    m_bridge->setAudioDelay(std::chrono::milliseconds(settings.audio.delayMs));
     m_videoPriority = priorityOf(settings.video.priority);
     protocol::SetVideoPriority priority;
     priority.priority = m_videoPriority;
@@ -1748,6 +1750,11 @@ void SessionController::setAudioMuted(bool muted)
 void SessionController::setAudioVolume(float volume)
 {
     m_bridge->setAudioVolume(volume);
+}
+
+void SessionController::setAudioDelay(std::chrono::milliseconds delay)
+{
+    m_bridge->setAudioDelay(delay);
 }
 
 void SessionController::setAudioTap(media::AudioTap tap)

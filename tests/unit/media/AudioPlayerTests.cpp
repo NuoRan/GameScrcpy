@@ -3,6 +3,7 @@
 #include <doctest/doctest.h>
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <span>
 
@@ -115,6 +116,45 @@ TEST_CASE("audio packets out of order are refused")
     CHECK_FALSE(player.push(packet(protocol::MediaKind::Frame, kSilence)));
     CHECK_FALSE(player.push(packet(protocol::MediaKind::Config, kOpusHead)));
     CHECK(player.stats().targetFrames == 0);
+}
+
+TEST_CASE("R12: no delay leaves the playback target exactly as it was")
+{
+    media::AudioPlayer player;
+    CHECK(player.delay().count() == 0);
+    REQUIRE(player.push(packet(protocol::MediaKind::Session, {}, 0, protocol::AudioCodec::Raw)));
+    REQUIRE(player.push(packet(protocol::MediaKind::Config, {})));
+    CHECK(player.stats().targetFrames == 2'400);
+    CHECK(player.stats().delayMs == 0);
+}
+
+TEST_CASE("R12: a delay moves the playback target forward by its milliseconds, at once and without a restart")
+{
+    media::AudioPlayer player;
+    REQUIRE(player.push(packet(protocol::MediaKind::Session, {}, 0, protocol::AudioCodec::Raw)));
+    REQUIRE(player.push(packet(protocol::MediaKind::Config, {})));
+    REQUIRE(player.stats().targetFrames == 2'400);
+
+    player.setDelay(std::chrono::milliseconds(60));
+    CHECK(player.delay().count() == 60);
+    CHECK(player.stats().targetFrames == 2'400 + 2'880);
+    CHECK(player.stats().delayMs == 60);
+
+    player.setDelay(std::chrono::milliseconds(120));
+    CHECK(player.stats().targetFrames == 2'400 + 5'760);
+
+    player.setDelay(std::chrono::milliseconds(0));
+    CHECK(player.stats().targetFrames == 2'400);
+    CHECK(player.stats().delayMs == 0);
+}
+
+TEST_CASE("R12: a delay outside what the setting allows is held to its range")
+{
+    media::AudioPlayer player;
+    player.setDelay(std::chrono::milliseconds(9'000));
+    CHECK(player.delay() == std::chrono::milliseconds(500));
+    player.setDelay(std::chrono::milliseconds(-40));
+    CHECK(player.delay() == std::chrono::milliseconds(0));
 }
 
 TEST_CASE("Opus packets are decoded into the playback buffer, which waits for the target")

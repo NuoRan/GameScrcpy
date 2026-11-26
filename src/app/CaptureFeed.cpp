@@ -195,6 +195,15 @@ void CaptureFeed::setVolume(double volume)
     }
 }
 
+void CaptureFeed::setDelay(std::chrono::milliseconds delay)
+{
+    const std::scoped_lock lock(m_soundMutex);
+    m_delay = delay;
+    if (m_player != nullptr) {
+        m_player->setDelay(m_delay);
+    }
+}
+
 QString CaptureFeed::problem() const
 {
     {
@@ -570,6 +579,7 @@ void CaptureFeed::startSound()
             const std::scoped_lock lock(m_soundMutex);
             player->setMuted(m_muted);
             player->setVolume(static_cast<float>(m_volume));
+            player->setDelay(m_delay);
             m_player = std::move(player);
         }
         heard(SoundProblem::None, {});
@@ -596,6 +606,7 @@ void CaptureFeed::startSound()
         const std::scoped_lock lock(m_soundMutex);
         player->setMuted(m_muted);
         player->setVolume(static_cast<float>(m_volume));
+        player->setDelay(m_delay);
         m_player = std::move(player);
     }
     heard(SoundProblem::None, {});
