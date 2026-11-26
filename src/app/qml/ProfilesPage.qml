@@ -1758,7 +1758,7 @@ Item {
         importable: true
         onImportRequested: page.openImport()
         onCreated: (id, editing) => page.showCreated(id, editing)
-        onApplied: (id, serial, name, previous) => {
+        onUsedOn: (id, serial, name, previous) => {
             appliedNotice.made = id
             appliedNotice.serial = serial
             appliedNotice.previous = previous

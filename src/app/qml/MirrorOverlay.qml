@@ -256,19 +256,126 @@ Item {
     }
 
     readonly property var tierOf: ({
-        screen: "compact",
-        diagnostics: "compact",
-        rotate: "tight",
-        volume: "tight",
-        tasks: "tight",
-        record: "tight",
-        panels: "tight",
-        fullScreen: "tight",
-        mute: "tight",
         pin: "tight"
     })
+    readonly property var widgetSeparators: [widgetSeparatorA, widgetSeparatorB, widgetSeparatorC, widgetSeparatorD]
+    readonly property var widgetButtons: [notificationsWidget, quickSettingsWidget, wakeWidget, muteWidget, screenshotWidget,
+                                          screenshotCopyWidget, pixelPerfectWidget, miniWidget, latencyWidget, editKeymapWidget,
+                                          hintsWidget, cameraLockWidget, appsWidget, filesWidget]
+    readonly property var widgetCatalog: [
+        { key: "notifications", group: "phone", icon: "bell", text: qsTr("Notifications") },
+        { key: "quickSettings", group: "phone", icon: "layout-grid", text: qsTr("Quick settings") },
+        { key: "screen", group: "phone", icon: "moon", text: qsTr("Screen off") },
+        { key: "wake", group: "phone", icon: "sun", text: qsTr("Wake") },
+        { key: "rotate", group: "phone", icon: "rotate-cw", text: qsTr("Rotate") },
+        { key: "mute", group: "phone", icon: "volume-x", text: qsTr("Mute") },
+        { key: "back", group: "phone", icon: "arrow-left", text: qsTr("Back") },
+        { key: "home", group: "phone", icon: "house", text: qsTr("Home") },
+        { key: "appSwitch", group: "phone", icon: "square", text: qsTr("Recent apps") },
+        { key: "volume", group: "phone", icon: "volume-2", text: qsTr("Volume") },
+        { key: "screenshot", group: "picture", icon: "camera", text: qsTr("Screenshot") },
+        { key: "screenshotCopy", group: "picture", icon: "copy", text: qsTr("Copy screenshot") },
+        { key: "record", group: "picture", icon: "record", text: qsTr("Record") },
+        { key: "pixelPerfect", group: "picture", icon: "scan", text: qsTr("1:1 pixels") },
+        { key: "fullScreen", group: "picture", icon: "maximize-2", text: qsTr("Full screen") },
+        { key: "mini", group: "picture", icon: "minimize-2", text: qsTr("Mini window") },
+        { key: "diagnostics", group: "picture", icon: "activity", text: qsTr("Diagnostics") },
+        { key: "latency", group: "picture", icon: "gauge", text: qsTr("Measure latency") },
+        { key: "editKeymap", group: "tools", icon: "pencil", text: qsTr("Edit keys") },
+        { key: "keymap", group: "tools", icon: "keyboard", text: qsTr("Key mapping on or off") },
+        { key: "hints", group: "tools", icon: "eye", text: qsTr("Key hints") },
+        { key: "cameraLock", group: "tools", icon: "lock", text: qsTr("Camera lock") },
+        { key: "tasks", group: "tools", icon: "bot", text: qsTr("Tasks") },
+        { key: "apps", group: "tools", icon: "apps", text: qsTr("Apps") },
+        { key: "files", group: "tools", icon: "folder", text: qsTr("Files") },
+        { key: "panels", group: "extensions", icon: "puzzle", text: qsTr("Extension panels") }
+    ]
+    readonly property var widgetGroups: [
+        { key: "phone", text: qsTr("Phone") },
+        { key: "picture", text: qsTr("Picture") },
+        { key: "tools", text: qsTr("Keys and tools") },
+        { key: "extensions", text: qsTr("Extensions") }
+    ]
+    readonly property var defaultWidgets: ["keymap", "back", "home", "appSwitch", "screenshot", "record", "volume",
+                                           "cameraLock", "hints", "panels"]
+    readonly property var keptOut: ["keymap", "back", "home"]
+    readonly property var widgets: {
+        const stored = String(AppSettings.values["display.widgets"] ?? "").trim()
+        if (stored === "")
+            return overlay.defaultWidgets
+        const known = overlay.widgetCatalog.map(entry => entry.key)
+        const chosen = []
+        for (const key of stored.split(" ")) {
+            if (known.includes(key) && !chosen.includes(key))
+                chosen.push(key)
+        }
+        return chosen
+    }
+    readonly property var collapsed: {
+        let room = overlay.width - 2 * Theme.space.sm - floatingToolbar.fixedWidth
+        const gap = floatingToolbar.gap
+        for (const key of overlay.keptOut) {
+            if (overlay.widgets.includes(key))
+                room -= overlay.widgetWidth(key) + gap
+        }
+        const out = []
+        for (const key of overlay.widgets) {
+            if (overlay.keptOut.includes(key))
+                continue
+            const need = overlay.widgetWidth(key) + gap
+            if (out.length > 0 || need > room)
+                out.push(key)
+            else
+                room -= need
+        }
+        return out
+    }
+
+    function widgetItems(key: string): var {
+        switch (key) {
+        case "back": return [backButton]
+        case "keymap": return [keymapButton]
+        case "home": return [homeButton]
+        case "appSwitch": return [appSwitchButton]
+        case "rotate": return [rotateButton]
+        case "screen": return [screenButton]
+        case "volume": return [volumeButton]
+        case "tasks": return [tasksButton]
+        case "record": return [recordButton]
+        case "diagnostics": return [diagnosticsButton]
+        case "fullScreen": return [fullScreenButton]
+        case "panels": {
+            const made = [extensionPanelsButton]
+            for (let at = 0; at < extensionButtons.count; ++at) {
+                const button = extensionButtons.itemAt(at)
+                if (button !== null)
+                    made.push(button)
+            }
+            return made
+        }
+        }
+        const simple = widgetButtons.find(button => button.key === key)
+        return simple !== undefined ? [simple] : []
+    }
+
+    function widgetWidth(key: string): real {
+        let total = 0
+        for (const item of overlay.widgetItems(key))
+            total += item.implicitWidth > 0 ? item.implicitWidth : item.width
+        return total
+    }
+
+    function widgetEntry(key: string): var {
+        return overlay.widgetCatalog.find(entry => entry.key === key) ?? null
+    }
+
+    function widgetCollapsed(key: string): bool {
+        return overlay.collapsed.includes(key)
+    }
 
     function hiddenByTier(action: string, compact: bool, tight: bool): bool {
+        if (overlay.widgetEntry(action) !== null)
+            return !overlay.widgets.includes(action) || overlay.widgetCollapsed(action)
         const tier = overlay.tierOf[action] ?? "always"
         return (tier === "compact" && compact) || (tier === "tight" && tight)
     }
@@ -276,6 +383,77 @@ Item {
     function shownAt(action: string, compact: bool, tight: bool): bool {
         return !overlay.hiddenByTier(action, compact, tight)
     }
+
+    function saveWidgets(keys: var) {
+        const same = keys.length === overlay.defaultWidgets.length
+                     && keys.every((key, at) => overlay.defaultWidgets[at] === key)
+        AppSettings.setValue("display.widgets", same ? "" : keys.join(" "))
+    }
+
+    function addWidget(key: string) {
+        if (!overlay.widgets.includes(key))
+            overlay.saveWidgets(overlay.widgets.concat([key]))
+    }
+
+    function removeWidget(key: string) {
+        overlay.saveWidgets(overlay.widgets.filter(each => each !== key))
+    }
+
+    function moveWidget(key: string, to: int) {
+        const rest = overlay.widgets.filter(each => each !== key)
+        rest.splice(Math.max(0, Math.min(to, rest.length)), 0, key)
+        overlay.saveWidgets(rest)
+    }
+
+    function runWidget(key: string) {
+        const simple = widgetButtons.find(button => button.key === key)
+        if (simple !== undefined) {
+            simple.commandState.trigger()
+            return
+        }
+        const command = ({ keymap: keymapCommand, back: backCommand, home: homeCommand, appSwitch: appSwitchCommand,
+                           screen: screenCommand, diagnostics: diagnosticsCommand, fullScreen: fullScreenCommand,
+                           record: recordCommand })[key]
+        if (command !== undefined)
+            command.trigger()
+        else
+            moreMenu.open()
+    }
+
+    function arrangeWidgets() {
+        const row = keymapButton.parent
+        if (row === null)
+            return
+        const order = [syncCapsule, syncSeparator, keymapMenuButton, profilePrevious, profileNext, keymapSeparator]
+        let previous = ""
+        let used = 0
+        for (const key of overlay.widgets) {
+            const group = (overlay.widgetEntry(key)?.group ?? "") === "phone" ? "phone" : "app"
+            if (previous !== "" && group !== previous && used < widgetSeparators.length) {
+                widgetSeparators[used].before = key
+                order.push(widgetSeparators[used])
+                ++used
+            }
+            previous = group
+            for (const item of overlay.widgetItems(key))
+                order.push(item)
+        }
+        for (let at = used; at < widgetSeparators.length; ++at)
+            widgetSeparators[at].before = ""
+        if (overlay.fullScreen && !overlay.widgets.includes("fullScreen"))
+            order.push(fullScreenButton)
+        order.push(moreButton)
+        for (const item of row.children.slice()) {
+            if (item !== extensionButtons && !order.includes(item))
+                item.parent = widgetParking
+        }
+        for (const item of order) {
+            item.parent = widgetParking
+            item.parent = row
+        }
+    }
+
+    onWidgetsChanged: Qt.callLater(overlay.arrangeWidgets)
 
     function revealToolbar() {
         if (!editing)
@@ -336,9 +514,17 @@ Item {
     }
     onFullScreenChanged: {
         if (fullScreen) {
-            const keys = fullScreenCommand.shortcut !== "" ? fullScreenCommand.shortcut : "F11"
-            toast(qsTr("Press %1 to exit full screen").arg(keys), "maximize-2")
+            toast(qsTr("Press Esc to exit full screen"), "minimize-2")
         }
+        Qt.callLater(overlay.arrangeWidgets)
+    }
+
+    Shortcut {
+        sequence: "Esc"
+        context: Qt.WindowShortcut
+        enabled: overlay.fullScreen && !overlay.editing && !overlay.textInput && !floatingToolbar.menuOpen
+                 && !ModalStack.anyOpenIn(overlay.Window.window)
+        onActivated: fullScreenCommand.trigger()
     }
     onForegroundAppChanged: internal.startOpened = false
     onTransportChanged: capsuleFlash.restart()
@@ -357,8 +543,15 @@ Item {
     Component.onCompleted: {
         internal.attachChrome()
         internal.hintFirstRun()
+        overlay.arrangeWidgets()
         if (toolbarPinned)
             floatingToolbar.reveal()
+    }
+
+    Item {
+        id: widgetParking
+
+        visible: false
     }
 
     QtObject {
@@ -475,6 +668,18 @@ Item {
         onTriggered: DeviceManager.setControlOrientation(overlay.serial, turn)
     }
 
+    component WidgetButton: CommandButton {
+        required property string key
+
+        visible: overlay.shownAt(key, false, false)
+    }
+
+    component WidgetSeparator: ToolbarSeparator {
+        property string before
+
+        visible: before !== "" && overlay.shownAt(before, false, false)
+    }
+
     component CommandButton: ToolbarButton {
         required property CommandState commandState
         property string fallbackIcon
@@ -517,6 +722,11 @@ Item {
     DeviceCommand { id: notificationsCommand; command: "device.notifications" }
     DeviceCommand { id: quickSettingsCommand; command: "device.quickSettings" }
     DeviceCommand { id: collapsePanelsCommand; command: "device.collapsePanels" }
+    DeviceCommand { id: wakeCommand; command: "device.wake" }
+    DeviceCommand { id: profilePreviousCommand; command: "device.profile.previous" }
+    DeviceCommand { id: profileNextCommand; command: "device.profile.next" }
+    DeviceCommand { id: cameraLockCommand; command: "device.cameraLock" }
+    DeviceCommand { id: appsCommand; command: "device.apps" }
     CommandState { id: profilesCommand; command: "hub.profiles" }
     CommandState { id: tasksPageCommand; command: "hub.tasks" }
 
@@ -966,6 +1176,13 @@ Item {
         id: floatingToolbar
 
         readonly property int buttons: overlay.toolbarButtons.length
+        readonly property real gap: Theme.space.xxs
+        readonly property real fixedWidth: (syncCapsule.available ? syncCapsule.implicitWidth + syncSeparator.implicitWidth
+                                                                     + 2 * gap : 0)
+                                           + keymapMenuButton.implicitWidth + profilePrevious.implicitWidth
+                                           + profileNext.implicitWidth
+                                           + keymapSeparator.implicitWidth + moreButton.implicitWidth + 4 * gap
+                                           + 2 * Theme.space.xs
         readonly property bool compact: widthOf("full") > overlay.width - 2 * Theme.space.sm
         readonly property bool tight: compact && widthOf("compact") > overlay.width - 2 * Theme.space.sm
 
@@ -974,8 +1191,10 @@ Item {
         x: Math.max(Theme.space.xs, (overlay.width - width) / 2)
         y: overlay.fullScreen ? Theme.space.md : titleBarItem.height + Theme.space.sm
         flat: false
-        pinned: overlay.toolbarPinned || keymapMenu.visible || rotateMenu.visible || turnMenu.visible
-                || volumePanel.visible || moreMenu.visible || tasksMenu.visible || panelsMenu.visible || tour.running
+        readonly property bool menuOpen: keymapMenu.visible || rotateMenu.visible || turnMenu.visible
+                                         || captureTurnMenu.visible || volumePanel.visible || moreMenu.visible
+                                         || tasksMenu.visible || panelsMenu.visible || widgetLibrary.visible
+        pinned: overlay.toolbarPinned || menuOpen || tour.running
 
         T.AbstractButton {
             id: syncCapsule
@@ -1045,6 +1264,8 @@ Item {
         }
 
         ToolbarSeparator {
+            id: syncSeparator
+
             objectName: "syncSeparator"
             available: syncCapsule.available
             visible: available
@@ -1054,23 +1275,48 @@ Item {
             id: keymapButton
 
             objectName: "tourKeymap"
-            tier: "always"
             commandState: keymapCommand
             fallbackIcon: "keyboard"
+            visible: overlay.shownAt("keymap", false, false)
         }
-
-        Item { objectName: "keymapGap"; width: Theme.space.xxs }
 
         ToolbarButton {
             id: keymapMenuButton
 
-            compact: true
+            objectName: "profileWidget"
+            implicitWidth: profileRow.implicitWidth + 2 * Theme.space.md
             tier: "always"
-            iconName: "chevron-down"
-            text: qsTr("Key mapping options")
+            text: overlay.profileName !== "" ? qsTr("Profile: %1").arg(overlay.profileName) : qsTr("Key mapping options")
             enabled: backCommand.enabled
             selected: keymapMenu.visible
             onClicked: keymapMenu.open()
+
+            contentItem: Item {
+                Row {
+                    id: profileRow
+
+                    anchors.centerIn: parent
+                    spacing: Theme.space.xs
+
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "layers"
+                        size: Theme.size.iconSmall
+                        color: keymapMenuButton.foreground
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth, Theme.size.fieldWidth)
+                        textFormat: Text.PlainText
+                        text: overlay.profileName !== "" ? overlay.profileName : qsTr("No profile")
+                        elide: Text.ElideRight
+                        color: keymapMenuButton.foreground
+                        font.pixelSize: Theme.type.caption.size
+                        font.weight: Font.DemiBold
+                    }
+                }
+            }
 
             Menu {
                 id: keymapMenu
@@ -1083,6 +1329,18 @@ Item {
                     if (startPanel.visible)
                         startPanel.forceActiveFocus(Qt.PopupFocusReason)
                 }
+
+                MenuItem {
+                    objectName: "keymapOnItem"
+                    enabled: keymapCommand.enabled
+                    choice: true
+                    chosen: keymapCommand.checked
+                    text: qsTr("Key mapping on")
+                    shortcut: keymapCommand.shortcut
+                    onTriggered: keymapCommand.trigger()
+                }
+
+                MenuSeparator {}
 
                 MenuItem {
                     enabled: hintsCommand.enabled
@@ -1217,17 +1475,29 @@ Item {
             }
         }
 
-        ToolbarSeparator { objectName: "keymapSeparator" }
+        CommandButton {
+            id: profilePrevious
+
+            objectName: "profilePrevious"
+            compact: true
+            commandState: profilePreviousCommand
+            fallbackIcon: "chevron-left"
+        }
+
+        CommandButton {
+            id: profileNext
+
+            objectName: "profileNext"
+            compact: true
+            commandState: profileNextCommand
+            fallbackIcon: "chevron-right"
+        }
+
+        ToolbarSeparator { id: keymapSeparator; objectName: "keymapSeparator" }
 
         CommandButton { id: backButton; commandState: backCommand; fallbackIcon: "arrow-left" }
         CommandButton { id: homeButton; commandState: homeCommand; fallbackIcon: "house" }
         CommandButton { id: appSwitchButton; commandState: appSwitchCommand; fallbackIcon: "square" }
-
-        ToolbarSeparator {
-            objectName: "orientationSeparator"
-            tier: "tight"
-            visible: overlay.shownAt("rotate", floatingToolbar.compact, floatingToolbar.tight)
-        }
 
         ToolbarButton {
             id: rotateButton
@@ -1491,7 +1761,10 @@ Item {
         }
 
         Repeater {
+            id: extensionButtons
+
             model: overlay.toolbarButtons.length
+            onItemAdded: Qt.callLater(overlay.arrangeWidgets)
 
             delegate: UiToolbarButton {
                 id: extensionButton
@@ -1504,7 +1777,24 @@ Item {
             }
         }
 
-        ToolbarSeparator {}
+        WidgetSeparator { id: widgetSeparatorA }
+        WidgetSeparator { id: widgetSeparatorB }
+        WidgetSeparator { id: widgetSeparatorC }
+        WidgetSeparator { id: widgetSeparatorD }
+        WidgetButton { id: notificationsWidget; key: "notifications"; commandState: notificationsCommand; fallbackIcon: "bell" }
+        WidgetButton { id: quickSettingsWidget; key: "quickSettings"; commandState: quickSettingsCommand; fallbackIcon: "layout-grid" }
+        WidgetButton { id: wakeWidget; key: "wake"; commandState: wakeCommand; fallbackIcon: "sun" }
+        WidgetButton { id: muteWidget; key: "mute"; commandState: muteCommand; fallbackIcon: "volume-x" }
+        WidgetButton { id: screenshotWidget; key: "screenshot"; commandState: screenshotCommand; fallbackIcon: "camera" }
+        WidgetButton { id: screenshotCopyWidget; key: "screenshotCopy"; commandState: screenshotCopyCommand; fallbackIcon: "copy" }
+        WidgetButton { id: pixelPerfectWidget; key: "pixelPerfect"; commandState: pixelPerfectCommand; fallbackIcon: "scan" }
+        WidgetButton { id: miniWidget; key: "mini"; commandState: miniCommand; fallbackIcon: "minimize-2" }
+        WidgetButton { id: latencyWidget; key: "latency"; commandState: latencyCommand; fallbackIcon: "gauge" }
+        WidgetButton { id: editKeymapWidget; key: "editKeymap"; commandState: editKeymapCommand; fallbackIcon: "pencil" }
+        WidgetButton { id: hintsWidget; key: "hints"; commandState: hintsCommand; fallbackIcon: "eye" }
+        WidgetButton { id: cameraLockWidget; key: "cameraLock"; commandState: cameraLockCommand; fallbackIcon: "lock" }
+        WidgetButton { id: appsWidget; key: "apps"; commandState: appsCommand; fallbackIcon: "apps" }
+        WidgetButton { id: filesWidget; key: "files"; commandState: filesCommand; fallbackIcon: "folder" }
 
         CommandButton {
             id: diagnosticsButton
@@ -1518,7 +1808,7 @@ Item {
             id: fullScreenButton
 
             tier: "tight"
-            visible: overlay.shownAt("fullScreen", floatingToolbar.compact, floatingToolbar.tight)
+            visible: overlay.shownAt("fullScreen", floatingToolbar.compact, floatingToolbar.tight) || overlay.fullScreen
             commandState: fullScreenCommand
             fallbackIcon: "maximize-2"
             checkedIcon: "minimize-2"
@@ -1527,9 +1817,55 @@ Item {
         ToolbarButton {
             id: moreButton
 
+            objectName: "moreButton"
             iconName: "ellipsis"
-            text: qsTr("More")
-            onClicked: moreMenu.open()
+            text: overlay.collapsed.length > 0 ? qsTr("More · %n tucked away", "", overlay.collapsed.length) : qsTr("More")
+            selected: widgetLibrary.visible
+            onClicked: widgetLibrary.open()
+
+            Rectangle {
+                objectName: "collapsedBadge"
+                visible: overlay.collapsed.length > 0
+                x: parent.width - width + Theme.space.xxs
+                y: -Theme.space.xxs
+                width: Math.max(height, collapsedCount.implicitWidth + 2 * Theme.space.xs)
+                height: Theme.size.badge
+                radius: height / 2
+                color: Theme.colors.accent
+
+                Text {
+                    id: collapsedCount
+
+                    anchors.centerIn: parent
+                    textFormat: Text.PlainText
+                    text: overlay.collapsed.length
+                    color: Theme.colors.textOnAccent
+                    font.pixelSize: Theme.type.micro.size
+                    font.weight: Font.DemiBold
+                }
+            }
+
+            WidgetLibrary {
+                id: widgetLibrary
+
+                x: moreButton.width - width
+                y: moreButton.height + Theme.space.xs
+                catalog: overlay.widgetCatalog
+                groups: overlay.widgetGroups
+                chosen: overlay.widgets
+                tucked: overlay.collapsed
+                fixedKeys: overlay.keptOut
+                pinned: overlay.toolbarPinned
+                capsuleMode: overlay.capsuleMode
+                onAddWanted: key => overlay.addWidget(key)
+                onRemoveWanted: key => overlay.removeWidget(key)
+                onMoveWanted: (key, to) => overlay.moveWidget(key, to)
+                onResetWanted: AppSettings.setValue("display.widgets", "")
+                onPinWanted: on => AppSettings.setValue("display.toolbar", on ? "pinned" : "dwell")
+                onCapsuleWanted: mode => AppSettings.setValue("display.statusCapsule", mode)
+                onRunWanted: key => overlay.runWidget(key)
+                onMoreWanted: moreMenu.open()
+            }
 
             UiToolbarPanel {
                 id: toolbarPanel
@@ -1986,6 +2322,7 @@ Item {
         offered: overlay.startOffer !== "" && overlay.startGame === overlay.startOffer
         portrait: overlay.pictureRect.height > overlay.pictureRect.width
         onTemplateRequested: newProfileDialog.start(startPanel.game)
+        onDraftRequested: newProfileDialog.startDraft(startPanel.game)
         onCommunityRequested: id => {
             DeviceManager.useProfile(overlay.serial, id)
             internal.startOpened = false
@@ -2465,6 +2802,7 @@ Item {
             },
             {
                 target: keymapButton,
+                optional: true,
                 title: qsTr("Key mapping"),
                 text: qsTr("With key mapping on, the keyboard and mouse tap the screen the way the profile says, "
                            + "which is how you play games. Turn it off to type into the phone. Try it: click it "

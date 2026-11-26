@@ -355,6 +355,8 @@ enum class EditingClose : std::uint8_t { Ask, ExitEditing, CloseWindow };
 inline constexpr std::array<std::string_view, 3> kEditingCloseNames{"ask", "exitEditing", "closeWindow"};
 
 struct Display {
+    static constexpr std::size_t kMaxWidgetsLength = 512;
+
     bool lowLatency = false;
     std::int32_t sharpness = 0;
     TitleBarMode titleBar = TitleBarMode::Fixed;
@@ -366,6 +368,7 @@ struct Display {
     bool stayAwake = false;
     bool showTouches = false;
     EditingClose closeWhileEditing = EditingClose::Ask;
+    std::string widgets;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -430,6 +433,11 @@ struct Display {
                   .keywords = GS_TRANSLATE_NOOP("Settings", "close window edit editing key mapping exit leave ask "
                                                             "remember"),
                   .live = true});
+        v.text("widgets", m.widgets, kMaxWidgetsLength,
+               {.title = GS_TRANSLATE_NOOP("Settings", "Toolbar widgets"),
+                .description = GS_TRANSLATE_NOOP("Settings", "Which widgets the mirror window's toolbar shows, in order."),
+                .keywords = GS_TRANSLATE_NOOP("Settings", "toolbar widgets buttons capsule customize order more"),
+                .live = true});
     }
 
     friend bool operator==(const Display&, const Display&) = default;

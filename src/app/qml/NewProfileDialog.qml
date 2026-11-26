@@ -64,7 +64,7 @@ Dialog {
                                         ? AiProfileDraft.problem : ""
 
     signal created(string id, bool editing)
-    signal applied(string id, string serial, string name, string previous)
+    signal usedOn(string id, string serial, string name, string previous)
     signal importRequested()
 
     function start(app: string) {
@@ -81,6 +81,13 @@ Dialog {
         nameField.text = dialog.suggestedName()
         AiProfileDraft.discard()
         dialog.open()
+    }
+
+    function startDraft(app: string) {
+        dialog.start(app)
+        dialog.source = "ai"
+        if (!dialog.nameEdited)
+            nameField.text = dialog.suggestedName()
     }
 
     function choose(index: int) {
@@ -113,7 +120,7 @@ Dialog {
         const device = dialog.target
         dialog.close()
         if (applied && device !== null)
-            dialog.applied(id, device.serial, device.name, previous)
+            dialog.usedOn(id, device.serial, device.name, previous)
         const editing = device !== null && DeviceManager.editProfile(device.serial, id)
         dialog.created(id, editing)
     }

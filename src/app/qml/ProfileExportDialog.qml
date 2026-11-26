@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Dialogs
 import QtQuick.Templates as T
 import GameScrcpy.Theme
-import GameScrcpy.Icons
 import GameScrcpy.Controls
 import GameScrcpy.App
 

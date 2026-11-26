@@ -35,6 +35,7 @@ FocusScope {
                                                 draftChoice.implicitHeight, blankChoice.implicitHeight)
 
     signal templateRequested()
+    signal draftRequested()
     signal communityRequested(string id)
     signal importRequested()
     signal created(string id, bool editing)
@@ -58,13 +59,7 @@ FocusScope {
     }
 
     function startDraft() {
-        if (AiAssistant.ready) {
-            panel.startBlank(true)
-            return
-        }
-        AiAssistant.openSettings()
-        if (panel.serial === "")
-            panel.closeRequested()
+        panel.draftRequested()
     }
 
     function freeName(base: string): string {
@@ -320,7 +315,6 @@ FocusScope {
                 glyph: "sparkles"
                 tone: "azure"
                 text: qsTr("AI draft")
-                note: AiAssistant.ready ? "" : qsTr("Set up a model in Settings > AI first")
                 onClicked: panel.startDraft()
             }
 

@@ -113,6 +113,7 @@ qt_add_qml_module(GameScrcpy
         qml/NewProfileDialog.qml
         qml/NumberSetting.qml
         qml/PhoneSettings.qml
+        qml/PhoneToolDialog.qml
         qml/PictureSourceSetting.qml
         qml/PlaceholderPage.qml
         qml/ProblemList.qml
@@ -165,6 +166,7 @@ qt_add_qml_module(GameScrcpy
         qml/VideoDisplaySetting.qml
         qml/VideoEncoderSetting.qml
         qml/VisionWorkbenchWindow.qml
+        qml/WidgetLibrary.qml
         qml/WirelessSection.qml
         qml/ExportPackageDialog.qml
         qml/extui/UiCanvas.qml
