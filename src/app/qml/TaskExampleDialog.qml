@@ -10,180 +10,190 @@ Dialog {
     id: dialog
 
     property string failure
+    property string picked: "blueprint"
+    property bool nameEdited: false
     readonly property var examples: TaskLibrary.examples
-    readonly property real bodyLimit: (parent ? parent.height : 0) - 2 * Theme.space.x3l - implicitHeaderHeight
-                                      - implicitFooterHeight - topPadding - bottomPadding
+    readonly property var choices: dialog.examples.map(example => ({ key: "example:" + example.id, name: example.name,
+                                                                     description: example.description,
+                                                                     icon: example.icon ?? "bot", example: example }))
+                                   .concat([{ key: "blueprint", name: qsTr("Blank task"), description: qsTr("A blank blueprint"),
+                                              icon: "plus", example: null },
+                                            { key: "code", name: qsTr("Code task"), description: qsTr("A blank code file"),
+                                              icon: "code", example: null }])
+    readonly property var current: dialog.choices.find(choice => choice.key === dialog.picked) ?? null
 
     signal copied(string id, string name)
+    signal blankWanted(string kind)
 
     function start() {
         dialog.failure = ""
+        dialog.nameEdited = false
+        dialog.picked = dialog.examples.length > 0 ? "example:" + dialog.examples[0].id : "blueprint"
+        nameField.text = dialog.current !== null ? dialog.current.name : ""
         dialog.open()
     }
 
-    function choose(example: var) {
+    function choose(key: string) {
+        dialog.picked = key
+        if (!dialog.nameEdited && dialog.current !== null)
+            nameField.text = dialog.current.name
+    }
+
+    function create() {
         dialog.failure = ""
-        const id = TaskLibrary.copyExample(example.id)
+        const choice = dialog.current
+        if (choice === null)
+            return
+        const id = choice.example !== null ? TaskLibrary.copyExample(choice.example.id) : TaskLibrary.add(nameField.text.trim(), choice.key)
         if (id === "") {
-            dialog.failure = qsTr("The example could not be copied.")
+            dialog.failure = choice.example !== null ? qsTr("The example could not be copied.")
+                                                     : qsTr("The task could not be created.")
             return
         }
+        const wanted = nameField.text.trim()
+        if (choice.example !== null && wanted !== "" && wanted !== choice.name)
+            TaskLibrary.rename(id, wanted)
         const made = TaskLibrary.tasks.find(task => task.id === id)
         dialog.close()
-        dialog.copied(id, made !== undefined ? made.name : example.name)
+        dialog.copied(id, made !== undefined ? made.name : choice.name)
+        const problem = DeviceManager.openTaskLogic(id)
+        if (problem !== "")
+            dialog.failure = problem
     }
 
     objectName: "taskExampleDialog"
-    title: qsTr("New task from an example")
+    implicitWidth: Theme.size.newTaskDialog
+    iconName: "bot"
+    tone: "teal"
+    title: qsTr("New task")
+    acceptText: qsTr("Create and edit logic")
+    acceptCloses: false
+    rejectText: qsTr("Cancel")
+    onAcceptWanted: dialog.create()
 
-    header: Column {
-        topPadding: Theme.space.xxl
-        leftPadding: Theme.space.xxl
-        rightPadding: Theme.space.xxl
-        spacing: Theme.space.xs
+    Column {
+        width: parent.width
+        spacing: Theme.space.sm
+
+        Repeater {
+            model: dialog.choices
+
+            delegate: T.AbstractButton {
+                id: card
+
+                required property var modelData
+                readonly property bool chosen: card.modelData.key === dialog.picked
+
+                objectName: card.modelData.example !== null ? "taskExample" : "taskBlank_" + card.modelData.key
+                width: parent ? parent.width : implicitWidth
+                implicitHeight: implicitContentHeight + topPadding + bottomPadding
+                padding: Theme.space.md
+                hoverEnabled: true
+                focusPolicy: Qt.StrongFocus
+                Accessible.role: Accessible.RadioButton
+                Accessible.name: card.modelData.name
+                Accessible.description: card.modelData.description
+                Accessible.checked: card.chosen
+                Keys.onReturnPressed: card.clicked()
+                Keys.onEnterPressed: card.clicked()
+                onClicked: dialog.choose(card.modelData.key)
+                onDoubleClicked: {
+                    dialog.choose(card.modelData.key)
+                    dialog.create()
+                }
+
+                background: Item {
+                    GlassPanel {
+                        anchors.fill: parent
+                        level: GlassPanel.Card
+                        radius: Theme.radius.lg
+                        hovered: card.hovered
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: -Theme.size.strokeBold
+                        visible: card.chosen
+                        radius: Theme.radius.lg + Theme.size.strokeBold
+                        color: "transparent"
+                        border.width: Theme.size.strokeBold
+                        border.color: Theme.colors.accent
+                    }
+
+                    FocusRing {
+                        visible: card.visualFocus
+                        baseRadius: Theme.radius.lg
+                    }
+                }
+
+                contentItem: Row {
+                    spacing: Theme.space.md
+
+                    Tile {
+                        anchors.verticalCenter: parent.verticalCenter
+                        iconName: card.modelData.icon
+                        tone: card.modelData.example !== null ? "teal" : "slate"
+                    }
+
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.max(0, card.availableWidth - Theme.size.tile - Theme.space.md)
+
+                        Text {
+                            objectName: "taskExampleName"
+                            width: parent.width
+                            textFormat: Text.PlainText
+                            text: card.modelData.name
+                            elide: Text.ElideRight
+                            color: Theme.colors.textPrimary
+                            font: Theme.type.label.font
+                        }
+
+                        Text {
+                            objectName: "taskExampleDescription"
+                            width: parent.width
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            text: card.modelData.description
+                            color: Theme.colors.textTertiary
+                            font: Theme.type.cap.font
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: text
+                        }
+                    }
+                }
+            }
+        }
 
         Text {
-            width: dialog.availableWidth
+            width: parent.width
+            topPadding: Theme.space.sm
             textFormat: Text.PlainText
-            text: dialog.title
-            color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.subtitle.size
-            font.weight: Font.DemiBold
-            elide: Text.ElideRight
-        }
-    }
-
-    footer: Item {
-        implicitHeight: cancelButton.implicitHeight + 2 * Theme.space.xl
-
-        Button {
-            id: cancelButton
-
-            objectName: "reject"
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.space.xxl
-            anchors.verticalCenter: parent.verticalCenter
-            text: qsTr("Cancel")
-            onClicked: dialog.reject()
-        }
-    }
-
-    Flickable {
-        id: scroller
-
-        width: dialog.availableWidth
-        height: implicitHeight
-        implicitHeight: dialog.bodyLimit > 0 ? Math.min(body.implicitHeight, dialog.bodyLimit) : body.implicitHeight
-        contentWidth: width
-        contentHeight: body.implicitHeight
-        boundsBehavior: Flickable.StopAtBounds
-        clip: true
-
-        T.ScrollBar.vertical: ScrollBar {}
-
-        Column {
-            id: body
-
-            objectName: "taskExamples"
-            width: scroller.width
-            spacing: Theme.space.sm
-
-            Repeater {
-                model: dialog.examples
-
-                delegate: ExampleCard {}
-            }
-
-            Text {
-                objectName: "noTaskExamples"
-                width: parent.width
-                visible: dialog.examples.length === 0
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                text: qsTr("No examples were found next to GameScrcpy.")
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.body.size
-            }
-
-            Text {
-                objectName: "taskExampleFailure"
-                width: parent.width
-                visible: dialog.failure !== ""
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                text: dialog.failure
-                color: Theme.colors.dangerText
-                font.pixelSize: Theme.type.caption.size
-            }
-        }
-    }
-
-    component ExampleCard: T.AbstractButton {
-        id: card
-
-        required property var modelData
-
-        objectName: "taskExample"
-        width: parent ? parent.width : implicitWidth
-        implicitHeight: implicitContentHeight + topPadding + bottomPadding
-        padding: Theme.space.md
-        hoverEnabled: true
-        focusPolicy: Qt.StrongFocus
-        Accessible.role: Accessible.Button
-        Accessible.name: card.modelData.name
-        Accessible.description: card.modelData.description
-        Keys.onReturnPressed: card.clicked()
-        Keys.onEnterPressed: card.clicked()
-        onClicked: dialog.choose(card.modelData)
-
-        background: Rectangle {
-            radius: Theme.radius.lg
-            color: card.down ? Theme.colors.statePress : card.hovered ? Theme.colors.stateSelected
-                                                                      : Theme.colors.stateHover
-            border.width: Theme.size.stroke
-            border.color: card.hovered ? Theme.colors.strokeStrong : Theme.colors.strokeDefault
-
-            FocusRing {
-                visible: card.visualFocus
-                baseRadius: Theme.radius.lg
-            }
+            text: qsTr("Name")
+            color: Theme.colors.textSecondary
+            font: Theme.type.cap.font
         }
 
-        contentItem: Row {
-            spacing: Theme.space.md
+        TextField {
+            id: nameField
 
-            Tile {
-                iconName: card.modelData.icon
-                tone: "teal"
-            }
+            objectName: "newTaskName"
+            width: parent.width
+            maximumLength: 64
+            Accessible.name: qsTr("Name")
+            onTextEdited: dialog.nameEdited = true
+            onAccepted: dialog.create()
+        }
 
-            Column {
-                width: Math.max(0, card.availableWidth - Theme.size.tile - Theme.space.md)
-                spacing: Theme.space.xxs
-
-                Text {
-                    objectName: "taskExampleName"
-                    width: parent.width
-                    textFormat: Text.PlainText
-                    text: card.modelData.name
-                    elide: Text.ElideRight
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Font.DemiBold
-                }
-
-                Text {
-                    objectName: "taskExampleDescription"
-                    width: parent.width
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    text: card.modelData.description
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
-                }
-            }
+        Text {
+            objectName: "taskExampleFailure"
+            width: parent.width
+            visible: dialog.failure !== ""
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            text: dialog.failure
+            color: Theme.colors.dangerText
+            font: Theme.type.cap.font
         }
     }
 }

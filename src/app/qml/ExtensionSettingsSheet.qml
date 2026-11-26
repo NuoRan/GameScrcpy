@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Layouts
 import QtQml.Models
 import GameScrcpy.Theme
 import GameScrcpy.Controls
@@ -46,103 +47,109 @@ SettingsSheet {
 
     objectName: "extensionSettingsSheet"
     title: sheet.entry !== null ? sheet.entry.name : ""
-    subtitle: qsTr("Extension · %1").arg(sheet.entry !== null ? sheet.entry.version : "")
+    subtitle: sheet.entry !== null
+              ? [qsTr("Extension"), sheet.entry.version, sheet.entry.builtin ? qsTr("Built-in") : (sheet.entry.authors ?? "")]
+                .filter(part => part !== "").join(" · ")
+              : ""
     statusText: ExtensionHost.addOnProblem !== "" ? qsTr("Not saved") : ""
     statusTone: "bad"
     iconName: ExtensionLook.icon(sheet.lead)
     tone: ExtensionLook.tone(sheet.lead)
-    alternativeText: sheet.restorable ? qsTr("Restore defaults") : ""
-    onAlternativeChosen: {
-        sheet.restoreAll()
-        sheet.open()
-    }
+    alternativeText: qsTr("Restore defaults")
+    onAlternativeChosen: sheet.restoreAll()
     onEntryChanged: {
         if (sheet.opened && (sheet.entry === null || sheet.entry.active !== true))
             sheet.close()
     }
 
-    SettingsGroup {
+    SectionLabel {
         objectName: "extensionParameters"
-        title: qsTr("Parameters")
+        Layout.fillWidth: true
         visible: sheet.parameters.length > 0
+        text: qsTr("Parameters")
+    }
 
-        Repeater {
-            id: parameterRows
+    Repeater {
+        id: parameterRows
 
-            model: sheet.parameters
+        model: sheet.parameters
 
-            delegate: DelegateChooser {
-                role: "control"
+        delegate: DelegateChooser {
+            role: "control"
 
-                DelegateChoice {
-                    roleValue: "switch"
+            DelegateChoice {
+                roleValue: "switch"
 
-                    SwitchSetting {
-                        required property var modelData
+                SwitchSetting {
+                    required property var modelData
 
-                        path: modelData.path
-                        scopeDevice: ""
-                        visible: true
-                        highlight: ""
-                    }
+                    Layout.fillWidth: true
+                    path: modelData.path
+                    scopeDevice: ""
+                    visible: true
+                    highlight: ""
                 }
-                DelegateChoice {
-                    roleValue: "select"
+            }
+            DelegateChoice {
+                roleValue: "select"
 
-                    SelectSetting {
-                        id: choiceRow
+                SelectSetting {
+                    id: choiceRow
 
-                        required property var modelData
+                    required property var modelData
 
-                        path: modelData.path
-                        scopeDevice: ""
-                        visible: true
-                        highlight: ""
-                        labels: choiceRow.entry?.choiceLabels ?? ({})
-                    }
+                    Layout.fillWidth: true
+                    path: modelData.path
+                    scopeDevice: ""
+                    visible: true
+                    highlight: ""
+                    labels: choiceRow.entry?.choiceLabels ?? ({})
                 }
-                DelegateChoice {
-                    roleValue: "slider"
+            }
+            DelegateChoice {
+                roleValue: "slider"
 
-                    SliderSetting {
-                        id: sliderRow
+                SliderSetting {
+                    id: sliderRow
 
-                        required property var modelData
+                    required property var modelData
 
-                        path: modelData.path
-                        scopeDevice: ""
-                        visible: true
-                        highlight: ""
-                        step: sliderRow.entry?.step ?? 1
-                        decimals: sliderRow.entry?.decimals ?? 0
-                    }
+                    Layout.fillWidth: true
+                    path: modelData.path
+                    scopeDevice: ""
+                    visible: true
+                    highlight: ""
+                    step: sliderRow.entry?.step ?? 1
+                    decimals: sliderRow.entry?.decimals ?? 0
                 }
-                DelegateChoice {
-                    roleValue: "number"
+            }
+            DelegateChoice {
+                roleValue: "number"
 
-                    NumberSetting {
-                        id: numberRow
+                NumberSetting {
+                    id: numberRow
 
-                        required property var modelData
+                    required property var modelData
 
-                        path: modelData.path
-                        scopeDevice: ""
-                        visible: true
-                        highlight: ""
-                        decimals: numberRow.entry?.decimals ?? 0
-                    }
+                    Layout.fillWidth: true
+                    path: modelData.path
+                    scopeDevice: ""
+                    visible: true
+                    highlight: ""
+                    decimals: numberRow.entry?.decimals ?? 0
                 }
-                DelegateChoice {
-                    roleValue: "text"
+            }
+            DelegateChoice {
+                roleValue: "text"
 
-                    TextSetting {
-                        required property var modelData
+                TextSetting {
+                    required property var modelData
 
-                        path: modelData.path
-                        scopeDevice: ""
-                        visible: true
-                        highlight: ""
-                    }
+                    Layout.fillWidth: true
+                    path: modelData.path
+                    scopeDevice: ""
+                    visible: true
+                    highlight: ""
                 }
             }
         }
@@ -151,105 +158,131 @@ SettingsSheet {
     Repeater {
         model: sheet.extensionPanels.length
 
-        delegate: SettingsGroup {
+        delegate: ColumnLayout {
             id: panelGroup
 
             required property int index
             readonly property var panelEntry: sheet.extensionPanels[panelGroup.index] ?? null
 
             objectName: "extensionPanel"
-            title: panelGroup.panelEntry !== null ? panelGroup.panelEntry.title : ""
+            Layout.fillWidth: true
+            spacing: 0
+
+            SectionLabel {
+                Layout.fillWidth: true
+                topPadding: Theme.space.md + Theme.space.xxs
+                text: panelGroup.panelEntry !== null ? panelGroup.panelEntry.title : ""
+            }
 
             UiPanelBlock {
                 objectName: "extensionPanelView"
-                width: parent ? parent.width : 0
-                height: implicitHeight
+                Layout.fillWidth: true
+                Layout.leftMargin: Theme.size.dialogPadding
+                Layout.rightMargin: Theme.size.dialogPadding
+                Layout.preferredHeight: implicitHeight
                 entry: panelGroup.panelEntry
                 shown: sheet.visible
             }
         }
     }
 
-    SettingsGroup {
+    SectionLabel {
         objectName: "extensionAddOns"
-        title: qsTr("Add-ons for every profile")
+        Layout.fillWidth: true
         visible: sheet.addOns.length > 0
+        topPadding: Theme.space.md + Theme.space.xxs
+        text: qsTr("Add-ons for every profile")
+    }
 
-        InlineAlert {
-            objectName: "addOnProblem"
+    InlineAlert {
+        objectName: "addOnProblem"
+        Layout.fillWidth: true
+        Layout.leftMargin: Theme.size.dialogPadding
+        Layout.rightMargin: Theme.size.dialogPadding
+        visible: ExtensionHost.addOnProblem !== ""
+        tone: "bad"
+        compact: true
+        title: ExtensionHost.addOnProblem
+        actionText: qsTr("Dismiss")
+        onActionTriggered: ExtensionHost.reportAddOnProblem("")
+    }
 
-            width: parent.width
-            visible: ExtensionHost.addOnProblem !== ""
-            tone: "bad"
-            title: ExtensionHost.addOnProblem
-            actionText: qsTr("Dismiss")
-            onActionTriggered: ExtensionHost.reportAddOnProblem("")
-        }
+    Repeater {
+        model: sheet.addOns.length
 
-        Repeater {
-            model: sheet.addOns.length
+        delegate: SettingsRow {
+            id: addOnRow
 
-            delegate: SettingsRow {
-                id: addOnRow
+            required property int index
+            readonly property var modelData: index < sheet.addOns.length ? sheet.addOns[index] : ({})
 
-                required property int index
-                readonly property var modelData: index < sheet.addOns.length ? sheet.addOns[index] : ({})
+            objectName: "extensionAddOn"
+            Layout.fillWidth: true
+            divider: true
+            title: modelData.title ?? ""
+            description: modelData.description ?? ""
+            note: qsTr("Works on: %1").arg(modelData.fits ?? "")
 
-                objectName: "extensionAddOn"
-                width: parent.width
-                divider: true
-                title: modelData.title ?? ""
-                description: modelData.description ?? ""
-                note: qsTr("Works on: %1").arg(modelData.fits ?? "")
+            Switch {
+                id: addOnOn
 
-                Switch {
-                    id: addOnOn
+                objectName: "extensionAddOnSwitch"
+                checked: addOnRow.modelData.on === true
+                Accessible.name: addOnRow.modelData.title ?? ""
+                onToggled: on => ExtensionHost.setGlobalAddOn(sheet.extensionId, addOnRow.modelData.name ?? "", on)
+            }
 
-                    objectName: "extensionAddOnSwitch"
-                    checked: addOnRow.modelData.on === true
-                    Accessible.name: addOnRow.modelData.title ?? ""
-                    onToggled: on => ExtensionHost.setGlobalAddOn(sheet.extensionId, addOnRow.modelData.name ?? "", on)
-                }
+            below: DeclaredParams {
+                width: parent ? parent.width : 0
+                visible: addOnRow.modelData.on === true && addOnRow.modelData.paramsUnreadable !== true
+                         && params.length > 0
+                params: addOnRow.modelData.params ?? []
+                onEdited: (key, json) => ExtensionHost.setGlobalAddOnParam(sheet.extensionId,
+                                                                          addOnRow.modelData.name ?? "", key, json)
+            }
 
-                below: DeclaredParams {
-                    width: parent ? parent.width : 0
-                    visible: addOnRow.modelData.on === true && addOnRow.modelData.paramsUnreadable !== true
-                             && params.length > 0
-                    params: addOnRow.modelData.params ?? []
-                    onEdited: (key, json) => ExtensionHost.setGlobalAddOnParam(sheet.extensionId,
-                                                                              addOnRow.modelData.name ?? "", key, json)
-                }
-
-                Text {
-                    width: parent ? parent.width : 0
-                    visible: addOnRow.modelData.on === true && addOnRow.modelData.paramsUnreadable === true
-                    wrapMode: Text.Wrap
-                    textFormat: Text.PlainText
-                    text: qsTr("The saved values of this add-on are nested too deeply to be read, so they cannot be shown here and nothing will be changed.")
-                    color: Theme.colors.warningText
-                    font.pixelSize: Theme.type.caption.size
-                }
+            Text {
+                width: parent ? parent.width : 0
+                visible: addOnRow.modelData.on === true && addOnRow.modelData.paramsUnreadable === true
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                text: qsTr("The saved values of this add-on are nested too deeply to be read, so they cannot be shown here and nothing will be changed.")
+                color: Theme.colors.warningText
+                font: Theme.type.cap.font
             }
         }
     }
 
-    SettingsGroup {
+    SectionLabel {
         objectName: "extensionDevices"
-        title: qsTr("Devices it may use")
+        Layout.fillWidth: true
         visible: sheet.grants.length > 0
-
-        AllowedDevices {
-            owner: sheet.extensionId
-        }
+        topPadding: Theme.space.md + Theme.space.xxs
+        text: qsTr("Devices it may use")
     }
 
-    SettingsGroup {
-        objectName: "extensionFolders"
-        title: qsTr("Folders it may use")
-        visible: sheet.folders.length > 0
+    AllowedDevices {
+        Layout.fillWidth: true
+        visible: sheet.grants.length > 0
+        owner: sheet.extensionId
+    }
 
-        AllowedFolders {
-            owner: sheet.extensionId
-        }
+    SectionLabel {
+        objectName: "extensionFolders"
+        Layout.fillWidth: true
+        visible: sheet.folders.length > 0
+        topPadding: Theme.space.md + Theme.space.xxs
+        text: qsTr("Folders it may use")
+    }
+
+    AllowedFolders {
+        Layout.fillWidth: true
+        visible: sheet.folders.length > 0
+        owner: sheet.extensionId
+    }
+
+    Item {
+        Layout.fillWidth: true
+        Layout.preferredHeight: Theme.space.sm
     }
 }

@@ -45,6 +45,7 @@ QtObject {
     final readonly property TextStyle markStrong: TextStyle { family: type.family; size: 10.5; lineHeight: 18; weight: Font.DemiBold }
     final readonly property TextStyle badge: TextStyle { family: type.family; size: 10; lineHeight: 16; weight: Font.Bold }
     final readonly property TextStyle rowTitle: TextStyle { family: type.family; size: 13.5; lineHeight: 19; weight: Font.Medium }
+    final readonly property TextStyle cardTitle: TextStyle { family: type.family; size: 13.5; lineHeight: 19; weight: Font.DemiBold }
     final readonly property TextStyle groupTitle: TextStyle { family: type.family; size: 14; lineHeight: 20; weight: Font.DemiBold }
     final readonly property TextStyle dialogTitle: TextStyle { family: type.family; size: 17; lineHeight: 22; weight: Font.DemiBold }
     final readonly property TextStyle stat: TextStyle { family: type.displayFamily; size: 20; lineHeight: 24; weight: Font.DemiBold }

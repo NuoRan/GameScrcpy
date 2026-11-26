@@ -17,6 +17,10 @@ Item {
     property string filter: ""
     property string highlighted: ""
     property int tourBaseEnabled: 0
+    property int tab: 0
+    readonly property var updates: page.extensions.filter(entry => !entry.builtin
+                                                           && (ExtensionUpdates.states[entry.id]?.version ?? "") !== "")
+    readonly property int updateCount: page.updates.length
     readonly property var extensions: ExtensionHost.entries
     readonly property int extensionCount: page.extensions.length
     readonly property int loadedCount: page.extensions.filter(entry => entry.active).length
@@ -30,7 +34,7 @@ Item {
                                                          && (page.filter === ""
                                                              || ExtensionLook.capabilities(entry).includes(page.filter)))
     readonly property int gap: Theme.space.md
-    readonly property int columns: Math.max(1, Math.min(3, Math.floor((content.width + gap) / (Theme.size.extensionCard + gap))))
+    readonly property int columns: Math.max(1, Math.min(4, Math.floor((content.width + gap) / (Theme.size.extensionCard + gap))))
     readonly property real cardWidth: (content.width - (columns - 1) * gap) / columns
 
     signal packageChosen(string url)
@@ -249,7 +253,7 @@ Item {
     }
 
     function publisherIcon(kind: string): string {
-        return kind === "verified" || kind === "signed" || kind === "unsigned" ? "shield" : "triangle-alert"
+        return kind === "verified" || kind === "signed" || kind === "unsigned" ? "shield" : "alert"
     }
 
     function publisherIconOnly(kind: string): bool {
@@ -374,87 +378,136 @@ Item {
         settingsSheet.openFor(entry)
     }
 
-    component Badge: Rectangle {
-        id: badge
+    component DetailHead: Text {
+        width: parent ? parent.width : 0
+        topPadding: Theme.space.md + Theme.space.xxs
+        bottomPadding: Theme.space.sm - Theme.space.xxs
+        textFormat: Text.PlainText
+        color: Theme.colors.textTertiary
+        font: Theme.type.micro.font
+        Accessible.role: Accessible.Heading
+        Accessible.name: text
+    }
 
-        property string tone
+    component DetailNote: Text {
+        width: parent ? parent.width : 0
+        visible: text !== ""
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: Theme.colors.textTertiary
+        font: Theme.type.cap.font
+        Accessible.role: Accessible.StaticText
+        Accessible.name: text
+    }
+
+    component DetailRow: Item {
+        id: detailRow
+
         property string iconName
-        property string text
+        property string iconPath
+        property bool tiled: true
+        property color ink: Theme.colors.textSecondary
+        property string title
+        property string note
+        property color noteInk: Theme.colors.textTertiary
+        default property alias trailing: detailTrail.data
 
-        implicitWidth: badgeRow.implicitWidth + 2 * Theme.space.xs + Theme.space.xxs
-        implicitHeight: Theme.size.badge
-        radius: Theme.radius.xs
-        color: Theme.toneFill(badge.tone)
+        width: parent ? parent.width : 0
+        height: Math.max(Theme.size.settingCompact, detailText.implicitHeight + 2 * Theme.space.xs)
 
-        Row {
-            id: badgeRow
+        Tile {
+            id: detailTile
 
-            anchors.centerIn: parent
-            spacing: Theme.space.xs
+            anchors.verticalCenter: parent.verticalCenter
+            visible: detailRow.tiled
+            small: true
+            iconName: detailRow.iconName
+            iconPath: detailRow.iconPath
+            tone: "slate"
+        }
 
-            Icon {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: badge.iconName !== ""
-                name: badge.iconName
-                size: Theme.size.infoIcon - Theme.space.xxs
-                color: Theme.toneInk(badge.tone)
+        Icon {
+            id: detailIcon
+
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !detailRow.tiled
+            name: detailRow.iconName
+            customPath: detailRow.iconPath
+            color: detailRow.ink
+        }
+
+        Column {
+            id: detailText
+
+            anchors.left: detailRow.tiled ? detailTile.right : detailIcon.right
+            anchors.leftMargin: Theme.space.md - Theme.space.xxs
+            anchors.right: detailTrail.left
+            anchors.rightMargin: detailTrail.width > 0 ? Theme.space.sm : 0
+            anchors.verticalCenter: parent.verticalCenter
+
+            Text {
+                width: parent.width
+                textFormat: Text.PlainText
+                text: detailRow.title
+                wrapMode: Text.Wrap
+                color: Theme.colors.textPrimary
+                font: Theme.type.label.font
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
 
             Text {
-                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width
+                visible: text !== ""
                 textFormat: Text.PlainText
-                text: badge.text
-                color: Theme.toneInk(badge.tone)
-                font.pixelSize: Theme.type.micro.size
-                font.weight: Theme.type.micro.weight
+                text: detailRow.note
+                wrapMode: Text.Wrap
+                color: detailRow.noteInk
+                font: Theme.type.cap.font
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
+        }
+
+        Row {
+            id: detailTrail
+
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.space.xs
         }
     }
 
     PageHeader {
         id: header
 
-        x: Theme.size.panelPaddingH
-        y: Theme.size.panelPaddingV
-        width: page.width - 2 * Theme.size.panelPaddingH
+        x: Theme.size.devicesPadH
+        y: Theme.size.devicesPadV
+        width: page.width - 2 * Theme.size.devicesPadH
         title: qsTr("Extensions")
-        summary: page.extensionCount === 0 ? ""
-                 : page.loadedCount > 0
-                   ? qsTr("%n extension(s)", "", page.extensionCount) + " · " + qsTr("%n loaded", "", page.loadedCount)
-                   : qsTr("%n extension(s)", "", page.extensionCount)
-
-        SearchField {
-            id: search
-
-            anchors.verticalCenter: parent.verticalCenter
-            width: Theme.size.fieldWidth
-            visible: page.extensionCount > 0
-            placeholderText: qsTr("Search installed")
-            Keys.onEscapePressed: clear()
-        }
+        summary: page.extensionCount === 0 ? qsTr("No extensions yet")
+                 : qsTr("%n extension(s)", "", page.extensionCount) + " · " + qsTr("%n turned on", "", page.enabledCount)
 
         Button {
-            objectName: "checkUpdates"
-            visible: ExtensionUpdates.sources > 0
-            enabled: !ExtensionUpdates.checking
-            tone: "ghost"
-            iconName: "refresh-cw"
-            text: ExtensionUpdates.checking ? qsTr("Checking…") : qsTr("Check for updates")
-            onClicked: ExtensionUpdates.check()
-        }
+            id: findProblem
 
-        Button {
             objectName: "findProblem"
-            visible: ExtensionHost.mode !== "safeRequested"
-            enabled: page.enabledCount > 0 && !ExtensionHost.installing && !page.bisecting
+            small: true
+            enabled: ExtensionHost.mode !== "safeRequested" && page.enabledCount > 0 && !ExtensionHost.installing
+                     && !page.bisecting
             tone: "ghost"
             iconName: "search"
             text: qsTr("Find a problem extension")
+            toolTip: findProblem.enabled ? ""
+                     : ExtensionHost.mode === "safeRequested" ? qsTr("Extensions are not loaded in safe mode")
+                     : page.bisecting ? qsTr("Already looking for it")
+                     : qsTr("Turn on an extension first")
             onClicked: ExtensionHost.startBisect()
         }
 
         Button {
             objectName: "exportBundle"
+            small: true
             enabled: page.enabledCount > 0 && !ExtensionHost.installing
             tone: "ghost"
             iconName: "box"
@@ -464,9 +517,10 @@ Item {
 
         Button {
             objectName: "installExtension"
+            small: true
             enabled: !ExtensionHost.installing
             tone: "primary"
-            iconName: "plus"
+            iconName: "import"
             text: ExtensionHost.installing ? qsTr("Installing…") : qsTr("Install from file…")
             onClicked: DialogFolders.open(installDialog, "extensions")
         }
@@ -478,65 +532,102 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: header.bottom
-        anchors.leftMargin: Theme.size.panelPaddingH
-        anchors.rightMargin: Theme.size.panelPaddingH
-        anchors.topMargin: Theme.space.xl
-        spacing: Theme.space.md
+        anchors.leftMargin: Theme.size.devicesPadH
+        anchors.rightMargin: Theme.size.devicesPadH
 
-        InlineAlert {
+        Column {
             width: parent.width
-            visible: ExtensionHost.mode !== "normal"
-            tone: "warn"
-            title: qsTr("No extension is loaded this time")
-            detail: ExtensionHost.mode === "safeRequested"
-                    ? qsTr("Started with --safe-mode. Start GameScrcpy without it to load extensions again.")
-                    : qsTr("The last run ended while extensions were loaded. They load again at the next start; "
-                           + "if it happens again, turn off the extension you installed last.")
-            actionText: ExtensionHost.mode === "safeAfterCrash" && page.enabledCount > 0 ? qsTr("Find the extension") : ""
-            onActionTriggered: ExtensionHost.startBisect()
-        }
+            topPadding: visibleChildren.length > 0 ? Theme.space.md + Theme.space.xxs : 0
+            spacing: Theme.space.md
 
-        InlineAlert {
-            width: parent.width
-            visible: page.failure !== ""
-            tone: "bad"
-            title: page.failure
-            actionText: qsTr("Dismiss")
-            onActionTriggered: page.failure = ""
-        }
-
-        InlineAlert {
-            objectName: "updatesProblem"
-            width: parent.width
-            visible: ExtensionUpdates.saveProblem !== ""
-            tone: "warn"
-            title: qsTr("The record of extension updates was not saved: %1.").arg(ExtensionUpdates.saveProblem)
-            actionText: qsTr("Try again")
-            onActionTriggered: ExtensionUpdates.retrySave()
-        }
-
-        Row {
-            visible: page.extensionCount > 0 && page.capabilities.length > 1
-            spacing: Theme.space.xs + Theme.space.xxs
-
-            FilterChip {
-                text: qsTr("All")
-                count: page.extensionCount
-                selected: page.filter === ""
-                onClicked: page.filter = ""
+            InlineAlert {
+                width: parent.width
+                visible: ExtensionHost.mode !== "normal"
+                tone: "warn"
+                title: qsTr("No extension is loaded this time")
+                detail: ExtensionHost.mode === "safeRequested"
+                        ? qsTr("Started with --safe-mode. Start GameScrcpy without it to load extensions again.")
+                        : qsTr("The last run ended while extensions were loaded. They load again at the next start; "
+                               + "if it happens again, turn off the extension you installed last.")
+                actionText: ExtensionHost.mode === "safeAfterCrash" && page.enabledCount > 0 ? qsTr("Find the extension") : ""
+                onActionTriggered: ExtensionHost.startBisect()
             }
 
-            Repeater {
-                model: page.capabilities
+            InlineAlert {
+                width: parent.width
+                visible: page.failure !== ""
+                tone: "bad"
+                title: page.failure
+                actionText: qsTr("Dismiss")
+                onActionTriggered: page.failure = ""
+            }
 
-                delegate: FilterChip {
-                    required property string modelData
+            InlineAlert {
+                objectName: "updatesProblem"
+                width: parent.width
+                visible: ExtensionUpdates.saveProblem !== ""
+                tone: "warn"
+                title: qsTr("The record of extension updates was not saved: %1.").arg(ExtensionUpdates.saveProblem)
+                actionText: qsTr("Try again")
+                onActionTriggered: ExtensionUpdates.retrySave()
+            }
+        }
 
-                    iconName: ExtensionLook.icon(modelData)
-                    text: page.pointLabel(modelData)
-                    count: page.extensions.filter(entry => ExtensionLook.capabilities(entry).includes(modelData)).length
-                    selected: page.filter === modelData
-                    onClicked: page.filter = modelData
+        Item {
+            width: parent.width
+            height: Theme.space.lg + Math.max(pageTabs.height, filterRow.height)
+            visible: page.extensionCount > 0
+
+            Tabs {
+                id: pageTabs
+
+                objectName: "extensionTabs"
+                y: Theme.space.lg
+                model: [{ text: qsTr("Installed"), count: page.extensionCount }, qsTr("Browse"),
+                        page.updateCount > 0 ? { text: qsTr("Updates"), badge: page.updateCount } : qsTr("Updates")]
+                currentIndex: page.tab
+                onActivated: index => page.tab = index
+            }
+
+            Row {
+                id: filterRow
+
+                anchors.right: parent.right
+                y: Theme.space.lg + (pageTabs.height - height) / 2
+                visible: page.tab === 0
+                spacing: Theme.space.sm - Theme.space.xxs
+
+                SearchField {
+                    id: search
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.size.widgetSearch
+                    dense: true
+                    placeholderText: qsTr("Search installed")
+                    Keys.onEscapePressed: clear()
+                }
+
+                FilterChip {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: page.capabilities.length > 1
+                    text: qsTr("All")
+                    count: page.extensionCount
+                    selected: page.filter === ""
+                    onClicked: page.filter = ""
+                }
+
+                Repeater {
+                    model: page.capabilities.length > 1 ? page.capabilities : []
+
+                    delegate: FilterChip {
+                        required property string modelData
+
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: page.pointLabel(modelData)
+                        count: page.extensions.filter(entry => ExtensionLook.capabilities(entry).includes(modelData)).length
+                        selected: page.filter === modelData
+                        onClicked: page.filter = modelData
+                    }
                 }
             }
         }
@@ -549,12 +640,11 @@ Item {
         anchors.right: parent.right
         anchors.top: alerts.bottom
         anchors.bottom: parent.bottom
-        anchors.leftMargin: Theme.size.panelPaddingH
-        anchors.rightMargin: Theme.size.panelPaddingH
-        anchors.topMargin: alerts.height > 0 ? Theme.space.lg : 0
-        anchors.bottomMargin: Theme.size.panelPaddingV
+        anchors.leftMargin: Theme.size.devicesPadH
+        anchors.rightMargin: Theme.size.devicesPadH
+        anchors.topMargin: Theme.space.md + Theme.space.xxs
         contentWidth: width
-        contentHeight: cards.implicitHeight
+        contentHeight: cards.implicitHeight + Theme.size.devicesPadV
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
@@ -571,55 +661,235 @@ Item {
 
                 width: cards.width
                 visible: page.extensionCount === 0
-                topPadding: Theme.space.x4l
-                bottomPadding: Theme.space.x4l
-                spacing: Theme.space.lg
+                topPadding: Theme.space.x4 + Theme.space.x4
+                spacing: Theme.space.md
 
-                Icon {
+                Tile {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    name: "puzzle"
-                    size: Theme.size.iconHero
-                    color: Theme.colors.textTertiary
+                    huge: true
+                    iconName: "puzzle"
+                    tone: "violet"
                 }
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: Math.min(implicitWidth, empty.width)
                     textFormat: Text.PlainText
-                    text: qsTr("No extension yet. Install one from a .gsext package.")
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.body.size
+                    text: qsTr("No extensions yet")
+                    color: Theme.colors.textPrimary
+                    font: Theme.type.sub.font
                     horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
+                }
+
+                Button {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    tone: "primary"
+                    iconName: "import"
+                    text: qsTr("Install from file…")
+                    enabled: !ExtensionHost.installing
+                    onClicked: DialogFolders.open(installDialog, "extensions")
                 }
             }
 
             Text {
                 width: cards.width
-                visible: page.extensionCount > 0 && page.shown.length === 0
-                topPadding: Theme.space.x3l
+                visible: page.tab === 0 && page.extensionCount > 0 && page.shown.length === 0
+                topPadding: Theme.space.x3
                 horizontalAlignment: Text.AlignHCenter
                 textFormat: Text.PlainText
                 text: page.query !== "" ? qsTr("No extension matches “%1”.").arg(search.text.trim())
                                         : qsTr("No extension here.")
                 color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.body.size
+                font: Theme.type.body.font
                 Accessible.role: Accessible.StaticText
                 Accessible.name: text
             }
 
-            GridLayout {
-                objectName: "extensionGrid"
-                width: Math.min(cards.width, implicitWidth)
-                visible: page.shown.length > 0
-                columns: page.columns
-                columnSpacing: page.gap
-                rowSpacing: page.gap
+            Column {
+                objectName: "extensionBrowse"
+                width: cards.width
+                visible: page.tab === 1 && page.extensionCount > 0
+                topPadding: Theme.space.x4 + Theme.space.x4
+                spacing: Theme.space.md
+
+                Tile {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    huge: true
+                    iconName: "github"
+                    tone: "slate"
+                }
+
+                Chip {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    tone: "info"
+                    text: qsTr("Coming soon")
+                }
+
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.min(implicitWidth, Theme.size.dialogWidth)
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                    text: qsTr("Extension packs shared on GitHub will be listed here by kind, ready to install in one click.")
+                    color: Theme.colors.textSecondary
+                    font: Theme.type.small.font
+                }
+            }
+
+            Column {
+                objectName: "extensionUpdates"
+                width: Math.min(cards.width, Theme.size.deletedList)
+                visible: page.tab === 2 && page.extensionCount > 0
+                spacing: Theme.space.md - Theme.space.xxs
+
+                Item {
+                    width: parent.width
+                    height: checkUpdates.height
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: page.updateCount === 0
+                        textFormat: Text.PlainText
+                        text: ExtensionUpdates.sources > 0 ? qsTr("Every extension is up to date")
+                                                           : qsTr("None of these extensions says where to look for updates")
+                        color: Theme.colors.textTertiary
+                        font: Theme.type.small.font
+                    }
+
+                    Button {
+                        id: checkUpdates
+
+                        objectName: "checkUpdates"
+                        anchors.right: parent.right
+                        small: true
+                        visible: ExtensionUpdates.sources > 0
+                        enabled: !ExtensionUpdates.checking
+                        iconName: "refresh"
+                        text: ExtensionUpdates.checking ? qsTr("Checking…") : qsTr("Check for updates")
+                        onClicked: ExtensionUpdates.check()
+                    }
+                }
 
                 Repeater {
-                    model: page.shown
+                    model: page.tab === 2 ? page.updates : []
+
+                    delegate: Card {
+                        id: updateCard
+
+                        required property var modelData
+                        readonly property var offer: ExtensionUpdates.states[updateCard.modelData.id] ?? ({})
+                        readonly property var kinds: ExtensionLook.capabilities(updateCard.modelData)
+                        readonly property string lead: updateCard.kinds.length > 0 ? updateCard.kinds[0] : ""
+                        readonly property bool fetching: ExtensionUpdates.downloading === updateCard.modelData.id
+
+                        objectName: "extensionUpdateRow"
+                        width: parent.width
+                        topPadding: Theme.space.md
+                        bottomPadding: Theme.space.md
+                        leftPadding: Theme.space.md + Theme.space.xxs
+                        rightPadding: Theme.space.md + Theme.space.xxs
+
+                        Item {
+                            width: updateCard.availableWidth
+                            height: Math.max(updateTile.height, updateText.implicitHeight)
+
+                            Tile {
+                                id: updateTile
+
+                                anchors.verticalCenter: parent.verticalCenter
+                                large: true
+                                iconName: ExtensionLook.icon(updateCard.lead)
+                                tone: ExtensionLook.tone(updateCard.lead)
+                            }
+
+                            Column {
+                                id: updateText
+
+                                anchors.left: updateTile.right
+                                anchors.leftMargin: Theme.space.md + Theme.space.xxs
+                                anchors.right: updateButton.left
+                                anchors.rightMargin: Theme.space.md
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: Theme.space.xs
+
+                                Row {
+                                    spacing: Theme.space.sm
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        textFormat: Text.PlainText
+                                        text: updateCard.modelData.name
+                                        color: Theme.colors.textPrimary
+                                        font: Theme.type.head.font
+                                    }
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        textFormat: Text.PlainText
+                                        text: qsTr("%1 → %2").arg(updateCard.offer.fromVersion ?? updateCard.modelData.version)
+                                                             .arg(updateCard.offer.version ?? "")
+                                        color: Theme.colors.textTertiary
+                                        font: Theme.type.monoSmall.font
+                                    }
+
+                                    Chip {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        visible: updateCard.offer.needsPermissions === true
+                                        tone: "warn"
+                                        iconName: "shield"
+                                        text: qsTr("Needs a new permission: %1").arg((updateCard.offer.newPermissions ?? [])
+                                                                                     .join(qsTr(", ", "list separator")))
+                                    }
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    visible: text !== ""
+                                    textFormat: Text.PlainText
+                                    text: updateCard.fetching
+                                          ? qsTr("Downloading… %1%").arg(Math.round(ExtensionUpdates.progress * 100))
+                                          : updateCard.offer.notes ?? ""
+                                    wrapMode: Text.Wrap
+                                    maximumLineCount: 2
+                                    elide: Text.ElideRight
+                                    color: Theme.colors.textSecondary
+                                    font: Theme.type.cap.font
+                                }
+                            }
+
+                            Button {
+                                id: updateButton
+
+                                objectName: "extensionUpdate"
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                enabled: updateCard.fetching
+                                         || (ExtensionUpdates.downloading === "" && !ExtensionHost.installing && !page.bisecting)
+                                small: true
+                                tone: updateCard.fetching ? "ghost" : "primary"
+                                text: updateCard.fetching ? qsTr("Cancel") : qsTr("Update")
+                                Accessible.description: updateCard.modelData.name
+                                onClicked: {
+                                    if (updateCard.fetching)
+                                        ExtensionUpdates.cancel()
+                                    else
+                                        ExtensionUpdates.update(updateCard.modelData.id)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Flow {
+                objectName: "extensionGrid"
+                width: cards.width
+                visible: page.tab === 0 && page.shown.length > 0
+                spacing: page.gap
+
+                Repeater {
+                    model: page.tab === 0 ? page.shown : []
 
                     delegate: Card {
                         id: card
@@ -651,10 +921,12 @@ Item {
                                                             && page.highlighted === card.modelData.id
 
                         objectName: "extensionCard"
-                        Layout.preferredWidth: page.cardWidth
-                        Layout.fillHeight: true
-                        padding: 0
-                        horizontalPadding: 0
+                        width: page.cardWidth
+                        height: Theme.size.extensionCardHeight
+                        topPadding: Theme.space.md + Theme.space.xxs
+                        bottomPadding: Theme.space.md
+                        leftPadding: Theme.space.md + Theme.space.xxs
+                        rightPadding: Theme.space.md + Theme.space.xxs
                         active: card.highlighted
                         onHighlightedChanged: {
                             if (card.highlighted)
@@ -665,176 +937,133 @@ Item {
                                 revealer.request(card)
                         }
 
-                        ColumnLayout {
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            gesturePolicy: TapHandler.ReleaseWithinBounds
+                            onTapped: eventPoint => {
+                                const spot = card.mapToItem(moreButton, eventPoint.position.x, eventPoint.position.y)
+                                moreMenu.popup(moreButton, spot.x, spot.y)
+                            }
+                        }
+
+                        Item {
                             width: card.availableWidth
                             height: card.availableHeight
-                            spacing: Theme.space.sm + Theme.space.xxs
 
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Layout.topMargin: Theme.space.md + Theme.space.xxs
-                                Layout.leftMargin: Theme.space.lg
-                                Layout.rightMargin: Theme.space.lg
-                                spacing: Theme.space.md
+                            Tile {
+                                id: cardTile
 
-                                Tile {
-                                    Layout.alignment: Qt.AlignTop
-                                    iconName: ExtensionLook.icon(card.lead)
-                                    tone: ExtensionLook.tone(card.lead)
-                                }
+                                large: true
+                                iconName: ExtensionLook.icon(card.lead)
+                                tone: ExtensionLook.tone(card.lead)
+                            }
 
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: Theme.space.xxs
+                            Column {
+                                anchors.left: cardTile.right
+                                anchors.leftMargin: Theme.space.md
+                                anchors.right: toggle.left
+                                anchors.rightMargin: Theme.space.sm
+                                y: (cardTile.height - height) / 2
 
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: Theme.space.xs + Theme.space.xxs
+                                Row {
+                                    width: parent.width
+                                    spacing: Theme.space.sm - Theme.space.xxs
 
-                                        Text {
-                                            id: nameText
+                                    Text {
+                                        id: nameText
 
-                                            Layout.fillWidth: true
-                                            Layout.maximumWidth: Math.ceil(implicitWidth)
-                                            textFormat: Text.PlainText
+                                        width: Math.min(implicitWidth, parent.width - versionText.width - parent.spacing)
+                                        textFormat: Text.PlainText
+                                        text: card.modelData.name
+                                        color: Theme.colors.textPrimary
+                                        font: Theme.type.head.font
+                                        elide: Text.ElideRight
+
+                                        HoverHandler {
+                                            id: nameHover
+                                        }
+
+                                        Tooltip {
                                             text: card.modelData.name
-                                            color: Theme.colors.textPrimary
-                                            font.pixelSize: Theme.type.body.size
-                                            font.weight: Font.DemiBold
-                                            elide: Text.ElideRight
-
-                                            HoverHandler {
-                                                id: nameHover
-                                            }
-
-                                            Tooltip {
-                                                text: card.modelData.name
-                                                wanted: nameText.truncated && nameHover.hovered
-                                            }
-                                        }
-
-                                        Text {
-                                            visible: text !== ""
-                                            textFormat: Text.PlainText
-                                            text: card.modelData.version
-                                            color: Theme.colors.textTertiary
-                                            font.family: Theme.type.monoFamily
-                                            font.pixelSize: Theme.type.micro.size
-                                        }
-
-                                        Badge {
-                                            visible: card.modelData.builtin
-                                            text: qsTr("Built-in")
-                                        }
-
-                                        Item {
-                                            Layout.fillWidth: true
+                                            wanted: nameText.truncated && nameHover.hovered
                                         }
                                     }
 
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        visible: bylineText.text !== "" || signatureMark.visible
-                                        spacing: Theme.space.xs
+                                    Text {
+                                        id: versionText
 
-                                        Text {
-                                            id: bylineText
-
-                                            Layout.fillWidth: true
-                                            textFormat: Text.PlainText
-                                            text: page.byline(card.modelData)
-                                            color: Theme.colors.textTertiary
-                                            font.pixelSize: Theme.type.caption.size
-                                            elide: Text.ElideRight
-
-                                            HoverHandler {
-                                                id: bylineHover
-                                            }
-
-                                            Tooltip {
-                                                text: bylineText.text
-                                                wanted: bylineText.truncated && bylineHover.hovered
-                                            }
-                                        }
-
-                                        Icon {
-                                            id: signatureMark
-
-                                            visible: page.publisherIconOnly(card.publisherState)
-                                            name: "shield"
-                                            size: Theme.size.infoIcon - Theme.space.xxs
-                                            color: page.publisherColor(card.publisherState)
-                                            Accessible.role: Accessible.StaticText
-                                            Accessible.name: card.publisher.text ?? ""
-
-                                            HoverHandler {
-                                                id: signatureHover
-                                            }
-
-                                            Tooltip {
-                                                text: card.publisher.text ?? ""
-                                                wanted: signatureHover.hovered
-                                            }
-                                        }
-                                    }
-
-                                    RowLayout {
-                                        objectName: "publisherLine"
-                                        Layout.fillWidth: true
-                                        visible: card.publisherState !== "" && !page.publisherIconOnly(card.publisherState)
-                                        spacing: Theme.space.xs
-
-                                        Icon {
-                                            name: page.publisherIcon(card.publisherState)
-                                            size: Theme.size.infoIcon - Theme.space.xxs
-                                            color: page.publisherColor(card.publisherState)
-                                        }
-
-                                        Text {
-                                            id: publisherText
-
-                                            objectName: "publisherText"
-                                            Layout.fillWidth: true
-                                            textFormat: Text.PlainText
-                                            text: card.publisher.text ?? ""
-                                            color: page.publisherColor(card.publisherState)
-                                            font.pixelSize: Theme.type.caption.size
-                                            elide: Text.ElideRight
-
-                                            HoverHandler {
-                                                id: publisherHover
-                                            }
-
-                                            Tooltip {
-                                                text: publisherText.text
-                                                wanted: publisherText.truncated && publisherHover.hovered
-                                            }
-                                        }
+                                        anchors.baseline: nameText.baseline
+                                        visible: text !== ""
+                                        textFormat: Text.PlainText
+                                        text: card.modelData.version
+                                        color: Theme.colors.textTertiary
+                                        font: Theme.type.monoSmall.font
                                     }
                                 }
 
-                                Switch {
-                                    id: toggle
+                                Row {
+                                    width: parent.width
+                                    topPadding: Theme.space.xxs
+                                    spacing: Theme.space.xs
 
-                                    objectName: "extensionToggle"
-                                    Layout.alignment: Qt.AlignTop
-                                    enabled: card.modelData.usable && !ExtensionHost.installing && !page.bisecting
-                                    checked: card.modelData.enabled
-                                    Accessible.name: card.modelData.name
-                                    onToggled: on => ExtensionHost.enable(card.modelData.id, on)
+                                    Text {
+                                        id: bylineText
+
+                                        objectName: "publisherText"
+                                        width: Math.min(implicitWidth, parent.width - (signatureMark.visible
+                                                                                       ? signatureMark.width + parent.spacing : 0))
+                                        textFormat: Text.PlainText
+                                        text: card.modelData.builtin ? qsTr("Built-in") : page.byline(card.modelData)
+                                        color: card.modelData.builtin ? Theme.colors.textTertiary : Theme.colors.accentText
+                                        font: Theme.type.cap.font
+                                        elide: Text.ElideRight
+
+                                        HoverHandler {
+                                            id: bylineHover
+                                        }
+
+                                        Tooltip {
+                                            text: [bylineText.text, card.publisher.text ?? ""].filter(part => part !== "").join(" · ")
+                                            wanted: bylineHover.hovered && (bylineText.truncated || (card.publisher.text ?? "") !== "")
+                                        }
+                                    }
+
+                                    Icon {
+                                        id: signatureMark
+
+                                        anchors.verticalCenter: bylineText.verticalCenter
+                                        visible: card.publisherState !== ""
+                                        name: page.publisherIcon(card.publisherState)
+                                        size: Theme.size.iconTiny
+                                        color: page.publisherColor(card.publisherState)
+                                        Accessible.role: Accessible.StaticText
+                                        Accessible.name: card.publisher.text ?? ""
+                                    }
                                 }
                             }
 
+                            Switch {
+                                id: toggle
+
+                                objectName: "extensionToggle"
+                                anchors.right: parent.right
+                                enabled: card.modelData.usable && !ExtensionHost.installing && !page.bisecting
+                                checked: card.modelData.enabled
+                                Accessible.name: card.modelData.name
+                                onToggled: on => ExtensionHost.enable(card.modelData.id, on)
+                            }
+
                             Text {
-                                Layout.fillWidth: true
-                                Layout.leftMargin: Theme.space.lg
-                                Layout.rightMargin: Theme.space.lg
-                                visible: text !== ""
+                                id: descriptionText
+
+                                y: cardTile.height + Theme.space.md - Theme.space.xxs
+                                width: parent.width
+                                height: Theme.size.extensionDescription
                                 textFormat: Text.PlainText
                                 text: card.modelData.description ?? ""
                                 color: Theme.colors.textSecondary
-                                font.pixelSize: Theme.type.label.size
-                                lineHeight: Theme.type.label.lineHeight
+                                font: Theme.type.cap.font
+                                lineHeight: Theme.size.extensionDescriptionLine
                                 lineHeightMode: Text.FixedHeight
                                 wrapMode: Text.Wrap
                                 maximumLineCount: 2
@@ -842,167 +1071,139 @@ Item {
                             }
 
                             Flow {
-                                Layout.fillWidth: true
-                                Layout.leftMargin: Theme.space.lg
-                                Layout.rightMargin: Theme.space.lg
-                                visible: card.kinds.length > 0
-                                spacing: Theme.space.xs + Theme.space.xxs
+                                y: descriptionText.y + descriptionText.height + Theme.space.md - Theme.space.xxs
+                                width: parent.width
+                                height: Theme.size.chip
+                                clip: true
+                                spacing: Theme.space.xs
 
                                 Repeater {
                                     model: card.kinds
 
-                                    delegate: Badge {
+                                    delegate: Chip {
                                         required property string modelData
 
                                         objectName: "capabilityBadge"
-                                        tone: ExtensionLook.tone(modelData)
-                                        iconName: ExtensionLook.icon(modelData)
                                         text: page.pointLabel(modelData)
                                     }
                                 }
                             }
 
                             Item {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                            }
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                height: Theme.size.buttonTiny
 
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.leftMargin: Theme.space.lg
-                                Layout.rightMargin: Theme.space.lg
-                                Layout.preferredHeight: Theme.size.stroke
-                                color: Theme.colors.strokeSubtle
-                            }
+                                Row {
+                                    anchors.left: parent.left
+                                    anchors.right: cardButtons.left
+                                    anchors.rightMargin: Theme.space.sm
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: Theme.space.xs + Theme.size.stroke
+                                    visible: footNote.text !== ""
 
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Layout.leftMargin: Theme.space.lg
-                                Layout.rightMargin: Theme.space.md
-                                Layout.bottomMargin: Theme.space.sm
-                                Layout.minimumHeight: Theme.size.control
-                                spacing: Theme.space.xs
+                                    Icon {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        name: card.failing ? "xc" : card.noticeText !== "" ? "alert"
+                                              : card.offered !== "" ? "sparkles" : "pause"
+                                        size: Theme.size.iconSmall
+                                        color: footNote.color
+                                    }
 
-                                Icon {
-                                    name: card.failing ? "circle-x"
-                                        : card.noticeText !== "" ? "triangle-alert"
-                                        : card.offered !== "" ? "sparkles" : "shield"
-                                    size: Theme.size.infoIcon
-                                    color: card.failing ? Theme.colors.dangerText
-                                         : card.noticeText !== "" ? Theme.colors.warningText
-                                         : card.offered !== "" ? Theme.colors.infoText
-                                         : Theme.colors.textTertiary
-                                }
+                                    Text {
+                                        id: footNote
 
-                                Text {
-                                    objectName: "footNote"
-                                    Layout.fillWidth: true
-                                    textFormat: Text.PlainText
-                                    text: card.failing
-                                          ? page.failureText(card.errors, card.modelData.writtenFor ?? "")
-                                          : card.noticeText !== ""
-                                            ? card.noticeText
-                                            : card.fetching
-                                              ? qsTr("Downloading %1… %2%").arg(card.offered)
-                                                    .arg(Math.round(ExtensionUpdates.progress * 100))
-                                              : card.offered !== ""
-                                                ? qsTr("Update available: %1").arg(card.offered)
-                                                : card.modelData.permissions.length > 0
-                                                  ? card.modelData.permissions.map(permission => permission.title).join(" · ")
-                                                  : qsTr("No extra permission")
-                                    color: card.failing ? Theme.colors.dangerText
-                                         : card.noticeText !== "" ? Theme.colors.warningText
-                                         : card.offered !== "" ? Theme.colors.infoText
-                                         : Theme.colors.textTertiary
-                                    font.pixelSize: Theme.type.caption.size
-                                    elide: Text.ElideRight
-                                }
-
-                                Text {
-                                    visible: card.stateText !== ""
-                                    textFormat: Text.PlainText
-                                    text: card.stateText
-                                    color: Theme.colors.textTertiary
-                                    font.pixelSize: Theme.type.caption.size
-                                }
-
-                                Button {
-                                    objectName: "extensionUpdate"
-                                    visible: card.offered !== ""
-                                    enabled: card.fetching
-                                             || (ExtensionUpdates.downloading === "" && !ExtensionHost.installing
-                                                 && !page.bisecting)
-                                    small: true
-                                    tone: card.fetching ? "ghost" : "primary"
-                                    text: card.fetching ? qsTr("Cancel") : qsTr("Update")
-                                    Accessible.description: card.modelData.name
-                                    onClicked: {
-                                        if (card.fetching)
-                                            ExtensionUpdates.cancel()
-                                        else
-                                            ExtensionUpdates.update(card.modelData.id)
+                                        objectName: "footNote"
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: parent.width - Theme.size.iconSmall - parent.spacing
+                                        textFormat: Text.PlainText
+                                        text: card.failing
+                                              ? page.failureText(card.errors, card.modelData.writtenFor ?? "")
+                                              : card.noticeText !== ""
+                                                ? card.noticeText
+                                                : card.fetching
+                                                  ? qsTr("Downloading %1… %2%").arg(card.offered)
+                                                        .arg(Math.round(ExtensionUpdates.progress * 100))
+                                                  : card.offered !== ""
+                                                    ? qsTr("Update available: %1").arg(card.offered)
+                                                    : card.stateText
+                                        color: card.failing ? Theme.colors.dangerText
+                                             : card.noticeText !== "" ? Theme.colors.warningText
+                                             : card.offered !== "" ? Theme.colors.infoText
+                                             : Theme.colors.textTertiary
+                                        font: Theme.type.cap.font
+                                        elide: Text.ElideRight
                                     }
                                 }
 
-                                Button {
-                                    objectName: "extensionSettings"
-                                    visible: ExtensionLook.showsSettings(card.modelData,
-                                                                         (HardwareAccess.grants[card.modelData.id] ?? []).length
-                                                                         + (FileAccess.folders[card.modelData.id] ?? []).length)
-                                             || ExtensionPanels.panels.some(each => each.where === "extension"
-                                                                                    && each.extension === card.modelData.id)
-                                    small: true
-                                    tone: "ghost"
-                                    text: qsTr("Settings")
-                                    Accessible.description: card.modelData.name
-                                    onClicked: page.openSettings(card.modelData)
-                                }
+                                Row {
+                                    id: cardButtons
 
-                                Button {
-                                    objectName: "extensionDetails"
-                                    visible: card.failing || card.noticeText !== "" || (card.health.events ?? []).length > 0
-                                    small: true
-                                    text: qsTr("Details")
-                                    Accessible.description: card.modelData.name
-                                    onClicked: page.showDetails(card.modelData)
-                                }
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: Theme.space.xs
 
-                                Button {
-                                    id: moreButton
+                                    Button {
+                                        objectName: "extensionSettings"
+                                        visible: ExtensionLook.showsSettings(card.modelData,
+                                                                             (HardwareAccess.grants[card.modelData.id] ?? []).length
+                                                                             + (FileAccess.folders[card.modelData.id] ?? []).length)
+                                                 || ExtensionPanels.panels.some(each => each.where === "extension"
+                                                                                        && each.extension === card.modelData.id)
+                                        tiny: true
+                                        tone: "ghost"
+                                        iconName: "sliders"
+                                        text: qsTr("Settings")
+                                        Accessible.description: card.modelData.name
+                                        onClicked: page.openSettings(card.modelData)
+                                    }
 
-                                    small: true
-                                    tone: "ghost"
-                                    iconName: "ellipsis"
-                                    toolTip: qsTr("More")
-                                    onClicked: moreMenu.open()
+                                    Button {
+                                        id: moreButton
 
-                                    Menu {
-                                        id: moreMenu
+                                        objectName: "extensionMore"
+                                        tiny: true
+                                        tone: "ghost"
+                                        iconName: "dots"
+                                        description: qsTr("More")
+                                        toolTip: description
+                                        onClicked: moreMenu.popup(moreButton, moreButton.width - moreMenu.width,
+                                                                  moreButton.height + Theme.space.xs)
 
-                                        x: moreButton.width - width
-                                        y: moreButton.height + Theme.space.xs
+                                        Menu {
+                                            id: moreMenu
 
-                                        MenuItem {
-                                            objectName: "extensionDetailsItem"
-                                            iconName: "info"
-                                            text: qsTr("Details…")
-                                            onTriggered: page.showDetails(card.modelData)
-                                        }
+                                            MenuItem {
+                                                objectName: "extensionDetailsItem"
+                                                iconName: "info"
+                                                text: qsTr("Details…")
+                                                onTriggered: page.showDetails(card.modelData)
+                                            }
 
-                                        MenuItem {
-                                            enabled: card.modelData.usable
-                                            iconName: "share"
-                                            text: qsTr("Export…")
-                                            onTriggered: page.startExport(card.modelData)
-                                        }
+                                            MenuItem {
+                                                objectName: "extensionUpdateItem"
+                                                visible: card.offered !== ""
+                                                iconName: "refresh"
+                                                text: qsTr("Update to %1").arg(card.offered)
+                                                onTriggered: ExtensionUpdates.update(card.modelData.id)
+                                            }
 
-                                        MenuItem {
-                                            visible: !card.modelData.builtin
-                                            enabled: !ExtensionHost.installing
-                                            iconName: "trash-2"
-                                            danger: true
-                                            text: qsTr("Remove…")
-                                            onTriggered: page.confirmRemoval(card.modelData)
+                                            MenuItem {
+                                                enabled: card.modelData.usable
+                                                iconName: "share"
+                                                text: qsTr("Export…")
+                                                onTriggered: page.startExport(card.modelData)
+                                            }
+
+                                            MenuItem {
+                                                visible: !card.modelData.builtin
+                                                enabled: !ExtensionHost.installing
+                                                iconName: "trash"
+                                                danger: true
+                                                text: qsTr("Remove…")
+                                                onTriggered: page.confirmRemoval(card.modelData)
+                                            }
                                         }
                                     }
                                 }
@@ -1024,286 +1225,196 @@ Item {
         property string entryKey: ""
         readonly property var entry: ExtensionHost.entries.find(each => each.key === detailsDialog.entryKey) ?? null
         readonly property var shown: detailsDialog.entry ?? ({})
+        readonly property var kinds: detailsDialog.entry !== null ? ExtensionLook.capabilities(detailsDialog.entry) : []
+        readonly property string lead: detailsDialog.kinds.length > 0 ? detailsDialog.kinds[0] : ""
 
         onEntryChanged: {
             if (detailsDialog.opened && detailsDialog.entryKey !== "" && detailsDialog.entry === null)
                 detailsDialog.close()
         }
 
+        objectName: "extensionDetailsDialog"
+        implicitWidth: Theme.size.extensionDetails
+        iconName: ExtensionLook.icon(detailsDialog.lead)
+        tone: ExtensionLook.tone(detailsDialog.lead)
         title: detailsDialog.shown.name ?? ""
+        subtitle: [qsTr("Extension"), detailsDialog.shown.version ?? "",
+                   detailsDialog.shown.builtin === true ? qsTr("Built-in") : page.byline(detailsDialog.shown),
+                   detailsDialog.shown.license ?? ""].filter(part => part !== "").join(" · ")
         acceptText: qsTr("Close")
         rejectText: ""
+        alternativeText: detailsDialog.shown.usable === true ? qsTr("Export as extension package…") : ""
+        onAlternativeChosen: page.startExport(detailsDialog.shown)
 
-        ColumnLayout {
+        Column {
             width: parent.width
-            spacing: Theme.space.md
 
             Text {
-                Layout.fillWidth: true
-                visible: text !== ""
-                textFormat: Text.PlainText
-                text: detailsDialog.shown.authors ? page.byline(detailsDialog.shown) : ""
-                color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
-                wrapMode: Text.Wrap
-                Accessible.role: Accessible.StaticText
-                Accessible.name: text
-            }
-
-            Text {
-                Layout.fillWidth: true
+                width: parent.width
                 visible: text !== ""
                 textFormat: Text.PlainText
                 text: detailsDialog.shown.description ?? ""
                 color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.body.size
+                font: Theme.type.cap.font
+                lineHeight: Theme.size.detailsLine
+                lineHeightMode: Text.FixedHeight
                 wrapMode: Text.Wrap
                 Accessible.role: Accessible.StaticText
                 Accessible.name: text
             }
 
-            ColumnLayout {
-                id: updateFacts
+            Column {
+                width: parent.width
+                visible: (detailsDialog.shown.problems ?? []).length > 0
+                topPadding: Theme.space.md
+                spacing: Theme.space.sm
 
-                readonly property var offer: ExtensionUpdates.states[detailsDialog.shown.id ?? ""] ?? ({})
+                Repeater {
+                    model: detailsDialog.shown.problems ?? []
 
-                objectName: "extensionUpdateFacts"
-                Layout.fillWidth: true
-                visible: (updateFacts.offer.version ?? "") !== ""
-                spacing: Theme.space.xxs
+                    delegate: InlineAlert {
+                        required property var modelData
 
-                Text {
-                    Layout.fillWidth: true
-                    textFormat: Text.PlainText
-                    text: qsTr("Update %1 → %2").arg(updateFacts.offer.fromVersion ?? detailsDialog.shown.version ?? "")
-                                                  .arg(updateFacts.offer.version ?? "")
-                    color: Theme.colors.accentText
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Theme.type.label.weight
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    visible: updateFacts.offer.needsPermissions === true
-                    textFormat: Text.PlainText
-                    text: qsTr("New permissions: %1").arg((updateFacts.offer.newPermissions ?? []).join(qsTr(", ", "list separator")))
-                    color: Theme.colors.warningText
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
+                        width: parent.width
+                        tone: modelData.severity === "error" ? "bad" : modelData.severity === "warning" ? "warn" : "info"
+                        compact: true
+                        title: modelData.detail ?? ""
+                        detail: modelData.hint ?? ""
+                        technicalDetail: modelData.path ? modelData.code + " · " + modelData.path : modelData.code ?? ""
+                    }
                 }
             }
 
-            ColumnLayout {
+            DetailHead {
+                visible: additions.list.length > 0
+                text: qsTr("What it provides")
+            }
+
+            Column {
                 id: additions
 
                 readonly property var list: detailsDialog.opened && (detailsDialog.shown.id ?? "") !== ""
                                             ? ExtensionHost.additionsOf(detailsDialog.shown.id) : []
 
                 objectName: "extensionAdditions"
-                Layout.fillWidth: true
+                width: parent.width
                 visible: additions.list.length > 0
-                spacing: Theme.space.xxs
-
-                Text {
-                    textFormat: Text.PlainText
-                    text: qsTr("What it adds")
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.micro.size
-                    font.weight: Theme.type.micro.weight
-                }
 
                 Repeater {
                     model: additions.list
 
-                    delegate: RowLayout {
+                    delegate: DetailRow {
                         id: added
 
                         required property var modelData
 
                         objectName: "extensionAddition"
-                        Layout.fillWidth: true
-                        spacing: Theme.space.sm
-
-                        Tile {
-                            iconName: added.modelData.kind === "panel" ? "panel-top"
-                                    : added.modelData.kind === "menu" ? "list"
-                                    : added.modelData.kind === "block" ? "workflow"
-                                    : added.modelData.kind === "theme" ? "palette"
-                                    : added.modelData.kind === "status" ? "activity" : "sliders-horizontal"
-                        }
-
-                        Column {
-                            Layout.fillWidth: true
-
-                            Text {
-                                width: parent.width
-                                textFormat: Text.PlainText
-                                text: added.modelData.title ?? ""
-                                elide: Text.ElideRight
-                                color: Theme.colors.textPrimary
-                                font.pixelSize: Theme.type.label.size
-                            }
-
-                            Text {
-                                width: parent.width
-                                textFormat: Text.PlainText
-                                text: page.placeOf(added.modelData.location ?? "", added.modelData.detail ?? "")
-                                elide: Text.ElideRight
-                                color: Theme.colors.textTertiary
-                                font.pixelSize: Theme.type.caption.size
-                            }
-                        }
+                        iconName: added.modelData.kind === "panel" ? "panelb"
+                                : added.modelData.kind === "menu" ? "list"
+                                : added.modelData.kind === "block" ? "workflow"
+                                : added.modelData.kind === "theme" ? "palette"
+                                : added.modelData.kind === "status" ? "activity" : "sliders"
+                        title: added.modelData.title ?? ""
+                        note: page.placeOf(added.modelData.location ?? "", added.modelData.detail ?? "")
                     }
                 }
             }
 
-            RowLayout {
+            DetailHead {
+                visible: (detailsDialog.shown.permissions ?? []).length > 0
+                text: qsTr("Permissions")
+            }
+
+            Repeater {
+                model: detailsDialog.shown.permissions ?? []
+
+                delegate: DetailRow {
+                    id: permissionRow
+
+                    required property var modelData
+
+                    tiled: false
+                    iconName: "shield"
+                    title: permissionRow.modelData.title
+                    note: [(permissionRow.modelData.reason ?? "") !== ""
+                           ? qsTr("The author says: %1").arg(permissionRow.modelData.reason) : "",
+                           permissionRow.modelData.scope ?? ""].filter(part => part !== "").join("\n")
+                }
+            }
+
+            DetailHead {
+                visible: publisherDetails.visible
+                text: qsTr("Publisher")
+            }
+
+            DetailRow {
                 id: publisherDetails
 
                 readonly property string kind: detailsDialog.shown.publisher?.state ?? ""
 
                 objectName: "publisherDetails"
-                Layout.fillWidth: true
                 visible: publisherDetails.kind !== ""
-                spacing: Theme.space.sm
-
-                Icon {
-                    Layout.alignment: Qt.AlignTop
-                    name: page.publisherIcon(publisherDetails.kind)
-                    size: Theme.size.iconSmall
-                    color: page.publisherColor(publisherDetails.kind)
-                }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.space.xxs
-
-                    Text {
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                        text: detailsDialog.shown.publisher?.text ?? ""
-                        color: page.publisherColor(publisherDetails.kind)
-                        font.pixelSize: Theme.type.label.size
-                        font.weight: Theme.type.label.weight
-                        wrapMode: Text.Wrap
-                        Accessible.role: Accessible.StaticText
-                        Accessible.name: text
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        visible: text !== ""
-                        textFormat: Text.PlainText
-                        text: page.publisherNote(publisherDetails.kind)
-                        color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.caption.size
-                        wrapMode: Text.Wrap
-                        Accessible.role: Accessible.StaticText
-                        Accessible.name: text
-                    }
-                }
+                tiled: false
+                iconName: page.publisherIcon(publisherDetails.kind)
+                ink: page.publisherColor(publisherDetails.kind)
+                title: detailsDialog.shown.publisher?.text ?? ""
+                note: page.publisherNote(publisherDetails.kind)
             }
 
-            ColumnLayout {
+            Column {
                 id: updateDetails
 
                 readonly property var record: ExtensionUpdates.states[detailsDialog.shown.id ?? ""] ?? null
                 readonly property string offered: updateDetails.record?.version ?? ""
 
-                objectName: "extensionUpdates"
-                Layout.fillWidth: true
+                objectName: "extensionUpdateFacts"
+                width: parent.width
                 visible: updateDetails.record !== null && detailsDialog.shown.builtin !== true
-                spacing: Theme.space.xs
 
-                Text {
-                    textFormat: Text.PlainText
+                DetailHead {
                     text: qsTr("Updates")
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                    font.weight: Font.DemiBold
-                    Accessible.role: Accessible.Heading
-                    Accessible.name: text
                 }
 
-                Text {
+                DetailNote {
                     objectName: "updateSource"
-                    Layout.fillWidth: true
-                    textFormat: Text.PlainText
                     text: [qsTr("From %1").arg(updateDetails.record?.host ?? ""),
                            (updateDetails.record?.checked ?? "") !== ""
                                ? qsTr("last checked %1").arg(new Date(updateDetails.record.checked)
                                                              .toLocaleString(Qt.locale(), Locale.ShortFormat))
                                : qsTr("not checked yet")].join(" · ")
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
                 }
 
-                Text {
+                DetailNote {
                     objectName: "updateProblem"
-                    Layout.fillWidth: true
-                    visible: text !== ""
-                    textFormat: Text.PlainText
+                    topPadding: Theme.space.xs
                     text: updateDetails.record?.problem ?? ""
                     color: Theme.colors.warningText
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
-                    Accessible.role: Accessible.AlertMessage
-                    Accessible.name: text
                 }
 
-                Text {
+                DetailRow {
                     objectName: "updateOffer"
-                    Layout.fillWidth: true
                     visible: updateDetails.offered !== ""
-                    textFormat: Text.PlainText
-                    text: (updateDetails.record?.released ?? "") !== ""
-                          ? qsTr("Version %1 is available, released %2").arg(updateDetails.offered)
-                                                                       .arg(updateDetails.record?.released ?? "")
-                          : qsTr("Version %1 is available").arg(updateDetails.offered)
-                    color: Theme.colors.infoText
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Theme.type.label.weight
-                    wrapMode: Text.Wrap
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
-                }
+                    iconName: "refresh"
+                    title: qsTr("%1 → %2").arg(updateDetails.record?.fromVersion ?? detailsDialog.shown.version ?? "")
+                                          .arg(updateDetails.offered)
+                    note: [(updateDetails.record?.released ?? "") !== ""
+                           ? qsTr("Released %1").arg(updateDetails.record.released) : "",
+                           updateDetails.record?.needsPermissions === true
+                           ? qsTr("Needs a new permission: %1").arg((updateDetails.record?.newPermissions ?? [])
+                                                                    .join(qsTr(", ", "list separator"))) : "",
+                           updateDetails.record?.notes ?? ""].filter(part => part !== "").join("\n")
 
-                Text {
-                    objectName: "updateNotes"
-                    Layout.fillWidth: true
-                    visible: updateDetails.offered !== "" && text !== ""
-                    textFormat: Text.PlainText
-                    text: updateDetails.record?.notes ?? ""
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
-                }
-
-                Text {
-                    objectName: "updateSkipped"
-                    Layout.fillWidth: true
-                    visible: updateDetails.offered === "" && (updateDetails.record?.skipped ?? "") !== ""
-                    textFormat: Text.PlainText
-                    text: qsTr("Version %1 is skipped; a newer one will be offered").arg(updateDetails.record?.skipped ?? "")
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
-                }
-
-                RowLayout {
-                    visible: updateDetails.offered !== ""
-                    spacing: Theme.space.sm
+                    Button {
+                        objectName: "skipUpdate"
+                        tiny: true
+                        tone: "ghost"
+                        text: qsTr("Skip this version")
+                        onClicked: ExtensionUpdates.skip(detailsDialog.shown.id)
+                    }
 
                     Button {
                         objectName: "detailsUpdate"
-                        small: true
+                        tiny: true
                         tone: "primary"
                         enabled: ExtensionUpdates.downloading === "" && !ExtensionHost.installing && !page.bisecting
                         text: qsTr("Update")
@@ -1312,413 +1423,149 @@ Item {
                             detailsDialog.close()
                         }
                     }
+                }
 
-                    Button {
-                        objectName: "skipUpdate"
-                        small: true
-                        tone: "ghost"
-                        text: qsTr("Skip this version")
-                        onClicked: ExtensionUpdates.skip(detailsDialog.shown.id)
-                    }
+                DetailNote {
+                    objectName: "updateSkipped"
+                    visible: updateDetails.offered === "" && (updateDetails.record?.skipped ?? "") !== ""
+                    topPadding: Theme.space.xs
+                    text: qsTr("Version %1 is skipped; a newer one will be offered").arg(updateDetails.record?.skipped ?? "")
                 }
             }
 
-            Text {
-                Layout.fillWidth: true
-                visible: (detailsDialog.shown.points ?? []).length > 0
-                textFormat: Text.PlainText
-                text: qsTr("Adds %1").arg((detailsDialog.shown.points ?? []).map(point => page.pointName(point))
-                                          .join(qsTr(", ", "list separator")))
-                color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
-                wrapMode: Text.Wrap
-                Accessible.role: Accessible.StaticText
-                Accessible.name: text
+            DetailHead {
+                visible: (detailsDialog.shown.points ?? []).length > 0 || nativeDetails.text !== ""
+                         || (detailsDialog.shown.locales ?? []).length > 0
+                text: qsTr("Also")
             }
 
-            Text {
+            DetailNote {
+                text: (detailsDialog.shown.points ?? []).length > 0
+                      ? qsTr("Adds %1").arg((detailsDialog.shown.points ?? []).map(point => page.pointName(point))
+                                            .join(qsTr(", ", "list separator"))) : ""
+            }
+
+            DetailNote {
+                id: nativeDetails
+
                 objectName: "nativeDetails"
-                Layout.fillWidth: true
-                visible: text !== ""
-                textFormat: Text.PlainText
                 text: page.nativeText(detailsDialog.shown.native)
-                color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
-                wrapMode: Text.Wrap
-                Accessible.role: Accessible.StaticText
-                Accessible.name: text
             }
 
-            Text {
+            DetailNote {
                 objectName: "localeDetails"
-                Layout.fillWidth: true
-                visible: (detailsDialog.shown.locales ?? []).length > 0
-                textFormat: Text.PlainText
-                text: qsTr("Languages: %1").arg((detailsDialog.shown.locales ?? [])
-                                                .map(item => qsTr("%1 (%2)").arg(item.name).arg(item.locale))
-                                                .join(qsTr(", ", "list separator")))
-                color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
-                wrapMode: Text.Wrap
-                Accessible.role: Accessible.StaticText
-                Accessible.name: text
+                text: (detailsDialog.shown.locales ?? []).length > 0
+                      ? qsTr("Languages: %1").arg((detailsDialog.shown.locales ?? [])
+                                                  .map(item => qsTr("%1 (%2)").arg(item.name).arg(item.locale))
+                                                  .join(qsTr(", ", "list separator"))) : ""
             }
 
-            ColumnLayout {
-                Layout.fillWidth: true
-                visible: (detailsDialog.shown.permissions ?? []).length > 0
-                spacing: Theme.space.xs
-
-                Text {
-                    textFormat: Text.PlainText
-                    text: qsTr("Permissions")
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                    font.weight: Font.DemiBold
-                    Accessible.role: Accessible.Heading
-                    Accessible.name: text
-                }
-
-                Repeater {
-                    model: detailsDialog.shown.permissions ?? []
-
-                    delegate: RowLayout {
-                        id: permissionRow
-
-                        required property var modelData
-
-                        Layout.fillWidth: true
-                        spacing: Theme.space.sm
-
-                        Text {
-                            Layout.alignment: Qt.AlignTop
-                            textFormat: Text.PlainText
-                            text: permissionRow.modelData.title
-                            color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.caption.size
-                            font.weight: Font.DemiBold
-                            Accessible.role: Accessible.StaticText
-                            Accessible.name: text
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            Layout.alignment: Qt.AlignTop
-                            textFormat: Text.PlainText
-                            text: [permissionRow.modelData.reason ?? "", permissionRow.modelData.scope ?? ""]
-                                  .filter(part => part !== "").join("\n")
-                            color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.caption.size
-                            wrapMode: Text.Wrap
-                            Accessible.role: Accessible.StaticText
-                            Accessible.name: text
-                        }
-                    }
-                }
+            DetailHead {
+                visible: extensionPanelList.visible
+                text: qsTr("Panels it adds")
             }
 
-            ColumnLayout {
+            Column {
+                id: extensionPanelList
+
                 objectName: "extensionPanelList"
-                Layout.fillWidth: true
+                width: parent.width
                 visible: (detailsDialog.shown.panels ?? []).length > 0
-                spacing: Theme.space.xs
-
-                Text {
-                    textFormat: Text.PlainText
-                    text: qsTr("Panels it adds")
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                    font.weight: Font.DemiBold
-                    Accessible.role: Accessible.Heading
-                    Accessible.name: text
-                }
 
                 Repeater {
                     model: detailsDialog.shown.panels ?? []
 
-                    delegate: RowLayout {
+                    delegate: DetailRow {
                         id: panelRow
 
                         required property var modelData
                         readonly property bool troubled: (panelRow.modelData.problem ?? "") !== ""
 
-                        Layout.fillWidth: true
-                        spacing: Theme.space.sm
-
-                        Icon {
-                            Layout.alignment: Qt.AlignTop
-                            name: panelRow.troubled ? "triangle-alert"
-                                  : ExtensionPanels.iconOf(panelRow.modelData.icon ?? "") || "panel-top"
-                            customPath: panelRow.troubled ? "" : panelRow.modelData.iconPath ?? ""
-                            size: Theme.size.iconSmall
-                            color: panelRow.troubled ? Theme.colors.warningText : Theme.colors.textTertiary
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.space.xxs
-
-                            Text {
-                                Layout.fillWidth: true
-                                textFormat: Text.PlainText
-                                text: qsTr("%1 · %2").arg(panelRow.modelData.title)
-                                                     .arg(page.placeName(panelRow.modelData.where))
-                                color: Theme.colors.textPrimary
-                                font.pixelSize: Theme.type.caption.size
-                                wrapMode: Text.Wrap
-                                Accessible.role: Accessible.StaticText
-                                Accessible.name: text
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                visible: panelRow.troubled
-                                textFormat: Text.PlainText
-                                text: panelRow.modelData.problem ?? ""
-                                color: Theme.colors.warningText
-                                font.pixelSize: Theme.type.caption.size
-                                wrapMode: Text.Wrap
-                                Accessible.role: Accessible.AlertMessage
-                                Accessible.name: text
-                            }
-                        }
+                        iconName: panelRow.troubled ? "alert"
+                                  : ExtensionPanels.iconOf(panelRow.modelData.icon ?? "") || "panelb"
+                        iconPath: panelRow.troubled ? "" : panelRow.modelData.iconPath ?? ""
+                        title: panelRow.modelData.title
+                        note: panelRow.troubled ? panelRow.modelData.problem : page.placeName(panelRow.modelData.where)
+                        noteInk: panelRow.troubled ? Theme.colors.warningText : Theme.colors.textTertiary
                     }
                 }
             }
 
-            ColumnLayout {
-                objectName: "extensionServiceList"
-                Layout.fillWidth: true
-                visible: (detailsDialog.shown.services ?? []).length > 0
-                spacing: Theme.space.xs
+            DetailHead {
+                visible: extensionServiceList.visible
+                text: qsTr("Services it offers to other extensions")
+            }
 
-                Text {
-                    textFormat: Text.PlainText
-                    text: qsTr("Services it offers to other extensions")
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                    font.weight: Font.DemiBold
-                    Accessible.role: Accessible.Heading
-                    Accessible.name: text
-                }
+            Column {
+                id: extensionServiceList
+
+                objectName: "extensionServiceList"
+                width: parent.width
+                visible: (detailsDialog.shown.services ?? []).length > 0
 
                 Repeater {
                     model: detailsDialog.shown.services ?? []
 
-                    delegate: ColumnLayout {
+                    delegate: DetailRow {
                         id: serviceRow
 
                         required property var modelData
 
                         objectName: "extensionServiceItem"
-                        Layout.fillWidth: true
-                        spacing: Theme.space.xxs
-
-                        Text {
-                            Layout.fillWidth: true
-                            textFormat: Text.PlainText
-                            text: serviceRow.modelData.title
-                            color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.caption.size
-                            font.weight: Font.DemiBold
-                            wrapMode: Text.Wrap
-                            Accessible.role: Accessible.StaticText
-                            Accessible.name: text
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            visible: text !== ""
-                            textFormat: Text.PlainText
-                            text: serviceRow.modelData.description ?? ""
-                            color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.caption.size
-                            wrapMode: Text.Wrap
-                            Accessible.role: Accessible.StaticText
-                            Accessible.name: text
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            textFormat: Text.PlainText
-                            text: serviceRow.modelData.call
-                            color: Theme.colors.textTertiary
-                            font.family: Theme.type.monoFamily
-                            font.pixelSize: Theme.type.caption.size
-                            wrapMode: Text.WrapAnywhere
-                            Accessible.role: Accessible.StaticText
-                            Accessible.name: text
-                        }
+                        iconName: "plug"
+                        title: serviceRow.modelData.title
+                        note: [serviceRow.modelData.description ?? "", serviceRow.modelData.call ?? ""]
+                              .filter(part => part !== "").join("\n")
                     }
                 }
             }
 
-            ColumnLayout {
-                objectName: "extensionConverterList"
-                Layout.fillWidth: true
-                visible: (detailsDialog.shown.converters ?? []).length > 0
-                spacing: Theme.space.xs
+            DetailHead {
+                visible: extensionConverterList.visible
+                text: qsTr("File types it converts")
+            }
 
-                Text {
-                    textFormat: Text.PlainText
-                    text: qsTr("File types it converts")
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                    font.weight: Font.DemiBold
-                    Accessible.role: Accessible.Heading
-                    Accessible.name: text
-                }
+            Column {
+                id: extensionConverterList
+
+                objectName: "extensionConverterList"
+                width: parent.width
+                visible: (detailsDialog.shown.converters ?? []).length > 0
 
                 Repeater {
                     model: detailsDialog.shown.converters ?? []
 
-                    delegate: ColumnLayout {
+                    delegate: DetailRow {
                         id: converterRow
 
                         required property var modelData
 
                         objectName: "extensionConverterItem"
-                        Layout.fillWidth: true
-                        spacing: Theme.space.xxs
-
-                        Text {
-                            Layout.fillWidth: true
-                            textFormat: Text.PlainText
-                            text: converterRow.modelData.title
-                            color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.caption.size
-                            font.weight: Font.DemiBold
-                            wrapMode: Text.Wrap
-                            Accessible.role: Accessible.StaticText
-                            Accessible.name: text
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            textFormat: Text.PlainText
-                            text: page.convertText(converterRow.modelData)
-                            color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.caption.size
-                            wrapMode: Text.Wrap
-                            Accessible.role: Accessible.StaticText
-                            Accessible.name: text
-                        }
+                        iconName: "doc"
+                        title: converterRow.modelData.title
+                        note: page.convertText(converterRow.modelData)
                     }
                 }
             }
 
-            ColumnLayout {
-                Layout.fillWidth: true
-                visible: (detailsDialog.shown.problems ?? []).length > 0
-                spacing: Theme.space.sm
-
-                Repeater {
-                    model: detailsDialog.shown.problems ?? []
-
-                    delegate: RowLayout {
-                        id: problemRow
-
-                        required property var modelData
-                        readonly property color tint: problemRow.modelData.severity === "error"
-                                                      ? Theme.colors.dangerText
-                                                      : problemRow.modelData.severity === "warning"
-                                                        ? Theme.colors.warningText
-                                                        : Theme.colors.infoText
-
-                        Layout.fillWidth: true
-                        spacing: Theme.space.sm
-
-                        Icon {
-                            Layout.alignment: Qt.AlignTop
-                            name: problemRow.modelData.severity === "error"
-                                  ? "circle-x"
-                                  : problemRow.modelData.severity === "warning" ? "triangle-alert" : "info"
-                            size: Theme.size.iconSmall
-                            color: problemRow.tint
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.space.xxs
-
-                            Text {
-                                Layout.fillWidth: true
-                                visible: text !== ""
-                                textFormat: Text.PlainText
-                                text: problemRow.modelData.detail
-                                color: problemRow.tint
-                                font.pixelSize: Theme.type.label.size
-                                font.weight: Theme.type.label.weight
-                                wrapMode: Text.Wrap
-                                Accessible.role: Accessible.AlertMessage
-                                Accessible.name: text
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                visible: text !== ""
-                                textFormat: Text.PlainText
-                                text: problemRow.modelData.hint
-                                color: Theme.colors.textSecondary
-                                font.pixelSize: Theme.type.caption.size
-                                wrapMode: Text.Wrap
-                                Accessible.role: Accessible.StaticText
-                                Accessible.name: text
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                textFormat: Text.PlainText
-                                text: problemRow.modelData.path
-                                      ? problemRow.modelData.code + " · " + problemRow.modelData.path
-                                      : problemRow.modelData.code
-                                color: Theme.colors.textTertiary
-                                font.family: Theme.type.monoFamily
-                                font.pixelSize: Theme.type.caption.size
-                                wrapMode: Text.Wrap
-                                Accessible.role: Accessible.StaticText
-                                Accessible.name: text
-                            }
-                        }
-                    }
-                }
+            DetailHead {
+                visible: localConnections.visible
+                text: qsTr("Connections")
             }
 
-            RowLayout {
+            DetailRow {
+                id: localConnections
+
+                readonly property var open: LocalServers.ports[detailsDialog.shown.id] ?? []
+
                 objectName: "localConnections"
-                Layout.fillWidth: true
                 visible: detailsDialog.shown.localConnections !== undefined
-                spacing: Theme.space.sm
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.space.xxs
-
-                    Text {
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                        text: qsTr("Accept connections from programs on this computer")
-                        color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.caption.size
-                        wrapMode: Text.Wrap
-                        Accessible.role: Accessible.StaticText
-                        Accessible.name: text
-                    }
-
-                    Text {
-                        readonly property var open: LocalServers.ports[detailsDialog.shown.id] ?? []
-
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                        text: open.length > 0 ? qsTr("Listening on %1").arg(open.map(port => "127.0.0.1:" + port).join(", "))
-                                              : qsTr("Not listening now")
-                        color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
-                        wrapMode: Text.Wrap
-                        Accessible.role: Accessible.StaticText
-                        Accessible.name: text
-                    }
-                }
+                tiled: false
+                iconName: "plug"
+                title: qsTr("Accept connections from programs on this computer")
+                note: localConnections.open.length > 0
+                      ? qsTr("Listening on %1").arg(localConnections.open.map(port => "127.0.0.1:" + port).join(", "))
+                      : qsTr("Not listening now")
 
                 Switch {
                     objectName: "localConnectionsToggle"
@@ -1734,8 +1581,9 @@ Item {
                 readonly property var tours: ExtensionHost.tours.filter(tour => tour.extension === detailsDialog.shown.id)
 
                 objectName: "extensionTours"
-                Layout.fillWidth: true
+                width: parent.width
                 visible: tourButtons.tours.length > 0
+                topPadding: Theme.space.md
                 spacing: Theme.space.xs
 
                 Repeater {
@@ -1744,9 +1592,9 @@ Item {
                     delegate: Button {
                         required property var modelData
 
-                        small: true
+                        tiny: true
                         tone: "ghost"
-                        iconName: "navigation"
+                        iconName: "compass"
                         text: qsTr("Tour: %1").arg(modelData.title)
                         onClicked: {
                             detailsDialog.close()
@@ -1756,84 +1604,54 @@ Item {
                 }
             }
 
-            ColumnLayout {
-                objectName: "extensionHealth"
-                Layout.fillWidth: true
-                visible: (detailsDialog.shown.health?.events ?? []).length > 0
-                spacing: Theme.space.xs
+            Item {
+                width: parent.width
+                height: healthHead.height
+                visible: extensionHealth.visible
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.space.sm
+                DetailHead {
+                    id: healthHead
 
-                    Text {
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                        text: qsTr("Health")
-                        color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
-                        font.weight: Font.DemiBold
-                        Accessible.role: Accessible.Heading
-                        Accessible.name: text
-                    }
-
-                    Button {
-                        objectName: "clearHealth"
-                        small: true
-                        tone: "ghost"
-                        text: qsTr("Clear the record")
-                        onClicked: ExtensionHost.clearHealth(detailsDialog.shown.id)
-                    }
+                    width: parent.width - clearHealth.width
+                    text: qsTr("Health")
                 }
+
+                Button {
+                    id: clearHealth
+
+                    objectName: "clearHealth"
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    tiny: true
+                    tone: "ghost"
+                    text: qsTr("Clear the record")
+                    onClicked: ExtensionHost.clearHealth(detailsDialog.shown.id)
+                }
+            }
+
+            Column {
+                id: extensionHealth
+
+                objectName: "extensionHealth"
+                width: parent.width
+                visible: (detailsDialog.shown.health?.events ?? []).length > 0
 
                 Repeater {
                     model: detailsDialog.shown.health?.events ?? []
 
-                    delegate: RowLayout {
+                    delegate: DetailRow {
                         id: eventRow
 
                         required property var modelData
 
-                        Layout.fillWidth: true
-                        spacing: Theme.space.sm
-
-                        Icon {
-                            Layout.alignment: Qt.AlignTop
-                            name: eventRow.modelData.kind === "crashed" ? "circle-x" : "power"
-                            size: Theme.size.iconSmall
-                            color: Theme.colors.warningText
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.space.xxs
-
-                            Text {
-                                Layout.fillWidth: true
-                                textFormat: Text.PlainText
-                                text: page.eventText(eventRow.modelData)
-                                color: Theme.colors.textPrimary
-                                font.pixelSize: Theme.type.caption.size
-                                wrapMode: Text.Wrap
-                                Accessible.role: Accessible.StaticText
-                                Accessible.name: text
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                textFormat: Text.PlainText
-                                text: [new Date(eventRow.modelData.at).toLocaleString(Qt.locale(), Locale.ShortFormat),
-                                       eventRow.modelData.version,
-                                       eventRow.modelData.report !== ""
-                                           ? qsTr("crash report %1").arg(eventRow.modelData.report) : ""]
-                                      .filter(part => part !== "").join(" · ")
-                                color: Theme.colors.textTertiary
-                                font.pixelSize: Theme.type.caption.size
-                                wrapMode: Text.Wrap
-                                Accessible.role: Accessible.StaticText
-                                Accessible.name: text
-                            }
-                        }
+                        tiled: false
+                        iconName: eventRow.modelData.kind === "crashed" ? "xc" : "power"
+                        ink: Theme.colors.warningText
+                        title: page.eventText(eventRow.modelData)
+                        note: [new Date(eventRow.modelData.at).toLocaleString(Qt.locale(), Locale.ShortFormat),
+                               eventRow.modelData.version,
+                               eventRow.modelData.report !== "" ? qsTr("crash report %1").arg(eventRow.modelData.report) : ""]
+                              .filter(part => part !== "").join(" · ")
                     }
                 }
             }
@@ -1915,7 +1733,7 @@ Item {
                   ? qsTr("This copy of version %1 is deleted from this computer. The built-in version stays.").arg(removeDialog.extensionVersion)
                   : qsTr("Version %1 is deleted from this computer. To use it again, install its .gsext package.").arg(removeDialog.extensionVersion)
             color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.body.size
+            font: Theme.type.body.font
             wrapMode: Text.Wrap
             Accessible.role: Accessible.StaticText
             Accessible.name: text

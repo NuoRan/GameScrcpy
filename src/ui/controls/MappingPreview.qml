@@ -10,6 +10,7 @@ Item {
     property bool portrait: false
     property url picture
     property real radius: Theme.radius.thumb
+    property bool topOnly: false
 
     implicitWidth: portrait ? Theme.size.previewPortrait : Theme.size.previewLong
     implicitHeight: Theme.size.previewShort
@@ -22,6 +23,8 @@ Item {
 
         anchors.fill: parent
         radius: preview.radius
+        bottomLeftRadius: preview.topOnly ? 0 : preview.radius
+        bottomRightRadius: preview.topOnly ? 0 : preview.radius
         color: Theme.colors.videoBackdrop
         clip: true
 
@@ -36,6 +39,9 @@ Item {
 
         Rectangle {
             anchors.fill: parent
+            radius: plate.radius
+            bottomLeftRadius: plate.bottomLeftRadius
+            bottomRightRadius: plate.bottomRightRadius
             color: Theme.glass.thumbDim
         }
 

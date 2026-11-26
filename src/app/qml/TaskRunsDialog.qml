@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
@@ -14,6 +13,7 @@ Dialog {
     property string taskId
     property string taskName
     property string openRun
+    property string shownFrame
 
     signal notify(string message, string tone)
 
@@ -21,6 +21,7 @@ Dialog {
         dialog.taskId = id
         dialog.taskName = name
         dialog.openRun = ""
+        dialog.shownFrame = ""
         TaskRecords.runs.task = id
         dialog.open()
     }
@@ -48,13 +49,12 @@ Dialog {
         }
     }
 
-    function resultInk(result: string): color {
-        return result === "failed" ? Theme.colors.dangerText
-             : result === "done" ? Theme.colors.successText : Theme.colors.textSecondary
+    function resultTone(result: string): string {
+        return result === "failed" ? "bad" : result === "done" ? "ok" : result === "running" ? "live" : "off"
     }
 
     objectName: "taskRunsDialog"
-    implicitWidth: Theme.size.sheetWidth + Theme.space.x6l
+    implicitWidth: Theme.size.taskRunsDialog
     iconName: "history"
     tone: "teal"
     title: qsTr("Run records")
@@ -94,18 +94,19 @@ Dialog {
 
             objectName: "taskRunRow"
             width: ListView.view.width
-            spacing: Theme.space.xs
+            spacing: Theme.space.sm
 
             T.AbstractButton {
                 id: head
 
                 width: parent.width
-                implicitHeight: Theme.size.componentRow
+                implicitHeight: Theme.size.settingCompact
                 hoverEnabled: true
                 Accessible.name: [Qt.formatDateTime(new Date(run.startedMs), "yyyy-MM-dd HH:mm"), run.phone,
                                   dialog.resultText(run.result)].join(", ")
                 onClicked: {
                     dialog.openRun = run.expanded ? "" : run.runId
+                    dialog.shownFrame = ""
                     if (!run.expanded)
                         return
                     TaskRecords.openRun(run.runId)
@@ -116,133 +117,214 @@ Dialog {
                     color: run.expanded ? Theme.colors.stateSelected : head.hovered ? Theme.colors.stateHover : "transparent"
                 }
 
-                contentItem: RowLayout {
-                    spacing: Theme.space.md
-
+                contentItem: Item {
                     Icon {
-                        Layout.leftMargin: Theme.space.sm
-                        name: run.expanded ? "chevron-down" : "chevron-right"
-                        size: Theme.size.iconSmall
+                        id: headChevron
+
+                        x: Theme.space.sm
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: run.expanded ? "cd" : "cr"
                         color: Theme.colors.textTertiary
                     }
 
-                    Text {
-                        textFormat: Text.PlainText
-                        text: Qt.formatDateTime(new Date(run.startedMs), "MM-dd HH:mm")
-                        color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.label.size
-                        font.features: ({ "tnum": 1 })
+                    Column {
+                        anchors.left: headChevron.right
+                        anchors.leftMargin: Theme.space.sm
+                        anchors.right: headPill.left
+                        anchors.rightMargin: Theme.space.md
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        Text {
+                            width: parent.width
+                            textFormat: Text.PlainText
+                            text: qsTr("%1 · %2").arg(dialog.taskName).arg(Qt.formatDateTime(new Date(run.startedMs), "MM-dd HH:mm"))
+                            elide: Text.ElideRight
+                            color: Theme.colors.textPrimary
+                            font: Theme.type.label.font
+                        }
+
+                        Text {
+                            width: parent.width
+                            textFormat: Text.PlainText
+                            text: [run.phone, run.durationMs > 0 ? qsTr("took %1").arg(dialog.clock(run.durationMs)) : "",
+                                   qsTr("%n step(s)", "", run.stepCount), run.message].filter(part => part !== "").join(" · ")
+                            elide: Text.ElideRight
+                            color: Theme.colors.textTertiary
+                            font: Theme.type.cap.font
+                        }
                     }
 
-                    Text {
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                        text: [run.phone, qsTr("%n step(s)", "", run.stepCount), run.message].filter(part => part !== "").join(" · ")
-                        elide: Text.ElideRight
-                        color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
-                    }
+                    StatusPill {
+                        id: headPill
 
-                    Text {
-                        textFormat: Text.PlainText
+                        anchors.right: parent.right
+                        anchors.rightMargin: Theme.space.sm
+                        anchors.verticalCenter: parent.verticalCenter
+                        tone: dialog.resultTone(run.result)
                         text: dialog.resultText(run.result)
-                        color: dialog.resultInk(run.result)
-                        font.pixelSize: Theme.type.caption.size
-                        font.weight: Font.Medium
-                    }
-
-                    Text {
-                        Layout.rightMargin: Theme.space.sm
-                        textFormat: Text.PlainText
-                        text: run.durationMs > 0 ? dialog.clock(run.durationMs) : "—"
-                        color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
-                        font.features: ({ "tnum": 1 })
                     }
                 }
             }
 
-            Column {
-                x: Theme.space.x3l
-                width: parent.width - x
+            Item {
+                width: parent.width
+                height: Math.max(bigFrame.height, stepColumn.implicitHeight) + Theme.space.sm
                 visible: run.expanded
-                spacing: Theme.space.xxs
 
-                Repeater {
-                    model: run.expanded ? TaskRecords.steps : null
+                Rectangle {
+                    id: bigFrame
 
-                    delegate: RowLayout {
-                        id: step
+                    x: Theme.space.sm
+                    width: Theme.size.runFrameWidth
+                    height: Theme.size.runFrameHeight
+                    radius: Theme.radius.thumb
+                    color: Theme.colors.videoBackdrop
+                    clip: true
 
-                        required property string name
-                        required property real durationMs
-                        required property string result
-                        required property string message
-                        required property string frame
-
-                        objectName: "taskRunStep"
-                        width: parent ? parent.width : 0
-                        spacing: Theme.space.md
-
-                        Rectangle {
-                            implicitWidth: Theme.size.bpThumbWidth
-                            implicitHeight: Theme.size.bpThumbHeight
-                            radius: Theme.radius.xs
-                            color: Theme.colors.videoBackdrop
-
-                            Image {
-                                anchors.fill: parent
-                                visible: step.frame !== ""
-                                source: step.frame !== "" ? "file:///" + step.frame : ""
-                                asynchronous: true
-                                fillMode: Image.PreserveAspectCrop
-                                sourceSize.width: 2 * Theme.size.bpThumbWidth
-                            }
-                        }
-
-                        Column {
-                            Layout.fillWidth: true
-
-                            Text {
-                                width: parent.width
-                                textFormat: Text.PlainText
-                                text: step.name
-                                elide: Text.ElideRight
-                                color: step.result === "failed" ? Theme.colors.dangerText : Theme.colors.textPrimary
-                                font.pixelSize: Theme.type.label.size
-                            }
-
-                            Text {
-                                width: parent.width
-                                visible: step.message !== ""
-                                textFormat: Text.PlainText
-                                text: step.message
-                                wrapMode: Text.Wrap
-                                color: Theme.colors.textTertiary
-                                font.pixelSize: Theme.type.caption.size
-                            }
-                        }
-
-                        Text {
-                            textFormat: Text.PlainText
-                            text: dialog.clock(step.durationMs)
-                            color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.caption.size
-                            font.features: ({ "tnum": 1 })
-                        }
+                    Image {
+                        anchors.fill: parent
+                        visible: dialog.shownFrame !== ""
+                        source: dialog.shownFrame !== "" ? "file:///" + dialog.shownFrame : ""
+                        asynchronous: true
+                        fillMode: Image.PreserveAspectCrop
                     }
                 }
 
-                Button {
-                    objectName: "openTaskStep"
-                    small: true
-                    tone: "ghost"
-                    iconName: "workflow"
-                    text: qsTr("Open this step in the logic")
-                    onClicked: {
-                        const problem = DeviceManager.openTaskStep(run.runId)
-                        if (problem !== "")
-                            dialog.notify(problem, "warn")
+                Column {
+                    id: stepColumn
+
+                    anchors.left: bigFrame.right
+                    anchors.leftMargin: Theme.space.md
+                    anchors.right: parent.right
+                    spacing: Theme.space.xs
+
+                    Repeater {
+                        model: run.expanded ? TaskRecords.steps : null
+
+                        delegate: Rectangle {
+                            id: step
+
+                            required property string name
+                            required property real durationMs
+                            required property string result
+                            required property string message
+                            required property string frame
+                            required property int index
+
+                            readonly property bool failed: step.result === "failed"
+
+                            objectName: "taskRunStep"
+                            width: parent ? parent.width : 0
+                            height: Math.max(Theme.size.stepThumbHeight, stepText.implicitHeight) + 2 * Theme.space.xs
+                            radius: Theme.radius.md
+                            color: step.failed ? Theme.colors.dangerSubtle
+                                 : stepHover.hovered ? Theme.colors.stateHover : "transparent"
+                            Component.onCompleted: {
+                                if (dialog.shownFrame === "" && (step.failed || step.index === 0) && step.frame !== "")
+                                    dialog.shownFrame = step.frame
+                            }
+
+                            HoverHandler {
+                                id: stepHover
+                            }
+
+                            TapHandler {
+                                onTapped: dialog.shownFrame = step.frame
+                            }
+
+                            Rectangle {
+                                id: stepThumb
+
+                                x: Theme.space.sm - Theme.space.xxs
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Theme.size.stepThumbWidth
+                                height: Theme.size.stepThumbHeight
+                                radius: Theme.radius.frame
+                                color: Theme.colors.videoBackdrop
+                                clip: true
+
+                                Image {
+                                    anchors.fill: parent
+                                    visible: step.frame !== ""
+                                    source: step.frame !== "" ? "file:///" + step.frame : ""
+                                    asynchronous: true
+                                    fillMode: Image.PreserveAspectCrop
+                                    sourceSize.width: 2 * Theme.size.stepThumbWidth
+                                }
+                            }
+
+                            Icon {
+                                id: stepMark
+
+                                anchors.left: stepThumb.right
+                                anchors.leftMargin: Theme.space.sm
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: step.failed ? "xc" : "okc"
+                                color: step.failed ? Theme.colors.dangerText : Theme.colors.successText
+                            }
+
+                            Column {
+                                id: stepText
+
+                                anchors.left: stepMark.right
+                                anchors.leftMargin: Theme.space.sm
+                                anchors.right: stepTime.left
+                                anchors.rightMargin: Theme.space.sm
+                                anchors.verticalCenter: parent.verticalCenter
+
+                                Text {
+                                    width: parent.width
+                                    textFormat: Text.PlainText
+                                    text: step.message !== "" && step.failed ? qsTr("%1: %2").arg(step.name).arg(step.message) : step.name
+                                    wrapMode: Text.Wrap
+                                    color: Theme.colors.textPrimary
+                                    font: Theme.type.small.font
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    visible: step.message !== "" && !step.failed
+                                    textFormat: Text.PlainText
+                                    text: step.message
+                                    wrapMode: Text.Wrap
+                                    color: Theme.colors.textTertiary
+                                    font: Theme.type.cap.font
+                                }
+                            }
+
+                            Text {
+                                id: stepTime
+
+                                anchors.right: parent.right
+                                anchors.rightMargin: Theme.space.sm
+                                anchors.verticalCenter: parent.verticalCenter
+                                textFormat: Text.PlainText
+                                text: dialog.clock(step.durationMs)
+                                color: Theme.colors.textTertiary
+                                font: Theme.type.cap.figures
+                            }
+                        }
+                    }
+
+                    Item {
+                        width: parent.width
+                        height: openStep.height + Theme.space.sm
+
+                        Button {
+                            id: openStep
+
+                            objectName: "openTaskStep"
+                            anchors.right: parent.right
+                            y: Theme.space.sm
+                            small: true
+                            iconName: "workflow"
+                            text: qsTr("Open this step in the logic")
+                            onClicked: {
+                                const problem = DeviceManager.openTaskStep(run.runId)
+                                if (problem !== "")
+                                    dialog.notify(problem, "warn")
+                            }
+                        }
                     }
                 }
             }
@@ -254,6 +336,6 @@ Dialog {
         textFormat: Text.PlainText
         text: qsTr("No runs yet")
         color: Theme.colors.textTertiary
-        font.pixelSize: Theme.type.body.size
+        font: Theme.type.body.font
     }
 }

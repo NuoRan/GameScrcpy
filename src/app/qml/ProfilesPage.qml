@@ -21,34 +21,19 @@ Item {
     readonly property var mirrors: DeviceManager.mirrors
     readonly property var running: runningApps("")
     readonly property string query: search.text.trim().toLowerCase()
-    readonly property int gap: Theme.space.md + Theme.space.xxs
+    readonly property int gap: Theme.space.md
     property string chosen
     readonly property var chosenEntry: page.profiles.find(entry => entry.id === page.chosen) ?? null
     readonly property bool detailShown: page.chosenEntry !== null && page.width >= Theme.size.detailPageMin
-    readonly property real listWidth: page.detailShown ? page.width - Theme.size.detailIsland : page.width
+    readonly property real listWidth: page.detailShown ? page.width - Theme.size.profileDetail : page.width
     readonly property var inUse: page.profiles.filter(entry => page.mirrors.some(mirror => mirror.profileId === entry.id))
-    readonly property int columns: Math.max(1, Math.min(4, Math.floor((content.width + gap) / (Theme.size.profileCard + gap))))
+    readonly property int columns: Math.max(1, Math.min(4, Math.floor((content.width + gap) / (Theme.size.profileCardMin + gap))))
     readonly property real cardWidth: (content.width - (columns - 1) * gap) / columns
     readonly property var gameProfiles: profiles.filter(entry => running.includes(entry.app))
     readonly property var contributed: profiles.filter(entry => entry.readOnly)
     readonly property var troubled: profiles.filter(entry => entry.error !== "" || entry.warnings > 0)
     readonly property var shown: page.filter === "deleted" ? [] : profiles.filter(entry => page.matches(entry) && page.passes(entry))
     readonly property bool filtersUseful: running.length > 0 || contributed.length > 0 || troubled.length > 0 || Trash.count > 0
-    readonly property var groups: {
-        if (running.length === 0 || filter === "problems")
-            return [{ title: "", entries: shown }]
-        const result = []
-        for (const app of running) {
-            const members = shown.filter(entry => entry.app === app)
-            if (members.length > 0)
-                result.push({ title: app, subtitle: qsTr("Running on %1").arg(phonesOn(app)), game: true, entries: members })
-        }
-        const others = shown.filter(entry => !running.includes(entry.app))
-        if (others.length > 0)
-            result.push({ title: result.length > 0 ? qsTr("Other games") : "",
-                          subtitle: qsTr("%n profile(s)", "", others.length), game: false, entries: others })
-        return result
-    }
 
     signal notify(string message, string tone)
 
@@ -127,11 +112,6 @@ Item {
         return apps
     }
 
-    function phonesOn(app: string): string {
-        return page.mirrors.filter(mirror => mirror.app === app).map(mirror => mirror.name)
-                   .join(qsTr(", ", "list separator"))
-    }
-
     function matches(entry: var): bool {
         return query === "" || entry.name.toLowerCase().includes(query) || entry.app.toLowerCase().includes(query)
     }
@@ -182,15 +162,33 @@ Item {
             return qsTr("Changed today %1").arg(time)
         if (days === 1)
             return qsTr("Changed yesterday %1").arg(time)
-        return qsTr("Changed %1").arg(when.toLocaleDateString(Qt.locale(), Locale.ShortFormat))
+        return qsTr("Changed %1").arg(Qt.formatDate(when, "MM-dd"))
+    }
+
+    function gameOf(entry: var): string {
+        return entry.app !== "" ? entry.app : qsTr("No game linked")
     }
 
     function describe(entry: var): string {
-        const parts = [entry.portrait ? qsTr("Portrait") : qsTr("Landscape")]
+        const parts = [page.gameOf(entry), entry.portrait ? qsTr("Portrait") : qsTr("Landscape")]
         const changed = changedText(entry.modified)
         if (changed !== "")
             parts.push(changed)
         return parts.join(" · ")
+    }
+
+    function detailText(entry: var): string {
+        const parts = [page.gameOf(entry), entry.portrait ? qsTr("Portrait") : qsTr("Landscape"),
+                       qsTr("%n key(s)", "", entry.controls ?? 0)]
+        const changed = changedText(entry.modified)
+        if (changed !== "")
+            parts.push(changed)
+        return parts.join(" · ")
+    }
+
+    function suffixOf(entry: var): string {
+        const shownName = String(entry.displayName ?? entry.name)
+        return shownName.startsWith(entry.name) ? shownName.substring(entry.name.length).trim() : ""
     }
 
     function duplicate(entry: var) {
@@ -241,6 +239,24 @@ Item {
         aloneEditor.createObject(null, { session: session })
     }
 
+    function openLogic(entry: var) {
+        const problem = DeviceManager.openLogic(entry.id)
+        if (problem !== "")
+            page.notify(problem, "warn")
+    }
+
+    function openVision(entry: var) {
+        const problem = DeviceManager.openVisionWorkbench("", entry.id)
+        if (problem !== "")
+            page.notify(problem, "warn")
+    }
+
+    function openMenu(entry: var, source: Item, at: point) {
+        cardMenu.entry = entry
+        const spot = source.mapToItem(page, at.x, at.y)
+        cardMenu.popup(page, spot.x, spot.y)
+    }
+
     Component {
         id: aloneEditor
 
@@ -275,12 +291,12 @@ Item {
     }
 
     function forgetUnshownFresh() {
-        if (page.fresh === "" || page.groups.some(group => group.entries.some(entry => entry.id === page.fresh)))
+        if (page.fresh === "" || page.shown.some(entry => entry.id === page.fresh))
             return
         page.fresh = ""
     }
 
-    onGroupsChanged: page.forgetUnshownFresh()
+    onShownChanged: page.forgetUnshownFresh()
 
     function keepChoice() {
         if (page.chosenEntry !== null || page.profiles.length === 0)
@@ -320,11 +336,120 @@ Item {
         }
     }
 
+    component Thumb: MappingPreview {
+        property var entry: null
+
+        markers: entry !== null ? entry.markers ?? [] : []
+        portrait: false
+    }
+
+    component DetailRow: T.AbstractButton {
+        id: row
+
+        property string iconName
+        property string title
+        property string note
+        property bool warn: false
+
+        width: parent ? parent.width : 0
+        implicitHeight: Theme.size.visionRow
+        hoverEnabled: true
+        opacity: enabled ? 1 : Theme.disabledOpacity
+        Accessible.name: row.title
+        Accessible.description: row.note
+
+        background: Rectangle {
+            radius: Theme.radius.md
+            color: row.down ? Theme.colors.statePress : row.hovered ? Theme.colors.stateHover : "transparent"
+        }
+
+        contentItem: Item {
+            Tile {
+                id: rowTile
+
+                x: Theme.space.md - Theme.space.xxs
+                anchors.verticalCenter: parent.verticalCenter
+                small: true
+                iconName: row.iconName
+                tone: "slate"
+            }
+
+            Column {
+                anchors.left: rowTile.right
+                anchors.leftMargin: Theme.space.md - Theme.space.xxs
+                anchors.right: rowChevron.left
+                anchors.rightMargin: Theme.space.sm
+                anchors.verticalCenter: parent.verticalCenter
+
+                Text {
+                    width: parent.width
+                    textFormat: Text.PlainText
+                    text: row.title
+                    elide: Text.ElideRight
+                    color: Theme.colors.textPrimary
+                    font: Theme.type.label.font
+                }
+
+                Text {
+                    width: parent.width
+                    visible: text !== ""
+                    textFormat: Text.PlainText
+                    text: row.note
+                    elide: Text.ElideRight
+                    color: row.warn ? Theme.colors.warningText : Theme.colors.textTertiary
+                    font: Theme.type.cap.font
+                }
+            }
+
+            Icon {
+                id: rowChevron
+
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.space.md - Theme.space.xxs
+                anchors.verticalCenter: parent.verticalCenter
+                name: "cr"
+                color: Theme.colors.textTertiary
+            }
+        }
+    }
+
+    component LabelRow: Item {
+        id: labelRow
+
+        property string label
+        default property alias content: holder.data
+
+        width: parent ? parent.width : 0
+        implicitHeight: Math.max(Theme.size.buttonSmall + Theme.space.sm - Theme.space.xxs, holder.childrenRect.height)
+
+        Text {
+            id: rowLabel
+
+            anchors.verticalCenter: parent.verticalCenter
+            width: Theme.size.profileDetailLabel
+            textFormat: Text.PlainText
+            text: labelRow.label
+            elide: Text.ElideRight
+            color: Theme.colors.textTertiary
+            font: Theme.type.small.font
+        }
+
+        Row {
+            id: holder
+
+            anchors.left: rowLabel.right
+            anchors.leftMargin: Theme.space.md - Theme.space.xxs
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.space.sm
+        }
+    }
+
     Dialog {
         id: emptyDialog
 
         objectName: "emptyTrashDialog"
-        iconName: "trash-2"
+        iconName: "trash"
         tone: "rose"
         title: qsTr("Empty recently deleted?")
         subtitle: qsTr("%n item(s)", "", Trash.count)
@@ -340,36 +465,32 @@ Item {
     PageHeader {
         id: header
 
-        x: Theme.size.panelPaddingH
-        y: Theme.size.panelPaddingV
-        width: page.listWidth - 2 * Theme.size.panelPaddingH
+        x: Theme.size.devicesPadH
+        y: Theme.size.devicesPadV
+        width: page.listWidth - 2 * Theme.size.devicesPadH
         title: qsTr("Profiles")
-        summary: page.profiles.length === 0 ? ""
+        summary: page.profiles.length === 0 ? qsTr("No profiles yet")
+                 : page.filter === "deleted"
+                   ? qsTr("%n profile(s)", "", page.profiles.length) + " · " + qsTr("%n recently deleted", "", Trash.count)
                  : page.mirrors.length > 0
                    ? qsTr("%n profile(s)", "", page.profiles.length) + " · " + qsTr("%n in use", "", page.inUse.length)
                    : qsTr("%n profile(s)", "", page.profiles.length)
 
         Button {
-            tone: "ghost"
-            iconName: "folder-open"
-            toolTip: qsTr("Open folder")
-            onClicked: ProfileLibrary.openFolder()
-        }
-
-        Button {
             objectName: "importProfile"
+            small: true
             tone: "ghost"
-            iconName: "download"
+            iconName: "import"
             text: qsTr("Import…")
             onClicked: page.openImport()
         }
 
         Button {
             objectName: "newProfile"
-            visible: page.profiles.length > 0
+            small: true
             tone: "primary"
             iconName: "plus"
-            text: qsTr("New profile…")
+            text: qsTr("New profile")
             onClicked: page.startNewProfile()
         }
     }
@@ -377,11 +498,10 @@ Item {
     Column {
         id: alerts
 
-        x: Theme.size.panelPaddingH
-        width: page.listWidth - 2 * Theme.size.panelPaddingH
+        x: Theme.size.devicesPadH
+        width: page.listWidth - 2 * Theme.size.devicesPadH
         anchors.top: header.bottom
-        anchors.topMargin: Theme.space.xl
-        spacing: Theme.space.md
+        visible: page.profiles.length > 0
 
         InlineAlert {
             width: parent.width
@@ -392,189 +512,221 @@ Item {
             onActionTriggered: page.failure = ""
         }
 
-        GlassPanel {
-            id: inUseBar
-
-            objectName: "profilesInUse"
+        Item {
             width: parent.width
-            height: inUseColumn.implicitHeight + 2 * Theme.space.sm
-            visible: page.mirrors.length > 0
-            level: GlassPanel.Card
-            radius: Theme.radius.lg
+            height: inUseBar.visible ? inUseBar.height + Theme.space.lg : 0
+            visible: inUseBar.visible
 
-            Column {
-                id: inUseColumn
+            Card {
+                id: inUseBar
 
-                x: Theme.space.md + Theme.space.xxs
-                y: Theme.space.sm
-                width: parent.width - 2 * x
+                objectName: "profilesInUse"
+                y: Theme.space.lg
+                width: parent.width
+                visible: page.mirrors.length > 0
+                topPadding: Theme.space.xxs
+                bottomPadding: Theme.space.xxs
+                leftPadding: Theme.space.md + Theme.space.xxs
+                rightPadding: Theme.space.md
 
-                Text {
-                    topPadding: Theme.space.xxs
-                    bottomPadding: Theme.space.xxs
-                    textFormat: Text.PlainText
-                    text: qsTr("In use")
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.micro.size
-                    font.weight: Theme.type.micro.weight
-                }
+                Column {
+                    id: inUseColumn
 
-                Repeater {
-                    model: page.mirrors
+                    width: inUseBar.availableWidth
 
-                    delegate: RowLayout {
-                        id: inUse
+                    Text {
+                        topPadding: Theme.space.sm
+                        bottomPadding: Theme.space.xxs
+                        textFormat: Text.PlainText
+                        text: qsTr("In use")
+                        color: Theme.colors.textTertiary
+                        font: Theme.type.micro.font
+                    }
 
-                        required property var modelData
-                        required property int index
+                    Repeater {
+                        model: page.mirrors
 
-                        objectName: "inUseRow"
-                        width: inUseColumn.width
-                        height: Theme.size.control + Theme.space.xs
-                        spacing: Theme.space.sm
+                        delegate: Item {
+                            id: inUse
 
-                        CommandState {
-                            id: previousCommand
+                            required property var modelData
+                            required property int index
 
-                            command: "device.profile.previous"
-                            target: inUse.modelData.serial
-                        }
+                            objectName: "inUseRow"
+                            width: inUseColumn.width
+                            height: Theme.size.settingCompact
 
-                        CommandState {
-                            id: nextCommand
+                            CommandState {
+                                id: previousCommand
 
-                            command: "device.profile.next"
-                            target: inUse.modelData.serial
-                        }
+                                command: "device.profile.previous"
+                                target: inUse.modelData.serial
+                            }
 
-                        CommandState {
-                            id: keysCommand
+                            CommandState {
+                                id: nextCommand
 
-                            command: "device.keymap"
-                            target: inUse.modelData.serial
-                        }
+                                command: "device.profile.next"
+                                target: inUse.modelData.serial
+                            }
 
-                        CommandState {
-                            id: editKeysCommand
+                            CommandState {
+                                id: keysCommand
 
-                            command: "device.editKeymap"
-                            target: inUse.modelData.serial
-                        }
+                                command: "device.keymap"
+                                target: inUse.modelData.serial
+                            }
 
-                        Icon {
-                            name: "smartphone"
-                            size: Theme.size.iconSmall
-                            color: Theme.colors.textSecondary
-                        }
+                            CommandState {
+                                id: editKeysCommand
 
-                        Text {
-                            Layout.preferredWidth: Math.min(implicitWidth, Theme.size.scopeName)
-                            textFormat: Text.PlainText
-                            text: inUse.modelData.name
-                            elide: Text.ElideRight
-                            color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.label.size
-                            font.weight: Theme.type.label.weight
-                        }
+                                command: "device.editKeymap"
+                                target: inUse.modelData.serial
+                            }
 
-                        Button {
-                            id: inUsePick
+                            Rectangle {
+                                anchors.bottom: parent.bottom
+                                width: parent.width
+                                height: Theme.size.stroke
+                                visible: inUse.index < page.mirrors.length - 1
+                                color: Theme.glass.divider
+                            }
 
-                            objectName: "inUseProfile"
-                            small: true
-                            iconName: "layers"
-                            text: inUse.modelData.profileName !== "" ? inUse.modelData.profileName : qsTr("No profile")
-                            onClicked: inUseMenu.open()
+                            Row {
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: Theme.space.sm
 
-                            Menu {
-                                id: inUseMenu
+                                Icon {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    name: "phone"
+                                    color: Theme.colors.textSecondary
+                                }
 
-                                y: inUsePick.height + Theme.space.xs
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Theme.size.inUseName
+                                    textFormat: Text.PlainText
+                                    text: inUse.modelData.name
+                                    elide: Text.ElideRight
+                                    color: Theme.colors.textPrimary
+                                    font: Theme.type.label.font
+                                }
 
-                                Instantiator {
-                                    model: page.profiles.filter(entry => entry.error === "")
+                                Button {
+                                    id: inUsePick
 
-                                    delegate: MenuItem {
-                                        required property var modelData
+                                    objectName: "inUseProfile"
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    small: true
+                                    iconName: "layers"
+                                    chevron: true
+                                    text: inUse.modelData.profileName !== "" ? inUse.modelData.profileName : qsTr("No profile")
+                                    onClicked: inUseMenu.open()
 
-                                        choice: true
-                                        chosen: modelData.id === inUse.modelData.profileId
-                                        text: modelData.name
-                                        onTriggered: DeviceManager.useProfile(inUse.modelData.serial, modelData.id)
+                                    Menu {
+                                        id: inUseMenu
+
+                                        y: inUsePick.height + Theme.space.xs
+
+                                        Instantiator {
+                                            model: page.profiles.filter(entry => entry.error === "")
+
+                                            delegate: MenuItem {
+                                                id: pickItem
+
+                                                required property var modelData
+
+                                                choice: true
+                                                chosen: pickItem.modelData.id === inUse.modelData.profileId
+                                                text: pickItem.modelData.name
+                                                onTriggered: DeviceManager.useProfile(inUse.modelData.serial, pickItem.modelData.id)
+                                            }
+
+                                            onObjectAdded: (index, object) => inUseMenu.insertItem(index, object as Item)
+                                            onObjectRemoved: (index, object) => inUseMenu.removeItem(object as Item)
+                                        }
                                     }
+                                }
 
-                                    onObjectAdded: (index, object) => inUseMenu.insertItem(index, object as Item)
-                                    onObjectRemoved: (index, object) => inUseMenu.removeItem(object as Item)
+                                ToolbarButton {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    compact: true
+                                    iconName: "cl"
+                                    text: previousCommand.title
+                                    enabled: previousCommand.enabled
+                                    onClicked: previousCommand.trigger()
+                                }
+
+                                ToolbarButton {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    compact: true
+                                    iconName: "cr"
+                                    text: nextCommand.title
+                                    enabled: nextCommand.enabled
+                                    onClicked: nextCommand.trigger()
                                 }
                             }
-                        }
 
-                        ToolbarButton {
-                            iconName: "chevron-left"
-                            text: previousCommand.title
-                            enabled: previousCommand.enabled
-                            onClicked: previousCommand.trigger()
-                        }
+                            Row {
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: Theme.space.md
 
-                        ToolbarButton {
-                            iconName: "chevron-right"
-                            text: nextCommand.title
-                            enabled: nextCommand.enabled
-                            onClicked: nextCommand.trigger()
-                        }
+                                Row {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: Theme.space.sm
 
-                        Item {
-                            Layout.fillWidth: true
-                        }
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        textFormat: Text.PlainText
+                                        text: qsTr("Keys")
+                                        color: Theme.colors.textSecondary
+                                        font: Theme.type.cap.font
+                                    }
 
-                        Text {
-                            textFormat: Text.PlainText
-                            text: qsTr("Keys")
-                            color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.caption.size
-                        }
+                                    Switch {
+                                        objectName: "inUseKeys"
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        checked: keysCommand.checked
+                                        enabled: keysCommand.enabled
+                                        Accessible.name: keysCommand.title
+                                        onToggled: keysCommand.trigger()
+                                    }
+                                }
 
-                        Switch {
-                            objectName: "inUseKeys"
-                            checked: keysCommand.checked
-                            enabled: keysCommand.enabled
-                            Accessible.name: keysCommand.title
-                            onToggled: keysCommand.trigger()
-                        }
-
-                        Button {
-                            small: true
-                            tone: "ghost"
-                            iconName: "pencil"
-                            text: editKeysCommand.title
-                            enabled: editKeysCommand.enabled
-                            onClicked: editKeysCommand.trigger()
+                                Button {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    small: true
+                                    tone: "ghost"
+                                    iconName: "pencil"
+                                    text: editKeysCommand.title
+                                    enabled: editKeysCommand.enabled
+                                    onClicked: editKeysCommand.trigger()
+                                }
+                            }
                         }
                     }
                 }
             }
         }
 
-        RowLayout {
+        Flow {
             width: parent.width
-            visible: page.profiles.length > 0
-            spacing: Theme.space.xs + Theme.space.xxs
+            topPadding: Theme.space.md + Theme.space.xxs
+            spacing: Theme.space.sm - Theme.space.xxs
 
             SearchField {
                 id: search
 
-                Layout.preferredWidth: Theme.size.fieldWidth
+                width: Theme.size.profileSearch
+                dense: true
                 placeholderText: qsTr("Search profiles or games")
                 Keys.onEscapePressed: clear()
             }
 
-            Row {
-                Layout.fillWidth: true
-                visible: page.filtersUseful
-                spacing: Theme.space.xs + Theme.space.xxs
-
             FilterChip {
                 objectName: "allChip"
+                visible: page.filtersUseful
                 text: qsTr("All")
                 count: page.profiles.length
                 selected: page.filter === "all"
@@ -584,7 +736,7 @@ Item {
             FilterChip {
                 objectName: "gameChip"
                 visible: page.running.length > 0
-                iconName: "gamepad-2"
+                iconName: "gamepad"
                 text: qsTr("This game")
                 count: page.gameProfiles.length
                 selected: page.filter === "game"
@@ -622,12 +774,55 @@ Item {
             FilterChip {
                 objectName: "deletedChip"
                 visible: Trash.count > 0
-                iconName: "trash-2"
+                iconName: "trash"
                 text: qsTr("Recently deleted")
                 count: Trash.count
                 selected: page.filter === "deleted"
                 onClicked: page.filter = "deleted"
             }
+        }
+    }
+
+    Column {
+        id: empty
+
+        objectName: "profilesEmpty"
+        anchors.centerIn: parent
+        visible: page.profiles.length === 0
+        spacing: Theme.space.md
+
+        Tile {
+            anchors.horizontalCenter: parent.horizontalCenter
+            huge: true
+            iconName: "layers"
+            tone: "orange"
+        }
+
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            textFormat: Text.PlainText
+            text: qsTr("No profiles yet")
+            color: Theme.colors.textPrimary
+            font: Theme.type.sub.font
+        }
+
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: Theme.space.sm
+
+            Button {
+                objectName: "firstProfile"
+                tone: "primary"
+                iconName: "plus"
+                text: qsTr("New profile")
+                onClicked: page.startNewProfile()
+            }
+
+            Button {
+                tone: "ghost"
+                iconName: "import"
+                text: qsTr("Import…")
+                onClicked: page.openImport()
             }
         }
     }
@@ -640,109 +835,61 @@ Item {
         anchors.left: parent.left
         anchors.top: alerts.bottom
         anchors.bottom: parent.bottom
-        anchors.leftMargin: Theme.size.panelPaddingH
-        width: page.listWidth - 2 * Theme.size.panelPaddingH
-        anchors.topMargin: Theme.space.lg
-        anchors.bottomMargin: Theme.size.panelPaddingV
+        anchors.leftMargin: Theme.size.devicesPadH
+        width: page.listWidth - 2 * Theme.size.devicesPadH
+        anchors.topMargin: Theme.space.md + Theme.space.xxs
+        visible: page.profiles.length > 0
         contentWidth: width
-        contentHeight: Math.max(groupList.implicitHeight, empty.visible ? empty.implicitHeight : 0)
+        contentHeight: listColumn.implicitHeight + Theme.size.devicesPadV
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
         T.ScrollBar.vertical: ScrollBar {}
 
         Column {
-            id: empty
+            id: listColumn
 
             width: content.width
-            visible: page.profiles.length === 0
-            topPadding: Theme.space.x4l
-            bottomPadding: Theme.space.x4l
-            spacing: Theme.space.lg
-
-            Icon {
-                anchors.horizontalCenter: parent.horizontalCenter
-                name: "keyboard"
-                size: Theme.size.iconHero
-                color: Theme.colors.textTertiary
-            }
+            spacing: Theme.space.md
 
             Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                textFormat: Text.PlainText
-                text: qsTr("No profile yet")
-                color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.subtitle.size
-                font.weight: Theme.type.subtitle.weight
-            }
-
-            Row {
-                anchors.horizontalCenter: parent.horizontalCenter
-                spacing: Theme.space.sm
-
-                Button {
-                    objectName: "firstProfile"
-                    tone: "primary"
-                    iconName: "plus"
-                    text: qsTr("New profile…")
-                    onClicked: page.startNewProfile()
-                }
-
-                Button {
-                    iconName: "import"
-                    text: qsTr("Import…")
-                    onClicked: page.openImport()
-                }
-
-                Button {
-                    tone: "ghost"
-                    iconName: "folder-open"
-                    text: qsTr("Open folder")
-                    onClicked: ProfileLibrary.openFolder()
-                }
-            }
-        }
-
-        Column {
-            id: groupList
-
-            width: content.width
-            spacing: Theme.space.xl
-
-            Text {
-                visible: page.profiles.length > 0 && page.shown.length === 0 && page.filter !== "deleted"
+                visible: page.shown.length === 0 && page.filter !== "deleted"
                 width: parent.width
-                topPadding: Theme.space.x3l
+                topPadding: Theme.space.x3
                 horizontalAlignment: Text.AlignHCenter
                 textFormat: Text.PlainText
                 text: page.query !== "" ? qsTr("No profile matches “%1”.").arg(search.text.trim())
                                         : qsTr("No profile here.")
                 color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.body.size
+                font: Theme.type.body.font
             }
 
             Column {
                 objectName: "recentlyDeleted"
-                width: parent.width
+                width: Math.min(parent.width, Theme.size.deletedList)
                 visible: page.filter === "deleted"
-                spacing: Theme.space.xs
+                spacing: Theme.space.md - Theme.space.xxs
 
-                RowLayout {
+                Item {
                     width: parent.width
+                    height: emptyTrash.height
 
                     Text {
-                        Layout.fillWidth: true
+                        anchors.verticalCenter: parent.verticalCenter
                         textFormat: Text.PlainText
                         text: qsTr("Kept for %n day(s)", "", Trash.keepDays)
                         color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
+                        font: Theme.type.cap.font
                     }
 
                     Button {
+                        id: emptyTrash
+
                         objectName: "emptyTrash"
-                        small: true
+                        anchors.right: parent.right
+                        tiny: true
                         tone: "ghost"
-                        iconName: "trash-2"
+                        iconName: "trash"
                         text: qsTr("Empty")
                         enabled: Trash.count > 0
                         onClicked: emptyDialog.open()
@@ -763,20 +910,38 @@ Item {
 
                         objectName: "deletedItem"
                         width: parent ? parent.width : 0
-                        topPadding: Theme.space.sm + Theme.space.xxs
-                        bottomPadding: Theme.space.sm + Theme.space.xxs
+                        topPadding: Theme.space.md - Theme.space.xxs
+                        bottomPadding: Theme.space.md - Theme.space.xxs
+                        leftPadding: Theme.space.md - Theme.space.xxs
+                        rightPadding: Theme.space.md + Theme.space.xxs
 
-                        RowLayout {
+                        Item {
                             width: gone.availableWidth
-                            spacing: Theme.space.md
+                            height: Theme.size.deletedThumbHeight
 
-                            Tile {
-                                iconName: gone.kind === "profile" ? "layers" : gone.kind === "task" ? "bot"
-                                        : gone.kind === "recording" ? "record" : gone.kind === "component" ? "box" : "file"
+                            Rectangle {
+                                id: goneThumb
+
+                                width: Theme.size.deletedThumbWidth
+                                height: parent.height
+                                radius: Theme.radius.md
+                                color: Theme.glass.well
+
+                                Tile {
+                                    anchors.centerIn: parent
+                                    small: true
+                                    iconName: gone.kind === "profile" ? "layers" : gone.kind === "task" ? "list"
+                                            : gone.kind === "recording" ? "record" : gone.kind === "component" ? "box" : "file"
+                                    tone: "slate"
+                                }
                             }
 
                             Column {
-                                Layout.fillWidth: true
+                                anchors.left: goneThumb.right
+                                anchors.leftMargin: Theme.space.md + Theme.space.xxs
+                                anchors.right: restoreButton.left
+                                anchors.rightMargin: Theme.space.md
+                                anchors.verticalCenter: parent.verticalCenter
 
                                 Text {
                                     width: parent.width
@@ -784,25 +949,28 @@ Item {
                                     text: gone.name
                                     elide: Text.ElideRight
                                     color: Theme.colors.textPrimary
-                                    font.pixelSize: Theme.type.label.size
-                                    font.weight: Theme.type.label.weight
+                                    font: Theme.type.rowTitle.font
                                 }
 
                                 Text {
                                     width: parent.width
                                     textFormat: Text.PlainText
-                                    text: [gone.owner, qsTr("Deleted %1").arg(Qt.formatDateTime(gone.deletedAt, "yyyy-MM-dd HH:mm"))]
+                                    text: [gone.owner, qsTr("Deleted %1").arg(Qt.formatDateTime(gone.deletedAt, "MM-dd HH:mm"))]
                                           .filter(part => part !== "").join(" · ")
                                     elide: Text.ElideRight
                                     color: Theme.colors.textTertiary
-                                    font.pixelSize: Theme.type.caption.size
+                                    font: Theme.type.cap.font
                                 }
                             }
 
                             Button {
+                                id: restoreButton
+
                                 objectName: "restoreDeleted"
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
                                 small: true
-                                iconName: "rotate-ccw"
+                                iconName: "undo"
                                 text: qsTr("Restore")
                                 onClicked: {
                                     const problem = Trash.restore(gone.id)
@@ -815,513 +983,229 @@ Item {
                 }
             }
 
-            Repeater {
-                model: page.groups
+            Flow {
+                id: cards
 
-                delegate: Column {
-                    id: group
+                width: parent.width
+                spacing: page.gap
+                visible: page.filter !== "deleted"
 
-                    required property var modelData
+                Repeater {
+                    model: page.filter === "deleted" ? [] : page.shown
 
-                    width: groupList.width
-                    visible: group.modelData.entries.length > 0
-                    spacing: Theme.space.md
+                    delegate: Card {
+                        id: card
 
-                    Row {
-                        visible: group.modelData.title !== ""
-                        spacing: Theme.space.sm + Theme.space.xxs
+                        required property var modelData
 
-                        Tile {
-                            anchors.verticalCenter: parent.verticalCenter
-                            iconName: group.modelData.game ? "gamepad-2" : "layers"
-                            tone: group.modelData.game ? "orange" : ""
+                        readonly property bool usable: card.modelData.error === ""
+                        readonly property bool readOnly: card.modelData.readOnly === true
+                        readonly property var users: page.usersOf(card.modelData.id)
+                        readonly property bool fresh: page.fresh !== "" && card.modelData.id === page.fresh
+                        readonly property string draftBy: McpServer.draftProfiles[card.modelData.id] ?? ""
+
+                        objectName: "profileCard"
+                        width: page.cardWidth
+                        active: card.modelData.id === page.chosen || card.fresh
+                        lifts: true
+                        padding: 0
+                        horizontalPadding: 0
+                        Accessible.role: Accessible.Button
+                        Accessible.name: card.modelData.displayName ?? card.modelData.name
+                        Accessible.description: card.usable ? page.describe(card.modelData) : card.modelData.error
+                        onFreshChanged: {
+                            if (card.fresh)
+                                page.revealFresh(card)
+                        }
+                        Component.onCompleted: {
+                            if (card.fresh)
+                                page.revealFresh(card)
                         }
 
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            textFormat: Text.PlainText
-                            text: group.modelData.title
-                            color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.label.size
-                            font.weight: Font.DemiBold
-
-                            Binding on font.family {
-                                when: group.modelData.game === true
-                                value: Theme.type.monoFamily
+                        TapHandler {
+                            objectName: "profileCardPick"
+                            gesturePolicy: TapHandler.ReleaseWithinBounds
+                            onTapped: page.chosen = card.modelData.id
+                            onDoubleTapped: {
+                                if (card.usable)
+                                    page.edit(card.modelData, card.users.length > 0 ? card.users[0] : null)
                             }
                         }
 
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            textFormat: Text.PlainText
-                            text: group.modelData.subtitle ?? ""
-                            color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.caption.size
+                        TapHandler {
+                            objectName: "profileCardMenu"
+                            acceptedButtons: Qt.RightButton
+                            enabled: card.usable
+                            gesturePolicy: TapHandler.ReleaseWithinBounds
+                            onTapped: eventPoint => page.openMenu(card.modelData, card, eventPoint.position)
                         }
-                    }
 
-                    Flow {
-                        id: cards
+                        Column {
+                            width: card.availableWidth
 
-                        width: parent.width
-                        spacing: page.gap
+                            Item {
+                                width: parent.width
+                                height: Theme.size.profileThumb
 
-                        Repeater {
-                            model: group.modelData.entries
-
-                            delegate: Card {
-                                id: card
-
-                                required property var modelData
-
-                                readonly property bool usable: card.modelData.error === ""
-                                readonly property bool readOnly: card.modelData.readOnly === true
-                                readonly property var users: page.usersOf(card.modelData.id)
-                                readonly property bool fresh: page.fresh !== "" && card.modelData.id === page.fresh
-
-                                objectName: "profileCard"
-                                width: page.cardWidth
-                                active: card.modelData.id === page.chosen || card.fresh
-                                lifts: true
-                                padding: 0
-                                horizontalPadding: 0
-                                onFreshChanged: {
-                                    if (card.fresh)
-                                        page.revealFresh(card)
-                                }
-                                Component.onCompleted: {
-                                    if (card.fresh)
-                                        page.revealFresh(card)
+                                Thumb {
+                                    anchors.fill: parent
+                                    visible: card.usable
+                                    entry: card.modelData
+                                    topOnly: true
+                                    radius: Theme.radius.lg
                                 }
 
-                                TapHandler {
-                                    objectName: "profileCardPick"
-                                    gesturePolicy: TapHandler.ReleaseWithinBounds
-                                    onTapped: page.chosen = card.modelData.id
+                                Rectangle {
+                                    anchors.fill: parent
+                                    visible: !card.usable
+                                    topLeftRadius: Theme.radius.lg
+                                    topRightRadius: Theme.radius.lg
+                                    color: Theme.glass.well
+
+                                    Icon {
+                                        anchors.centerIn: parent
+                                        name: "alert"
+                                        size: Theme.size.iconLarge
+                                        color: Theme.colors.dangerText
+                                    }
                                 }
 
-                                TapHandler {
-                                    objectName: "profileCardMenu"
-                                    acceptedButtons: Qt.RightButton
-                                    enabled: card.usable
-                                    gesturePolicy: TapHandler.ReleaseWithinBounds
-                                    onTapped: eventPoint => moreButton.openAt(card, eventPoint.position)
+                                Flow {
+                                    x: Theme.space.md - Theme.space.xxs
+                                    y: Theme.space.md - Theme.space.xxs
+                                    width: parent.width - 2 * x
+                                    spacing: Theme.space.sm - Theme.space.xxs
+
+                                    StatusPill {
+                                        visible: card.users.length > 0
+                                        onPicture: true
+                                        tone: "live"
+                                        text: qsTr("In use · %1").arg(card.users.map(user => user.name).join(qsTr(", ", "list separator")))
+                                    }
+
+                                    Chip {
+                                        objectName: "readOnly"
+                                        visible: card.readOnly
+                                        onPicture: true
+                                        iconName: "puzzle"
+                                        text: qsTr("From extensions")
+                                    }
+
+                                    StatusPill {
+                                        objectName: "conflicts"
+                                        visible: card.usable && (card.modelData.warnings > 0
+                                                                 || (card.modelData.conflicts ?? []).length > 0
+                                                                 || (card.modelData.userPatchProblem ?? "") !== "")
+                                        onPicture: true
+                                        tone: "warn"
+                                        text: qsTr("%n warning(s)", "", Math.max(1, card.modelData.warnings
+                                                                                  + (card.modelData.conflicts ?? []).length))
+                                    }
+
+                                    Chip {
+                                        objectName: "profileDraft"
+                                        visible: card.draftBy !== ""
+                                        onPicture: true
+                                        iconName: "sparkles"
+                                        text: qsTr("%1's draft").arg(card.draftBy)
+
+                                        TapHandler {
+                                            onTapped: DeviceManager.openDraftPreview("profile:" + card.modelData.id)
+                                        }
+
+                                        HoverHandler {
+                                            cursorShape: Qt.PointingHandCursor
+                                        }
+                                    }
                                 }
+                            }
 
-                                Column {
-                                    width: card.availableWidth
+                            Column {
+                                x: Theme.space.md + Theme.space.xxs
+                                width: parent.width - 2 * x
+                                topPadding: Theme.space.md - Theme.space.xxs + Theme.size.stroke
+                                bottomPadding: Theme.space.md
 
-                                    Rectangle {
-                                        width: parent.width
-                                        height: Theme.size.profileThumb
-                                        topLeftRadius: Theme.radius.lg
-                                        topRightRadius: Theme.radius.lg
-                                        color: Theme.glass.well
+                                Item {
+                                    width: parent.width
+                                    height: cardName.implicitHeight
 
-                                        MappingPreview {
-                                            anchors.centerIn: parent
-                                            scale: Theme.size.profileThumb / Theme.size.previewShort * 0.85
-                                            visible: card.usable
-                                            markers: card.modelData.markers
-                                            portrait: card.modelData.portrait
+                                    Row {
+                                        width: parent.width - cardKeys.width - Theme.space.sm
+                                        spacing: Theme.space.xs
+
+                                        Text {
+                                            id: cardName
+
+                                            width: Math.min(implicitWidth, parent.width - (cardSuffix.visible
+                                                                                           ? cardSuffix.implicitWidth + parent.spacing : 0))
+                                            textFormat: Text.PlainText
+                                            text: card.modelData.name
+                                            elide: Text.ElideRight
+                                            color: Theme.colors.textPrimary
+                                            font: Theme.type.cardTitle.font
+
+                                            TapHandler {
+                                                enabled: card.usable && !card.readOnly
+                                                onDoubleTapped: page.startRename(card.modelData)
+                                            }
                                         }
 
-                                        Icon {
-                                            anchors.centerIn: parent
-                                            visible: !card.usable
-                                            name: "triangle-alert"
-                                            size: Theme.size.iconHero
-                                            color: Theme.colors.dangerText
-                                        }
+                                        Text {
+                                            id: cardSuffix
 
-                                        StatusPill {
-                                            anchors.right: parent.right
-                                            anchors.top: parent.top
-                                            anchors.margins: Theme.space.sm
-                                            visible: card.users.length > 0
-                                            tone: "live"
-                                            text: qsTr("In use · %1").arg(card.users.map(user => user.name).join(qsTr(", ", "list separator")))
-                                        }
-
-                                        StatusPill {
-                                            anchors.right: parent.right
-                                            anchors.top: parent.top
-                                            anchors.margins: Theme.space.sm
-                                            visible: !card.usable
-                                            tone: "bad"
-                                            text: qsTr("Problem")
-                                        }
-
-                                        StatusPill {
-                                            objectName: "readOnly"
-                                            anchors.left: parent.left
-                                            anchors.top: parent.top
-                                            anchors.margins: Theme.space.sm
-                                            visible: card.readOnly
-                                            text: qsTr("Read-only")
-                                        }
-
-                                        Rectangle {
-                                            anchors.bottom: parent.bottom
-                                            width: parent.width
-                                            height: Theme.size.stroke
-                                            color: Theme.colors.strokeSubtle
+                                            visible: text !== ""
+                                            textFormat: Text.PlainText
+                                            text: page.suffixOf(card.modelData)
+                                            color: Theme.colors.textTertiary
+                                            font: Theme.type.rowTitle.font
                                         }
                                     }
 
-                                    ColumnLayout {
-                                        x: Theme.space.md + Theme.space.xxs
-                                        width: parent.width - 2 * x
-                                        spacing: Theme.space.xxs
+                                    Text {
+                                        id: cardKeys
 
-                                        Item {
-                                            Layout.preferredHeight: Theme.space.md - Theme.space.xxs
-                                        }
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        visible: card.usable
+                                        textFormat: Text.PlainText
+                                        text: qsTr("%n key(s)", "", card.modelData.controls)
+                                        color: Theme.colors.textTertiary
+                                        font: Theme.type.cap.figures
+                                    }
+                                }
 
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            spacing: Theme.space.sm
+                                Text {
+                                    width: parent.width
+                                    topPadding: Theme.space.xxs + Theme.size.stroke
+                                    textFormat: Text.PlainText
+                                    text: card.usable ? page.describe(card.modelData)
+                                                      : qsTr("Can't read it: %1").arg(card.modelData.error)
+                                    color: card.usable ? Theme.colors.textTertiary : Theme.colors.dangerText
+                                    font: Theme.type.cap.font
+                                    elide: Text.ElideRight
+                                }
 
-                                            Text {
-                                                Layout.fillWidth: true
-                                                textFormat: Text.PlainText
-                                                text: card.modelData.displayName ?? card.modelData.name
-                                                color: Theme.colors.textPrimary
-                                                font.pixelSize: Theme.type.body.size
-                                                font.weight: Font.DemiBold
-                                                elide: Text.ElideRight
+                                Row {
+                                    visible: !card.usable && !card.readOnly
+                                    topPadding: Theme.space.sm
+                                    spacing: Theme.space.xs
 
-                                                TapHandler {
-                                                    enabled: card.usable && !card.readOnly
-                                                    onDoubleTapped: page.startRename(card.modelData)
-                                                }
-                                            }
+                                    Button {
+                                        tiny: true
+                                        tone: "ghost"
+                                        iconName: "folder"
+                                        text: qsTr("Show in folder")
+                                        onClicked: ProfileLibrary.reveal(card.modelData.id)
+                                    }
 
-                                            Text {
-                                                visible: card.usable
-                                                textFormat: Text.PlainText
-                                                text: qsTr("%n control(s)", "", card.modelData.controls)
-                                                color: Theme.colors.textTertiary
-                                                font.family: Theme.type.monoFamily
-                                                font.pixelSize: Theme.type.micro.size
-                                            }
-                                        }
-
-                                        Text {
-                                            objectName: "source"
-                                            Layout.fillWidth: true
-                                            visible: card.readOnly
-                                            textFormat: Text.PlainText
-                                            text: qsTr("From %1 · %2").arg(card.modelData.extensionName ?? "")
-                                                                      .arg(card.modelData.version ?? "")
-                                            color: Theme.colors.textSecondary
-                                            font.pixelSize: Theme.type.caption.size
-                                            elide: Text.ElideRight
-                                        }
-
-                                        Text {
-                                            objectName: "userEdits"
-                                            Layout.fillWidth: true
-                                            visible: card.readOnly && (card.modelData.userEdits ?? 0) > 0
-                                            textFormat: Text.PlainText
-                                            text: qsTr("You changed %n item(s)", "", card.modelData.userEdits ?? 0)
-                                            color: Theme.colors.accentText
-                                            font.pixelSize: Theme.type.caption.size
-                                            elide: Text.ElideRight
-                                        }
-
-                                        Text {
-                                            Layout.fillWidth: true
-                                            textFormat: Text.PlainText
-                                            text: card.usable ? page.describe(card.modelData) : card.modelData.error
-                                            color: card.usable ? Theme.colors.textTertiary : Theme.colors.dangerText
-                                            font.pixelSize: Theme.type.caption.size
-                                            wrapMode: Text.Wrap
-                                            maximumLineCount: 3
-                                            elide: Text.ElideRight
-                                        }
-
-                                        Text {
-                                            Layout.fillWidth: true
-                                            visible: card.usable
-                                            textFormat: Text.PlainText
-                                            text: card.modelData.app !== "" ? card.modelData.app : qsTr("No game linked")
-                                            color: Theme.colors.textTertiary
-                                            font.pixelSize: Theme.type.caption.size
-                                            elide: Text.ElideRight
-
-                                            Binding on font.family {
-                                                when: card.modelData.app !== ""
-                                                value: Theme.type.monoFamily
-                                            }
-                                        }
-
-                                        Text {
-                                            objectName: "patchedBy"
-                                            Layout.fillWidth: true
-                                            visible: card.usable && (card.modelData.patchedBy ?? []).length > 0
-                                            textFormat: Text.PlainText
-                                            text: qsTr("Patched by %1").arg((card.modelData.patchedBy ?? [])
-                                                                            .join(qsTr(", ", "list separator")))
-                                            color: Theme.colors.textTertiary
-                                            font.pixelSize: Theme.type.caption.size
-                                            wrapMode: Text.Wrap
-                                            maximumLineCount: 2
-                                            elide: Text.ElideRight
-                                        }
-
-                                        Button {
-                                            objectName: "profileDraft"
-                                            Layout.fillWidth: true
-                                            visible: (McpServer.draftProfiles[card.modelData.id] ?? "") !== ""
-                                            small: true
-                                            tone: "secondary"
-                                            iconName: "bot"
-                                            text: qsTr("%1's draft").arg(McpServer.draftProfiles[card.modelData.id] ?? "")
-                                            toolTip: qsTr("See what %1 changed").arg(McpServer.draftProfiles[card.modelData.id] ?? "")
-                                            onClicked: DeviceManager.openDraftPreview("profile:" + card.modelData.id)
-                                        }
-
-                                        StatusPill {
-                                            visible: card.usable && card.modelData.warnings > 0
-                                            tone: "warn"
-                                            text: qsTr("%n warning(s)", "", card.modelData.warnings)
-                                        }
-
-                                        StatusPill {
-                                            objectName: "conflicts"
-                                            visible: card.usable && (card.modelData.conflicts ?? []).length > 0
-                                            tone: "warn"
-                                            text: visible ? page.conflictText(card.modelData.conflicts) : ""
-                                        }
-
-                                        StatusPill {
-                                            objectName: "userPatchProblem"
-                                            visible: (card.modelData.userPatchProblem ?? "") !== ""
-                                            tone: "warn"
-                                            text: card.modelData.userPatchProblem ?? ""
-                                        }
-
-                                        Item {
-                                            Layout.preferredHeight: Theme.space.sm
-                                        }
-
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            spacing: Theme.space.xs
-
-                                            Button {
-                                                id: useButton
-
-                                                objectName: "useProfile"
-                                                visible: card.usable
-                                                enabled: page.mirrors.length > 1
-                                                         || (page.mirrors.length === 1 && card.users.length === 0)
-                                                small: true
-                                                tone: card.users.length > 0 ? "secondary" : "primary"
-                                                text: page.mirrors.length === 1 ? qsTr("Use on %1").arg(page.mirrors[0].name) : qsTr("Use on…")
-                                                toolTip: page.mirrors.length === 0 ? qsTr("Start mirroring a phone first") : ""
-                                                onClicked: {
-                                                    if (page.mirrors.length === 1)
-                                                        DeviceManager.useProfile(page.mirrors[0].serial, card.modelData.id)
-                                                    else
-                                                        deviceMenu.open()
-                                                }
-
-                                                Menu {
-                                                    id: deviceMenu
-
-                                                    y: useButton.height + Theme.space.xs
-
-                                                    Instantiator {
-                                                        model: page.mirrors
-
-                                                        delegate: MenuItem {
-                                                            required property var modelData
-
-                                                            choice: true
-                                                            chosen: modelData.profileId === card.modelData.id
-                                                            text: modelData.name
-                                                            onTriggered: DeviceManager.useProfile(modelData.serial, card.modelData.id)
-                                                        }
-
-                                                        onObjectAdded: (index, object) => deviceMenu.insertItem(index, object as Item)
-                                                        onObjectRemoved: (index, object) => deviceMenu.removeItem(object as Item)
-                                                    }
-                                                }
-                                            }
-
-                                            Button {
-                                                objectName: "duplicate"
-                                                visible: card.usable
-                                                small: true
-                                                tone: "ghost"
-                                                iconName: "copy"
-                                                text: card.readOnly ? qsTr("Copy to mine") : qsTr("Duplicate")
-                                                onClicked: page.duplicate(card.modelData)
-                                            }
-
-                                            Button {
-                                                visible: !card.usable && !card.readOnly
-                                                small: true
-                                                tone: "ghost"
-                                                iconName: "folder-open"
-                                                text: qsTr("Show in folder")
-                                                onClicked: ProfileLibrary.reveal(card.modelData.id)
-                                            }
-
-                                            Button {
-                                                visible: !card.usable && !card.readOnly
-                                                small: true
-                                                tone: "ghost"
-                                                iconName: "trash-2"
-                                                text: qsTr("Delete…")
-                                                onClicked: page.confirmRemoval(card.modelData)
-                                            }
-
-                                            Item {
-                                                Layout.fillWidth: true
-                                            }
-
-                                            Button {
-                                                id: moreButton
-
-                                                objectName: "profileMore"
-
-                                                function openAt(source: Item, at: point) {
-                                                    const spot = source.mapToItem(moreButton, at.x, at.y)
-                                                    moreMenu.x = spot.x
-                                                    moreMenu.y = spot.y
-                                                    moreMenu.open()
-                                                }
-
-                                                visible: card.usable
-                                                small: true
-                                                tone: "ghost"
-                                                iconName: "ellipsis"
-                                                toolTip: qsTr("More")
-                                                onClicked: {
-                                                    moreMenu.x = moreButton.width - moreMenu.width
-                                                    moreMenu.y = moreButton.height + Theme.space.xs
-                                                    moreMenu.open()
-                                                }
-
-                                                Menu {
-                                                    id: moreMenu
-
-                                                    Instantiator {
-                                                        model: card.usable && !card.readOnly ? page.runningApps(card.modelData.app) : []
-
-                                                        delegate: MenuItem {
-                                                            required property string modelData
-
-                                                            iconName: "link"
-                                                            text: qsTr("Link to %1").arg(modelData)
-                                                            onTriggered: page.link(card.modelData, modelData)
-                                                        }
-
-                                                        onObjectAdded: (index, object) => moreMenu.insertItem(index, object as Item)
-                                                        onObjectRemoved: (index, object) => moreMenu.removeItem(object as Item)
-                                                    }
-
-                                                    MenuItem {
-                                                        visible: card.usable && !card.readOnly && card.modelData.app !== ""
-                                                        iconName: "unlink"
-                                                        text: qsTr("Unlink from %1").arg(card.modelData.app)
-                                                        onTriggered: page.link(card.modelData, "")
-                                                    }
-
-                                                    MenuSeparator {
-                                                        visible: card.usable && !card.readOnly
-                                                                 && (card.modelData.app !== ""
-                                                                     || page.runningApps(card.modelData.app).length > 0)
-                                                    }
-
-                                                    MenuItem {
-                                                        objectName: "renameProfile"
-                                                        visible: !card.readOnly
-                                                        iconName: "pencil"
-                                                        text: qsTr("Rename…")
-                                                        onTriggered: page.startRename(card.modelData)
-                                                    }
-
-                                                    MenuItem {
-                                                        objectName: "visionResources"
-                                                        iconName: "target"
-                                                        text: qsTr("Vision resources…")
-                                                        onTriggered: {
-                                                            const problem = DeviceManager.openVisionWorkbench("", card.modelData.id)
-                                                            if (problem !== "")
-                                                                page.notify(problem, "warn")
-                                                        }
-                                                    }
-
-                                                    MenuItem {
-                                                        objectName: "editLogic"
-                                                        iconName: "code-xml"
-                                                        text: qsTr("Edit logic…")
-                                                        onTriggered: {
-                                                            const problem = DeviceManager.openLogic(card.modelData.id)
-                                                            if (problem !== "")
-                                                                page.notify(problem, "warn")
-                                                        }
-                                                    }
-
-                                                    MenuItem {
-                                                        iconName: "share"
-                                                        text: qsTr("Export…")
-                                                        onTriggered: page.startExport(card.modelData)
-                                                    }
-
-                                                    MenuItem {
-                                                        objectName: "restoreOriginal"
-                                                        visible: card.readOnly && card.modelData.userPatch === true
-                                                        iconName: "rotate-ccw"
-                                                        text: qsTr("Restore original…")
-                                                        onTriggered: page.confirmRestore(card.modelData)
-                                                    }
-
-                                                    MenuItem {
-                                                        visible: !card.readOnly
-                                                        iconName: "folder-open"
-                                                        text: qsTr("Show in folder")
-                                                        onTriggered: ProfileLibrary.reveal(card.modelData.id)
-                                                    }
-
-                                                    MenuSeparator {
-                                                        visible: profileExtensionItems.count > 0
-                                                    }
-
-                                                    UiCardMenuItems {
-                                                        id: profileExtensionItems
-
-                                                        menu: moreMenu
-                                                        before: dangerSeparator
-                                                        kind: "profile"
-                                                        target: card.modelData.id
-                                                        targetName: card.modelData.name
-                                                    }
-
-                                                    MenuSeparator {
-                                                        id: dangerSeparator
-
-                                                        visible: !card.readOnly
-                                                    }
-
-                                                    MenuItem {
-                                                        visible: !card.readOnly
-                                                        iconName: "trash-2"
-                                                        danger: true
-                                                        text: qsTr("Delete…")
-                                                        onTriggered: page.confirmRemoval(card.modelData)
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        Item {
-                                            Layout.preferredHeight: Theme.space.md
-                                        }
+                                    Button {
+                                        tiny: true
+                                        tone: "ghost"
+                                        danger: true
+                                        iconName: "trash"
+                                        text: qsTr("Delete")
+                                        onClicked: page.confirmRemoval(card.modelData)
                                     }
                                 }
                             }
@@ -1332,213 +1216,268 @@ Item {
         }
     }
 
-    Rectangle {
+    Item {
         id: detail
 
         readonly property var entry: page.chosenEntry
         readonly property var users: detail.entry !== null ? page.usersOf(detail.entry.id) : []
+        readonly property var others: detail.entry !== null ? page.mirrors.filter(mirror => mirror.profileId !== detail.entry.id) : []
         readonly property var stats: detail.entry !== null ? ProfileLibrary.stats[detail.entry.id] ?? ({}) : ({})
         readonly property var editOn: detail.users.length > 0 ? detail.users[0]
                                       : page.mirrors.length > 0 ? page.mirrors[0] : null
+        readonly property bool usable: detail.entry !== null && detail.entry.error === ""
+        readonly property string draftBy: detail.entry !== null ? McpServer.draftProfiles[detail.entry.id] ?? "" : ""
 
         objectName: "profileDetail"
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        width: Theme.size.detailIsland
+        width: Theme.size.profileDetail
         visible: page.detailShown
-        color: Theme.glass.card
-        topRightRadius: Theme.radius.xl
-        bottomRightRadius: Theme.radius.xl
 
         Rectangle {
             width: Theme.size.stroke
             height: parent.height
-            color: Theme.colors.strokeSubtle
+            color: Theme.glass.divider
         }
 
         Flickable {
             anchors.fill: parent
-            anchors.bottomMargin: detailActions.height + Theme.space.lg
-            contentHeight: detailColumn.implicitHeight + Theme.space.lg
+            anchors.leftMargin: Theme.size.profileDetailPad
+            anchors.rightMargin: Theme.size.profileDetailPad
+            anchors.topMargin: Theme.size.profileDetailPad
+            anchors.bottomMargin: detailActions.height + Theme.size.profileDetailPad + Theme.space.md
+            contentHeight: detailColumn.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
             clip: true
 
             T.ScrollBar.vertical: ScrollBar {}
 
-            ColumnLayout {
+            Column {
                 id: detailColumn
 
-                x: Theme.space.lg
-                y: Theme.space.lg
-                width: parent.width - 2 * Theme.space.lg
-                spacing: Theme.space.md
+                width: parent.width
+                spacing: Theme.space.md + Theme.space.xxs
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.size.detailPreview
+                Thumb {
+                    width: parent.width
+                    height: Theme.size.profileDetailThumb
                     radius: Theme.radius.lg
-                    color: Theme.glass.well
+                    visible: detail.usable
+                    entry: detail.entry
+                }
 
-                    MappingPreview {
-                        anchors.centerIn: parent
-                        scale: Theme.size.detailPreview / Theme.size.previewShort * 0.85
-                        visible: detail.entry !== null && detail.entry.error === ""
-                        markers: detail.entry !== null ? detail.entry.markers : []
-                        portrait: detail.entry !== null && detail.entry.portrait
+                Column {
+                    width: parent.width
+
+                    Item {
+                        width: parent.width
+                        height: detailMore.height
+
+                        Text {
+                            objectName: "profileDetailName"
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - detailMore.width - Theme.space.sm
+                            textFormat: Text.PlainText
+                            text: detail.entry !== null ? detail.entry.displayName ?? detail.entry.name : ""
+                            elide: Text.ElideRight
+                            color: Theme.colors.textPrimary
+                            font: Theme.type.title.font
+                        }
+
+                        Button {
+                            id: detailMore
+
+                            objectName: "profileMore"
+                            anchors.right: parent.right
+                            small: true
+                            tone: "ghost"
+                            iconName: "dots"
+                            description: qsTr("More")
+                            toolTip: description
+                            enabled: detail.entry !== null
+                            onClicked: page.openMenu(detail.entry, detailMore, Qt.point(detailMore.width, detailMore.height))
+                        }
+                    }
+
+                    Text {
+                        width: parent.width
+                        topPadding: Theme.space.xxs + Theme.size.stroke
+                        textFormat: Text.PlainText
+                        text: detail.entry !== null ? (detail.usable ? page.detailText(detail.entry)
+                                                                     : detail.entry.error) : ""
+                        wrapMode: Text.Wrap
+                        color: detail.usable ? Theme.colors.textTertiary : Theme.colors.dangerText
+                        font: Theme.type.cap.font
                     }
                 }
 
-                RowLayout {
-                    Layout.fillWidth: true
+                LabelRow {
+                    visible: page.mirrors.length > 0 && detail.usable
+                    label: qsTr("Apply to")
+
+                    Repeater {
+                        model: detail.users
+
+                        delegate: Chip {
+                            required property var modelData
+
+                            objectName: "detailUsedOn"
+                            anchors.verticalCenter: parent.verticalCenter
+                            tone: "accent"
+                            iconName: "phone"
+                            text: modelData.name
+                        }
+                    }
+
+                    Repeater {
+                        model: detail.others
+
+                        delegate: Button {
+                            required property var modelData
+
+                            objectName: "detailUseOn"
+                            anchors.verticalCenter: parent.verticalCenter
+                            tiny: true
+                            text: qsTr("Apply to %1").arg(modelData.name)
+                            onClicked: DeviceManager.useProfile(modelData.serial, detail.entry.id)
+                        }
+                    }
+                }
+
+                LabelRow {
+                    visible: detail.usable
+                    label: qsTr("Linked game")
 
                     Text {
-                        objectName: "profileDetailName"
-                        Layout.fillWidth: true
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - linkButton.width - parent.spacing
                         textFormat: Text.PlainText
-                        text: detail.entry !== null ? detail.entry.displayName ?? detail.entry.name : ""
-                        elide: Text.ElideRight
-                        color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.title.size
-                        font.weight: Theme.type.title.weight
+                        text: detail.entry !== null && detail.entry.app !== "" ? detail.entry.app : qsTr("No game linked")
+                        elide: Text.ElideMiddle
+                        color: Theme.colors.textSecondary
+                        font: detail.entry !== null && detail.entry.app !== "" ? Theme.type.monoSmall.font : Theme.type.small.font
                     }
 
                     Button {
-                        id: detailMore
+                        id: linkButton
 
+                        objectName: "detailLink"
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: detail.entry !== null && !detail.entry.readOnly
+                        tiny: true
                         tone: "ghost"
-                        small: true
-                        iconName: "ellipsis"
-                        toolTip: qsTr("More")
-                        onClicked: detailMenu.open()
+                        iconName: "pencil"
+                        description: qsTr("Change the linked game")
+                        toolTip: description
+                        onClicked: linkMenu.popup(linkButton, 0, linkButton.height)
 
                         Menu {
-                            id: detailMenu
+                            id: linkMenu
 
-                            x: detailMore.width - width
-                            y: detailMore.height + Theme.space.xs
+                            Instantiator {
+                                model: detail.entry !== null ? page.runningApps(detail.entry.app) : []
 
-                            MenuItem {
-                                visible: detail.entry !== null && detail.entry.readOnly !== true
-                                iconName: "pencil"
-                                text: qsTr("Rename…")
-                                onTriggered: page.startRename(detail.entry)
+                                delegate: MenuItem {
+                                    id: linkItem
+
+                                    required property string modelData
+
+                                    iconName: "link"
+                                    text: qsTr("Link to %1").arg(linkItem.modelData)
+                                    onTriggered: page.link(detail.entry, linkItem.modelData)
+                                }
+
+                                onObjectAdded: (index, object) => linkMenu.insertItem(index, object as Item)
+                                onObjectRemoved: (index, object) => linkMenu.removeItem(object as Item)
                             }
 
                             MenuItem {
-                                iconName: "folder-open"
-                                text: qsTr("Show in folder")
-                                onTriggered: ProfileLibrary.reveal(detail.entry.id)
+                                enabled: detail.entry !== null && detail.entry.app !== ""
+                                iconName: "unlink"
+                                text: qsTr("Unlink the game")
+                                onTriggered: page.link(detail.entry, "")
                             }
+                        }
+                    }
+                }
 
-                            MenuSeparator {
-                                visible: detail.entry !== null && detail.entry.readOnly !== true
-                            }
+                LabelRow {
+                    objectName: "patchedBy"
+                    visible: detail.usable && (detail.entry.patchedBy ?? []).length > 0
+                    label: qsTr("Patches")
 
-                            MenuItem {
-                                visible: detail.entry !== null && detail.entry.readOnly !== true
-                                iconName: "trash-2"
-                                danger: true
-                                text: qsTr("Delete…")
-                                onTriggered: page.confirmRemoval(detail.entry)
-                            }
+                    Repeater {
+                        model: detail.entry !== null ? detail.entry.patchedBy ?? [] : []
+
+                        delegate: Chip {
+                            required property string modelData
+                            required property int index
+
+                            anchors.verticalCenter: parent.verticalCenter
+                            iconName: "puzzle"
+                            text: (detail.entry.patchCounts ?? [])[index] !== undefined
+                                  ? qsTr("%1 · %n change(s)", "", (detail.entry.patchCounts ?? [])[index]).arg(modelData)
+                                  : modelData
                         }
                     }
                 }
 
                 Text {
-                    Layout.fillWidth: true
-                    Layout.topMargin: -Theme.space.sm
+                    objectName: "userEdits"
+                    width: parent.width
+                    visible: detail.entry !== null && detail.entry.readOnly && (detail.entry.userEdits ?? 0) > 0
                     textFormat: Text.PlainText
-                    text: detail.entry !== null ? (detail.entry.error === "" ? page.describe(detail.entry)
-                                                                             : detail.entry.error) : ""
-                    color: detail.entry !== null && detail.entry.error !== "" ? Theme.colors.dangerText
-                                                                              : Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
+                    text: detail.entry !== null ? qsTr("From %1 · %2 · you changed %n item(s)", "", detail.entry.userEdits ?? 0)
+                                                  .arg(detail.entry.extensionName ?? "").arg(detail.entry.version ?? "") : ""
                     wrapMode: Text.Wrap
+                    color: Theme.colors.accentText
+                    font: Theme.type.cap.font
                 }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: page.mirrors.length > 0
-                    spacing: Theme.space.sm
-
-                    Text {
-                        Layout.preferredWidth: Theme.size.detailLabel
-                        textFormat: Text.PlainText
-                        text: qsTr("Apply to")
-                        color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.caption.size
-                    }
-
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: Theme.space.xs
-
-                        Repeater {
-                            model: page.mirrors
-
-                            delegate: Button {
-                                required property var modelData
-
-                                objectName: "detailUseOn"
-                                small: true
-                                tone: detail.entry !== null && modelData.profileId === detail.entry.id ? "primary"
-                                                                                                        : "secondary"
-                                text: modelData.name
-                                enabled: detail.entry !== null && detail.entry.error === ""
-                                onClicked: DeviceManager.useProfile(modelData.serial, detail.entry.id)
-                            }
-                        }
-                    }
+                InlineAlert {
+                    width: parent.width
+                    visible: detail.usable && ((detail.entry.conflicts ?? []).length > 0
+                                               || (detail.entry.userPatchProblem ?? "") !== "")
+                    tone: "warn"
+                    compact: true
+                    title: detail.entry === null ? ""
+                           : (detail.entry.conflicts ?? []).length > 0 ? page.conflictText(detail.entry.conflicts)
+                           : detail.entry.userPatchProblem ?? ""
                 }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.space.sm
-
-                    Text {
-                        Layout.preferredWidth: Theme.size.detailLabel
-                        textFormat: Text.PlainText
-                        text: qsTr("Linked game")
-                        color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.caption.size
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                        text: detail.entry !== null && detail.entry.app !== "" ? detail.entry.app : qsTr("No game linked")
-                        elide: Text.ElideMiddle
-                        color: Theme.colors.textPrimary
-                        font.family: Theme.type.monoFamily
-                        font.pixelSize: Theme.type.caption.size
-                    }
+                InlineAlert {
+                    width: parent.width
+                    visible: detail.draftBy !== ""
+                    tone: "info"
+                    compact: true
+                    iconName: "sparkles"
+                    title: qsTr("%1's draft, not in effect yet").arg(detail.draftBy)
+                    actionText: qsTr("See the changes")
+                    onActionTriggered: DeviceManager.openDraftPreview("profile:" + detail.entry.id)
                 }
 
-                GlassPanel {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: sections.implicitHeight + 2 * Theme.space.xs
-                    level: GlassPanel.Card
-                    radius: Theme.radius.lg
+                Card {
+                    width: parent.width
+                    visible: detail.usable
+                    topPadding: Theme.space.xs
+                    bottomPadding: Theme.space.xs
+                    leftPadding: Theme.space.sm - Theme.space.xxs
+                    rightPadding: Theme.space.sm - Theme.space.xxs
 
                     Column {
-                        id: sections
-
-                        x: Theme.space.xs
-                        y: Theme.space.xs
-                        width: parent.width - 2 * x
+                        width: parent.width
 
                         DetailRow {
                             objectName: "detailPicture"
                             iconName: "image"
                             title: qsTr("Picture")
                             note: detail.entry === null ? ""
-                                  : [qsTr("%n control(s)", "", detail.entry.controls ?? 0),
-                                     (detail.entry.conflicts ?? []).length > 0 ? page.conflictText(detail.entry.conflicts) : ""]
+                                  : [qsTr("%n key(s)", "", detail.entry.controls ?? 0),
+                                     (detail.entry.conflicts ?? []).length > 0
+                                     ? qsTr("%n conflict(s)", "", (detail.entry.conflicts ?? []).length) : ""]
                                       .filter(part => part !== "").join(" · ")
                             warn: detail.entry !== null && (detail.entry.conflicts ?? []).length > 0
-                            enabled: detail.entry !== null && detail.entry.error === ""
                             onClicked: page.edit(detail.entry, detail.editOn)
                         }
 
@@ -1550,11 +1489,7 @@ Item {
                                   : [qsTr("%n file(s)", "", detail.stats.logicFiles),
                                      detail.stats.logicChanged > 0 ? qsTr("%n changed", "", detail.stats.logicChanged) : ""]
                                       .filter(part => part !== "").join(" · ")
-                            onClicked: {
-                                const problem = DeviceManager.openLogic(detail.entry.id)
-                                if (problem !== "")
-                                    page.notify(problem, "warn")
-                            }
+                            onClicked: page.openLogic(detail.entry)
                         }
 
                         DetailRow {
@@ -1562,11 +1497,7 @@ Item {
                             iconName: "scan"
                             title: qsTr("Vision")
                             note: detail.stats.resources === undefined ? "" : qsTr("%n resource(s)", "", detail.stats.resources)
-                            onClicked: {
-                                const problem = DeviceManager.openVisionWorkbench("", detail.entry.id)
-                                if (problem !== "")
-                                    page.notify(problem, "warn")
-                            }
+                            onClicked: page.openVision(detail.entry)
                         }
                     }
                 }
@@ -1578,7 +1509,8 @@ Item {
 
             anchors.left: parent.left
             anchors.bottom: parent.bottom
-            anchors.margins: Theme.space.lg
+            anchors.leftMargin: Theme.size.profileDetailPad
+            anchors.bottomMargin: Theme.size.devicesPadV - Theme.space.sm
             spacing: Theme.space.sm
 
             Button {
@@ -1587,15 +1519,16 @@ Item {
                 small: true
                 iconName: "pencil"
                 text: qsTr("Edit")
-                enabled: detail.entry !== null && detail.entry.error === ""
+                enabled: detail.usable
                 onClicked: page.edit(detail.entry, detail.editOn)
             }
 
             Button {
+                objectName: "duplicate"
                 small: true
                 iconName: "copy"
                 text: detail.entry !== null && detail.entry.readOnly === true ? qsTr("Copy to mine") : qsTr("Duplicate")
-                enabled: detail.entry !== null && detail.entry.error === ""
+                enabled: detail.usable
                 onClicked: page.duplicate(detail.entry)
             }
 
@@ -1603,68 +1536,122 @@ Item {
                 small: true
                 iconName: "share"
                 text: qsTr("Export…")
-                enabled: detail.entry !== null && detail.entry.error === ""
+                enabled: detail.usable
                 onClicked: page.startExport(detail.entry)
             }
         }
     }
 
-    component DetailRow: T.AbstractButton {
-        id: row
+    Menu {
+        id: cardMenu
 
-        property string iconName
-        property string title
-        property string note
-        property bool warn: false
+        property var entry: null
+        readonly property bool usable: cardMenu.entry !== null && cardMenu.entry.error === ""
+        readonly property bool mine: cardMenu.entry !== null && cardMenu.entry.readOnly !== true
 
-        width: parent ? parent.width : 0
-        implicitHeight: Theme.size.componentRow
-        hoverEnabled: true
-        opacity: enabled ? 1 : Theme.disabledOpacity
-        Accessible.name: row.title
+        objectName: "profileMenu"
 
-        background: Rectangle {
-            radius: Theme.radius.md
-            color: row.hovered ? Theme.colors.stateHover : "transparent"
+        Instantiator {
+            model: cardMenu.usable ? page.mirrors : []
+
+            delegate: MenuItem {
+                id: useItem
+
+                required property var modelData
+
+                objectName: "useProfile"
+                choice: true
+                chosen: useItem.modelData.profileId === cardMenu.entry.id
+                text: qsTr("Use on %1").arg(useItem.modelData.name)
+                onTriggered: DeviceManager.useProfile(useItem.modelData.serial, cardMenu.entry.id)
+            }
+
+            onObjectAdded: (index, object) => cardMenu.insertItem(index, object as Item)
+            onObjectRemoved: (index, object) => cardMenu.removeItem(object as Item)
         }
 
-        contentItem: RowLayout {
-            spacing: Theme.space.sm + Theme.space.xxs
+        MenuSeparator {
+            visible: cardMenu.usable && page.mirrors.length > 0
+        }
 
-            Tile {
-                Layout.leftMargin: Theme.space.sm
-                iconName: row.iconName
-            }
+        MenuItem {
+            objectName: "renameProfile"
+            visible: cardMenu.mine
+            iconName: "pencil"
+            text: qsTr("Rename…")
+            onTriggered: page.startRename(cardMenu.entry)
+        }
 
-            Column {
-                Layout.fillWidth: true
+        MenuItem {
+            objectName: "visionResources"
+            visible: cardMenu.usable
+            iconName: "scan"
+            text: qsTr("Vision resources…")
+            onTriggered: page.openVision(cardMenu.entry)
+        }
 
-                Text {
-                    width: parent.width
-                    textFormat: Text.PlainText
-                    text: row.title
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Theme.type.label.weight
-                }
+        MenuItem {
+            objectName: "editLogic"
+            visible: cardMenu.usable
+            iconName: "workflow"
+            text: qsTr("Edit logic…")
+            onTriggered: page.openLogic(cardMenu.entry)
+        }
 
-                Text {
-                    width: parent.width
-                    visible: text !== ""
-                    textFormat: Text.PlainText
-                    text: row.note
-                    elide: Text.ElideRight
-                    color: row.warn ? Theme.colors.warningText : Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                }
-            }
+        MenuItem {
+            visible: cardMenu.usable
+            iconName: "share"
+            text: qsTr("Export…")
+            onTriggered: page.startExport(cardMenu.entry)
+        }
 
-            Icon {
-                Layout.rightMargin: Theme.space.sm
-                name: "chevron-right"
-                size: Theme.size.iconSmall
-                color: Theme.colors.textTertiary
-            }
+        MenuItem {
+            objectName: "restoreOriginal"
+            visible: cardMenu.entry !== null && cardMenu.entry.readOnly && cardMenu.entry.userPatch === true
+            iconName: "undo"
+            text: qsTr("Restore original…")
+            onTriggered: page.confirmRestore(cardMenu.entry)
+        }
+
+        MenuItem {
+            visible: cardMenu.mine
+            iconName: "folder"
+            text: qsTr("Show in folder")
+            onTriggered: ProfileLibrary.reveal(cardMenu.entry.id)
+        }
+
+        MenuItem {
+            iconName: "folder"
+            text: qsTr("Open the profiles folder")
+            onTriggered: ProfileLibrary.openFolder()
+        }
+
+        MenuSeparator {
+            visible: profileExtensionItems.count > 0
+        }
+
+        UiCardMenuItems {
+            id: profileExtensionItems
+
+            menu: cardMenu
+            before: dangerSeparator
+            kind: "profile"
+            target: cardMenu.entry !== null ? cardMenu.entry.id : ""
+            targetName: cardMenu.entry !== null ? cardMenu.entry.name : ""
+        }
+
+        MenuSeparator {
+            id: dangerSeparator
+
+            visible: cardMenu.mine
+        }
+
+        MenuItem {
+            visible: cardMenu.mine
+            iconName: "trash"
+            danger: true
+            text: qsTr("Delete")
+            onTriggered: page.confirmRemoval(cardMenu.entry)
         }
     }
 
@@ -1700,30 +1687,6 @@ Item {
                 return
             page.converting = page.converting.filter(each => each !== ticket)
             page.showImport(result)
-        }
-    }
-
-    Dialog {
-        id: removeDialog
-
-        property string profileId
-        property string profileName
-
-        title: qsTr("Delete %1?").arg(removeDialog.profileName)
-        acceptText: qsTr("Delete")
-        danger: true
-        onAccepted: {
-            if (!ProfileLibrary.remove(removeDialog.profileId))
-                page.failure = qsTr("Could not delete %1.").arg(removeDialog.profileName)
-        }
-
-        Text {
-            width: parent.width
-            textFormat: Text.PlainText
-            text: qsTr("The file moves to the Recycle Bin. Phones using this profile stop using it.")
-            color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.body.size
-            wrapMode: Text.Wrap
         }
     }
 
@@ -1825,22 +1788,23 @@ Item {
                 target: function() { return tour.findItem(page, "profileCard") },
                 optional: true,
                 title: qsTr("A profile card"),
-                text: qsTr("The card tells which game the profile is for, which phone is using it and whether "
-                           + "something needs fixing.")
+                text: qsTr("The card shows the game's picture with the keys on it, which phone is using it and "
+                           + "whether something needs fixing. Click it to see it on the right.")
             },
             {
-                target: function() { return tour.findItem(page, "useProfile") },
+                target: function() { return tour.findItem(page, "profileDetail") },
                 optional: true,
                 title: qsTr("Use it on a phone"),
-                text: qsTr("Use puts the profile on a phone that is mirroring. A profile linked to a game comes on "
-                           + "by itself when the game opens.")
+                text: qsTr("Apply puts the profile on a phone that is mirroring. Picture, Logic and Vision open the "
+                           + "editor right where you want to work. A profile linked to a game comes on by itself "
+                           + "when the game opens.")
             },
             {
                 target: function() { return tour.findItem(page, "profileMore") },
                 optional: true,
                 title: qsTr("More for a profile"),
-                text: qsTr("Linking a game, vision resources, editing logic, exporting, restoring the original and "
-                           + "deleting are in this menu.")
+                text: qsTr("Renaming, exporting, restoring the original and deleting are in this menu; right-clicking "
+                           + "a card opens it too.")
             },
             {
                 target: function() { return tour.findItem(page, "importProfile") },

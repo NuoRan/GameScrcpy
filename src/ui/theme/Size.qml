@@ -313,6 +313,45 @@ QtObject {
     final readonly property int openingCard: 360
     final readonly property int skeletonLine: 14
     final readonly property int skeletonPicture: 110
+    final readonly property int detailPageMin: 900
+    final readonly property int profileDetail: 372
+    final readonly property int profileDetailPad: 18
+    final readonly property int profileCardMin: 240
+    final readonly property int profileThumb: 116
+    final readonly property int profileDetailThumb: 190
+    final readonly property int profileDetailLabel: 64
+    final readonly property int profileSearch: 230
+    final readonly property int inUseName: 96
+    final readonly property int deletedList: 880
+    final readonly property int deletedThumbWidth: 120
+    final readonly property int deletedThumbHeight: 64
+    final readonly property int newProfileDialog: 860
+    final readonly property int newProfileNav: 170
+    final readonly property int newProfileSide: 260
+    final readonly property int newProfileBody: 500
+    final readonly property int templateThumb: 84
+    final readonly property int wishField: 84
+    final readonly property int taskDetail: 400
+    final readonly property int taskPhoneRow: 38
+    final readonly property int taskLabel: 70
+    final readonly property int taskTime: 82
+    final readonly property int taskChoice: 120
+    final readonly property int runColumn: 110
+    final readonly property int runDuration: 70
+    final readonly property real runNameShare: 0.45
+    final readonly property int newTaskDialog: 600
+    final readonly property int taskRunsDialog: 560
+    final readonly property int runRecords: 420
+    final readonly property int runFrameWidth: 150
+    final readonly property int runFrameHeight: 68
+    final readonly property int stepThumbWidth: 54
+    final readonly property int stepThumbHeight: 30
+    final readonly property int extensionCard: 230
+    final readonly property int extensionCardHeight: 206
+    final readonly property int extensionDescription: 34
+    final readonly property int extensionDescriptionLine: 17
+    final readonly property int extensionDetails: 600
+    final readonly property int detailsLine: 19
 
     final readonly property int mirrorBar: 40
     final readonly property int capsule: 44

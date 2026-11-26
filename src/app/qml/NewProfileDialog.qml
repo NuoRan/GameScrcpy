@@ -46,17 +46,14 @@ Dialog {
                                             openaiResponses: qsTr("OpenAI Responses"),
                                             anthropic: qsTr("Anthropic") })
     readonly property string chosenService: services[serviceSelect.currentIndex] ?? "openai"
-    readonly property real tileWidth: Theme.size.previewLong + 2 * Theme.space.sm
-    readonly property real tileGap: Theme.space.sm + Theme.space.xxs
-    readonly property real middleWidth: 3 * tileWidth + 2 * tileGap
-    readonly property real sideGap: Theme.space.xl + Theme.space.xxs
-    readonly property real navWidth: Theme.size.fieldWidth
-    readonly property real sideWidth: Theme.size.fieldWidth + Theme.space.x5l
+    readonly property real sideGap: Theme.space.lg + Theme.space.xxs
+    readonly property real navWidth: Theme.size.newProfileNav
+    readonly property real sideWidth: Theme.size.newProfileSide
     readonly property real room: parent ? parent.width - 2 * Theme.space.xxl : 0
-    readonly property real wideWidth: navWidth + middleWidth + sideWidth + 2 * sideGap + leftPadding + rightPadding
-    readonly property bool narrow: room > 0 && room < wideWidth
-    readonly property real bodyLimit: (parent ? parent.height : 0) - 2 * Theme.space.x3l - implicitHeaderHeight
-                                      - implicitFooterHeight - topPadding - bottomPadding
+    readonly property bool narrow: room > 0 && room < Theme.size.newProfileDialog
+    readonly property real middleWidth: dialog.narrow ? scroller.width
+                                                      : scroller.width - navWidth - sideWidth - 2 * sideGap
+    readonly property real tileWidth: (dialog.middleWidth - 2 * Theme.space.sm) / 3
     readonly property string runningOn: mirrors.filter(mirror => game !== "" && mirror.app === game)
                                                .map(mirror => mirror.name).join(qsTr(", ", "list separator"))
     readonly property string problem: dialog.failure !== "" ? dialog.failure
@@ -190,8 +187,7 @@ Dialog {
     subtitle: [dialog.game, dialog.runningOn].filter(part => part !== "").join(" · ")
     iconName: "layers"
     tone: "orange"
-    implicitWidth: narrow ? Math.max(2 * tileWidth + tileGap, sideWidth, navWidth) + leftPadding + rightPadding
-                          : wideWidth
+    implicitWidth: Math.min(Theme.size.newProfileDialog, dialog.room > 0 ? dialog.room : Theme.size.newProfileDialog)
     onClosed: {
         if (dialog.drafting)
             AiProfileDraft.cancel()
@@ -210,16 +206,17 @@ Dialog {
     }
 
     footer: Item {
-        implicitHeight: buttons.implicitHeight + 2 * Theme.space.xl
+        implicitHeight: buttons.implicitHeight + Theme.size.dialogFootTop + Theme.size.dialogFootBottom
 
         Button {
             objectName: "redraft"
             anchors.left: parent.left
-            anchors.leftMargin: Theme.space.xxl
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: Theme.size.dialogPadding
+            y: Theme.size.dialogFootTop
             visible: dialog.source === "ai" && dialog.drafted
+            small: true
             tone: "ghost"
-            iconName: "refresh-cw"
+            iconName: "refresh"
             text: qsTr("Draft again")
             onClicked: AiProfileDraft.discard()
         }
@@ -228,12 +225,13 @@ Dialog {
             id: buttons
 
             anchors.right: parent.right
-            anchors.rightMargin: Theme.space.xxl
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.rightMargin: Theme.size.dialogPadding
+            y: Theme.size.dialogFootTop
             spacing: Theme.space.sm
 
             Button {
                 objectName: "reject"
+                small: true
                 text: qsTr("Cancel")
                 onClicked: dialog.reject()
             }
@@ -243,8 +241,9 @@ Dialog {
 
                 objectName: "accept"
                 visible: dialog.source === "template"
+                small: true
                 tone: "primary"
-                text: dialog.target !== null ? qsTr("Create and edit") : qsTr("Create")
+                text: dialog.target !== null && dialog.applyAfter ? qsTr("Create and edit") : qsTr("Create")
                 enabled: dialog.current !== null && nameField.text.trim() !== ""
                 onClicked: dialog.create()
             }
@@ -252,7 +251,8 @@ Dialog {
             Button {
                 objectName: "draftProfile"
                 visible: dialog.source === "ai" && !dialog.drafted
-                tone: dialog.drafting ? "default" : "primary"
+                small: true
+                tone: dialog.drafting ? "secondary" : "primary"
                 iconName: dialog.drafting ? "" : "sparkles"
                 text: dialog.drafting ? qsTr("Stop") : qsTr("Draft")
                 enabled: dialog.drafting || (wish.text.trim() !== "" && nameField.text.trim() !== "")
@@ -267,110 +267,48 @@ Dialog {
             Button {
                 objectName: "adoptDraft"
                 visible: dialog.source === "ai" && dialog.drafted
+                small: true
                 tone: "primary"
-                text: dialog.target !== null ? qsTr("Use and edit") : qsTr("Use this draft")
+                text: dialog.target !== null && dialog.applyAfter ? qsTr("Use and edit") : qsTr("Use this draft")
                 onClicked: dialog.adopt()
+            }
+
+            Button {
+                objectName: "installCommunity"
+                visible: dialog.source === "community"
+                small: true
+                tone: "primary"
+                text: qsTr("Install")
+                enabled: false
             }
         }
     }
 
-    component Field: Column {
-        id: field
-
-        required property string label
-
-        width: parent ? parent.width : implicitWidth
-        spacing: Theme.space.xs + Theme.space.xxs
-
-        Text {
-            textFormat: Text.PlainText
-            text: field.label
-            color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.label.size
-            font.weight: Theme.type.label.weight
-        }
+    component Label: Text {
+        width: parent ? parent.width : 0
+        textFormat: Text.PlainText
+        color: Theme.colors.textSecondary
+        font: Theme.type.cap.font
     }
 
-    component SourceItem: T.AbstractButton {
+    component SourceItem: ListRow {
         id: sourceItem
 
-        property string iconName
-        property bool current: false
         property string badge
 
         width: parent ? parent.width : implicitWidth
-        implicitHeight: Theme.size.listItem
-        leftPadding: Theme.space.sm + Theme.space.xxs
-        rightPadding: leftPadding
-        spacing: Theme.space.sm + Theme.space.xxs
-        hoverEnabled: true
+        height: Theme.size.settingCompact
         focusPolicy: Qt.StrongFocus
         opacity: enabled ? 1 : Theme.disabledOpacity
-        font.pixelSize: Theme.type.label.size
-        font.weight: current ? Font.DemiBold : Font.Normal
         Accessible.role: Accessible.PageTab
         Accessible.name: sourceItem.badge !== "" ? qsTr("%1 (%2)").arg(sourceItem.text).arg(sourceItem.badge)
                                                  : sourceItem.text
-        Accessible.selectable: true
-        Accessible.selected: current
         Keys.onReturnPressed: sourceItem.clicked()
         Keys.onEnterPressed: sourceItem.clicked()
 
-        contentItem: Item {
-            implicitHeight: sourceLabel.implicitHeight
-
-            Icon {
-                id: sourceIcon
-
-                anchors.verticalCenter: parent.verticalCenter
-                name: sourceItem.iconName
-                size: Theme.size.iconSmall
-                color: sourceItem.current ? Theme.colors.accentText : Theme.colors.textSecondary
-            }
-
-            Text {
-                id: sourceLabel
-
-                anchors.left: sourceIcon.right
-                anchors.leftMargin: sourceItem.spacing
-                anchors.right: sourceBadge.visible ? sourceBadge.left : parent.right
-                anchors.rightMargin: sourceBadge.visible ? Theme.space.xs : 0
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: sourceItem.text
-                font: sourceItem.font
-                elide: Text.ElideRight
-                color: sourceItem.current || sourceItem.hovered ? Theme.colors.textPrimary
-                                                                : Theme.colors.textSecondary
-            }
-
-            StatusPill {
-                id: sourceBadge
-
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                visible: sourceItem.badge !== ""
-                text: sourceItem.badge
-            }
-        }
-
-        background: Rectangle {
-            id: sourceFace
-
-            radius: Theme.radius.md
-            color: sourceItem.current ? Theme.glass.navPill : "transparent"
-
-            StateLayer {
-                anchors.fill: parent
-                radius: sourceFace.radius
-                hovered: sourceItem.hovered && !sourceItem.current
-                pressed: sourceItem.down
-            }
-
-            FocusRing {
-                visible: sourceItem.visualFocus
-                baseRadius: sourceFace.radius
-            }
+        Chip {
+            visible: sourceItem.badge !== ""
+            text: sourceItem.badge
         }
     }
 
@@ -378,8 +316,8 @@ Dialog {
         id: scroller
 
         width: dialog.availableWidth
+        implicitHeight: dialog.narrow ? Math.min(body.implicitHeight, Theme.size.newProfileBody) : Theme.size.newProfileBody
         height: implicitHeight
-        implicitHeight: dialog.bodyLimit > 0 ? Math.min(body.implicitHeight, dialog.bodyLimit) : body.implicitHeight
         contentWidth: width
         contentHeight: body.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
@@ -396,11 +334,11 @@ Dialog {
             Column {
                 objectName: "profileSources"
                 width: dialog.narrow ? body.width : dialog.navWidth
-                spacing: Theme.space.xxs
+                spacing: Theme.space.sm - Theme.space.xxs
 
                 SourceItem {
                     objectName: "sourceTemplate"
-                    iconName: "layout-grid"
+                    iconName: "layout"
                     text: qsTr("From a template")
                     current: dialog.source === "template" && !dialog.blankChosen
                     onClicked: dialog.chooseKind(false)
@@ -423,7 +361,8 @@ Dialog {
                     iconName: "github"
                     text: qsTr("Community profiles")
                     badge: qsTr("Coming soon")
-                    enabled: false
+                    current: dialog.source === "community"
+                    onClicked: dialog.source = "community"
                 }
 
                 SourceItem {
@@ -449,8 +388,8 @@ Dialog {
             Grid {
                 objectName: "templates"
                 visible: dialog.source === "template"
-                columns: dialog.narrow ? 2 : 3
-                spacing: dialog.tileGap
+                columns: 3
+                spacing: Theme.space.sm
 
                 Repeater {
                     model: dialog.templates
@@ -465,8 +404,8 @@ Dialog {
 
                         objectName: "templateTile"
                         width: dialog.tileWidth
-                        implicitHeight: implicitContentHeight + topPadding + bottomPadding
-                        padding: Theme.space.sm
+                        implicitHeight: Theme.size.templateThumb + tileLabel.implicitHeight
+                        padding: 0
                         hoverEnabled: true
                         focusPolicy: Qt.StrongFocus
                         Accessible.role: Accessible.RadioButton
@@ -485,93 +424,72 @@ Dialog {
                             dialog.create()
                         }
 
-                        background: Rectangle {
-                            id: face
-
-                            radius: Theme.radius.lg
-                            color: Theme.colors.bgRaised
-                            border.width: Theme.size.stroke
-                            border.color: tile.selected ? Theme.colors.accent
-                                                        : tile.hovered ? Theme.colors.strokeStrong : Theme.colors.strokeDefault
+                        background: Item {
+                            GlassPanel {
+                                anchors.fill: parent
+                                level: GlassPanel.Card
+                                radius: Theme.radius.lg
+                                hovered: tile.hovered
+                            }
 
                             Rectangle {
                                 anchors.fill: parent
-                                anchors.margins: -Theme.size.fieldGlow
+                                anchors.margins: -Theme.size.strokeBold
                                 visible: tile.selected
-                                radius: face.radius + Theme.size.fieldGlow
+                                radius: Theme.radius.lg + Theme.size.strokeBold
                                 color: "transparent"
-                                border.width: Theme.size.fieldGlow
-                                border.color: Theme.colors.accentSubtle
+                                border.width: Theme.size.strokeBold
+                                border.color: Theme.colors.accent
                             }
 
                             FocusRing {
                                 visible: tile.visualFocus
-                                baseRadius: face.radius
+                                baseRadius: Theme.radius.lg
                             }
                         }
 
                         contentItem: Column {
-                            spacing: Theme.space.sm
-
                             Item {
-                                width: parent.width
-                                height: Theme.size.previewShort
+                                width: tile.width
+                                height: Theme.size.templateThumb
 
                                 MappingPreview {
-                                    anchors.centerIn: parent
+                                    anchors.fill: parent
+                                    visible: !tile.blank
+                                    topOnly: true
+                                    radius: Theme.radius.lg
                                     markers: dialog.portrait ? tile.modelData.portraitMarkers : tile.modelData.markers
                                     portrait: dialog.portrait
                                 }
 
-                                Icon {
-                                    anchors.centerIn: parent
+                                Rectangle {
+                                    anchors.fill: parent
                                     visible: tile.blank
-                                    name: tile.modelData.icon
-                                    size: Theme.size.iconLarge
-                                    color: Theme.colors.textTertiary
+                                    topLeftRadius: Theme.radius.lg
+                                    topRightRadius: Theme.radius.lg
+                                    color: Theme.glass.well
+
+                                    Icon {
+                                        anchors.centerIn: parent
+                                        name: "plus"
+                                        color: Theme.colors.textTertiary
+                                    }
                                 }
                             }
 
-                            Item {
-                                width: parent.width
-                                height: Math.max(Theme.size.iconSmall, label.implicitHeight)
+                            Text {
+                                id: tileLabel
 
-                                Icon {
-                                    id: glyph
-
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    visible: !tile.blank
-                                    name: tile.modelData.icon
-                                    size: Theme.size.iconSmall
-                                    color: tile.selected ? Theme.colors.accentText : Theme.colors.textSecondary
-                                }
-
-                                Text {
-                                    id: label
-
-                                    anchors.left: tile.blank ? parent.left : glyph.right
-                                    anchors.leftMargin: tile.blank ? 0 : Theme.space.xs + Theme.space.xxs
-                                    anchors.right: count.left
-                                    anchors.rightMargin: Theme.space.xs
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    textFormat: Text.PlainText
-                                    text: tile.modelData.name
-                                    color: Theme.colors.textPrimary
-                                    font.pixelSize: Theme.type.label.size
-                                    font.weight: Theme.type.label.weight
-                                    elide: Text.ElideRight
-                                }
-
-                                Text {
-                                    id: count
-
-                                    anchors.right: parent.right
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    textFormat: Text.PlainText
-                                    text: qsTr("%n key(s)", "", tile.modelData.controls)
-                                    color: Theme.colors.textTertiary
-                                    font.pixelSize: Theme.type.caption.size
-                                }
+                                width: tile.width
+                                leftPadding: Theme.space.md - Theme.space.xxs
+                                rightPadding: Theme.space.md - Theme.space.xxs
+                                topPadding: Theme.space.sm
+                                bottomPadding: Theme.space.sm
+                                textFormat: Text.PlainText
+                                text: tile.modelData.name
+                                color: Theme.colors.textPrimary
+                                font: Theme.type.label.font
+                                elide: Text.ElideRight
                             }
                         }
                     }
@@ -579,163 +497,203 @@ Dialog {
             }
 
             Column {
+                objectName: "communitySource"
+                visible: dialog.source === "community"
+                width: dialog.middleWidth
+                spacing: Theme.space.md
+
+                Row {
+                    width: parent.width
+                    spacing: Theme.space.sm
+
+                    SearchField {
+                        width: parent.width - soonChip.width - parent.spacing
+                        enabled: false
+                        placeholderText: qsTr("Search profile packs on GitHub")
+                    }
+
+                    Chip {
+                        id: soonChip
+
+                        anchors.verticalCenter: parent.verticalCenter
+                        tone: "info"
+                        text: qsTr("Coming soon")
+                    }
+                }
+
+                Text {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                    text: qsTr("Profile packs shared on GitHub will be listed here with their repository, author, game "
+                               + "and stars. Before installing one you will see its keys and the permissions it needs.")
+                    color: Theme.colors.textSecondary
+                    font: Theme.type.small.font
+                }
+            }
+
+            Column {
                 objectName: "aiDraftSource"
                 visible: dialog.source === "ai"
-                width: dialog.narrow ? body.width : dialog.middleWidth
-                spacing: Theme.space.lg
+                width: dialog.middleWidth
+                spacing: Theme.space.md
 
-                Rectangle {
-                    objectName: "aiDraftSetup"
-                    visible: !AiProfileDraft.ready && !dialog.drafted
+                InlineAlert {
+                    objectName: "aiDraftSetupNote"
                     width: parent.width
-                    height: setupColumn.implicitHeight + 2 * Theme.space.md
-                    radius: Theme.radius.lg
-                    color: Theme.colors.bgRaised
-                    border.width: Theme.size.stroke
-                    border.color: Theme.colors.strokeDefault
+                    visible: !AiProfileDraft.ready && !dialog.drafted
+                    tone: "info"
+                    compact: true
+                    iconName: "sparkles"
+                    title: qsTr("Set up an AI model")
+                }
 
-                    Column {
-                        id: setupColumn
+                Card {
+                    objectName: "aiDraftSetup"
+                    width: parent.width
+                    visible: !AiProfileDraft.ready && !dialog.drafted
+                    padding: Theme.space.md + Theme.space.xxs
 
-                        x: Theme.space.md
-                        y: Theme.space.md
-                        width: parent.width - 2 * Theme.space.md
-                        spacing: Theme.space.md
+                    Grid {
+                        id: setupGrid
 
-                        Row {
-                            spacing: Theme.space.sm
+                        width: parent.width
+                        columns: 2
+                        columnSpacing: Theme.space.md
+                        rowSpacing: Theme.space.md - Theme.space.xxs
 
-                            Icon {
-                                anchors.verticalCenter: parent.verticalCenter
-                                name: "sparkles"
-                                size: Theme.size.iconSmall
-                                color: Theme.colors.accentText
+                        Column {
+                            width: (setupGrid.width - setupGrid.columnSpacing) / 2
+                            spacing: Theme.space.xs + Theme.size.stroke
+
+                            Label {
+                                text: qsTr("Service")
                             }
 
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                textFormat: Text.PlainText
-                                text: qsTr("Set up an AI model")
-                                color: Theme.colors.textPrimary
-                                font.pixelSize: Theme.type.label.size
-                                font.weight: Font.DemiBold
+                            Select {
+                                id: serviceSelect
+
+                                objectName: "aiDraftService"
+                                width: parent.width
+                                model: dialog.services.map(name => dialog.serviceLabels[name])
+                                Accessible.name: qsTr("Service")
+                                onActivated: index => currentIndex = index
                             }
                         }
 
-                        Grid {
-                            columns: 2
-                            columnSpacing: Theme.space.md
-                            rowSpacing: Theme.space.md
-                            width: parent.width
+                        Column {
+                            width: (setupGrid.width - setupGrid.columnSpacing) / 2
+                            spacing: Theme.space.xs + Theme.size.stroke
 
-                            Field {
-                                width: (setupColumn.width - Theme.space.md) / 2
-                                label: qsTr("Service")
-
-                                Select {
-                                    id: serviceSelect
-
-                                    objectName: "aiDraftService"
-                                    width: parent.width
-                                    model: dialog.services.map(name => dialog.serviceLabels[name])
-                                    Accessible.name: qsTr("Service")
-                                    onActivated: index => currentIndex = index
-                                }
+                            Label {
+                                text: qsTr("Address")
                             }
 
-                            Field {
-                                width: (setupColumn.width - Theme.space.md) / 2
-                                label: qsTr("Address")
+                            TextField {
+                                id: addressField
+
+                                objectName: "aiDraftAddress"
+                                width: parent.width
+                                mono: true
+                                placeholderText: dialog.chosenService === AiAssistant.service
+                                                 ? AiAssistant.defaultAddress : ""
+                                Accessible.name: qsTr("Address")
+                            }
+                        }
+
+                        Column {
+                            width: (setupGrid.width - setupGrid.columnSpacing) / 2
+                            spacing: Theme.space.xs + Theme.size.stroke
+
+                            Label {
+                                text: qsTr("API key")
+                            }
+
+                            TextField {
+                                id: keyField
+
+                                objectName: "aiDraftKey"
+                                width: parent.width
+                                mono: true
+                                echoMode: TextInput.Password
+                                placeholderText: AiAssistant.hasKey && dialog.chosenService === AiAssistant.service
+                                                 ? qsTr("Saved") : ""
+                                Accessible.name: qsTr("API key")
+                            }
+                        }
+
+                        Column {
+                            width: (setupGrid.width - setupGrid.columnSpacing) / 2
+                            spacing: Theme.space.xs + Theme.size.stroke
+
+                            Label {
+                                text: qsTr("Model")
+                            }
+
+                            Row {
+                                width: parent.width
+                                spacing: Theme.space.sm - Theme.space.xxs
 
                                 TextField {
-                                    id: addressField
+                                    id: modelField
 
-                                    objectName: "aiDraftAddress"
-                                    width: parent.width
-                                    mono: true
-                                    placeholderText: dialog.chosenService === AiAssistant.service
-                                                     ? AiAssistant.defaultAddress : ""
-                                    Accessible.name: qsTr("Address")
-                                }
-                            }
+                                    objectName: "aiDraftModel"
+                                    width: parent.width - fetchButton.width - parent.spacing
+                                    Accessible.name: qsTr("Model")
 
-                            Field {
-                                width: (setupColumn.width - Theme.space.md) / 2
-                                label: qsTr("API key")
+                                    Menu {
+                                        id: modelsMenu
 
-                                TextField {
-                                    id: keyField
+                                        objectName: "aiDraftModels"
+                                        y: modelField.height + Theme.space.xs
+                                        width: Math.max(modelField.width, implicitWidth)
 
-                                    objectName: "aiDraftKey"
-                                    width: parent.width
-                                    echoMode: TextInput.Password
-                                    placeholderText: AiAssistant.hasKey && dialog.chosenService === AiAssistant.service
-                                                     ? qsTr("Saved") : ""
-                                    Accessible.name: qsTr("API key")
-                                }
-                            }
+                                        Instantiator {
+                                            model: AiAssistant.models
 
-                            Field {
-                                width: (setupColumn.width - Theme.space.md) / 2
-                                label: qsTr("Model")
+                                            delegate: MenuItem {
+                                                id: modelItem
 
-                                Row {
-                                    width: parent.width
-                                    spacing: Theme.space.sm
+                                                required property string modelData
 
-                                    TextField {
-                                        id: modelField
-
-                                        objectName: "aiDraftModel"
-                                        width: parent.width - fetchButton.width - parent.spacing
-                                        Accessible.name: qsTr("Model")
-
-                                        Menu {
-                                            id: modelsMenu
-
-                                            objectName: "aiDraftModels"
-                                            y: modelField.height + Theme.space.xs
-                                            width: Math.max(modelField.width, implicitWidth)
-
-                                            Instantiator {
-                                                model: AiAssistant.models
-
-                                                delegate: MenuItem {
-                                                    required property string modelData
-
-                                                    text: AiAssistant.modelNames[modelData] ?? modelData
-                                                    onTriggered: modelField.text = modelData
-                                                }
-
-                                                onObjectAdded: (index, object) => modelsMenu.insertItem(index, object as Item)
-                                                onObjectRemoved: (index, object) => modelsMenu.removeItem(object as Item)
+                                                text: AiAssistant.modelNames[modelItem.modelData] ?? modelItem.modelData
+                                                onTriggered: modelField.text = modelItem.modelData
                                             }
+
+                                            onObjectAdded: (index, object) => modelsMenu.insertItem(index, object as Item)
+                                            onObjectRemoved: (index, object) => modelsMenu.removeItem(object as Item)
                                         }
                                     }
+                                }
 
-                                    Button {
-                                        id: fetchButton
+                                Button {
+                                    id: fetchButton
 
-                                        objectName: "aiDraftFetch"
-                                        small: true
-                                        iconName: "refresh-cw"
-                                        text: qsTr("Get")
-                                        enabled: AiAssistant.modelsState !== "running"
-                                        onClicked: dialog.fetchModels()
-                                    }
+                                    objectName: "aiDraftFetch"
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    small: true
+                                    iconName: "refresh"
+                                    text: qsTr("Get")
+                                    enabled: AiAssistant.modelsState !== "running"
+                                    onClicked: dialog.fetchModels()
                                 }
                             }
                         }
                     }
                 }
 
-                Field {
+                Column {
+                    width: parent.width
                     visible: !dialog.drafted
-                    label: qsTr("Describe the keys")
+                    spacing: Theme.space.sm - Theme.space.xxs
+
+                    Label {
+                        text: qsTr("Describe the keys")
+                    }
 
                     FieldFrame {
                         width: parent.width
-                        height: Math.max(Theme.size.previewShort, wish.contentHeight + 2 * Theme.space.sm)
+                        height: Math.max(Theme.size.wishField, wish.contentHeight + 2 * Theme.space.sm)
                         radius: Theme.radius.md
                         focused: wish.activeFocus
                         hovered: wishHover.hovered
@@ -752,9 +710,9 @@ Dialog {
                             id: wish
 
                             objectName: "aiDraftWish"
-                            x: Theme.space.md
+                            x: Theme.size.fieldPadding
                             y: Theme.space.sm
-                            width: parent.width - 2 * Theme.space.md
+                            width: parent.width - 2 * x
                             enabled: !dialog.drafting
                             textFormat: TextEdit.PlainText
                             wrapMode: TextEdit.Wrap
@@ -762,7 +720,7 @@ Dialog {
                             color: Theme.colors.textPrimary
                             selectionColor: Theme.colors.accentLine
                             selectedTextColor: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.label.size
+                            font: Theme.type.text13.font
                             Accessible.name: qsTr("Describe the keys")
                         }
 
@@ -774,7 +732,7 @@ Dialog {
                             textFormat: Text.PlainText
                             text: qsTr("For example: WASD to walk, left click to fire, right click to aim, R to reload, F to pick up")
                             color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.label.size
+                            font: Theme.type.text13.font
                             wrapMode: Text.Wrap
                         }
                     }
@@ -784,11 +742,8 @@ Dialog {
                     visible: dialog.drafting
                     spacing: Theme.space.sm
 
-                    Icon {
+                    Spinner {
                         anchors.verticalCenter: parent.verticalCenter
-                        name: "sparkles"
-                        size: Theme.size.iconSmall
-                        color: Theme.colors.accentText
                     }
 
                     Text {
@@ -796,7 +751,7 @@ Dialog {
                         textFormat: Text.PlainText
                         text: qsTr("Drafting the keys…")
                         color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.label.size
+                        font: Theme.type.small.font
                     }
                 }
 
@@ -812,8 +767,7 @@ Dialog {
                         text: qsTr("%1 · %n key(s)", "", AiProfileDraft.preview.afterCount ?? 0)
                               .arg(AiProfileDraft.preview.name ?? "")
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.label.size
-                        font.weight: Theme.type.label.weight
+                        font: Theme.type.label.font
                         elide: Text.ElideRight
                     }
 
@@ -827,77 +781,78 @@ Dialog {
 
             Column {
                 width: dialog.narrow ? body.width : dialog.sideWidth
-                spacing: Theme.space.lg
+                spacing: Theme.space.md - Theme.space.xxs
 
-                Field {
-                    label: qsTr("Name")
+                Label {
+                    text: qsTr("Name")
+                }
 
-                    TextField {
-                        id: nameField
+                TextField {
+                    id: nameField
 
-                        objectName: "newProfileName"
-                        width: parent.width
-                        maximumLength: 64
-                        selectByMouse: true
-                        Accessible.name: qsTr("Name")
-                        onTextEdited: dialog.nameEdited = true
-                        onAccepted: {
-                            if (dialog.source === "template" && createButton.enabled)
-                                dialog.create()
-                        }
+                    objectName: "newProfileName"
+                    width: parent.width
+                    maximumLength: 64
+                    selectByMouse: true
+                    Accessible.name: qsTr("Name")
+                    onTextEdited: dialog.nameEdited = true
+                    onAccepted: {
+                        if (dialog.source === "template" && createButton.enabled)
+                            dialog.create()
                     }
                 }
 
-                Field {
-                    label: qsTr("Linked game")
-
-                    Select {
-                        id: gameSelect
-
-                        objectName: "newProfileGame"
-                        width: parent.width
-                        model: dialog.gameChoices.map(app => app === "" ? qsTr("No game") : app)
-                        Accessible.name: qsTr("Linked game")
-                        onActivated: index => currentIndex = index
-                    }
+                Label {
+                    topPadding: Theme.space.xs
+                    text: qsTr("Linked game")
                 }
 
-                Field {
-                    label: qsTr("Orientation")
+                Select {
+                    id: gameSelect
 
-                    SegmentedControl {
-                        id: orientation
-
-                        objectName: "newProfileOrientation"
-                        model: [qsTr("Landscape"), qsTr("Portrait")]
-                        Accessible.name: qsTr("Orientation")
-                        onActivated: index => currentIndex = index
-                    }
+                    objectName: "newProfileGame"
+                    width: parent.width
+                    model: dialog.gameChoices.map(app => app === "" ? qsTr("No game") : app)
+                    Accessible.name: qsTr("Linked game")
+                    onActivated: index => currentIndex = index
                 }
 
-                Field {
-                    visible: dialog.source === "template"
-                    label: qsTr("Template includes")
+                Label {
+                    topPadding: Theme.space.xs
+                    text: qsTr("Orientation")
+                }
 
-                    Text {
-                        objectName: "templateIncludes"
-                        width: parent.width
-                        textFormat: Text.PlainText
-                        text: dialog.current === null ? ""
-                              : dialog.current.controls === 0 ? qsTr("No keys yet")
-                                                              : dialog.current.includes.join(" · ")
-                        color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.caption.size
-                        wrapMode: Text.Wrap
-                        maximumLineCount: 4
-                        elide: Text.ElideRight
-                    }
+                SegmentedControl {
+                    id: orientation
+
+                    objectName: "newProfileOrientation"
+                    small: true
+                    model: [qsTr("Landscape"), qsTr("Portrait")]
+                    Accessible.name: qsTr("Orientation")
+                    onActivated: index => currentIndex = index
+                }
+
+                Text {
+                    objectName: "templateIncludes"
+                    width: parent.width
+                    visible: dialog.source === "template" && text !== ""
+                    topPadding: Theme.space.xs
+                    textFormat: Text.PlainText
+                    text: dialog.current === null ? ""
+                          : dialog.current.controls === 0 ? qsTr("No keys yet")
+                                                          : dialog.current.includes.join(" · ")
+                    color: Theme.colors.textTertiary
+                    font: Theme.type.cap.font
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 4
+                    elide: Text.ElideRight
                 }
 
                 Checkbox {
                     objectName: "applyAfterCreate"
                     width: parent.width
                     visible: dialog.target !== null
+                    topPadding: Theme.space.sm
                     text: dialog.target !== null ? qsTr("Use on %1 once created").arg(dialog.target.name) : ""
                     checkState: dialog.applyAfter ? Qt.Checked : Qt.Unchecked
                     onToggled: checked => dialog.applyAfter = checked
@@ -910,7 +865,7 @@ Dialog {
                     textFormat: Text.PlainText
                     text: dialog.problem
                     color: Theme.colors.dangerText
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.cap.font
                     wrapMode: Text.Wrap
                 }
             }

@@ -18,7 +18,7 @@ Item {
     readonly property var history: DeviceManager.taskHistory
     readonly property var mirrors: DeviceManager.mirrors
     readonly property var current: tasks.find(task => task.id === chosen) ?? (tasks.length > 0 ? tasks[0] : null)
-    readonly property int panelWidth: Theme.size.workbenchSidebar + Theme.space.xl
+    readonly property int panelWidth: Theme.size.taskDetail
     readonly property var dayNames: [qsTr("Mon"), qsTr("Tue"), qsTr("Wed"), qsTr("Thu"), qsTr("Fri"), qsTr("Sat"),
                                      qsTr("Sun")]
 
@@ -59,24 +59,21 @@ Item {
         const hours = Math.floor(seconds / 3600)
         const minutes = Math.floor(seconds / 60) % 60
         const rest = String(seconds % 60).padStart(2, "0")
-        return hours > 0 ? hours + ":" + String(minutes).padStart(2, "0") + ":" + rest : minutes + ":" + rest
+        return hours > 0 ? hours + ":" + String(minutes).padStart(2, "0") + ":" + rest
+                         : String(minutes).padStart(2, "0") + ":" + rest
     }
 
     function scheduleText(task: var): string {
         if (task.schedule === "daily")
-            return qsTr("Every day at %1").arg(task.time)
+            return qsTr("Every day %1").arg(task.time)
         if (task.schedule === "weekly") {
             const days = (task.days ?? []).map(day => page.dayNames[day - 1] ?? "")
-            return days.length === 7 ? qsTr("Every day at %1").arg(task.time)
-                                     : qsTr("%1 at %2").arg(days.join(qsTr(", "))).arg(task.time)
+            return days.length === 7 ? qsTr("Every day %1").arg(task.time)
+                                     : qsTr("%1 %2").arg(days.join(qsTr(", "))).arg(task.time)
         }
         if (task.schedule === "once")
             return qsTr("Once at %1").arg(task.time)
-        return qsTr("Started by hand")
-    }
-
-    function phoneName(serial: string): string {
-        return (page.mirrors.find(mirror => mirror.serial === serial) ?? {}).name ?? serial
+        return qsTr("By hand")
     }
 
     function runPhones(task: var): var {
@@ -118,7 +115,7 @@ Item {
         case "disconnected":
             return qsTr("The phone disconnected")
         case "offline":
-            return qsTr("Not mirroring at the set time")
+            return qsTr("Skipped: not mirroring")
         case "missed":
             return qsTr("Missed while the computer was asleep")
         case "unreachable":
@@ -134,9 +131,13 @@ Item {
     function whenText(ms: double): string {
         const when = new Date(ms)
         const today = new Date(page.dayStart)
+        const yesterday = new Date(page.dayStart - 86400000)
         const time = String(when.getHours()).padStart(2, "0") + ":" + String(when.getMinutes()).padStart(2, "0")
-        return when.toDateString() === today.toDateString() ? qsTr("Today %1").arg(time)
-                                                          : (when.getMonth() + 1) + "/" + when.getDate() + " " + time
+        if (when.toDateString() === today.toDateString())
+            return qsTr("Today %1").arg(time)
+        if (when.toDateString() === yesterday.toDateString())
+            return qsTr("Yesterday %1").arg(time)
+        return String(when.getMonth() + 1).padStart(2, "0") + "-" + String(when.getDate()).padStart(2, "0") + " " + time
     }
 
     Timer {
@@ -156,14 +157,93 @@ Item {
         onTriggered: page.settleDay()
     }
 
+    component NewTaskButton: Button {
+        id: newButton
+
+        tone: "primary"
+        iconName: "plus"
+        text: qsTr("New task")
+        onClicked: exampleDialog.start()
+    }
+
+    component RunCells: Item {
+        id: cells
+
+        property string when
+        property string name
+        property string phone
+        property string result
+        property string duration
+        property bool warn: false
+        property bool heading: false
+
+        readonly property real spare: Math.max(0, width - 2 * Theme.space.md - 2 * Theme.size.runColumn - Theme.size.runDuration
+                                                - 4 * (Theme.space.md - Theme.space.xxs))
+        readonly property real nameWidth: cells.spare * Theme.size.runNameShare
+        readonly property font cellFont: cells.heading ? Theme.type.tiny.font : Theme.type.small.font
+
+        height: cells.heading ? Theme.size.outlineRow : Theme.size.listRow
+
+        Row {
+            x: Theme.space.md
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.space.md - Theme.space.xxs
+
+            Text {
+                width: Theme.size.runColumn
+                textFormat: Text.PlainText
+                text: cells.when
+                elide: Text.ElideRight
+                color: cells.heading ? Theme.colors.textTertiary : Theme.colors.textSecondary
+                font: cells.heading ? Theme.type.tiny.font : Theme.type.small.figures
+            }
+
+            Text {
+                width: cells.nameWidth
+                textFormat: Text.PlainText
+                text: cells.name
+                elide: Text.ElideRight
+                color: cells.heading ? Theme.colors.textTertiary : Theme.colors.textPrimary
+                font: cells.cellFont
+            }
+
+            Text {
+                width: Theme.size.runColumn
+                textFormat: Text.PlainText
+                text: cells.phone
+                elide: Text.ElideRight
+                color: cells.heading ? Theme.colors.textTertiary : Theme.colors.textSecondary
+                font: cells.cellFont
+            }
+
+            Text {
+                width: cells.spare - cells.nameWidth
+                textFormat: Text.PlainText
+                text: cells.result
+                elide: Text.ElideRight
+                color: cells.heading ? Theme.colors.textTertiary : cells.warn ? Theme.colors.warningText : Theme.colors.textPrimary
+                font: cells.cellFont
+            }
+
+            Text {
+                width: Theme.size.runDuration
+                horizontalAlignment: Text.AlignRight
+                textFormat: Text.PlainText
+                text: cells.duration
+                color: Theme.colors.textTertiary
+                font: cells.heading ? Theme.type.tiny.font : Theme.type.small.figures
+            }
+        }
+    }
+
     PageHeader {
         id: header
 
-        x: Theme.size.panelPaddingH
-        y: Theme.size.panelPaddingV
-        width: panel.x - x - Theme.space.xl
+        x: Theme.size.devicesPadH
+        y: Theme.size.devicesPadV
+        width: (page.current !== null ? panel.x : page.width) - x - Theme.size.devicesPadH
         title: qsTr("Tasks")
-        summary: page.tasks.length === 0 ? ""
+        summary: page.tasks.length === 0 ? qsTr("No tasks yet")
                  : page.runs.length > 0
                    ? qsTr("%n task(s)", "", page.tasks.length) + " · " + qsTr("%n running", "", page.runs.length)
                    : qsTr("%n task(s)", "", page.tasks.length)
@@ -171,74 +251,29 @@ Item {
         NewTaskButton {
             objectName: "newTask"
             visible: page.tasks.length > 0
-        }
-    }
-
-    component NewTaskButton: Button {
-        id: newButton
-
-        tone: "primary"
-        iconName: "plus"
-        text: qsTr("New task")
-        onClicked: newMenu.open()
-
-        Menu {
-            id: newMenu
-
-            objectName: "newTaskMenu"
-            x: newButton.width - width
-            y: newButton.height + Theme.space.xs
-
-            MenuItem {
-                objectName: "newBlankTask"
-                iconName: "workflow"
-                text: qsTr("Blueprint task")
-                Accessible.name: text
-                onTriggered: page.create("blueprint")
-            }
-
-            MenuItem {
-                objectName: "newCodeTask"
-                iconName: "code-xml"
-                text: qsTr("Code task")
-                Accessible.name: text
-                onTriggered: page.create("code")
-            }
-
-            MenuItem {
-                objectName: "newTaskFromExample"
-                iconName: "sparkles"
-                text: qsTr("From an example…")
-                Accessible.name: text
-                enabled: TaskLibrary.examples.length > 0
-                onTriggered: exampleDialog.start()
-            }
+            small: true
         }
     }
 
     Column {
         objectName: "noTasks"
         anchors.centerIn: parent
-        width: Math.min(parent.width - 2 * Theme.size.panelPaddingH, Theme.size.dialogWidth)
         visible: page.tasks.length === 0
-        spacing: Theme.space.lg
+        spacing: Theme.space.md
 
         Tile {
             anchors.horizontalCenter: parent.horizontalCenter
-            large: true
+            huge: true
             tone: "teal"
             iconName: "bot"
         }
 
         Text {
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
+            anchors.horizontalCenter: parent.horizontalCenter
             textFormat: Text.PlainText
-            wrapMode: Text.Wrap
             text: qsTr("No tasks yet")
             color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.subtitle.size
-            font.weight: Theme.type.subtitle.weight
+            font: Theme.type.sub.font
         }
 
         NewTaskButton {
@@ -252,16 +287,16 @@ Item {
 
         objectName: "taskList"
         anchors.left: parent.left
-        anchors.right: panel.left
+        anchors.right: page.current !== null ? panel.left : parent.right
         anchors.top: header.bottom
         anchors.bottom: parent.bottom
-        anchors.leftMargin: Theme.size.panelPaddingH
-        anchors.rightMargin: Theme.space.xl
-        anchors.topMargin: Theme.space.xl
+        anchors.leftMargin: Theme.size.devicesPadH
+        anchors.rightMargin: Theme.size.devicesPadH
+        anchors.topMargin: Theme.space.lg + Theme.space.xxs
         visible: page.tasks.length > 0
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        contentHeight: listColumn.implicitHeight + Theme.size.panelPaddingV
+        contentHeight: listColumn.implicitHeight + Theme.size.devicesPadV
 
         T.ScrollBar.vertical: ScrollBar {}
 
@@ -269,7 +304,7 @@ Item {
             id: listColumn
 
             width: list.width
-            spacing: Theme.space.md
+            spacing: Theme.space.md - Theme.space.xxs
 
             Repeater {
                 model: page.tasks
@@ -283,6 +318,11 @@ Item {
                     objectName: "taskCard"
                     width: listColumn.width
                     active: page.current !== null && page.current.id === card.modelData.id
+                    lifts: true
+                    topPadding: Theme.space.md
+                    bottomPadding: Theme.space.md
+                    leftPadding: Theme.space.md + Theme.space.xxs
+                    rightPadding: Theme.space.md + Theme.space.xxs
                     Accessible.role: Accessible.ListItem
                     Accessible.name: card.modelData.name
 
@@ -294,7 +334,12 @@ Item {
                         objectName: "taskCardMenu"
                         acceptedButtons: Qt.RightButton
                         gesturePolicy: TapHandler.ReleaseWithinBounds
-                        onTapped: eventPoint => cardMore.openAt(card, eventPoint.position)
+                        onTapped: eventPoint => {
+                            page.chosen = card.modelData.id
+                            const spot = card.mapToItem(page, eventPoint.position.x, eventPoint.position.y)
+                            cardMenu.task = card.modelData
+                            cardMenu.popup(page, spot.x, spot.y)
+                        }
                     }
 
                     Item {
@@ -304,7 +349,9 @@ Item {
                         Tile {
                             id: cardTile
 
-                            tone: card.running.length > 0 ? "teal" : ""
+                            anchors.verticalCenter: parent.verticalCenter
+                            large: true
+                            tone: card.running.length > 0 ? "teal" : "slate"
                             iconName: "bot"
                         }
 
@@ -312,8 +359,9 @@ Item {
                             id: cardText
 
                             x: cardTile.width + Theme.space.md
+                            anchors.verticalCenter: parent.verticalCenter
                             width: cardSide.x - x - Theme.space.md
-                            spacing: Theme.space.xs
+                            spacing: Theme.space.xs + Theme.size.stroke
 
                             Text {
                                 width: parent.width
@@ -321,14 +369,12 @@ Item {
                                 text: card.modelData.name
                                 elide: Text.ElideRight
                                 color: Theme.colors.textPrimary
-                                font.pixelSize: Theme.type.body.size
-                                font.weight: Font.DemiBold
+                                font: Theme.type.head.font
                             }
 
                             Flow {
                                 width: parent.width
-                                visible: card.running.length > 0
-                                spacing: Theme.space.xs
+                                spacing: Theme.space.sm - Theme.space.xxs
 
                                 Repeater {
                                     model: card.running
@@ -341,6 +387,14 @@ Item {
                                         text: [modelData.phone, modelData.progress, page.elapsed(modelData.startedMs)]
                                               .filter(part => part !== "").join(" · ")
                                     }
+                                }
+
+                                Text {
+                                    visible: card.running.length === 0
+                                    textFormat: Text.PlainText
+                                    text: qsTr("Not running")
+                                    color: Theme.colors.textTertiary
+                                    font: Theme.type.cap.font
                                 }
                             }
                         }
@@ -357,7 +411,7 @@ Item {
                                 textFormat: Text.PlainText
                                 text: page.scheduleText(card.modelData)
                                 color: Theme.colors.textSecondary
-                                font.pixelSize: Theme.type.caption.size
+                                font: Theme.type.cap.figures
                             }
 
                             Button {
@@ -366,73 +420,15 @@ Item {
                                 readonly property bool runnable: card.running.length > 0
                                                                  || page.runPhones(card.modelData).length > 0
                                 small: true
-                                tone: "secondary"
                                 enabled: runnable
                                 toolTip: runnable ? "" : qsTr("Choose a phone to run it on")
-                                iconName: card.running.length > 0 ? "square" : "play"
+                                iconName: card.running.length > 0 ? "stop" : "play"
                                 text: card.running.length > 0 ? qsTr("Stop") : qsTr("Start")
                                 onClicked: {
                                     if (card.running.length > 0)
                                         DeviceManager.stopTask(card.modelData.id, "")
                                     else
                                         page.start(card.modelData)
-                                }
-                            }
-
-                            Button {
-                                id: cardMore
-
-                                function openAt(source: Item, at: point) {
-                                    const spot = source.mapToItem(cardMore, at.x, at.y)
-                                    cardMenu.x = spot.x
-                                    cardMenu.y = spot.y
-                                    cardMenu.open()
-                                }
-
-                                objectName: "taskMore"
-                                anchors.verticalCenter: parent.verticalCenter
-                                small: true
-                                tone: "ghost"
-                                iconName: "ellipsis"
-                                toolTip: qsTr("More")
-                                onClicked: {
-                                    cardMenu.x = cardMore.width - cardMenu.width
-                                    cardMenu.y = cardMore.height + Theme.space.xs
-                                    cardMenu.open()
-                                }
-
-                                Menu {
-                                    id: cardMenu
-
-                                    MenuItem {
-                                        iconName: "folder-open"
-                                        text: qsTr("Open folder")
-                                        onTriggered: TaskLibrary.reveal(card.modelData.id)
-                                    }
-
-                                    MenuItem {
-                                        visible: card.modelData.readOnly === true
-                                        iconName: "copy"
-                                        text: qsTr("Copy to my tasks")
-                                        onTriggered: {
-                                            taskSettings.askCopy(card.modelData)
-                                        }
-                                    }
-
-                                    MenuSeparator {
-                                        visible: card.modelData.readOnly !== true
-                                    }
-
-                                    MenuItem {
-                                        objectName: "deleteTaskFromCard"
-                                        visible: card.modelData.readOnly !== true
-                                        iconName: "trash-2"
-                                        danger: true
-                                        text: qsTr("Delete…")
-                                        onTriggered: {
-                                            taskSettings.confirmRemoval(card.modelData)
-                                        }
-                                    }
                                 }
                             }
                         }
@@ -442,28 +438,16 @@ Item {
 
             Item {
                 width: listColumn.width
-                height: Theme.space.lg + clearHistory.height
+                height: Theme.space.md + clearHistory.height + Theme.space.sm - Theme.space.xxs
                 visible: page.history.length > 0
 
-                Icon {
-                    id: historyIcon
-
-                    anchors.left: parent.left
-                    anchors.verticalCenter: clearHistory.verticalCenter
-                    name: "history"
-                    size: Theme.size.iconSmall
-                    color: Theme.colors.textSecondary
-                }
-
                 Text {
-                    anchors.left: historyIcon.right
-                    anchors.leftMargin: Theme.space.sm
+                    anchors.left: parent.left
                     anchors.verticalCenter: clearHistory.verticalCenter
                     textFormat: Text.PlainText
                     text: qsTr("Recent runs")
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.body.size
-                    font.weight: Font.DemiBold
+                    font: Theme.type.head.font
                 }
 
                 Button {
@@ -471,114 +455,81 @@ Item {
 
                     objectName: "clearTaskHistory"
                     anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    small: true
+                    y: Theme.space.md
+                    tiny: true
                     tone: "ghost"
-                    iconName: "trash-2"
-                    text: qsTr("Clear")
+                    iconName: "trash"
+                    text: qsTr("Clear records")
                     onClicked: DeviceManager.clearTaskHistory()
-                }
-
-                Button {
-                    objectName: "taskRunRecords"
-                    anchors.right: clearHistory.left
-                    anchors.rightMargin: Theme.space.xs
-                    anchors.bottom: parent.bottom
-                    visible: page.current !== null
-                    small: true
-                    tone: "ghost"
-                    iconName: "history"
-                    text: qsTr("Run records")
-                    onClicked: runsDialog.show(page.current.id, page.current.name)
                 }
             }
 
-            Repeater {
-                model: page.history
+            Card {
+                objectName: "taskHistory"
+                width: listColumn.width
+                visible: page.history.length > 0
+                padding: Theme.space.sm - Theme.space.xxs
 
-                delegate: Item {
-                    id: line
+                Column {
+                    width: parent.width
 
-                    required property var modelData
-
-                    objectName: "historyRow"
-                    width: listColumn.width
-                    height: Theme.size.listItem
-                    Accessible.role: Accessible.ListItem
-                    Accessible.name: [page.whenText(line.modelData.whenMs), line.modelData.phone,
-                                      page.resultText(line.modelData)].join(qsTr(", "))
-
-                    Rectangle {
-                        anchors.bottom: parent.bottom
+                    RunCells {
                         width: parent.width
-                        height: Theme.size.stroke
-                        color: Theme.colors.strokeSubtle
+                        heading: true
+                        when: qsTr("Time")
+                        name: qsTr("Task")
+                        phone: qsTr("Phone")
+                        result: qsTr("Result")
+                        duration: qsTr("Took")
                     }
 
-                    Text {
-                        id: whenLabel
+                    Repeater {
+                        model: page.history
 
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width * 0.16
-                        textFormat: Text.PlainText
-                        text: page.whenText(line.modelData.whenMs)
-                        color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.caption.size
-                    }
+                        delegate: RunCells {
+                            id: line
 
-                    Text {
-                        id: taskText
+                            required property var modelData
 
-                        anchors.verticalCenter: parent.verticalCenter
-                        x: whenLabel.width
-                        width: parent.width * 0.24
-                        textFormat: Text.PlainText
-                        text: line.modelData.name
-                        elide: Text.ElideRight
-                        color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.label.size
-                    }
+                            objectName: "historyRow"
+                            width: parent.width
+                            when: page.whenText(line.modelData.whenMs)
+                            name: line.modelData.name
+                            phone: line.modelData.phone
+                            result: page.resultText(line.modelData)
+                            warn: page.warns(line.modelData)
+                            duration: line.modelData.durationMs > 0 ? page.clock(line.modelData.durationMs) : "—"
+                            Accessible.role: Accessible.ListItem
+                            Accessible.name: [line.when, line.phone, line.result].join(qsTr(", "))
 
-                    Text {
-                        id: phoneText
+                            Rectangle {
+                                z: -1
+                                anchors.fill: parent
+                                radius: Theme.radius.md
+                                color: lineArea.containsMouse ? Theme.colors.stateHover : "transparent"
+                            }
 
-                        anchors.verticalCenter: parent.verticalCenter
-                        x: taskText.x + taskText.width
-                        width: parent.width * 0.18
-                        textFormat: Text.PlainText
-                        text: line.modelData.phone
-                        elide: Text.ElideRight
-                        color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.label.size
-                    }
+                            MouseArea {
+                                id: lineArea
 
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        x: phoneText.x + phoneText.width
-                        width: parent.width - x - durationText.width - Theme.space.md
-                        textFormat: Text.PlainText
-                        text: page.resultText(line.modelData)
-                        elide: Text.ElideRight
-                        color: page.warns(line.modelData) ? Theme.colors.warningText : Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.label.size
-                    }
-
-                    Text {
-                        id: durationText
-
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        textFormat: Text.PlainText
-                        text: line.modelData.durationMs > 0 ? page.clock(line.modelData.durationMs) : "—"
-                        color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    const task = page.tasks.find(each => each.id === (line.modelData.task ?? ""))
+                                                 ?? page.tasks.find(each => each.name === line.modelData.name)
+                                    if (task !== undefined)
+                                        runsDialog.show(task.id, task.name)
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
     }
 
-    Rectangle {
+    Item {
         id: panel
 
         objectName: "taskPanel"
@@ -587,12 +538,11 @@ Item {
         anchors.bottom: parent.bottom
         width: page.current !== null ? page.panelWidth : 0
         visible: page.current !== null
-        color: Theme.colors.bgRaised
 
         Rectangle {
             width: Theme.size.stroke
             height: parent.height
-            color: Theme.colors.strokeSubtle
+            color: Theme.glass.divider
         }
 
         TaskSettings {
@@ -608,6 +558,40 @@ Item {
         }
     }
 
+    Menu {
+        id: cardMenu
+
+        property var task: null
+
+        objectName: "taskMenu"
+
+        MenuItem {
+            iconName: "folder"
+            text: qsTr("Open folder")
+            onTriggered: TaskLibrary.reveal(cardMenu.task.id)
+        }
+
+        MenuItem {
+            visible: cardMenu.task !== null && cardMenu.task.readOnly === true
+            iconName: "copy"
+            text: qsTr("Copy to my tasks")
+            onTriggered: taskSettings.askCopy(cardMenu.task)
+        }
+
+        MenuSeparator {
+            visible: cardMenu.task !== null && cardMenu.task.readOnly !== true
+        }
+
+        MenuItem {
+            objectName: "deleteTaskFromCard"
+            visible: cardMenu.task !== null && cardMenu.task.readOnly !== true
+            iconName: "trash"
+            danger: true
+            text: qsTr("Delete")
+            onTriggered: taskSettings.confirmRemoval(cardMenu.task)
+        }
+    }
+
     TaskRunsDialog {
         id: runsDialog
 
@@ -617,6 +601,7 @@ Item {
     TaskExampleDialog {
         id: exampleDialog
 
+        onBlankWanted: kind => page.create(kind)
         onCopied: (id, name) => {
             page.chosen = id
             page.notify(qsTr("Added %1 to your tasks").arg(name), "ok")
@@ -642,7 +627,7 @@ Item {
             {
                 target: function() { return tour.findItem(page, page.tasks.length > 0 ? "newTask" : "newFirstTask") },
                 title: qsTr("New task"),
-                text: qsTr("Start from a blank task and write your own logic, or copy an example and change it.")
+                text: qsTr("Start from an example and change it, or from a blank task and write your own logic.")
             },
             {
                 target: function() { return tour.findItem(page, "taskCard") },
@@ -660,15 +645,15 @@ Item {
                 target: function() { return tour.findItem(page, "taskPanel") },
                 optional: true,
                 title: qsTr("Task settings"),
-                text: qsTr("Choose when the task runs, such as every day or on some days of the week, which phone "
-                           + "it works, and open its logic to edit it.")
+                text: qsTr("Choose which phones it runs on, which profile they use meanwhile, when it starts and what "
+                           + "happens if it fails, and open its logic to edit it.")
             },
             {
                 target: function() { return tour.findItem(page, "historyRow") },
                 optional: true,
                 title: qsTr("Recent runs"),
                 text: qsTr("Every run is kept here: when it started, on which phone, how long it took and how it "
-                           + "ended.")
+                           + "ended. Click one to see each of its steps.")
             },
             {
                 centered: true,
