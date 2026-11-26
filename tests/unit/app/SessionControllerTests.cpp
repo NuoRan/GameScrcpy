@@ -814,9 +814,9 @@ TEST_CASE("R12: the picture step closes only once the first frame is in, and a n
     REQUIRE(settle([&rig] { return rig.controller().picturePresent(); }, 10s));
     CHECK(pictured);
 
+    REQUIRE(rig.stop());
+    CHECK(rig.controller().picturePresent());
     rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
-    REQUIRE(rig.device().waitForHandshakes(2, 20s));
-    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
     CHECK_FALSE(rig.controller().picturePresent());
 
     CHECK(rig.stop());

@@ -17,16 +17,18 @@ struct Compensation {
 class AudioRegulator
 {
 public:
-    AudioRegulator(int channels, int sampleRate, std::uint32_t targetFrames);
+    AudioRegulator(int channels, int sampleRate, std::uint32_t targetFrames, std::uint32_t mostTargetFrames = 0);
     AudioRegulator(const AudioRegulator&) = delete;
     AudioRegulator& operator=(const AudioRegulator&) = delete;
+
+    void setTarget(std::uint32_t targetFrames) noexcept;
 
     std::optional<Compensation> push(std::span<const float> samples, std::uint32_t inputFrames, std::int64_t ptsUs);
 
     void pull(std::span<float> out) noexcept;
 
     [[nodiscard]] std::uint32_t buffered() const noexcept;
-    [[nodiscard]] std::uint32_t targetFrames() const noexcept { return m_target; }
+    [[nodiscard]] std::uint32_t targetFrames() const noexcept { return m_target.load(std::memory_order_relaxed); }
     [[nodiscard]] std::uint64_t underflowFrames() const noexcept { return m_underflowTotal.load(std::memory_order_relaxed); }
     [[nodiscard]] std::uint64_t droppedFrames() const noexcept { return m_droppedTotal.load(std::memory_order_relaxed); }
 
@@ -40,12 +42,15 @@ private:
 
     std::uint32_t write(const float* data, std::uint32_t count) noexcept;
     std::uint32_t read(float* data, std::uint32_t count) noexcept;
+    std::uint32_t skip(std::uint32_t count) noexcept;
+    void growToTarget(std::uint32_t incoming) noexcept;
+    void trimToTarget() noexcept;
     [[nodiscard]] std::uint32_t frames(std::uint32_t milliseconds) const noexcept;
     [[nodiscard]] Compensation compensation(double rate) const noexcept;
 
     const int m_channels;
     const int m_sampleRate;
-    const std::uint32_t m_target;
+    std::atomic<std::uint32_t> m_target;
     const std::uint32_t m_capacity;
     std::vector<float> m_ring;
     std::atomic<std::uint64_t> m_head{0};
@@ -56,6 +61,8 @@ private:
     std::atomic<std::uint64_t> m_underflowTotal{0};
     std::atomic<std::uint64_t> m_droppedTotal{0};
 
+    std::uint32_t m_growTarget = 0;
+    std::uint32_t m_trimTarget = 0;
     Average m_average;
     std::uint32_t m_sinceResync = 0;
     bool m_compensating = false;

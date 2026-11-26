@@ -534,6 +534,24 @@ std::string referenceName(const Asset& asset, const Context& context, std::strin
     return target.name.empty() ? std::string(what) : target.name;
 }
 
+std::string pageTitleOf(const Asset& asset, const Context& context, std::string_view page)
+{
+    if (const Graph* graph = findGraph(asset, page); graph != nullptr) {
+        return graphTitleOf(context, asset, *graph);
+    }
+    return std::string(page);
+}
+
+std::string referenceDetail(const Asset& asset, const Graph& graph, const Node& node, std::string_view what,
+                            const Context& context)
+{
+    const Target target = resolveTarget(asset, context, what);
+    if (target.kind == RefKind::None) {
+        return {};
+    }
+    return detailText(context, nodeMatch(graph, node, context, target));
+}
+
 Ordered Blueprint::references(std::string_view what) const
 {
     Ordered list = Ordered::array();

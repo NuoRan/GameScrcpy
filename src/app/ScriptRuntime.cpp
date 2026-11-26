@@ -1224,6 +1224,7 @@ public:
         , m_deviceKey(source.deviceKey.isEmpty() ? source.device : source.deviceKey)
         , m_task(source.task)
         , m_taskParams(source.task ? source.taskParams : std::string("null"))
+        , m_recordSteps(source.task && runtime.m_recordSteps)
         , m_gestureScope(source.gestureScope)
         , m_profile(source.profile)
         , m_caller(runtime.m_caller)
@@ -2227,6 +2228,12 @@ public:
             return "true";
         }
         if (request == "taskStep") {
+            if (!m_recordSteps) {
+                return "false";
+            }
+            if (json == "null") {
+                return "true";
+            }
             const QByteArray asked(json.data(), static_cast<qsizetype>(json.size()));
             const QJsonObject step = QJsonDocument::fromJson(asked).object();
             const QString node = step.value(QStringLiteral("node")).toString();
@@ -2815,6 +2822,7 @@ private:
     const QString m_deviceKey;
     const bool m_task;
     const std::string m_taskParams;
+    const bool m_recordSteps;
     const std::uint64_t m_gestureScope;
     std::shared_ptr<const input::Profile> m_profile;
     std::set<GestureId> m_holding;
@@ -3216,8 +3224,9 @@ void ScriptRuntime::load()
         source.phone = m_lane->channel() != nullptr;
     }
     if (m_debugging || m_recordSteps) {
-        source.transform = [](const std::string& module, const std::string& code, std::string& problem) {
-            return instrumentModule(module, code, problem);
+        source.transform = [named = m_recordSteps](const std::string& module, const std::string& code,
+                                                   std::string& problem) {
+            return instrumentModule(module, code, problem, named);
         };
     }
     if (m_source.profile != nullptr) {

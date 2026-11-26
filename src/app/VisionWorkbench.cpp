@@ -282,12 +282,17 @@ void VisionImageProvider::clear()
 }
 
 VisionWorkbench::VisionWorkbench(VisionSetup setup, QObject* parent)
-    : QObject(parent), m_setup(std::move(setup)), m_res(m_setup.folder / "res")
+    : QObject(parent),
+      m_setup(std::move(setup)),
+      m_res(m_setup.folder / "res"),
+      m_usage(QString::fromStdWString(m_setup.folder.wstring()))
 {
     load();
     publishPictures();
+    m_usage.refresh();
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, &VisionWorkbench::reloadFromDisk);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, &VisionWorkbench::reloadFromDisk);
+    connect(&m_usage, &LogicUsage::changed, this, &VisionWorkbench::publishUses);
     watchFiles();
     const std::vector<VisionPhone> phones = m_setup.phones ? m_setup.phones() : std::vector<VisionPhone>{};
     QString first;
@@ -719,6 +724,24 @@ void VisionWorkbench::cancelPick()
     emit pickChanged();
 }
 
+void VisionWorkbench::publishUses()
+{
+    int count = 0;
+    int files = 0;
+    if (!m_kind.isEmpty() && !m_name.isEmpty() && m_usage.ready()) {
+        const QString key = m_usage.resourceKey(m_kind, m_name);
+        m_usage.find(key);
+        count = m_usage.count();
+        files = m_usage.fileCount();
+    }
+    if (count == m_uses && files == m_usedIn) {
+        return;
+    }
+    m_uses = count;
+    m_usedIn = files;
+    emit usesChanged();
+}
+
 void VisionWorkbench::picked(const QString& kind, const QString& name)
 {
     if (m_pick.value(u"kind"_s).toString() != kind || !m_picked) {
@@ -1033,6 +1056,7 @@ void VisionWorkbench::select(const QString& kind, const QString& name)
     m_name = chosenName;
     clearResults();
     emit selectionChanged();
+    publishUses();
 }
 
 QString VisionWorkbench::rename(const QString& kind, const QString& name, const QString& wanted)
@@ -1607,9 +1631,11 @@ void VisionWorkbench::changed()
     }
     clearResults();
     static_cast<void>(save());
+    m_usage.refresh();
     emit resourcesChanged();
     emit historyChanged();
     emit selectionChanged();
+    publishUses();
 }
 
 bool VisionWorkbench::save()
@@ -1732,6 +1758,7 @@ void VisionWorkbench::takeForeign(const script::Resources& disk)
 void VisionWorkbench::reloadFromDisk()
 {
     watchFiles();
+    m_usage.refresh();
     const script::LoadedResources disk = script::loadResources(m_res / "resources.json");
     if (!disk) {
         return;

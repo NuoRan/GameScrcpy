@@ -142,6 +142,7 @@ TEST_CASE("R12: a client allowed once asks again when it connects again")
         setup.server.approveOnce(QStringLiteral("Cursor"));
         CHECK(setup.server.approval().isEmpty());
         CHECK(setup.server.approvedClients().isEmpty());
+        CHECK(first.receive().value(QStringLiteral("method")).toString() == u"notifications/tools/list_changed");
         CHECK(first.ask(rpc(2, QStringLiteral("tools/list"))).contains(QStringLiteral("result")));
     }
     McpClient again(setup.pipe);

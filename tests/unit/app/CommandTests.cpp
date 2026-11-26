@@ -3,6 +3,7 @@
 #include "DeviceCommands.h"
 #include "SettingsCatalog.h"
 #include "ShortcutModel.h"
+#include "UndoActions.h"
 
 #include <doctest/doctest.h>
 
@@ -626,6 +627,25 @@ TEST_CASE("F11 is free in the mirror scope, and full screen gives it up and gets
     CHECK(commands.shortcutText(id) == QStringLiteral("F11"));
     CHECK(commands.match(f11, CommandScope::Mirror) == id);
     CHECK(commands.match(f11, CommandScope::Hub).isEmpty());
+}
+
+TEST_CASE("R12: restoring every default shortcut can be undone, and the user's shortcuts come back")
+{
+    FakeHost host;
+    Commands commands(host);
+    gs::app::UndoActions undo;
+    REQUIRE(commands.setShortcut(QStringLiteral("settings.search"), QStringLiteral("F11")).isEmpty());
+    REQUIRE(commands.customized());
+
+    commands.resetAllShortcuts();
+    CHECK_FALSE(commands.customized());
+    const QVariantMap latest = undo.latest();
+    REQUIRE(latest.value(QStringLiteral("kind")).toString() == QStringLiteral("reset-all-shortcuts"));
+
+    CHECK(undo.undo(latest.value(QStringLiteral("id")).toString()).isEmpty());
+    CHECK(commands.customized());
+    CHECK(commands.shortcutText(QStringLiteral("settings.search")) == QStringLiteral("F11"));
+    CHECK(undo.count() == 0);
 }
 
 TEST_CASE("R11: taking a shortcut from another command tells which commands lost theirs")

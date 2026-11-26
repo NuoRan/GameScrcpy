@@ -394,3 +394,17 @@ TEST_CASE("R10: every event entry of the script API table is instrumented")
     CHECK(std::ranges::find(names.globals, std::string("after")) != names.globals.end());
     CHECK(std::ranges::find(names.members, std::string("provide")) == names.members.end());
 }
+
+TEST_CASE("R12: the instrumenter names a function as a task step only when the steps are recorded")
+{
+    const std::string source = "function farm() {\n  hit();\n}\nfarm();\n";
+    const Instrumented plain = instrument(source, kEvents);
+    REQUIRE(plain.problems.empty());
+    CHECK(plain.javascript.find("__gs.named(") == std::string::npos);
+
+    const Instrumented named = instrument(source, kEvents, true);
+    REQUIRE(named.problems.empty());
+    CHECK(named.javascript.find("__gs.named(") != std::string::npos);
+    CHECK(named.javascript.find(R"(,"farm");)") != std::string::npos);
+    CHECK(lineCount(named.javascript) == lineCount(source));
+}

@@ -24,6 +24,7 @@ struct AudioStats {
     bool lowLatency = false;
     int sampleRate = 0;
     std::string problem;
+    std::int32_t delayMs = 0;
 };
 
 class AudioPlayer
@@ -41,6 +42,8 @@ public:
 
     void setVolume(float volume) noexcept;
     void setMuted(bool muted) noexcept;
+    void setDelay(std::chrono::milliseconds delay) noexcept;
+    [[nodiscard]] std::chrono::milliseconds delay() const noexcept;
     [[nodiscard]] AudioStats stats() const;
     void setTap(AudioTap tap);
 

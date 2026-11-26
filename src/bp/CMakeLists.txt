@@ -13,6 +13,7 @@ add_library(gs_bp STATIC
     include/gs/bp/Migrate.h
     include/gs/bp/Starter.h
     include/gs/bp/Types.h
+    include/gs/bp/Usage.h
     src/Api.cpp
     src/Asset.cpp
     src/Blueprint.cpp
@@ -57,6 +58,7 @@ add_library(gs_bp STATIC
     src/TimelineCompile.cpp
     src/TimelineShared.h
     src/Types.cpp
+    src/Usage.cpp
     src/View.cpp
 )
 add_library(gs::bp ALIAS gs_bp)

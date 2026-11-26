@@ -910,7 +910,7 @@ type MachineTo<S> = { readonly [K in S & string]: (reason?: string) => MachineSt
 The name the editor shows for a state machine, the state it starts in (the first one when left out), and the id of the blueprint state machine it comes from, which the editor uses to light up that machine.
 
 ```ts
-type MachineOptions<S> = { name?: string; start?: NoInfer<S & string> };
+type MachineOptions<S> = { name?: string; start?: NoInfer<S & string>; machine?: string };
 ```
 
 ### Interface<T>

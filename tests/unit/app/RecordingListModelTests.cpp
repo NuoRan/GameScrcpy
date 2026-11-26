@@ -9,6 +9,7 @@
 
 #include <QByteArray>
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
@@ -104,8 +105,10 @@ TEST_CASE("R12: the recording list of a phone lists its recordings with the time
     gs::app::Recordings recordings(*settings);
     const QString location = QDir(root.path()).filePath(QStringLiteral("recordings"));
     REQUIRE(QDir().mkpath(location));
-    makeRecording(location, QStringLiteral("Pixel 8 2026-11-25 14.02.00"), 1'763'000'000'000, 214);
-    makeRecording(location, QStringLiteral("Pixel 8 2026-11-24 09.15.00"), 1'762'900'000'000, 0);
+    makeRecording(location, QStringLiteral("Pixel 8 2026-11-25 14.02.00"),
+                  QDateTime(QDate(2026, 11, 25), QTime(14, 2)).toMSecsSinceEpoch(), 214);
+    makeRecording(location, QStringLiteral("Pixel 8 2026-11-24 09.15.00"),
+                  QDateTime(QDate(2026, 11, 24), QTime(9, 15)).toMSecsSinceEpoch(), 0);
 
     RecordingListModel list(settings.get());
     CHECK(list.count() == 0);

@@ -340,13 +340,14 @@ class Instrumenter
 {
 public:
     Instrumenter(const Node* program, const syntax::Scopes& scopes, const Lines& lines, std::string_view javascript,
-                const EventEntries& events, Instrumented& result)
+                const EventEntries& events, bool namedSteps, Instrumented& result)
         : m_program(program)
         , m_scopes(scopes)
         , m_lines(lines)
         , m_javascript(javascript)
         , m_globalEvents(events.globals.begin(), events.globals.end())
         , m_memberEvents(events.members.begin(), events.members.end())
+        , m_namedSteps(namedSteps)
         , m_result(result)
     {
     }
@@ -393,6 +394,7 @@ private:
     std::string_view m_javascript;
     std::set<std::string_view, std::less<>> m_globalEvents;
     std::set<std::string_view, std::less<>> m_memberEvents;
+    bool m_namedSteps = false;
     Instrumented& m_result;
     std::deque<Chain> m_chains;
     std::vector<const Node*> m_events;
@@ -1036,6 +1038,9 @@ std::string Instrumenter::probeText(std::uint32_t offset, bool async)
 
 std::string Instrumenter::functionName(const Node* function) const
 {
+    if (!m_namedSteps) {
+        return {};
+    }
     std::string name = m_member;
     if (name.empty() && function != nullptr && function->target != nullptr &&
         function->target->kind == Kind::Identifier) {
@@ -1061,7 +1066,7 @@ void Instrumenter::add(std::size_t offset, int phase, int rank, std::string text
 
 }
 
-Instrumented instrument(std::string_view typescript, const EventEntries& events)
+Instrumented instrument(std::string_view typescript, const EventEntries& events, bool namedSteps)
 {
     Instrumented result;
     tsstrip::Result stripped = tsstrip::strip(typescript, tsstrip::Offsets::Bytes);
@@ -1083,7 +1088,7 @@ Instrumented instrument(std::string_view typescript, const EventEntries& events)
         return result;
     }
     const syntax::Scopes scopes(tree.program);
-    Instrumenter instrumenter(tree.program, scopes, lines, stripped.javascript, events, result);
+    Instrumenter instrumenter(tree.program, scopes, lines, stripped.javascript, events, namedSteps, result);
     instrumenter.run();
     return result;
 }

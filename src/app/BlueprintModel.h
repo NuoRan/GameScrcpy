@@ -32,7 +32,8 @@ class QTextDocument;
 namespace gs::app {
 
 [[nodiscard]] std::optional<std::string> instrumentModule(const std::string& module,
-                                                          const std::string& typescript, std::string& problem);
+                                                          const std::string& typescript, std::string& problem,
+                                                          bool namedSteps = false);
 
 struct TextChange {
     int start = 0;
@@ -167,7 +168,9 @@ public:
     Q_INVOKABLE QVariantMap add(const QString& id, double x, double y, const QString& fromNode, const QString& fromPin);
     Q_INVOKABLE QVariantMap drop(const QVariant& item, double x, double y, const QString& node, const QString& pin);
     Q_INVOKABLE QVariantMap insertOnWire(const QString& wire, const QString& node);
+    Q_INVOKABLE QVariantMap insertBlockOnWire(const QString& wire, const QString& block);
     Q_INVOKABLE QString remove(const QStringList& keys);
+    Q_INVOKABLE QString removeAndReconnect(const QStringList& keys);
     Q_INVOKABLE QString duplicate(const QStringList& keys);
     Q_INVOKABLE QString copyText(const QStringList& keys) const;
     Q_INVOKABLE QString paste(const QString& text, double x, double y);

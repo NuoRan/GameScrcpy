@@ -1,5 +1,6 @@
 #include "stability/ChildProcess.h"
 
+#include <gs/media/AudioPlayer.h>
 #include <gs/media/FrameSnapshot.h>
 #include <gs/media/VideoDecoder.h>
 #include <gs/protocol/Codec.h>
@@ -81,6 +82,17 @@ private:
 fs::path media(std::string_view name)
 {
     return fs::path(GS_VIDEO_TEST_DATA_DIR) / name;
+}
+
+MediaPacket packetOfKind(MediaKind kind, std::span<const std::uint8_t> payload = {}, std::int64_t ptsUs = 0)
+{
+    MediaPacket packet;
+    packet.header.kind = kind;
+    packet.header.session = 1;
+    packet.header.ptsUs = ptsUs;
+    packet.header.size = static_cast<std::uint32_t>(payload.size());
+    packet.payload = payload;
+    return packet;
 }
 
 std::vector<std::uint8_t> readBytes(const fs::path& path)
@@ -777,6 +789,62 @@ TEST_CASE("R12: a recording set to record the sound only keeps the sound packets
         ++heard;
     }
     CHECK(heard >= 2);
+}
+
+TEST_CASE("R12: the sound delay changes playback only, so the recorded sound keeps its own timestamps")
+{
+    gs::media::AudioPlayer player;
+    player.setDelay(std::chrono::milliseconds(250));
+    REQUIRE(player.delay() == std::chrono::milliseconds(250));
+
+    const auto described = gs::protocol::encodeAudioSession(
+        1, gs::protocol::AudioSessionInfo{.codec = gs::protocol::AudioCodec::Raw, .sampleRate = 48'000, .channels = 2});
+    REQUIRE(described);
+    const std::vector<MediaPacket> sessions = packetsOf(*described, MediaChannel::Audio);
+    REQUIRE(sessions.size() == 1);
+    const MediaPacket& session = sessions.front();
+    REQUIRE(player.push(session));
+    REQUIRE(player.push(packetOfKind(MediaKind::Config)));
+
+    const Folder root;
+    auto started =
+        record::Recorder::start(record::RecorderOptions{.folder = root.path() / "late.gsrec", .soundOnly = true});
+    REQUIRE(started);
+    const std::shared_ptr<record::Recorder> recorder = *started;
+
+    std::vector<std::uint8_t> pcm(960 * 2 * 2, 0);
+    for (std::size_t frame = 0; frame < 960; ++frame) {
+        const auto value = static_cast<std::uint16_t>(frame % 2 == 0 ? 8'000 : 0xF060);
+        pcm[frame * 4] = static_cast<std::uint8_t>(value & 0xFFU);
+        pcm[frame * 4 + 1] = static_cast<std::uint8_t>(value >> 8U);
+        pcm[frame * 4 + 2] = pcm[frame * 4];
+        pcm[frame * 4 + 3] = pcm[frame * 4 + 1];
+    }
+    recorder->audio(session);
+    recorder->audio(packetOfKind(MediaKind::Config));
+    std::int64_t pts = 0;
+    for (int i = 0; i < 5; ++i, pts += 20'000) {
+        const MediaPacket heard = packetOfKind(MediaKind::Frame, pcm, pts);
+        REQUIRE(player.push(heard));
+        recorder->audio(heard);
+    }
+    CHECK(player.stats().delayMs == 250);
+
+    const record::RecorderSummary summary = recorder->stop();
+    CHECK(summary.audio);
+
+    record::MediaReader reader(root.path() / "late.gsrec" / record::kAudioFile, MediaChannel::Audio);
+    REQUIRE(reader.opened());
+    std::vector<std::int64_t> times;
+    while (const auto packet = reader.next()) {
+        if (packet->header.kind == MediaKind::Frame) {
+            times.push_back(packet->header.ptsUs);
+        }
+    }
+    REQUIRE(times.size() == 5);
+    for (std::size_t i = 0; i < times.size(); ++i) {
+        CHECK(times[i] == static_cast<std::int64_t>(i) * 20'000);
+    }
 }
 
 TEST_CASE("R12: a session with no sound cannot be set to record the sound only")

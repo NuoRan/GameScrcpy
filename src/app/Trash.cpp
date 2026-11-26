@@ -263,7 +263,7 @@ TrashPut Trash::keep(const QString& path, const QString& kind, const QString& na
                            {QStringLiteral("name"), name},
                            {QStringLiteral("owner"), owner},
                            {QStringLiteral("path"), QDir::toNativeSeparators(clean)},
-                           {QStringLiteral("deletedAt"), now.toString(Qt::ISODate)}};
+                           {QStringLiteral("deletedAt"), now.toString(Qt::ISODateWithMs)}};
     const std::string bytes = QJsonDocument(info).toJson(QJsonDocument::Indented).toStdString();
     const std::error_code written =
         platform::writeFileAtomically(folder / toPath(QString::fromLatin1(kInfoFile)), bytes);
@@ -424,7 +424,12 @@ void Trash::reload()
             entries.push_back(std::move(entry));
         }
     }
-    std::ranges::sort(entries, std::greater{}, &TrashEntry::deletedAt);
+    std::ranges::sort(entries, [](const TrashEntry& left, const TrashEntry& right) {
+        if (left.deletedAt != right.deletedAt) {
+            return left.deletedAt > right.deletedAt;
+        }
+        return left.id > right.id;
+    });
     m_model.reset(std::move(entries));
     emit changed();
 }

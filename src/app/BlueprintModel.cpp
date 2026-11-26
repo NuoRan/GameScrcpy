@@ -203,11 +203,11 @@ std::vector<bp::ExtensionInfo> extensionEntries()
 }
 
 std::optional<std::string> instrumentModule(const std::string& module, const std::string& typescript,
-                                            std::string& problem)
+                                            std::string& problem, bool namedSteps)
 {
     const script::EventEntryNames names = script::eventEntryNames();
     const codedebug::Instrumented made =
-        codedebug::instrument(typescript, {names.globals, names.members});
+        codedebug::instrument(typescript, {names.globals, names.members}, namedSteps);
     if (!made.problems.empty()) {
         problem = made.problems.front();
         return std::nullopt;
@@ -1357,6 +1357,31 @@ QString BlueprintModel::remove(const QStringList& keys)
 {
     gs::bp::Blueprint* edited = blueprint();
     return edited != nullptr ? apply(edited->remove(utf8(m_page), keysOf(keys))) : QString();
+}
+
+QVariantMap BlueprintModel::insertBlockOnWire(const QString& wire, const QString& block)
+{
+    QVariantMap result{{QStringLiteral("key"), QString()}, {QStringLiteral("problem"), QString()}};
+    gs::bp::Blueprint* edited = blueprint();
+    if (edited == nullptr) {
+        result.insert(QStringLiteral("problem"), m_problem.isEmpty()
+                                                      ? label(m_labels, "reason:notReady", "The blueprint is not ready")
+                                                      : m_problem);
+        return result;
+    }
+    const bp::Outcome outcome = edited->insertBlockOnWire(utf8(wire), utf8(block));
+    const QString problem = apply(outcome);
+    result.insert(QStringLiteral("problem"), problem);
+    if (problem.isEmpty()) {
+        result.insert(QStringLiteral("key"), qs(outcome.key));
+    }
+    return result;
+}
+
+QString BlueprintModel::removeAndReconnect(const QStringList& keys)
+{
+    gs::bp::Blueprint* edited = blueprint();
+    return edited != nullptr ? apply(edited->removeAndReconnect(utf8(m_page), keysOf(keys))) : QString();
 }
 
 QString BlueprintModel::duplicate(const QStringList& keys)

@@ -232,6 +232,38 @@ void unghostWired(Graph& canvas)
     }
 }
 
+void pushOverlapping(const Asset& asset, Graph& canvas, const Sizes& sizes, const Context& context,
+                     const Node& moved, const std::string& start)
+{
+    const double width = widthOf(sizes, moved.id);
+    const double height = heightOf(sizes, moved.id);
+    std::vector<std::string> queue{start};
+    std::set<std::string, std::less<>> visited;
+    while (!queue.empty()) {
+        const std::string current = queue.front();
+        queue.erase(queue.begin());
+        if (!visited.insert(current).second) {
+            continue;
+        }
+        Node* downstream = findNode(canvas, current);
+        if (downstream == nullptr || downstream->id == moved.id) {
+            continue;
+        }
+        const double targetWidth = widthOf(sizes, downstream->id);
+        const double targetHeight = heightOf(sizes, downstream->id);
+        if (moved.x < downstream->x + targetWidth && downstream->x < moved.x + width
+            && moved.y < downstream->y + targetHeight && downstream->y < moved.y + height) {
+            downstream->x = rounded(downstream->x + width + 60);
+        }
+        for (const Wire& candidate : canvas.wires) {
+            if (candidate.from.node == current
+                && execPin(asset, canvas, *downstream, candidate.from.pin, false, context)) {
+                queue.push_back(candidate.to.node);
+            }
+        }
+    }
+}
+
 bool applyConnection(Asset& asset, Graph& canvas, const Connection& connection, const Context& context,
                      std::string& notice, std::string& key, std::string& reason)
 {
@@ -846,6 +878,75 @@ Outcome Blueprint::drop(std::string_view page, const nlohmann::json& item, doubl
     return add(page, place, x, y, node, pin);
 }
 
+namespace {
+
+std::optional<std::vector<Wire>> spliceWires(const Asset& asset, const Graph& canvas, const Node& placed,
+                                             const PinRef& from, const PinRef& to, const Context& context,
+                                             std::string& reason)
+{
+    const Node* source = findNode(canvas, from.node);
+    const Node* target = findNode(canvas, to.node);
+    if (source == nullptr || target == nullptr) {
+        reason = labelText(context, "reason:notFound");
+        return std::nullopt;
+    }
+    const NodeSpec sourceSpec = specOf(asset, canvas, *source, context);
+    const NodeSpec targetSpec = specOf(asset, canvas, *target, context);
+    const NodeSpec spec = specOf(asset, canvas, placed, context);
+    const PinSpec* sourcePin = outputPin(sourceSpec, from.pin);
+    const PinSpec* targetPin = inputPin(targetSpec, to.pin);
+    if (sourcePin == nullptr || targetPin == nullptr || sourcePin->exec != targetPin->exec) {
+        reason = labelText(context, "reason:notFound");
+        return std::nullopt;
+    }
+    const auto free = [&canvas, &placed](const PinSpec& pin, bool input) {
+        return !pinConnected(canvas, PinRef{.node = placed.id, .pin = pin.id}, input);
+    };
+    std::vector<Wire> made;
+    if (sourcePin->exec) {
+        const PinSpec* inPin = firstExecInput(spec);
+        const PinSpec* outPin = firstExecOutput(spec);
+        if (inPin == nullptr || outPin == nullptr || !free(*inPin, true) || !free(*outPin, false)) {
+            reason = labelText(context, "reason:insertShape");
+            return std::nullopt;
+        }
+        made.push_back(Wire{.from = from, .to = PinRef{.node = placed.id, .pin = inPin->id}});
+        made.push_back(Wire{.from = PinRef{.node = placed.id, .pin = outPin->id}, .to = to});
+        return made;
+    }
+    std::string sourceType = resolvedType(asset, canvas, *source, from.pin, context);
+    if (sourceType.empty()) {
+        sourceType = sourcePin->type;
+    }
+    std::string targetType = resolvedType(asset, canvas, *target, to.pin, context);
+    if (targetType.empty()) {
+        targetType = targetPin->type;
+    }
+    for (const PinSpec& pin : spec.inputs) {
+        if (pin.exec || !free(pin, true)) {
+            continue;
+        }
+        const Fit relation = fit(sourceType, pin.type, context.api.get());
+        if (relation == Fit::Same || relation == Fit::Wildcard) {
+            made.push_back(Wire{.from = from, .to = PinRef{.node = placed.id, .pin = pin.id}});
+            break;
+        }
+    }
+    for (const PinSpec& pin : spec.outputs) {
+        if (pin.exec || !free(pin, false)) {
+            continue;
+        }
+        const Fit relation = fit(pin.type, targetType, context.api.get());
+        if (relation == Fit::Same || relation == Fit::Wildcard) {
+            made.push_back(Wire{.from = PinRef{.node = placed.id, .pin = pin.id}, .to = to});
+            break;
+        }
+    }
+    return made;
+}
+
+}
+
 Outcome Blueprint::insertOnWire(std::string_view wire, std::string_view node) const
 {
     if (context().readOnly) {
@@ -868,62 +969,105 @@ Outcome Blueprint::insertOnWire(std::string_view wire, std::string_view node) co
     if (item == nullptr || inserted != owner) {
         return refused(context(), "reason:notFound");
     }
+    if (!findWireIn(*owner, wire).has_value()) {
+        return refused(context(), "reason:notFound");
+    }
     if (item->type == "default.action") {
         return refused(context(), "reason:fixedBlock");
     }
     if (item->type == "flow.timeline") {
         return refused(context(), "reason:insertShape");
     }
-    if (!execPin(asset(), *owner, *source, from->pin, false, context())
-        || !execPin(asset(), *owner, *target, to->pin, true, context())) {
+    const NodeSpec sourceSpec = specOf(asset(), *owner, *source, context());
+    const NodeSpec targetSpec = specOf(asset(), *owner, *target, context());
+    const PinSpec* sourcePin = outputPin(sourceSpec, from->pin);
+    const PinSpec* targetPin = inputPin(targetSpec, to->pin);
+    if (sourcePin == nullptr || targetPin == nullptr || sourcePin->exec != targetPin->exec) {
         return refused(context(), "reason:notFound");
     }
-    const NodeSpec spec = specOf(asset(), *owner, *item, context());
-    const PinSpec* inPin = firstExecInput(spec);
-    const PinSpec* outPin = firstExecOutput(spec);
-    if (inPin == nullptr || outPin == nullptr) {
-        return refused(context(), "reason:insertShape");
-    }
-    const PinRef in{.node = item->id, .pin = inPin->id};
-    const PinRef out{.node = item->id, .pin = outPin->id};
-    if (pinConnected(*owner, in, true) || pinConnected(*owner, out, false)) {
-        return refused(context(), "reason:insertShape");
+    std::string reason;
+    const std::optional<std::vector<Wire>> made =
+        spliceWires(asset(), *owner, *item, *from, *to, context(), reason);
+    if (!made) {
+        return refuse(reason);
     }
     Asset next = asset();
     Graph* canvas = findGraph(next, owner->id);
+    if (made->empty()) {
+        return outcome(std::make_shared<const Asset>(std::move(next)), item->id, owner->id);
+    }
     std::erase_if(canvas->wires, [&from, &to](const Wire& candidate) {
         return candidate.from == *from && candidate.to == *to;
     });
-    addWire(*canvas, *from, in);
-    addWire(*canvas, out, *to);
+    for (const Wire& spliced : *made) {
+        addWire(*canvas, spliced.from, spliced.to);
+    }
     unghostWired(*canvas);
 
     const Node* moved = findNode(*canvas, item->id);
-    const double width = widthOf(sizes(), moved->id);
-    const double height = heightOf(sizes(), moved->id);
-    std::vector<std::string> queue{to->node};
-    std::set<std::string, std::less<>> visited;
-    while (!queue.empty()) {
-        const std::string current = queue.front();
-        queue.erase(queue.begin());
-        if (!visited.insert(current).second) {
-            continue;
-        }
-        Node* downstream = findNode(*canvas, current);
-        if (downstream == nullptr || downstream->id == moved->id) {
-            continue;
-        }
-        const double targetWidth = widthOf(sizes(), downstream->id);
-        const double targetHeight = heightOf(sizes(), downstream->id);
-        if (moved->x < downstream->x + targetWidth && downstream->x < moved->x + width
-            && moved->y < downstream->y + targetHeight && downstream->y < moved->y + height) {
-            downstream->x = rounded(downstream->x + width + 60);
-        }
-        for (const Wire& candidate : canvas->wires) {
-            if (candidate.from.node == current && execPin(next, *canvas, *downstream, candidate.from.pin, false, context())) {
-                queue.push_back(candidate.to.node);
-            }
-        }
+    pushOverlapping(next, *canvas, sizes(), context(), *moved, to->node);
+    return outcome(std::make_shared<const Asset>(std::move(next)), item->id, owner->id);
+}
+
+Outcome Blueprint::insertBlockOnWire(std::string_view wire, std::string_view block) const
+{
+    if (context().readOnly) {
+        return refused(context(), "reason:readOnly");
+    }
+    const std::optional<PinRef> from = wireFrom(wire);
+    const std::optional<PinRef> to = wireTo(wire);
+    if (!from || !to) {
+        return refused(context(), "reason:notFound");
+    }
+    const Graph* owner = nullptr;
+    const Graph* other = nullptr;
+    const Node* source = findNode(asset(), from->node, &owner);
+    const Node* target = findNode(asset(), to->node, &other);
+    if (source == nullptr || target == nullptr || owner == nullptr || owner != other) {
+        return refused(context(), "reason:notFound");
+    }
+    if (!findWireIn(*owner, wire).has_value()) {
+        return refused(context(), "reason:notFound");
+    }
+    const NodeSpec sourceSpec = specOf(asset(), *owner, *source, context());
+    const NodeSpec targetSpec = specOf(asset(), *owner, *target, context());
+    const PinSpec* sourcePin = outputPin(sourceSpec, from->pin);
+    const PinSpec* targetPin = inputPin(targetSpec, to->pin);
+    if (sourcePin == nullptr || targetPin == nullptr || sourcePin->exec != targetPin->exec) {
+        return refused(context(), "reason:notFound");
+    }
+    const double startX = source->x + widthOf(sizes(), source->id);
+    const double startY = source->y + heightOf(sizes(), source->id) / 2.0;
+    const double endX = target->x;
+    const double endY = target->y + heightOf(sizes(), target->id) / 2.0;
+    const Outcome placed = add(owner->id, block, rounded((startX + endX) / 2.0 - kNodeWidth / 2.0),
+                               rounded((startY + endY) / 2.0 - kNodeHeight / 2.0), {}, {});
+    if (!placed.ok()) {
+        return placed;
+    }
+    Asset next = *placed.asset;
+    Graph* canvas = findGraph(next, owner->id);
+    const Node* item = findNode(*canvas, placed.key);
+    if (item == nullptr || item->id != placed.key) {
+        return refused(context(), "reason:notFound");
+    }
+    std::string reason;
+    const std::optional<std::vector<Wire>> made =
+        spliceWires(next, *canvas, *item, *from, *to, context(), reason);
+    if (!made) {
+        return refuse(reason);
+    }
+    if (made->empty()) {
+        return outcome(std::make_shared<const Asset>(std::move(next)), item->id, owner->id);
+    }
+    std::erase_if(canvas->wires,
+                  [&from, &to](const Wire& candidate) { return candidate.from == *from && candidate.to == *to; });
+    for (const Wire& spliced : *made) {
+        addWire(*canvas, spliced.from, spliced.to);
+    }
+    unghostWired(*canvas);
+    if (const Node* placedNode = findNode(*canvas, item->id); placedNode != nullptr) {
+        pushOverlapping(next, *canvas, sizes(), context(), *placedNode, to->node);
     }
     return outcome(std::make_shared<const Asset>(std::move(next)), item->id, owner->id);
 }
@@ -934,9 +1078,12 @@ struct Heal
 {
     std::vector<PinRef> sources;
     std::vector<PinRef> targets;
+    std::vector<std::pair<PinRef, std::string>> dataSources;
+    std::vector<std::pair<PinRef, std::string>> dataTargets;
 };
 
-bool removeNodes(Asset& asset, Graph& canvas, const std::vector<std::string>& ids, const Context& context)
+bool removeNodes(Asset& asset, Graph& canvas, const std::vector<std::string>& ids, const Context& context,
+                 bool joinData)
 {
     std::vector<Heal> heals;
     for (const std::string& id : ids) {
@@ -972,6 +1119,50 @@ bool removeNodes(Asset& asset, Graph& canvas, const std::vector<std::string>& id
                         leaving.has_value()) {
                         heal.targets.push_back(leaving->to);
                     }
+                }
+            }
+            if (joinData) {
+                for (const Wire& wire : canvas.wires) {
+                    if (wire.to.node != id) {
+                        continue;
+                    }
+                    const PinSpec* pin = inputPin(spec, wire.to.pin);
+                    if (pin == nullptr || pin->exec) {
+                        continue;
+                    }
+                    const Node* upstream = findNode(canvas, wire.from.node);
+                    if (upstream == nullptr) {
+                        continue;
+                    }
+                    std::string type = resolvedType(asset, canvas, *upstream, wire.from.pin, context);
+                    if (type.empty()) {
+                        const NodeSpec upstreamSpec = specOf(asset, canvas, *upstream, context);
+                        if (const PinSpec* out = outputPin(upstreamSpec, wire.from.pin); out != nullptr) {
+                            type = out->type;
+                        }
+                    }
+                    heal.dataSources.push_back({wire.from, std::move(type)});
+                }
+                for (const Wire& wire : canvas.wires) {
+                    if (wire.from.node != id) {
+                        continue;
+                    }
+                    const PinSpec* pin = outputPin(spec, wire.from.pin);
+                    if (pin == nullptr || pin->exec) {
+                        continue;
+                    }
+                    const Node* downstream = findNode(canvas, wire.to.node);
+                    if (downstream == nullptr) {
+                        continue;
+                    }
+                    std::string type = resolvedType(asset, canvas, *downstream, wire.to.pin, context);
+                    if (type.empty()) {
+                        const NodeSpec downstreamSpec = specOf(asset, canvas, *downstream, context);
+                        if (const PinSpec* in = inputPin(downstreamSpec, wire.to.pin); in != nullptr) {
+                            type = in->type;
+                        }
+                    }
+                    heal.dataTargets.push_back({wire.to, std::move(type)});
                 }
             }
         }
@@ -1016,8 +1207,105 @@ bool removeNodes(Asset& asset, Graph& canvas, const std::vector<std::string>& id
                 addWire(canvas, source, target);
             }
         }
+        for (const auto& [source, sourceType] : heal.dataSources) {
+            const Node* sourceNode = findNode(canvas, source.node);
+            if (sourceNode == nullptr) {
+                continue;
+            }
+            const NodeSpec sourceSpec = specOf(asset, canvas, *sourceNode, context);
+            if (outputPin(sourceSpec, source.pin) == nullptr) {
+                continue;
+            }
+            for (const auto& [target, targetType] : heal.dataTargets) {
+                const Node* targetNode = findNode(canvas, target.node);
+                if (targetNode == nullptr || pinConnected(canvas, target, true)) {
+                    continue;
+                }
+                const NodeSpec targetSpec = specOf(asset, canvas, *targetNode, context);
+                const PinSpec* targetPin = inputPin(targetSpec, target.pin);
+                if (targetPin == nullptr || targetPin->exec) {
+                    continue;
+                }
+                const Fit relation = fit(sourceType, targetType, context.api.get());
+                if (relation != Fit::Same && relation != Fit::Wildcard) {
+                    continue;
+                }
+                if (wireExists(canvas, source, target)) {
+                    continue;
+                }
+                addWire(canvas, source, target);
+                break;
+            }
+        }
     }
     return true;
+}
+
+struct Selection {
+    std::vector<std::string> nodes;
+    std::vector<std::string> comments;
+    std::vector<Wire> wires;
+    bool entry = false;
+};
+
+Selection readSelection(const Graph& canvas, const std::vector<std::string>& keys)
+{
+    Selection picked;
+    for (const std::string& key : keys) {
+        if (const Node* node = findNode(canvas, key); node != nullptr) {
+            if (node->type == "function.entry" || node->type == "state.entry") {
+                picked.entry = true;
+            } else {
+                picked.nodes.push_back(key);
+            }
+            continue;
+        }
+        if (std::ranges::find(canvas.comments, key, &Comment::id) != canvas.comments.end()) {
+            picked.comments.push_back(key);
+            continue;
+        }
+        if (const std::optional<Wire> wire = findWireIn(canvas, key); wire.has_value()) {
+            picked.wires.push_back(*wire);
+        }
+    }
+    return picked;
+}
+
+Outcome removeSelection(const Asset& base, const Context& context, std::string_view page,
+                        const std::vector<std::string>& keys, bool joinData)
+{
+    const Graph* source = findGraph(base, page);
+    if (source == nullptr) {
+        return refused(context, "reason:notFound");
+    }
+    const Selection picked = readSelection(*source, keys);
+    if (picked.nodes.empty() && picked.comments.empty() && picked.wires.empty()) {
+        return picked.entry ? refused(context, "reason:entryFixed") : outcome(nullptr, {}, std::string(page));
+    }
+    std::vector<std::string> nestedIds;
+    for (const std::string& id : picked.nodes) {
+        const Node* node = findNode(*source, id);
+        if (node != nullptr && node->type == "graph.collapsed") {
+            const std::string nested = dataText(*node, "graph");
+            if (!nested.empty()) {
+                nestedIds.push_back(nested);
+            }
+        }
+    }
+    Asset next = base;
+    Graph* canvas = findGraph(next, page);
+    std::erase_if(canvas->wires, [&picked](const Wire& wire) {
+        return std::ranges::any_of(picked.wires, [&wire](const Wire& chosen) { return wire == chosen; });
+    });
+    std::erase_if(canvas->comments, [&picked](const Comment& comment) {
+        return std::ranges::any_of(picked.comments, [&comment](const std::string& id) { return comment.id == id; });
+    });
+    removeNodes(next, *canvas, picked.nodes, context, joinData);
+    for (const std::string& nested : nestedIds) {
+        std::erase_if(next.graphs, [&nested](const Graph& graph) { return graph.id == nested; });
+    }
+    const std::string notice = picked.entry ? labelText(context, "notice:entryKept") : std::string();
+    return outcome(std::make_shared<const Asset>(std::move(next)), {}, std::string(page), notice);
 }
 
 }
@@ -1027,59 +1315,15 @@ Outcome Blueprint::remove(std::string_view page, const std::vector<std::string>&
     if (context().readOnly) {
         return refused(context(), "reason:readOnly");
     }
-    const Graph* source = findGraph(asset(), page);
-    if (source == nullptr) {
-        return refused(context(), "reason:notFound");
+    return removeSelection(asset(), context(), page, selection, false);
+}
+
+Outcome Blueprint::removeAndReconnect(std::string_view page, const std::vector<std::string>& selection) const
+{
+    if (context().readOnly) {
+        return refused(context(), "reason:readOnly");
     }
-    std::vector<std::string> nodeIds;
-    std::vector<std::string> commentIds;
-    std::vector<Wire> wires;
-    bool entryChosen = false;
-    for (const std::string& key : selection) {
-        if (const Node* node = findNode(*source, key); node != nullptr) {
-            if (node->type == "function.entry" || node->type == "state.entry") {
-                entryChosen = true;
-            } else {
-                nodeIds.push_back(key);
-            }
-            continue;
-        }
-        const auto comment = std::ranges::find(source->comments, key, &Comment::id);
-        if (comment != source->comments.end()) {
-            commentIds.push_back(key);
-            continue;
-        }
-        if (const std::optional<Wire> wire = findWireIn(*source, key); wire.has_value()) {
-            wires.push_back(*wire);
-        }
-    }
-    if (nodeIds.empty() && commentIds.empty() && wires.empty()) {
-        return entryChosen ? refused(context(), "reason:entryFixed") : outcome(nullptr, {}, std::string(page));
-    }
-    std::vector<std::string> nestedIds;
-    for (const std::string& id : nodeIds) {
-        const Node* node = findNode(*source, id);
-        if (node != nullptr && node->type == "graph.collapsed") {
-            const std::string nested = dataText(*node, "graph");
-            if (!nested.empty()) {
-                nestedIds.push_back(nested);
-            }
-        }
-    }
-    Asset next = asset();
-    Graph* canvas = findGraph(next, page);
-    std::erase_if(canvas->wires, [&wires](const Wire& wire) {
-        return std::ranges::any_of(wires, [&wire](const Wire& chosen) { return wire == chosen; });
-    });
-    std::erase_if(canvas->comments, [&commentIds](const Comment& comment) {
-        return std::ranges::any_of(commentIds, [&comment](const std::string& id) { return comment.id == id; });
-    });
-    removeNodes(next, *canvas, nodeIds, context());
-    for (const std::string& nested : nestedIds) {
-        std::erase_if(next.graphs, [&nested](const Graph& graph) { return graph.id == nested; });
-    }
-    const std::string notice = entryChosen ? labelText(context(), "notice:entryKept") : std::string();
-    return outcome(std::make_shared<const Asset>(std::move(next)), {}, std::string(page), notice);
+    return removeSelection(asset(), context(), page, selection, true);
 }
 
 Outcome Blueprint::paste(std::string_view page, std::string_view text, double x, double y) const
@@ -2905,7 +3149,7 @@ Outcome Blueprint::removeControlUses(std::string_view control) const
             }
         }
         if (!ids.empty()) {
-            removeNodes(next, canvas, ids, context());
+            removeNodes(next, canvas, ids, context(), false);
             any = true;
         }
     }
