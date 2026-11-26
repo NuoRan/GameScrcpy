@@ -310,6 +310,23 @@ Item {
         }
     }
 
+    function placeOf(location: string, detail: string): string {
+        let place = ""
+        if (location.startsWith("panel."))
+            place = location === "panel.mirror" ? qsTr("Mirror window › Widgets") : qsTr("Panels")
+        else if (location === "menu")
+            place = qsTr("Card menus")
+        else if (location === "status")
+            place = qsTr("Mirror window › Status")
+        else if (location === "appearance")
+            place = qsTr("Settings › Appearance")
+        else if (location === "blueprint")
+            place = qsTr("Logic › Block picker")
+        else if (location === "settings")
+            place = qsTr("Settings › Extensions")
+        return [place, detail].filter(part => part !== "").join(" · ")
+    }
+
     function byline(entry: var): string {
         const parts = []
         if ((entry.writtenFor ?? "") !== "")
@@ -1043,6 +1060,101 @@ Item {
                 wrapMode: Text.Wrap
                 Accessible.role: Accessible.StaticText
                 Accessible.name: text
+            }
+
+            ColumnLayout {
+                id: updateFacts
+
+                readonly property var offer: ExtensionUpdates.states[detailsDialog.shown.id ?? ""] ?? ({})
+
+                objectName: "extensionUpdateFacts"
+                Layout.fillWidth: true
+                visible: (updateFacts.offer.version ?? "") !== ""
+                spacing: Theme.space.xxs
+
+                Text {
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    text: qsTr("Update %1 → %2").arg(updateFacts.offer.fromVersion ?? detailsDialog.shown.version ?? "")
+                                                  .arg(updateFacts.offer.version ?? "")
+                    color: Theme.colors.accentText
+                    font.pixelSize: Theme.type.label.size
+                    font.weight: Theme.type.label.weight
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    visible: updateFacts.offer.needsPermissions === true
+                    textFormat: Text.PlainText
+                    text: qsTr("New permissions: %1").arg((updateFacts.offer.newPermissions ?? []).join(qsTr(", ", "list separator")))
+                    color: Theme.colors.warningText
+                    font.pixelSize: Theme.type.caption.size
+                    wrapMode: Text.Wrap
+                }
+            }
+
+            ColumnLayout {
+                id: additions
+
+                readonly property var list: detailsDialog.opened && (detailsDialog.shown.id ?? "") !== ""
+                                            ? ExtensionHost.additionsOf(detailsDialog.shown.id) : []
+
+                objectName: "extensionAdditions"
+                Layout.fillWidth: true
+                visible: additions.list.length > 0
+                spacing: Theme.space.xxs
+
+                Text {
+                    textFormat: Text.PlainText
+                    text: qsTr("What it adds")
+                    color: Theme.colors.textTertiary
+                    font.pixelSize: Theme.type.micro.size
+                    font.weight: Theme.type.micro.weight
+                }
+
+                Repeater {
+                    model: additions.list
+
+                    delegate: RowLayout {
+                        id: added
+
+                        required property var modelData
+
+                        objectName: "extensionAddition"
+                        Layout.fillWidth: true
+                        spacing: Theme.space.sm
+
+                        Tile {
+                            iconName: added.modelData.kind === "panel" ? "panel-top"
+                                    : added.modelData.kind === "menu" ? "list"
+                                    : added.modelData.kind === "block" ? "workflow"
+                                    : added.modelData.kind === "theme" ? "palette"
+                                    : added.modelData.kind === "status" ? "activity" : "sliders-horizontal"
+                        }
+
+                        Column {
+                            Layout.fillWidth: true
+
+                            Text {
+                                width: parent.width
+                                textFormat: Text.PlainText
+                                text: added.modelData.title ?? ""
+                                elide: Text.ElideRight
+                                color: Theme.colors.textPrimary
+                                font.pixelSize: Theme.type.label.size
+                            }
+
+                            Text {
+                                width: parent.width
+                                textFormat: Text.PlainText
+                                text: page.placeOf(added.modelData.location ?? "", added.modelData.detail ?? "")
+                                elide: Text.ElideRight
+                                color: Theme.colors.textTertiary
+                                font.pixelSize: Theme.type.caption.size
+                            }
+                        }
+                    }
+                }
             }
 
             RowLayout {
