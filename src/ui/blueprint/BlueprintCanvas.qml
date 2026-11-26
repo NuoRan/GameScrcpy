@@ -54,6 +54,7 @@ FocusScope {
     signal addChosen(string id, real x, real y, string fromNode, string fromPin)
     signal dropped(var item, real x, real y, string node, string pin)
     signal insertRequested(string wire, string node)
+    signal insertBlockRequested(string wire, string block)
     signal promoteRequested(string node, string pin)
     signal removeRequested(var keys)
     signal reconnectRequested(var keys)
@@ -265,6 +266,19 @@ FocusScope {
         property var insertHint: null
         property string insertNode: ""
         property string wireTarget: ""
+        property string pickerWire: ""
+        property string plusWire: ""
+        readonly property string wireUnderPointer: {
+            if (canvas.readOnly || machinePage || !hoverHandler.hovered || (gesture !== "" && gesture !== "idle"))
+                return ""
+            const key = wireAt(toCanvas(hoverHandler.point.position))
+            return key !== "" && (wireData[key]?.type ?? "") === "exec" ? key : ""
+        }
+
+        onWireUnderPointerChanged: {
+            if (wireUnderPointer !== "" || !wirePlus.hovered)
+                plusWire = wireUnderPointer
+        }
         property real now: 0
         property bool ticking: false
         property var lanes: ({})
@@ -1201,6 +1215,7 @@ FocusScope {
         function openPicker(point: point, node: string, pin: string, label: string) {
             if (canvas.readOnly || machinePage)
                 return
+            pickerWire = ""
             const at = toCanvas(point)
             const spot = viewport.mapToItem(canvas, point.x, point.y)
             picker.show(spot.x, spot.y, at.x, at.y, node, pin, label)
@@ -1214,6 +1229,7 @@ FocusScope {
             const pin = (info?.outputs ?? []).find(entry => entry.name === (wire.fromPin ?? ""))
             const label = (pin?.label ?? "") !== "" ? pin.label : (info?.title ?? "")
             openPicker(viewportOf(menuAt), wire.from ?? "", wire.fromPin ?? "", label)
+            pickerWire = wireKey
         }
 
         function openMenu(point: point, target: var) {
@@ -1664,6 +1680,59 @@ FocusScope {
 
         HoverHandler {
             id: hoverHandler
+        }
+
+        T.AbstractButton {
+            id: wirePlus
+
+            readonly property var curve: internal.plusWire !== ""
+                                         ? internal.wireItems.get(internal.plusWire)?.curve ?? null : null
+            readonly property point middle: wirePlus.curve !== null
+                                            ? Qt.point((wirePlus.curve.x0 + 3 * wirePlus.curve.c0x + 3 * wirePlus.curve.c1x
+                                                        + wirePlus.curve.x1) / 8,
+                                                       (wirePlus.curve.y0 + 3 * wirePlus.curve.c0y + 3 * wirePlus.curve.c1y
+                                                        + wirePlus.curve.y1) / 8)
+                                            : Qt.point(0, 0)
+            readonly property point spot: internal.viewportOf(wirePlus.middle)
+
+            objectName: "bpWirePlus"
+            z: 3
+            visible: wirePlus.curve !== null
+            x: wirePlus.spot.x - width / 2
+            y: wirePlus.spot.y - height / 2
+            width: Theme.size.iconLarge + Theme.space.xs
+            height: width
+            hoverEnabled: true
+            focusPolicy: Qt.NoFocus
+            Accessible.name: qsTr("Insert a block here…")
+            onHoveredChanged: {
+                if (!hovered && internal.wireUnderPointer === "")
+                    internal.plusWire = ""
+            }
+            onClicked: {
+                internal.menuAt = wirePlus.middle
+                internal.insertHere(internal.plusWire)
+            }
+
+            contentItem: Icon {
+                name: "plus"
+                size: Theme.size.iconSmall
+                color: Theme.colors.textOnAccent
+            }
+
+            background: Rectangle {
+                radius: width / 2
+                color: Theme.colors.accent
+                border.width: Theme.size.stroke
+                border.color: Theme.colors.bpCanvas
+
+                StateLayer {
+                    anchors.fill: parent
+                    radius: parent.radius
+                    hovered: wirePlus.hovered
+                    pressed: wirePlus.down
+                }
+            }
         }
 
         WheelHandler {
@@ -2250,7 +2319,14 @@ FocusScope {
 
         catalog: canvas.catalog
         favorites: canvas.favorites
-        onChosen: (id, x, y, node, pin) => canvas.addChosen(id, x, y, node, pin)
+        onChosen: (id, x, y, node, pin) => {
+            const wire = internal.pickerWire
+            internal.pickerWire = ""
+            if (wire !== "")
+                canvas.insertBlockRequested(wire, id)
+            else
+                canvas.addChosen(id, x, y, node, pin)
+        }
         onFavoriteToggled: id => canvas.favoriteToggled(id)
         onClosed: internal.restoreFocus()
     }

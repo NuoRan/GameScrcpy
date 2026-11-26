@@ -856,6 +856,57 @@ Window {
                 }
             }
 
+            Item {
+                id: nearHit
+
+                readonly property var spot: root.bench.result.nearestHit ?? null
+
+                objectName: "nearestBox"
+                visible: nearHit.spot !== null && root.bench.results.length === 0
+                x: nearHit.spot !== null ? nearHit.spot.x * view.width : 0
+                y: nearHit.spot !== null ? nearHit.spot.y * view.height : 0
+                width: nearHit.spot !== null ? Math.max(Theme.size.focusRing, nearHit.spot.width * view.width) : 0
+                height: nearHit.spot !== null ? Math.max(Theme.size.focusRing, nearHit.spot.height * view.height) : 0
+
+                Shape {
+                    anchors.fill: parent
+                    preferredRendererType: Shape.CurveRenderer
+
+                    ShapePath {
+                        strokeColor: Theme.colors.warning
+                        strokeWidth: Theme.size.focusRing
+                        strokeStyle: ShapePath.DashLine
+                        fillColor: "transparent"
+                        startX: 0
+                        startY: 0
+
+                        PathLine { x: nearHit.width; y: 0 }
+                        PathLine { x: nearHit.width; y: nearHit.height }
+                        PathLine { x: 0; y: nearHit.height }
+                        PathLine { x: 0; y: 0 }
+                    }
+                }
+
+                Rectangle {
+                    y: nearHit.height + Theme.space.xxs
+                    width: nearText.implicitWidth + 2 * Theme.space.xs
+                    height: nearText.implicitHeight + 2 * Theme.space.xxs
+                    radius: Theme.radius.xs
+                    color: Theme.colors.warning
+
+                    Text {
+                        id: nearText
+
+                        anchors.centerIn: parent
+                        textFormat: Text.PlainText
+                        text: nearHit.spot !== null ? qsTr("Almost · %1%").arg(Math.round(nearHit.spot.score * 100)) : ""
+                        color: Theme.colors.textOnAccent
+                        font.pixelSize: Theme.type.caption.size
+                        font.weight: Font.DemiBold
+                    }
+                }
+            }
+
             Shape {
                 objectName: "pathDraft"
                 anchors.fill: parent
@@ -959,6 +1010,7 @@ Window {
         anchors.right: parent.right
         anchors.top: saveAlert.visible ? saveAlert.bottom : titleBarItem.bottom
         anchors.bottom: parent.bottom
+        islands: true
         bottomOpen: root.resultsOpen
 
         barContent: [

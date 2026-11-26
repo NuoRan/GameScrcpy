@@ -145,19 +145,32 @@ Item {
         y: workbench.canvasRect.y + workbench.canvasRect.height + workbench.toolsRoom
         width: workbench.canvasRect.width
         height: Theme.size.workbenchBottom
-        color: Theme.colors.bgRaised
+        color: workbench.islands ? "transparent" : Theme.colors.bgRaised
 
         Rectangle {
+            visible: !workbench.islands
             width: parent.width
             height: Theme.size.stroke
             color: Theme.colors.strokeSubtle
+        }
+
+        Rectangle {
+            objectName: "workbenchBottomIsland"
+            visible: workbench.islands
+            anchors.fill: parent
+            anchors.margins: Theme.space.sm
+            radius: Theme.radius.xl
+            color: Theme.glass.island
+            border.width: Theme.size.stroke
+            border.color: Theme.colors.strokeSubtle
         }
 
         Item {
             id: bottomSlot
 
             anchors.fill: parent
-            anchors.topMargin: Theme.size.stroke
+            anchors.margins: workbench.islands ? Theme.space.sm : 0
+            anchors.topMargin: workbench.islands ? Theme.space.sm : Theme.size.stroke
         }
     }
 

@@ -788,6 +788,11 @@ private:
                                    const std::function<void(ScriptWorkbench&)>& prepare = {});
     bool showLogicIn(const QString& serial, const QString& id, QString* problem = nullptr);
     void attachLogic(const QString& serial, ProfileEditor& editor, const QString& folder, const QString& name);
+    struct LogicBusy {
+        QString text;
+        bool warning = false;
+    };
+    LogicBusy releaseLogicFolder(const ProfileEditor* asking, const QString& folder, const QString& name);
     [[nodiscard]] QString busyText() const;
     void refreshRows(const QStringList& changed, bool everything);
     void forgetProfile(const QString& id);

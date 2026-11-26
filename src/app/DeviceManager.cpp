@@ -1607,6 +1607,16 @@ ProfileEditSession* DeviceManager::editProfileAlone(const QString& id)
         showWindow(serial);
     });
     connect(session, &QObject::destroyed, this, [this, id] { m_editSessions.erase(id); });
+    connect(editor, &ProfileEditor::logicWanted, session, [this, editor, session, name = entry->name](const QString& folder) {
+        const LogicBusy busy = releaseLogicFolder(editor, folder, name);
+        if (!busy.text.isEmpty()) {
+            emit session->problem(busy.text);
+            return;
+        }
+        editor->attachLogic(new ScriptWorkbench(*this, folder, name));
+        qInfo("logic view opened for %s without a phone", qUtf8Printable(folder));
+    });
+    connect(editor, &ProfileEditor::logicProblem, session, &ProfileEditSession::problem);
     m_editSessions.emplace(id, session);
     const QString package = entry->app;
     if (m_stills != nullptr) {
@@ -7152,15 +7162,37 @@ void DeviceManager::attachLogic(const QString& serial, ProfileEditor& editor, co
     if (mirror == nullptr) {
         return;
     }
+    const LogicBusy busy = releaseLogicFolder(&editor, folder, name);
+    if (!busy.text.isEmpty()) {
+        mirror->showToast(busy.text, busy.warning ? QStringLiteral("triangle-alert") : QStringLiteral("info"));
+        return;
+    }
+    auto* bench = new ScriptWorkbench(*this, folder, name);
+    bench->pinPhone(serial);
+    editor.attachLogic(bench);
+    qInfo("logic view opened for %s on %s", qUtf8Printable(folder),
+          qUtf8Printable(m_rows[static_cast<std::size_t>(index)].name()));
+}
+
+DeviceManager::LogicBusy DeviceManager::releaseLogicFolder(const ProfileEditor* asking, const QString& folder,
+                                                           const QString& name)
+{
     for (const Row& other : m_rows) {
-        if (other.serial == serial || other.mirror == nullptr || other.mirror->editor() == nullptr) {
+        if (other.mirror == nullptr || other.mirror->editor() == nullptr || other.mirror->editor() == asking) {
             continue;
         }
         if (const auto* bench = qobject_cast<ScriptWorkbench*>(other.mirror->editor()->logic());
             bench != nullptr && sameFolder(bench->folder(), folder)) {
-            mirror->showToast(tr("The logic of %1 is open in the editor of %2").arg(name, other.name()),
-                              QStringLiteral("info"));
-            return;
+            return {.text = tr("The logic of %1 is open in the editor of %2").arg(name, other.name())};
+        }
+    }
+    for (const auto& [id, session] : m_editSessions) {
+        if (session == nullptr || session->editor() == nullptr || session->editor() == asking) {
+            continue;
+        }
+        if (const auto* bench = qobject_cast<ScriptWorkbench*>(session->editor()->logic());
+            bench != nullptr && sameFolder(bench->folder(), folder)) {
+            return {.text = tr("The logic of %1 is open in its own editor window").arg(name)};
         }
     }
     if (const auto found = m_workbenches.find(folderKey(folder)); found != m_workbenches.end()) {
@@ -7172,21 +7204,16 @@ void DeviceManager::attachLogic(const QString& serial, ProfileEditor& editor, co
             window->show();
             window->raise();
             window->requestActivate();
-            mirror->showToast(tr("The logic of %1 has changes that are not saved in another window. Save or close "
-                                 "them there first")
-                                  .arg(name),
-                              QStringLiteral("triangle-alert"));
-            return;
+            return {.text = tr("The logic of %1 has changes that are not saved in another window. Save or close "
+                               "them there first")
+                                .arg(name),
+                    .warning = true};
         }
         QObject* closing = found->second.data();
         m_workbenches.erase(found);
         delete closing;
     }
-    auto* bench = new ScriptWorkbench(*this, folder, name);
-    bench->pinPhone(serial);
-    editor.attachLogic(bench);
-    qInfo("logic view opened for %s on %s", qUtf8Printable(folder),
-          qUtf8Printable(m_rows[static_cast<std::size_t>(index)].name()));
+    return {};
 }
 
 ScriptWorkbench* DeviceManager::openWorkbench(const QString& folder, const QString& name,

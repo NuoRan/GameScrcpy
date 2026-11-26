@@ -1054,11 +1054,29 @@ Item {
             compare(canvas.picker.fromPin, "exec")
             const row = findChild(canvas.picker.contentItem, "bpPickerItem_wait")
             verify(row !== null)
+            const inserts = createTemporaryObject(spyComponent, root, { signalName: "insertBlockRequested" })
             mouseClick(row)
-            compare(additions.count, 1)
-            compare(additions.signalArguments[0][0], "wait")
-            compare(additions.signalArguments[0][3], "fTap")
-            compare(additions.signalArguments[0][4], "exec")
+            compare(additions.count, 0)
+            compare(inserts.count, 1)
+            compare(inserts.signalArguments[0][0], "w1")
+            compare(inserts.signalArguments[0][1], "wait")
+        }
+
+        function test_aPlusOnTheWireUnderThePointerInsertsABlock() {
+            const wire = findChild(canvas, "bpWire_w1")
+            const point = Qt.point((wire.curve.x0 + wire.curve.x1) / 2, (wire.curve.y0 + wire.curve.y1) / 2)
+            const plus = findChild(canvas, "bpWirePlus")
+            verify(plus !== null)
+            mouseMove(canvas, point.x, point.y)
+            tryVerify(() => plus.visible)
+            const inserts = createTemporaryObject(spyComponent, root, { signalName: "insertBlockRequested" })
+            mouseClick(plus)
+            tryVerify(() => canvas.picker.opened)
+            const row = findChild(canvas.picker.contentItem, "bpPickerItem_wait")
+            verify(row !== null)
+            mouseClick(row)
+            compare(inserts.count, 1)
+            compare(inserts.signalArguments[0][0], "w1")
         }
 
         function test_aBlockWhoseComponentWasDeletedOffersReplaceAndDelete() {

@@ -907,6 +907,7 @@ Item {
         objectName: "logicFrame"
         anchors.fill: parent
         barShown: false
+        islands: true
         leftOpen: true
         bottomOpen: true
 
@@ -1426,6 +1427,7 @@ Item {
             onAddChosen: (id, x, y, fromNode, fromPin) => view.placed(blueprintModel.add(id, x, y, fromNode, fromPin))
             onDropped: (item, x, y, node, pin) => view.placed(blueprintModel.drop(item, x, y, node, pin))
             onInsertRequested: (wire, node) => view.placed(blueprintModel.insertOnWire(wire, node))
+            onInsertBlockRequested: (wire, block) => view.placed(blueprintModel.insertBlockOnWire(wire, block))
             onPromoteRequested: (node, pin) => view.report(blueprintModel.promoteToVariable(node, pin))
             onRemoveRequested: keys => view.report(blueprintModel.remove(keys))
             onReconnectRequested: keys => view.report(blueprintModel.removeAndReconnect(keys))
