@@ -9,135 +9,75 @@ import GameScrcpy.App
 Dialog {
     id: dialog
 
-    readonly property bool remember: rememberBox.checked
+    readonly property bool remember: true
+    readonly property string destination: AiAssistant.service === "extension" ? AiAssistant.providerTitle : AiAssistant.host
+    readonly property var sent: {
+        const conversation = AiChats.conversation
+        const parts = []
+        if (conversation.seesDevice)
+            parts.push(qsTr("this phone"))
+        if (conversation.seesProfile)
+            parts.push(qsTr("this profile"))
+        if (conversation.seesBlueprint)
+            parts.push(qsTr("the open blueprint"))
+        if (conversation.seesLogs)
+            parts.push(qsTr("the latest log"))
+        return parts
+    }
 
     objectName: "aiDisclosure"
-    title: qsTr("What the AI assistant sends")
+    iconName: "sparkles"
+    tone: "accent"
+    implicitWidth: Theme.size.mcpConfirmDialog
+    title: qsTr("Before sending to AI")
     acceptText: qsTr("Send")
     rejectText: qsTr("Cancel")
-    onAboutToShow: rememberBox.checkState = Qt.Unchecked
 
     Column {
         width: parent.width
-        spacing: Theme.space.lg
+        spacing: Theme.space.sm
 
-        Text {
-            width: parent.width
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            text: AiAssistant.service === "extension"
-                  ? qsTr("The assistant sends something only when you send a message, and only to %1, the AI "
-                         + "provider of an extension that you chose in Settings > AI; the extension decides where it "
-                         + "goes from there.").arg(AiAssistant.providerTitle)
-                  : qsTr("The assistant sends something only when you send a message, and only to %1, the address in "
-                         + "Settings > AI.").arg(AiAssistant.host)
-            color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.body.size
-        }
-
-        Group {
+        Row {
             objectName: "aiDisclosureSends"
-            heading: qsTr("It sends")
-            iconName: "check"
-            tint: Theme.colors.successText
-            lines: [
-                qsTr("What you write"),
-                qsTr("Which window and page you are in, and what you have selected there"),
-                qsTr("The files and the logic code of the profile open in that window, and the lines its logic writes "
-                     + "to the log"),
-                qsTr("In a window without an open profile, the profiles, tasks and help articles it reads to answer "
-                     + "you"),
-                qsTr("The settings and shortcuts it looks up, with how they are set now; text such as folders and "
-                     + "addresses is left out"),
-                qsTr("When a phone does not connect or show its screen, the lines of the log about connecting and "
-                     + "mirroring"),
-                qsTr("A picture of the phone's screen when the assistant needs to see it")
-            ]
+            spacing: Theme.space.sm
+
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: "globe"
+                color: Theme.colors.textTertiary
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: qsTr("Sent to: %1").arg(dialog.destination)
+                color: Theme.colors.textPrimary
+                font: Theme.type.helpProse.font
+            }
         }
 
-        Group {
+        Row {
             objectName: "aiDisclosureKeeps"
-            heading: qsTr("It never sends")
-            iconName: "x"
-            tint: Theme.colors.textTertiary
-            lines: [
-                qsTr("Account details, apart from the API key"),
-                qsTr("Anything else in the log"),
-                qsTr("Files on the phone")
-            ]
-        }
-
-        Text {
-            objectName: "aiDisclosureSaved"
             width: parent.width
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            text: qsTr("Conversations are saved on this computer; Settings > AI deletes them.")
-            color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size
-        }
+            spacing: Theme.space.sm
 
-        Checkbox {
-            id: rememberBox
+            Icon {
+                y: (Theme.type.helpProse.lineHeight - height) / 2
+                name: "eye"
+                color: Theme.colors.textTertiary
+            }
 
-            objectName: "aiDisclosureRemember"
-            text: qsTr("Don't show this again")
-            onToggled: on => checkState = on ? Qt.Checked : Qt.Unchecked
-        }
-    }
-
-    component Group: Column {
-        id: group
-
-        property string heading
-        property string iconName
-        property color tint
-        property var lines: []
-
-        width: parent ? parent.width : implicitWidth
-        spacing: Theme.space.xs
-
-        Text {
-            width: parent.width
-            textFormat: Text.PlainText
-            text: group.heading
-            color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.label.size
-            font.weight: Font.DemiBold
-        }
-
-        Repeater {
-            model: group.lines
-
-            delegate: Item {
-                id: line
-
-                required property string modelData
-
-                width: group.width
-                height: Math.max(mark.height, lineText.implicitHeight)
-
-                Icon {
-                    id: mark
-
-                    y: (Theme.type.body.lineHeight - height) / 2
-                    name: group.iconName
-                    size: Theme.size.iconSmall
-                    color: group.tint
-                }
-
-                Text {
-                    id: lineText
-
-                    anchors.left: mark.right
-                    anchors.leftMargin: Theme.space.sm
-                    anchors.right: parent.right
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    text: line.modelData
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.body.size
-                }
+            Text {
+                width: parent.width - Theme.size.icon - parent.spacing
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: dialog.sent.length > 0
+                      ? qsTr("With it: %1").arg(dialog.sent.join(qsTr(", ", "list separator")))
+                      : qsTr("With it: only what you write")
+                color: Theme.colors.textPrimary
+                font: Theme.type.helpProse.font
+                lineHeight: Theme.type.helpProse.lineHeight
+                lineHeightMode: Text.FixedHeight
             }
         }
     }

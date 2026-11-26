@@ -2390,25 +2390,20 @@ Item {
         property var summary: ({})
 
         objectName: "closeEditing"
-        title: qsTr("Save the changes to %1?").arg(overlay.editor !== null ? overlay.editor.profileName : "")
+        iconName: "save"
+        tone: "slate"
+        implicitWidth: Theme.size.unsavedDialog
+        title: qsTr("Save the changes to “%1”?").arg(overlay.editor !== null ? overlay.editor.profileName : "")
+        subtitle: {
+            const parts = [(closeEditing.summary.keys ?? 0) > 0 ? qsTr("%n key(s)", "", closeEditing.summary.keys) : "",
+                           (closeEditing.summary.logicFiles ?? 0) > 0
+                           ? qsTr("%n logic file(s)", "", closeEditing.summary.logicFiles) : ""].filter(part => part !== "")
+            return parts.length > 0 ? qsTr("%1 changed").arg(parts.join(qsTr(", ", "list separator"))) : ""
+        }
         acceptText: qsTr("Save")
         rejectText: qsTr("Keep editing")
         alternativeText: qsTr("Don't save")
         onAboutToShow: closeEditing.summary = overlay.editor !== null ? overlay.editor.unsavedChanges() : ({})
-
-        Text {
-            objectName: "unsavedSummary"
-            width: parent.width
-            visible: text !== ""
-            textFormat: Text.PlainText
-            text: [(closeEditing.summary.keys ?? 0) > 0 ? qsTr("%n key(s) changed", "", closeEditing.summary.keys) : "",
-                   (closeEditing.summary.logicFiles ?? 0) > 0
-                   ? qsTr("%n logic file(s) changed", "", closeEditing.summary.logicFiles) : ""]
-                  .filter(part => part !== "").join(" · ")
-            color: Theme.colors.textSecondary
-            font: Theme.type.body.font
-            wrapMode: Text.Wrap
-        }
 
         onAccepted: {
             DeviceManager.finishEditing(overlay.serial, true)

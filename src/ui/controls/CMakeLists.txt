@@ -23,6 +23,7 @@ qt_add_qml_module(gs_ui_controls
         CameraZone.qml
         Card.qml
         Checkbox.qml
+        ChoiceCard.qml
         Chip.qml
         CodeField.qml
         ConnectionStepper.qml

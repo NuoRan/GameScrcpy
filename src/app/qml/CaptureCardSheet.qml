@@ -85,12 +85,15 @@ SettingsSheet {
     }
 
     objectName: "captureSheet"
-    iconName: "monitor-play"
+    iconName: "monplay"
+    tone: "orange"
     title: sheet.device !== null ? sheet.device.name : ""
-    subtitle: qsTr("Capture card")
+    subtitle: (sheet.capture.format ?? "") !== "" ? qsTr("Capture card · %1").arg(sheet.formatLabel(sheet.capture.format))
+                                                  : qsTr("Capture card")
     statusText: sheet.device !== null ? sheet.device.pill : ""
     statusTone: sheet.device !== null ? sheet.device.tone : "idle"
     alternativeText: qsTr("About capture cards")
+    alternativeIcon: "info"
     onAlternativeChosen: Commands.trigger("app.help", "capture-card")
     onDeviceChanged: {
         if (sheet.device === null && sheet.opened)
@@ -107,198 +110,196 @@ SettingsSheet {
     Text {
         objectName: "captureSheetProblem"
         Layout.fillWidth: true
-        Layout.leftMargin: Theme.space.lg
-        Layout.rightMargin: Theme.space.lg
+        Layout.leftMargin: Theme.size.dialogPadding
+        Layout.rightMargin: Theme.size.dialogPadding
         visible: sheet.problem !== ""
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         text: sheet.problem
         color: Theme.colors.dangerText
-        font.pixelSize: Theme.type.caption.size
+        font: Theme.type.cap.font
     }
 
-    SettingsGroup {
-        objectName: "capturePhoneGroup"
-        title: qsTr("Phone")
+    SettingsRow {
+        objectName: "captureAssignment"
+        Layout.fillWidth: true
+        divider: false
+        title: qsTr("Phone it belongs to")
 
-        SettingsRow {
-            objectName: "captureAssignment"
-            width: parent.width
-            title: sheet.assigned ? sheet.phoneName
-                                  : sheet.assignment === "ask" ? qsTr("Not decided yet") : qsTr("Used on its own")
-
-            Button {
-                objectName: "captureSheetChoosePhone"
-                small: true
-                iconName: "link"
-                text: sheet.assigned ? qsTr("Change…") : qsTr("Choose phone…")
-                onClicked: sheet.assignWanted()
-            }
-
-            Button {
-                objectName: "captureUseAlone"
-                visible: sheet.assigned
-                small: true
-                tone: "ghost"
-                iconName: "unlink"
-                text: qsTr("Use on its own")
-                onClicked: {
-                    const problem = DeviceManager.assignCapture(sheet.serial, "standalone")
-                    if (problem !== "")
-                        sheet.problem = problem
-                }
-            }
-        }
-
-        SettingsRow {
-            objectName: "captureTouchElsewhere"
-            width: parent.width
-            divider: true
+        Text {
             visible: sheet.assigned
-            title: qsTr("Touch")
+            textFormat: Text.PlainText
+            text: sheet.phoneName
+            color: Theme.colors.textPrimary
+            font: Theme.type.label.font
+        }
 
-            Button {
-                objectName: "capturePhoneSettings"
-                small: true
-                tone: "ghost"
-                iconName: "sliders-horizontal"
-                text: qsTr("Phone settings…")
-                onClicked: sheet.openPhoneSettings()
+        Text {
+            visible: !sheet.assigned
+            textFormat: Text.PlainText
+            text: sheet.assignment === "ask" ? qsTr("Not decided yet") : qsTr("Used on its own")
+            color: Theme.colors.textSecondary
+            font: Theme.type.text13.font
+        }
+
+        Button {
+            objectName: "captureSheetChoosePhone"
+            tiny: true
+            tone: "ghost"
+            text: sheet.assigned ? qsTr("Change…") : qsTr("Choose…")
+            onClicked: sheet.assignWanted()
+        }
+
+        Button {
+            objectName: "captureUseAlone"
+            visible: sheet.assigned
+            tiny: true
+            tone: "ghost"
+            iconName: "unlink"
+            description: qsTr("Use on its own")
+            toolTip: qsTr("Use on its own")
+            onClicked: {
+                const problem = DeviceManager.assignCapture(sheet.serial, "standalone")
+                if (problem !== "")
+                    sheet.problem = problem
+            }
+        }
+
+        below: Text {
+            objectName: "capturePhoneSettings"
+            visible: sheet.assigned
+            textFormat: Text.StyledText
+            text: "<a href=\"touch\">" + qsTr("Touch settings") + "</a>"
+            linkColor: Theme.colors.accentText
+            color: Theme.colors.accentText
+            font: Theme.type.cap.font
+            onLinkActivated: sheet.openPhoneSettings()
+
+            HoverHandler {
+                cursorShape: Qt.PointingHandCursor
             }
         }
     }
 
-    SettingsGroup {
-        objectName: "captureTouchGroup"
-        title: qsTr("Touch")
+    SettingsRow {
+        objectName: "captureTouchRow"
+        Layout.fillWidth: true
         visible: !sheet.assigned
+        title: qsTr("Touch method")
 
-        SettingsRow {
-            width: parent.width
-            title: qsTr("Touch method")
+        Select {
+            id: touchChoice
 
-            Select {
-                id: touchChoice
-
-                objectName: "captureTouch"
-                model: sheet.methods.map(method => method.name)
-                currentIndex: Math.max(0, sheet.methods.findIndex(method => method.id === sheet.touch))
-                Accessible.name: qsTr("Touch method")
-                onActivated: index => {
-                    const problem = DeviceManager.setCaptureOption(sheet.serial, "touch", sheet.methods[index].id)
-                    sheet.problem = problem
-                }
-            }
-        }
-
-        SettingsRow {
-            objectName: "capturePhoneRow"
-            width: parent.width
-            divider: true
-            visible: sheet.touch === "aoa"
-            title: qsTr("Phone on USB")
-            note: sheet.phones.length === 0 ? qsTr("Connect the phone to this computer with a USB cable") : ""
-
-            Select {
-                id: phoneChoice
-
-                objectName: "capturePhone"
-                visible: sheet.phones.length > 0
-                model: sheet.phones.map(phone => phone.ready ? phone.name
-                                                             : qsTr("%1 · needs the WinUSB driver").arg(phone.name))
-                currentIndex: sheet.phones.findIndex(phone => phone.serial === sheet.capture.aoaPhone)
-                shownText: phoneChoice.currentIndex >= 0 ? phoneChoice.currentText : qsTr("Choose a phone")
-                Accessible.name: qsTr("Phone on USB")
-                onActivated: index => {
-                    const problem = DeviceManager.setCaptureOption(sheet.serial, "aoaPhone", sheet.phones[index].serial)
-                    sheet.problem = problem
-                }
-            }
-
-            Button {
-                objectName: "captureDriverHelp"
-                visible: sheet.phones.length === 0
-                small: true
-                tone: "ghost"
-                iconName: "circle-help"
-                text: qsTr("How to install the driver")
-                onClicked: Commands.trigger("app.help", "aoa-driver")
+            objectName: "captureTouch"
+            width: Theme.size.fieldWidth
+            model: sheet.methods.map(method => method.name)
+            currentIndex: Math.max(0, sheet.methods.findIndex(method => method.id === sheet.touch))
+            Accessible.name: qsTr("Touch method")
+            onActivated: index => {
+                const problem = DeviceManager.setCaptureOption(sheet.serial, "touch", sheet.methods[index].id)
+                sheet.problem = problem
             }
         }
     }
 
-    SettingsGroup {
-        objectName: "capturePictureGroup"
-        title: qsTr("Picture and sound")
+    SettingsRow {
+        objectName: "capturePhoneRow"
+        Layout.fillWidth: true
+        visible: !sheet.assigned && sheet.touch === "aoa"
+        nested: true
+        title: qsTr("Phone on USB")
+        note: sheet.phones.length === 0 ? qsTr("Connect the phone to this computer with a USB cable") : ""
 
-        SettingsRow {
-            width: parent.width
-            title: qsTr("Picture format")
-            note: sheet.capture.formatNote ?? ""
+        Select {
+            id: phoneChoice
 
-            Select {
-                id: formatChoice
-
-                objectName: "captureFormat"
-                model: sheet.formats.map(name => sheet.formatLabel(name))
-                currentIndex: Math.max(0, sheet.formats.indexOf(sheet.capture.chosenFormat ?? ""))
-                Accessible.name: qsTr("Picture format")
-                onActivated: index => {
-                    const problem = DeviceManager.setCaptureOption(sheet.serial, "format", sheet.formats[index])
-                    sheet.problem = problem
-                }
+            objectName: "capturePhone"
+            visible: sheet.phones.length > 0
+            width: Theme.size.fieldWidth
+            model: sheet.phones.map(phone => phone.ready ? phone.name
+                                                         : qsTr("%1 · needs the WinUSB driver").arg(phone.name))
+            currentIndex: sheet.phones.findIndex(phone => phone.serial === sheet.capture.aoaPhone)
+            shownText: phoneChoice.currentIndex >= 0 ? phoneChoice.currentText : qsTr("Choose a phone")
+            Accessible.name: qsTr("Phone on USB")
+            onActivated: index => {
+                const problem = DeviceManager.setCaptureOption(sheet.serial, "aoaPhone", sheet.phones[index].serial)
+                sheet.problem = problem
             }
         }
 
-        SettingsRow {
-            width: parent.width
-            divider: true
-            title: qsTr("Sound")
-            note: sheet.device !== null && sheet.device.connected && sheet.capture.sound === true
-                  && sheet.capture.soundFound !== true
-                  ? ((sheet.capture.soundProblem ?? "") !== "" ? sheet.capture.soundProblem
-                                                              : qsTr("No sound device of its own was found")) : ""
-
-            Switch {
-                id: soundSwitch
-
-                objectName: "captureSound"
-                checked: sheet.capture.sound === true
-                Accessible.name: qsTr("Sound")
-                onToggled: on => {
-                    const problem = DeviceManager.setCaptureOption(sheet.serial, "sound", on)
-                    sheet.problem = problem
-                }
-            }
-        }
-
-        SettingsRow {
-            width: parent.width
-            divider: true
-            visible: sheet.capture.encoderHardware === true || sheet.capture.encoderHardware === false
-            title: qsTr("Recording encoder")
-            note: sheet.capture.encoderHardware === true ? qsTr("Hardware encoding") : qsTr("Software encoding")
+        Button {
+            objectName: "captureDriverHelp"
+            visible: sheet.phones.length === 0
+            tiny: true
+            tone: "ghost"
+            iconName: "help"
+            text: qsTr("How to install the driver")
+            onClicked: Commands.trigger("app.help", "aoa-driver")
         }
     }
 
-    SettingsGroup {
-        objectName: "captureMappingGroup"
-        title: qsTr("Key mapping")
+    SettingsRow {
+        Layout.fillWidth: true
+        title: qsTr("Picture format")
+        note: sheet.capture.formatNote ?? ""
 
-        SettingsRow {
-            width: parent.width
-            title: qsTr("Profile")
+        Select {
+            id: formatChoice
 
-            Select {
-                id: profileChoice
-
-                objectName: "captureProfile"
-                model: sheet.profiles.map(entry => entry.name)
-                currentIndex: Math.max(0, sheet.profiles.findIndex(entry => entry.id === (sheet.capture.profileId
-                                                                                         ?? "")))
-                Accessible.name: qsTr("Profile")
-                onActivated: index => DeviceManager.useProfile(sheet.serial, sheet.profiles[index].id)
+            objectName: "captureFormat"
+            width: Theme.size.aiServiceSelect
+            model: sheet.formats.map(name => sheet.formatLabel(name))
+            currentIndex: Math.max(0, sheet.formats.indexOf(sheet.capture.chosenFormat ?? ""))
+            Accessible.name: qsTr("Picture format")
+            onActivated: index => {
+                const problem = DeviceManager.setCaptureOption(sheet.serial, "format", sheet.formats[index])
+                sheet.problem = problem
             }
+        }
+    }
+
+    SettingsRow {
+        Layout.fillWidth: true
+        title: qsTr("Use the capture card's sound")
+        note: sheet.device !== null && sheet.device.connected && sheet.capture.sound === true
+              && sheet.capture.soundFound !== true
+              ? ((sheet.capture.soundProblem ?? "") !== "" ? sheet.capture.soundProblem
+                                                          : qsTr("No sound device of its own was found")) : ""
+
+        Switch {
+            id: soundSwitch
+
+            objectName: "captureSound"
+            checked: sheet.capture.sound === true
+            Accessible.name: qsTr("Sound")
+            onToggled: on => {
+                const problem = DeviceManager.setCaptureOption(sheet.serial, "sound", on)
+                sheet.problem = problem
+            }
+        }
+    }
+
+    SettingsRow {
+        Layout.fillWidth: true
+        visible: sheet.capture.encoderHardware === true || sheet.capture.encoderHardware === false
+        title: qsTr("Recording encoder")
+        note: sheet.capture.encoderHardware === true ? qsTr("Hardware encoding") : qsTr("Software encoding")
+    }
+
+    SettingsRow {
+        Layout.fillWidth: true
+        title: qsTr("Key mapping profile")
+
+        Select {
+            id: profileChoice
+
+            objectName: "captureProfile"
+            width: Theme.size.fieldWidth
+            model: sheet.profiles.map(entry => entry.name)
+            currentIndex: Math.max(0, sheet.profiles.findIndex(entry => entry.id === (sheet.capture.profileId
+                                                                                     ?? "")))
+            Accessible.name: qsTr("Profile")
+            onActivated: index => DeviceManager.useProfile(sheet.serial, sheet.profiles[index].id)
         }
     }
 }

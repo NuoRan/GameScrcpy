@@ -6,6 +6,7 @@ import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
 import GameScrcpy.App
+import "ExtensionLook.js" as ExtensionLook
 
 Dialog {
     id: dialog
@@ -52,11 +53,30 @@ Dialog {
     readonly property var warnings: dialog.nativeCode ? (dialog.security.warnings ?? []) : []
     readonly property bool readable: (info.id ?? "") !== ""
     readonly property bool installable: info.ok === true && !ExtensionHost.installing
-    readonly property real bodyLimit: (dialog.parent ? dialog.parent.height : 0) - 2 * Theme.space.x6l
+    readonly property string fileName: decodeURIComponent(packageUrl.substring(packageUrl.lastIndexOf("/") + 1))
+    readonly property string lead: ExtensionLook.lead(dialog.info)
+    readonly property real bodyLimit: (dialog.parent ? dialog.parent.height : 0) - 2 * Theme.space.x4
                                       - dialog.implicitHeaderHeight - dialog.implicitFooterHeight
                                       - dialog.topPadding - dialog.bottomPadding
 
-    title: info.name || info.id || decodeURIComponent(packageUrl.substring(packageUrl.lastIndexOf("/") + 1))
+    objectName: "installDialog"
+    iconName: ExtensionLook.icon(dialog.lead)
+    tone: ExtensionLook.tone(dialog.lead)
+    implicitWidth: Theme.size.mcpConfirmDialog
+    title: {
+        const name = info.name || info.id || dialog.fileName
+        if (dialog.origin === "update")
+            return dialog.version !== "" ? qsTr("Update “%1” to %2?").arg(name).arg(dialog.version)
+                                         : qsTr("Update “%1”?").arg(name)
+        return dialog.version !== "" ? qsTr("Install “%1” %2?").arg(name).arg(dialog.version)
+                                     : qsTr("Install “%1”?").arg(name)
+    }
+    subtitle: [dialog.publisher.text ?? (dialog.authors.length > 0 ? dialog.authors.join(qsTr(", ", "list separator")) : ""),
+               dialog.fileName, info.license ?? ""].filter(part => part !== "").join(" · ")
+    acceptText: dialog.nativeCode ? qsTr("Trust and install")
+                                  : dialog.origin === "update" ? qsTr("Update") : qsTr("Install")
+    acceptEnabled: dialog.installable
+    onAccepted: ExtensionHost.installPackage(dialog.packageUrl)
     onClosed: {
         dialog.source = ""
         dialog.origin = ""
@@ -64,33 +84,75 @@ Dialog {
         ExtensionUpdates.release()
     }
 
-    footer: Item {
-        implicitHeight: buttons.implicitHeight + 2 * Theme.space.xl
+    component Heading: Text {
+        textFormat: Text.PlainText
+        width: parent ? parent.width : implicitWidth
+        color: Theme.colors.textSecondary
+        font: Theme.type.cap.font
+        Accessible.role: Accessible.Heading
+        Accessible.name: text
+    }
 
-        Row {
-            id: buttons
+    component Fact: Text {
+        width: parent ? parent.width : implicitWidth
+        visible: text !== ""
+        textFormat: Text.PlainText
+        color: Theme.colors.textTertiary
+        font: Theme.type.cap.font
+        wrapMode: Text.Wrap
+        Accessible.role: Accessible.StaticText
+        Accessible.name: text
+    }
 
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.space.xxl
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.space.sm
+    component ChangeLine: Row {
+        id: line
 
-            Button {
-                objectName: "reject"
-                text: qsTr("Cancel")
-                onClicked: dialog.reject()
+        property string iconName
+        property string title
+        property string info
+        property string detail
+        property color tint: Theme.colors.textSecondary
+
+        width: parent ? parent.width : implicitWidth
+        spacing: Theme.space.sm
+
+        Icon {
+            y: Theme.space.xxs
+            name: line.iconName
+            size: Theme.size.iconSmall
+            color: line.tint
+        }
+
+        Column {
+            width: line.width - Theme.size.iconSmall - line.spacing
+
+            Row {
+                width: parent.width
+                spacing: Theme.space.xs
+
+                Text {
+                    width: Math.min(implicitWidth, parent.width - (lineInfo.visible ? lineInfo.width + parent.spacing : 0))
+                    textFormat: Text.PlainText
+                    text: line.title
+                    color: Theme.colors.textPrimary
+                    font: Theme.type.label.font
+                    wrapMode: Text.Wrap
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
+                }
+
+                InfoButton {
+                    id: lineInfo
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: line.info !== ""
+                    title: line.title
+                    info: line.info
+                }
             }
 
-            Button {
-                objectName: "accept"
-                tone: "primary"
-                text: dialog.nativeCode ? qsTr("Trust and install")
-                                        : dialog.origin === "update" ? qsTr("Update") : qsTr("Install")
-                enabled: dialog.installable
-                onClicked: {
-                    ExtensionHost.installPackage(dialog.packageUrl)
-                    dialog.accept()
-                }
+            Fact {
+                text: line.detail
             }
         }
     }
@@ -112,69 +174,47 @@ Dialog {
             id: body
 
             width: scroller.width
-            spacing: Theme.space.lg
+            spacing: Theme.space.md
+
+            Text {
+                width: parent.width
+                visible: dialog.description !== ""
+                textFormat: Text.PlainText
+                text: dialog.description
+                color: Theme.colors.textSecondary
+                font: Theme.type.text13.font
+                wrapMode: Text.Wrap
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
+            }
 
             Column {
                 width: parent.width
-                spacing: Theme.space.xxs
+                visible: dialog.installedVersion !== "" || dialog.source !== "" || dialog.writtenFor !== ""
 
-                Text {
+                Fact {
                     objectName: "installMadeFor"
-                    width: parent.width
-                    visible: text !== ""
-                    textFormat: Text.PlainText
-                    text: [dialog.version !== "" ? qsTr("Version %1").arg(dialog.version) : "",
-                           dialog.authors.length > 0 ? qsTr("By %1").arg(dialog.authors.join(qsTr(", ", "list separator"))) : "",
-                           dialog.writtenFor !== "" ? qsTr("Made for GameScrcpy %1").arg(dialog.writtenFor) : ""]
-                          .filter(part => part !== "").join(" · ")
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
+                    text: dialog.writtenFor !== "" ? qsTr("Made for GameScrcpy %1").arg(dialog.writtenFor) : ""
                 }
 
-                Text {
-                    width: parent.width
-                    visible: dialog.installedVersion !== ""
-                    textFormat: Text.PlainText
-                    text: qsTr("Replaces version %1").arg(dialog.installedVersion)
-                    color: Theme.colors.infoText
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
+                Fact {
+                    text: dialog.installedVersion !== "" ? qsTr("Replaces version %1").arg(dialog.installedVersion) : ""
                 }
 
-                Text {
-                    objectName: "installPublisher"
-                    width: parent.width
-                    visible: text !== ""
-                    textFormat: Text.PlainText
-                    text: dialog.publisher.text ?? ""
-                    color: dialog.publisher.state === "verified" ? Theme.colors.successText
-                         : dialog.publisher.state === "unsigned" || dialog.publisher.state === "signed"
-                           ? Theme.colors.textSecondary
-                         : Theme.colors.warningText
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
-                }
-
-                Text {
+                Fact {
                     objectName: "installSource"
-                    width: parent.width
-                    visible: dialog.source !== ""
-                    textFormat: Text.PlainText
-                    text: dialog.origin === "update"
-                          ? qsTr("Downloaded from %1 · size and SHA-256 match the update list").arg(dialog.source)
-                          : qsTr("Downloaded from %1 · SHA-256 matches the link").arg(dialog.source)
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
+                    text: dialog.source === "" ? ""
+                          : dialog.origin === "update"
+                            ? qsTr("Downloaded from %1 · size and SHA-256 match the update list").arg(dialog.source)
+                            : qsTr("Downloaded from %1 · SHA-256 matches the link").arg(dialog.source)
+                }
+
+                Fact {
+                    objectName: "installPublisher"
+                    visible: dialog.publisher.state !== undefined && dialog.publisher.state !== "verified"
+                             && dialog.publisher.state !== "unsigned" && dialog.publisher.state !== "signed"
+                    color: Theme.colors.warningText
+                    text: dialog.publisher.text ?? ""
                 }
             }
 
@@ -182,6 +222,7 @@ Dialog {
                 objectName: "unsignedNative"
                 width: parent.width
                 visible: dialog.unsignedNative && !dialog.refused
+                compact: true
                 tone: dialog.restricted ? "info" : "warn"
                 title: qsTr("Unsigned native code")
                 detail: dialog.restricted
@@ -190,34 +231,19 @@ Dialog {
                                + "who made it or whether it was changed.")
             }
 
-            Text {
-                width: parent.width
-                visible: dialog.description !== ""
-                textFormat: Text.PlainText
-                text: dialog.description
-                color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.body.size
-                wrapMode: Text.Wrap
-                Accessible.role: Accessible.StaticText
-                Accessible.name: text
-            }
-
-            Text {
+            InlineAlert {
                 width: parent.width
                 visible: dialog.info.ok !== true
-                textFormat: Text.PlainText
-                text: qsTr("This package can't be installed.")
-                color: Theme.colors.dangerText
-                font.pixelSize: Theme.type.body.size
-                wrapMode: Text.Wrap
-                Accessible.role: Accessible.AlertMessage
-                Accessible.name: text
+                compact: true
+                tone: "bad"
+                title: qsTr("This package can't be installed.")
             }
 
             InlineAlert {
                 objectName: "installCompatibility"
                 width: parent.width
                 visible: dialog.compatibilityText !== ""
+                compact: true
                 tone: "bad"
                 title: dialog.compatibilityText
             }
@@ -230,7 +256,7 @@ Dialog {
 
                 Row {
                     width: parent.width
-                    spacing: Theme.space.sm
+                    spacing: Theme.space.xs
 
                     Heading {
                         width: Math.min(implicitWidth, parent.width - (changesInfo.visible ? changesInfo.width + parent.spacing : 0))
@@ -256,22 +282,16 @@ Dialog {
                     objectName: "installConsent"
                     width: parent.width
                     visible: dialog.changes?.needsConsent === true
+                    compact: true
                     tone: "warn"
                     title: qsTr("It asks for more than before")
                     detail: qsTr("It stays off after installing until you turn it on again in Extensions.")
                 }
 
-                Text {
-                    width: parent.width
+                Fact {
                     visible: dialog.addedPermissions.length + dialog.removedPermissions.length
                              + dialog.addedDependencies.length + dialog.removedDependencies.length === 0
-                    textFormat: Text.PlainText
                     text: qsTr("Its permissions and dependencies stay the same")
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
                 }
 
                 Repeater {
@@ -328,6 +348,68 @@ Dialog {
             }
 
             Column {
+                width: parent.width
+                visible: dialog.readable
+                spacing: Theme.space.sm + Theme.space.xxs
+
+                Heading {
+                    text: qsTr("Permissions it needs")
+                }
+
+                Fact {
+                    visible: dialog.permissions.length === 0
+                    color: Theme.colors.textSecondary
+                    text: qsTr("Needs no permissions")
+                }
+
+                Repeater {
+                    model: dialog.permissions
+
+                    delegate: Row {
+                        id: permission
+
+                        required property var modelData
+
+                        objectName: "installPermission"
+                        width: parent ? parent.width : implicitWidth
+                        spacing: Theme.space.sm + Theme.space.xxs
+
+                        Tile {
+                            small: true
+                            tone: "slate"
+                            iconName: permission.modelData.icon ?? "shield"
+                        }
+
+                        Column {
+                            width: permission.width - Theme.size.tileSmall - permission.spacing
+
+                            Text {
+                                width: parent.width
+                                textFormat: Text.PlainText
+                                text: permission.modelData.title ?? ""
+                                color: Theme.colors.textPrimary
+                                font: Theme.type.label.font
+                                wrapMode: Text.Wrap
+                                Accessible.role: Accessible.StaticText
+                                Accessible.name: text
+                            }
+
+                            Fact {
+                                objectName: "permissionReason"
+                                text: (permission.modelData.reason ?? "") !== ""
+                                      ? qsTr("The author says: %1").arg(permission.modelData.reason) : ""
+                            }
+
+                            Fact {
+                                objectName: "permissionScope"
+                                text: permission.modelData.scope ?? ""
+                            }
+                        }
+                    }
+                }
+            }
+
+            Column {
                 objectName: "nativeCheck"
                 width: parent.width
                 visible: dialog.nativeCode
@@ -335,11 +417,12 @@ Dialog {
 
                 Row {
                     width: parent.width
-                    spacing: Theme.space.sm
+                    spacing: Theme.space.xs
 
                     Heading {
                         width: Math.min(implicitWidth, parent.width - (nativeInfo.visible ? nativeInfo.width + parent.spacing : 0))
-                        text: dialog.restricted ? qsTr("Restricted native code") : qsTr("Native code")
+                        text: dialog.restricted ? qsTr("Restricted native code · it runs its own program on this computer")
+                                                : qsTr("Native code · it runs its own program on this computer")
                     }
 
                     InfoButton {
@@ -353,21 +436,11 @@ Dialog {
                     }
                 }
 
-                Text {
-                    width: parent.width
-                    textFormat: Text.PlainText
-                    text: qsTr("GameScrcpy checked this code before installing:")
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
-                }
-
                 InlineAlert {
                     objectName: "nativeRestricted"
                     width: parent.width
                     visible: dialog.restricted && !dialog.refused
+                    compact: true
                     tone: "info"
                     title: qsTr("Restricted: it can only do what it declares")
                     detail: qsTr("Its code cannot open your files, use the network or start other programs.")
@@ -377,6 +450,7 @@ Dialog {
                     objectName: "nativeRefused"
                     width: parent.width
                     visible: dialog.refused
+                    compact: true
                     tone: "bad"
                     title: qsTr("Not installed, for your safety")
                     detail: dialog.refused ? [dialog.security.reason ?? "", dialog.security.detail ?? ""]
@@ -389,6 +463,7 @@ Dialog {
                     width: parent.width
                     visible: dialog.signedByAuthor
                              && (dialog.publisher.state === "verified" || dialog.publisher.state === "signed")
+                    compact: true
                     tone: "info"
                     title: qsTr("Signed by its author")
                 }
@@ -400,7 +475,7 @@ Dialog {
 
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
-                        name: "circle-check"
+                        name: "okc"
                         size: Theme.size.iconSmall
                         color: Theme.colors.successText
                     }
@@ -410,35 +485,23 @@ Dialog {
                         textFormat: Text.PlainText
                         text: qsTr("Windows Security found no threat")
                         color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.caption.size
+                        font: Theme.type.cap.font
                         Accessible.role: Accessible.StaticText
                         Accessible.name: text
                     }
                 }
 
-                Text {
-                    width: parent.width
+                Fact {
                     visible: dialog.nativeCode && dialog.capabilities.length === 0
-                    textFormat: Text.PlainText
-                    text: qsTr("Its code uses none of the system functions that are checked: network, files, keyboard and mouse, other programs.")
                     color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
+                    text: qsTr("Its code uses none of the system functions that are checked: network, files, keyboard and mouse, other programs.")
                 }
 
-                Text {
+                Fact {
                     objectName: "nativeBlocked"
-                    width: parent.width
                     visible: dialog.restricted && dialog.capabilities.length > 0
-                    textFormat: Text.PlainText
-                    text: qsTr("Its code calls these system functions; the sandbox blocks them:")
                     color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
+                    text: qsTr("Its code calls these system functions; the sandbox blocks them:")
                 }
 
                 Repeater {
@@ -456,7 +519,7 @@ Dialog {
                         Icon {
                             y: Theme.space.xxs
                             name: capability.modelData.blocked === true ? "shield"
-                                  : capability.modelData.declared === true ? "check" : "triangle-alert"
+                                  : capability.modelData.declared === true ? "check" : "alert"
                             size: Theme.size.iconSmall
                             color: capability.modelData.blocked === true || capability.modelData.declared === true
                                    ? Theme.colors.textSecondary : Theme.colors.warningText
@@ -464,15 +527,13 @@ Dialog {
 
                         Column {
                             width: capability.width - Theme.size.iconSmall - capability.spacing
-                            spacing: Theme.space.xxs
 
                             Text {
                                 width: parent.width
                                 textFormat: Text.PlainText
                                 text: capability.modelData.title ?? ""
                                 color: Theme.colors.textPrimary
-                                font.pixelSize: Theme.type.label.size
-                                font.weight: Theme.type.label.weight
+                                font: Theme.type.label.font
                                 wrapMode: Text.Wrap
                                 Accessible.role: Accessible.StaticText
                                 Accessible.name: text
@@ -484,8 +545,7 @@ Dialog {
                                 textFormat: Text.PlainText
                                 text: (capability.modelData.functions ?? []).join(", ")
                                 color: Theme.colors.textTertiary
-                                font.family: Theme.type.monoFamily
-                                font.pixelSize: Theme.type.caption.size
+                                font: Theme.type.monoSmall.font
                                 wrapMode: Text.Wrap
                                 Accessible.role: Accessible.StaticText
                                 Accessible.name: text
@@ -508,7 +568,7 @@ Dialog {
 
                         Icon {
                             y: Theme.space.xxs
-                            name: "triangle-alert"
+                            name: "alert"
                             size: Theme.size.iconSmall
                             color: Theme.colors.warningText
                         }
@@ -518,83 +578,9 @@ Dialog {
                             textFormat: Text.PlainText
                             text: warning.modelData
                             color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.caption.size
+                            font: Theme.type.cap.font
                             wrapMode: Text.Wrap
                             Accessible.role: Accessible.AlertMessage
-                            Accessible.name: text
-                        }
-                    }
-                }
-            }
-
-            Column {
-                width: parent.width
-                visible: dialog.readable
-                spacing: Theme.space.sm
-
-                Heading {
-                    text: qsTr("Permissions")
-                }
-
-                Text {
-                    width: parent.width
-                    visible: dialog.permissions.length === 0
-                    textFormat: Text.PlainText
-                    text: qsTr("Needs no permissions")
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.body.size
-                    wrapMode: Text.Wrap
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
-                }
-
-                Repeater {
-                    model: dialog.permissions
-
-                    delegate: Column {
-                        id: permission
-
-                        required property var modelData
-
-                        width: parent ? parent.width : implicitWidth
-                        spacing: Theme.space.xxs
-
-                        Row {
-                            width: parent.width
-                            spacing: Theme.space.sm
-
-                            Text {
-                                width: Math.min(implicitWidth, parent.width - (permissionInfo.visible ? permissionInfo.width + parent.spacing : 0))
-                                textFormat: Text.PlainText
-                                text: permission.modelData.title ?? ""
-                                color: Theme.colors.textPrimary
-                                font.pixelSize: Theme.type.label.size
-                                font.weight: Theme.type.label.weight
-                                wrapMode: Text.Wrap
-                                Accessible.role: Accessible.StaticText
-                                Accessible.name: text
-                            }
-
-                            InfoButton {
-                                id: permissionInfo
-
-                                anchors.verticalCenter: parent.verticalCenter
-                                visible: (permission.modelData.reason ?? "") !== ""
-                                title: permission.modelData.title ?? ""
-                                info: permission.modelData.reason ?? ""
-                            }
-                        }
-
-                        Text {
-                            objectName: "permissionScope"
-                            width: parent.width
-                            visible: text !== ""
-                            textFormat: Text.PlainText
-                            text: permission.modelData.scope ?? ""
-                            color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.caption.size
-                            wrapMode: Text.Wrap
-                            Accessible.role: Accessible.StaticText
                             Accessible.name: text
                         }
                     }
@@ -628,8 +614,7 @@ Dialog {
                             textFormat: Text.PlainText
                             text: dependency.modelData.id ?? ""
                             color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.label.size
-                            font.weight: Theme.type.label.weight
+                            font: Theme.type.label.font
                             elide: Text.ElideMiddle
                             Accessible.role: Accessible.StaticText
                             Accessible.name: text
@@ -642,13 +627,12 @@ Dialog {
                             textFormat: Text.PlainText
                             text: dependency.modelData.range ?? ""
                             color: Theme.colors.textSecondary
-                            font.family: Theme.type.monoFamily
-                            font.pixelSize: Theme.type.caption.size
+                            font: Theme.type.monoSmall.font
                             Accessible.role: Accessible.StaticText
                             Accessible.name: text
                         }
 
-                        StatusPill {
+                        Chip {
                             id: optional
 
                             anchors.verticalCenter: parent.verticalCenter
@@ -664,89 +648,10 @@ Dialog {
                 problems: dialog.problems
             }
 
-            Text {
-                width: parent.width
+            Fact {
                 visible: dialog.info.ok === true && ExtensionHost.installing
-                textFormat: Text.PlainText
+                color: Theme.colors.textSecondary
                 text: qsTr("Another installation is in progress.")
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.caption.size
-                wrapMode: Text.Wrap
-                Accessible.role: Accessible.StaticText
-                Accessible.name: text
-            }
-        }
-    }
-
-    component Heading: Text {
-        textFormat: Text.PlainText
-        width: parent ? parent.width : implicitWidth
-        color: Theme.colors.textTertiary
-        font.pixelSize: Theme.type.caption.size
-        font.weight: Font.DemiBold
-        Accessible.role: Accessible.Heading
-        Accessible.name: text
-    }
-
-    component ChangeLine: Row {
-        id: line
-
-        property string iconName
-        property string title
-        property string info
-        property string detail
-        property color tint: Theme.colors.textSecondary
-
-        width: parent ? parent.width : implicitWidth
-        spacing: Theme.space.sm
-
-        Icon {
-            y: Theme.space.xxs
-            name: line.iconName
-            size: Theme.size.iconSmall
-            color: line.tint
-        }
-
-        Column {
-            width: line.width - Theme.size.iconSmall - line.spacing
-            spacing: Theme.space.xxs
-
-            Row {
-                width: parent.width
-                spacing: Theme.space.sm
-
-                Text {
-                    width: Math.min(implicitWidth, parent.width - (lineInfo.visible ? lineInfo.width + parent.spacing : 0))
-                    textFormat: Text.PlainText
-                    text: line.title
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Theme.type.label.weight
-                    wrapMode: Text.Wrap
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
-                }
-
-                InfoButton {
-                    id: lineInfo
-
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: line.info !== ""
-                    title: line.title
-                    info: line.info
-                }
-            }
-
-            Text {
-                width: parent.width
-                visible: text !== ""
-                textFormat: Text.PlainText
-                text: line.detail
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.caption.size
-                wrapMode: Text.Wrap
-                Accessible.role: Accessible.StaticText
-                Accessible.name: text
             }
         }
     }

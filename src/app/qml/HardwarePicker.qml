@@ -85,7 +85,7 @@ Item {
         readonly property bool own: dialog.asked.own === true
         readonly property var picked: dialog.devices.filter(device => device.granted === true
                                                                       || dialog.chosen.indexOf(device.id) >= 0)
-        readonly property real bodyLimit: (dialog.parent ? dialog.parent.height : 0) - 2 * Theme.space.x6l
+        readonly property real bodyLimit: (dialog.parent ? dialog.parent.height : 0) - 2 * Theme.space.x4
                                           - dialog.implicitHeaderHeight - dialog.implicitFooterHeight
                                           - dialog.topPadding - dialog.bottomPadding
 
@@ -97,8 +97,14 @@ Item {
         }
 
         objectName: "hardwarePicker"
-        title: dialog.own ? qsTr("Your logic wants to use a device")
-                          : qsTr("%1 wants to use a device").arg(dialog.asked.requester ?? "")
+        iconName: picker.kindIcon(dialog.kind)
+        tone: "lime"
+        implicitWidth: Theme.size.mcpConfirmDialog
+        title: dialog.own ? qsTr("Choose a device for your logic")
+                          : qsTr("Choose a device for %1").arg(dialog.asked.requester ?? "")
+        subtitle: dialog.own ? qsTr("Your logic") : qsTr("Extension · %1").arg(dialog.asked.requester ?? "")
+        acceptText: qsTr("Allow")
+        acceptEnabled: dialog.picked.length > 0
         onAccepted: {
             dialog.answered = true
             HardwareAccess.allow(dialog.picked.map(device => device.id))
@@ -111,33 +117,6 @@ Item {
             if (!dialog.answered && HardwareAccess.picker.ticket === dialog.ticket)
                 HardwareAccess.cancelPicker()
             Qt.callLater(picker.sync)
-        }
-
-        footer: Item {
-            implicitHeight: buttons.implicitHeight + 2 * Theme.space.xl
-
-            Row {
-                id: buttons
-
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.space.xxl
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.space.sm
-
-                Button {
-                    objectName: "hardwareCancel"
-                    text: qsTr("Cancel")
-                    onClicked: dialog.reject()
-                }
-
-                Button {
-                    objectName: "hardwareAllow"
-                    tone: "primary"
-                    text: qsTr("Allow")
-                    enabled: dialog.picked.length > 0
-                    onClicked: dialog.accept()
-                }
-            }
         }
 
         Flickable {
@@ -157,30 +136,27 @@ Item {
                 id: body
 
                 width: scroller.width
-                spacing: Theme.space.md
+                spacing: Theme.space.sm - Theme.space.xxs
 
                 Text {
                     width: parent.width
+                    bottomPadding: Theme.space.xs
+                    visible: (dialog.asked.reason ?? "") !== ""
                     textFormat: Text.PlainText
-                    text: dialog.own
-                          ? qsTr("Your logic can only open the devices you tick.")
-                          : qsTr("It can only open the devices you tick.")
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.body.size
+                    text: qsTr("The author says: %1").arg(dialog.asked.reason ?? "")
+                    color: Theme.colors.textTertiary
+                    font: Theme.type.cap.font
                     wrapMode: Text.Wrap
                 }
 
                 Row {
                     objectName: "hardwareScanning"
                     visible: dialog.kind === "ble"
+                    bottomPadding: Theme.space.xs
                     spacing: Theme.space.sm
 
-                    Rectangle {
+                    Spinner {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Theme.size.pillDot
-                        height: width
-                        radius: width / 2
-                        color: Theme.colors.accent
                     }
 
                     Text {
@@ -188,99 +164,37 @@ Item {
                         textFormat: Text.PlainText
                         text: qsTr("Looking for Bluetooth devices nearby…")
                         color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
+                        font: Theme.type.cap.font
                     }
                 }
 
-                Column {
-                    width: parent.width
-                    visible: dialog.devices.length > 0
-                    spacing: Theme.space.sm
+                Repeater {
+                    model: dialog.devices
 
-                    Repeater {
-                        model: dialog.devices
+                    delegate: ChoiceCard {
+                        id: row
 
-                        delegate: Rectangle {
-                            id: row
+                        required property var modelData
+                        readonly property bool granted: row.modelData.granted === true
 
-                            required property var modelData
-                            readonly property bool granted: row.modelData.granted === true
-                            readonly property bool ticked: row.granted || dialog.chosen.indexOf(row.modelData.id) >= 0
+                        objectName: "hardwareDevice"
+                        width: parent ? parent.width : implicitWidth
+                        smallTile: true
+                        iconName: picker.kindIcon(row.modelData.kind ?? "")
+                        text: row.modelData.name ?? ""
+                        detail: [picker.kindLabel(row.modelData.kind ?? ""), row.modelData.detail ?? ""]
+                                .filter(part => part !== "").join(" · ")
+                        monoDetail: true
+                        selected: row.granted || dialog.chosen.indexOf(row.modelData.id) >= 0
+                        enabled: !row.granted
+                        onClicked: dialog.toggle(row.modelData.id, !row.selected)
 
-                            objectName: "hardwareDevice"
-                            width: parent ? parent.width : implicitWidth
-                            height: Theme.size.settingsRow
-                            radius: Theme.radius.md
-                            color: row.ticked ? Theme.colors.accentSubtle : Theme.colors.bgSunken
-                            border.width: Theme.size.stroke
-                            border.color: row.ticked ? Theme.colors.accentLine : Theme.colors.strokeSubtle
-
-                            MouseArea {
-                                anchors.fill: parent
-                                enabled: !row.granted
-                                cursorShape: row.granted ? Qt.ArrowCursor : Qt.PointingHandCursor
-                                onClicked: dialog.toggle(row.modelData.id, !row.ticked)
-                            }
-
-                            Checkbox {
-                                id: box
-
-                                objectName: "hardwareDeviceBox"
-                                x: Theme.space.md
-                                anchors.verticalCenter: parent.verticalCenter
-                                checkState: row.ticked ? Qt.Checked : Qt.Unchecked
-                                enabled: !row.granted
-                                Accessible.name: row.modelData.name ?? ""
-                                onToggled: on => dialog.toggle(row.modelData.id, on)
-                            }
-
-                            Icon {
-                                id: kindIcon
-
-                                x: box.x + box.width + Theme.space.md
-                                anchors.verticalCenter: parent.verticalCenter
-                                name: picker.kindIcon(row.modelData.kind ?? "")
-                                size: Theme.size.icon
-                                color: Theme.colors.textSecondary
-                            }
-
-                            Column {
-                                x: kindIcon.x + kindIcon.width + Theme.space.md
-                                width: (allowed.visible ? allowed.x - Theme.space.sm : row.width - Theme.space.md) - x
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: Theme.space.xxs
-
-                                Text {
-                                    width: parent.width
-                                    textFormat: Text.PlainText
-                                    text: row.modelData.name ?? ""
-                                    color: Theme.colors.textPrimary
-                                    font.pixelSize: Theme.type.label.size
-                                    font.weight: Theme.type.label.weight
-                                    elide: Text.ElideRight
-                                }
-
-                                Text {
-                                    width: parent.width
-                                    textFormat: Text.PlainText
-                                    text: [picker.kindLabel(row.modelData.kind ?? ""), row.modelData.detail ?? ""]
-                                          .filter(part => part !== "").join(" · ")
-                                    color: Theme.colors.textTertiary
-                                    font.pixelSize: Theme.type.caption.size
-                                    elide: Text.ElideRight
-                                }
-                            }
-
-                            StatusPill {
-                                id: allowed
-
-                                objectName: "hardwareAllowed"
-                                x: row.width - width - Theme.space.md
-                                anchors.verticalCenter: parent.verticalCenter
-                                visible: row.granted
-                                tone: "ok"
-                                text: qsTr("Allowed")
-                            }
+                        Chip {
+                            objectName: "hardwareAllowed"
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: row.granted
+                            tone: "ok"
+                            text: qsTr("Allowed")
                         }
                     }
                 }
@@ -293,13 +207,6 @@ Item {
                     bottomPadding: Theme.space.md
                     spacing: Theme.space.sm
 
-                    Icon {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        name: picker.kindIcon(dialog.kind)
-                        size: Theme.size.iconLarge
-                        color: Theme.colors.textTertiary
-                    }
-
                     Text {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
@@ -307,8 +214,7 @@ Item {
                         text: dialog.kind === "ble" ? qsTr("No Bluetooth device found yet")
                                                     : qsTr("No matching device is connected")
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.label.size
-                        font.weight: Theme.type.label.weight
+                        font: Theme.type.label.font
                         wrapMode: Text.Wrap
                     }
 
@@ -320,7 +226,7 @@ Item {
                               ? qsTr("Turn the device on and put it in pairing mode; check that Bluetooth is on in Windows.")
                               : qsTr("Plug the device in; if it does not show up, try another cable or USB port.")
                         color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.caption.size
+                        font: Theme.type.cap.font
                         wrapMode: Text.Wrap
                     }
 
@@ -332,7 +238,7 @@ Item {
                         textFormat: Text.PlainText
                         text: dialog.asked.scanProblem ?? ""
                         color: Theme.colors.warningText
-                        font.pixelSize: Theme.type.caption.size
+                        font: Theme.type.cap.font
                         wrapMode: Text.Wrap
                     }
                 }

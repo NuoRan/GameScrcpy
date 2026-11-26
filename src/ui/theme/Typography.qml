@@ -60,6 +60,7 @@ QtObject {
     final readonly property TextStyle thought: TextStyle { family: type.family; size: 12; lineHeight: 18 }
     final readonly property TextStyle helpProse: TextStyle { family: type.family; size: 13; lineHeight: 21 }
     final readonly property TextStyle terms: TextStyle { family: type.family; size: 13.5; lineHeight: 22 }
+    final readonly property TextStyle sponsor: TextStyle { family: type.family; size: 14; lineHeight: 22 }
     final readonly property TextStyle helpCode: TextStyle { family: type.monoFamily; size: 12.5; lineHeight: 20 }
     final readonly property TextStyle helpQuestion: TextStyle { family: type.family; size: 13.5; lineHeight: 19 }
     final readonly property TextStyle helpArtMark: TextStyle { family: type.family; size: 28; lineHeight: 34; weight: Font.Bold }

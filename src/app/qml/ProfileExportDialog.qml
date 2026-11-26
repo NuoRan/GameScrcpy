@@ -71,7 +71,7 @@ Dialog {
               .filter(part => part !== "").join(" · ")
     iconName: "share"
     tone: "orange"
-    implicitWidth: Theme.size.sheetWidth
+    implicitWidth: Theme.size.exportDialog
     acceptText: qsTr("Export…")
     acceptEnabled: dialog.current !== null
     onAccepted: {
@@ -98,92 +98,26 @@ Dialog {
         Repeater {
             model: dialog.choices
 
-            delegate: T.AbstractButton {
+            delegate: ChoiceCard {
                 id: choice
 
                 required property var modelData
                 required property int index
-                readonly property bool selected: index === dialog.chosen
 
                 objectName: "exportChoice"
                 width: parent ? parent.width : implicitWidth
-                implicitHeight: choiceRow.implicitHeight + 2 * Theme.space.md
-                hoverEnabled: true
-                focusPolicy: Qt.StrongFocus
-                checked: selected
-                Accessible.role: Accessible.RadioButton
-                Accessible.name: modelData.title
-                Accessible.description: dialog.noteOf(modelData)
-                Accessible.checkable: true
-                Accessible.checked: selected
-                Keys.onReturnPressed: choice.clicked()
-                Keys.onEnterPressed: choice.clicked()
+                selected: index === dialog.chosen
+                iconName: choice.modelData.kind === "extension" ? "puzzle"
+                          : choice.modelData.kind === "converter" ? "list" : "layers"
+                text: choice.modelData.title
+                detail: dialog.noteOf(choice.modelData)
                 onClicked: dialog.chosen = index
-
-                background: Rectangle {
-                    id: choiceFace
-
-                    radius: Theme.radius.lg
-                    color: choice.selected ? Theme.colors.accentSubtle : Theme.colors.bgRaised
-                    border.width: Theme.size.stroke
-                    border.color: choice.selected ? Theme.colors.accent
-                                  : choice.hovered ? Theme.colors.strokeStrong : Theme.colors.strokeDefault
-
-                    FocusRing {
-                        visible: choice.visualFocus
-                        baseRadius: choiceFace.radius
-                    }
-                }
-
-                contentItem: Item {
-                    Row {
-                        id: choiceRow
-
-                        x: Theme.space.md
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - 2 * Theme.space.md
-                        spacing: Theme.space.md
-
-                        Tile {
-                            anchors.verticalCenter: parent.verticalCenter
-                            iconName: choice.modelData.kind === "extension" ? "puzzle"
-                                      : choice.modelData.kind === "converter" ? "file" : "layers"
-                            tone: choice.modelData.kind === "extension" ? "teal"
-                                  : choice.modelData.kind === "converter" ? "azure" : "orange"
-                        }
-
-                        Column {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - Theme.size.tile - parent.spacing
-                            spacing: Theme.space.xxs
-
-                            Text {
-                                width: parent.width
-                                textFormat: Text.PlainText
-                                text: choice.modelData.title
-                                color: Theme.colors.textPrimary
-                                font.pixelSize: Theme.type.label.size
-                                font.weight: Theme.type.label.weight
-                                elide: Text.ElideRight
-                            }
-
-                            Text {
-                                width: parent.width
-                                textFormat: Text.PlainText
-                                text: dialog.noteOf(choice.modelData)
-                                color: Theme.colors.textTertiary
-                                font.pixelSize: Theme.type.caption.size
-                                elide: Text.ElideRight
-                            }
-                        }
-                    }
-                }
             }
         }
 
         Row {
-            topPadding: Theme.space.sm
-            spacing: Theme.space.xl
+            topPadding: Theme.space.xs
+            spacing: Theme.space.lg + Theme.space.xxs
             visible: dialog.bundles && ((dialog.stats.logicFiles ?? 1) > 0 || (dialog.stats.resources ?? 1) > 0)
 
             Checkbox {

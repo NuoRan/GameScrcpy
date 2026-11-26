@@ -11,7 +11,10 @@ Dialog {
     property string profileId
     property string current
     property string problem
-    readonly property bool ready: nameField.text.trim() !== "" && nameField.text.trim() !== dialog.current
+    readonly property string wanted: nameField.text.trim()
+    readonly property bool taken: dialog.wanted !== "" && dialog.wanted !== dialog.current
+                                  && ProfileLibrary.entries.some(entry => entry.name === dialog.wanted)
+    readonly property bool ready: dialog.wanted !== "" && dialog.wanted !== dialog.current && !dialog.taken
 
     function start(wanted: string, name: string) {
         dialog.profileId = wanted
@@ -34,38 +37,20 @@ Dialog {
                                                         : qsTr("Could not rename %1.").arg(dialog.current)
     }
 
-    title: qsTr("Rename profile")
-
-    footer: Item {
-        implicitHeight: buttons.implicitHeight + 2 * Theme.space.xl
-
-        Row {
-            id: buttons
-
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.space.xxl
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.space.sm
-
-            Button {
-                objectName: "reject"
-                text: qsTr("Cancel")
-                onClicked: dialog.reject()
-            }
-
-            Button {
-                objectName: "accept"
-                tone: "primary"
-                text: qsTr("Rename")
-                enabled: dialog.ready
-                onClicked: dialog.submit()
-            }
-        }
-    }
+    objectName: "renameProfileDialog"
+    iconName: "pencil"
+    tone: "slate"
+    implicitWidth: Theme.size.smallDialog
+    title: qsTr("Rename")
+    subtitle: dialog.current
+    acceptText: qsTr("Rename")
+    acceptEnabled: dialog.ready
+    acceptCloses: false
+    onAcceptWanted: dialog.submit()
 
     Column {
         width: dialog.availableWidth
-        spacing: Theme.space.md
+        spacing: Theme.space.sm - Theme.space.xxs
 
         TextField {
             id: nameField
@@ -74,7 +59,7 @@ Dialog {
             width: parent.width
             maximumLength: 64
             selectByMouse: true
-            errorText: dialog.problem
+            errorText: dialog.taken ? qsTr("A profile with this name exists") : dialog.problem
             Accessible.name: qsTr("Name")
             onTextEdited: dialog.problem = ""
             onAccepted: dialog.submit()

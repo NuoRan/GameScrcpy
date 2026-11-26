@@ -3,32 +3,70 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import GameScrcpy.Theme
 import GameScrcpy.Controls
+import GameScrcpy.Icons
 
 Dialog {
     id: dialog
 
     property var urls: []
     property var files: []
+    property var logic: []
 
     signal confirmed(var urls)
 
     function ask(found: var) {
         dialog.urls = found.map(item => item.url)
         dialog.files = found.map(item => item.file)
+        dialog.logic = found.flatMap(item => item.logic ?? [])
         dialog.open()
     }
 
-    title: qsTr("Import a profile with logic?")
-    acceptText: qsTr("Import")
+    objectName: "logicImportDialog"
+    iconName: "workflow"
+    tone: "violet"
+    implicitWidth: Theme.size.mcpConfirmDialog
+    title: qsTr("This profile has logic")
+    subtitle: dialog.files.join(qsTr(", ", "list separator"))
+    acceptText: qsTr("Import with its logic")
+    rejectText: qsTr("Cancel")
     onAccepted: dialog.confirmed(dialog.urls)
 
-    Text {
+    Column {
         width: parent.width
-        textFormat: Text.PlainText
-        text: qsTr("%1 contains logic that works the phone by itself and can read its clipboard. Only import profiles you trust.")
-              .arg(dialog.files.join(qsTr(", ", "list separator")))
-        color: Theme.colors.textSecondary
-        font.pixelSize: Theme.type.body.size
-        wrapMode: Text.Wrap
+        spacing: Theme.space.sm - Theme.space.xxs
+
+        Repeater {
+            model: dialog.logic
+
+            delegate: Row {
+                required property string modelData
+
+                spacing: Theme.space.sm
+
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "doc"
+                    color: Theme.colors.textTertiary
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: modelData
+                    color: Theme.colors.textPrimary
+                    font: Theme.type.mono.font
+                }
+            }
+        }
+
+        Text {
+            width: parent.width
+            topPadding: dialog.logic.length > 0 ? Theme.space.xs : 0
+            textFormat: Text.PlainText
+            text: qsTr("Logic can tap the screen by itself, read the picture and read the clipboard. Only import profiles you trust.")
+            color: Theme.colors.textSecondary
+            font: Theme.type.cap.font
+            wrapMode: Text.Wrap
+        }
     }
 }

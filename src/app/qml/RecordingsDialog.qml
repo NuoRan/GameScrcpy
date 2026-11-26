@@ -15,7 +15,7 @@ Dialog {
     property int ticket: 0
     property bool loading: false
     property var trashing: ({})
-    readonly property real bodyLimit: (parent ? parent.height : 0) - 2 * Theme.space.x3l - implicitHeaderHeight
+    readonly property real bodyLimit: (parent ? parent.height : 0) - 2 * Theme.space.x4 - implicitHeaderHeight
                                       - implicitFooterHeight - topPadding - bottomPadding
 
     signal chosen(string folder, string serial)
@@ -64,10 +64,16 @@ Dialog {
     }
 
     objectName: "recordingsDialog"
+    iconName: "history"
+    tone: "orange"
+    implicitWidth: Theme.size.recordingsDialog
     title: qsTr("Recordings")
+    subtitle: dialog.loading ? "" : qsTr("%n recording(s)", "", dialog.entries.length)
     acceptText: qsTr("Done")
     rejectText: ""
     alternativeText: qsTr("Open the recordings folder")
+    alternativeIcon: "folder"
+    alternativeCloses: false
     onAlternativeChosen: Qt.openUrlExternally(Recordings.locationUrl)
 
     Flickable {
@@ -99,7 +105,7 @@ Dialog {
                 text: dialog.loading ? qsTr("Reading the recordings…")
                                      : qsTr("No recordings of this phone yet — start one with Record on the toolbar.")
                 color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.body.size
+                font: Theme.type.text13.font
             }
 
             Repeater {
@@ -150,19 +156,14 @@ Dialog {
         id: trashConfirm
 
         objectName: "recordingTrashConfirm"
+        iconName: "trash"
+        tone: "danger"
+        implicitWidth: Theme.size.smallDialog
         title: qsTr("Move this recording to the Recycle Bin?")
+        subtitle: qsTr("%1 · %2").arg(dialog.trashing.when ?? "").arg(dialog.trashing.size ?? "")
         acceptText: qsTr("Move to the Recycle Bin")
         danger: true
         onAccepted: dialog.trash()
-
-        Text {
-            width: trashConfirm.availableWidth
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            text: qsTr("%1 · %2").arg(dialog.trashing.when ?? "").arg(dialog.trashing.size ?? "")
-            color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.body.size
-        }
     }
 
     component RecordingRow: T.AbstractButton {
@@ -176,20 +177,21 @@ Dialog {
         objectName: "recordingRow"
         width: parent ? parent.width : implicitWidth
         implicitHeight: implicitContentHeight + topPadding + bottomPadding
-        padding: Theme.space.md
+        verticalPadding: Theme.space.sm + Theme.space.xxs
+        horizontalPadding: Theme.space.md
         hoverEnabled: true
         focusPolicy: Qt.StrongFocus
         Accessible.name: row.modelData.when ?? ""
         Accessible.description: details.text
         onClicked: dialog.choose(row.modelData)
 
-        background: Rectangle {
-            radius: Theme.radius.lg
-            color: row.down && !row.broken ? Theme.colors.statePress
-                                           : row.hovered && !row.broken ? Theme.colors.stateSelected
-                                                                        : Theme.colors.stateHover
-            border.width: Theme.size.stroke
-            border.color: row.hovered && !row.broken ? Theme.colors.strokeStrong : Theme.colors.strokeDefault
+        background: Item {
+            GlassPanel {
+                anchors.fill: parent
+                level: GlassPanel.Card
+                radius: Theme.radius.lg
+                hovered: row.hovered && !row.broken
+            }
 
             FocusRing {
                 visible: row.visualFocus
@@ -200,37 +202,35 @@ Dialog {
         contentItem: Row {
             spacing: Theme.space.md
 
-            Item {
+            Rectangle {
                 id: picture
 
-                readonly property real aspect: Math.max(0.25, row.modelData.thumbnailAspect ?? 0.5625)
-
                 anchors.verticalCenter: parent.verticalCenter
-                width: Theme.size.tileLarge
-                height: Theme.size.tileLarge
+                width: Theme.size.recordingThumbWidth
+                height: Theme.size.recordingThumbHeight
+                radius: Theme.radius.sm
+                color: Theme.colors.videoBackdrop
+                clip: true
 
                 ThumbnailView {
                     objectName: "recordingRowThumbnail"
-                    anchors.centerIn: parent
+                    anchors.fill: parent
                     visible: row.thumbnail !== ""
-                    width: picture.aspect >= 1 ? Math.round(picture.height / picture.aspect) : picture.width
-                    height: picture.aspect >= 1 ? picture.height : Math.round(picture.width * picture.aspect)
-                    radius: Theme.radius.xs
+                    radius: Theme.radius.sm
                     source: row.thumbnail
                 }
 
-                Tile {
+                Icon {
                     anchors.centerIn: parent
                     visible: row.thumbnail === ""
-                    iconName: row.broken ? "triangle-alert" : "monitor-play"
-                    tone: row.broken ? "gray" : "orange"
+                    name: row.broken ? "alert" : "monplay"
+                    color: row.broken ? Theme.colors.warningText : Theme.glass.onPictureText
                 }
             }
 
             Column {
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.max(0, row.availableWidth - picture.width - more.width - 2 * Theme.space.md)
-                spacing: Theme.space.xxs
+                width: Math.max(0, row.availableWidth - picture.width - actions.width - 2 * Theme.space.md)
 
                 Text {
                     objectName: "recordingRowWhen"
@@ -239,9 +239,7 @@ Dialog {
                     text: row.modelData.when ?? ""
                     elide: Text.ElideRight
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Font.DemiBold
-                    font.features: ({ "tnum": 1 })
+                    font: Theme.type.label.figures
                 }
 
                 Text {
@@ -255,8 +253,8 @@ Dialog {
                                         qsTr("%n operation(s)", "", row.modelData.operations ?? 0),
                                         row.modelData.profileName ?? ""].filter(part => part !== "").join(" · ")
                     elide: Text.ElideRight
-                    color: row.broken ? Theme.colors.dangerText : Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
+                    color: row.broken ? Theme.colors.dangerText : Theme.colors.textTertiary
+                    font: Theme.type.cap.figures
                 }
 
                 Text {
@@ -267,77 +265,87 @@ Dialog {
                     text: qsTr("The recording is incomplete")
                     elide: Text.ElideRight
                     color: Theme.colors.warningText
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.cap.font
                 }
             }
 
-            Button {
-                id: more
+            Row {
+                id: actions
 
-                objectName: "recordingRowMore"
                 anchors.verticalCenter: parent.verticalCenter
-                tone: "ghost"
-                small: true
-                iconName: "ellipsis"
-                toolTip: qsTr("More")
-                onClicked: rowMenu.open()
+                spacing: Theme.space.xs
+                opacity: row.hovered || rowMenu.visible || row.visualFocus ? 1 : 0
 
-                Menu {
-                    id: rowMenu
+                Button {
+                    objectName: "recordingRowOpen"
+                    tiny: true
+                    text: qsTr("Open")
+                    enabled: !row.broken
+                    onClicked: dialog.choose(row.modelData)
+                }
 
-                    x: more.width - width
-                    y: more.height + Theme.space.xs
+                Button {
+                    objectName: "recordingRowShow"
+                    tiny: true
+                    tone: "ghost"
+                    iconName: "folder"
+                    toolTip: qsTr("Show in folder")
+                    onClicked: Recordings.showInFolder(row.modelData.folder ?? "")
+                }
 
-                    MenuItem {
-                        objectName: "recordingRowOpen"
-                        iconName: "monitor-play"
-                        text: qsTr("Open")
-                        enabled: !row.broken
-                        onTriggered: dialog.choose(row.modelData)
-                    }
+                Button {
+                    id: more
 
-                    MenuItem {
-                        objectName: "recordingRowShow"
-                        iconName: "folder-open"
-                        text: qsTr("Show in folder")
-                        onTriggered: Recordings.showInFolder(row.modelData.folder ?? "")
-                    }
+                    objectName: "recordingRowMore"
+                    tiny: true
+                    tone: "ghost"
+                    iconName: "dots"
+                    toolTip: qsTr("More")
+                    onClicked: rowMenu.open()
 
-                    Instantiator {
-                        model: Recordings.exporters
+                    Menu {
+                        id: rowMenu
 
-                        delegate: MenuItem {
-                            id: exportItem
+                        x: more.width - width
+                        y: more.height + Theme.space.xs
 
-                            required property var modelData
+                        Instantiator {
+                            model: Recordings.exporters
 
-                            objectName: "recordingRowExport"
-                            iconName: "share"
-                            text: qsTr("Export as %1…").arg(exportItem.modelData.title ?? "")
-                            shortcut: exportItem.modelData.extensionName ?? ""
-                            enabled: !row.broken
-                            onTriggered: dialog.exportAs(row.modelData, exportItem.modelData)
+                            delegate: MenuItem {
+                                id: exportItem
+
+                                required property var modelData
+
+                                objectName: "recordingRowExport"
+                                iconName: "share"
+                                text: qsTr("Export as %1…").arg(exportItem.modelData.title ?? "")
+                                shortcut: exportItem.modelData.extensionName ?? ""
+                                enabled: !row.broken
+                                onTriggered: dialog.exportAs(row.modelData, exportItem.modelData)
+                            }
+
+                            onObjectAdded: (index, object) => rowMenu.insertItem(index, object as Item)
+                            onObjectRemoved: (index, object) => rowMenu.removeItem(object as Item)
                         }
 
-                        onObjectAdded: (index, object) => rowMenu.insertItem(2 + index, object as Item)
-                        onObjectRemoved: (index, object) => rowMenu.removeItem(object as Item)
-                    }
+                        ConvertMenuItems {
+                            menu: rowMenu
+                            format: "recording"
+                            before: trashItem
+                            usable: !row.broken
+                            onPicked: converter => dialog.convertAs(row.modelData, converter)
+                        }
 
-                    ConvertMenuItems {
-                        menu: rowMenu
-                        format: "recording"
-                        before: trashItem
-                        usable: !row.broken
-                        onPicked: converter => dialog.convertAs(row.modelData, converter)
-                    }
+                        MenuItem {
+                            id: trashItem
 
-                    MenuItem {
-                        id: trashItem
-
-                        objectName: "recordingRowTrash"
-                        iconName: "trash-2"
-                        text: qsTr("Move to the Recycle Bin…")
-                        onTriggered: dialog.askTrash(row.modelData)
+                            objectName: "recordingRowTrash"
+                            iconName: "trash"
+                            danger: true
+                            text: qsTr("Move to the Recycle Bin…")
+                            onTriggered: dialog.askTrash(row.modelData)
+                        }
                     }
                 }
             }

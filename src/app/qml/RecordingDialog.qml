@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Layouts
 import QtQuick.Dialogs
 import QtQuick.Templates as T
 import GameScrcpy.Theme
@@ -21,8 +22,6 @@ Dialog {
     readonly property int frameSlots: 6
     readonly property real frameWidth: Math.floor((frameRow.width - (dialog.frameSlots - 1) * frameRow.spacing)
                                                   / dialog.frameSlots)
-    readonly property real frameHeight: Math.round(Math.min(Theme.size.previewShort,
-                                                            dialog.frameWidth * (dialog.info.thumbnailAspect ?? 0.5625)))
     readonly property string details: [dialog.info.phone ?? "",
                                        (dialog.info.width ?? 0) > 0
                                        ? qsTr("%1 × %2").arg(dialog.info.width).arg(dialog.info.height) : "",
@@ -56,7 +55,7 @@ Dialog {
         const problem = DeviceManager.testOnRecording(dialog.info.serial ?? "", dialog.info.profileId ?? "",
                                                       dialog.info.folder ?? "")
         if (problem !== "")
-            dialog.notified(problem, "triangle-alert")
+            dialog.notified(problem, "alert")
     }
 
     function toast(text: string, tone: string, task: string) {
@@ -73,7 +72,7 @@ Dialog {
         if (made.ok === true)
             dialog.toast(made.text, "ok", made.task)
         else
-            dialog.notified(made.text ?? "", "triangle-alert")
+            dialog.notified(made.text ?? "", "alert")
     }
 
     function chooseTestProfile() {
@@ -87,110 +86,198 @@ Dialog {
         dialog.toast(qsTr("Running %1 on the recording…").arg(profile.name), "info", "")
     }
 
-    title: qsTr("Recorded · %1").arg(dialog.info.duration ?? "")
+    objectName: "recordingDialog"
+    iconName: "record"
+    tone: "danger"
+    implicitWidth: Theme.size.recordingDialog
+    title: qsTr("Recording finished · %1").arg(dialog.info.duration ?? "")
+    subtitle: dialog.details
     acceptText: qsTr("Export video")
     rejectText: qsTr("Later")
     alternativeText: qsTr("Show in folder")
+    alternativeIcon: "folder"
     onAccepted: dialog.exportVideo()
     onAlternativeChosen: Recordings.showInFolder(dialog.info.folder ?? "")
 
-    header: Item {
-        implicitHeight: headerRow.implicitHeight + Theme.space.xxl
+    component DestCard: T.AbstractButton {
+        id: card
+
+        property string iconName
+        property string tone
+        property string description
+
+        Layout.fillWidth: true
+        implicitHeight: Theme.size.tile + 2 * Theme.space.md
+        hoverEnabled: true
+        opacity: enabled ? 1 : Theme.disabledOpacity
+        Accessible.name: card.text
+        Accessible.description: card.description
+
+        background: Item {
+            GlassPanel {
+                anchors.fill: parent
+                level: GlassPanel.Card
+                radius: Theme.radius.lg
+                hovered: card.hovered
+            }
+
+            FocusRing {
+                visible: card.visualFocus
+                baseRadius: Theme.radius.lg
+            }
+        }
+
+        contentItem: Item {
+            Row {
+                x: Theme.space.md
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.space.sm + Theme.space.xxs
+
+                Tile {
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: card.iconName
+                    tone: card.tone
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: card.text
+                    color: Theme.colors.textPrimary
+                    font: Theme.type.label.font
+                }
+            }
+        }
+
+        Tooltip {
+            text: card.description
+            wanted: card.hovered && card.description !== ""
+        }
+    }
+
+    Column {
+        width: parent.width
+        spacing: Theme.space.md + Theme.space.xxs
+
+        InlineAlert {
+            objectName: "recordingProblem"
+            width: parent.width
+            readonly property string problem: dialog.info.problem ?? ""
+            readonly property string note: dialog.info.note ?? ""
+
+            visible: problem !== "" || note !== ""
+            compact: true
+            tone: problem !== "" ? "bad" : "warn"
+            title: problem !== "" ? problem : note
+            detail: problem !== "" ? note : ""
+            technicalDetail: dialog.info.problemDetail ?? ""
+        }
 
         Row {
-            id: headerRow
+            id: frameRow
 
-            x: Theme.space.xxl
-            y: Theme.space.xxl
-            width: parent.width - 2 * Theme.space.xxl
-            spacing: Theme.space.md
+            objectName: "recordingFrames"
+            width: parent.width
+            visible: dialog.frames.length > 0
+            spacing: Theme.space.xs
 
-            Rectangle {
-                id: mark
+            Repeater {
+                model: dialog.frames.slice(0, dialog.frameSlots)
 
-                objectName: "recordingTile"
-                anchors.verticalCenter: parent.verticalCenter
-                width: Theme.size.tileLarge
-                height: width
-                radius: Theme.radius.lg
-                color: Theme.colors.dangerSubtle
+                delegate: ThumbnailView {
+                    required property var modelData
 
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: Theme.size.lockHalo
-                    height: width
-                    radius: width / 2
-                    color: Theme.colors.danger
+                    width: dialog.frameWidth
+                    height: Theme.size.recordingFrame
+                    radius: Theme.radius.sm
+                    image: modelData
+                }
+            }
+        }
+
+        GridLayout {
+            width: parent.width
+            columns: 2
+            columnSpacing: Theme.space.sm + Theme.space.xxs
+            rowSpacing: Theme.space.sm + Theme.space.xxs
+
+            DestCard {
+                objectName: "exportCard"
+                iconName: "monplay"
+                tone: "orange"
+                text: qsTr("Export video")
+                description: qsTr("Makes an MP4 straight from the recorded stream, without encoding it again.")
+                onClicked: {
+                    dialog.close()
+                    dialog.exportVideo()
                 }
             }
 
-            Column {
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.max(0, headerRow.width - mark.width - moreButton.width - closeButton.width
-                                   - 3 * headerRow.spacing)
-                spacing: Theme.space.xxs
-
-                Text {
-                    objectName: "recordingTitle"
-                    width: parent.width
-                    textFormat: Text.PlainText
-                    text: dialog.title
-                    elide: Text.ElideRight
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.subtitle.size
-                    font.weight: Font.DemiBold
+            DestCard {
+                objectName: "testCard"
+                iconName: "flask"
+                tone: "teal"
+                text: qsTr("Try in logic")
+                description: (dialog.info.profileName ?? "") !== ""
+                             ? qsTr("Runs the logic of %1 on this recording, vision included, without the phone.")
+                               .arg(dialog.info.profileName)
+                             : qsTr("No profile was in use while recording, so there is no logic to run on it.")
+                enabled: (dialog.info.profileId ?? "") !== ""
+                onClicked: {
+                    dialog.close()
+                    dialog.testLogic()
                 }
+            }
 
-                Text {
-                    objectName: "recordingDetails"
-                    width: parent.width
-                    textFormat: Text.PlainText
-                    text: dialog.details
-                    elide: Text.ElideRight
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                    font.features: ({ "tnum": 1 })
-                }
+            DestCard {
+                objectName: "turnIntoBlueprint"
+                iconName: "workflow"
+                tone: "violet"
+                text: qsTr("Turn into blueprint")
+                description: qsTr("Makes a task whose blueprint repeats what you did in the recording.")
+                onClicked: dialog.turnIntoBlueprint()
+            }
+
+            DestCard {
+                objectName: "saveAsTest"
+                iconName: "check"
+                tone: "lime"
+                text: qsTr("Save as test")
+                description: qsTr("Keeps the recording with a profile and checks its logic against it.")
+                onClicked: dialog.chooseTestProfile()
+            }
+        }
+
+        Row {
+            visible: (dialog.info.sound ?? false) === true || Recordings.exporters.length > 0
+                     || convertItems.choices.length > 0
+            spacing: Theme.space.xs
+
+            Button {
+                objectName: "saveSound"
+                visible: (dialog.info.sound ?? false) === true
+                tiny: true
+                tone: "ghost"
+                iconName: "vol"
+                text: qsTr("Save the sound only…")
+                onClicked: dialog.exportSound()
             }
 
             Button {
                 id: moreButton
 
                 objectName: "recordingMore"
-                anchors.verticalCenter: parent.verticalCenter
+                visible: Recordings.exporters.length > 0 || convertItems.choices.length > 0
+                tiny: true
                 tone: "ghost"
-                small: true
-                iconName: "ellipsis"
-                toolTip: qsTr("More")
+                iconName: "share"
+                text: qsTr("Export as…")
                 onClicked: moreMenu.open()
 
                 Menu {
                     id: moreMenu
 
-                    x: moreButton.width - width
                     y: moreButton.height + Theme.space.xs
-
-                    MenuItem {
-                        objectName: "turnIntoBlueprint"
-                        iconName: "workflow"
-                        text: qsTr("Turn into blueprint…")
-                        onTriggered: dialog.turnIntoBlueprint()
-                    }
-
-                    MenuItem {
-                        objectName: "saveAsTest"
-                        iconName: "flask-conical"
-                        text: qsTr("Save as test…")
-                        onTriggered: dialog.chooseTestProfile()
-                    }
-
-                    MenuItem {
-                        objectName: "saveSound"
-                        iconName: "volume-2"
-                        text: qsTr("Save the sound only…")
-                        enabled: (dialog.info.sound ?? false) === true
-                        onTriggered: dialog.exportSound()
-                    }
 
                     Instantiator {
                         model: Recordings.exporters
@@ -207,11 +294,13 @@ Dialog {
                             onTriggered: dialog.exportWith(exportItem.modelData)
                         }
 
-                        onObjectAdded: (index, object) => moreMenu.insertItem(3 + index, object as Item)
+                        onObjectAdded: (index, object) => moreMenu.insertItem(index, object as Item)
                         onObjectRemoved: (index, object) => moreMenu.removeItem(object as Item)
                     }
 
                     ConvertMenuItems {
+                        id: convertItems
+
                         menu: moreMenu
                         format: "recording"
                         onPicked: converter => {
@@ -220,86 +309,6 @@ Dialog {
                         }
                     }
                 }
-            }
-
-            Button {
-                id: closeButton
-
-                objectName: "recordingClose"
-                anchors.verticalCenter: parent.verticalCenter
-                tone: "ghost"
-                small: true
-                iconName: "x"
-                description: qsTr("Close")
-                onClicked: dialog.reject()
-            }
-        }
-    }
-
-    Column {
-        width: parent.width
-        spacing: Theme.space.md
-
-        InlineAlert {
-            objectName: "recordingProblem"
-            width: parent.width
-            readonly property string problem: dialog.info.problem ?? ""
-            readonly property string note: dialog.info.note ?? ""
-
-            visible: problem !== "" || note !== ""
-            tone: problem !== "" ? "bad" : "warn"
-            title: problem !== "" ? problem : note
-            detail: problem !== "" ? note : ""
-            technicalDetail: dialog.info.problemDetail ?? ""
-        }
-
-        Row {
-            id: frameRow
-
-            objectName: "recordingFrames"
-            width: parent.width
-            visible: dialog.frames.length > 0
-            spacing: Theme.space.xxs
-
-            Repeater {
-                model: dialog.frames
-
-                delegate: ThumbnailView {
-                    required property var modelData
-
-                    width: dialog.frameWidth
-                    height: dialog.frameHeight
-                    radius: Theme.radius.xs
-                    image: modelData
-                }
-            }
-        }
-
-        UseCard {
-            objectName: "exportCard"
-            iconName: "monitor-play"
-            tone: "orange"
-            title: qsTr("Export video")
-            description: ""
-            onClicked: {
-                dialog.close()
-                dialog.exportVideo()
-            }
-        }
-
-        UseCard {
-            objectName: "testCard"
-            iconName: "flask-conical"
-            tone: "teal"
-            title: qsTr("Use to test logic")
-            description: (dialog.info.profileName ?? "") !== ""
-                         ? qsTr("Runs the logic of %1 on this recording, vision included, without the phone.")
-                           .arg(dialog.info.profileName)
-                         : qsTr("No profile was in use while recording, so there is no logic to run on it.")
-            enabled: (dialog.info.profileId ?? "") !== ""
-            onClicked: {
-                dialog.close()
-                dialog.testLogic()
             }
         }
     }
@@ -317,14 +326,14 @@ Dialog {
             }
             if (notice.visible)
                 notice.close()
-            dialog.notified(text, "triangle-alert")
+            dialog.notified(text, "alert")
         }
     }
 
     ConvertExportDialog {
         id: convertExport
 
-        onFinished: (ok, message) => dialog.notified(message, ok ? "check" : "triangle-alert")
+        onFinished: (ok, message) => dialog.notified(message, ok ? "check" : "alert")
     }
 
     FileDialog {
@@ -354,50 +363,24 @@ Dialog {
         onActionTriggered: {
             const problem = DeviceManager.openTaskLogic(notice.task)
             if (problem !== "")
-                dialog.notified(problem, "triangle-alert")
+                dialog.notified(problem, "alert")
         }
     }
 
     Dialog {
         id: testPicker
 
-        readonly property real bodyLimit: (parent ? parent.height : 0) - 2 * Theme.space.x3l - implicitHeaderHeight
+        readonly property real bodyLimit: (parent ? parent.height : 0) - 2 * Theme.space.x4 - implicitHeaderHeight
                                           - implicitFooterHeight - topPadding - bottomPadding
 
         objectName: "recordingTestPicker"
+        iconName: "check"
+        tone: "lime"
+        implicitWidth: Theme.size.smallDialog
         title: qsTr("Save as test")
-
-        header: Column {
-            topPadding: Theme.space.xxl
-            leftPadding: Theme.space.xxl
-            rightPadding: Theme.space.xxl
-            spacing: Theme.space.xs
-
-            Text {
-                width: testPicker.availableWidth
-                textFormat: Text.PlainText
-                text: testPicker.title
-                color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.subtitle.size
-                font.weight: Font.DemiBold
-                elide: Text.ElideRight
-            }
-        }
-
-        footer: Item {
-            implicitHeight: cancelTest.implicitHeight + 2 * Theme.space.xl
-
-            Button {
-                id: cancelTest
-
-                objectName: "reject"
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.space.xxl
-                anchors.verticalCenter: parent.verticalCenter
-                text: qsTr("Cancel")
-                onClicked: testPicker.reject()
-            }
-        }
+        subtitle: qsTr("Pick the profile whose logic it checks")
+        acceptText: ""
+        rejectText: qsTr("Cancel")
 
         Flickable {
             id: testScroller
@@ -434,7 +417,7 @@ Dialog {
                     wrapMode: Text.Wrap
                     text: qsTr("No profile has logic yet — add logic to one with Edit logic… on the Profiles page.")
                     color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.body.size
+                    font: Theme.type.text13.font
                 }
             }
         }
@@ -455,12 +438,13 @@ Dialog {
         Accessible.name: profileCard.modelData.name
         onClicked: dialog.saveTest(profileCard.modelData)
 
-        background: Rectangle {
-            radius: Theme.radius.lg
-            color: profileCard.down ? Theme.colors.statePress : profileCard.hovered ? Theme.colors.stateSelected
-                                                                                    : Theme.colors.stateHover
-            border.width: Theme.size.stroke
-            border.color: profileCard.hovered ? Theme.colors.strokeStrong : Theme.colors.strokeDefault
+        background: Item {
+            GlassPanel {
+                anchors.fill: parent
+                level: GlassPanel.Card
+                radius: Theme.radius.lg
+                hovered: profileCard.hovered
+            }
 
             FocusRing {
                 visible: profileCard.visualFocus
@@ -473,14 +457,14 @@ Dialog {
 
             Tile {
                 anchors.verticalCenter: parent.verticalCenter
-                iconName: "flask-conical"
-                tone: "teal"
+                small: true
+                iconName: "layers"
+                tone: "slate"
             }
 
             Column {
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.max(0, profileCard.availableWidth - Theme.size.tile - Theme.space.md)
-                spacing: Theme.space.xxs
+                width: Math.max(0, profileCard.availableWidth - Theme.size.tileSmall - Theme.space.md)
 
                 Text {
                     objectName: "recordingTestProfileName"
@@ -489,8 +473,7 @@ Dialog {
                     text: profileCard.modelData.name
                     elide: Text.ElideRight
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Font.DemiBold
+                    font: Theme.type.label.font
                 }
 
                 Text {
@@ -499,74 +482,8 @@ Dialog {
                     textFormat: Text.PlainText
                     text: qsTr("In use while recording")
                     elide: Text.ElideRight
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                }
-            }
-        }
-    }
-
-    component UseCard: T.AbstractButton {
-        id: card
-
-        required property string iconName
-        required property string tone
-        required property string title
-        required property string description
-
-        width: parent ? parent.width : implicitWidth
-        implicitHeight: implicitContentHeight + topPadding + bottomPadding
-        padding: Theme.space.md
-        hoverEnabled: true
-        opacity: enabled ? 1 : Theme.disabledOpacity
-        Accessible.name: card.title
-        Accessible.description: card.description
-
-        background: Rectangle {
-            radius: Theme.radius.lg
-            color: card.down ? Theme.colors.statePress : card.hovered ? Theme.colors.stateSelected
-                                                                      : Theme.colors.stateHover
-            border.width: Theme.size.stroke
-            border.color: card.hovered ? Theme.colors.strokeStrong : Theme.colors.strokeDefault
-
-            FocusRing {
-                visible: card.visualFocus
-                baseRadius: Theme.radius.lg
-            }
-        }
-
-        contentItem: Row {
-            spacing: Theme.space.md
-
-            Tile {
-                anchors.verticalCenter: parent.verticalCenter
-                iconName: card.iconName
-                tone: card.tone
-            }
-
-            Column {
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.max(0, card.availableWidth - Theme.size.tile - Theme.space.md)
-                spacing: Theme.space.xxs
-
-                Text {
-                    width: parent.width
-                    textFormat: Text.PlainText
-                    text: card.title
-                    elide: Text.ElideRight
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Font.DemiBold
-                }
-
-                Text {
-                    width: parent.width
-                    visible: text !== ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    text: card.description
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
+                    color: Theme.colors.textTertiary
+                    font: Theme.type.cap.font
                 }
             }
         }

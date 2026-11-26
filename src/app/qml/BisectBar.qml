@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
 import GameScrcpy.Theme
+import GameScrcpy.Icons
 import GameScrcpy.Controls
 import GameScrcpy.App
 
@@ -20,7 +21,7 @@ T.Pane {
         case "interrupted":
             return qsTr("The last run ended before you answered")
         default:
-            return qsTr("Finding the extension behind a problem: step %1 of about %2")
+            return qsTr("Finding the extension behind a problem · step %1 / %2")
                 .arg(bar.bisect.step ?? 1).arg(bar.bisect.steps ?? 1)
         }
     }
@@ -57,72 +58,73 @@ T.Pane {
                             implicitContentWidth + leftPadding + rightPadding)
     implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
                              implicitContentHeight + topPadding + bottomPadding)
-    padding: Theme.space.lg
-    leftPadding: Theme.space.md + Theme.size.toastBar + Theme.space.md
+    horizontalPadding: Theme.size.bannerPaddingH
+    verticalPadding: Theme.size.bannerPaddingV
 
     Accessible.role: Accessible.AlertMessage
     Accessible.name: bar.heading
     Accessible.description: bar.message
 
     background: Rectangle {
-        id: face
-
-        radius: Theme.radius.xl
-        color: Theme.colors.bgOverlay
-        border.width: Theme.size.stroke
-        border.color: Theme.colors.strokeSubtle
-
-        Rectangle {
-            x: Theme.space.md
-            y: Theme.space.md
-            width: Theme.size.toastBar
-            height: face.height - 2 * Theme.space.md
-            radius: width / 2
-            color: bar.outcome === "found" ? Theme.colors.warning : Theme.colors.info
-        }
+        radius: Theme.radius.lg
+        color: bar.outcome === "found" || bar.answering ? Theme.glass.bannerWarn : Theme.glass.bannerInfo
     }
 
     contentItem: RowLayout {
-        spacing: Theme.space.md
+        spacing: Theme.space.sm + Theme.space.xxs
+
+        Icon {
+            Layout.alignment: Qt.AlignTop
+            Layout.topMargin: Theme.space.xxs
+            name: bar.outcome === "found" ? "alert" : bar.outcome === "notExtensions" ? "info" : "search"
+            color: bar.outcome === "notExtensions" ? Theme.colors.infoText : Theme.colors.warningText
+        }
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: Theme.space.xs
+            spacing: Theme.space.xxs
 
             Text {
+                objectName: "bisectHeading"
                 Layout.fillWidth: true
                 textFormat: Text.PlainText
                 text: bar.heading
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.body.size
-                font.weight: Font.Medium
+                font: Theme.type.strong13.font
                 wrapMode: Text.Wrap
             }
 
             Text {
+                objectName: "bisectMessage"
                 Layout.fillWidth: true
                 textFormat: Text.PlainText
                 text: bar.message
                 color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.caption.size
+                font: Theme.type.small.font
                 wrapMode: Text.Wrap
             }
         }
 
         Button {
+            objectName: "bisectStill"
             visible: bar.answering
+            small: true
             text: qsTr("Still happens")
             onClicked: ExtensionHost.answerBisect(true)
         }
 
         Button {
+            objectName: "bisectGone"
             visible: bar.answering
+            small: true
             text: qsTr("Gone")
             onClicked: ExtensionHost.answerBisect(false)
         }
 
         Button {
+            objectName: "bisectStop"
             visible: bar.answering
+            small: true
             tone: "ghost"
             text: qsTr("Stop")
             onClicked: ExtensionHost.stopBisect()
@@ -130,6 +132,7 @@ T.Pane {
 
         Button {
             visible: bar.outcome === "found"
+            small: true
             tone: "primary"
             text: qsTr("Turn it off")
             onClicked: ExtensionHost.concludeBisect(true)
@@ -137,6 +140,7 @@ T.Pane {
 
         Button {
             visible: bar.outcome === "found"
+            small: true
             tone: "ghost"
             text: qsTr("Keep it on")
             onClicked: ExtensionHost.concludeBisect(false)
@@ -144,6 +148,7 @@ T.Pane {
 
         Button {
             visible: bar.outcome === "notExtensions"
+            small: true
             tone: "primary"
             text: qsTr("Done")
             onClicked: ExtensionHost.concludeBisect(false)

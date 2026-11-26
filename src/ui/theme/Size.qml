@@ -28,6 +28,15 @@ QtObject {
     final readonly property int windowMinHeight: 680
     final readonly property int closeDialogWidth: 600
     final readonly property int updateDialogWidth: 520
+    final readonly property int smallDialog: 470
+    final readonly property int exportDialog: 600
+    final readonly property int recordingDialog: 700
+    final readonly property int recordingsDialog: 600
+    final readonly property int recordingFrame: 56
+    final readonly property int recordingThumbWidth: 72
+    final readonly property int recordingThumbHeight: 40
+    final readonly property int cropHandle: 12
+    final readonly property int unsavedDialog: 460
     final readonly property int captionButton: 46
     final readonly property int searchHeight: 30
     final readonly property int searchMin: 260

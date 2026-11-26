@@ -174,10 +174,10 @@ NoticeResult Notifications::announceMcp(const QString& client)
     Notice notice;
     notice.kind = NoticeKind::Mcp;
     notice.title = tr("%1 wants to use GameScrcpy").arg(client);
-    notice.body = tr("It connects through MCP, and an approval lasts until GameScrcpy quits");
+    notice.body = tr("Connects through MCP");
     notice.tag = tagOf(NoticeKind::Mcp);
     notice.launch = QStringLiteral("mcp:open");
-    notice.buttons = {{tr("Take a look"), QStringLiteral("mcp:open")}, {tr("Refuse"), QStringLiteral("mcp:refuse")}};
+    notice.buttons = {{tr("View"), QStringLiteral("mcp:open")}, {tr("Refuse"), QStringLiteral("mcp:refuse")}};
     const NoticeResult result = send(notice);
     if (result == NoticeResult::Shown) {
         m_mcpClient = client;
@@ -247,7 +247,7 @@ NoticeResult Notifications::offerUpdate(const QString& version, const QString& n
     }
     Notice notice;
     notice.kind = NoticeKind::Update;
-    notice.title = tr("GameScrcpy %1 is available").arg(version);
+    notice.title = tr("New version %1").arg(version);
     notice.body = note;
     notice.tag = tagOf(NoticeKind::Update);
     notice.launch = QStringLiteral("update:download:") + url;
@@ -272,8 +272,8 @@ NoticeResult Notifications::sendStillInTray()
     }
     Notice notice;
     notice.kind = NoticeKind::Tray;
-    notice.title = tr("GameScrcpy is still running in the notification area");
-    notice.body = tr("Mirror windows and tasks keep going; click the notification area icon to come back");
+    notice.title = tr("GameScrcpy is minimized to the tray");
+    notice.body = tr("Mirroring and tasks keep running in the background");
     notice.tag = tagOf(NoticeKind::Tray);
     notice.launch = QStringLiteral("tray:show");
     const NoticeResult result = send(notice);

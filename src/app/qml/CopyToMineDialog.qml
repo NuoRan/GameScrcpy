@@ -21,7 +21,11 @@ Dialog {
     }
 
     objectName: "copyToMineDialog"
-    title: qsTr("Copy %1 to yours?").arg(dialog.sourceName)
+    iconName: "copy"
+    tone: "slate"
+    implicitWidth: Theme.size.smallDialog
+    title: qsTr("Copy to mine")
+    subtitle: dialog.sourceName
     acceptText: qsTr("Copy")
     onAccepted: dialog.confirmed(dialog.kind, dialog.source, dialog.sourceName)
 
@@ -32,6 +36,6 @@ Dialog {
         wrapMode: Text.Wrap
         text: qsTr("After copying, its code runs in GameScrcpy and can do what your own logic can do.")
         color: Theme.colors.textSecondary
-        font.pixelSize: Theme.type.body.size
+        font: Theme.type.text13.font
     }
 }

@@ -52,7 +52,7 @@ Item {
         y: editor.picture.y
         width: editor.picture.width
         height: editor.shown.y - editor.picture.y
-        color: Theme.colors.canvasDim
+        color: Theme.glass.keymapDim
     }
 
     Rectangle {
@@ -60,7 +60,7 @@ Item {
         y: editor.shown.y + editor.shown.height
         width: editor.picture.width
         height: editor.picture.y + editor.picture.height - y
-        color: Theme.colors.canvasDim
+        color: Theme.glass.keymapDim
     }
 
     Rectangle {
@@ -68,7 +68,7 @@ Item {
         y: editor.shown.y
         width: editor.shown.x - editor.picture.x
         height: editor.shown.height
-        color: Theme.colors.canvasDim
+        color: Theme.glass.keymapDim
     }
 
     Rectangle {
@@ -76,7 +76,7 @@ Item {
         y: editor.shown.y
         width: editor.picture.x + editor.picture.width - x
         height: editor.shown.height
-        color: Theme.colors.canvasDim
+        color: Theme.glass.keymapDim
     }
 
     Rectangle {
@@ -123,11 +123,11 @@ Item {
 
         x: (handle.atLeft ? editor.shown.x : editor.shown.x + editor.shown.width) - width / 2
         y: (handle.atTop ? editor.shown.y : editor.shown.y + editor.shown.height) - height / 2
-        width: Theme.space.md
+        width: Theme.size.cropHandle
         height: width
-        radius: width / 2
-        color: Theme.colors.bgElevated
-        border.width: Theme.size.focusRing
+        radius: Theme.radius.handle
+        color: Theme.colors.knob
+        border.width: Theme.size.selectRing
         border.color: Theme.colors.accent
 
         MouseArea {
@@ -172,7 +172,7 @@ Item {
         atTop: false
     }
 
-    Rectangle {
+    Item {
         id: bar
 
         objectName: "cropBar"
@@ -181,10 +181,12 @@ Item {
                     editor.picture.y + editor.picture.height - height - Theme.space.lg)
         width: row.implicitWidth + 2 * Theme.space.md
         height: row.implicitHeight + 2 * Theme.space.sm
-        radius: Theme.radius.lg
-        color: Theme.colors.bgElevated
-        border.width: Theme.size.stroke
-        border.color: Theme.colors.strokeDefault
+
+        GlassPanel {
+            anchors.fill: parent
+            level: GlassPanel.Thick
+            radius: Theme.radius.lg
+        }
 
         Row {
             id: row
@@ -192,36 +194,37 @@ Item {
             anchors.centerIn: parent
             spacing: Theme.space.sm
 
+            Button {
+                objectName: "cropAutomatic"
+                small: true
+                tone: "ghost"
+                iconName: "reset"
+                text: qsTr("Restore the whole picture")
+                onClicked: editor.automatic()
+            }
+
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                rightPadding: Theme.space.sm
                 textFormat: Text.PlainText
                 text: qsTr("Drag the box onto the phone screen")
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.caption.size
+                color: Theme.colors.textTertiary
+                font: Theme.type.cap.font
+            }
+
+            Button {
+                objectName: "cropCancel"
+                small: true
+                text: qsTr("Cancel")
+                onClicked: editor.cancelled()
             }
 
             Button {
                 objectName: "cropApply"
                 small: true
                 tone: "primary"
-                text: qsTr("Apply")
+                text: qsTr("Done")
                 onClicked: editor.applied(editor.area)
-            }
-
-            Button {
-                objectName: "cropAutomatic"
-                small: true
-                tone: "ghost"
-                text: qsTr("Back to automatic")
-                onClicked: editor.automatic()
-            }
-
-            Button {
-                objectName: "cropCancel"
-                small: true
-                tone: "ghost"
-                text: qsTr("Cancel")
-                onClicked: editor.cancelled()
             }
         }
     }

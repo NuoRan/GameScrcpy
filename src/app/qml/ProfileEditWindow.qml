@@ -123,7 +123,16 @@ Window {
         property var summary: ({})
 
         objectName: "aloneUnsavedDialog"
-        title: qsTr("Save the changes to %1?").arg(root.session.profileName)
+        iconName: "save"
+        tone: "slate"
+        implicitWidth: Theme.size.unsavedDialog
+        title: qsTr("Save the changes to “%1”?").arg(root.session.profileName)
+        subtitle: {
+            const parts = [(leaveDialog.summary.keys ?? 0) > 0 ? qsTr("%n key(s)", "", leaveDialog.summary.keys) : "",
+                           (leaveDialog.summary.logicFiles ?? 0) > 0
+                           ? qsTr("%n logic file(s)", "", leaveDialog.summary.logicFiles) : ""].filter(part => part !== "")
+            return parts.length > 0 ? qsTr("%1 changed").arg(parts.join(qsTr(", ", "list separator"))) : ""
+        }
         acceptText: qsTr("Save")
         alternativeText: qsTr("Don't save")
         rejectText: qsTr("Keep editing")
@@ -137,18 +146,6 @@ Window {
             root.visible = false
         }
 
-        Text {
-            width: parent.width
-            visible: text !== ""
-            textFormat: Text.PlainText
-            text: [(leaveDialog.summary.keys ?? 0) > 0 ? qsTr("%n key(s) changed", "", leaveDialog.summary.keys) : "",
-                   (leaveDialog.summary.logicFiles ?? 0) > 0
-                   ? qsTr("%n logic file(s) changed", "", leaveDialog.summary.logicFiles) : ""]
-                  .filter(part => part !== "").join(" · ")
-            color: Theme.colors.textSecondary
-            font: Theme.type.body.font
-            wrapMode: Text.Wrap
-        }
     }
 
     Connections {
