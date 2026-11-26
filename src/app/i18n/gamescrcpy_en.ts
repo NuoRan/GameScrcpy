@@ -83,6 +83,27 @@
         </translation>
     </message>
     <message numerus="yes">
+        <source>%n key(s) added</source>
+        <translation>
+            <numerusform>%n key added</numerusform>
+            <numerusform>%n keys added</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n key(s) changed</source>
+        <translation>
+            <numerusform>%n key changed</numerusform>
+            <numerusform>%n keys changed</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n key(s) removed</source>
+        <translation>
+            <numerusform>%n key removed</numerusform>
+            <numerusform>%n keys removed</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%n file(s) changed</source>
         <translation>
             <numerusform>%n file changed</numerusform>
@@ -100,6 +121,13 @@
 <context>
     <name>AiSettings</name>
     <message numerus="yes">
+        <source>%n model(s) available</source>
+        <translation>
+            <numerusform>%n model available</numerusform>
+            <numerusform>%n models available</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%n saved</source>
         <translation>
             <numerusform>%n saved</numerusform>
@@ -108,21 +136,27 @@
     </message>
 </context>
 <context>
+    <name>AiSightPanel</name>
+    <message numerus="yes">
+        <source>%n line(s)</source>
+        <translation>
+            <numerusform>%n line</numerusform>
+            <numerusform>%n lines</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>AiWindow</name>
+    <message numerus="yes">
+        <source>%n conversation(s)</source>
+        <translation>
+            <numerusform>%n conversation</numerusform>
+            <numerusform>%n conversations</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>AppsPage</name>
-    <message numerus="yes">
-        <source>%n app(s)</source>
-        <translation>
-            <numerusform>%n app</numerusform>
-            <numerusform>%n apps</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n game(s)</source>
-        <translation>
-            <numerusform>%n game</numerusform>
-            <numerusform>%n games</numerusform>
-        </translation>
-    </message>
     <message numerus="yes">
         <source>%n app(s) selected</source>
         <translation>
@@ -168,10 +202,10 @@
         </translation>
     </message>
     <message numerus="yes">
-        <source>%n reference(s) to %1</source>
+        <source>%n place(s)</source>
         <translation>
-            <numerusform>%n reference to %1</numerusform>
-            <numerusform>%n references to %1</numerusform>
+            <numerusform>%n place</numerusform>
+            <numerusform>%n places</numerusform>
         </translation>
     </message>
 </context>
@@ -230,12 +264,43 @@
     </message>
 </context>
 <context>
+    <name>DeviceCard</name>
+    <message numerus="yes">
+        <source>%n feature(s) unavailable</source>
+        <translation>
+            <numerusform>%n feature unavailable</numerusform>
+            <numerusform>%n features unavailable</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>DevicesPage</name>
     <message numerus="yes">
-        <source>%n device(s)</source>
+        <source>%n selected</source>
         <translation>
-            <numerusform>%n device</numerusform>
-            <numerusform>%n devices</numerusform>
+            <numerusform>%n selected</numerusform>
+            <numerusform>%n selected</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n phone(s)</source>
+        <translation>
+            <numerusform>%n phone</numerusform>
+            <numerusform>%n phones</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n capture card(s)</source>
+        <translation>
+            <numerusform>%n capture card</numerusform>
+            <numerusform>%n capture cards</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n board(s)</source>
+        <translation>
+            <numerusform>%n board</numerusform>
+            <numerusform>%n boards</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -250,6 +315,16 @@
         <translation>
             <numerusform>%n USB device may be a phone that Windows cannot tell apart</numerusform>
             <numerusform>%n USB devices may be phones that Windows cannot tell apart</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>DraftKeysPreview</name>
+    <message numerus="yes">
+        <source>%n key(s)</source>
+        <translation>
+            <numerusform>%n key</numerusform>
+            <numerusform>%n keys</numerusform>
         </translation>
     </message>
 </context>
@@ -301,10 +376,10 @@
         </translation>
     </message>
     <message numerus="yes">
-        <source>%n loaded</source>
+        <source>%n turned on</source>
         <translation>
-            <numerusform>%n loaded</numerusform>
-            <numerusform>%n loaded</numerusform>
+            <numerusform>%n turned on</numerusform>
+            <numerusform>%n turned on</numerusform>
         </translation>
     </message>
 </context>
@@ -320,20 +395,6 @@
 </context>
 <context>
     <name>FilesPage</name>
-    <message numerus="yes">
-        <source>%n selected</source>
-        <translation>
-            <numerusform>%n selected</numerusform>
-            <numerusform>%n selected</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n item(s)</source>
-        <translation>
-            <numerusform>%n item</numerusform>
-            <numerusform>%n items</numerusform>
-        </translation>
-    </message>
     <message numerus="yes">
         <source>Drag %n file(s) from here to a folder</source>
         <translation>
@@ -366,10 +427,10 @@
 <context>
     <name>GridOverlay</name>
     <message numerus="yes">
-        <source>Syncing · %n phone(s)</source>
+        <source>Syncing · %n</source>
         <translation>
-            <numerusform>Syncing · %n phone</numerusform>
-            <numerusform>Syncing · %n phones</numerusform>
+            <numerusform>Syncing · %n</numerusform>
+            <numerusform>Syncing · %n</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -390,13 +451,6 @@
         </translation>
     </message>
     <message numerus="yes">
-        <source>%n question(s)</source>
-        <translation>
-            <numerusform>%n question</numerusform>
-            <numerusform>%n questions</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
         <source>%n function(s)</source>
         <translation>
             <numerusform>%n function</numerusform>
@@ -407,10 +461,10 @@
 <context>
     <name>HelpHome</name>
     <message numerus="yes">
-        <source>%n guide(s)</source>
+        <source>“%1” · %n result(s)</source>
         <translation>
-            <numerusform>%n guide</numerusform>
-            <numerusform>%n guides</numerusform>
+            <numerusform>“%1” · %n result</numerusform>
+            <numerusform>“%1” · %n results</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -462,10 +516,10 @@
         </translation>
     </message>
     <message numerus="yes">
-        <source>%n key(s) selected</source>
+        <source>%n selected</source>
         <translation>
-            <numerusform>%n key selected</numerusform>
-            <numerusform>%n keys selected</numerusform>
+            <numerusform>%n selected</numerusform>
+            <numerusform>%n selected</numerusform>
         </translation>
     </message>
 </context>
@@ -519,16 +573,23 @@
             <numerusform>Installed %n extensions from %1</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%n phone(s) mirroring</source>
+        <translation>
+            <numerusform>%n phone mirroring</numerusform>
+            <numerusform>%n phones mirroring</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n task(s) running</source>
+        <translation>
+            <numerusform>%n task running</numerusform>
+            <numerusform>%n tasks running</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>McpPrompts</name>
-    <message numerus="yes">
-        <source>%n file(s) changed in GameScrcpy after the AI made its draft; applying replaces them with the draft.</source>
-        <translation>
-            <numerusform>%n file changed in GameScrcpy after the AI made its draft; applying replaces it with the draft.</numerusform>
-            <numerusform>%n files changed in GameScrcpy after the AI made its draft; applying replaces them with the draft.</numerusform>
-        </translation>
-    </message>
     <message numerus="yes">
         <source>new, %n line(s)</source>
         <translation>
@@ -537,17 +598,24 @@
         </translation>
     </message>
     <message numerus="yes">
-        <source>It stops after %n second(s) at the latest.</source>
+        <source>Through MCP · %n file(s)</source>
         <translation>
-            <numerusform>It stops after %n second at the latest.</numerusform>
-            <numerusform>It stops after %n seconds at the latest.</numerusform>
+            <numerusform>Through MCP · %n file</numerusform>
+            <numerusform>Through MCP · %n files</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>If it gives no answer within %n second(s), it is stopped.</source>
+        <source>Through MCP · %n second(s) at most</source>
         <translation>
-            <numerusform>If it gives no answer within %n second, it is stopped.</numerusform>
-            <numerusform>If it gives no answer within %n seconds, it is stopped.</numerusform>
+            <numerusform>Through MCP · %n second at most</numerusform>
+            <numerusform>Through MCP · %n seconds at most</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s) changed in GameScrcpy after the AI made its draft; saving replaces them with the draft.</source>
+        <translation>
+            <numerusform>%n file changed in GameScrcpy after the AI made its draft; saving replaces them with the draft.</numerusform>
+            <numerusform>%n files changed in GameScrcpy after the AI made its draft; saving replaces them with the draft.</numerusform>
         </translation>
     </message>
 </context>
@@ -575,10 +643,24 @@
         </translation>
     </message>
     <message numerus="yes">
-        <source>Syncing · %n phone(s)</source>
+        <source>Syncing · %n</source>
         <translation>
-            <numerusform>Syncing · %n phone</numerusform>
-            <numerusform>Syncing · %n phones</numerusform>
+            <numerusform>Syncing · %n</numerusform>
+            <numerusform>Syncing · %n</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n key(s)</source>
+        <translation>
+            <numerusform>%n key</numerusform>
+            <numerusform>%n keys</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n logic file(s)</source>
+        <translation>
+            <numerusform>%n logic file</numerusform>
+            <numerusform>%n logic files</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -586,6 +668,13 @@
         <translation>
             <numerusform>Tasks: %n running</numerusform>
             <numerusform>Tasks: %n running</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>More · %n tucked away</source>
+        <translation>
+            <numerusform>More · %n tucked away</numerusform>
+            <numerusform>More · %n tucked away</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -599,10 +688,61 @@
 <context>
     <name>NewProfileDialog</name>
     <message numerus="yes">
+        <source>%1 · %n key(s)</source>
+        <translation>
+            <numerusform>%1 · %n key</numerusform>
+            <numerusform>%1 · %n keys</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>PhoneToolDialog</name>
+    <message numerus="yes">
+        <source>%n app(s)</source>
+        <translation>
+            <numerusform>%n app</numerusform>
+            <numerusform>%n apps</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>ProfileEditWindow</name>
+    <message numerus="yes">
         <source>%n key(s)</source>
         <translation>
             <numerusform>%n key</numerusform>
             <numerusform>%n keys</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n logic file(s)</source>
+        <translation>
+            <numerusform>%n logic file</numerusform>
+            <numerusform>%n logic files</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>ProfileExportDialog</name>
+    <message numerus="yes">
+        <source>%n key(s)</source>
+        <translation>
+            <numerusform>%n key</numerusform>
+            <numerusform>%n keys</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n logic file(s)</source>
+        <translation>
+            <numerusform>%n logic file</numerusform>
+            <numerusform>%n logic files</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n vision resource(s)</source>
+        <translation>
+            <numerusform>%n vision resource</numerusform>
+            <numerusform>%n vision resources</numerusform>
         </translation>
     </message>
 </context>
@@ -640,17 +780,80 @@
         </translation>
     </message>
     <message numerus="yes">
-        <source>%n control(s)</source>
+        <source>%n key(s)</source>
         <translation>
-            <numerusform>%n control</numerusform>
-            <numerusform>%n controls</numerusform>
+            <numerusform>%n key</numerusform>
+            <numerusform>%n keys</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>You changed %n item(s)</source>
+        <source>%n item(s)</source>
         <translation>
-            <numerusform>You changed %n item</numerusform>
-            <numerusform>You changed %n items</numerusform>
+            <numerusform>%n item</numerusform>
+            <numerusform>%n items</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n recently deleted</source>
+        <translation>
+            <numerusform>%n recently deleted</numerusform>
+            <numerusform>%n recently deleted</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n in use</source>
+        <translation>
+            <numerusform>%n in use</numerusform>
+            <numerusform>%n in use</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Kept for %n day(s)</source>
+        <translation>
+            <numerusform>Kept for %n day</numerusform>
+            <numerusform>Kept for %n days</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 · %n change(s)</source>
+        <translation>
+            <numerusform>%1 · %n change</numerusform>
+            <numerusform>%1 · %n changes</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>From %1 · %2 · you changed %n item(s)</source>
+        <translation>
+            <numerusform>From %1 · %2 · you changed %n item</numerusform>
+            <numerusform>From %1 · %2 · you changed %n items</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n conflict(s)</source>
+        <translation>
+            <numerusform>%n conflict</numerusform>
+            <numerusform>%n conflicts</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s)</source>
+        <translation>
+            <numerusform>%n file</numerusform>
+            <numerusform>%n files</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n changed</source>
+        <translation>
+            <numerusform>%n changed</numerusform>
+            <numerusform>%n changed</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n resource(s)</source>
+        <translation>
+            <numerusform>%n resource</numerusform>
+            <numerusform>%n resources</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -736,6 +939,13 @@
 <context>
     <name>RecordingsDialog</name>
     <message numerus="yes">
+        <source>%n recording(s)</source>
+        <translation>
+            <numerusform>%n recording</numerusform>
+            <numerusform>%n recordings</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%n operation(s)</source>
         <translation>
             <numerusform>%n operation</numerusform>
@@ -746,10 +956,10 @@
 <context>
     <name>ScriptWorkbenchPanel</name>
     <message numerus="yes">
-        <source>%n reference(s) to %1</source>
+        <source>%n place(s)</source>
         <translation>
-            <numerusform>%n reference to %1</numerusform>
-            <numerusform>%n references to %1</numerusform>
+            <numerusform>%n place</numerusform>
+            <numerusform>%n places</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -757,6 +967,16 @@
         <translation>
             <numerusform>and %n more</numerusform>
             <numerusform>and %n more</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>SettingRow</name>
+    <message numerus="yes">
+        <source>%n phones set their own</source>
+        <translation>
+            <numerusform>%n phone sets its own</numerusform>
+            <numerusform>%n phones set their own</numerusform>
         </translation>
     </message>
 </context>
@@ -769,14 +989,21 @@
             <numerusform>%n settings of its own</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>“%1” · %n result(s)</source>
+        <translation>
+            <numerusform>“%1” · %n result</numerusform>
+            <numerusform>“%1” · %n results</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
-    <name>StartPanel</name>
+    <name>TaskRunsDialog</name>
     <message numerus="yes">
-        <source>%n from installed extensions, or import a profile file</source>
+        <source>%n step(s)</source>
         <translation>
-            <numerusform>%n from an installed extension, or import a profile file</numerusform>
-            <numerusform>%n from installed extensions, or import a profile file</numerusform>
+            <numerusform>%n step</numerusform>
+            <numerusform>%n steps</numerusform>
         </translation>
     </message>
 </context>
@@ -787,6 +1014,30 @@
         <translation>
             <numerusform>Running on %n phone</numerusform>
             <numerusform>Running on %n phones</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n phone(s)</source>
+        <translation>
+            <numerusform>%n phone</numerusform>
+            <numerusform>%n phones</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>TasksPage</name>
+    <message numerus="yes">
+        <source>%n task(s)</source>
+        <translation>
+            <numerusform>%n task</numerusform>
+            <numerusform>%n tasks</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n running</source>
+        <translation>
+            <numerusform>%n running</numerusform>
+            <numerusform>%n running</numerusform>
         </translation>
     </message>
 </context>
@@ -825,19 +1076,57 @@
     </message>
 </context>
 <context>
-    <name>VisionWorkbenchWindow</name>
+    <name>TypeEditor</name>
     <message numerus="yes">
-        <source>%1: found %n place(s) in %2 ms</source>
+        <source>%n field(s)</source>
         <translation>
-            <numerusform>%1: found %n place in %2 ms</numerusform>
-            <numerusform>%1: found %n places in %2 ms</numerusform>
+            <numerusform>%n field</numerusform>
+            <numerusform>%n fields</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>%n point(s) · %1 ms</source>
+        <source>%n option(s)</source>
         <translation>
-            <numerusform>%n point · %1 ms</numerusform>
-            <numerusform>%n points · %1 ms</numerusform>
+            <numerusform>%n option</numerusform>
+            <numerusform>%n options</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n member(s)</source>
+        <translation>
+            <numerusform>%n member</numerusform>
+            <numerusform>%n members</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>VisionWorkbenchWindow</name>
+    <message numerus="yes">
+        <source>%1: found %n place(s)</source>
+        <translation>
+            <numerusform>%1: found %n place</numerusform>
+            <numerusform>%1: found %n places</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s)</source>
+        <translation>
+            <numerusform>%n item</numerusform>
+            <numerusform>%n items</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n block reference(s)</source>
+        <translation>
+            <numerusform>%n block reference</numerusform>
+            <numerusform>%n block references</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Found %n place(s)</source>
+        <translation>
+            <numerusform>Found %n place</numerusform>
+            <numerusform>Found %n places</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -852,30 +1141,6 @@
         <translation>
             <numerusform>%1 has changes that are not saved in the logic editor, so it is left out</numerusform>
             <numerusform>%1 have changes that are not saved in the logic editor, so they are left out</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
-    <name>WirelessSection</name>
-    <message numerus="yes">
-        <source>%n minute(s) ago</source>
-        <translation>
-            <numerusform>%n minute ago</numerusform>
-            <numerusform>%n minutes ago</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n hour(s) ago</source>
-        <translation>
-            <numerusform>%n hour ago</numerusform>
-            <numerusform>%n hours ago</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n day(s) ago</source>
-        <translation>
-            <numerusform>%n day ago</numerusform>
-            <numerusform>%n days ago</numerusform>
         </translation>
     </message>
 </context>
@@ -1073,6 +1338,13 @@
         <translation>
             <numerusform>, and %n more</numerusform>
             <numerusform>, and %n more</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n mirroring</source>
+        <translation>
+            <numerusform>%n mirroring</numerusform>
+            <numerusform>%n mirroring</numerusform>
         </translation>
     </message>
 </context>
