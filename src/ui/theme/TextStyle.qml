@@ -1,8 +1,14 @@
 import QtQuick
 
 QtObject {
-    final required property int size
-    final required property int lineHeight
+    id: style
+
+    property string family: "Segoe UI"
+    final required property real size
+    final property real lineHeight: 0
     final property int weight: Font.Normal
-    final property real letterSpacing: 0
+    final property real tracking: 0
+    readonly property real points: style.size * 0.75
+    readonly property font font: Qt.font({ family: style.family, pointSize: style.points, weight: style.weight,
+                                           letterSpacing: style.tracking, kerning: true })
 }

@@ -8,8 +8,6 @@ QtObject {
     final readonly property int lg: 16
     final readonly property int xl: 20
     final readonly property int xxl: 24
-    final readonly property int x3l: 32
-    final readonly property int x4l: 40
-    final readonly property int x5l: 48
-    final readonly property int x6l: 64
+    final readonly property int x3: 32
+    final readonly property int x4: 40
 }

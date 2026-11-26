@@ -1,30 +1,57 @@
 import QtQuick
 
 QtObject {
-    final readonly property TextStyle display: TextStyle { size: 28; lineHeight: 34; weight: Font.DemiBold }
-    final readonly property TextStyle title: TextStyle { size: 20; lineHeight: 26; weight: Font.DemiBold }
-    final readonly property TextStyle subtitle: TextStyle { size: 16; lineHeight: 22; weight: Font.Medium }
-    final readonly property TextStyle heading: TextStyle { size: 15; lineHeight: 20; weight: Font.DemiBold }
-    final readonly property TextStyle body: TextStyle { size: 14; lineHeight: 20 }
-    final readonly property TextStyle prose: TextStyle { size: 14; lineHeight: 24 }
-    final readonly property TextStyle lead: TextStyle { size: 15; lineHeight: 25 }
-    final readonly property TextStyle label: TextStyle { size: 13; lineHeight: 18; weight: Font.Medium }
-    final readonly property TextStyle caption: TextStyle { size: 12; lineHeight: 16 }
-    final readonly property TextStyle micro: TextStyle { size: 11; lineHeight: 14; weight: Font.DemiBold }
-    final readonly property TextStyle mono: TextStyle { size: 13; lineHeight: 18 }
-    final readonly property TextStyle code: TextStyle { size: 13; lineHeight: 21 }
-    final readonly property TextStyle captionGlyph: TextStyle { size: 10; lineHeight: 10 }
-    final readonly property TextStyle navLabel: TextStyle { size: 11; lineHeight: 14; weight: Font.Medium }
-    final readonly property TextStyle badge: TextStyle { size: 10; lineHeight: 16; weight: Font.Bold }
-    final readonly property TextStyle stat: TextStyle { size: 20; lineHeight: 24; weight: Font.DemiBold }
-    final readonly property TextStyle dialogTitle: TextStyle { size: 17; lineHeight: 22; weight: Font.DemiBold }
-    final readonly property TextStyle groupTitle: TextStyle { size: 14; lineHeight: 20; weight: Font.DemiBold }
-    final readonly property TextStyle rowTitle: TextStyle { size: 13; lineHeight: 19; weight: Font.Medium }
+    id: type
 
     final readonly property var installedFamilies: Qt.fontFamilies()
+    final readonly property string family: type.pick(["Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI"])
+    final readonly property string displayFamily: type.pick(["Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI"])
+    final readonly property string monoFamily: type.pick(["Cascadia Mono", "Cascadia Code", "Consolas"])
+    final readonly property string systemFamily: type.pick(["Segoe UI", "Microsoft YaHei UI"])
 
-    final readonly property string iconFamily: installedFamilies.indexOf("Segoe Fluent Icons") >= 0
-                                         ? "Segoe Fluent Icons" : "Segoe MDL2 Assets"
-    final readonly property string monoFamily: installedFamilies.indexOf("Cascadia Mono") >= 0
-                                         ? "Cascadia Mono" : "Consolas"
+    function pick(names: var): string {
+        for (const name of names) {
+            if (type.installedFamilies.indexOf(name) >= 0)
+                return name
+        }
+        return names[names.length - 1]
+    }
+
+    final readonly property TextStyle display: TextStyle { family: type.displayFamily; size: 28; lineHeight: 34; weight: Font.DemiBold; tracking: -0.28 }
+    final readonly property TextStyle title: TextStyle { family: type.displayFamily; size: 20; lineHeight: 26; weight: Font.DemiBold }
+    final readonly property TextStyle sub: TextStyle { family: type.family; size: 16; lineHeight: 22; weight: Font.Medium }
+    final readonly property TextStyle head: TextStyle { family: type.family; size: 15; lineHeight: 20; weight: Font.DemiBold }
+    final readonly property TextStyle body: TextStyle { family: type.family; size: 14; lineHeight: 20 }
+    final readonly property TextStyle lead: TextStyle { family: type.family; size: 15; lineHeight: 25 }
+    final readonly property TextStyle label: TextStyle { family: type.family; size: 13; lineHeight: 18; weight: Font.Medium }
+    final readonly property TextStyle text13: TextStyle { family: type.family; size: 13; lineHeight: 18 }
+    final readonly property TextStyle strong13: TextStyle { family: type.family; size: 13; lineHeight: 18; weight: Font.DemiBold }
+    final readonly property TextStyle small: TextStyle { family: type.family; size: 12.5; lineHeight: 18 }
+    final readonly property TextStyle smallMedium: TextStyle { family: type.family; size: 12.5; lineHeight: 18; weight: Font.Medium }
+    final readonly property TextStyle smallStrong: TextStyle { family: type.family; size: 12.5; lineHeight: 16; weight: Font.DemiBold }
+    final readonly property TextStyle cap: TextStyle { family: type.family; size: 12; lineHeight: 16 }
+    final readonly property TextStyle capMedium: TextStyle { family: type.family; size: 12; lineHeight: 16; weight: Font.Medium }
+    final readonly property TextStyle capStrong: TextStyle { family: type.family; size: 12; lineHeight: 16; weight: Font.DemiBold }
+    final readonly property TextStyle tiny: TextStyle { family: type.family; size: 11.5; lineHeight: 14 }
+    final readonly property TextStyle tinyMedium: TextStyle { family: type.family; size: 11.5; lineHeight: 14; weight: Font.Medium }
+    final readonly property TextStyle tinyStrong: TextStyle { family: type.family; size: 11.5; lineHeight: 16; weight: Font.DemiBold }
+    final readonly property TextStyle micro: TextStyle { family: type.family; size: 11; lineHeight: 14; weight: Font.DemiBold; tracking: 0.22 }
+    final readonly property TextStyle eleven: TextStyle { family: type.family; size: 11; lineHeight: 14 }
+    final readonly property TextStyle elevenMedium: TextStyle { family: type.family; size: 11; lineHeight: 14; weight: Font.Medium }
+    final readonly property TextStyle mark: TextStyle { family: type.family; size: 10.5; lineHeight: 14 }
+    final readonly property TextStyle markStrong: TextStyle { family: type.family; size: 10.5; lineHeight: 18; weight: Font.DemiBold }
+    final readonly property TextStyle badge: TextStyle { family: type.family; size: 10; lineHeight: 16; weight: Font.Bold }
+    final readonly property TextStyle rowTitle: TextStyle { family: type.family; size: 13.5; lineHeight: 19; weight: Font.Medium }
+    final readonly property TextStyle groupTitle: TextStyle { family: type.family; size: 14; lineHeight: 20; weight: Font.DemiBold }
+    final readonly property TextStyle dialogTitle: TextStyle { family: type.family; size: 17; lineHeight: 22; weight: Font.DemiBold }
+    final readonly property TextStyle stat: TextStyle { family: type.displayFamily; size: 20; lineHeight: 24; weight: Font.DemiBold }
+    final readonly property TextStyle pageTitle: TextStyle { family: type.displayFamily; size: 26; lineHeight: 32; weight: Font.DemiBold }
+    final readonly property TextStyle mono: TextStyle { family: type.monoFamily; size: 12.5; lineHeight: 18 }
+    final readonly property TextStyle monoSmall: TextStyle { family: type.monoFamily; size: 11.5; lineHeight: 16 }
+    final readonly property TextStyle monoKey: TextStyle { family: type.monoFamily; size: 12; lineHeight: 12; weight: Font.DemiBold }
+    final readonly property TextStyle monoKeyLarge: TextStyle { family: type.monoFamily; size: 13; lineHeight: 13; weight: Font.DemiBold }
+    final readonly property TextStyle kbd: TextStyle { family: type.monoFamily; size: 10.5; lineHeight: 10.5; weight: Font.DemiBold }
+    final readonly property TextStyle code: TextStyle { family: type.monoFamily; size: 12.5; lineHeight: 21 }
+    final readonly property TextStyle system: TextStyle { family: type.systemFamily; size: 13; lineHeight: 18 }
+    final readonly property TextStyle systemSmall: TextStyle { family: type.systemFamily; size: 12; lineHeight: 16 }
 }

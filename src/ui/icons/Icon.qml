@@ -7,24 +7,25 @@ import "IconPaths.js" as IconPaths
 Item {
     id: icon
 
-    required property string name
+    property string name
     property string customPath: ""
     property real size: Theme.size.icon
+    property real stroke: Theme.size.iconStroke
     property color color: Theme.colors.textSecondary
+    property bool filled: false
 
     readonly property real grid: 24
-    readonly property real stroke: 1.5
-    readonly property string path: {
-        if (customPath !== "")
-            return customPath
-        const found = IconPaths.paths[name]
-        if (found === undefined && name !== "")
-            console.warn("no icon named", name)
-        return found ?? ""
+    readonly property var drawing: {
+        if (icon.customPath !== "")
+            return { s: icon.customPath }
+        const found = IconPaths.icons[icon.name]
+        if (found === undefined && icon.name !== "")
+            console.warn("no icon named", icon.name)
+        return found ?? ({})
     }
 
-    implicitWidth: size
-    implicitHeight: size
+    implicitWidth: icon.size
+    implicitHeight: icon.size
 
     Shape {
         width: icon.grid
@@ -34,14 +35,38 @@ Item {
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
-            strokeColor: icon.color
-            strokeWidth: icon.stroke * icon.grid / icon.size
-            fillColor: "transparent"
+            strokeColor: icon.filled ? "transparent" : icon.color
+            strokeWidth: icon.filled ? -1 : icon.stroke
+            fillColor: icon.filled ? icon.color : "transparent"
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
 
             PathSvg {
-                path: icon.path
+                path: icon.drawing.s ?? ""
+            }
+        }
+
+        ShapePath {
+            strokeColor: "transparent"
+            strokeWidth: -1
+            fillColor: icon.color
+
+            PathSvg {
+                path: icon.drawing.f ?? ""
+            }
+        }
+
+        ShapePath {
+            strokeColor: icon.filled ? "transparent" : icon.color
+            strokeWidth: icon.filled ? -1 : icon.stroke
+            strokeStyle: ShapePath.DashLine
+            dashPattern: (icon.drawing.g ?? [1, 0]).map(length => length / icon.stroke)
+            fillColor: icon.filled ? icon.color : "transparent"
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+
+            PathSvg {
+                path: icon.drawing.d ?? ""
             }
         }
     }

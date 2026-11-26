@@ -1,6 +1,6 @@
-# GameScrcpy.Icons: line icons stroked from SVG path data (ADR-0057). IconPaths.js is generated
-# by tools/gen_icons.py from third_party/lucide/icons and custom/; CTest gs_icons_generated checks
-# that it is up to date.
+# GameScrcpy.Icons: the line icons of the v4 design (ADR-0057, ADR-0160). IconPaths.js is generated
+# by tools/gen_icons.py from v4/ICONS.js, keeping older names; CTest gs_icons_generated checks that it
+# is up to date.
 
 qt_add_library(gs_ui_icons STATIC)
 qt_add_qml_module(gs_ui_icons

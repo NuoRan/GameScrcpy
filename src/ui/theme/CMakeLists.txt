@@ -1,4 +1,4 @@
-# GameScrcpy.Theme: design tokens of the Obsidian design system (ADR-0011).
+# GameScrcpy.Theme: the values of the v4 design (mockups/v4/v4.css).
 # Components must read every color, size and duration from here instead of hard-coding values.
 
 set_source_files_properties(Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -14,8 +14,6 @@ qt_add_qml_module(gs_ui_theme
         Glass.qml
         Motion.qml
         Radius.qml
-        Shadow.qml
-        ShadowSpec.qml
         Size.qml
         Spacing.qml
         TextStyle.qml

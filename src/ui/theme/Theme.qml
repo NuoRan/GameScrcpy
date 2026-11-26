@@ -19,8 +19,15 @@ QtObject {
         rose: "#FF4D8D",
         amber: "#FFB020"
     })
-
-    readonly property var accentTextChoices: ({
+    readonly property var accentTextDarkChoices: ({
+        ember: "#FF7A4F",
+        teal: "#4FDDD1",
+        azure: "#6EA3FF",
+        lime: "#C3F56A",
+        rose: "#FF6E9F",
+        amber: "#FFBE47"
+    })
+    readonly property var accentTextLightChoices: ({
         ember: "#C2461C",
         teal: "#0E7C74",
         azure: "#2F6BD9",
@@ -28,54 +35,54 @@ QtObject {
         rose: "#C21F5B",
         amber: "#A15C00"
     })
-
-    readonly property var toneHues: ({
-        orange: "ember",
-        teal: "teal",
-        azure: "azure",
-        lime: "lime",
-        rose: "rose",
-        amber: "amber"
+    readonly property var tones: ({
+        orange: { fill: "#29FF7A45", dark: "#FF8A5B", light: "#C8501E" },
+        azure: { fill: "#294C8DFF", dark: "#78A8FF", light: "#2F6BD9" },
+        teal: { fill: "#262DD4BF", dark: "#4FD8C4", light: "#0F8A7A" },
+        lime: { fill: "#2984CC16", dark: "#9BD84A", light: "#4D7C0F" },
+        rose: { fill: "#26F43F5E", dark: "#FF7088", light: "#C41D45" },
+        amber: { fill: "#29F59E0B", dark: "#FFBE4D", light: "#A15C00" },
+        violet: { fill: "#2B8B5CF6", dark: "#A98BFF", light: "#6D3FE0" },
+        danger: { fill: "#24FF5A5F", dark: "#FF6B70", light: "#C8323A" }
     })
 
     function toneFill(tone: string): color {
-        const hue = accentChoices[toneHues[tone] ?? ""]
-        if (hue === undefined)
-            return colors.statePress
-        const base = Qt.color(hue)
-        return Qt.rgba(base.r, base.g, base.b, dark ? 0.16 : 0.12)
+        if (tone === "accent")
+            return Qt.rgba(colors.accent.r, colors.accent.g, colors.accent.b, 0.15)
+        const found = tones[tone]
+        return found !== undefined ? Qt.color(found.fill) : glass.chip
     }
 
     function toneInk(tone: string): color {
-        const hue = (dark ? accentChoices : accentTextChoices)[toneHues[tone] ?? ""]
-        return hue === undefined ? colors.textSecondary : Qt.color(hue)
+        if (tone === "accent")
+            return colors.accentText
+        const found = tones[tone]
+        return found !== undefined ? Qt.color(dark ? found.dark : found.light) : colors.textSecondary
     }
 
-    function clearOf(base: color): color {
-        return Qt.rgba(base.r, base.g, base.b, 0)
+    function alpha(base: color, amount: real): color {
+        return Qt.rgba(base.r, base.g, base.b, amount)
     }
 
     final readonly property ColorTokens colors: ColorTokens {
         dark: theme.dark
         accent: theme.accentChoices[theme.accentName] ?? theme.accentChoices.ember
-        accentTextOnLight: theme.accentTextChoices[theme.accentName] ?? theme.accentTextChoices.ember
+        accentTextDark: theme.accentTextDarkChoices[theme.accentName] ?? theme.accentTextDarkChoices.ember
+        accentTextLight: theme.accentTextLightChoices[theme.accentName] ?? theme.accentTextLightChoices.ember
         overrides: (theme.dark ? theme.palette.dark : theme.palette.light) ?? ({})
-    }
-    final readonly property Typography type: Typography {}
-    final readonly property Size size: Size {}
-    readonly property real disabledOpacity: 0.4
-    readonly property real fadedOpacity: 0.55
-    final readonly property Spacing space: Spacing {}
-    final readonly property Radius radius: Radius {}
-    final readonly property Shadow shadow: Shadow {
-        dark: theme.dark
-    }
-    final readonly property Motion motion: Motion {
-        reduced: theme.reducedMotion
     }
     final readonly property Glass glass: Glass {
         dark: theme.dark
         solid: theme.reducedTransparency
         accent: theme.colors.accent
     }
+    final readonly property Typography type: Typography {}
+    final readonly property Size size: Size {}
+    final readonly property Spacing space: Spacing {}
+    final readonly property Radius radius: Radius {}
+    final readonly property Motion motion: Motion {
+        reduced: theme.reducedMotion
+    }
+    readonly property real disabledOpacity: 0.42
+    readonly property real switchDisabledOpacity: 0.4
 }

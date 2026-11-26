@@ -7,5 +7,23 @@ QtObject {
     final readonly property int lg: 12
     final readonly property int xl: 16
     final readonly property int xxl: 20
-    final readonly property int pill: 999
+    final readonly property int window: 8
+    final readonly property int segment: 9
+    final readonly property int segmentItem: 7
+    final readonly property int tabs: 10
+    final readonly property int kbd: 5
+    final readonly property int check: 5
+    final readonly property int tile: 9
+    final readonly property int tileLarge: 11
+    final readonly property int tileHuge: 14
+    final readonly property int tileSmall: 7
+    final readonly property int tip: 10
+    final readonly property int stat: 10
+    final readonly property int thumb: 10
+    final readonly property int rail: 12
+    final readonly property int logo: 5
+    final readonly property int node: 12
+    final readonly property int appIcon: 13
+    final readonly property int phone: 36
+    final readonly property int full: 999
 }
