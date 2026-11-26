@@ -13,12 +13,9 @@ import "BentoLayout.js" as BentoLayout
 Item {
     id: page
 
-    property string appsSerial
-    property string appsTarget
-    property string filesSerial
     property bool pairingWanted: false
     property bool networkWanted: false
-    readonly property bool listShown: appsSerial === "" && filesSerial === ""
+    readonly property bool listShown: !toolDialog.visible
     property string syncSerial
     readonly property Item headerLast: pairButton
     readonly property bool narrow: list.columns < 2
@@ -35,27 +32,19 @@ Item {
     }
 
     function showApps(serial: string) {
-        filesSerial = ""
-        appsTarget = ""
-        appsSerial = serial
+        toolDialog.showApps(serial, "")
     }
 
     function showAppsForDisplay(displaySerial: string) {
-        filesSerial = ""
-        appsTarget = displaySerial
-        appsSerial = DeviceManager.hostOf(displaySerial)
+        toolDialog.showApps(DeviceManager.hostOf(displaySerial), displaySerial)
     }
 
     function showFiles(serial: string) {
-        appsSerial = ""
-        appsTarget = ""
-        filesSerial = serial
+        toolDialog.showFiles(serial)
     }
 
     function startPairing() {
-        appsSerial = ""
-        appsTarget = ""
-        filesSerial = ""
+        toolDialog.close()
         AppSettings.wirelessCollapsed = false
         page.pairingWanted = true
         page.settlePairing()
@@ -71,9 +60,7 @@ Item {
     }
 
     function showNetwork() {
-        appsSerial = ""
-        appsTarget = ""
-        filesSerial = ""
+        toolDialog.close()
         AppSettings.wirelessCollapsed = false
         page.networkWanted = true
         page.settleNetwork()
@@ -337,7 +324,6 @@ Item {
         x: page.columnX
         y: Theme.size.panelPaddingV
         width: page.columnWidth
-        visible: page.listShown
         title: qsTr("Devices")
         summary: DeviceManager.deviceCount === 0 ? ""
                  : DeviceManager.mirroringCount > 0
@@ -442,7 +428,6 @@ Item {
         width: page.columnWidth
         anchors.top: header.bottom
         anchors.topMargin: Theme.space.xl
-        visible: page.listShown
         spacing: Theme.space.md
 
         InlineAlert {
@@ -540,7 +525,6 @@ Item {
         anchors.bottom: batchBar.top
         anchors.topMargin: Theme.space.xl
         anchors.bottomMargin: batchBar.shown ? Theme.space.md : 0
-        visible: page.listShown
         contentWidth: width
         contentHeight: content.height + Theme.size.panelPaddingV
         boundsBehavior: Flickable.StopAtBounds
@@ -771,30 +755,11 @@ Item {
         width: page.columnWidth
         anchors.bottom: parent.bottom
         anchors.bottomMargin: batchBar.shown ? Theme.size.panelPaddingV : 0
-        visible: page.listShown && batchBar.shown
+        visible: batchBar.shown
     }
 
-    Loader {
-        anchors.fill: parent
-        active: page.appsSerial !== ""
-        sourceComponent: AppsPage {
-            serial: page.appsSerial
-            target: page.appsTarget
-            onBack: {
-                page.appsSerial = ""
-                page.appsTarget = ""
-            }
-        }
-    }
-
-    Loader {
-        objectName: "filesPageLoader"
-        anchors.fill: parent
-        active: page.filesSerial !== ""
-        sourceComponent: FilesPage {
-            serial: page.filesSerial
-            onBack: page.filesSerial = ""
-        }
+    PhoneToolDialog {
+        id: toolDialog
     }
 
     CaptureCardSheet {

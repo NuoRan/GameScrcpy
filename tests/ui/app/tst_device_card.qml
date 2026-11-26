@@ -98,5 +98,19 @@ Item {
             more.close()
             tryVerify(() => !more.visible)
         }
+
+        function test_unavailableFeaturesShowOneLineWithTheReasonsInItsInfo() {
+            const line = findChild(test.card, "deviceProblem")
+            verify(line !== null)
+            verify(!line.visible)
+            test.card.unavailableFeatures = ["Sound on the phone needs Android 13 or later",
+                                             "Independent displays are turned off on the phone"]
+            verify(line.visible)
+            const info = findChild(test.card, "deviceProblemInfo")
+            verify(info.visible)
+            verify(info.info.indexOf("Android 13") >= 0)
+            test.card.unavailableFeatures = []
+            verify(!line.visible)
+        }
     }
 }

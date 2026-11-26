@@ -45,3 +45,4 @@ Backdrop 1.0 Backdrop.qml
 singleton Backdrops 1.0 Backdrops.qml
 singleton PhoneSettings 1.0 PhoneSettings.qml
 singleton TaskRecords 1.0 TaskRecords.qml
+singleton PhoneFiles 1.0 PhoneFiles.qml

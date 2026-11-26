@@ -13,6 +13,9 @@ Item {
 
     required property string serial
     property string target
+    property bool framed: false
+    readonly property real edge: page.framed ? 0 : Theme.size.panelPaddingH
+    readonly property real edgeV: page.framed ? 0 : Theme.size.panelPaddingV
     readonly property string selected: AppCatalog.current
     readonly property string selectedLabel: AppCatalog.currentApp.label ?? ""
     readonly property int iconSize: Theme.size.iconHero + Theme.space.md
@@ -76,8 +79,10 @@ Item {
     Row {
         id: crumbs
 
-        x: Theme.size.panelPaddingH - Theme.space.md
-        y: Theme.size.panelPaddingV - Theme.space.sm
+        x: page.edge - Theme.space.md
+        y: page.edgeV - Theme.space.sm
+        height: page.framed ? 0 : implicitHeight
+        visible: !page.framed
         spacing: Theme.space.xs
 
         Button {
@@ -125,14 +130,16 @@ Item {
     Row {
         id: header
 
-        x: Theme.size.panelPaddingH
+        x: page.edge
         anchors.top: crumbs.bottom
-        anchors.topMargin: Theme.space.sm
+        anchors.topMargin: page.framed ? 0 : Theme.space.sm
+        height: page.framed ? Theme.size.control : implicitHeight
         spacing: Theme.space.lg
 
         Text {
             id: title
 
+            visible: !page.framed
             textFormat: Text.PlainText
             text: qsTr("Apps")
             color: Theme.colors.textPrimary
@@ -143,7 +150,7 @@ Item {
         Text {
             objectName: "appCounts"
             anchors.baseline: title.baseline
-            visible: AppCatalog.activity !== "" || AppCatalog.total > 0
+            visible: AppCatalog.activity !== "" || (!page.framed && AppCatalog.total > 0)
             textFormat: Text.PlainText
             text: AppCatalog.activity !== "" ? AppCatalog.activity
                                              : qsTr("%n app(s)", "", AppCatalog.total) + " · "
@@ -155,7 +162,7 @@ Item {
 
     Row {
         anchors.right: parent.right
-        anchors.rightMargin: Theme.size.panelPaddingH
+        anchors.rightMargin: page.edge
         anchors.verticalCenter: header.verticalCenter
         spacing: Theme.space.sm
 
@@ -294,7 +301,7 @@ Item {
         id: tabs
 
         objectName: "appTabs"
-        x: Theme.size.panelPaddingH
+        x: page.edge
         anchors.top: header.bottom
         anchors.topMargin: Theme.space.lg
         model: [qsTr("All"), { text: qsTr("Games"), count: AppCatalog.games }, qsTr("System")]
@@ -309,8 +316,8 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: tabs.bottom
-        anchors.leftMargin: Theme.size.panelPaddingH
-        anchors.rightMargin: Theme.size.panelPaddingH
+        anchors.leftMargin: page.edge
+        anchors.rightMargin: page.edge
         anchors.topMargin: Theme.space.md
         visible: AppCatalog.problem !== ""
         tone: "warn"
@@ -332,8 +339,8 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: alert.visible ? alert.bottom : tabs.bottom
-        anchors.leftMargin: Theme.size.panelPaddingH
-        anchors.rightMargin: Theme.size.panelPaddingH
+        anchors.leftMargin: page.edge
+        anchors.rightMargin: page.edge
         anchors.topMargin: Theme.space.md
         visible: AppCatalog.selecting
         height: Theme.size.control
@@ -451,10 +458,10 @@ Item {
         anchors.right: parent.right
         anchors.top: selectionBar.visible ? selectionBar.bottom : alert.visible ? alert.bottom : tabs.bottom
         anchors.bottom: parent.bottom
-        anchors.leftMargin: Theme.size.panelPaddingH
-        anchors.rightMargin: Theme.size.panelPaddingH
+        anchors.leftMargin: page.edge
+        anchors.rightMargin: page.edge
         anchors.topMargin: Theme.space.md
-        anchors.bottomMargin: Theme.size.panelPaddingV
+        anchors.bottomMargin: page.edgeV
         cellWidth: Math.floor(width / columns)
         cellHeight: 2 * Theme.space.md + Theme.space.xxs + page.iconSize + Theme.space.sm + Theme.type.caption.lineHeight
         clip: true

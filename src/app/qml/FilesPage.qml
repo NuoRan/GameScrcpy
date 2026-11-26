@@ -12,6 +12,20 @@ Item {
     id: page
 
     required property string serial
+    property bool framed: false
+    readonly property real edge: page.framed ? 0 : Theme.size.panelPaddingH
+    readonly property real edgeV: page.framed ? 0 : Theme.size.panelPaddingV
+    readonly property real side: page.framed ? Theme.size.fieldWidth + Theme.space.lg : 0
+    readonly property real start: page.edge + page.side
+    readonly property string currentPlace: {
+        let best = ""
+        for (const place of PhoneFiles.places) {
+            const inside = PhoneFiles.folder === place.path || PhoneFiles.folder.startsWith(place.path + "/")
+            if (inside && place.path.length > best.length)
+                best = place.path
+        }
+        return best
+    }
     property bool transfersOpen: false
     property int lastRow: -1
     readonly property bool canChange: PhoneFiles.online && !PhoneFiles.busy
@@ -119,11 +133,96 @@ Item {
         }
     }
 
+    Column {
+        objectName: "filesPlaces"
+        x: page.edge
+        y: 0
+        width: page.side - Theme.space.lg
+        visible: page.framed
+        spacing: Theme.space.xxs
+
+        Repeater {
+            model: PhoneFiles.places
+
+            delegate: T.AbstractButton {
+                id: place
+
+                required property var modelData
+                readonly property bool current: page.currentPlace === modelData.path
+
+                objectName: "filesPlace"
+                width: parent ? parent.width : implicitWidth
+                implicitHeight: Theme.size.listItem
+                leftPadding: Theme.space.sm + Theme.space.xxs
+                rightPadding: leftPadding
+                hoverEnabled: true
+                focusPolicy: Qt.StrongFocus
+                enabled: PhoneFiles.online
+                Accessible.role: Accessible.PageTab
+                Accessible.name: modelData.name
+                Accessible.selected: current
+                onClicked: PhoneFiles.openFolder(modelData.path)
+
+                contentItem: Row {
+                    spacing: Theme.space.sm
+
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: place.modelData.path.startsWith("/storage/") ? "sd-card"
+                              : place.modelData.path === "/sdcard" ? "smartphone" : "folder"
+                        size: Theme.size.iconSmall
+                        color: place.current ? Theme.colors.accentText : Theme.colors.textSecondary
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: place.availableWidth - Theme.size.iconSmall - parent.spacing
+                        textFormat: Text.PlainText
+                        text: place.modelData.name
+                        elide: Text.ElideRight
+                        color: place.current || place.hovered ? Theme.colors.textPrimary : Theme.colors.textSecondary
+                        font.pixelSize: Theme.type.label.size
+                        font.weight: place.current ? Font.DemiBold : Font.Normal
+                    }
+                }
+
+                background: Rectangle {
+                    id: placeFace
+
+                    radius: Theme.radius.md
+                    color: place.current ? Theme.glass.navPill : "transparent"
+
+                    StateLayer {
+                        anchors.fill: parent
+                        radius: placeFace.radius
+                        hovered: place.hovered && !place.current
+                        pressed: place.down
+                    }
+
+                    FocusRing {
+                        visible: place.visualFocus
+                        baseRadius: placeFace.radius
+                    }
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        visible: page.framed
+        x: page.start - Theme.space.lg / 2
+        width: Theme.size.stroke
+        height: parent.height
+        color: Theme.colors.strokeSubtle
+    }
+
     Row {
         id: crumbs
 
-        x: Theme.size.panelPaddingH - Theme.space.md
-        y: Theme.size.panelPaddingV - Theme.space.sm
+        x: page.edge - Theme.space.md
+        y: page.edgeV - Theme.space.sm
+        height: page.framed ? 0 : implicitHeight
+        visible: !page.framed
         spacing: Theme.space.xs
 
         Button {
@@ -171,14 +270,16 @@ Item {
     Row {
         id: header
 
-        x: Theme.size.panelPaddingH
+        x: page.start
         anchors.top: crumbs.bottom
-        anchors.topMargin: Theme.space.sm
+        anchors.topMargin: page.framed ? 0 : Theme.space.sm
+        height: page.framed ? Theme.size.control : implicitHeight
         spacing: Theme.space.lg
 
         Text {
             id: title
 
+            visible: !page.framed
             textFormat: Text.PlainText
             text: qsTr("Files")
             color: Theme.colors.textPrimary
@@ -202,7 +303,7 @@ Item {
 
     Row {
         anchors.right: parent.right
-        anchors.rightMargin: Theme.size.panelPaddingH
+        anchors.rightMargin: page.edge
         anchors.verticalCenter: header.verticalCenter
         spacing: Theme.space.sm
 
@@ -270,8 +371,8 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: header.bottom
-        anchors.leftMargin: Theme.size.panelPaddingH - Theme.space.sm
-        anchors.rightMargin: Theme.size.panelPaddingH
+        anchors.leftMargin: page.start - Theme.space.sm
+        anchors.rightMargin: page.edge
         anchors.topMargin: Theme.space.lg
         height: Theme.size.control
 
@@ -411,8 +512,8 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: pathBar.bottom
-        anchors.leftMargin: Theme.size.panelPaddingH
-        anchors.rightMargin: Theme.size.panelPaddingH
+        anchors.leftMargin: page.start
+        anchors.rightMargin: page.edge
         anchors.topMargin: Theme.space.sm
         visible: PhoneFiles.problem !== ""
         tone: "warn"
@@ -428,8 +529,8 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: alert.visible ? alert.bottom : pathBar.bottom
-        anchors.leftMargin: Theme.size.panelPaddingH
-        anchors.rightMargin: Theme.size.panelPaddingH
+        anchors.leftMargin: page.start
+        anchors.rightMargin: page.edge
         anchors.topMargin: Theme.space.md
         height: Theme.type.caption.lineHeight + Theme.space.sm
 
@@ -477,10 +578,10 @@ Item {
         anchors.right: parent.right
         anchors.top: columns.bottom
         anchors.bottom: transfersPanel.visible ? transfersPanel.top : parent.bottom
-        anchors.leftMargin: Theme.size.panelPaddingH
-        anchors.rightMargin: Theme.size.panelPaddingH
+        anchors.leftMargin: page.start
+        anchors.rightMargin: page.edge
         anchors.topMargin: Theme.space.xs
-        anchors.bottomMargin: transfersPanel.visible ? Theme.space.md : Theme.size.panelPaddingV
+        anchors.bottomMargin: transfersPanel.visible ? Theme.space.md : page.edgeV
         clip: true
         focus: true
         boundsBehavior: Flickable.StopAtBounds
@@ -791,9 +892,9 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.leftMargin: Theme.size.panelPaddingH
-        anchors.rightMargin: Theme.size.panelPaddingH
-        anchors.bottomMargin: Theme.size.panelPaddingV
+        anchors.leftMargin: page.start
+        anchors.rightMargin: page.edge
+        anchors.bottomMargin: page.edgeV
         visible: PhoneFiles.transferCount > 0
         height: transfersHeader.height + (page.transfersOpen ? transferList.height + Theme.space.xs : 0)
         radius: Theme.radius.lg

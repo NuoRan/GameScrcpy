@@ -1070,7 +1070,7 @@ Window {
         }
 
         anchors.fill: panel
-        enabled: rail.currentIndex !== 0 || devicesPage.filesSerial === ""
+        enabled: rail.currentIndex !== 0 || devicesPage.listShown
         onEntered: drag => {
             packageDrop.profiles = packageDrop.profilesIn(drag.urls).length > 0
             if (!packageDrop.profiles && packageDrop.packagesIn(drag.urls).length === 0)

@@ -580,14 +580,16 @@ Card {
             RowLayout {
                 objectName: "deviceProblem"
                 Layout.fillWidth: true
-                visible: card.problem !== ""
+                visible: card.problem !== "" || card.unavailableFeatures.length > 0
                 spacing: Theme.space.xs
 
                 Text {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
-                    text: card.problem
-                    color: card.failed ? Theme.colors.dangerText : Theme.colors.warningText
+                    text: card.problem !== "" ? card.problem
+                                              : qsTr("%n feature(s) unavailable", "", card.unavailableFeatures.length)
+                    color: card.problem === "" ? Theme.colors.textTertiary
+                           : card.failed ? Theme.colors.dangerText : Theme.colors.warningText
                     font.pixelSize: Theme.type.caption.size
                     font.weight: Font.Medium
                     wrapMode: Text.Wrap
