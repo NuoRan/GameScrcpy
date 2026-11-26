@@ -24,6 +24,6 @@ struct EventEntries {
     std::span<const std::string> members;
 };
 
-[[nodiscard]] Instrumented instrument(std::string_view typescript, const EventEntries& events);
+[[nodiscard]] Instrumented instrument(std::string_view typescript, const EventEntries& events, bool namedSteps = false);
 
 }

@@ -32,7 +32,8 @@ class QTextDocument;
 namespace gs::app {
 
 [[nodiscard]] std::optional<std::string> instrumentModule(const std::string& module,
-                                                          const std::string& typescript, std::string& problem);
+                                                          const std::string& typescript, std::string& problem,
+                                                          bool namedSteps = false);
 
 struct TextChange {
     int start = 0;

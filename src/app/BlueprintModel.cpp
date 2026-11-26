@@ -203,11 +203,11 @@ std::vector<bp::ExtensionInfo> extensionEntries()
 }
 
 std::optional<std::string> instrumentModule(const std::string& module, const std::string& typescript,
-                                            std::string& problem)
+                                            std::string& problem, bool namedSteps)
 {
     const script::EventEntryNames names = script::eventEntryNames();
     const codedebug::Instrumented made =
-        codedebug::instrument(typescript, {names.globals, names.members});
+        codedebug::instrument(typescript, {names.globals, names.members}, namedSteps);
     if (!made.problems.empty()) {
         problem = made.problems.front();
         return std::nullopt;

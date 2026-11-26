@@ -4919,6 +4919,8 @@ inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
         },
     };
 
+    let bpRecordSteps = false;
+
     class Task {
         #params;
 
@@ -4932,6 +4934,7 @@ inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
                 values[name] = chosen !== undefined && typeof chosen === typeof fallback ? chosen : fallback;
             }
             this.#params = freeze(values);
+            bpRecordSteps = appCall("taskStep", null) === true;
         }
 
         get params() {
@@ -5018,7 +5021,9 @@ inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
             error.gsNode = id;
             throw error;
         }
-        appCall("taskStep", { node: String(id), name: String(title === undefined ? id : title) });
+        if (bpRecordSteps) {
+            appCall("taskStep", { node: String(id), name: String(title === undefined ? id : title) });
+        }
     };
     const bpWait = (t) => {
         t.f.root.steps = 0;
