@@ -21,6 +21,15 @@ Item {
             failOnWarning(/.?/)
             loader.item.extensionTours = []
             loader.item.chapters = []
+            loader.item.seen = ({})
+        }
+
+        function test_N81_aSeenTourIsTicked() {
+            const menu = loader.item
+            menu.seen = { devices: true }
+            tryCompare(menu, "count", 10)
+            verify(menu.itemAt(1).chosen)
+            verify(!menu.itemAt(2).chosen)
         }
 
         function test_R10_listsEveryBuiltInTourInOrder() {

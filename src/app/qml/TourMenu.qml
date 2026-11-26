@@ -13,6 +13,7 @@ Menu {
 
     property var extensionTours: []
     property var chapters: []
+    property var seen: ({})
 
     readonly property var builtIn: [
         { key: "devices", name: qsTr("Devices") },
@@ -58,6 +59,8 @@ Menu {
             objectName: "tour-" + modelData.key.replace(/:/g, "-")
             text: modelData.name
             description: modelData.note ?? ""
+            choice: true
+            chosen: tourMenu.seen[modelData.key] === true
 
             onTriggered: {
                 tourMenu.close()

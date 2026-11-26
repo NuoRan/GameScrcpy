@@ -143,6 +143,7 @@ T.Dialog {
             Button {
                 objectName: "accept"
                 focus: !control.danger
+                visible: control.acceptText !== ""
                 enabled: control.acceptEnabled
                 tone: control.danger ? "danger" : "primary"
                 text: control.acceptText

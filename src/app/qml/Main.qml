@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Dialogs
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
@@ -53,7 +54,6 @@ Window {
         close.accepted = false
         if (action === "ask") {
             closeRemember.checkState = Qt.Unchecked
-            closeWindowDialog.quitChosen = false
             closeWindowDialog.open()
             return
         }
@@ -909,6 +909,12 @@ Window {
                 y: helpItem.height - height
                 extensionTours: ExtensionHost.tours
                 chapters: root.tourNames()
+                seen: {
+                    const marks = {}
+                    for (const entry of HelpLibrary.tourDirectory)
+                        marks[entry.key] = entry.seen === true
+                    return marks
+                }
                 onChosen: key => root.replayTour(key)
             }
         }
@@ -1158,31 +1164,52 @@ Window {
     Dialog {
         id: closeWindowDialog
 
+        property bool quitChosen: false
+
+        function choose(keep: bool) {
+            closeWindowDialog.quitChosen = !keep
+            if (closeRemember.checked)
+                DeviceManager.rememberCloseChoice(keep ? "keepRunning" : "quit")
+            closeWindowDialog.close()
+            if (keep)
+                root.keepInTray()
+            else
+                root.quitGameScrcpy()
+        }
+
         objectName: "closeWindowDialog"
-        title: qsTr("Close GameScrcpy")
+        iconName: "power"
+        title: qsTr("Close the main window")
+        subtitle: [DeviceManager.mirroringCount > 0 ? qsTr("%n phone(s) mirroring", "", DeviceManager.mirroringCount) : "",
+                   DeviceManager.taskRuns.length > 0 ? qsTr("%n task(s) running", "", DeviceManager.taskRuns.length) : ""]
+                  .filter(part => part !== "").join(" · ")
+        acceptText: ""
+        rejectText: qsTr("Cancel")
 
         Column {
             width: parent.width
-            spacing: Theme.space.lg
+            spacing: Theme.space.md
 
-            Column {
+            Row {
                 width: parent.width
                 spacing: Theme.space.md
 
-                RadioButton {
-                    id: closeToTray
-
-                    objectName: "closeToTray"
-                    checked: !closeWindowDialog.quitChosen
-                    text: qsTr("Minimize to the tray")
-                    onToggled: on => closeWindowDialog.quitChosen = !on
+                CloseChoice {
+                    objectName: "closeQuits"
+                    width: (parent.width - parent.spacing) / 2
+                    iconName: "power"
+                    text: qsTr("Quit GameScrcpy")
+                    note: qsTr("Stops mirroring and tasks")
+                    onClicked: closeWindowDialog.choose(false)
                 }
 
-                RadioButton {
-                    objectName: "closeQuits"
-                    checked: closeWindowDialog.quitChosen
-                    text: qsTr("Quit GameScrcpy")
-                    onToggled: on => closeWindowDialog.quitChosen = on
+                CloseChoice {
+                    objectName: "closeToTray"
+                    width: (parent.width - parent.spacing) / 2
+                    iconName: "tray"
+                    text: qsTr("Minimize to the tray")
+                    note: qsTr("Keeps running in the background")
+                    onClicked: closeWindowDialog.choose(true)
                 }
             }
 
@@ -1190,21 +1217,108 @@ Window {
                 id: closeRemember
 
                 objectName: "rememberCloseChoice"
-                text: qsTr("Don't ask again")
+                text: qsTr("Remember my choice")
                 onToggled: on => checkState = on ? Qt.Checked : Qt.Unchecked
             }
         }
+    }
 
-        property bool quitChosen: false
+    component CloseChoice: T.AbstractButton {
+        id: choice
 
+        property string iconName
+        property string note
+
+        implicitHeight: choiceColumn.implicitHeight + 2 * Theme.space.md
+        hoverEnabled: true
+        Accessible.name: choice.text
+        Accessible.description: choice.note
+
+        background: GlassPanel {
+            level: GlassPanel.Card
+            radius: Theme.radius.lg
+            hovered: choice.hovered
+
+            FocusRing {
+                visible: choice.visualFocus
+                baseRadius: Theme.radius.lg
+            }
+        }
+
+        contentItem: Item {
+            Column {
+                id: choiceColumn
+
+                x: Theme.space.md
+                y: Theme.space.md
+                width: parent.width - 2 * Theme.space.md
+                spacing: Theme.space.sm
+
+                Tile {
+                    iconName: choice.iconName
+                }
+
+                Text {
+                    width: parent.width
+                    textFormat: Text.PlainText
+                    text: choice.text
+                    color: Theme.colors.textPrimary
+                    font.pixelSize: Theme.type.label.size
+                    font.weight: Font.DemiBold
+                }
+
+                Text {
+                    width: parent.width
+                    textFormat: Text.PlainText
+                    text: choice.note
+                    wrapMode: Text.Wrap
+                    color: Theme.colors.textTertiary
+                    font.pixelSize: Theme.type.caption.size
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: updateDialog
+
+        readonly property var offer: Notifications.pendingUpdate
+
+        objectName: "appUpdateDialog"
+        iconName: "download"
+        tone: "orange"
+        title: qsTr("GameScrcpy %1 is out").arg(updateDialog.offer.version ?? "")
+        subtitle: qsTr("You have %1").arg(AppInfo.version)
+        acceptText: qsTr("Download")
+        rejectText: qsTr("Later")
+        alternativeText: qsTr("Skip this version")
         onAccepted: {
-            const keep = !closeWindowDialog.quitChosen
-            if (closeRemember.checked)
-                DeviceManager.rememberCloseChoice(keep ? "keepRunning" : "quit")
-            if (keep)
-                root.keepInTray()
-            else
-                root.quitGameScrcpy()
+            AppUpdates.download(updateDialog.offer.url ?? "")
+            Notifications.dismissUpdate()
+        }
+        onRejected: Notifications.dismissUpdate()
+        onAlternativeChosen: {
+            AppUpdates.skip(updateDialog.offer.version ?? "")
+            Notifications.dismissUpdate()
+        }
+
+        Text {
+            width: updateDialog.availableWidth
+            visible: text !== ""
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            text: updateDialog.offer.note ?? ""
+            color: Theme.colors.textSecondary
+            font.pixelSize: Theme.type.body.size
+        }
+    }
+
+    Connections {
+        target: Notifications
+
+        function onPendingUpdateChanged() {
+            if ((Notifications.pendingUpdate.version ?? "") !== "" && !updateDialog.visible)
+                updateDialog.open()
         }
     }
 
