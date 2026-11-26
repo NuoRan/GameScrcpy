@@ -1236,6 +1236,7 @@ if(GS_BUILD_APP)
     add_executable(gs_shortcut_tests
         unit/app/ItemDumpTests.cpp
         unit/app/ShortcutDispatcherTests.cpp
+        unit/app/TypeFaceTests.cpp
         "${PROJECT_SOURCE_DIR}/src/app/Commands.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/Commands.h"
         "${PROJECT_SOURCE_DIR}/src/app/CommandTable.cpp"
@@ -1250,8 +1251,11 @@ if(GS_BUILD_APP)
         "${PROJECT_SOURCE_DIR}/src/app/ShortcutDispatcher.h"
         "${PROJECT_SOURCE_DIR}/src/app/UndoActions.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/UndoActions.h"
+        "${PROJECT_SOURCE_DIR}/src/ui/theme/TypeFace.cpp"
+        "${PROJECT_SOURCE_DIR}/src/ui/theme/TypeFace.h"
     )
-    target_include_directories(gs_shortcut_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/app")
+    target_include_directories(gs_shortcut_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/app"
+                                                         "${PROJECT_SOURCE_DIR}/src/ui/theme")
     target_link_libraries(gs_shortcut_tests PRIVATE gs::doctest gs::protocol Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Test)
     gs_apply_compiler_policy(gs_shortcut_tests)
     add_test(NAME gs_shortcut_tests COMMAND gs_shortcut_tests)

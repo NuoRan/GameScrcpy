@@ -48,10 +48,13 @@ void addLook(const QQuickItem& item, QJsonObject& entry)
     const QVariant font = item.property("font");
     if (font.typeId() == QMetaType::QFont) {
         const QFont shown = font.value<QFont>();
+        const bool percent = shown.letterSpacingType() == QFont::PercentageSpacing;
         entry.insert(QStringLiteral("font"), QJsonObject{{QStringLiteral("family"), shown.family()},
                                                          {QStringLiteral("points"), shown.pointSizeF()},
                                                          {QStringLiteral("pixels"), shown.pixelSize()},
-                                                         {QStringLiteral("weight"), shown.weight()}});
+                                                         {QStringLiteral("weight"), shown.weight()},
+                                                         {QStringLiteral("spacing"), shown.letterSpacing()},
+                                                         {QStringLiteral("spacingPercent"), percent}});
     }
     const QVariant color = item.property("color");
     if (color.typeId() == QMetaType::QColor) {

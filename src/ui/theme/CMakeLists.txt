@@ -8,6 +8,9 @@ qt_add_qml_module(gs_ui_theme
     URI GameScrcpy.Theme
     VERSION 1.0
     IMPORT_PATH "${QT_QML_OUTPUT_DIRECTORY}"
+    SOURCES
+        TypeFace.cpp
+        TypeFace.h
     QML_FILES
         Theme.qml
         ColorTokens.qml
@@ -19,5 +22,6 @@ qt_add_qml_module(gs_ui_theme
         TextStyle.qml
         Typography.qml
 )
+target_link_libraries(gs_ui_theme PRIVATE Qt6::Gui)
 gs_quiet_qmlcachegen_warnings(gs_ui_theme)
 gs_apply_compiler_policy(gs_ui_theme)

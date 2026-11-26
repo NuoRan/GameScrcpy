@@ -28,6 +28,8 @@ QtObject {
     final readonly property TextStyle text13: TextStyle { family: type.family; size: 13; lineHeight: 18 }
     final readonly property TextStyle strong13: TextStyle { family: type.family; size: 13; lineHeight: 18; weight: Font.DemiBold }
     final readonly property TextStyle small: TextStyle { family: type.family; size: 12.5; lineHeight: 18 }
+    final readonly property TextStyle smallLine: TextStyle { family: type.family; size: 12.5; lineHeight: 20 }
+    final readonly property TextStyle smallBold: TextStyle { family: type.family; size: 12.5; lineHeight: 20; weight: Font.Bold }
     final readonly property TextStyle smallMedium: TextStyle { family: type.family; size: 12.5; lineHeight: 18; weight: Font.Medium }
     final readonly property TextStyle smallStrong: TextStyle { family: type.family; size: 12.5; lineHeight: 16; weight: Font.DemiBold }
     final readonly property TextStyle cap: TextStyle { family: type.family; size: 12; lineHeight: 16 }
@@ -51,6 +53,7 @@ QtObject {
     final readonly property TextStyle stat: TextStyle { family: type.displayFamily; size: 20; lineHeight: 24; weight: Font.DemiBold }
     final readonly property TextStyle pageTitle: TextStyle { family: type.displayFamily; size: 26; lineHeight: 32; weight: Font.DemiBold }
     final readonly property TextStyle mono: TextStyle { family: type.monoFamily; size: 12.5; lineHeight: 18 }
+    final readonly property TextStyle monoLine: TextStyle { family: type.monoFamily; size: 12.5; lineHeight: 20 }
     final readonly property TextStyle monoSmall: TextStyle { family: type.monoFamily; size: 11.5; lineHeight: 16 }
     final readonly property TextStyle monoKey: TextStyle { family: type.monoFamily; size: 12; lineHeight: 12; weight: Font.DemiBold }
     final readonly property TextStyle monoKeyLarge: TextStyle { family: type.monoFamily; size: 13; lineHeight: 13; weight: Font.DemiBold }

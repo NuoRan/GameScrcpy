@@ -499,9 +499,7 @@ Item {
             verify(select.visualFocus)
             verify(select.width > 0)
             compare(select.height, Theme.size.field)
-            compare(select.font.pointSize, Theme.type.text13.points)
-            compare(Theme.type.text13.font.pointSize, 9.75)
-            compare(Theme.type.cap.figures.pointSize, Theme.type.cap.points)
+            compare(select.font.pixelSize, Theme.type.text13.size)
         }
 
         function test_sliderKeepsItsValueWhenItsKnobIsClicked() {

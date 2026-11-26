@@ -42,7 +42,8 @@ Window {
             y: 6
             text: "Hello"
             color: "#0000ff"
-            font.pointSize: 9.75
+            font.pixelSize: 13
+            font.letterSpacing: 1.5
         }
     }
 
@@ -106,7 +107,9 @@ TEST_CASE("the item dump lists the shown items of a window with their place in i
     CHECK(label.value(QStringLiteral("y")).toDouble() == 26.0);
     CHECK(label.value(QStringLiteral("text")).toString() == QStringLiteral("Hello"));
     CHECK(label.value(QStringLiteral("color")).toString() == QStringLiteral("#ff0000ff"));
-    CHECK(label.value(QStringLiteral("font")).toObject().value(QStringLiteral("points")).toDouble() == 9.75);
+    CHECK(label.value(QStringLiteral("font")).toObject().value(QStringLiteral("pixels")).toInt() == 13);
+    CHECK(label.value(QStringLiteral("font")).toObject().value(QStringLiteral("spacing")).toDouble() == 1.5);
+    CHECK_FALSE(label.value(QStringLiteral("font")).toObject().value(QStringLiteral("spacingPercent")).toBool());
     CHECK(label.value(QStringLiteral("contentWidth")).toDouble() > 0.0);
     CHECK(label.value(QStringLiteral("verticalAlignment")).toInt() == Qt::AlignTop);
 

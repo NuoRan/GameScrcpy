@@ -42,6 +42,8 @@ T.AbstractButton {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 visible: !control.compact
+                topPadding: Theme.type.elevenMedium.above
+                bottomPadding: Theme.type.elevenMedium.below
                 textFormat: Text.PlainText
                 text: control.text
                 font: control.font

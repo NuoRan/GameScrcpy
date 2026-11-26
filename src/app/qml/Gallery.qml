@@ -80,6 +80,7 @@ Window {
 
     component Lbl: Text {
         height: Theme.type.docLabel.lineHeight + Theme.space.sm
+        topPadding: Theme.type.docLabel.above
         textFormat: Text.PlainText
         color: Theme.colors.textTertiary
         font: Theme.type.docLabel.font
@@ -88,6 +89,8 @@ Window {
     }
 
     component Cap: Text {
+        topPadding: Theme.type.cap.above
+        bottomPadding: Theme.type.cap.below
         textFormat: Text.PlainText
         color: Theme.colors.textTertiary
         font: Theme.type.cap.font
@@ -98,6 +101,8 @@ Window {
     component Styled: Text {
         property TextStyle look: Theme.type.body
 
+        topPadding: look.above
+        bottomPadding: look.below
         textFormat: Text.PlainText
         color: Theme.colors.textPrimary
         font: look.font
@@ -658,23 +663,21 @@ Window {
                     Repeater {
                         model: ["119 fps", "28 ms", "8.2 Mb/s"]
 
-                        delegate: Text {
+                        delegate: Styled {
                             required property string modelData
 
                             anchors.verticalCenter: parent.verticalCenter
-                            textFormat: Text.PlainText
-                            text: modelData
-                            color: Theme.colors.textPrimary
+                            look: Theme.type.title
                             font: Theme.type.title.figures
+                            text: modelData
                         }
                     }
 
-                    Text {
+                    Styled {
                         anchors.verticalCenter: parent.verticalCenter
-                        textFormat: Text.PlainText
-                        text: qsTr("F Fire.gsbp")
+                        look: Theme.type.monoLine
                         color: Theme.colors.textSecondary
-                        font: Theme.type.mono.font
+                        text: qsTr("F Fire.gsbp")
                     }
                 }
             }
@@ -707,9 +710,10 @@ Window {
                             required property var modelData
                             required property int index
                             readonly property bool head: index === 0
+                            readonly property var columns: [325.2, 71.4, 67.6, 95.8]
 
                             width: parent.width
-                            height: head ? 30 : 33
+                            height: head ? 32.5 : 35
 
                             Rectangle {
                                 visible: !tableRow.head
@@ -720,7 +724,7 @@ Window {
 
                             Row {
                                 x: Theme.space.sm
-                                anchors.verticalCenter: parent.verticalCenter
+                                y: tableRow.head ? 6 : 7.5
                                 spacing: Theme.space.sm
 
                                 Rectangle {
@@ -734,38 +738,34 @@ Window {
                                     border.color: Theme.colors.strokeDefault
                                 }
 
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    textFormat: Text.PlainText
-                                    text: tableRow.modelData[0]
+                                Styled {
+                                    look: tableRow.head ? Theme.type.smallBold : Theme.type.smallLine
                                     color: tableRow.head ? Theme.colors.textTertiary : Theme.colors.textPrimary
-                                    font: tableRow.head ? Theme.type.smallStrong.font : Theme.type.small.font
+                                    text: tableRow.modelData[0]
                                 }
 
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
+                                Styled {
                                     visible: !tableRow.head
-                                    textFormat: Text.PlainText
-                                    text: tableRow.modelData[1]
+                                    look: Theme.type.monoLine
                                     color: Theme.colors.textTertiary
-                                    font: Theme.type.mono.font
+                                    text: tableRow.modelData[1]
                                 }
                             }
 
                             Repeater {
                                 model: 3
 
-                                delegate: Text {
+                                delegate: Styled {
                                     required property int index
 
-                                    x: 260 + index * 100
-                                    width: 100
-                                    anchors.verticalCenter: parent.verticalCenter
+                                    x: tableRow.columns.slice(0, index + 1).reduce((sum, width) => sum + width, 0)
+                                    y: tableRow.head ? 6 : 7.5
+                                    width: tableRow.columns[index + 1]
                                     horizontalAlignment: Text.AlignHCenter
-                                    textFormat: Text.PlainText
-                                    text: tableRow.modelData[index + 2]
+                                    look: tableRow.head ? Theme.type.smallBold : Theme.type.smallLine
+                                    font: tableRow.head ? Theme.type.smallBold.font : Theme.type.smallLine.figures
                                     color: tableRow.head ? Theme.colors.textTertiary : Theme.colors.textPrimary
-                                    font: tableRow.head ? Theme.type.smallStrong.font : Theme.type.small.figures
+                                    text: tableRow.modelData[index + 2]
                                 }
                             }
                         }
@@ -773,7 +773,7 @@ Window {
                 }
 
                 Cap {
-                    topPadding: Theme.space.xs + Theme.space.xxs
+                    topPadding: Theme.space.xs + Theme.space.xxs + Theme.type.cap.above
                     width: parent.width
                     wrapMode: Text.Wrap
                     text: qsTr("Text colors: dark t1 #EDEFF3 · t2 #B0B6C2 · t3 #9EA4B0; light t1 #111318 · t2 #39404E · t3 #4C5361.")
@@ -818,7 +818,7 @@ Window {
                     required property var modelData
                     required property int index
 
-                    y: 28 + 14 + 18 + index * (32 + 18)
+                    y: 28 + 22 + 18 + index * (32 + 18)
                     width: grid.width
                     height: 32
 
@@ -852,7 +852,7 @@ Window {
             }
 
             Item {
-                y: 28 + 14 + 18 + 4 * (32 + 18)
+                y: 28 + 22 + 18 + 4 * (32 + 18)
                 width: grid.width
                 height: 32
 
@@ -1273,7 +1273,7 @@ Window {
 
             Cell {
                 x: 32
-                y: 28 + 210
+                y: 28 + 171
 
                 Lbl {
                     text: qsTr("Filter chips")
@@ -1311,7 +1311,7 @@ Window {
 
             Cell {
                 x: 32 + cells.column + 22
-                y: 28 + 210
+                y: 28 + 171
 
                 Lbl {
                     text: qsTr("Tabs (glass slider)")
@@ -1325,7 +1325,7 @@ Window {
 
             Cell {
                 x: 32 + 2 * (cells.column + 22)
-                y: 28 + 210
+                y: 28 + 171
 
                 Lbl {
                     text: qsTr("Underlined tabs (in panels)")

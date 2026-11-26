@@ -26,6 +26,14 @@ T.Control {
         return null
     }
 
+    readonly property int itemCount: control.topEntries.length + control.bottomEntries.length
+                                     + footerItems.visibleChildren.length
+    readonly property real naturalItemHeight: control.compact ? Theme.size.railItemCompact : Theme.size.railItemHeight
+    readonly property real itemHeight: control.itemCount === 0 ? control.naturalItemHeight
+                                       : Math.min(control.naturalItemHeight,
+                                                  (control.availableHeight - Theme.size.railGap * control.itemCount)
+                                                  / control.itemCount)
+
     signal activated(int index)
 
     function select(index: int) {
@@ -37,7 +45,8 @@ T.Control {
     }
 
     implicitWidth: compact ? Theme.size.railCompact : Theme.size.rail
-    implicitHeight: topItems.implicitHeight + bottomColumn.implicitHeight + topPadding + bottomPadding
+    implicitHeight: control.naturalItemHeight * control.itemCount + Theme.size.railGap * control.itemCount
+                    + topPadding + bottomPadding
     topPadding: Theme.size.railTop
     bottomPadding: Theme.size.railBottom
     leftPadding: 0
@@ -55,6 +64,7 @@ T.Control {
         readonly property var entry: modelData.entry
 
         objectName: "navItem" + page
+        height: control.itemHeight
         text: entry.text ?? ""
         iconName: entry.icon ?? ""
         badge: entry.badge ?? ""
