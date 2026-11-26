@@ -60,6 +60,33 @@ QtObject {
 
     final readonly property int aiBubble: 44
     final readonly property int aiBubbleInset: 22
+    final readonly property real aiBubbleHover: 1.08
+    final readonly property real aiBubbleShare: 0.82
+    final readonly property int aiCard: 400
+    final readonly property int aiCardHeight: 600
+    final readonly property int aiHeader: 44
+    final readonly property int aiChatPad: 14
+    final readonly property int aiChatPadWide: 26
+    final readonly property int aiTool: 32
+    final readonly property int aiInputMin: 44
+    final readonly property int aiWelcomeTop: 120
+    final readonly property int aiModelPicker: 300
+    final readonly property int aiModelChip: 150
+    final readonly property int aiModelList: 192
+    final readonly property int aiOptionRow: 38
+    final readonly property int aiPreviewThumb: 120
+    final readonly property int aiWindowWidth: 1300
+    final readonly property int aiWindowHeight: 840
+    final readonly property int aiWindowMinWidth: 980
+    final readonly property int aiWindowMinHeight: 560
+    final readonly property int aiWindowList: 250
+    final readonly property int aiWindowSide: 280
+    final readonly property int aiConversationRow: 46
+    final readonly property int mcpDraftDialog: 760
+    final readonly property int mcpDraftThumb: 180
+    final readonly property int mcpApprovalDialog: 520
+    final readonly property int mcpConfirmDialog: 540
+    final readonly property int mcpFileRow: 30
 
     final readonly property int button: 32
     final readonly property int buttonSmall: 28

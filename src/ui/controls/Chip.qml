@@ -11,6 +11,7 @@ Item {
     property string tone: ""
     property bool large: false
     property bool onPicture: false
+    property bool leading: false
     property int count: -1
 
     readonly property color foreground: {
@@ -64,7 +65,8 @@ Item {
     Row {
         id: row
 
-        anchors.centerIn: parent
+        x: chip.leading ? (chip.large ? Theme.size.chipPaddingLarge : Theme.size.chipPadding) : (chip.width - width) / 2
+        anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.size.chipGap
 
         Icon {

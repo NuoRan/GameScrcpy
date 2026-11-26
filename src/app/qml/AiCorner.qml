@@ -14,10 +14,10 @@ Item {
     property bool allowed: true
     property bool editorUnsaved: false
     property bool open: false
-    property real bubbleRight: Theme.space.lg
-    property real bubbleBottom: Theme.space.lg
-    property real rightGap: Theme.space.lg
-    property real bottomGap: Theme.space.lg
+    property real bubbleRight: Theme.size.aiBubbleInset
+    property real bubbleBottom: Theme.size.aiBubbleInset
+    property real rightGap: Theme.space.md
+    property real bottomGap: Theme.space.md
     property var moved: ({})
     readonly property var spot: corner.moved[corner.window] ?? null
     readonly property bool bubbleShown: corner.allowed && AppSettings.values["assistant.bubble"] !== false
@@ -89,50 +89,26 @@ Item {
         }
     }
 
-    Rectangle {
+    Item {
         id: bubble
 
         readonly property bool wanted: corner.bubbleShown && !corner.open && !AppSettings.toursRunning
+        readonly property bool lit: bubbleHover.hovered && !bubbleDrag.active
 
         objectName: "aiBubble"
         visible: opacity > 0
         opacity: bubble.wanted ? 1 : 0
-        scale: !bubble.wanted ? Theme.motion.popScale
-                              : bubbleHover.hovered && !bubbleDrag.active && !Theme.motion.reduced
-                                ? Theme.motion.hoverScale : 1
+        scale: !bubble.wanted ? Theme.motion.bubbleScale : bubble.lit && !Theme.motion.reduced ? Theme.size.aiBubbleHover : 1
         x: corner.width - width - Math.max(0, Math.min(corner.width - width,
                                                        corner.spot !== null ? corner.spot.right : corner.bubbleRight))
         y: corner.height - height - Math.max(0, Math.min(corner.height - height,
                                                          corner.spot !== null ? corner.spot.bottom : corner.bubbleBottom))
         width: Theme.size.aiBubble
         height: Theme.size.aiBubble
-        radius: width / 2
-        color: Theme.glass.thick
-        border.width: Theme.size.stroke
-        border.color: Theme.colors.strokeDefault
-
-        SoftShadow {
-            z: -1
-            anchors.fill: parent
-            radius: bubble.radius
-            color: Theme.glass.floatFar.color
-            blur: Theme.glass.floatFar.blur
-            spread: Theme.glass.floatFar.spread
-            offset: Theme.glass.floatFar.offset
-        }
-
-        SoftShadow {
-            z: -1
-            anchors.fill: parent
-            radius: bubble.radius
-            color: Theme.colors.accentLine
-            blur: Theme.space.xxl
-            spread: -Theme.space.sm + Theme.space.xxs
-        }
 
         Behavior on opacity {
             NumberAnimation {
-                duration: Theme.motion.fade
+                duration: bubble.wanted ? Theme.motion.snappy : Theme.motion.fast
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Theme.motion.standard
             }
@@ -140,9 +116,9 @@ Item {
 
         Behavior on scale {
             NumberAnimation {
-                duration: Theme.motion.medium
+                duration: bubble.wanted && !bubble.lit ? Theme.motion.snappy : Theme.motion.base
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
+                easing.bezierCurve: Theme.motion.spring
             }
         }
 
@@ -150,18 +126,25 @@ Item {
         Accessible.name: qsTr("AI assistant")
         Accessible.onPressAction: corner.toggle()
 
+        Shadows {
+            anchors.fill: parent
+            radius: width / 2
+            specs: Theme.glass.floatShadow.concat(bubble.lit ? Theme.glass.aiBubbleHoverGlow : Theme.glass.aiBubbleGlow)
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: width / 2
+            color: Theme.glass.thick
+            border.width: Theme.size.stroke
+            border.color: Theme.colors.strokeDefault
+        }
+
         Icon {
             anchors.centerIn: parent
             name: "sparkles"
             size: Theme.size.iconLarge
             color: Theme.colors.accentText
-        }
-
-        StateLayer {
-            anchors.fill: parent
-            radius: bubble.radius
-            hovered: bubbleHover.hovered
-            pressed: bubbleTap.pressed
         }
 
         HoverHandler {
@@ -198,8 +181,8 @@ Item {
         }
 
         Tooltip {
-            x: bubble.width - width
-            y: -height - Theme.space.xs
+            x: -width - Theme.space.sm
+            y: (bubble.height - height) / 2
             text: qsTr("AI assistant")
             shortcut: assistantCommand.shortcut
             wanted: bubbleHover.hovered && !bubbleTap.pressed && !bubbleDrag.active
@@ -214,43 +197,33 @@ Item {
         objectName: "aiCard"
         visible: opacity > 0
         opacity: card.wanted ? 1 : 0
-        scale: card.wanted ? 1 : Theme.motion.enterScale
+        scale: card.wanted ? 1 : Math.max(Theme.motion.bubbleScale, Theme.size.aiBubble / Math.max(1, card.width))
         transformOrigin: Item.BottomRight
-        width: Math.min(Theme.size.aiCardWidth, corner.width - 2 * Theme.space.sm)
-        height: Math.min(Theme.size.aiCardHeight, corner.height - 2 * Theme.space.sm)
+        width: Math.min(Theme.size.aiCard, corner.width - 2 * Theme.space.md)
+        height: Math.min(Theme.size.aiCardHeight, corner.height - 2 * Theme.space.md)
         x: Math.max(0, corner.width - card.width - Math.min(corner.rightGap, corner.width - card.width))
         y: Math.max(0, corner.height - card.height - Math.min(corner.bottomGap, corner.height - card.height))
-        transform: Translate {
-            y: card.wanted ? 0 : Theme.space.md
-
-            Behavior on y {
-                NumberAnimation {
-                    duration: Theme.motion.medium
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.motion.emphasized
-                }
-            }
-        }
 
         Behavior on opacity {
             NumberAnimation {
-                duration: Theme.motion.fade
+                duration: card.wanted ? Theme.motion.snappy : Theme.motion.snappy
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.standard
+                easing.bezierCurve: card.wanted ? Theme.motion.standard : Theme.motion.exit
             }
         }
 
         Behavior on scale {
             NumberAnimation {
-                duration: Theme.motion.medium
+                duration: card.wanted ? Theme.motion.bouncy : Theme.motion.snappy
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
+                easing.bezierCurve: card.wanted ? Theme.motion.spring : Theme.motion.exit
             }
         }
 
-        PopupSurface {
+        GlassPanel {
             anchors.fill: parent
-            radius: Theme.radius.lg
+            level: GlassPanel.Thick
+            radius: Theme.radius.xl
         }
 
         Item {
@@ -258,7 +231,7 @@ Item {
 
             objectName: "aiCardHeader"
             width: parent.width
-            height: Theme.size.toolbar
+            height: Theme.size.aiHeader
 
             DragHandler {
                 id: drag
@@ -286,11 +259,9 @@ Item {
             Icon {
                 id: headerIcon
 
-                anchors.left: parent.left
-                anchors.leftMargin: Theme.space.lg
+                x: Theme.space.md + Theme.space.xxs
                 anchors.verticalCenter: parent.verticalCenter
                 name: "sparkles"
-                size: Theme.size.iconSmall
                 color: Theme.colors.accentText
             }
 
@@ -304,15 +275,14 @@ Item {
                 text: qsTr("AI assistant")
                 elide: Text.ElideRight
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.label.size
-                font.weight: Font.DemiBold
+                font: Theme.type.strong13.font
             }
 
             Row {
                 id: actions
 
                 anchors.right: parent.right
-                anchors.rightMargin: Theme.space.xs
+                anchors.rightMargin: Theme.space.sm - Theme.space.xxs
                 anchors.verticalCenter: parent.verticalCenter
 
                 ToolbarButton {
@@ -333,7 +303,7 @@ Item {
 
                 ToolbarButton {
                     objectName: "aiPopout"
-                    iconName: "popout"
+                    iconName: "ext"
                     text: qsTr("Open in a separate window")
                     onClicked: {
                         corner.open = false
@@ -344,21 +314,19 @@ Item {
 
                 ToolbarButton {
                     objectName: "aiCollapse"
-                    iconName: "chevron-down"
+                    iconName: "cd"
                     text: qsTr("Collapse")
                     shortcut: assistantCommand.shortcut
                     onClicked: corner.open = false
                 }
             }
-        }
 
-        Rectangle {
-            id: divider
-
-            y: header.height
-            width: parent.width
-            height: Theme.size.stroke
-            color: Theme.colors.strokeSubtle
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: Theme.size.stroke
+                color: Theme.glass.divider
+            }
         }
 
         AiPanel {
@@ -366,11 +334,8 @@ Item {
 
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.top: divider.bottom
+            anchors.top: header.bottom
             anchors.bottom: parent.bottom
-            color: "transparent"
-            bottomLeftRadius: Theme.radius.lg
-            bottomRightRadius: Theme.radius.lg
             context: corner.shownContext
             shown: card.wanted
             editorUnsaved: corner.editorUnsaved
@@ -427,7 +392,7 @@ Item {
                 objectName: "aiClearAll"
                 visible: AiChats.recent.length > 0
                 danger: true
-                iconName: "trash-2"
+                iconName: "trash"
                 text: qsTr("Delete all conversations")
                 onTriggered: {
                     const problem = AiChats.clearAll()

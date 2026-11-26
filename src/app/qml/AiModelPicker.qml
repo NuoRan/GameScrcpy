@@ -42,8 +42,7 @@ T.AbstractButton {
     readonly property var labels: ({ auto: qsTr("Automatic"), minimal: qsTr("Minimal"), low: qsTr("Low"),
                                      medium: qsTr("Medium"), high: qsTr("High"), xhigh: qsTr("Extra high"),
                                      max: qsTr("Max") })
-    readonly property string summary: [picker.traits.think === true && picker.current.think === true
-                                       ? qsTr("Thinking") : "",
+    readonly property string summary: [picker.thinking ? qsTr("Thinking") : "",
                                        picker.effort !== "" ? picker.labels[picker.effort] : "",
                                        picker.longContext ? qsTr("1M") : ""].filter(part => part !== "").join(" · ")
     readonly property var models: {
@@ -75,9 +74,10 @@ T.AbstractButton {
     }
 
     implicitWidth: implicitContentWidth + leftPadding + rightPadding
-    implicitHeight: Theme.size.segment
+    implicitHeight: Theme.size.buttonSmall
     horizontalPadding: Theme.space.sm
     verticalPadding: 0
+    spacing: Theme.space.sm - Theme.space.xxs
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
     visible: picker.model !== ""
@@ -86,13 +86,12 @@ T.AbstractButton {
     onClicked: choices.visible ? choices.close() : choices.open()
 
     contentItem: Row {
-        spacing: Theme.space.xs
+        spacing: picker.spacing
 
         Icon {
             anchors.verticalCenter: parent.verticalCenter
             name: picker.thinking ? "brain" : "sparkles"
-            size: Theme.size.iconSmall
-            color: picker.thinking ? Theme.colors.accentText : Theme.colors.textTertiary
+            color: Theme.colors.accentText
         }
 
         Text {
@@ -100,15 +99,13 @@ T.AbstractButton {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.max(0, Math.min(implicitWidth, Theme.size.aiModelChip,
                                         picker.widest - picker.leftPadding - picker.rightPadding
-                                        - 2 * Theme.size.iconSmall
-                                        - (summaryText.visible ? 3 * Theme.space.xs + summaryText.implicitWidth
-                                                               : 2 * Theme.space.xs)))
+                                        - 2 * Theme.size.icon - 3 * picker.spacing
+                                        - (summaryText.visible ? summaryText.implicitWidth : 0)))
             textFormat: Text.PlainText
-            text: picker.model
+            text: AiAssistant.modelNames[picker.model] ?? picker.model
             elide: Text.ElideMiddle
-            color: picker.hovered || choices.visible ? Theme.colors.textPrimary : Theme.colors.textSecondary
-            font.pixelSize: Theme.type.caption.size
-            font.weight: Font.Medium
+            color: Theme.colors.textPrimary
+            font: Theme.type.capStrong.font
         }
 
         Text {
@@ -118,36 +115,26 @@ T.AbstractButton {
             anchors.verticalCenter: parent.verticalCenter
             visible: picker.summary !== ""
             textFormat: Text.PlainText
-            text: "· " + picker.summary
+            text: qsTr("· %1").arg(picker.summary)
             color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size
+            font: Theme.type.cap.font
         }
 
         Icon {
             anchors.verticalCenter: parent.verticalCenter
-            name: "chevron-down"
-            size: Theme.size.iconSmall
+            name: choices.visible ? "cu" : "cd"
             color: Theme.colors.textTertiary
-            rotation: choices.visible ? 180 : 0
-
-            Behavior on rotation {
-                NumberAnimation {
-                    duration: Theme.motion.fast
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.motion.standard
-                }
-            }
         }
     }
 
-    background: StateLayer {
-        radius: Theme.radius.sm
-        hovered: picker.hovered || choices.visible
-        pressed: picker.down
+    background: Rectangle {
+        radius: Theme.radius.md
+        color: picker.down ? Theme.colors.statePress
+             : picker.hovered || choices.visible ? Theme.colors.stateHover : "transparent"
 
         FocusRing {
             visible: picker.visualFocus
-            baseRadius: Theme.radius.sm
+            baseRadius: Theme.radius.md
         }
     }
 
@@ -157,55 +144,22 @@ T.AbstractButton {
         objectName: "aiModelChoices"
         y: -height - Theme.space.xs
         width: Theme.size.aiModelPicker
-        implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
-                                 implicitContentHeight + topPadding + bottomPadding)
-        padding: Theme.space.xs + Theme.space.xxs
+        implicitHeight: implicitContentHeight + topPadding + bottomPadding
+        padding: Theme.space.sm
         margins: Theme.space.sm
         focus: true
-        transformOrigin: Item.Bottom
 
         background: PopupSurface {}
 
-        enter: Transition {
-            NumberAnimation {
-                property: "opacity"
-                from: 0
-                to: 1
-                duration: Theme.motion.fade
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.standard
-            }
-            NumberAnimation {
-                property: "scale"
-                from: Theme.motion.enterScale
-                to: 1
-                duration: Theme.motion.base
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.emphasized
-            }
-        }
-        exit: Transition {
-            NumberAnimation {
-                property: "opacity"
-                to: 0
-                duration: Theme.motion.fast
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.exit
-            }
-        }
-
         contentItem: Column {
-            spacing: Theme.space.xxs
-
             Text {
                 leftPadding: Theme.space.sm
-                topPadding: Theme.space.xxs
-                bottomPadding: Theme.space.xxs
+                topPadding: Theme.space.xs
+                bottomPadding: Theme.space.sm - Theme.space.xxs
                 textFormat: Text.PlainText
                 text: qsTr("Model for this conversation")
                 color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
-                font.weight: Font.Medium
+                font: Theme.type.micro.font
             }
 
             ListView {
@@ -220,83 +174,29 @@ T.AbstractButton {
 
                 T.ScrollBar.vertical: ScrollBar {}
 
-                delegate: T.ItemDelegate {
+                delegate: MenuItem {
                     id: modelRow
 
                     required property string modelData
-                    readonly property bool current: modelData === picker.model
-                    readonly property bool usual: modelData === (AiAssistant.defaultChoice.model ?? "")
 
                     width: ListView.view.width
-                    implicitHeight: Theme.size.menuItem
-                    horizontalPadding: Theme.space.sm
-                    hoverEnabled: true
+                    choice: true
+                    chosen: modelRow.modelData === picker.model
                     text: AiAssistant.modelNames[modelRow.modelData] ?? modelRow.modelData
-                    font.pixelSize: Theme.type.label.size
-                    Accessible.role: Accessible.RadioButton
-                    Accessible.checked: modelRow.current
-                    onClicked: picker.choose({ model: modelRow.modelData })
-
-                    contentItem: Item {
-                        implicitHeight: modelName.implicitHeight
-
-                        Text {
-                            id: modelName
-
-                            anchors.left: parent.left
-                            anchors.right: usualTag.visible ? usualTag.left : check.left
-                            anchors.rightMargin: Theme.space.sm
-                            anchors.verticalCenter: parent.verticalCenter
-                            textFormat: Text.PlainText
-                            text: modelRow.text
-                            elide: Text.ElideMiddle
-                            font: modelRow.font
-                            color: Theme.colors.textPrimary
-                        }
-
-                        Text {
-                            id: usualTag
-
-                            anchors.right: check.left
-                            anchors.rightMargin: Theme.space.sm
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: modelRow.usual
-                            textFormat: Text.PlainText
-                            text: qsTr("Default")
-                            color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.caption.size
-                        }
-
-                        Icon {
-                            id: check
-
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            name: modelRow.current ? "check" : ""
-                            size: Theme.size.iconSmall
-                            color: Theme.colors.accentText
-                        }
-                    }
-
-                    background: Rectangle {
-                        radius: Theme.radius.sm
-                        color: modelRow.down ? Theme.colors.statePress
-                             : modelRow.hovered ? Theme.colors.stateHover : "transparent"
-                    }
+                    shortcut: modelRow.modelData === (AiAssistant.defaultChoice.model ?? "") ? qsTr("Default") : ""
+                    onTriggered: picker.choose({ model: modelRow.modelData })
                 }
             }
 
-            Button {
+            MenuItem {
                 objectName: "aiModelFetch"
-                visible: AiAssistant.models.length === 0
                 width: parent.width
-                small: true
-                tone: "ghost"
-                iconName: "refresh-cw"
+                visible: AiAssistant.models.length === 0
+                iconName: "refresh"
+                enabled: AiAssistant.modelsState !== "running"
                 text: AiAssistant.modelsState === "running" ? qsTr("Asking the service…")
                                                             : qsTr("Get the models of this service")
-                enabled: AiAssistant.modelsState !== "running"
-                onClicked: AiAssistant.fetchModels()
+                onTriggered: AiAssistant.fetchModels()
             }
 
             Text {
@@ -308,10 +208,13 @@ T.AbstractButton {
                 wrapMode: Text.Wrap
                 text: AiAssistant.modelsProblem
                 color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
+                font: Theme.type.cap.font
             }
 
-            Divider {}
+            MenuSeparator {
+                width: parent.width
+                visible: picker.hasOptions
+            }
 
             OptionRow {
                 objectName: "aiPickThinking"
@@ -319,6 +222,7 @@ T.AbstractButton {
                 title: qsTr("Deep thinking")
 
                 Switch {
+                    anchors.verticalCenter: parent.verticalCenter
                     checked: picker.current.think === true
                     Accessible.name: qsTr("Deep thinking")
                     onToggled: on => picker.choose({ think: on })
@@ -341,6 +245,8 @@ T.AbstractButton {
 
                     readonly property var options: [""].concat(picker.efforts)
 
+                    anchors.verticalCenter: parent.verticalCenter
+                    small: true
                     model: effortSegments.options.map(option => picker.labels[option === "" ? "auto" : option])
                     currentIndex: effortSegments.options.indexOf(picker.effort)
                     Accessible.name: qsTr("Effort")
@@ -351,20 +257,23 @@ T.AbstractButton {
             OptionRow {
                 objectName: "aiPickLongContext"
                 visible: picker.traits.longContext === true
-                title: qsTr("Long context")
-                detail: qsTr("1M tokens, costs more")
+                title: qsTr("Context")
+                detail: qsTr("1M tokens costs more")
 
-                Switch {
-                    checked: picker.current.longContext === true
-                    Accessible.name: qsTr("Long context")
-                    onToggled: on => picker.choose({ longContext: on })
+                SegmentedControl {
+                    anchors.verticalCenter: parent.verticalCenter
+                    small: true
+                    model: [qsTr("Usual"), qsTr("1M")]
+                    currentIndex: picker.current.longContext === true ? 1 : 0
+                    Accessible.name: qsTr("Context")
+                    onActivated: index => picker.choose({ longContext: index === 1 })
                 }
             }
 
             OptionRow {
                 objectName: "aiPickMillionContext"
                 visible: picker.traits.millionContext === true
-                title: qsTr("Long context")
+                title: qsTr("Context")
                 detail: qsTr("1M tokens, always on")
             }
 
@@ -374,27 +283,37 @@ T.AbstractButton {
                 width: parent.width
                 leftPadding: Theme.space.sm
                 rightPadding: Theme.space.sm
-                topPadding: Theme.space.xxs
-                bottomPadding: Theme.space.xxs
+                topPadding: Theme.space.xs
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 text: qsTr("This model has no thinking options.")
                 color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
+                font: Theme.type.cap.font
             }
 
-            Divider {
-                visible: !picker.following
+            MenuSeparator {
+                width: parent.width
+            }
+
+            Text {
+                leftPadding: Theme.space.sm
+                topPadding: Theme.space.xxs
+                bottomPadding: Theme.space.xxs
+                textFormat: Text.PlainText
+                text: qsTr("Only for this conversation")
+                color: Theme.colors.textTertiary
+                font: Theme.type.cap.font
             }
 
             Row {
-                visible: !picker.following
-                leftPadding: Theme.space.xxs
+                leftPadding: Theme.space.xs
+                topPadding: Theme.space.sm - Theme.space.xxs
+                bottomPadding: Theme.space.xxs
                 spacing: Theme.space.xs
 
                 Button {
                     objectName: "aiModelMakeDefault"
-                    small: true
+                    tiny: true
                     tone: "ghost"
                     iconName: "check"
                     text: qsTr("Set as default")
@@ -407,20 +326,15 @@ T.AbstractButton {
 
                 Button {
                     objectName: "aiModelFollow"
-                    small: true
+                    tiny: true
                     tone: "ghost"
-                    iconName: "rotate-ccw"
-                    text: qsTr("Use the default")
+                    iconName: "reset"
+                    text: qsTr("Restore default")
+                    enabled: !picker.following
                     onClicked: picker.conversation.choice = ({})
                 }
             }
         }
-    }
-
-    component Divider: Rectangle {
-        width: parent ? parent.width : 0
-        height: Theme.size.stroke
-        color: Theme.colors.strokeSubtle
     }
 
     component OptionRow: Item {
@@ -431,40 +345,30 @@ T.AbstractButton {
         default property alias control: trailing.data
 
         width: parent ? parent.width : 0
-        implicitHeight: Math.max(Theme.size.menuItem, labels.implicitHeight, trailing.implicitHeight)
+        implicitHeight: Theme.size.aiOptionRow
 
-        Column {
-            id: labels
-
+        Row {
             anchors.left: parent.left
             anchors.leftMargin: Theme.space.sm
             anchors.right: trailing.left
             anchors.rightMargin: Theme.space.sm
             anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.space.xs
 
-            Row {
-                width: parent.width
-                spacing: Theme.space.xs
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: option.title
+                elide: Text.ElideRight
+                color: Theme.colors.textPrimary
+                font: Theme.type.label.font
+            }
 
-                Text {
-                    width: Math.min(implicitWidth, parent.width - (optionInfo.visible
-                                                                    ? optionInfo.width + parent.spacing : 0))
-                    anchors.verticalCenter: parent.verticalCenter
-                    textFormat: Text.PlainText
-                    text: option.title
-                    elide: Text.ElideRight
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                }
-
-                InfoButton {
-                    id: optionInfo
-
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: option.detail !== ""
-                    title: option.title
-                    info: option.detail
-                }
+            InfoButton {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: option.detail !== ""
+                title: option.title
+                info: option.detail
             }
         }
 

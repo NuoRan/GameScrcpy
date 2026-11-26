@@ -15,11 +15,14 @@ Item {
     function question(): string {
         if (McpServer.approval !== "")
             return qsTr("Let %1 use GameScrcpy?").arg(McpServer.approval)
-        const asked = McpServer.confirmation
+        return prompts.questionOf(McpServer.confirmation)
+    }
+
+    function questionOf(asked: var): string {
         const client = asked.client ?? ""
         switch (asked.kind ?? "") {
         case "apply":
-            return qsTr("Let %1 apply its changes to %2?").arg(client).arg(asked.name ?? "")
+            return qsTr("Let %1 change %2?").arg(client).arg(asked.name ?? "")
         case "record":
             return qsTr("Let %1 record %2?").arg(client).arg(asked.phone ?? "")
         case "tool":
@@ -44,6 +47,27 @@ Item {
             quiet.checkState = Qt.Unchecked
             confirm.open()
         }
+    }
+
+    function showDraft(client: string, target: string, viewOnly: bool) {
+        draft.client = client
+        draft.target = target
+        draft.viewOnly = viewOnly
+        draft.failure = ""
+        draft.shown = McpServer.draftPreview(target, client)
+        if ((draft.shown.target ?? "") === "")
+            return
+        draft.open()
+    }
+
+    function fileIcon(path: string): string {
+        if (path.endsWith(".gsbp"))
+            return "workflow"
+        if (path.endsWith(".ts") || path.endsWith(".js"))
+            return "code"
+        if (path.endsWith(".json"))
+            return "layers"
+        return "file"
     }
 
     Connections {
@@ -72,14 +96,141 @@ Item {
         }
     }
 
-    function showDraft(client: string, target: string) {
-        draft.client = client
-        draft.target = target
-        draft.failure = ""
-        draft.shown = McpServer.draftPreview(target, client)
-        if ((draft.shown.target ?? "") === "")
-            return
-        draft.open()
+    Component.onCompleted: sync()
+
+    component FileLine: Item {
+        id: line
+
+        property var file: ({})
+        property bool open: false
+        readonly property string diffText: line.file.diff ?? ""
+
+        signal toggled()
+
+        width: parent ? parent.width : 0
+        height: row.height + (diffBox.visible ? diffBox.height + Theme.space.xs : 0)
+
+        Item {
+            id: row
+
+            width: parent.width
+            height: Theme.size.mcpFileRow
+
+            Icon {
+                id: lineIcon
+
+                anchors.verticalCenter: parent.verticalCenter
+                name: line.file.conflict === true ? "alert" : prompts.fileIcon(String(line.file.path ?? ""))
+                color: line.file.conflict === true ? Theme.colors.warningText : Theme.colors.textTertiary
+            }
+
+            Text {
+                anchors.left: lineIcon.right
+                anchors.leftMargin: Theme.space.sm
+                anchors.right: counts.left
+                anchors.rightMargin: Theme.space.sm
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: line.file.path ?? ""
+                elide: Text.ElideMiddle
+                color: Theme.colors.textPrimary
+                font: Theme.type.mono.font
+            }
+
+            Row {
+                id: counts
+
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.space.xs
+
+                StatusPill {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: line.file.conflict === true
+                    tone: "warn"
+                    text: qsTr("Changed since the draft")
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: line.file.state === "removed" || line.file.created === true
+                    textFormat: Text.PlainText
+                    text: line.file.state === "removed" ? qsTr("removed")
+                                                        : qsTr("new, %n line(s)", "", line.file.added ?? 0)
+                    color: Theme.colors.textSecondary
+                    font: Theme.type.mono.font
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: line.file.state !== "removed" && line.file.created !== true
+                    textFormat: Text.PlainText
+                    text: "+" + (line.file.added ?? 0)
+                    color: Theme.colors.successText
+                    font: Theme.type.mono.font
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: line.file.state !== "removed" && line.file.created !== true
+                    textFormat: Text.PlainText
+                    text: "\u2212" + (line.file.removed ?? 0)
+                    color: Theme.colors.dangerText
+                    font: Theme.type.mono.font
+                }
+            }
+
+            HoverHandler {
+                enabled: line.diffText !== ""
+                cursorShape: Qt.PointingHandCursor
+            }
+
+            TapHandler {
+                enabled: line.diffText !== ""
+                onTapped: line.toggled()
+            }
+        }
+
+        Rectangle {
+            id: diffBox
+
+            objectName: "mcpFileDiff"
+            y: row.height + Theme.space.xs
+            visible: line.open && line.diffText !== ""
+            width: parent.width
+            height: diffLines.implicitHeight + 2 * Theme.space.sm
+            radius: Theme.radius.thumb
+            color: Theme.glass.codeBg
+            clip: true
+
+            Column {
+                id: diffLines
+
+                x: Theme.space.md
+                y: Theme.space.sm
+                width: parent.width - 2 * Theme.space.md
+
+                Repeater {
+                    model: line.open ? line.diffText.split("\n") : []
+
+                    delegate: Text {
+                        id: diffRow
+
+                        required property string modelData
+
+                        width: parent ? parent.width : implicitWidth
+                        textFormat: Text.PlainText
+                        text: diffRow.modelData
+                        color: diffRow.modelData.startsWith("+") ? Theme.colors.successText
+                             : diffRow.modelData.startsWith("-") ? Theme.colors.dangerText
+                             : diffRow.modelData.startsWith("@@") ? Theme.colors.infoText
+                             : Theme.colors.textSecondary
+                        font: Theme.type.codeBox.font
+                        wrapMode: Text.WrapAnywhere
+                    }
+                }
+            }
+        }
     }
 
     Toast {
@@ -91,7 +242,7 @@ Item {
         objectName: "mcpDraftNotice"
         iconName: "bot"
         actionText: qsTr("View")
-        onActionTriggered: prompts.showDraft(draftNotice.client, draftNotice.target)
+        onActionTriggered: prompts.showDraft(draftNotice.client, draftNotice.target, false)
     }
 
     Dialog {
@@ -99,20 +250,21 @@ Item {
 
         property string client
         property string target
+        property bool viewOnly: false
         property var shown: ({})
         property string failure
         readonly property var files: draft.shown.files ?? []
-        readonly property real half: (draft.availableWidth - Theme.space.md) / 2
 
         objectName: "mcpDraft"
         iconName: "bot"
-        tone: "azure"
-        implicitWidth: Theme.size.timelineSheet
+        tone: "violet"
+        implicitWidth: Theme.size.mcpDraftDialog
         title: qsTr("%1 wrote a draft").arg(draft.client)
-        subtitle: qsTr("%1 · through MCP").arg(draft.shown.name ?? "")
-        acceptText: qsTr("Use it")
-        rejectText: qsTr("Discard")
-        alternativeText: draft.shown.previewable === true ? qsTr("View in the editor") : ""
+        subtitle: qsTr("%1 · MCP").arg(draft.shown.name ?? "")
+        acceptText: draft.viewOnly ? "" : qsTr("Use it")
+        rejectText: draft.viewOnly ? qsTr("Close") : qsTr("Discard")
+        alternativeText: draft.shown.previewable === true && !draft.viewOnly ? qsTr("View in the editor") : ""
+        alternativeIcon: "pencil"
         onAccepted: {
             const result = McpServer.applyDraft(draft.target, draft.client)
             if (result.ok !== true) {
@@ -120,16 +272,20 @@ Item {
                 draft.open()
             }
         }
-        onRejected: McpServer.discardDraft(draft.target, draft.client)
+        onRejected: {
+            if (!draft.viewOnly)
+                McpServer.discardDraft(draft.target, draft.client)
+        }
         onAlternativeChosen: DeviceManager.openDraftPreview(draft.target)
 
         Column {
             width: draft.availableWidth
-            spacing: Theme.space.md
 
             Row {
                 visible: draft.shown.keymap === true
+                width: parent.width
                 spacing: Theme.space.md
+                bottomPadding: Theme.space.md
 
                 Repeater {
                     model: [{ label: qsTr("Now"), keys: draft.shown.beforeKeys ?? [] },
@@ -140,73 +296,40 @@ Item {
 
                         required property var modelData
 
-                        width: draft.half
-                        spacing: Theme.space.xs
+                        width: (draft.availableWidth - Theme.space.md) / 2
+                        spacing: Theme.space.sm - Theme.space.xxs
 
                         Text {
                             textFormat: Text.PlainText
                             text: side.modelData.label
-                            color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.caption.size
+                            color: Theme.colors.textTertiary
+                            font: Theme.type.cap.font
                         }
 
                         DraftKeysPreview {
                             width: parent.width
+                            height: Theme.size.mcpDraftThumb
                             keys: side.modelData.keys
                         }
                     }
                 }
             }
 
-            Repeater {
-                model: draft.files
+            Column {
+                objectName: "mcpDraftFiles"
+                width: parent.width
+                spacing: Theme.space.xs
 
-                delegate: Row {
-                    id: fileRow
+                Repeater {
+                    model: draft.files
 
-                    required property var modelData
+                    delegate: FileLine {
+                        id: draftFile
 
-                    width: parent ? parent.width : implicitWidth
-                    spacing: Theme.space.sm
+                        required property var modelData
 
-                    Icon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        name: "file"
-                        size: Theme.size.iconSmall
-                        color: Theme.colors.textSecondary
-                    }
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        textFormat: Text.PlainText
-                        text: fileRow.modelData.path
-                        color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.label.size
-                    }
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        textFormat: Text.PlainText
-                        text: "+" + fileRow.modelData.added
-                        color: Theme.colors.successText
-                        font.family: Theme.type.monoFamily
-                        font.pixelSize: Theme.type.caption.size
-                    }
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        textFormat: Text.PlainText
-                        text: "\u2212" + fileRow.modelData.removed
-                        color: Theme.colors.dangerText
-                        font.family: Theme.type.monoFamily
-                        font.pixelSize: Theme.type.caption.size
-                    }
-
-                    StatusPill {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: fileRow.modelData.conflict === true
-                        tone: "warn"
-                        text: qsTr("Changed since the draft")
+                        file: draftFile.modelData
+                        onToggled: draftFile.open = !draftFile.open
                     }
                 }
             }
@@ -214,16 +337,15 @@ Item {
             Text {
                 width: parent.width
                 visible: draft.failure !== ""
+                topPadding: Theme.space.md
                 textFormat: Text.PlainText
                 text: draft.failure
                 color: Theme.colors.dangerText
-                font.pixelSize: Theme.type.caption.size
+                font: Theme.type.cap.font
                 wrapMode: Text.Wrap
             }
         }
     }
-
-    Component.onCompleted: sync()
 
     Dialog {
         id: approval
@@ -231,13 +353,25 @@ Item {
         property string client
         property bool answered: false
 
+        function answer(how: string) {
+            approval.answered = true
+            approval.close()
+            if (how === "run")
+                McpServer.approveForRun(approval.client)
+            else if (how === "once")
+                McpServer.approveOnce(approval.client)
+            else
+                McpServer.refuseClient(approval.client)
+        }
+
         objectName: "mcpApproval"
         iconName: "plug"
-        tone: "azure"
+        tone: "violet"
+        implicitWidth: Theme.size.mcpApprovalDialog
         title: qsTr("Let %1 use GameScrcpy?").arg(approval.client)
         subtitle: qsTr("Connects through MCP")
+        subtitleInfo: qsTr("A named pipe on this computer; no network port is opened.")
         acceptText: McpServer.approvalLastsRun ? qsTr("Allow until GameScrcpy closes") : qsTr("Allow")
-        alternativeText: McpServer.approvalLastsRun ? qsTr("Just this once") : ""
         rejectText: qsTr("Refuse")
         onAccepted: {
             approval.answered = true
@@ -245,10 +379,6 @@ Item {
                 McpServer.approveForRun(approval.client)
             else
                 McpServer.approveOnce(approval.client)
-        }
-        onAlternativeChosen: {
-            approval.answered = true
-            McpServer.approveOnce(approval.client)
         }
         onRejected: {
             approval.answered = true
@@ -260,62 +390,89 @@ Item {
             Qt.callLater(prompts.sync)
         }
 
-        Column {
-            width: approval.availableWidth
-            spacing: Theme.space.md
+        footer: Item {
+            implicitHeight: Theme.size.buttonSmall + Theme.size.dialogFootTop + Theme.size.dialogFootBottom
 
-            Text {
-                width: parent.width
-                textFormat: Text.PlainText
-                text: qsTr("Once allowed, %1 can:").arg(approval.client)
-                color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.body.size
-                wrapMode: Text.Wrap
+            Button {
+                objectName: "reject"
+                x: Theme.size.dialogPadding
+                y: Theme.size.dialogFootTop
+                small: true
+                tone: "ghost"
+                text: qsTr("Refuse")
+                onClicked: approval.answer("refuse")
             }
 
-            Column {
-                width: parent.width
+            Row {
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.size.dialogPadding
+                y: Theme.size.dialogFootTop
                 spacing: Theme.space.sm
 
-                Repeater {
-                    model: [
-                        { icon: "code-xml", text: qsTr("Look up the script API and the profile format") },
-                        { icon: "history", text: qsTr("Try logic on recordings, step by step, without touching a phone") },
-                        { icon: "image", text: qsTr("See a phone's current picture and find pictures in it") },
-                        { icon: "terminal", text: qsTr("Read GameScrcpy's log") },
-                        { icon: "pencil", text: qsTr("Change profiles, components, tasks and blueprints in a draft; you confirm before a draft is used") },
-                        { icon: "smartphone", text: qsTr("Run scripts on a phone; you confirm every run") },
-                        { icon: "monitor-play", text: qsTr("Record a phone; you confirm every recording") },
-                        { icon: "keyboard", text: qsTr("Suggest controls in the keymap editor; you accept each one") },
-                        { icon: "puzzle", text: qsTr("Make extensions; you install them yourself") }
-                    ]
+                Button {
+                    objectName: "alternative"
+                    visible: McpServer.approvalLastsRun
+                    small: true
+                    text: qsTr("Just this once")
+                    onClicked: approval.answer("once")
+                }
 
-                    delegate: Row {
-                        id: ability
+                Button {
+                    objectName: "accept"
+                    focus: true
+                    small: true
+                    tone: "primary"
+                    text: approval.acceptText
+                    onClicked: approval.answer(McpServer.approvalLastsRun ? "run" : "once")
+                }
+            }
+        }
 
-                        required property var modelData
+        Column {
+            width: approval.availableWidth
+            spacing: Theme.space.sm
 
-                        width: parent ? parent.width : implicitWidth
-                        spacing: Theme.space.sm
+            Repeater {
+                model: [
+                    { icon: "code", text: qsTr("Look up the script API and the profile format") },
+                    { icon: "history", text: qsTr("Try logic on recordings, step by step, without touching a phone") },
+                    { icon: "image", text: qsTr("See a phone's current picture and find pictures in it") },
+                    { icon: "terminal", text: qsTr("Read GameScrcpy's log") },
+                    { icon: "pencil", text: qsTr("Change profiles, components, tasks and blueprints in a draft; you confirm before a draft is used") },
+                    { icon: "phone", text: qsTr("Run scripts on a phone; you confirm every run") },
+                    { icon: "record", text: qsTr("Record a phone; you confirm every recording") },
+                    { icon: "keyboard", text: qsTr("Suggest controls in the keymap editor; you accept each one") },
+                    { icon: "puzzle", text: qsTr("Make extensions; you install them yourself") }
+                ]
 
-                        Icon {
-                            name: ability.modelData.icon
-                            size: Theme.size.iconSmall
-                            color: Theme.colors.textSecondary
-                        }
+                delegate: Row {
+                    id: ability
 
-                        Text {
-                            width: ability.width - Theme.size.iconSmall - ability.spacing
-                            textFormat: Text.PlainText
-                            text: ability.modelData.text
-                            color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.body.size
-                            wrapMode: Text.Wrap
-                        }
+                    required property var modelData
+
+                    width: parent ? parent.width : implicitWidth
+                    spacing: Theme.space.sm
+
+                    Icon {
+                        id: abilityIcon
+
+                        y: (Theme.type.text13.lineHeight - height) / 2
+                        name: ability.modelData.icon
+                        color: Theme.colors.textSecondary
+                    }
+
+                    Text {
+                        width: ability.width - abilityIcon.width - ability.spacing
+                        textFormat: Text.PlainText
+                        text: ability.modelData.text
+                        color: Theme.colors.textPrimary
+                        font: Theme.type.text13.font
+                        lineHeight: Theme.type.text13.lineHeight
+                        lineHeightMode: Text.FixedHeight
+                        wrapMode: Text.Wrap
                     }
                 }
             }
-
         }
     }
 
@@ -331,21 +488,26 @@ Item {
         readonly property bool tooling: confirm.kind === "tool"
         readonly property var files: confirm.shown.files ?? []
         readonly property int conflicts: confirm.shown.conflicts ?? 0
-        readonly property real bodyLimit: (confirm.parent ? confirm.parent.height : 0) - 2 * Theme.space.x6l
+        readonly property real bodyLimit: (confirm.parent ? confirm.parent.height : 0) - 2 * Theme.space.x4
                                           - confirm.implicitHeaderHeight - confirm.implicitFooterHeight
                                           - confirm.topPadding - confirm.bottomPadding
 
         objectName: "mcpConfirm"
-        implicitWidth: confirm.running || confirm.tooling ? Theme.size.workbenchCode : Theme.size.dialogWidth
-        title: confirm.applying ? qsTr("Let %1 apply its changes to %2?").arg(confirm.shown.client ?? "").arg(confirm.shown.name ?? "")
-               : confirm.recording ? qsTr("Let %1 record %2?").arg(confirm.shown.client ?? "").arg(confirm.shown.phone ?? "")
-               : confirm.tooling ? qsTr("Let %1 use the tool %2 of the extension %3?").arg(confirm.shown.client ?? "")
-                                       .arg(confirm.shown.title ?? "").arg(confirm.shown.extension ?? "")
-               : qsTr("Let %1 run a script on %2?").arg(confirm.shown.client ?? "").arg(confirm.shown.phone ?? "")
-        acceptText: confirm.applying ? qsTr("Apply")
+        iconName: confirm.applying ? "pencil" : confirm.recording ? "record" : confirm.tooling ? "puzzle" : "terminal"
+        tone: "violet"
+        implicitWidth: Theme.size.mcpConfirmDialog
+        title: prompts.questionOf(confirm.shown)
+        subtitle: confirm.applying ? qsTr("Through MCP · %n file(s)", "", confirm.files.length)
+                  : confirm.running || confirm.tooling
+                    ? qsTr("Through MCP · %n second(s) at most", "", confirm.shown.seconds ?? 60)
+                    : qsTr("Through MCP")
+        acceptText: confirm.applying ? qsTr("Save the changes")
                     : confirm.recording ? qsTr("Start recording")
                     : qsTr("Run")
-        rejectText: confirm.applying ? qsTr("Not now") : qsTr("Refuse")
+        rejectText: qsTr("Refuse")
+        alternativeText: confirm.applying ? qsTr("View the draft") : ""
+        alternativeIcon: "diff"
+        alternativeCloses: false
         onAccepted: {
             confirm.answered = true
             McpServer.answer(confirm.shown.id, true, (confirm.running || confirm.tooling) && quiet.checked)
@@ -354,6 +516,7 @@ Item {
             confirm.answered = true
             McpServer.answer(confirm.shown.id, false)
         }
+        onAlternativeChosen: prompts.showDraft(confirm.shown.client ?? "", confirm.shown.target ?? "", true)
         onClosed: {
             if (!confirm.answered && McpServer.confirmation.id === confirm.shown.id)
                 McpServer.answer(confirm.shown.id, false)
@@ -377,27 +540,17 @@ Item {
                 id: body
 
                 width: scroller.width
-                spacing: Theme.space.md
-
-                Text {
-                    width: parent.width
-                    visible: confirm.applying
-                    textFormat: Text.PlainText
-                    text: qsTr("These files of %1 are changed:").arg(confirm.shown.name ?? "")
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.body.size
-                    wrapMode: Text.Wrap
-                }
+                spacing: Theme.space.sm
 
                 Text {
                     objectName: "mcpConflicts"
                     width: parent.width
                     visible: confirm.applying && confirm.conflicts > 0
                     textFormat: Text.PlainText
-                    text: qsTr("%n file(s) changed in GameScrcpy after the AI made its draft; applying replaces them with the draft.", "",
+                    text: qsTr("%n file(s) changed in GameScrcpy after the AI made its draft; saving replaces them with the draft.", "",
                                confirm.conflicts)
                     color: Theme.colors.warningText
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.cap.font
                     wrapMode: Text.Wrap
                 }
 
@@ -405,161 +558,19 @@ Item {
                     objectName: "mcpFiles"
                     width: parent.width
                     visible: confirm.applying
-                    spacing: Theme.space.xs
+                    spacing: Theme.space.sm - Theme.space.xxs
 
                     Repeater {
                         model: confirm.files
 
-                        delegate: Column {
-                            id: changed
+                        delegate: FileLine {
+                            id: confirmFile
 
                             required property var modelData
 
-                            readonly property string diffText: changed.modelData.diff ?? ""
-                            property bool open: false
-
-                            width: parent ? parent.width : implicitWidth
-                            spacing: Theme.space.xxs
-
-                            Rectangle {
-                                objectName: "mcpFileRow"
-                                width: parent.width
-                                height: Theme.size.listItem
-                                radius: Theme.radius.md
-                                color: fileHover.hovered ? Theme.colors.stateHover : "transparent"
-
-                                HoverHandler {
-                                    id: fileHover
-                                }
-
-                                TapHandler {
-                                    onTapped: changed.open = !changed.open
-                                }
-
-                                Row {
-                                    anchors.fill: parent
-                                    spacing: Theme.space.sm
-
-                                    Icon {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        visible: changed.modelData.conflict === true
-                                        name: "triangle-alert"
-                                        size: Theme.size.iconSmall
-                                        color: Theme.colors.warningText
-                                    }
-
-                                    Icon {
-                                        objectName: "mcpFileChevron"
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        name: changed.open ? "chevron-down" : "chevron-right"
-                                        size: Theme.size.iconSmall
-                                        color: Theme.colors.textTertiary
-                                    }
-
-                                    Text {
-                                        width: Math.min(implicitWidth, parent.width - counts.width - parent.spacing * 3
-                                                        - (changed.modelData.conflict === true
-                                                           ? Theme.size.iconSmall + parent.spacing : 0))
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        textFormat: Text.PlainText
-                                        text: changed.modelData.path
-                                        color: Theme.colors.textPrimary
-                                        font.family: Theme.type.monoFamily
-                                        font.pixelSize: Theme.type.mono.size
-                                        elide: Text.ElideMiddle
-                                    }
-
-                                    Text {
-                                        id: counts
-
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        textFormat: Text.PlainText
-                                        text: changed.modelData.state === "removed" ? qsTr("removed")
-                                              : changed.modelData.created === true
-                                                ? qsTr("new, %n line(s)", "", changed.modelData.added)
-                                                : "+" + changed.modelData.added + " \u2212" + changed.modelData.removed
-                                        color: Theme.colors.textSecondary
-                                        font.pixelSize: Theme.type.caption.size
-                                    }
-                                }
-                            }
-
-                            Rectangle {
-                                objectName: "mcpFileDiff"
-                                visible: changed.open && changed.diffText !== ""
-                                width: parent.width
-                                height: visible ? diffLines.implicitHeight + 2 * Theme.space.sm : 0
-                                radius: Theme.radius.md
-                                color: Theme.colors.bgCode
-                                border.width: Theme.size.stroke
-                                border.color: Theme.colors.strokeSubtle
-                                clip: true
-
-                                Column {
-                                    id: diffLines
-
-                                    x: Theme.space.sm
-                                    y: Theme.space.sm
-                                    width: parent.width - 2 * Theme.space.sm
-
-                                    Repeater {
-                                        model: changed.open ? changed.diffText.split("\n") : []
-
-                                        delegate: Rectangle {
-                                            id: diffRow
-
-                                            required property var modelData
-
-                                            readonly property bool addedLine: modelData.startsWith("+")
-                                            readonly property bool removedLine: modelData.startsWith("-")
-                                            readonly property bool headerLine: modelData.startsWith("@@")
-
-                                            width: parent ? parent.width : implicitWidth
-                                            height: lineText.implicitHeight
-                                            color: addedLine ? Theme.colors.successSubtle
-                                                   : removedLine ? Theme.colors.dangerSubtle
-                                                   : headerLine ? Theme.colors.infoSubtle : "transparent"
-
-                                            Text {
-                                                id: lineText
-
-                                                width: parent.width
-                                                textFormat: Text.PlainText
-                                                text: diffRow.modelData
-                                                color: diffRow.addedLine ? Theme.colors.successText
-                                                       : diffRow.removedLine ? Theme.colors.dangerText
-                                                       : diffRow.headerLine ? Theme.colors.infoText
-                                                       : Theme.colors.textSecondary
-                                                font.family: Theme.type.monoFamily
-                                                font.pixelSize: Theme.type.caption.size
-                                                wrapMode: Text.WrapAnywhere
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Row {
-                    objectName: "mcpPreviewRow"
-                    width: parent.width
-                    visible: confirm.applying && confirm.shown.previewable === true
-                    spacing: Theme.space.sm
-
-                    Button {
-                        id: previewButton
-
-                        objectName: "mcpOpenPreview"
-                        small: true
-                        iconName: "eye"
-                        text: qsTr("Open preview")
-                        onClicked: {
-                            const target = confirm.shown.target ?? ""
-                            confirm.answered = true
-                            McpServer.answer(confirm.shown.id, false)
-                            DeviceManager.openDraftPreview(target)
+                            objectName: "mcpFileRow"
+                            file: confirmFile.modelData
+                            onToggled: confirmFile.open = !confirmFile.open
                         }
                     }
                 }
@@ -570,21 +581,19 @@ Item {
                     textFormat: Text.PlainText
                     text: qsTr("It records like the record button of the mirror window. %1 can stop it and try its logic on the recording.")
                           .arg(confirm.shown.client ?? "")
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.body.size
+                    color: Theme.colors.textSecondary
+                    font: Theme.type.text13.font
                     wrapMode: Text.Wrap
                 }
 
                 Text {
                     width: parent.width
-                    visible: confirm.running
+                    visible: confirm.running && (confirm.shown.functionName ?? "") !== ""
                     textFormat: Text.PlainText
-                    text: (confirm.shown.functionName ?? "") !== ""
-                          ? qsTr("Runs the function %1 from the logic of %2 (%3):").arg(confirm.shown.functionName)
-                                .arg(confirm.shown.profile ?? "").arg(confirm.shown.file ?? "")
-                          : qsTr("The script:")
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.body.size
+                    text: qsTr("Runs the function %1 from the logic of %2 (%3):").arg(confirm.shown.functionName ?? "")
+                          .arg(confirm.shown.profile ?? "").arg(confirm.shown.file ?? "")
+                    color: Theme.colors.textSecondary
+                    font: Theme.type.text13.font
                     wrapMode: Text.Wrap
                 }
 
@@ -594,8 +603,8 @@ Item {
                     visible: confirm.tooling
                     textFormat: Text.PlainText
                     text: qsTr("The extension says the tool does this: %1").arg(confirm.shown.description ?? "")
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.body.size
+                    color: Theme.colors.textSecondary
+                    font: Theme.type.text13.font
                     wrapMode: Text.Wrap
                 }
 
@@ -606,53 +615,34 @@ Item {
                     text: qsTr("Its logic runs in the extension's sandbox and may act on your phones. %1 gives it:")
                           .arg(confirm.shown.client ?? "")
                     color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.body.size
+                    font: Theme.type.text13.font
                     wrapMode: Text.Wrap
                 }
 
                 Rectangle {
                     width: parent.width
-                    height: code.implicitHeight + 2 * Theme.space.md
+                    height: code.implicitHeight + 2 * Theme.space.sm + Theme.space.xxs
                     visible: confirm.running || confirm.tooling
-                    radius: Theme.radius.md
-                    color: Theme.colors.bgCode
-                    border.width: Theme.size.stroke
-                    border.color: Theme.colors.strokeSubtle
+                    radius: Theme.radius.thumb
+                    color: Theme.glass.codeBg
 
-                    Text {
+                    TextEdit {
                         id: code
 
                         objectName: "mcpCode"
                         x: Theme.space.md
-                        y: Theme.space.md
+                        y: Theme.space.sm + Theme.space.xxs / 2
                         width: parent.width - 2 * Theme.space.md
-                        textFormat: Text.PlainText
+                        readOnly: true
+                        selectByMouse: true
+                        textFormat: TextEdit.PlainText
                         text: confirm.tooling ? (confirm.shown.arguments ?? "") : (confirm.shown.code ?? "")
                         color: Theme.colors.textPrimary
-                        font.family: Theme.type.monoFamily
-                        font.pixelSize: Theme.type.code.size
-                        wrapMode: Text.WrapAnywhere
+                        selectionColor: Theme.colors.accentLine
+                        selectedTextColor: Theme.colors.textPrimary
+                        font: Theme.type.codeBox.font
+                        wrapMode: TextEdit.WrapAnywhere
                     }
-                }
-
-                Text {
-                    width: parent.width
-                    visible: confirm.running
-                    textFormat: Text.PlainText
-                    text: qsTr("It stops after %n second(s) at the latest.", "", confirm.shown.seconds ?? 60)
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
-                }
-
-                Text {
-                    width: parent.width
-                    visible: confirm.tooling
-                    textFormat: Text.PlainText
-                    text: qsTr("If it gives no answer within %n second(s), it is stopped.", "", confirm.shown.seconds ?? 60)
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
                 }
 
                 Checkbox {

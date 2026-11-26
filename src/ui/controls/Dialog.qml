@@ -20,6 +20,7 @@ T.Dialog {
     property string iconPath
     property string tone
     property string subtitle
+    property string subtitleInfo
     readonly property bool hasFooter: acceptText !== "" || rejectText !== "" || alternativeText !== ""
 
     signal alternativeChosen()
@@ -105,15 +106,33 @@ T.Dialog {
                     elide: Text.ElideRight
                 }
 
-                Text {
-                    objectName: "dialogSubtitle"
+                RowLayout {
                     Layout.fillWidth: true
-                    visible: text !== ""
-                    textFormat: Text.PlainText
-                    text: control.subtitle
-                    color: Theme.colors.textTertiary
-                    font: Theme.type.small.font
-                    wrapMode: Text.Wrap
+                    visible: control.subtitle !== ""
+                    spacing: Theme.space.xs
+
+                    Text {
+                        objectName: "dialogSubtitle"
+                        Layout.fillWidth: !subtitleInfo.visible
+                        Layout.maximumWidth: subtitleInfo.visible ? implicitWidth : -1
+                        textFormat: Text.PlainText
+                        text: control.subtitle
+                        color: Theme.colors.textTertiary
+                        font: Theme.type.small.font
+                        wrapMode: Text.Wrap
+                    }
+
+                    InfoButton {
+                        id: subtitleInfo
+
+                        visible: control.subtitleInfo !== ""
+                        title: control.subtitle
+                        info: control.subtitleInfo
+                    }
+
+                    Item {
+                        Layout.fillWidth: subtitleInfo.visible
+                    }
                 }
             }
 
