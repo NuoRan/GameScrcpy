@@ -18,6 +18,8 @@ QtObject {
                                : Qt.font({ family: style.family, weight: style.weight, kerning: true })
         shaped.pointSize = style.points
         shaped.letterSpacing = style.tracking
+        shaped.hintingPreference = Font.PreferNoHinting
+        shaped.variableAxes = { "wght": style.weight }
         return shaped
     }
 }

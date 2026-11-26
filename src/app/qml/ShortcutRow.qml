@@ -180,7 +180,7 @@ Item {
 
         Row {
             visible: row.shown.length > 0 && (!row.capturing || row.pending !== "")
-            spacing: Theme.size.kbdGap
+            spacing: Theme.size.kbdRowGap
 
             Repeater {
                 model: row.shown

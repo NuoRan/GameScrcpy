@@ -79,6 +79,7 @@ Window {
     }
 
     component Lbl: Text {
+        height: Theme.type.docLabel.lineHeight + Theme.space.sm
         textFormat: Text.PlainText
         color: Theme.colors.textTertiary
         font: Theme.type.docLabel.font
@@ -967,8 +968,11 @@ Window {
                     }
                     NumberField {
                         Layout.preferredWidth: 96
+                        numbers: NumberScale {
+                            decimals: 1
+                            step: 0.1
+                        }
                         value: 8
-                        word: "8.0"
                         unit: "Mb/s"
                     }
                 }
@@ -1051,7 +1055,7 @@ Window {
 
             Cell {
                 x: 32
-                y: 28 + 230
+                y: 28 + 232
 
                 Lbl {
                     text: qsTr("Key capture")
@@ -1061,13 +1065,13 @@ Window {
                 }
                 KeyCaptureField {
                     width: 240
-                    Component.onCompleted: begin()
+                    showCapturing: true
                 }
             }
 
             Cell {
                 x: 32 + cells.column + 22
-                y: 28 + 230
+                y: 28 + 232
 
                 Lbl {
                     text: qsTr("Mouse buttons")
@@ -1082,7 +1086,7 @@ Window {
 
             Cell {
                 x: 32 + 2 * (cells.column + 22)
-                y: 28 + 230
+                y: 28 + 232
 
                 Lbl {
                     text: qsTr("Conflict")
@@ -1092,7 +1096,7 @@ Window {
 
                     Row {
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: Theme.size.kbdGap
+                        spacing: Theme.size.kbdRowGap
 
                         Keycap {
                             text: "Ctrl"
@@ -1125,7 +1129,7 @@ Window {
 
             Cell {
                 x: 32 + 3 * (cells.column + 22)
-                y: 28 + 230
+                y: 28 + 232
 
                 Lbl {
                     text: qsTr("Unavailable (the reason shows on hover)")

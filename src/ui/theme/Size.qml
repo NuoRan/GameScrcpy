@@ -243,6 +243,7 @@ QtObject {
     final readonly property int kbd: 20
     final readonly property int kbdPadding: 5
     final readonly property int kbdGap: 3
+    final readonly property int kbdRowGap: 11
 
     final readonly property int tile: 32
     final readonly property int tileLarge: 40

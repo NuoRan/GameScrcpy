@@ -97,7 +97,7 @@ FocusScope {
         anchors.rightMargin: Theme.size.searchRight
         anchors.verticalCenter: parent.verticalCenter
         visible: !field.compact && editor.length === 0
-        spacing: Theme.size.kbdGap
+        spacing: Theme.size.kbdRowGap
 
         Keycap {
             text: "Ctrl"

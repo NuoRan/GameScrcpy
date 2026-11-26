@@ -13,7 +13,9 @@ T.Control {
     property string conflictText
     property string changeText: qsTr("Change")
     property bool clearable: true
+    property bool showCapturing: false
     readonly property bool capturing: internal.capturing
+    readonly property bool shownCapturing: internal.capturing || showCapturing
     readonly property bool bound: keys.length > 0
 
     signal keyCaptured(int key, int nativeScanCode, int modifiers)
@@ -33,15 +35,15 @@ T.Control {
         internal.pendingKey = 0
     }
 
-    implicitWidth: control.capturing ? Theme.size.keyCaptureWidth : idle.implicitWidth
-    implicitHeight: Theme.size.field
+    implicitWidth: control.shownCapturing ? Theme.size.keyCaptureWidth : idle.implicitWidth
+    implicitHeight: control.shownCapturing ? Theme.size.field : idle.implicitHeight
     padding: 0
     focusPolicy: Qt.StrongFocus
     hoverEnabled: true
     opacity: enabled ? 1 : Theme.disabledOpacity
 
     Accessible.role: Accessible.Button
-    Accessible.name: control.capturing ? waiting.text
+    Accessible.name: control.shownCapturing ? waiting.text
                      : control.bound ? control.keys.map(key => key.text).join(" + ") : control.placeholderText
     Accessible.description: control.conflictText
 
@@ -106,7 +108,7 @@ T.Control {
     }
 
     background: FieldFrame {
-        visible: control.capturing
+        visible: control.shownCapturing
         focused: true
     }
 
@@ -159,41 +161,10 @@ T.Control {
         Row {
             id: idle
 
-            anchors.right: parent.right
+            anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            visible: !control.capturing
+            visible: !control.shownCapturing
             spacing: Theme.space.sm
-
-            T.AbstractButton {
-                id: remove
-
-                objectName: "keyRemove"
-                anchors.verticalCenter: parent.verticalCenter
-                visible: control.bound && control.clearable
-                opacity: hover.hovered ? 1 : 0
-                hoverEnabled: true
-                focusPolicy: Qt.NoFocus
-                implicitWidth: Theme.size.buttonTiny
-                implicitHeight: Theme.size.buttonTiny
-                text: qsTr("Remove the key")
-                Accessible.name: text
-                Accessible.ignored: !hover.hovered
-                onClicked: control.cleared()
-
-                contentItem: Item {
-                    Icon {
-                        anchors.centerIn: parent
-                        name: "x"
-                        size: Theme.size.iconSmall
-                        color: remove.hovered ? Theme.colors.textPrimary : Theme.colors.textTertiary
-                    }
-                }
-
-                background: Rectangle {
-                    radius: Theme.radius.sm
-                    color: remove.hovered ? Theme.colors.stateHover : "transparent"
-                }
-            }
 
             Chip {
                 objectName: "keyConflict"
@@ -210,7 +181,7 @@ T.Control {
                 objectName: "keyCaps"
                 anchors.verticalCenter: parent.verticalCenter
                 visible: control.bound
-                spacing: Theme.size.kbdGap
+                spacing: Theme.size.kbdRowGap
 
                 Repeater {
                     model: control.keys
@@ -243,10 +214,41 @@ T.Control {
                 focusPolicy: Qt.NoFocus
                 onClicked: control.begin()
             }
+
+            T.AbstractButton {
+                id: remove
+
+                objectName: "keyRemove"
+                anchors.verticalCenter: parent.verticalCenter
+                visible: control.bound && control.clearable
+                opacity: hover.hovered ? 1 : 0
+                hoverEnabled: true
+                focusPolicy: Qt.NoFocus
+                implicitWidth: Theme.size.buttonTiny
+                implicitHeight: Theme.size.buttonTiny
+                text: qsTr("Remove the key")
+                Accessible.name: text
+                Accessible.ignored: !hover.hovered
+                onClicked: control.cleared()
+
+                contentItem: Item {
+                    Icon {
+                        anchors.centerIn: parent
+                        name: "x"
+                        size: Theme.size.iconSmall
+                        color: remove.hovered ? Theme.colors.textPrimary : Theme.colors.textTertiary
+                    }
+                }
+
+                background: Rectangle {
+                    radius: Theme.radius.sm
+                    color: remove.hovered ? Theme.colors.stateHover : "transparent"
+                }
+            }
         }
 
         Row {
-            visible: control.capturing
+            visible: control.shownCapturing
             x: Theme.size.fieldPadding
             width: parent.width - x - end.width - Theme.size.fieldPadding
             anchors.verticalCenter: parent.verticalCenter
@@ -280,7 +282,7 @@ T.Control {
             anchors.right: parent.right
             anchors.rightMargin: Theme.size.fieldPadding
             anchors.verticalCenter: parent.verticalCenter
-            visible: control.capturing
+            visible: control.shownCapturing
             hoverEnabled: true
             focusPolicy: Qt.NoFocus
             implicitWidth: stop.implicitWidth

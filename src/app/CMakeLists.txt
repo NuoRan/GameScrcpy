@@ -382,6 +382,8 @@ qt_add_qml_module(GameScrcpy
         InputHost.h
         InputReadGrants.cpp
         InputReadGrants.h
+        ItemDump.cpp
+        ItemDump.h
         JsonFile.cpp
         JsonFile.h
         KeyCapture.cpp

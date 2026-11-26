@@ -32,6 +32,7 @@
 #include "HelpLibrary.h"
 #include "LocalServers.h"
 #include "InputReadGrants.h"
+#include "ItemDump.h"
 #include "LanguagePacks.h"
 #include "LogFile.h"
 #include "McpDevices.h"
@@ -490,6 +491,11 @@ int main(int argc, char* argv[])
                                            u"Open the component gallery on the given mockup screen, such as SY2.1."_s,
                                            u"screen"_s);
     parser.addOption(galleryScreen);
+    const QCommandLineOption dumpItems(u"dump-items"_s,
+                                       u"Write the item tree of a window to a JSON file in the given folder when "
+                                       u"Ctrl+Shift+F12 is pressed in it."_s,
+                                       u"folder"_s);
+    parser.addOption(dumpItems);
     const QCommandLineOption safeMode(u"safe-mode"_s, u"Start without loading any extension."_s);
     parser.addOption(safeMode);
     const QCommandLineOption demoDevice(u"demo-device"_s,
@@ -1036,6 +1042,9 @@ int main(int argc, char* argv[])
     }
     if (parser.isSet(gallery)) {
         engine.setInitialProperties({{u"screenId"_s, parser.value(galleryScreen)}});
+    }
+    if (parser.isSet(dumpItems)) {
+        app.installEventFilter(new gs::app::ItemDump(parser.value(dumpItems), &app));
     }
     engine.loadFromModule(u"GameScrcpy.App"_s, parser.isSet(gallery) ? u"Gallery"_s : u"Main"_s);
     if (auto* catalog = engine.singletonInstance<gs::app::SettingsCatalog*>("GameScrcpy.App", "SettingsCatalog")) {

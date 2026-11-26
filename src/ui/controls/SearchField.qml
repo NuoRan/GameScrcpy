@@ -67,7 +67,7 @@ T.TextField {
         anchors.right: parent.right
         anchors.rightMargin: Theme.size.fieldPadding - Theme.space.xs
         anchors.verticalCenter: parent.verticalCenter
-        spacing: Theme.size.kbdGap
+        spacing: Theme.size.kbdRowGap
 
         Repeater {
             model: control.shortcutKeys

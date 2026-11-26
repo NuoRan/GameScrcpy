@@ -109,7 +109,7 @@ T.TextField {
         x: control.width - control.edge - width - (control.suffix !== "" ? unit.width + Theme.space.sm : 0)
         y: (control.height - control.messageHeight - height) / 2
         visible: control.keys.length > 0
-        spacing: Theme.size.kbdGap
+        spacing: Theme.size.kbdRowGap
 
         Repeater {
             model: control.keys

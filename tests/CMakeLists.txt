@@ -1234,6 +1234,7 @@ if(GS_BUILD_APP)
 
     find_package(Qt6 6.12 REQUIRED COMPONENTS Test)
     add_executable(gs_shortcut_tests
+        unit/app/ItemDumpTests.cpp
         unit/app/ShortcutDispatcherTests.cpp
         "${PROJECT_SOURCE_DIR}/src/app/Commands.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/Commands.h"
@@ -1241,6 +1242,8 @@ if(GS_BUILD_APP)
         "${PROJECT_SOURCE_DIR}/src/app/CommandTable.h"
         "${PROJECT_SOURCE_DIR}/src/app/DeviceCommands.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/DeviceCommands.h"
+        "${PROJECT_SOURCE_DIR}/src/app/ItemDump.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/ItemDump.h"
         "${PROJECT_SOURCE_DIR}/src/app/KeyCapture.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/KeyCapture.h"
         "${PROJECT_SOURCE_DIR}/src/app/ShortcutDispatcher.cpp"
