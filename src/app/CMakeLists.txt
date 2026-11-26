@@ -115,6 +115,7 @@ qt_add_qml_module(GameScrcpy
         qml/PictureSourceSetting.qml
         qml/PlaceholderPage.qml
         qml/ProblemList.qml
+        qml/ProfileEditWindow.qml
         qml/ProfilesPage.qml
         qml/QrCodeView.qml
         qml/RecordingDialog.qml

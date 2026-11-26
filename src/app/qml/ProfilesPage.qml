@@ -233,6 +233,25 @@ Item {
         restoreDialog.open()
     }
 
+    function edit(entry: var, phone: var) {
+        if (phone !== null) {
+            DeviceManager.editProfile(phone.serial, entry.id)
+            return
+        }
+        const session = DeviceManager.editProfileAlone(entry.id)
+        if (session === null) {
+            page.failed(qsTr("%1 cannot be opened.").arg(entry.name))
+            return
+        }
+        aloneEditor.createObject(null, { session: session })
+    }
+
+    Component {
+        id: aloneEditor
+
+        ProfileEditWindow {}
+    }
+
     function startNewProfile() {
         page.failure = ""
         startChoices.failure = ""
@@ -1544,8 +1563,8 @@ Item {
                                      (detail.entry.conflicts ?? []).length > 0 ? page.conflictText(detail.entry.conflicts) : ""]
                                       .filter(part => part !== "").join(" · ")
                             warn: detail.entry !== null && (detail.entry.conflicts ?? []).length > 0
-                            enabled: detail.editOn !== null && detail.entry !== null && detail.entry.error === ""
-                            onClicked: DeviceManager.editProfile(detail.editOn.serial, detail.entry.id)
+                            enabled: detail.entry !== null && detail.entry.error === ""
+                            onClicked: page.edit(detail.entry, detail.editOn)
                         }
 
                         DetailRow {
@@ -1593,9 +1612,8 @@ Item {
                 small: true
                 iconName: "pencil"
                 text: qsTr("Edit")
-                enabled: detail.editOn !== null && detail.entry !== null && detail.entry.error === ""
-                toolTip: detail.editOn === null ? qsTr("Start mirroring a phone first") : ""
-                onClicked: DeviceManager.editProfile(detail.editOn.serial, detail.entry.id)
+                enabled: detail.entry !== null && detail.entry.error === ""
+                onClicked: page.edit(detail.entry, detail.editOn)
             }
 
             Button {

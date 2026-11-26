@@ -14,6 +14,9 @@ Item {
 
     required property string serial
     property ProfileEditor editor
+    property ProfileEditSession alone: null
+
+    signal leaveAlone()
     property rect picture
     property int barTop
     property bool frozen: false
@@ -1561,7 +1564,14 @@ Item {
                             objectName: "discard"
                             iconName: "x"
                             text: qsTr("Discard changes and exit")
-                            onTriggered: DeviceManager.finishEditing(keymapEditor.serial, false)
+                            onTriggered: {
+                    if (keymapEditor.alone !== null) {
+                        keymapEditor.alone.discard()
+                        keymapEditor.leaveAlone()
+                    } else {
+                        DeviceManager.finishEditing(keymapEditor.serial, false)
+                    }
+                }
                         }
                     }
 
@@ -1598,7 +1608,12 @@ Item {
                     focusPolicy: keymapEditor.trying ? Qt.TabFocus : Qt.StrongFocus
                     text: qsTr("Save")
                     enabled: keymapEditor.unsaved
-                    onClicked: DeviceManager.saveEditing(keymapEditor.serial)
+                    onClicked: {
+                    if (keymapEditor.alone !== null)
+                        keymapEditor.alone.save()
+                    else
+                        DeviceManager.saveEditing(keymapEditor.serial)
+                }
                 }
 
                 Button {
@@ -1608,7 +1623,14 @@ Item {
                     tone: "primary"
                     focusPolicy: keymapEditor.trying ? Qt.TabFocus : Qt.StrongFocus
                     text: qsTr("Done")
-                    onClicked: DeviceManager.finishEditing(keymapEditor.serial, true)
+                    onClicked: {
+                    if (keymapEditor.alone !== null) {
+                        if (keymapEditor.alone.save())
+                            keymapEditor.leaveAlone()
+                    } else {
+                        DeviceManager.finishEditing(keymapEditor.serial, true)
+                    }
+                }
                 }
             }
         ]

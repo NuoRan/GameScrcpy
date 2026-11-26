@@ -1352,7 +1352,7 @@ Item {
 
             Timer {
                 interval: Theme.motion.tick
-                repeat: true
+                repeat: true // source-rule-allow R9: the pill shows how long the machine has been in its state
                 running: machinePill.visible
                 onTriggered: machinePill.now = Date.now()
             }
