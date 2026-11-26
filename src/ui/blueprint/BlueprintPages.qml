@@ -31,8 +31,8 @@ Item {
     signal pageDeleted(string key)
 
     objectName: "bpPages"
-    implicitWidth: Theme.size.workbenchCode
-    implicitHeight: Theme.size.tab + (nested ? Theme.size.bpCrumb : 0)
+    implicitWidth: Theme.size.workbenchCenter
+    implicitHeight: Theme.size.pageTabs
 
     Accessible.role: Accessible.PageTabList
 
@@ -150,9 +150,12 @@ Item {
     ListView {
         id: tabs
 
+        anchors.verticalCenter: parent.verticalCenter
         width: parent.width - (parentLink.visible ? parentLink.width + Theme.space.md : 0)
-        height: Theme.size.tab
+        height: Theme.size.chipLarge
+        visible: !strip.nested
         orientation: ListView.Horizontal
+        spacing: Theme.space.xs
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         model: tabRows
@@ -176,7 +179,7 @@ Item {
             objectName: "bpPage_" + key
             height: tabs.height
             implicitWidth: Math.max(label.implicitWidth, tab.renamingHere ? Theme.size.bpTabRename : 0)
-                           + 2 * (Theme.space.md + Theme.space.xxs)
+                           + 2 * Theme.size.chipPaddingLarge
             hoverEnabled: true
             focusPolicy: Qt.TabFocus
             Accessible.role: Accessible.PageTab
@@ -203,33 +206,33 @@ Item {
                 }
             }
 
-            background: Rectangle {
-                color: tab.selected ? Theme.colors.stateHover : "transparent"
+            background: Item {
+                Shadows {
+                    anchors.fill: parent
+                    visible: tab.selected
+                    radius: height / 2
+                    specs: Theme.glass.controlShadow
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: height / 2
+                    color: tab.selected ? Theme.glass.thumb : "transparent"
+                    border.width: tab.selected ? 0 : Theme.size.stroke
+                    border.color: Theme.colors.strokeDefault
+                }
 
                 StateLayer {
                     anchors.fill: parent
+                    radius: height / 2
                     visible: !tab.selected
                     hovered: tab.hovered
                     pressed: tab.down
                 }
 
-                Rectangle {
-                    visible: tab.selected
-                    width: parent.width
-                    height: Theme.size.tabIndicator
-                    color: Theme.colors.accent
-                }
-
-                Rectangle {
-                    anchors.right: parent.right
-                    width: Theme.size.stroke
-                    height: parent.height
-                    color: Theme.colors.strokeSubtle
-                }
-
                 FocusRing {
                     visible: tab.visualFocus
-                    anchors.margins: Theme.size.focusRing
+                    baseRadius: height / 2
                 }
             }
 
@@ -238,14 +241,14 @@ Item {
                     id: label
 
                     anchors.centerIn: parent
-                    spacing: Theme.space.xs + Theme.space.xxs
+                    spacing: Theme.size.chipGap
 
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: tab.pageIcon !== ""
                         name: tab.pageIcon
-                        size: Theme.size.iconSmall - Theme.space.xxs
-                        color: tab.selected ? Theme.colors.accentText : Theme.colors.textTertiary
+                        size: Theme.size.iconTiny
+                        color: tab.selected ? Theme.colors.textPrimary : Theme.colors.textSecondary
                     }
 
                     Text {
@@ -253,9 +256,8 @@ Item {
                         textFormat: Text.PlainText
                         text: tab.title
                         opacity: tab.renamingHere ? 0 : 1
-                        color: tab.selected || tab.hovered ? Theme.colors.textPrimary : Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
-                        font.weight: tab.selected ? Font.Medium : Font.Normal
+                        color: tab.selected ? Theme.colors.textPrimary : Theme.colors.textSecondary
+                        font: Theme.type.smallMedium.font
                     }
                 }
 
@@ -292,7 +294,7 @@ Item {
 
         MenuItem {
             objectName: "bpPageMenuRename"
-            iconName: "type"
+            iconName: "pencil"
             shortcut: "F2"
             text: qsTr("Rename")
             onTriggered: {
@@ -303,7 +305,7 @@ Item {
 
         MenuItem {
             objectName: "bpPageMenuDelete"
-            iconName: "trash-2"
+            iconName: "trash"
             shortcut: "Del"
             danger: true
             text: qsTr("Delete")
@@ -320,11 +322,10 @@ Item {
         id: renameField
 
         objectName: "bpPageRename"
-        height: Theme.size.tab - Theme.space.xxs
+        height: Theme.size.chipLarge
         visible: false
         dense: true
         z: 1
-        font.pixelSize: Theme.type.caption.size
         Accessible.name: qsTr("New name")
         onAccepted: strip.finishRename(strip.renamingPage, text)
         onActiveFocusChanged: {
@@ -348,88 +349,65 @@ Item {
 
         objectName: "bpParentClass"
         anchors.right: parent.right
-        anchors.rightMargin: Theme.space.md
-        anchors.verticalCenter: tabs.verticalCenter
+        anchors.verticalCenter: parent.verticalCenter
         visible: strip.parentTitle !== ""
         tone: "ghost"
-        small: true
-        iconName: "navigation"
+        tiny: true
+        iconName: "cl"
         text: qsTr("Parent: %1").arg(strip.parentTitle)
         toolTip: qsTr("Open the component this one is based on")
         onClicked: strip.parentChosen()
     }
 
-    Rectangle {
-        y: Theme.size.tab - height
-        width: parent.width
-        height: Theme.size.stroke
-        color: Theme.colors.strokeSubtle
-    }
-
-    Item {
+    Row {
         objectName: "bpCrumbs"
-        y: Theme.size.tab
-        width: parent.width
-        height: Theme.size.bpCrumb
+        anchors.verticalCenter: parent.verticalCenter
         visible: strip.nested
+        spacing: Theme.space.sm
 
-        Row {
-            x: Theme.space.md
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.space.xs
+        Repeater {
+            model: strip.nested ? strip.crumbs : []
 
-            Repeater {
-                model: strip.nested ? strip.crumbs : []
+            delegate: Row {
+                id: crumb
 
-                delegate: Row {
-                    id: crumb
+                required property var modelData
+                required property int index
+                readonly property bool last: index === strip.crumbs.length - 1
 
-                    required property var modelData
-                    required property int index
-                    readonly property bool last: index === strip.crumbs.length - 1
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.space.sm
 
-                    spacing: Theme.space.xs
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: crumb.index > 0
+                    name: "cr"
+                    color: Theme.colors.textDisabled
+                }
 
-                    Icon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: crumb.index > 0
-                        name: "chevron-right"
-                        size: Theme.size.iconSmall - Theme.space.xs
-                        color: Theme.colors.textTertiary
-                    }
+                Text {
+                    objectName: "bpCrumb_" + crumb.index
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: crumb.modelData.title ?? ""
+                    color: crumb.last ? Theme.colors.textPrimary
+                                      : crumbArea.containsMouse ? Theme.colors.textPrimary : Theme.colors.textSecondary
+                    font: crumb.last ? Theme.type.label.font : Theme.type.cap.font
 
-                    Text {
-                        objectName: "bpCrumb_" + crumb.index
-                        anchors.verticalCenter: parent.verticalCenter
-                        textFormat: Text.PlainText
-                        text: crumb.modelData.title ?? ""
-                        color: crumb.last || crumbArea.containsMouse ? Theme.colors.textPrimary
-                                                                     : Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
-                        font.weight: crumb.last ? Font.DemiBold : Font.Normal
+                    Accessible.role: crumb.last ? Accessible.StaticText : Accessible.Link
+                    Accessible.name: text
 
-                        Accessible.role: crumb.last ? Accessible.StaticText : Accessible.Link
-                        Accessible.name: text
+                    MouseArea {
+                        id: crumbArea
 
-                        MouseArea {
-                            id: crumbArea
-
-                            anchors.fill: parent
-                            enabled: !crumb.last
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: strip.crumbChosen(crumb.modelData.key ?? "")
-                        }
+                        anchors.fill: parent
+                        enabled: !crumb.last
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: strip.crumbChosen(crumb.modelData.key ?? "")
                     }
                 }
             }
-        }
-
-        Rectangle {
-            anchors.bottom: parent.bottom
-            width: parent.width
-            height: Theme.size.stroke
-            color: Theme.colors.strokeSubtle
         }
     }
 }

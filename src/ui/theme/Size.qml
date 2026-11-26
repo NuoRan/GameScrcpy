@@ -276,6 +276,17 @@ QtObject {
     final readonly property int wheelCellIndex: 24
     final readonly property int propertyNumber: 84
     final readonly property int propertySelect: 140
+    final readonly property int visionRow: 44
+    final readonly property int visionSwatch: 30
+    final readonly property int visionHandle: 10
+    final readonly property int visionPoint: 16
+    final readonly property int visionPictureInset: 18
+    final readonly property real visionPictureCenter: 0.48
+    final readonly property int visionBanner: 560
+    final readonly property int visionBannerTop: 62
+    final readonly property int visionTemplate: 96
+    final readonly property int visionNumber: 76
+    final readonly property int dialogListHeight: 216
 
     final readonly property int mirrorBar: 40
     final readonly property int capsule: 44

@@ -17,6 +17,7 @@ Item {
     property bool bodyShown: true
     property bool toolsShown: true
     property bool toolsBelow: false
+    property bool toolsTop: false
     property bool islands: true
     property bool centerFace: true
     property int sidebarWidth: Theme.size.workbenchRight
@@ -141,8 +142,9 @@ Item {
         objectName: "workbenchTools"
         visible: workbench.toolsVisible
         x: workbench.canvasRect.x + (workbench.canvasRect.width - width) / 2
-        y: workbench.toolsBelow ? workbench.canvasRect.y + workbench.canvasRect.height + Theme.space.md - Theme.space.xxs
-                                : workbench.canvasRect.y + workbench.canvasRect.height - height - Theme.space.md - Theme.space.xxs
+        y: workbench.toolsTop ? workbench.canvasRect.y + Theme.space.md
+           : workbench.toolsBelow ? workbench.canvasRect.y + workbench.canvasRect.height + Theme.space.md - Theme.space.xxs
+           : workbench.canvasRect.y + workbench.canvasRect.height - height - Theme.space.md - Theme.space.xxs
         width: toolsRow.implicitWidth + 2 * Theme.size.capsulePadding
         height: Theme.size.canvasTools
 

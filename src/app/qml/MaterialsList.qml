@@ -17,13 +17,13 @@ Item {
     function iconOf(kind: string): string {
         switch (kind) {
         case "template":
-            return "square"
+            return "image"
         case "region":
-            return "expand"
+            return "region"
         case "point":
-            return "crosshair"
+            return "point"
         }
-        return "palette"
+        return "drop"
     }
 
     function kindText(kind: string): string {
@@ -62,37 +62,37 @@ Item {
         return Theme.colors.accentText
     }
 
-    Text {
-        id: title
+    Item {
+        id: head
 
-        objectName: "materialsTitle"
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.margins: Theme.space.lg
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText
-        text: qsTr("An AI is asking you for materials")
-        color: Theme.colors.textPrimary
-        font.pixelSize: Theme.type.body.size
-        font.weight: Font.DemiBold
-    }
+        width: parent.width
+        height: Theme.space.md + Theme.type.head.lineHeight + Theme.space.xxs + Theme.type.cap.lineHeight + Theme.space.sm
 
-    Text {
-        id: progress
+        Text {
+            id: title
 
-        objectName: "materialsProgress"
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: title.bottom
-        anchors.leftMargin: Theme.space.lg
-        anchors.rightMargin: Theme.space.lg
-        anchors.topMargin: Theme.space.xs
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText
-        text: qsTr("%1 of %2 answered").arg(materials.bench.requestDoneCount).arg(materials.items.length)
-        color: Theme.colors.textSecondary
-        font.pixelSize: Theme.type.caption.size
+            objectName: "materialsTitle"
+            x: Theme.space.md + Theme.space.xxs
+            y: Theme.space.md
+            width: parent.width - 2 * x
+            textFormat: Text.PlainText
+            text: qsTr("An AI is asking you for materials")
+            elide: Text.ElideRight
+            color: Theme.colors.textPrimary
+            font: Theme.type.head.font
+        }
+
+        Text {
+            objectName: "materialsProgress"
+            x: title.x
+            y: title.y + title.height + Theme.space.xxs
+            width: title.width
+            textFormat: Text.PlainText
+            text: qsTr("%1 of %2 answered").arg(materials.bench.requestDoneCount).arg(materials.items.length)
+            elide: Text.ElideRight
+            color: Theme.colors.textTertiary
+            font: Theme.type.cap.font
+        }
     }
 
     Button {
@@ -104,6 +104,7 @@ Item {
         anchors.bottom: parent.bottom
         anchors.margins: Theme.space.lg
         tone: "primary"
+        iconName: "sparkles"
         text: qsTr("Give to AI")
         enabled: materials.bench.requestAnswered
         toolTip: materials.bench.requestAnswered
@@ -118,11 +119,13 @@ Item {
         objectName: "materialsList"
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.top: progress.bottom
+        anchors.top: head.bottom
         anchors.bottom: give.top
-        anchors.topMargin: Theme.space.md
+        anchors.leftMargin: Theme.space.sm
+        anchors.rightMargin: Theme.space.sm
         anchors.bottomMargin: Theme.space.md
         clip: true
+        spacing: Theme.space.xxs
         boundsBehavior: Flickable.StopAtBounds
         model: materials.items
 
@@ -140,40 +143,63 @@ Item {
 
             objectName: "materialRow"
             width: ListView.view.width
-            height: content.implicitHeight + 2 * Theme.space.md + Theme.space.xs
-            radius: Theme.radius.md
-            color: row.current ? Theme.colors.accentSubtle : "transparent"
-            border.width: row.current ? Theme.size.stroke : 0
-            border.color: Theme.colors.accent
+            height: content.implicitHeight + 2 * (Theme.space.md - Theme.space.xxs)
+            radius: Theme.radius.resource
+            color: row.current ? Theme.colors.stateSelected : rowHover.hovered && row.pending ? Theme.colors.stateHover : "transparent"
+
+            HoverHandler {
+                id: rowHover
+            }
+
+            Rectangle {
+                id: swatch
+
+                x: Theme.space.md - Theme.space.xxs
+                y: Theme.space.md - Theme.space.xxs
+                width: Theme.size.visionSwatch
+                height: Theme.size.visionSwatch
+                radius: Theme.radius.swatch
+                color: Theme.glass.chip
+                border.width: Theme.size.stroke
+                border.color: row.current ? Theme.colors.accent : Theme.colors.strokeDefault
+
+                Icon {
+                    anchors.centerIn: parent
+                    name: materials.iconOf(row.modelData.kind)
+                    color: row.current ? Theme.colors.accentText : Theme.colors.textSecondary
+                }
+            }
 
             Column {
                 id: content
 
-                anchors.left: parent.left
+                anchors.left: swatch.right
+                anchors.leftMargin: Theme.space.md - Theme.space.xxs
                 anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: Theme.space.md
-                anchors.rightMargin: Theme.space.md
-                spacing: Theme.space.xs
+                anchors.rightMargin: Theme.space.md - Theme.space.xxs
+                y: Theme.space.md - Theme.space.xxs
+                spacing: Theme.space.xxs
 
-                Row {
-                    spacing: Theme.space.sm
+                Text {
+                    width: parent.width
+                    textFormat: Text.PlainText
+                    text: row.modelData.name
+                    elide: Text.ElideRight
+                    color: Theme.colors.textPrimary
+                    font: Theme.type.smallMedium.font
+                }
 
-                    Icon {
-                        name: materials.iconOf(row.modelData.kind)
-                        size: Theme.size.iconSmall
-                        color: Theme.colors.textSecondary
+                Text {
+                    width: parent.width
+                    textFormat: Text.PlainText
+                    text: {
+                        const state = materials.stateText(row.modelData)
+                        const kind = materials.kindText(row.modelData.kind)
+                        return state === "" ? kind : qsTr("%1 · %2").arg(kind).arg(state)
                     }
-
-                    Text {
-                        width: content.width - Theme.size.iconSmall - Theme.space.sm
-                        textFormat: Text.PlainText
-                        text: row.modelData.name
-                        elide: Text.ElideRight
-                        color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.label.size
-                        font.weight: Font.DemiBold
-                    }
+                    elide: Text.ElideRight
+                    color: materials.stateTone(row.modelData)
+                    font: Theme.type.cap.font
                 }
 
                 Text {
@@ -185,37 +211,23 @@ Item {
                     textFormat: Text.PlainText
                     text: row.modelData.note ?? ""
                     color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                }
-
-                Text {
-                    width: parent.width
-                    textFormat: Text.PlainText
-                    text: {
-                        const state = materials.stateText(row.modelData)
-                        const kind = materials.kindText(row.modelData.kind)
-                        return state === "" ? kind : kind + " · " + state
-                    }
-                    elide: Text.ElideRight
-                    color: materials.stateTone(row.modelData)
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.cap.font
                 }
 
                 Row {
                     visible: row.pending
+                    topPadding: Theme.space.xs
                     spacing: Theme.space.xs
 
                     Button {
-                        small: true
-                        tone: "ghost"
+                        tiny: true
                         text: qsTr("Skip")
                         Accessible.name: qsTr("Skip %1").arg(row.modelData.name)
                         onClicked: materials.bench.skipRequest(row.index)
                     }
 
                     Button {
-                        small: true
-                        tone: "ghost"
+                        tiny: true
                         visible: row.existing.length > 0
                         text: qsTr("Use existing…")
                         Accessible.name: qsTr("Use an existing resource for %1").arg(row.modelData.name)
@@ -238,19 +250,16 @@ Item {
     }
 
     Text {
-        id: empty
-
         objectName: "materialsEmpty"
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: progress.bottom
-        anchors.margins: Theme.space.lg
+        x: Theme.space.lg
+        y: head.height + Theme.space.xxs
+        width: parent.width - 2 * Theme.space.lg
         visible: materials.items.length === 0
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
         text: qsTr("The list is empty")
         color: Theme.colors.textSecondary
-        font.pixelSize: Theme.type.label.size
+        font: Theme.type.small.font
     }
 
     Menu {
@@ -264,10 +273,12 @@ Item {
                    ? (materials.items[materials.menuIndex].existing ?? []) : []
 
             delegate: MenuItem {
+                id: existingItem
+
                 required property string modelData
 
-                text: modelData
-                onTriggered: materials.bench.useExistingRequest(materials.menuIndex, modelData)
+                text: existingItem.modelData
+                onTriggered: materials.bench.useExistingRequest(materials.menuIndex, existingItem.modelData)
             }
 
             onObjectAdded: (index, object) => existingMenu.insertItem(index, object as Item)

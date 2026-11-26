@@ -31,6 +31,10 @@ QtObject {
     final readonly property int stateNode: 14
     final readonly property int fileTab: 9
     final readonly property int noPicture: 18
+    final readonly property int resource: 10
+    final readonly property int swatch: 7
+    final readonly property int mark: 4
+    final readonly property int handle: 3
     final readonly property int phone: 36
     final readonly property int full: 999
 }

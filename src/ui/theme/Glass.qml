@@ -196,6 +196,11 @@ QtObject {
     final readonly property color wheelHub: "#E60A0C12"
     final readonly property color wheelHubEdge: "#24FFFFFF"
     final readonly property color knobEdge: "#0F000000"
+    final readonly property color visionChosen: Qt.rgba(accent.r, accent.g, accent.b, 0.12)
+    final readonly property color visionDraft: Qt.rgba(accent.r, accent.g, accent.b, 0.1)
+    final readonly property color visionHit: "#1F3DDC97"
+    final readonly property color visionMark: "#B3FFFFFF"
+    final readonly property color visionMarkSoft: "#99FFFFFF"
 
     function shadow(tint: color, x: real, y: real, blur: real, spread: real): var {
         return { color: tint, x: x, y: y, blur: blur, spread: spread }
