@@ -1,5 +1,8 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 
 Item {
@@ -10,6 +13,7 @@ Item {
     property string note
     property string highlight
     property var keys: []
+    property var phoneMarks: []
     property bool overridden: false
     property bool divider: false
     property bool nested: false
@@ -23,6 +27,7 @@ Item {
     readonly property real headHeight: Math.max(texts.implicitHeight, trailing.implicitHeight)
 
     signal resetRequested()
+    signal markActivated(var mark)
 
     function marked(text: string, query: string): string {
         const lower = text.toLowerCase()
@@ -125,7 +130,7 @@ Item {
                 visible: row.overridden
                 width: badge.implicitWidth + 2 * Theme.space.xs + Theme.space.xxs
                 height: Theme.size.pill
-                radius: Theme.radius.xs
+                radius: height / 2
                 color: Theme.colors.accentSubtle
 
                 Text {
@@ -137,6 +142,42 @@ Item {
                     color: Theme.colors.accentText
                     font.pixelSize: Theme.type.micro.size
                     font.weight: Theme.type.micro.weight
+                }
+            }
+
+            Repeater {
+                model: row.phoneMarks
+
+                delegate: T.AbstractButton {
+                    id: mark
+
+                    required property var modelData
+
+                    objectName: "settingMark"
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitWidth: markText.implicitWidth + 2 * Theme.space.sm
+                    implicitHeight: Theme.size.pill
+                    hoverEnabled: true
+                    text: mark.modelData.text ?? ""
+                    Accessible.name: mark.text
+                    onClicked: row.markActivated(mark.modelData)
+
+                    background: Rectangle {
+                        radius: height / 2
+                        color: mark.hovered ? Theme.colors.accentLine : Theme.colors.accentSubtle
+                    }
+
+                    contentItem: Text {
+                        id: markText
+
+                        textFormat: Text.PlainText
+                        text: mark.text
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        color: Theme.colors.accentText
+                        font.pixelSize: Theme.type.micro.size
+                        font.weight: Theme.type.micro.weight
+                    }
                 }
             }
         }

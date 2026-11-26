@@ -12,21 +12,19 @@ Item {
     property string kind: "studio"
     property url source
     property rect screenRect
-    property color fill: Theme.glass.base
     property real brightest: -1
 
     readonly property bool solid: Theme.reducedTransparency
-    readonly property bool wallpaper: kind === "wallpaper" || kind === "color"
-    readonly property bool pictured: !solid && (kind === "picture" || kind === "wallpaper")
-                                     && source.toString() !== ""
-    readonly property bool showing: !solid && (kind === "color" || plates.some(plate => plate.opacity >= 1))
+    readonly property bool wallpaper: kind === "wallpaper"
+    readonly property bool pictured: !solid && (kind === "phone" || kind === "wallpaper") && source.toString() !== ""
+    readonly property bool showing: !solid && plates.some(plate => plate.opacity >= 1)
     readonly property real boost: {
         if (!Theme.dark)
             return 0
         const glass = Theme.glass
         const shade = wallpaper ? glass.shadeWallpaper : glass.shadePicture
         const stops = wallpaper ? glass.shadeWallpaperStops : glass.shadePictureStops
-        const light = kind === "color" ? Ambience.luminance(fill) : brightest
+        const light = pictured ? brightest : -1
         const needed = Math.max(
             Ambience.shadeFloor(light, shade, [glass.island], Theme.colors.textTertiary, contrastTarget),
             Ambience.shadeFloor(light, shade, [glass.island, glass.card], Theme.colors.textTertiary, contrastTarget))
@@ -82,8 +80,9 @@ Item {
     }
 
     Item {
+        objectName: "studioLight"
         anchors.fill: parent
-        visible: !backdrop.solid && !backdrop.showing
+        visible: !backdrop.solid && backdrop.kind !== "solid" && !backdrop.showing
 
         Glow {
             at: Theme.glass.studioBaseAt
@@ -107,12 +106,6 @@ Item {
         }
     }
 
-    Rectangle {
-        anchors.fill: parent
-        visible: !backdrop.solid && backdrop.kind === "color"
-        color: backdrop.fill
-    }
-
     Plate {
         id: first
     }
@@ -123,7 +116,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        visible: !backdrop.solid && (backdrop.kind === "color" || first.opacity > 0 || second.opacity > 0)
+        visible: !backdrop.solid && (first.opacity > 0 || second.opacity > 0)
         gradient: Gradient {
             GradientStop {
                 position: 0

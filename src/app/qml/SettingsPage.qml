@@ -82,9 +82,30 @@ Item {
         content.contentY = 0
     }
 
-    function showSetting(name: string, title: string) {
-        page.open(name)
-        search.text = title
+    function showSetting(name: string, key: string) {
+        search.clear()
+        const row = page.rowFor(sections, key)
+        let holder = row
+        while (holder !== null && holder.parent !== sections)
+            holder = holder.parent
+        const section = holder as Section
+        page.open(section !== null ? section.name : name)
+        if (row !== null)
+            Qt.callLater(page.reveal, row)
+    }
+
+    function rowFor(from: Item, key: string): Item {
+        if (from === null)
+            return null
+        if ((from as SettingRow) !== null && (from as SettingRow).path === key)
+            return from
+        const kids = from.children
+        for (let index = 0; index < kids.length; ++index) {
+            const found = page.rowFor(kids[index], key)
+            if (found !== null)
+                return found
+        }
+        return null
     }
 
     function pagesOf(name: string): var {
@@ -1280,6 +1301,24 @@ Item {
                     SelectSetting {
                         path: "appearance.reducedTransparency"
                         labels: page.toggleLabels(AppSettings.systemReducedTransparency)
+                    }
+                }
+
+                SettingCard {
+                    objectName: "windowBackgroundCard"
+                    title: qsTr("Window background")
+                    iconName: "image"
+                    tone: "azure"
+
+                    SegmentsSetting {
+                        objectName: "backdropStreaming"
+                        path: "appearance.backdropStreaming"
+                        labels: ({ phone: qsTr("Phone picture"), solid: qsTr("No picture") })
+                    }
+                    SegmentsSetting {
+                        objectName: "backdropIdle"
+                        path: "appearance.backdropIdle"
+                        labels: ({ wallpaper: qsTr("Desktop wallpaper"), studio: qsTr("Studio light") })
                     }
                 }
 

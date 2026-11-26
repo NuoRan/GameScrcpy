@@ -64,8 +64,17 @@ Window {
     }
 
     AmbientBackdrop {
+        id: ambience
+
+        readonly property Backdrop origin: Backdrops.forWindow(root)
+
+        objectName: "logicAmbience"
         z: -1
         anchors.fill: parent
+        kind: origin !== null ? origin.kind : "studio"
+        source: origin !== null ? origin.url : ""
+        screenRect: origin !== null ? origin.monitor : Qt.rect(0, 0, 0, 0)
+        brightest: origin !== null ? origin.brightness : -1
     }
 
     WindowChrome {

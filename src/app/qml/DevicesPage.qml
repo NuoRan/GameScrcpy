@@ -100,6 +100,10 @@ Item {
 
         onHeightChanged: list.relink()
 
+        NearbyRow {
+            width: footer.width
+        }
+
         Card {
             id: otherVideo
 
@@ -212,6 +216,126 @@ Item {
         }
     }
 
+    component NearbyRow: Card {
+        id: nearbyCard
+
+        readonly property NearbyPhones phones: WirelessController.nearbyPhones
+
+        objectName: "nearbyPhones"
+        visible: nearbyCard.phones !== null && nearbyCard.phones.count > 0
+        topPadding: Theme.space.sm + Theme.space.xxs
+        bottomPadding: Theme.space.sm + Theme.space.xxs
+        horizontalPadding: Theme.space.lg
+
+        RowLayout {
+            width: nearbyCard.availableWidth
+            spacing: Theme.space.md
+
+            Tile {
+                iconName: "wifi"
+                tone: "azure"
+            }
+
+            Text {
+                textFormat: Text.PlainText
+                text: qsTr("Nearby phones")
+                color: Theme.colors.textPrimary
+                font.pixelSize: Theme.type.label.size
+                font.weight: Font.DemiBold
+            }
+
+            Rectangle {
+                implicitWidth: Math.max(height, nearbyCount.implicitWidth + Theme.space.sm)
+                implicitHeight: Theme.size.iconSmall
+                radius: height / 2
+                color: Theme.glass.chip
+
+                Text {
+                    id: nearbyCount
+
+                    anchors.centerIn: parent
+                    textFormat: Text.PlainText
+                    text: nearbyCard.phones !== null ? String(nearbyCard.phones.count) : ""
+                    color: Theme.colors.textSecondary
+                    font.pixelSize: Theme.type.badge.size
+                    font.weight: Theme.type.badge.weight
+                }
+            }
+
+            Item {
+                Layout.fillWidth: true
+            }
+
+            Repeater {
+                model: nearbyCard.phones
+
+                delegate: Row {
+                    id: nearby
+
+                    required property string name
+                    required property string address
+                    required property bool pairing
+
+                    objectName: "nearbyPhone"
+                    spacing: Theme.space.xs
+
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: nearbyLabel.implicitWidth + 2 * Theme.space.md
+                        height: Theme.size.controlSmall
+                        radius: height / 2
+                        color: Theme.glass.chip
+
+                        Row {
+                            id: nearbyLabel
+
+                            anchors.centerIn: parent
+                            spacing: Theme.space.xs + Theme.space.xxs
+
+                            Icon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: "smartphone"
+                                size: Theme.size.iconTiny
+                                color: Theme.colors.textSecondary
+                            }
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                textFormat: Text.PlainText
+                                text: nearby.name !== "" ? nearby.name : nearby.address
+                                color: Theme.colors.textPrimary
+                                font.pixelSize: Theme.type.caption.size
+                                font.weight: Font.DemiBold
+                            }
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: nearby.name !== ""
+                                textFormat: Text.PlainText
+                                text: nearby.address
+                                color: Theme.colors.textTertiary
+                                font.pixelSize: Theme.type.caption.size
+                                font.family: Theme.type.monoFamily
+                            }
+                        }
+                    }
+
+                    Button {
+                        anchors.verticalCenter: parent.verticalCenter
+                        small: true
+                        text: nearby.pairing ? qsTr("Pair") : qsTr("Connect")
+                        onClicked: {
+                            if (nearby.pairing)
+                                Commands.trigger("wireless.pair")
+                            else
+                                nearbyCard.phones.connectPhone(nearby.address)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     PageHeader {
         id: header
 
@@ -289,6 +413,13 @@ Item {
             text: qsTr("Add device")
             onClicked: Commands.trigger("wireless.pair")
         }
+    }
+
+    Binding {
+        target: WirelessController.nearbyPhones
+        property: "discovering"
+        value: page.visible && page.listShown
+        when: WirelessController.nearbyPhones !== null
     }
 
     CommandState {

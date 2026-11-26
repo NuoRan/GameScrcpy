@@ -5,6 +5,7 @@ import QtQuick
 QtObject {
     id: manager
 
+    property var deviceOverrides: ({})
     property var calls: []
     property var taskRuns: []
     property var taskHistory: []

@@ -19,9 +19,15 @@ Window {
     AmbientBackdrop {
         id: ambience
 
+        readonly property Backdrop origin: Backdrops.forWindow(root)
+
         objectName: "mainAmbience"
         z: -1
         anchors.fill: parent
+        kind: origin !== null ? origin.kind : "studio"
+        source: origin !== null ? origin.url : ""
+        screenRect: origin !== null ? origin.monitor : Qt.rect(0, 0, 0, 0)
+        brightest: origin !== null ? origin.brightness : -1
     }
 
     property bool wasMaximized: false
@@ -725,7 +731,9 @@ Window {
                 sponsorDialog.offer()
                 break
             case "app.help":
-                root.showHelp(target)
+                root.showHelp(target !== "" ? target
+                                            : HelpLibrary.articleFor(pageHost.current === helpPage ? "help"
+                                                                     : root.pageNames[rail.currentIndex] ?? ""))
                 break
             case "app.guide":
                 Qt.callLater(() => tourMenu.openAt(helpItem))
@@ -819,6 +827,7 @@ Window {
 
             anchors.centerIn: parent
             compact: root.narrow
+            opacity: commandPalette.visible ? 0 : 1
             width: compact ? implicitWidth : Math.max(Math.min(Theme.size.titleSearchWidth, parent.width),
                                                       Math.min(Theme.size.titleSearchMin, parent.width))
             onClicked: commandPalette.open()
@@ -1106,15 +1115,30 @@ Window {
 
     CommandPalette {
         id: commandPalette
+    }
 
-        onSettingWanted: (page, title) => {
+    Connections {
+        target: GlobalSearch
+
+        function onSettingRequested(page: string, key: string) {
             SettingsCatalog.enterGlobal()
             rail.currentIndex = 4
-            settingsPage.whenReady(item => (item as SettingsPage).showSetting(page, title))
+            settingsPage.whenReady(item => (item as SettingsPage).showSetting(page, key))
+            root.bringForward()
         }
-        onProfileWanted: id => {
+
+        function onProfileRequested(id: string) {
             rail.currentIndex = 1
             profilesPage.whenReady(item => (item as ProfilesPage).showProfile(id))
+            root.bringForward()
+        }
+
+        function onDeviceRequested(serial: string) {
+            Commands.trigger("device.settings", serial)
+        }
+
+        function onHelpRequested(article: string, anchor: string) {
+            root.showHelp(anchor !== "" ? article + "#" + anchor : article)
         }
     }
 
@@ -1336,6 +1360,46 @@ Window {
         y: parent ? parent.height - height - Theme.space.xxl - (toast.visible ? toast.height + Theme.space.sm : 0) : 0
         actionText: qsTr("Turn off")
         onActionTriggered: ExtensionHost.enable(budgetToast.extensionId, false)
+    }
+
+    Toast {
+        id: undoToast
+
+        property string undoId
+        property bool acted: false
+
+        objectName: "undoNotice"
+        y: parent ? parent.height - height - Theme.space.xxl - (toast.visible ? toast.height + Theme.space.sm : 0) : 0
+        tone: "info"
+        capsule: true
+        iconName: "undo-2"
+        actionText: qsTr("Undo")
+        actionDuration: Theme.motion.undoStay
+        onActionTriggered: {
+            undoToast.acted = true
+            const problem = UndoActions.undo(undoToast.undoId)
+            if (problem !== "")
+                root.notify(problem, "bad")
+        }
+        onClosed: {
+            if (!undoToast.acted && undoToast.undoId !== "")
+                UndoActions.dismiss(undoToast.undoId)
+            undoToast.undoId = ""
+        }
+    }
+
+    Connections {
+        target: UndoActions
+
+        function onLatestChanged() {
+            const latest = UndoActions.latest
+            if ((latest.id ?? "") === "" || latest.id === undoToast.undoId)
+                return
+            undoToast.acted = false
+            undoToast.undoId = latest.id
+            undoToast.text = latest.text ?? ""
+            undoToast.open()
+        }
     }
 
     Toast {

@@ -12,6 +12,8 @@ T.Popup {
     property string secondActionText
     property string iconName
     property bool capsule: false
+    property int actionDuration: 0
+    readonly property bool hovered: toastHover.hovered
     property int duration: Math.min(3 * Theme.motion.toastStay, Math.max(Theme.motion.toastStay, 150 * text.length))
     readonly property real widest: parent ? Math.min(Theme.size.toastMaxWidth, parent.width - 2 * Theme.space.sm)
                                           : Theme.size.toastMaxWidth
@@ -155,6 +157,10 @@ T.Popup {
     background: PopupSurface {
         radius: control.capsule ? height / 2 : Theme.radius.lg
 
+        HoverHandler {
+            id: toastHover
+        }
+
         Rectangle {
             visible: !control.capsule
             anchors.left: parent.left
@@ -168,8 +174,10 @@ T.Popup {
     }
 
     Timer {
-        interval: control.duration
-        running: control.opened && control.actionText === "" && control.secondActionText === ""
+        readonly property bool acting: control.actionText !== "" || control.secondActionText !== ""
+
+        interval: acting ? control.actionDuration : control.duration
+        running: control.opened && !control.hovered && (!acting || control.actionDuration > 0)
         onTriggered: control.close()
     }
 

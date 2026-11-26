@@ -42,7 +42,7 @@ T.Pane {
             radius: glass.radius
             color: "transparent"
             border.width: Theme.size.selectStroke
-            border.color: Theme.colors.accentSelect
+            border.color: Theme.glass.select
             opacity: control.active ? 1 : 0
 
             Behavior on opacity {

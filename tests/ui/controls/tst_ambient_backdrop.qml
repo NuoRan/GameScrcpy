@@ -53,7 +53,7 @@ Item {
 
         function test_aPictureFadesInAndAnotherReplacesIt() {
             Theme.reducedMotion = true
-            backdrop.kind = "picture"
+            backdrop.kind = "phone"
             backdrop.source = picture
             tryVerify(() => shownPlate() !== null && shownPlate().opacity === 1)
             const first = shownPlate()
@@ -65,9 +65,17 @@ Item {
             tryVerify(() => plates().every(plate => plate.opacity === 0))
         }
 
+        function test_noPictureWhileMirroringDrawsOnlyTheBase() {
+            backdrop.kind = "solid"
+            verify(!backdrop.pictured)
+            verify(!findChild(backdrop, "studioLight").visible)
+            backdrop.kind = "studio"
+            verify(findChild(backdrop, "studioLight").visible)
+        }
+
         function test_reducedTransparencyDrawsOnlyTheBase() {
             Theme.reducedMotion = true
-            backdrop.kind = "picture"
+            backdrop.kind = "phone"
             backdrop.source = picture
             tryVerify(() => backdrop.showing)
             Theme.reducedTransparency = true
@@ -77,7 +85,8 @@ Item {
         }
 
         function test_N5_aBrightPictureIsShadedUntilTheQuietTextReadsAt4_5() {
-            backdrop.kind = "picture"
+            backdrop.kind = "phone"
+            backdrop.source = picture
             backdrop.brightest = 1
             verify(backdrop.boost > 0)
             const shade = Theme.glass.shadePicture
@@ -91,7 +100,8 @@ Item {
         }
 
         function test_N5_aDarkPictureKeepsTheShadeOfTheTheme() {
-            backdrop.kind = "picture"
+            backdrop.kind = "phone"
+            backdrop.source = picture
             backdrop.brightest = 0.02
             compare(backdrop.boost, 0)
             backdrop.brightest = -1
@@ -101,6 +111,7 @@ Item {
         function test_N5_theLightThemeNeedsNoExtraShade() {
             Theme.dark = false
             backdrop.kind = "wallpaper"
+            backdrop.source = picture
             backdrop.brightest = 1
             compare(backdrop.boost, 0)
         }

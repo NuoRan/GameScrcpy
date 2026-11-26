@@ -27,6 +27,7 @@ QtObject {
     final readonly property color glint: dark ? "#26FFFFFF" : "#00FFFFFF"
     final readonly property color glintSoft: dark ? "#12FFFFFF" : "#00FFFFFF"
     final readonly property color glintControl: dark ? "#26FFFFFF" : "#00FFFFFF"
+    final readonly property color select: Qt.rgba(glass.accent.r, glass.accent.g, glass.accent.b, 0.75)
     final readonly property color onPicture: "#99080A0E"
     final readonly property color onPictureEdge: "#1FFFFFFF"
     final readonly property color onPictureText: "#EDEFF3"

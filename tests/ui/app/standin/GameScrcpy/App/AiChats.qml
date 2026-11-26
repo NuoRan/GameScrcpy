@@ -14,6 +14,13 @@ QtObject {
     property int menuShown: 20
     readonly property var conversation: AiConversation
 
+    function search(query) {
+        const needle = String(query).toLowerCase()
+        return recent.filter(entry => String(entry.title).toLowerCase().indexOf(needle) >= 0)
+                     .map(entry => ({ id: entry.id, title: entry.title, updated: entry.updated, titleHit: true,
+                                     hits: 1, line: "" }))
+    }
+
     function openWindow() {
         calls = calls.concat([{ call: "openWindow" }])
         windowOpen = true

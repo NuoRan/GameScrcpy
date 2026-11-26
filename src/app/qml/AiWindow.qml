@@ -67,8 +67,17 @@ Window {
     }
 
     AmbientBackdrop {
+        id: ambience
+
+        readonly property Backdrop origin: Backdrops.forWindow(root)
+
+        objectName: "aiAmbience"
         z: -1
         anchors.fill: parent
+        kind: origin !== null ? origin.kind : "studio"
+        source: origin !== null ? origin.url : ""
+        screenRect: origin !== null ? origin.monitor : Qt.rect(0, 0, 0, 0)
+        brightest: origin !== null ? origin.brightness : -1
     }
 
     WindowChrome {
@@ -113,15 +122,29 @@ Window {
             onClicked: AiChats.newConversation()
         }
 
+        SearchField {
+            id: chatSearch
+
+            objectName: "aiWindowSearch"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: newButton.bottom
+            anchors.leftMargin: Theme.space.md
+            anchors.rightMargin: Theme.space.md
+            anchors.topMargin: Theme.space.sm
+            placeholderText: qsTr("Search conversations")
+            Keys.onEscapePressed: clear()
+        }
+
         Text {
             id: recentHeading
 
             anchors.left: parent.left
             anchors.leftMargin: Theme.space.lg
-            anchors.top: newButton.bottom
+            anchors.top: chatSearch.bottom
             anchors.topMargin: Theme.space.lg
             textFormat: Text.PlainText
-            text: qsTr("Recent conversations")
+            text: chatSearch.text.trim() !== "" ? qsTr("Results") : qsTr("%n conversation(s)", "", AiChats.recent.length)
             color: Theme.colors.textTertiary
             font.pixelSize: Theme.type.micro.size
             font.weight: Theme.type.micro.weight
@@ -162,10 +185,10 @@ Window {
             readonly property var today: AiChats.recent.filter(entry => entry.today === true)
             readonly property var older: AiChats.recent.filter(entry => entry.today !== true)
 
-            model: [
-                { heading: qsTr("Today"), entries: recentList.today },
-                { heading: qsTr("Earlier"), entries: recentList.older }
-            ]
+            model: chatSearch.text.trim() !== ""
+                   ? [{ heading: "", entries: AiChats.search(chatSearch.text.trim()) }]
+                   : [{ heading: qsTr("Today"), entries: recentList.today },
+                      { heading: qsTr("Earlier"), entries: recentList.older }]
 
             delegate: Column {
                 id: group
@@ -228,7 +251,8 @@ Window {
                             anchors.right: recentTitle.right
                             anchors.top: recentTitle.bottom
                             textFormat: Text.PlainText
-                            text: Qt.formatDateTime(recentRow.modelData.updated, "yyyy-MM-dd hh:mm")
+                            text: (recentRow.modelData.line ?? "") !== "" ? recentRow.modelData.line
+                                  : Qt.formatDateTime(recentRow.modelData.updated, "yyyy-MM-dd hh:mm")
                             elide: Text.ElideRight
                             color: Theme.colors.textTertiary
                             font.pixelSize: Theme.type.caption.size

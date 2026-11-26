@@ -12,23 +12,14 @@ T.Popup {
 
     property bool choosing: false
     property var options: []
-    property string optionsGroup
+    property int optionsRow: -1
     property string optionsTitle
-    property string optionsTarget
     property point pointer
     property bool pointerKnown: false
-    property var rows: []
-    readonly property string query: input.text.trim()
-    readonly property bool asksDevice: Commands.currentDevice === "" && DeviceManager.deviceCount > 1
-    readonly property int groupLimit: 5
     readonly property real room: Math.max(Theme.size.searchRow + 2 * Theme.space.sm,
                                           Math.min(Theme.size.paletteListMax,
                                                    (parent ? parent.height : 0) - y - Theme.space.xxl
-                                                   - bar.height - footer.height
-                                                   - (deviceRow.visible ? deviceRow.height : 0)))
-
-    signal settingWanted(string page, string title)
-    signal profileWanted(string id)
+                                                   - bar.height - footer.height))
 
     function escaped(text: string): string {
         return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
@@ -45,87 +36,6 @@ T.Popup {
             at = end
         }
         return text + escaped(title.slice(at))
-    }
-
-    function rangesOf(title: string): var {
-        const needle = commandPalette.query.toLowerCase()
-        const at = needle === "" ? -1 : title.toLowerCase().indexOf(needle)
-        return at < 0 ? [] : [[at, needle.length]]
-    }
-
-    function settingRows(): var {
-        const needle = commandPalette.query.toLowerCase()
-        if (needle === "")
-            return []
-        const found = []
-        const entries = SettingsCatalog.entries
-        for (const path in entries) {
-            const entry = entries[path]
-            const title = entry.title ?? ""
-            if (title.toLowerCase().indexOf(needle) < 0 && (entry.description ?? "").toLowerCase().indexOf(needle) < 0)
-                continue
-            found.push({ kind: "setting", section: "settings", title: title, highlights: commandPalette.rangesOf(title),
-                         subtitle: "", icon: "settings-2", shortcut: [], targetName: "", key: path,
-                         page: entry.page ?? "" })
-            if (found.length >= commandPalette.groupLimit)
-                break
-        }
-        return found
-    }
-
-    function profileRows(): var {
-        const needle = commandPalette.query.toLowerCase()
-        if (needle === "")
-            return []
-        return ProfileLibrary.entries.filter(entry => (entry.name ?? "").toLowerCase().indexOf(needle) >= 0)
-                                     .slice(0, commandPalette.groupLimit)
-                                     .map(entry => ({ kind: "profile", section: "profiles", title: entry.name,
-                                                      highlights: commandPalette.rangesOf(entry.name),
-                                                      subtitle: "", icon: "layers", shortcut: [], targetName: "",
-                                                      key: entry.id }))
-    }
-
-    function commandRows(): var {
-        const list = []
-        const limit = commandPalette.query === "" ? results.count : Math.min(results.count, 2 * commandPalette.groupLimit)
-        for (let row = 0; row < limit; ++row) {
-            const at = results.index(row, 0)
-            const section = results.data(at, CommandModel.SectionRole) ?? ""
-            list.push({ kind: results.data(at, CommandModel.KindRole), row: row,
-                        section: section === "recent" ? "recent" : "commands",
-                        title: results.data(at, CommandModel.TitleRole) ?? "",
-                        highlights: results.data(at, CommandModel.HighlightsRole) ?? [],
-                        subtitle: results.data(at, CommandModel.SubtitleRole) ?? "",
-                        icon: results.data(at, CommandModel.IconRole) ?? "",
-                        shortcut: results.data(at, CommandModel.ShortcutRole) ?? [],
-                        targetName: results.data(at, CommandModel.TargetNameRole) ?? "" })
-        }
-        return list
-    }
-
-    function rebuild() {
-        const next = commandPalette.commandRows().concat(commandPalette.settingRows(), commandPalette.profileRows())
-        let previous = ""
-        for (const entry of next) {
-            entry.heading = entry.section !== previous
-            previous = entry.section
-        }
-        commandPalette.rows = next
-        if (list.currentIndex >= commandPalette.rows.length)
-            list.currentIndex = Math.max(0, commandPalette.rows.length - 1)
-    }
-
-    function sectionTitle(section: string): string {
-        switch (section) {
-        case "recent":
-            return qsTr("Recently used")
-        case "settings":
-            return qsTr("Settings")
-        case "profiles":
-            return qsTr("Profiles")
-        default:
-            return qsTr("Commands")
-        }
     }
 
     function restart() {
@@ -156,19 +66,21 @@ T.Popup {
     function move(delta: int) {
         if (choosing)
             optionList.currentIndex = nextOption(optionList.currentIndex, delta)
-        else if (rows.length > 0)
-            list.currentIndex = Math.max(0, Math.min(rows.length - 1, list.currentIndex + delta))
+        else if (GlobalSearch.count > 0)
+            list.currentIndex = Math.max(0, Math.min(GlobalSearch.count - 1, list.currentIndex + delta))
     }
 
     function openChoices(): bool {
-        const entry = rows[list.currentIndex]
-        if (choosing || entry === undefined || entry.kind !== "group")
+        const row = list.currentIndex
+        const item = list.currentItem as T.AbstractButton
+        if (choosing || row < 0 || row >= GlobalSearch.count || item === null)
             return false
-        options = results.choices(entry.row)
-        const at = results.index(entry.row, 0)
-        optionsGroup = results.data(at, CommandModel.CommandIdRole)
-        optionsTitle = entry.title
-        optionsTarget = entry.targetName
+        const offered = GlobalSearch.choices(row)
+        if (offered.length === 0)
+            return false
+        options = offered
+        optionsRow = row
+        optionsTitle = item.text
         let first = options.findIndex(option => option.checked && option.enabled)
         if (first < 0)
             first = options.findIndex(option => option.enabled)
@@ -186,20 +98,16 @@ T.Popup {
             const option = options[optionList.currentIndex]
             if (option === undefined || !option.enabled)
                 return
-            results.triggerChoice(optionsGroup, option.commandId)
+            const row = optionsRow
             close()
+            GlobalSearch.activate(row, option.key)
             return
         }
-        const entry = rows[list.currentIndex]
-        if (entry === undefined || openChoices())
+        const row = list.currentIndex
+        if (row < 0 || row >= GlobalSearch.count || openChoices())
             return
         close()
-        if (entry.kind === "setting")
-            commandPalette.settingWanted(entry.page, entry.title)
-        else if (entry.kind === "profile")
-            commandPalette.profileWanted(entry.key)
-        else
-            results.trigger(entry.row)
+        GlobalSearch.activate(row)
     }
 
     function pick(index: int) {
@@ -299,24 +207,19 @@ T.Popup {
 
     onAboutToShow: {
         input.clear()
-        results.target = ""
-        deviceChoice.currentIndex = -1
+        GlobalSearch.query = ""
         pointerKnown = false
         restart()
-        rebuild()
         list.positionViewAtBeginning()
     }
-    onAboutToHide: deviceChoice.popup.close()
 
-    CommandModel {
-        id: results
+    Connections {
+        target: GlobalSearch
 
-        query: commandPalette.query
-        active: commandPalette.visible
-        onModelReset: commandPalette.rebuild()
-        onRowsInserted: commandPalette.rebuild()
-        onRowsRemoved: commandPalette.rebuild()
-        onDataChanged: commandPalette.rebuild()
+        function onCountChanged() {
+            if (list.currentIndex >= GlobalSearch.count)
+                list.currentIndex = Math.max(0, GlobalSearch.count - 1)
+        }
     }
 
     contentItem: Column {
@@ -358,8 +261,8 @@ T.Popup {
 
                 Keys.onPressed: event => commandPalette.press(event)
                 onTextChanged: {
+                    GlobalSearch.query = input.text.trim()
                     commandPalette.restart()
-                    commandPalette.rebuild()
                 }
 
                 Text {
@@ -393,53 +296,14 @@ T.Popup {
         }
 
         Item {
-            id: deviceRow
-
-            visible: commandPalette.asksDevice
-            width: parent.width
-            height: Theme.size.control + 2 * Theme.space.sm
-
-            Row {
-                x: Theme.space.md + Theme.space.xxs
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.space.md
-
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    textFormat: Text.PlainText
-                    text: qsTr("Device")
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                }
-
-                Select {
-                    id: deviceChoice
-
-                    anchors.verticalCenter: parent.verticalCenter
-                    model: DeviceManager.sorted
-                    textRole: "name"
-                    valueRole: "serial"
-                    focusPolicy: Qt.TabFocus
-                    shownText: results.target === "" ? qsTr("Choose a device")
-                                                     : Commands.device(results.target).name ?? ""
-                    Accessible.name: qsTr("Device")
-                    onActivated: index => {
-                        results.target = deviceChoice.valueAt(index)
-                        commandPalette.closeChoices()
-                    }
-                }
-            }
-        }
-
-        Item {
             width: parent.width
             height: {
                 if (commandPalette.choosing)
                     return Math.min(optionHeader.height + commandPalette.options.length * Theme.size.searchRow
                                     + Theme.space.sm, commandPalette.room)
-                if (commandPalette.rows.length === 0)
+                if (GlobalSearch.count === 0)
                     return Theme.size.searchRow + 2 * Theme.space.lg
-                return Math.min(list.contentHeight + 2 * Theme.space.sm, commandPalette.room)
+                return Math.min(list.contentHeight + Theme.space.xs + Theme.space.sm, commandPalette.room)
             }
 
             HoverHandler {
@@ -453,52 +317,59 @@ T.Popup {
                 id: list
 
                 anchors.fill: parent
-                visible: !commandPalette.choosing && commandPalette.rows.length > 0
+                visible: !commandPalette.choosing && GlobalSearch.count > 0
                 topMargin: Theme.space.xs
                 bottomMargin: Theme.space.sm
                 clip: true
-                model: commandPalette.rows
+                model: GlobalSearch
                 boundsBehavior: Flickable.StopAtBounds
                 highlightMoveDuration: 0
                 Accessible.role: Accessible.List
                 Accessible.name: qsTr("Results")
+                section.property: "groupTitle"
+                section.delegate: Text {
+                    required property string section
+
+                    width: list.width
+                    height: Theme.size.paletteSection
+                    leftPadding: Theme.space.md + Theme.space.xxs
+                    verticalAlignment: Text.AlignBottom
+                    bottomPadding: Theme.space.xs
+                    textFormat: Text.PlainText
+                    text: section
+                    color: Theme.colors.textTertiary
+                    font.pixelSize: Theme.type.micro.size
+                    font.weight: Theme.type.micro.weight
+                }
 
                 T.ScrollBar.vertical: ScrollBar {}
 
                 delegate: T.AbstractButton {
                     id: row
 
-                    required property var modelData
                     required property int index
-                    readonly property real headingHeight: modelData.heading ? Theme.size.paletteSection : 0
+                    required property string kind
+                    required property string title
+                    required property string subtitle
+                    required property var shortcut
+                    required property var highlights
+                    required property bool hasChoices
+                    required property var model
 
                     width: ListView.view.width
-                    implicitHeight: Theme.size.searchRow + headingHeight
+                    implicitHeight: Theme.size.searchRow
                     leftInset: Theme.space.xs + Theme.space.xxs
                     rightInset: Theme.space.xs + Theme.space.xxs
-                    topInset: headingHeight
                     leftPadding: Theme.space.md + Theme.space.xxs
                     rightPadding: Theme.space.md + Theme.space.xxs
-                    topPadding: headingHeight
+                    topPadding: 0
                     bottomPadding: 0
                     focusPolicy: Qt.NoFocus
-                    text: modelData.title
-                    Accessible.description: modelData.targetName
-                    onClicked: commandPalette.pick(index)
-
-                    Text {
-                        x: Theme.space.md + Theme.space.xxs
-                        width: row.width - 2 * x
-                        height: row.headingHeight
-                        visible: row.modelData.heading
-                        verticalAlignment: Text.AlignBottom
-                        bottomPadding: Theme.space.xs
-                        textFormat: Text.PlainText
-                        text: commandPalette.sectionTitle(row.modelData.section)
-                        color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.micro.size
-                        font.weight: Theme.type.micro.weight
-                    }
+                    enabled: row.model.enabled
+                    opacity: row.enabled ? 1 : Theme.disabledOpacity
+                    text: row.title
+                    Accessible.description: row.subtitle
+                    onClicked: commandPalette.pick(row.index)
 
                     background: Rectangle {
                         radius: Theme.radius.md
@@ -511,7 +382,7 @@ T.Popup {
 
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
-                            name: row.modelData.icon
+                            name: row.model.icon
                             size: Theme.size.iconSmall
                             color: Theme.colors.textSecondary
                         }
@@ -523,7 +394,7 @@ T.Popup {
                             anchors.leftMargin: Theme.space.sm + Theme.space.xxs
                             anchors.verticalCenter: parent.verticalCenter
                             width: Math.max(0, Math.min(implicitWidth, trailing.x - x - Theme.space.md))
-                            text: commandPalette.marked(row.modelData.title, row.modelData.highlights)
+                            text: commandPalette.marked(row.title, row.highlights)
                             textFormat: Text.StyledText
                             color: Theme.colors.textPrimary
                             font.pixelSize: Theme.type.label.size
@@ -538,7 +409,7 @@ T.Popup {
                             width: Math.max(0, Math.min(implicitWidth, trailing.x - x - Theme.space.md))
                             visible: text !== ""
                             textFormat: Text.PlainText
-                            text: row.modelData.subtitle
+                            text: row.subtitle
                             color: Theme.colors.textTertiary
                             font.pixelSize: Theme.type.caption.size
                             elide: Text.ElideRight
@@ -553,27 +424,16 @@ T.Popup {
 
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: Math.min(implicitWidth, Theme.size.paletteTarget)
-                                visible: text !== ""
+                                visible: row.shortcut.length > 0
                                 textFormat: Text.PlainText
-                                text: row.modelData.targetName
-                                color: Theme.colors.textTertiary
-                                font.pixelSize: Theme.type.caption.size
-                                elide: Text.ElideRight
-                            }
-
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                visible: row.modelData.shortcut.length > 0
-                                textFormat: Text.PlainText
-                                text: row.modelData.shortcut.join(" ")
+                                text: row.shortcut.join(" ")
                                 color: Theme.colors.textTertiary
                                 font.pixelSize: Theme.type.caption.size
                             }
 
                             Icon {
                                 anchors.verticalCenter: parent.verticalCenter
-                                visible: row.modelData.kind === "group"
+                                visible: row.hasChoices
                                 name: "chevron-right"
                                 size: Theme.size.iconSmall
                                 color: Theme.colors.textTertiary
@@ -585,7 +445,7 @@ T.Popup {
 
             Text {
                 anchors.centerIn: parent
-                visible: !commandPalette.choosing && commandPalette.rows.length === 0
+                visible: !commandPalette.choosing && GlobalSearch.count === 0
                 textFormat: Text.PlainText
                 text: qsTr("No results")
                 color: Theme.colors.textTertiary
@@ -607,9 +467,7 @@ T.Popup {
                     rightPadding: Theme.space.md + Theme.space.xxs
                     focusPolicy: Qt.NoFocus
                     hoverEnabled: true
-                    text: commandPalette.optionsTarget === ""
-                          ? commandPalette.optionsTitle
-                          : commandPalette.optionsTitle + " · " + commandPalette.optionsTarget
+                    text: commandPalette.optionsTitle
                     Accessible.name: qsTr("Back to all results")
                     onClicked: commandPalette.closeChoices()
 
@@ -709,7 +567,7 @@ T.Popup {
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
                                 textFormat: Text.PlainText
-                                text: option.modelData.shortcut.join(" ")
+                                text: (option.modelData.shortcut ?? []).join(" ")
                                 color: Theme.colors.textTertiary
                                 font.pixelSize: Theme.type.caption.size
                             }

@@ -33,8 +33,7 @@ QtObject {
 
     final readonly property color accentSubtle: overrides.accentSubtle ?? Qt.rgba(accent.r, accent.g, accent.b, 0.14)
     final readonly property color accentLine: overrides.accentLine ?? Qt.rgba(accent.r, accent.g, accent.b, 0.45)
-    final readonly property color accentText: overrides.accentText
-                                              ?? (dark ? Qt.tint(accent, "#1AFFFFFF") : accentTextOnLight)
+    final readonly property color accentText: overrides.accentText ?? (dark ? Qt.tint(accent, "#1AFFFFFF") : accentTextOnLight)
     final readonly property color accentGlow: overrides.accentGlow ?? Qt.rgba(accent.r, accent.g, accent.b, 0.07)
     final readonly property color scrim: overrides.scrim ?? (dark ? "#7A040508" : "#381C2030")
     final readonly property color canvasDim: overrides.canvasDim ?? "#80000000"
@@ -56,7 +55,6 @@ QtObject {
     final readonly property color warningLine: overrides.warningLine ?? Qt.rgba(warning.r, warning.g, warning.b, 0.6)
     final readonly property color accentRing: overrides.accentRing ?? Qt.rgba(accent.r, accent.g, accent.b, 0.25)
     final readonly property color accentEdge: overrides.accentEdge ?? Qt.rgba(accent.r, accent.g, accent.b, 0.55)
-    final readonly property color accentSelect: overrides.accentSelect ?? Qt.rgba(accent.r, accent.g, accent.b, 0.75)
     final readonly property color accentHalo: overrides.accentHalo ?? Qt.rgba(accent.r, accent.g, accent.b, 0.18)
     final readonly property color accentClear: overrides.accentClear ?? Qt.rgba(accent.r, accent.g, accent.b, 0)
     final readonly property color keyHintFill: overrides.keyHintFill ?? "#A80B0C0F"

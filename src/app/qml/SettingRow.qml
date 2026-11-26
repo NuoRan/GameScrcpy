@@ -61,6 +61,10 @@ SettingsRow {
     description: entry ? entry.description : ""
     note: [ownValue ? qsTr("Global default: %1").arg(globalText) : "", fact].filter(text => text !== "").join(" · ")
     overridden: ownValue
+    phoneMarks: device !== "" ? [] : (DeviceManager.deviceOverrides[path] ?? []).map(own => ({
+        deviceId: own.deviceId, name: own.name, text: qsTr("%1 set its own").arg(own.name)
+    }))
+    onMarkActivated: mark => SettingsCatalog.enterDevice(mark.deviceId, mark.name)
     highlight: SettingsCatalog.searching ? SettingsCatalog.query : ""
     onResetRequested: forget()
 }

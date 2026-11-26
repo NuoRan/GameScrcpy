@@ -18,6 +18,7 @@ QtObject {
 
     readonly property int tooltipDelay: 500
     readonly property int toastStay: 3000
+    readonly property int undoStay: 6000
     readonly property int toolbarHideDelay: 2000
     readonly property int toolbarDwell: 400
     readonly property int toolbarCooldown: 500

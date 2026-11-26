@@ -46,7 +46,10 @@ Item {
                 transported: null,
                 watchOnly: false,
                 problemDetail: "",
-                unavailableFeatures: []
+                unavailableFeatures: [],
+                connectionStage: null,
+                fixes: [],
+                lastConnection: null
             })
             verify(test.card !== null)
         }

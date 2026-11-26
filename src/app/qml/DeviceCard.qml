@@ -37,6 +37,9 @@ Card {
     required property bool watchOnly
     required property string problemDetail
     required property var unavailableFeatures
+    required property var connectionStage
+    required property var fixes
+    required property var lastConnection
     property bool featured: false
 
     readonly property var transports: ["device.transport.adb", "device.transport.wifi", "device.transport.auto"]
@@ -96,7 +99,15 @@ Card {
         return [card.meta, card.pictureText].filter(text => text !== "").join(" · ")
     }
     readonly property string watchText: card.watchOnly ? qsTr("Watch only, no control") : ""
-    readonly property string shownSummary: [card.summary, card.watchText].filter(text => text !== "").join(" · ")
+    readonly property int stageStep: card.connectionStage !== undefined && card.connectionStage !== null
+                                     ? card.connectionStage.step ?? -1 : -1
+    readonly property var fixList: card.fixes ?? []
+    readonly property string lastText: card.lastConnection !== undefined && card.lastConnection !== null
+                                       ? card.lastConnection.text ?? "" : ""
+    readonly property bool offline: card.lastText !== "" && !card.connected && card.stageStep < 0 && card.stage < 0
+                                    && !mirrorCommand.enabled
+    readonly property string shownSummary: [card.summary, card.watchText, card.offline ? card.lastText : ""]
+        .filter(text => text !== "").join(" · ")
     readonly property real stripHeight: Math.round(Math.min(card.width * 0.42, Theme.size.heroStrip))
 
     signal captureSettingsRequested()
@@ -550,7 +561,12 @@ Card {
                 model: [qsTr("adb tunnel"), qsTr("WiFi direct"), qsTr("Auto")]
                 currentIndex: card.transport
                 Accessible.name: qsTr("Connection")
-                onActivated: index => Commands.trigger(card.transports[index], card.serial)
+                onActivated: index => {
+                    if (card.connected)
+                        DeviceManager.switchTransport(card.serial, index)
+                    else
+                        Commands.trigger(card.transports[index], card.serial)
+                }
             }
 
             RowLayout {
@@ -589,10 +605,39 @@ Card {
             }
 
             ConnectionStepper {
+                objectName: "deviceStages"
                 Layout.fillWidth: true
-                visible: card.stage >= 0 && !card.isCapture && !card.isProvided
-                current: card.stage
-                failed: card.failed
+                visible: (card.stageStep >= 0 || card.stage >= 0) && !card.isCapture && !card.isProvided
+                         && !(card.connectionStage?.done ?? false)
+                current: card.stageStep >= 0 ? card.stageStep : card.stage
+                failed: card.stageStep >= 0 ? card.connectionStage.failed === true : card.failed
+
+                Binding on steps {
+                    when: card.stageStep >= 0 && (card.connectionStage.steps ?? []).length > 0
+                    value: card.connectionStage.steps
+                }
+            }
+
+            Flow {
+                objectName: "deviceFixes"
+                Layout.fillWidth: true
+                visible: card.fixList.length > 0
+                spacing: Theme.space.xs
+
+                Repeater {
+                    model: card.fixList
+
+                    delegate: Button {
+                        required property var modelData
+
+                        objectName: "deviceFix"
+                        small: true
+                        tone: modelData.kind === 2 ? "ghost" : "secondary"
+                        iconName: modelData.kind === 2 ? "circle-help" : "zap"
+                        text: modelData.title
+                        onClicked: DeviceManager.applyFix(card.serial, modelData.id)
+                    }
+                }
             }
 
             Item {
@@ -617,6 +662,16 @@ Card {
                     text: card.failed ? qsTr("Try again")
                           : card.isProvided ? qsTr("Control") : mirrorCommand.title
                     onClicked: mirrorCommand.trigger()
+                }
+
+                Button {
+                    objectName: "deviceReconnect"
+                    visible: card.offline
+                    small: true
+                    tone: "primary"
+                    iconName: "refresh-cw"
+                    text: qsTr("Reconnect")
+                    onClicked: DeviceManager.reconnectDevice(card.serial)
                 }
 
                 Button {

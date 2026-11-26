@@ -141,6 +141,22 @@ Item {
             compare(headings[1].visible, true)
         }
 
+        function test_N64_searchingListsOnlyTheConversationsThatMatch() {
+            AiChats.recent = [
+                { id: "a", title: "Recoil profile", updated: new Date(), today: true },
+                { id: "b", title: "Why the phone drops", updated: new Date(2026, 0, 2, 9, 15), today: false }
+            ]
+            const window = makeWindow()
+            const search = findChild(window.contentItem, "aiWindowSearch")
+            verify(search !== null)
+            search.text = "phone"
+            tryVerify(() => test.childrenNamed(window.contentItem, "aiWindowRecentRow").length === 1)
+            const rows = test.childrenNamed(window.contentItem, "aiWindowRecentRow")
+            compare(rows[0].modelData.id, "b")
+            search.text = ""
+            tryVerify(() => test.childrenNamed(window.contentItem, "aiWindowRecentRow").length === 2)
+        }
+
         function test_R11_theSeparateWindowPinsItselfAndGoesBackToTheMainWindow() {
             const window = makeWindow()
             const pin = findChild(window.contentItem, "aiWindowPin")
