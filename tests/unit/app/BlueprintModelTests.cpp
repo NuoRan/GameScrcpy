@@ -2285,12 +2285,12 @@ TEST_CASE("R12: a state's own transition log still lists what moved it there")
     model.setDocument(&text);
     REQUIRE(model.ready());
     model.setPage(QStringLiteral("m1"));
-    model.setSelection({QStringLiteral("n3")});
+    model.setSelection({QStringLiteral("n2")});
 
     model.machineState(QStringLiteral("m1"), QStringLiteral("Idle"), QString(), 1000.0);
     model.machineState(QStringLiteral("m1"), QStringLiteral("Firing"), QStringLiteral("saw the target"), 2000.0);
 
-    CHECK(model.selection() == QStringList{QStringLiteral("n3")});
+    CHECK(model.selection() == QStringList{QStringLiteral("n2")});
     const QVariantMap details = model.details();
     QVariantList texts;
     bool foundLog = false;

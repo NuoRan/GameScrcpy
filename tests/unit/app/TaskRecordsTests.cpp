@@ -4,6 +4,7 @@
 #include <doctest/doctest.h>
 
 #include <QColor>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QImage>
@@ -56,7 +57,7 @@ TEST_CASE("R12: a run records every step with its name and a picture of that mom
     QTemporaryDir root;
     REQUIRE(root.isValid());
     TaskRecords records(pathOf(root));
-    const qint64 at = 1'790'000'000'000;
+    const qint64 at = QDateTime::currentMSecsSinceEpoch();
     const QString run = startRun(records, QStringLiteral("farm"), at);
     REQUIRE_FALSE(run.isEmpty());
 
@@ -108,9 +109,13 @@ TEST_CASE("R12: records older than the days kept are removed when they open, and
 {
     QTemporaryDir root;
     REQUIRE(root.isValid());
-    const qint64 now = 1'790'000'000'000;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
     {
         TaskRecords records(pathOf(root));
+        TaskRetention generous;
+        generous.mode = QStringLiteral("days");
+        generous.days = 3650;
+        records.setRetention(generous, now);
         const QString old = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
                                           QStringLiteral("A"), now - 40 * kDay);
         REQUIRE_FALSE(old.isEmpty());
@@ -136,7 +141,7 @@ TEST_CASE("R12: a run still going is not removed by the expiry pass")
 {
     QTemporaryDir root;
     REQUIRE(root.isValid());
-    const qint64 now = 1'790'000'000'000;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
     TaskRecords records(pathOf(root));
     const QString old = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
                                       QStringLiteral("A"), now - 40 * kDay);
@@ -152,7 +157,7 @@ TEST_CASE("R12: keeping a number of runs drops the oldest of each task")
 {
     QTemporaryDir root;
     REQUIRE(root.isValid());
-    const qint64 now = 1'790'000'000'000;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
     TaskRecords records(pathOf(root));
     for (int i = 0; i < 4; ++i) {
         const QString run = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
@@ -177,11 +182,12 @@ TEST_CASE("R12: the old run history file is still read, and clearing a task drop
     REQUIRE(root.isValid());
     const std::filesystem::path tasks = pathOf(root) / "tasks";
     std::filesystem::create_directories(tasks);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
     {
         std::ofstream file(tasks.parent_path() / "task-history.json");
-        file << R"([{"task":"farm","name":"Farm","phone":"Demo","result":"done","whenMs":1790000000000,)"
-             << R"("durationMs":4200},{"task":"check-in","name":"Check-in","result":"missed",)"
-             << R"("whenMs":1790000005000,"durationMs":0}])";
+        file << R"([{"task":"farm","name":"Farm","phone":"Demo","result":"done","whenMs":)" << now - 10'000
+             << R"(,"durationMs":4200},{"task":"check-in","name":"Check-in","result":"missed","whenMs":)"
+             << now - 5'000 << R"(,"durationMs":0}])";
     }
     const TaskLibrary library(tasks);
     REQUIRE(library.tasks().isEmpty());
@@ -196,7 +202,7 @@ TEST_CASE("R12: the old run history file is still read, and clearing a task drop
               .isEmpty());
 
     const QString run = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
-                                      QStringLiteral("A"), 1'790'001'000'000);
+                                      QStringLiteral("A"), now - 1'000);
     records.end(run, QStringLiteral("done"), {}, {}, {}, {});
     CHECK(records.clearTask(QStringLiteral("farm")));
     CHECK(records.summariesOf(QStringLiteral("farm")).isEmpty());

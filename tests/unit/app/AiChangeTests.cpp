@@ -29,7 +29,7 @@ const QString kBefore = QStringLiteral(R"({
     {"id": "fire", "name": "Fire", "type": "tap", "anchor": "center", "offset": [0.2, 0.0],
      "inputs": {"press": "Mouse.Left"}},
     {"id": "crouch", "name": "Crouch", "type": "hold", "anchor": "center", "offset": [-0.2, 0.0],
-     "inputs": {"press": "C"}}
+     "inputs": {"press": "KeyC"}}
   ],
   "vars": []
 })");
@@ -43,7 +43,7 @@ const QString kAfter = QStringLiteral(R"({
     {"id": "fire", "name": "Fire", "type": "turbo", "anchor": "center", "offset": [0.2, 0.0],
      "inputs": {"press": "Mouse.Left"}, "rateHz": 12},
     {"id": "crouch", "name": "Crouch", "type": "hold", "anchor": "center", "offset": [-0.2, 0.0],
-     "inputs": {"press": "C"}},
+     "inputs": {"press": "KeyC"}},
     {"id": "jump", "name": "Jump", "type": "tap", "anchor": "center", "offset": [0.0, 0.3],
      "inputs": {"press": "Space"}}
   ],
@@ -134,7 +134,7 @@ TEST_CASE("R12: a change preview marks the keys it adds, changes and removes, wi
     CHECK(byId.at(u"fire"_s).value(u"x"_s).toDouble() < 0.63);
     CHECK(byId.at(u"fire"_s).value(u"y"_s).toDouble() > 0.49);
     CHECK(byId.at(u"crouch"_s).value(u"state"_s).toString() == u"same");
-    CHECK(byId.at(u"crouch"_s).value(u"inputs"_s).toStringList() == QStringList{u"C"_s});
+    CHECK(byId.at(u"crouch"_s).value(u"inputs"_s).toStringList() == QStringList{u"KeyC"_s});
     CHECK(byId.at(u"jump"_s).value(u"state"_s).toString() == u"added");
     CHECK(byId.at(u"jump"_s).value(u"inputs"_s).toStringList() == QStringList{u"Space"_s});
     CHECK(byId.at(u"fire"_s).value(u"inputs"_s).toStringList() == QStringList{u"Mouse.Left"_s});

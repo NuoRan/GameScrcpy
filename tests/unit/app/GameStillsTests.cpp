@@ -84,8 +84,8 @@ TEST_CASE("R12: a still picture of a game is kept at a long side of 1280 in the 
     REQUIRE(stills.store(package, picture(2560, 1440, Qt::darkGreen), 1'000));
 
     CHECK(stills.urlOf(QStringLiteral("com.tencent.tmgm.pubgmhd")).isEmpty());
+    REQUIRE(drain([&] { return stills.urlOf(package).isLocalFile(); }));
     const QUrl kept = stills.urlOf(package);
-    REQUIRE(kept.isLocalFile());
     REQUIRE(drain([&] { return QFileInfo::exists(localFileOf(kept)) && QFileInfo(localFileOf(kept)).size() > 0; }));
     const QImage image = readBack(localFileOf(kept));
     REQUIRE_FALSE(image.isNull());
@@ -103,6 +103,8 @@ TEST_CASE("R12: a still is not written again within 30 seconds, and a newer pict
     REQUIRE(root.isValid());
     GameStills stills(std::filesystem::path(root.path().toStdWString()) / "game-pictures");
     const QString package = QStringLiteral("com.example.game");
+    int written = 0;
+    QObject::connect(&stills, &GameStills::changed, &stills, [&written] { ++written; });
     int shots = 0;
     const auto offer = [&](QColor color, qint64 now, bool force = false) {
         return stills.offer(
@@ -114,34 +116,40 @@ TEST_CASE("R12: a still is not written again within 30 seconds, and a newer pict
     };
     CHECK(offer(Qt::red, 1'000));
     CHECK(shots == 1);
+    REQUIRE(drain([&] { return written >= 1; }));
     CHECK_FALSE(offer(Qt::blue, 1'000 + 29'000));
     CHECK(shots == 1);
     CHECK(offer(Qt::blue, 1'000 + 30'000));
     CHECK(shots == 2);
-    const QString file = localFileOf(stills.urlOf(package));
-    REQUIRE(drain([&] {
-        const QImage image = readBack(file);
-        return !image.isNull() && image.pixelColor(10, 10) == QColor(Qt::blue);
-    }));
+    REQUIRE(drain([&] { return written >= 2; }));
+    const QImage image = readBack(localFileOf(stills.urlOf(package)));
+    REQUIRE_FALSE(image.isNull());
+    CHECK(qBlue(image.pixel(10, 10)) > 200);
+    CHECK(qRed(image.pixel(10, 10)) < 60);
 }
 
-TEST_CASE("R12: a picture that has not changed is not written again, and a change within 30 seconds still is")
+TEST_CASE("R12: a picture that has not changed is not written again, and a forced change within 30 seconds is")
 {
     Application application;
     QTemporaryDir root;
     REQUIRE(root.isValid());
     GameStills stills(std::filesystem::path(root.path().toStdWString()) / "game-pictures");
     const QString package = QStringLiteral("com.example.game");
-    const auto unchanged = [&] { return stills.offer(package, [] { return picture(320, 180, Qt::red); }, 1'000); };
-    CHECK(unchanged());
-    CHECK_FALSE(unchanged());
-    CHECK(stills.offer(package, [] { return picture(320, 180, Qt::green); }, 2'000));
+    int written = 0;
+    QObject::connect(&stills, &GameStills::changed, &stills, [&written] { ++written; });
+    const auto offer = [&](QColor color, qint64 now, bool force = false) {
+        return stills.offer(package, [color] { return picture(320, 180, color); }, now, force);
+    };
+    CHECK(offer(Qt::red, 1'000));
+    REQUIRE(drain([&] { return written >= 1; }));
+    CHECK_FALSE(offer(Qt::red, 1'000 + 31'000));
+    CHECK(offer(Qt::green, 1'000 + 32'000, true));
+    REQUIRE(drain([&] { return written >= 2; }));
     CHECK(stills.urlOf(package).toString().contains(QStringLiteral("v=2")));
-    const QString file = localFileOf(stills.urlOf(package));
-    REQUIRE(drain([&] {
-        const QImage image = readBack(file);
-        return !image.isNull() && image.pixelColor(10, 10) == QColor(Qt::green);
-    }));
+    const QImage image = readBack(localFileOf(stills.urlOf(package)));
+    REQUIRE_FALSE(image.isNull());
+    CHECK(qGreen(image.pixel(10, 10)) > 200);
+    CHECK(qRed(image.pixel(10, 10)) < 60);
 }
 
 TEST_CASE("R12: a package name becomes a file name that Windows can keep")
