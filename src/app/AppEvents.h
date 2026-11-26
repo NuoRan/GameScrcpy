@@ -40,8 +40,8 @@ enum class AppTopic : std::uint8_t {
     SettingsChanged
 };
 
-inline constexpr std::array<std::string_view, 5> kPublicSettings{
-    "general.language", "appearance.theme", "appearance.accent", "appearance.reducedMotion",
+inline constexpr std::array<std::string_view, 6> kPublicSettings{
+    "general.language", "appearance.theme", "appearance.style", "appearance.accent", "appearance.reducedMotion",
     "appearance.reducedTransparency"};
 
 [[nodiscard]] QString appTopicName(AppTopic topic);

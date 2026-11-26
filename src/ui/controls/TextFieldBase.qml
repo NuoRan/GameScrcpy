@@ -1,6 +1,9 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Templates as T
 import GameScrcpy.Theme
+import GameScrcpy.Icons
 
 T.TextField {
     id: control
@@ -8,6 +11,8 @@ T.TextField {
     property string prefix
     property string suffix
     property string errorText
+    property string iconName
+    property var keys: []
     property bool mono: false
     property bool dense: false
     property bool bare: false
@@ -15,13 +20,17 @@ T.TextField {
 
     readonly property bool hasError: errorText !== ""
     readonly property real messageHeight: hasError && showsMessage ? message.implicitHeight + Theme.space.xs : 0
-    readonly property int edge: dense ? Theme.space.sm : Theme.space.md
+    readonly property int edge: bare ? 0 : Theme.size.fieldPadding
+    readonly property real leadWidth: (iconName !== "" ? Theme.size.icon + Theme.space.sm : 0)
+                                      + (prefix !== "" ? lead.implicitWidth + Theme.space.sm : 0)
+    readonly property real trailWidth: (suffix !== "" ? unit.implicitWidth + Theme.space.sm : 0)
+                                       + (keys.length > 0 ? keyRow.implicitWidth + Theme.space.sm : 0)
 
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
                             contentWidth + leftPadding + rightPadding)
-    implicitHeight: Theme.size.control + messageHeight
-    leftPadding: edge + (prefix !== "" ? lead.implicitWidth + (dense ? Theme.space.xs : Theme.space.sm) : 0)
-    rightPadding: edge + (suffix !== "" ? unit.implicitWidth + (dense ? Theme.space.xs : Theme.space.sm) : 0)
+    implicitHeight: (dense ? Theme.size.fieldSmall : Theme.size.field) + messageHeight
+    leftPadding: edge + leadWidth
+    rightPadding: edge + trailWidth
     topPadding: 0
     bottomPadding: messageHeight
     bottomInset: messageHeight
@@ -33,16 +42,9 @@ T.TextField {
     placeholderTextColor: Theme.colors.textTertiary
     selectionColor: Theme.colors.accentLine
     selectedTextColor: Theme.colors.textPrimary
-    font.pixelSize: mono ? Theme.type.mono.size : Theme.type.label.size
+    font: control.mono ? Theme.type.mono.font : control.dense ? Theme.type.small.font : Theme.type.text13.font
 
     Accessible.description: errorText
-
-    Binding {
-        target: control
-        property: "font.family"
-        value: Theme.type.monoFamily
-        when: control.mono
-    }
 
     background: FieldFrame {
         implicitWidth: Theme.size.fieldWidth
@@ -50,6 +52,14 @@ T.TextField {
         error: control.hasError
         hovered: control.hovered
         bare: control.bare
+    }
+
+    Icon {
+        x: control.edge
+        y: (control.height - control.messageHeight - height) / 2
+        visible: control.iconName !== ""
+        name: control.iconName
+        color: Theme.colors.textTertiary
     }
 
     Text {
@@ -71,17 +81,12 @@ T.TextField {
 
         objectName: "prefix"
         visible: control.prefix !== ""
-        x: control.edge
+        x: control.edge + (control.iconName !== "" ? Theme.size.icon + Theme.space.sm : 0)
         y: (control.height - control.messageHeight - height) / 2
         textFormat: Text.PlainText
         text: control.prefix
-        font.pixelSize: control.dense ? Theme.type.label.size : control.font.pixelSize
+        font: control.font
         color: Theme.colors.textTertiary
-
-        Binding on font.family {
-            when: !control.dense
-            value: control.font.family
-        }
     }
 
     Text {
@@ -93,12 +98,26 @@ T.TextField {
         y: (control.height - control.messageHeight - height) / 2
         textFormat: Text.PlainText
         text: control.suffix
-        font.pixelSize: control.dense ? Theme.type.label.size : control.font.pixelSize
+        font: Theme.type.cap.font
         color: Theme.colors.textTertiary
+    }
 
-        Binding on font.family {
-            when: !control.dense
-            value: control.font.family
+    Row {
+        id: keyRow
+
+        x: control.width - control.edge - width - (control.suffix !== "" ? unit.width + Theme.space.sm : 0)
+        y: (control.height - control.messageHeight - height) / 2
+        visible: control.keys.length > 0
+        spacing: Theme.size.kbdGap
+
+        Repeater {
+            model: control.keys
+
+            delegate: Keycap {
+                required property string modelData
+
+                text: modelData
+            }
         }
     }
 
@@ -112,7 +131,7 @@ T.TextField {
         textFormat: Text.PlainText
         text: control.errorText
         color: Theme.colors.dangerText
-        font.pixelSize: Theme.type.caption.size
+        font: Theme.type.cap.font
         wrapMode: Text.Wrap
 
         Accessible.role: Accessible.StaticText

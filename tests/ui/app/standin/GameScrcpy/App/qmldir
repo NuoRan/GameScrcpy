@@ -41,8 +41,6 @@ CopyToMineDialog 1.0 CopyToMineDialog.qml
 ConvertMenuItems 1.0 ConvertMenuItems.qml
 ShortcutModel 1.0 ShortcutModel.qml
 UiPanelBlock 1.0 UiPanelBlock.qml
-Backdrop 1.0 Backdrop.qml
-singleton Backdrops 1.0 Backdrops.qml
 singleton PhoneSettings 1.0 PhoneSettings.qml
 singleton TaskRecords 1.0 TaskRecords.qml
 singleton PhoneFiles 1.0 PhoneFiles.qml

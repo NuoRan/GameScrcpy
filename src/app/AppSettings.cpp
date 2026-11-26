@@ -337,6 +337,20 @@ void AppSettings::setTheme(const QString& theme)
     }
 }
 
+QString AppSettings::style() const
+{
+    return nameOf(m_file.document().appearance.style, settings::kBackdropStyleNames);
+}
+
+void AppSettings::setStyle(const QString& style)
+{
+    if (const auto value = valueOf<settings::BackdropStyle>(style, settings::kBackdropStyleNames)) {
+        settings::Appearance appearance = m_file.document().appearance;
+        appearance.style = *value;
+        changeAppearance(appearance);
+    }
+}
+
 QString AppSettings::accent() const
 {
     return nameOf(m_file.document().appearance.accent, settings::kAccentNames);

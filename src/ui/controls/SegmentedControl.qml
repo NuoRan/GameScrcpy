@@ -10,6 +10,7 @@ T.Control {
 
     property var model: []
     property int currentIndex: 0
+    property bool small: false
     readonly property Item currentItem: {
         const items = row.children
         for (let index = 0; index < items.length; ++index) {
@@ -23,7 +24,7 @@ T.Control {
 
     function select(index: int) {
         const choice = Math.max(0, Math.min(index, segments.count - 1))
-        if (choice === currentIndex)
+        if (choice === currentIndex || !control.usable(choice))
             return
         activated(choice)
     }
@@ -44,12 +45,11 @@ T.Control {
 
     focusPolicy: Qt.StrongFocus
     hoverEnabled: true
-    padding: Theme.space.xxs
+    padding: Theme.size.segmentInset
     implicitWidth: implicitContentWidth + leftPadding + rightPadding
     implicitHeight: implicitContentHeight + topPadding + bottomPadding
     opacity: enabled ? 1 : Theme.disabledOpacity
-    font.pixelSize: Theme.type.label.size
-    font.weight: Font.Medium
+    font: control.small ? Theme.type.capMedium.font : Theme.type.smallMedium.font
 
     Accessible.role: Accessible.PageTabList
 
@@ -59,7 +59,7 @@ T.Control {
     background: Rectangle {
         id: well
 
-        radius: Theme.radius.md + control.padding
+        radius: Theme.radius.segment
         color: Theme.glass.well
         border.width: Theme.size.stroke
         border.color: Theme.glass.wellStroke
@@ -74,7 +74,7 @@ T.Control {
         implicitWidth: row.implicitWidth
         implicitHeight: row.implicitHeight
 
-        Rectangle {
+        Item {
             id: thumb
 
             objectName: "segmentedIndicator"
@@ -84,40 +84,54 @@ T.Control {
             x: target ? target.x : 0
             width: target ? target.width : 0
             height: row.height
-            radius: Theme.radius.md
-            color: Theme.glass.thumb
 
-            SoftShadow {
-                z: -1
+            Shadows {
                 anchors.fill: parent
-                radius: thumb.radius
-                color: Theme.glass.pillNear.color
-                blur: Theme.glass.pillNear.blur
-                offset: Theme.glass.pillNear.offset
+                radius: Theme.radius.segmentItem
+                specs: Theme.glass.controlShadow
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: -Theme.size.stroke
+                visible: !Theme.dark
+                radius: Theme.radius.segmentItem + Theme.size.stroke
+                color: "transparent"
+                border.width: Theme.size.stroke
+                border.color: Theme.glass.lightThumbEdge
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: Theme.radius.segmentItem
+                color: Theme.glass.thumb
+
+                Rectangle {
+                    x: Theme.radius.segmentItem / 2
+                    width: parent.width - Theme.radius.segmentItem
+                    height: Theme.size.stroke
+                    color: Theme.glass.glintSoft
+                }
             }
 
             Behavior on x {
-                enabled: !Theme.reducedMotion
-
-                SpringAnimation {
-                    spring: Theme.motion.springSnapStrength
-                    damping: Theme.motion.springSnapDamping
+                NumberAnimation {
+                    duration: Theme.motion.smooth
+                    easing.type: Easing.OutBack
+                    easing.overshoot: Theme.motion.overshoot
                 }
             }
             Behavior on width {
-                enabled: !Theme.reducedMotion
-
-                SpringAnimation {
-                    spring: Theme.motion.springSnapStrength
-                    damping: Theme.motion.springSnapDamping
+                NumberAnimation {
+                    duration: Theme.motion.smooth
+                    easing.type: Easing.OutBack
+                    easing.overshoot: Theme.motion.overshoot
                 }
             }
         }
 
         Row {
             id: row
-
-            spacing: Theme.space.xxs
 
             Repeater {
                 id: segments
@@ -133,16 +147,17 @@ T.Control {
                     readonly property bool plain: typeof modelData === "string"
                     readonly property string iconName: plain ? "" : modelData.icon ?? ""
                     readonly property color foreground: !enabled ? Theme.colors.textDisabled
-                                                        : selected || hovered ? Theme.colors.textPrimary
-                                                                              : Theme.colors.textSecondary
+                                                        : selected ? Theme.colors.textPrimary
+                                                                   : Theme.colors.textSecondary
 
                     enabled: plain || modelData.enabled !== false
                     text: plain ? modelData : modelData.text ?? ""
                     focusPolicy: Qt.NoFocus
                     hoverEnabled: true
-                    implicitHeight: Theme.size.segment
+                    implicitHeight: control.small ? Theme.size.segmentSmall : Theme.size.segment
                     implicitWidth: text === "" ? implicitHeight : implicitContentWidth + leftPadding + rightPadding
-                    horizontalPadding: text === "" ? 0 : Theme.space.md
+                    horizontalPadding: text === "" ? 0 : control.small ? Theme.size.segmentPaddingSmall
+                                                                        : Theme.size.segmentPadding
                     verticalPadding: 0
                     spacing: Theme.space.xs + Theme.space.xxs
                     font: control.font
@@ -168,7 +183,6 @@ T.Control {
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: segment.iconName !== ""
                                 name: segment.iconName
-                                size: Theme.size.iconSmall
                                 color: segment.foreground
                             }
 
@@ -184,8 +198,8 @@ T.Control {
                     }
 
                     background: StateLayer {
-                        radius: Theme.radius.md
-                        hovered: segment.hovered && !segment.selected
+                        radius: Theme.radius.segmentItem
+                        hovered: segment.hovered && !segment.selected && segment.enabled
                         pressed: segment.down && !segment.selected
                     }
                 }

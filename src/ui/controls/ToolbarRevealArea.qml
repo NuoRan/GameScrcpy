@@ -1,5 +1,7 @@
 import QtQuick
+import QtQuick.Templates as T
 import GameScrcpy.Theme
+import GameScrcpy.Icons
 
 Item {
     id: area
@@ -50,37 +52,78 @@ Item {
     }
 
     Rectangle {
-        id: grip
+        objectName: "dwellLine"
+        y: area.zoneTop
+        width: area.width
+        height: Theme.size.revealLine
+        visible: area.active && zoneHover.hovered && !area.holding
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
 
-        objectName: "grip"
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: area.zoneTop + Theme.space.xs + Theme.space.xxs
-        width: Theme.size.gripWidth
-        height: Theme.size.gripHeight
-        radius: height / 2
-        color: Theme.colors.grip
-        opacity: zoneHover.hovered && area.active && !area.holding && !area.toolbar.shown ? 1 : 0
-        visible: opacity > 0
-
-        Behavior on opacity {
-            NumberAnimation {
-                duration: Theme.motion.fast
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.standard
+            GradientStop {
+                position: 0
+                color: Theme.colors.accentClear
+            }
+            GradientStop {
+                position: 0.5
+                color: Theme.glass.revealGlow
+            }
+            GradientStop {
+                position: 1
+                color: Theme.colors.accentClear
             }
         }
     }
 
-    Item {
-        anchors.centerIn: grip
-        width: Theme.size.gripTargetWidth
-        height: Theme.size.gripTargetHeight
+    T.AbstractButton {
+        id: grip
 
-        HoverHandler {
-            enabled: area.active
-            onHoveredChanged: {
-                if (hovered && !area.holding && !area.cooling)
-                    area.toolbar.reveal()
+        objectName: "grip"
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: area.zoneTop
+        width: Theme.size.gripWidth
+        height: Theme.size.gripHeight
+        visible: area.active && !area.holding && !area.toolbar.shown
+        hoverEnabled: true
+        focusPolicy: Qt.NoFocus
+        text: qsTr("Show the toolbar")
+        Accessible.name: text
+        onClicked: area.toolbar.reveal()
+
+        background: Item {
+            Shadows {
+                anchors.fill: parent
+                radius: Theme.radius.grip
+                specs: Theme.glass.gripShadow
+            }
+
+            Item {
+                anchors.fill: parent
+                anchors.margins: -Theme.size.stroke
+                anchors.topMargin: 0
+                clip: true
+
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.topMargin: -Theme.radius.grip
+                    radius: Theme.radius.grip + Theme.size.stroke
+                    color: Theme.glass.gripEdge
+
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: Theme.size.stroke
+                        radius: Theme.radius.grip
+                        color: Theme.glass.grip
+                    }
+                }
+            }
+        }
+
+        contentItem: Item {
+            Icon {
+                anchors.centerIn: parent
+                name: "cd"
+                color: Theme.glass.onPictureText
             }
         }
     }

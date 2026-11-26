@@ -2,11 +2,12 @@ import QtQuick
 import GameScrcpy.Theme
 
 Item {
-    implicitWidth: Theme.size.stroke + 2 * Theme.space.xs
-    implicitHeight: Theme.size.toolbarButton
-
     property string tier: "always"
     property bool available: true
+    property bool capsule: true
+
+    implicitWidth: Theme.size.stroke + 2 * Theme.space.xs
+    implicitHeight: capsule ? Theme.size.capsuleButton : Theme.size.toolButton
 
     Accessible.role: Accessible.Separator
 
@@ -14,6 +15,6 @@ Item {
         anchors.centerIn: parent
         width: Theme.size.stroke
         height: Theme.size.toolbarSeparator
-        color: Theme.colors.strokeDefault
+        color: Theme.glass.divider
     }
 }

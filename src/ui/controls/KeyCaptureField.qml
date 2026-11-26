@@ -11,10 +11,10 @@ T.Control {
     property var keys: []
     property string placeholderText: qsTr("Click, then press a key")
     property string conflictText
+    property string changeText: qsTr("Change")
     property bool clearable: true
     readonly property bool capturing: internal.capturing
     readonly property bool bound: keys.length > 0
-    readonly property real messageHeight: conflictText !== "" ? message.implicitHeight + Theme.space.xs : 0
 
     signal keyCaptured(int key, int nativeScanCode, int modifiers)
     signal mouseCaptured(int button, int modifiers)
@@ -33,8 +33,8 @@ T.Control {
         internal.pendingKey = 0
     }
 
-    implicitWidth: Theme.size.fieldWidth
-    implicitHeight: Theme.size.control + messageHeight
+    implicitWidth: control.capturing ? Theme.size.keyCaptureWidth : idle.implicitWidth
+    implicitHeight: Theme.size.field
     padding: 0
     focusPolicy: Qt.StrongFocus
     hoverEnabled: true
@@ -65,6 +65,10 @@ T.Control {
         event.accepted = true
         if (event.isAutoRepeat)
             return
+        if (event.key === Qt.Key_Escape && event.modifiers === Qt.NoModifier) {
+            control.cancel()
+            return
+        }
         if (internal.isModifier(event.key)) {
             internal.pendingKey = event.key
             internal.pendingScanCode = event.nativeScanCode
@@ -106,50 +110,15 @@ T.Control {
     }
 
     background: FieldFrame {
-        implicitWidth: Theme.size.fieldWidth
-        height: Theme.size.control
-        focused: control.capturing || control.visualFocus
-        warning: control.conflictText !== ""
-        hovered: area.containsMouse
-    }
-
-    Rectangle {
-        objectName: "capturePulse"
-        width: control.width
-        height: Theme.size.control
-        radius: Theme.radius.md
-        color: "transparent"
-        border.width: Theme.size.focusRing
-        border.color: Theme.colors.accent
-        visible: control.capturing && !Theme.reducedMotion
-        opacity: Theme.disabledOpacity
-
-        SequentialAnimation on opacity {
-            running: control.capturing && !Theme.reducedMotion
-            loops: Animation.Infinite
-
-            NumberAnimation {
-                from: Theme.disabledOpacity
-                to: 1
-                duration: Theme.motion.pulse / 2
-                easing.type: Easing.InOutSine
-            }
-
-            NumberAnimation {
-                from: 1
-                to: Theme.disabledOpacity
-                duration: Theme.motion.pulse / 2
-                easing.type: Easing.InOutSine
-            }
-        }
+        visible: control.capturing
+        focused: true
     }
 
     Item {
         id: face
 
         objectName: "keyCaptureFace"
-        width: control.width
-        height: Theme.size.control
+        anchors.fill: parent
 
         MouseArea {
             id: area
@@ -187,150 +156,138 @@ T.Control {
             }
         }
 
-        Item {
-            id: caps
+        Row {
+            id: idle
 
-            objectName: "keyCaps"
-            visible: !control.capturing && control.bound
-            x: Theme.space.sm
-            width: end.x - x - Theme.space.xs
-            height: parent.height
-            clip: true
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !control.capturing
+            spacing: Theme.space.sm
+
+            Chip {
+                objectName: "keyConflict"
+                anchors.verticalCenter: parent.verticalCenter
+                visible: control.conflictText !== ""
+                tone: "warn"
+                iconName: "alert"
+                text: control.conflictText
+            }
 
             Row {
+                id: caps
+
+                objectName: "keyCaps"
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.space.xs
+                visible: control.bound
+                spacing: Theme.size.kbdGap
 
                 Repeater {
                     model: control.keys
 
-                    delegate: Row {
-                        id: cap
-
+                    delegate: Keycap {
                         required property var modelData
-                        required property int index
 
-                        spacing: Theme.space.xs
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: cap.index > 0
-                            textFormat: Text.PlainText
-                            text: "+"
-                            color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.micro.size
-                        }
-
-                        Keycap {
-                            anchors.verticalCenter: parent.verticalCenter
-                            large: true
-                            text: cap.modelData.text
-                            iconName: cap.modelData.mouse === true ? "mouse" : ""
-                        }
+                        text: modelData.text
+                        iconName: modelData.mouse === true && modelData.text === "" ? "mouse" : ""
                     }
                 }
             }
-        }
 
-        Text {
-            objectName: "keyPlaceholder"
-            visible: !control.capturing && !control.bound
-            x: Theme.space.md
-            width: end.x - x - Theme.space.xs
-            anchors.verticalCenter: parent.verticalCenter
-            textFormat: Text.PlainText
-            text: control.placeholderText
-            elide: Text.ElideRight
-            color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.label.size
+            Text {
+                objectName: "keyPlaceholder"
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !control.bound
+                textFormat: Text.PlainText
+                text: control.placeholderText
+                color: Theme.colors.textTertiary
+                font: Theme.type.cap.font
+            }
+
+            Button {
+                objectName: "keyCaptureChange"
+                anchors.verticalCenter: parent.verticalCenter
+                tone: "ghost"
+                tiny: true
+                text: control.changeText
+                focusPolicy: Qt.NoFocus
+                onClicked: control.begin()
+            }
         }
 
         Row {
             visible: control.capturing
-            x: Theme.space.md
-            width: end.x - x - Theme.space.xs
+            x: Theme.size.fieldPadding
+            width: parent.width - x - end.width - Theme.size.fieldPadding
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.space.sm
+            spacing: Theme.space.xs + Theme.space.xxs
 
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
-                width: Theme.space.sm
+                width: Theme.size.railDot
                 height: width
                 radius: width / 2
                 color: Theme.colors.accent
-
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: parent.width + 2 * Theme.size.fieldGlow
-                    height: width
-                    radius: width / 2
-                    z: -1
-                    color: Theme.colors.accentRing
-                }
             }
 
             Text {
                 id: waiting
 
                 anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - Theme.space.sm - parent.spacing
+                width: parent.width - Theme.size.railDot - parent.spacing
                 textFormat: Text.PlainText
-                text: qsTr("Waiting for a key…")
+                text: qsTr("Press the new shortcut…")
                 elide: Text.ElideRight
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.label.size
+                font: Theme.type.text13.font
             }
         }
 
-        Item {
+        T.AbstractButton {
             id: end
 
-            readonly property real inset: (Theme.size.control - Theme.size.controlSmall) / 2
-
-            x: parent.width - width - inset
-            width: endButton.visible ? endButton.width : Theme.size.iconSmall + Theme.space.sm
-            height: parent.height
-
-            Icon {
-                anchors.centerIn: parent
-                visible: !endButton.visible
-                name: "keyboard"
-                size: Theme.size.iconSmall
-                color: Theme.colors.textTertiary
+            objectName: "keyCaptureEnd"
+            anchors.right: parent.right
+            anchors.rightMargin: control.capturing ? Theme.size.fieldPadding : -width - Theme.space.xs
+            anchors.verticalCenter: parent.verticalCenter
+            visible: control.capturing || (control.bound && control.clearable && (area.containsMouse || hovered))
+            hoverEnabled: true
+            focusPolicy: Qt.NoFocus
+            implicitWidth: control.capturing ? stop.implicitWidth : Theme.size.buttonTiny
+            implicitHeight: Theme.size.buttonTiny
+            text: control.capturing ? qsTr("Stop waiting") : qsTr("Remove the key")
+            Accessible.name: text
+            onClicked: {
+                if (control.capturing)
+                    control.cancel()
+                else
+                    control.cleared()
             }
 
-            Button {
-                id: endButton
+            contentItem: Item {
+                Text {
+                    id: stop
 
-                objectName: "keyCaptureEnd"
-                anchors.centerIn: parent
-                visible: control.capturing || (control.bound && control.clearable)
-                small: true
-                tone: "ghost"
-                iconName: "x"
-                focusPolicy: Qt.NoFocus
-                toolTip: control.capturing ? qsTr("Stop waiting") : qsTr("Remove the key")
-                onClicked: {
-                    if (control.capturing)
-                        control.cancel()
-                    else
-                        control.cleared()
+                    anchors.centerIn: parent
+                    visible: control.capturing
+                    textFormat: Text.PlainText
+                    text: qsTr("Esc to cancel")
+                    color: end.hovered ? Theme.colors.textSecondary : Theme.colors.textTertiary
+                    font: Theme.type.cap.font
+                }
+
+                Icon {
+                    anchors.centerIn: parent
+                    visible: !control.capturing
+                    name: "x"
+                    size: Theme.size.iconSmall
+                    color: end.hovered ? Theme.colors.textPrimary : Theme.colors.textTertiary
                 }
             }
+
+            background: Rectangle {
+                radius: Theme.radius.sm
+                color: !control.capturing && end.hovered ? Theme.colors.stateHover : "transparent"
+            }
         }
-    }
-
-    Text {
-        id: message
-
-        objectName: "keyConflict"
-        visible: control.conflictText !== ""
-        y: Theme.size.control + Theme.space.xs
-        width: control.width
-        textFormat: Text.PlainText
-        text: control.conflictText
-        color: Theme.colors.warningText
-        font.pixelSize: Theme.type.caption.size
-        wrapMode: Text.Wrap
     }
 }

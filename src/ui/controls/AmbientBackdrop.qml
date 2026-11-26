@@ -1,239 +1,106 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Effects
-import QtQuick.Shapes
 import GameScrcpy.Theme
 import "Ambience.js" as Ambience
 
 Item {
     id: backdrop
 
-    property string kind: "studio"
-    property url source
-    property rect screenRect
-    property real brightest: -1
+    property real seed: BackdropClock.seed
+    property real time: BackdropClock.now()
 
     readonly property bool solid: Theme.reducedTransparency
-    readonly property bool wallpaper: kind === "wallpaper"
-    readonly property bool pictured: !solid && (kind === "phone" || kind === "wallpaper") && source.toString() !== ""
-    readonly property bool showing: !solid && plates.some(plate => plate.opacity >= 1)
-    readonly property real boost: {
-        if (!Theme.dark)
-            return 0
-        const glass = Theme.glass
-        const shade = wallpaper ? glass.shadeWallpaper : glass.shadePicture
-        const stops = wallpaper ? glass.shadeWallpaperStops : glass.shadePictureStops
-        const light = pictured ? brightest : -1
-        const needed = Math.max(
-            Ambience.shadeFloor(light, shade, [glass.island], Theme.colors.textTertiary, contrastTarget),
-            Ambience.shadeFloor(light, shade, [glass.island, glass.card], Theme.colors.textTertiary, contrastTarget))
-        return Math.max(0, needed - stops[1])
-    }
-    readonly property real contrastTarget: 4.5
-    readonly property var plates: [first, second]
-    readonly property rect place: {
-        if (backdrop.wallpaper && backdrop.screenRect.width > 0 && backdrop.Window.window !== null)
-            return Qt.rect(backdrop.screenRect.x - backdrop.Window.window.x, backdrop.screenRect.y - backdrop.Window.window.y,
-                           backdrop.screenRect.width, backdrop.screenRect.height)
-        const bleedX = backdrop.width * Theme.size.ambientBleed
-        const bleedY = backdrop.height * Theme.size.ambientBleed
-        return Qt.rect(-bleedX, -bleedY, backdrop.width + 2 * bleedX, backdrop.height + 2 * bleedY)
-    }
-    property int front: 0
-    property string wanted
+    readonly property bool still: Theme.reducedMotion || BackdropClock.fixed
+    readonly property real stillTime: BackdropClock.fixed ? BackdropClock.fixedTime : 0
+    readonly property real at: still ? stillTime : time
+    readonly property Window window: backdrop.Window.window
+    readonly property bool covered: BackdropClock.revision >= 0 && BackdropClock.covered(backdrop.window)
+    readonly property bool shown: window !== null && window.visible && window.visibility !== Window.Minimized
+                                  && window.visibility !== Window.Hidden && !covered
+    readonly property bool moving: !solid && !still && shown
+    readonly property var scene: Ambience.scene(Theme.glass.backdropTheme, Theme.style, Theme.glass.backdropPalette,
+                                                Theme.glass.backdropShade, backdrop.seed)
+    readonly property var blobs: Ambience.blobsAt(backdrop.scene, backdrop.at)
 
-    function present() {
-        if (!backdrop.pictured) {
-            first.shown = false
-            second.shown = false
-            return
-        }
-        const address = backdrop.source.toString()
-        const current = backdrop.plates[backdrop.front]
-        if (current.source.toString() === address) {
-            current.shown = current.ready
-            return
-        }
-        const back = backdrop.plates[1 - backdrop.front]
-        backdrop.wanted = address
-        back.source = backdrop.source
-        if (back.ready)
-            backdrop.swap(back)
+    function place(index: int): vector4d {
+        const blob = backdrop.blobs[index]
+        return blob === undefined ? Qt.vector4d(0, 0, 1, 1) : Qt.vector4d(blob.x, blob.y, blob.rx, blob.ry)
     }
 
-    function swap(plate: Plate) {
-        if (!backdrop.pictured || plate.source.toString() !== backdrop.wanted)
-            return
-        backdrop.front = plate === first ? 0 : 1
-        plate.shown = true
-        backdrop.plates[1 - backdrop.front].shown = false
+    function turn(index: int): vector4d {
+        const blob = backdrop.blobs[index]
+        return blob === undefined ? Qt.vector4d(1, 0, 0, 0) : Qt.vector4d(blob.cos, blob.sin, blob.a, 0)
+    }
+
+    function tint(index: int): vector4d {
+        const blob = backdrop.blobs[index]
+        return blob === undefined ? Qt.vector4d(0, 0, 0, 0) : Qt.vector4d(blob.c[0], blob.c[1], blob.c[2], 0)
+    }
+
+    function colorAt(x: real, y: real): var {
+        return Ambience.colorAt(backdrop.scene, backdrop.blobs, x, y, backdrop.height > 0 ? backdrop.width / backdrop.height : 1)
     }
 
     clip: true
-    onSourceChanged: present()
-    onPicturedChanged: present()
 
     Rectangle {
+        objectName: "solidBackdrop"
         anchors.fill: parent
+        visible: backdrop.solid
         color: Theme.glass.base
     }
 
-    Item {
-        objectName: "studioLight"
+    ShaderEffect {
+        id: light
+
+        readonly property var shade: backdrop.scene.shade
+
+        objectName: "drawnBackdrop"
         anchors.fill: parent
-        visible: !backdrop.solid && backdrop.kind !== "solid" && !backdrop.showing
+        visible: !backdrop.solid
+        blending: false
+        fragmentShader: "shaders/backdrop.frag.qsb"
 
-        Glow {
-            at: Theme.glass.studioBaseAt
-            inner: Theme.glass.studioBase
-            outer: Theme.glass.studioEdge
-            reach: 1
-        }
-
-        Glow {
-            at: Theme.glass.studioKeyAt
-            inner: Theme.glass.studioKey
-            outer: Theme.glass.studioClear
-            reach: Theme.glass.studioReach
-        }
-
-        Glow {
-            at: Theme.glass.studioWarmAt
-            inner: Theme.glass.studioWarm
-            outer: Theme.glass.studioWarmClear
-            reach: Theme.glass.studioReach
-        }
+        property real aspect: backdrop.height > 0 ? backdrop.width / backdrop.height : 1
+        property real grain: backdrop.at % 61
+        property vector4d base: Qt.vector4d(backdrop.scene.base[0], backdrop.scene.base[1], backdrop.scene.base[2], 1)
+        property vector4d shadeTone: shade === null ? Qt.vector4d(0, 0, 0, 0)
+                                                    : Qt.vector4d(shade.color[0], shade.color[1], shade.color[2], 1)
+        property vector4d shadeAt: shade === null ? Qt.vector4d(0, 0.5, 1, 0)
+                                                  : Qt.vector4d(shade.stops[0][0], shade.stops[1][0], shade.stops[2][0], 0)
+        property vector4d shadeValue: shade === null ? Qt.vector4d(0, 0, 0, 0)
+                                                     : Qt.vector4d(shade.stops[0][1], shade.stops[1][1], shade.stops[2][1], 1)
+        property vector4d place0: backdrop.place(0)
+        property vector4d turn0: backdrop.turn(0)
+        property vector4d tint0: backdrop.tint(0)
+        property vector4d place1: backdrop.place(1)
+        property vector4d turn1: backdrop.turn(1)
+        property vector4d tint1: backdrop.tint(1)
+        property vector4d place2: backdrop.place(2)
+        property vector4d turn2: backdrop.turn(2)
+        property vector4d tint2: backdrop.tint(2)
+        property vector4d place3: backdrop.place(3)
+        property vector4d turn3: backdrop.turn(3)
+        property vector4d tint3: backdrop.tint(3)
+        property vector4d place4: backdrop.place(4)
+        property vector4d turn4: backdrop.turn(4)
+        property vector4d tint4: backdrop.tint(4)
+        property vector4d place5: backdrop.place(5)
+        property vector4d turn5: backdrop.turn(5)
+        property vector4d tint5: backdrop.tint(5)
     }
 
-    Plate {
-        id: first
-    }
-
-    Plate {
-        id: second
-    }
-
-    Rectangle {
-        anchors.fill: parent
-        visible: !backdrop.solid && (first.opacity > 0 || second.opacity > 0)
-        gradient: Gradient {
-            GradientStop {
-                position: 0
-                color: Theme.glass.shadeAt(backdrop.wallpaper, 0, backdrop.boost)
-            }
-            GradientStop {
-                position: 0.48
-                color: Theme.glass.shadeAt(backdrop.wallpaper, 1, backdrop.boost)
-            }
-            GradientStop {
-                position: 1
-                color: Theme.glass.shadeAt(backdrop.wallpaper, 2, backdrop.boost)
-            }
+    FrameAnimation {
+        running: backdrop.moving
+        onRunningChanged: {
+            if (running)
+                backdrop.time = BackdropClock.now()
         }
-    }
-
-    component Plate: Item {
-        id: plate
-
-        property url source
-        property bool shown: false
-        readonly property bool ready: picture.status === Image.Ready
-
-        anchors.fill: parent
-        opacity: shown ? 1 : 0
-        visible: opacity > 0
-        onReadyChanged: {
-            if (plate.ready)
-                backdrop.swap(plate)
-        }
-
-        Behavior on opacity {
-            NumberAnimation {
-                duration: Theme.motion.ambientFade
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.standard
-            }
-        }
-
-        Item {
-            x: backdrop.place.x
-            y: backdrop.place.y
-            width: Theme.size.ambientSample
-            height: backdrop.place.width > 0 ? Math.round(width * backdrop.place.height / backdrop.place.width) : 0
-            transformOrigin: Item.TopLeft
-            scale: backdrop.place.width / width
-            layer.enabled: true
-            layer.smooth: true
-            layer.effect: MultiEffect {
-                autoPaddingEnabled: false
-                blurEnabled: true
-                blur: Theme.glass.ambientBlurLevel
-                blurMax: Theme.size.ambientBlur
-                saturation: Theme.glass.ambientSaturation
-                brightness: Theme.glass.ambientBrightness
-            }
-
-            Image {
-                id: picture
-
-                anchors.fill: parent
-                source: plate.source
-                asynchronous: true
-                cache: false
-                smooth: true
-                fillMode: backdrop.wallpaper ? Image.Stretch : Image.PreserveAspectCrop
-                sourceSize.width: 2 * Theme.size.ambientSample
-            }
-        }
-    }
-
-    component Glow: Shape {
-        id: glow
-
-        required property var at
-        required property color inner
-        required property color outer
-        required property real reach
-        readonly property real centerX: at[0] * width
-        readonly property real centerY: at[1] * height
-        readonly property real radiusX: Math.max(1, at[2] * width)
-        readonly property real radiusY: Math.max(1, at[3] * height)
-        readonly property real squash: radiusY / radiusX
-
-        anchors.fill: parent
-        transform: Scale {
-            origin.x: glow.centerX
-            origin.y: glow.centerY
-            yScale: glow.squash
-        }
-
-        ShapePath {
-            strokeWidth: -1
-            strokeColor: "transparent"
-            fillGradient: RadialGradient {
-                centerX: glow.centerX
-                centerY: glow.centerY
-                centerRadius: glow.radiusX
-                focalX: glow.centerX
-                focalY: glow.centerY
-
-                GradientStop {
-                    position: 0
-                    color: glow.inner
-                }
-                GradientStop {
-                    position: glow.reach
-                    color: glow.outer
-                }
-            }
-
-            PathRectangle {
-                x: 0
-                y: glow.centerY - glow.centerY / glow.squash
-                width: glow.width
-                height: glow.height / glow.squash
-            }
+        onTriggered: {
+            const now = BackdropClock.now()
+            if (now - backdrop.time >= Theme.motion.backdropFrame / 1000)
+                backdrop.time = now
         }
     }
 }

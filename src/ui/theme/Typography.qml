@@ -32,6 +32,7 @@ QtObject {
     final readonly property TextStyle cap: TextStyle { family: type.family; size: 12; lineHeight: 16 }
     final readonly property TextStyle capMedium: TextStyle { family: type.family; size: 12; lineHeight: 16; weight: Font.Medium }
     final readonly property TextStyle capStrong: TextStyle { family: type.family; size: 12; lineHeight: 16; weight: Font.DemiBold }
+    final readonly property TextStyle capBold: TextStyle { family: type.family; size: 12; lineHeight: 16; weight: Font.Bold }
     final readonly property TextStyle tiny: TextStyle { family: type.family; size: 11.5; lineHeight: 14 }
     final readonly property TextStyle tinyMedium: TextStyle { family: type.family; size: 11.5; lineHeight: 14; weight: Font.Medium }
     final readonly property TextStyle tinyStrong: TextStyle { family: type.family; size: 11.5; lineHeight: 16; weight: Font.DemiBold }

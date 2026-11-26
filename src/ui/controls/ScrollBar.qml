@@ -11,7 +11,7 @@ T.ScrollBar {
 
     implicitWidth: vertical ? Theme.size.scrollBarHit : implicitContentWidth + leftPadding + rightPadding
     implicitHeight: horizontal ? Theme.size.scrollBarHit : implicitContentHeight + topPadding + bottomPadding
-    padding: Theme.space.xxs
+    padding: Theme.size.scrollBarInset
     hoverEnabled: true
     visible: policy !== T.ScrollBar.AlwaysOff && size < 1
     minimumSize: Math.min(1, Theme.size.scrollBarThumbMin / Math.max(1, vertical ? height : width))
@@ -27,28 +27,17 @@ T.ScrollBar {
     contentItem: Item {
         id: track
 
-        implicitWidth: Theme.size.scrollBarWide
-        implicitHeight: Theme.size.scrollBarWide
+        implicitWidth: Theme.size.scrollBar
+        implicitHeight: Theme.size.scrollBar
         opacity: 0
 
         Rectangle {
-            property real thickness: control.engaged ? Theme.size.scrollBarWide : Theme.size.scrollBarThin
-
             anchors.right: control.vertical ? parent.right : undefined
             anchors.bottom: control.horizontal ? parent.bottom : undefined
-            width: control.vertical ? thickness : parent.width
-            height: control.horizontal ? thickness : parent.height
-            radius: thickness / 2
-            color: control.pressed ? Theme.colors.textSecondary : Theme.colors.textTertiary
-            opacity: control.engaged ? 1 : Theme.fadedOpacity
-
-            Behavior on thickness {
-                NumberAnimation {
-                    duration: Theme.motion.fast
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.motion.standard
-                }
-            }
+            width: control.vertical ? Theme.size.scrollBar : parent.width
+            height: control.horizontal ? Theme.size.scrollBar : parent.height
+            radius: Theme.size.scrollBar / 2
+            color: control.engaged ? Theme.colors.textTertiary : Theme.colors.strokeStrong
         }
 
         states: State {
@@ -79,8 +68,6 @@ T.ScrollBar {
                     NumberAnimation {
                         property: "opacity"
                         duration: Theme.motion.base
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Theme.motion.exit
                     }
                 }
             }

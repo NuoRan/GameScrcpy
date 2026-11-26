@@ -5,6 +5,7 @@ QtObject {
 
     property bool dark: true
     property bool solid: false
+    property string style: "blue"
     property color accent: "#FF6B3D"
 
     final readonly property color base: dark ? "#0B0C10" : "#E9ECF1"
@@ -42,18 +43,25 @@ QtObject {
     final readonly property color onPictureWarn: "#FFC44D"
     final readonly property color onPictureBad: "#FF8589"
     final readonly property color pictureDim: "#59000000"
+    final readonly property color thumbDim: "#6106080C"
     final readonly property color keyCap: "#9E12141A"
     final readonly property color keyCapEdge: "#38FFFFFF"
     final readonly property color joyEdge: "#47FFFFFF"
     final readonly property color joyFill: "#0FFFFFFF"
+    final readonly property color joyFillEdge: "#05FFFFFF"
     final readonly property color camZone: "#59FFFFFF"
     final readonly property color select: Qt.rgba(accent.r, accent.g, accent.b, 0.75)
     final readonly property color focusGlow: Qt.rgba(accent.r, accent.g, accent.b, 0.22)
+    final readonly property color spinnerTrack: Qt.rgba(accent.r, accent.g, accent.b, 0.25)
     final readonly property color dangerGlow: "#29FF5A5F"
     final readonly property color bannerWarn: "#1AFFB020"
+    final readonly property color pillOk: "#1F3DDC97"
+    final readonly property color pillWarn: "#21FFB020"
+    final readonly property color pillBad: "#1FFF5A5F"
     final readonly property color bannerBad: "#1AFF5A5F"
     final readonly property color bannerInfo: "#1A4C8DFF"
     final readonly property color badgeShadow: "#2E000000"
+    final readonly property color railDotRing: "#2E000000"
     final readonly property color bpDefaultTint: "#3C6E47"
     final readonly property color bpDefaultTag: "#E63C6E47"
     final readonly property color bpHeaderSheen: "#24FFFFFF"
@@ -75,29 +83,49 @@ QtObject {
     final readonly property color brandInk: "#EBFFFFFF"
     final readonly property color brandEdge: "#2EFFFFFF"
 
-    final readonly property real ambientBlur: 64
-    final readonly property real ambientSaturation: dark ? 1.3 : 1.15
-    final readonly property real ambientBrightness: dark ? 0.92 : 1.04
-    final readonly property real ambientOverscan: 0.12
-    final readonly property real ambientScale: 1.06
-    final readonly property real wallBlur: 70
-    final readonly property real wallSaturation: 1.4
-    final readonly property color shadePicture: dark ? "#08090C" : "#F4F6FA"
-    final readonly property var shadePictureStops: dark ? [0.6, 0.56, 0.7] : [0.66, 0.6, 0.72]
-    final readonly property color shadeWallpaper: dark ? "#0A0B0F" : "#F0F3F8"
-    final readonly property var shadeWallpaperStops: dark ? [0.68, 0.65, 0.72] : [0.66, 0.6, 0.7]
-    final readonly property var shadeAt: [0, 0.46, 1]
-    final readonly property var shadeWallAt: [0, 0.5, 1]
-    final readonly property color studioKey: dark ? "#4D7684A8" : "#E6FFFFFF"
-    final readonly property color studioWarm: dark ? "#29FF7848" : "#42FFA884"
-    final readonly property color studioCenter: dark ? "#191B22" : "#EEF0F4"
-    final readonly property color studioEdge: dark ? "#0D0E12" : "#DFE3EA"
-    final readonly property var studioKeyAt: [dark ? 0.18 : 0.15, 0, 0.7, 0.6]
-    final readonly property var studioWarmAt: [1, 1, 0.6, 0.7]
-    final readonly property var studioCenterAt: [0.6, 0.4, 0.9, 0.9]
-    final readonly property real studioReach: 0.7
+    final readonly property var backdropPalettes: ({
+        blue: {
+            base: "#9AC5E7",
+            blobs: [
+                { color: "#004AFF", alpha: 0.9993, rx: 0.3445, ry: 0.4730 },
+                { color: "#000144", alpha: 0.9989, rx: 0.2488, ry: 0.3166 },
+                { color: "#55B0F5", alpha: 0.9000, rx: 0.4467, ry: 0.1738 },
+                { color: "#005EFF", alpha: 0.9996, rx: 0.2058, ry: 0.4153 },
+                { color: "#0037C0", alpha: 0.9999, rx: 0.1837, ry: 0.3060 },
+                { color: "#0042FF", alpha: 0.9956, rx: 0.2188, ry: 0.4386 }
+            ]
+        },
+        "neutral-dark": {
+            base: "#0E0F13",
+            blobs: [
+                { color: "#1B1E26", alpha: 0.6247, rx: 0.8332, ry: 0.4758 },
+                { color: "#7683A5", alpha: 0.3068, rx: 0.5480, ry: 0.2845 },
+                { color: "#7683A5", alpha: 0.2000, rx: 0.4000, ry: 0.2500 },
+                { color: "#FF7948", alpha: 0.1000, rx: 0.4163, ry: 0.3353 }
+            ]
+        },
+        "neutral-light": {
+            base: "#E1E5EC",
+            blobs: [
+                { color: "#F1F3F6", alpha: 0.6545, rx: 0.6994, ry: 0.4818 },
+                { color: "#FFFFFF", alpha: 0.9003, rx: 0.5430, ry: 0.3589 },
+                { color: "#FFFFFF", alpha: 0.6000, rx: 0.4000, ry: 0.2800 },
+                { color: "#FFA47F", alpha: 0.2000, rx: 0.4645, ry: 0.3708 }
+            ]
+        }
+    })
+    final readonly property var backdropShades: ({
+        dark: { color: "#0A0B0F", stops: [[0, 0.68], [0.5, 0.65], [1, 0.72]] },
+        light: { color: "#F0F3F8", stops: [[0, 0.66], [0.5, 0.60], [1, 0.70]] }
+    })
+    final readonly property string backdropTheme: dark ? "dark" : "light"
+    final readonly property var backdropPalette: backdropPalettes[style === "neutral" ? "neutral-" + backdropTheme : "blue"]
+    final readonly property var backdropShade: style === "neutral" ? null : backdropShades[backdropTheme]
 
     final readonly property real thickBlur: 24
+    final readonly property real statusBlur: 20
+    final readonly property real hintBlur: 10
+    final readonly property color recordingHalo: "#4DFF5A5F"
     final readonly property real thickSaturation: 1.5
     final readonly property real dialogBlur: 30
 
@@ -120,19 +148,21 @@ QtObject {
         : [shadow("#611E243C", 0, 30, 70, -24), shadow("#331E243C", 0, 8, 24, -12)]
     final readonly property var nodeShadow: dark ? [shadow("#99000000", 0, 14, 30, -12)] : [shadow("#4D1E243C", 0, 10, 24, -14)]
     final readonly property var keyCapShadow: [shadow("#99000000", 0, 4, 10, -4)]
+    final readonly property var keyCapSelectedGlow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.7), 0, 0, 18, -2)]
+    final readonly property var joySelectedGlow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.6), 0, 0, 22, -4)]
+    final readonly property color conflictRing: "#80000000"
+    final readonly property color grip: "#E01A1C24"
+    final readonly property color gripEdge: "#1FFFFFFF"
+    final readonly property var gripShadow: [shadow("#99000000", 0, 6, 14, -6)]
+    final readonly property color revealGlow: Qt.rgba(accent.r, accent.g, accent.b, 0.9)
     final readonly property var annotationShadow: [shadow("#80000000", 0, 4, 12, -4)]
     final readonly property var systemToastShadow: [shadow("#99000000", 0, 14, 36, -10)]
     final readonly property var phoneShadow: [shadow("#B3000000", 0, 30, 70, -20)]
     final readonly property var appIconShadowSpec: [shadow("#80000000", 0, 6, 14, -8)]
     final readonly property var knobShadow: [shadow("#59000000", 0, 1, 4, 0)]
+    final readonly property color knobEdge: "#0F000000"
 
     function shadow(tint: color, x: real, y: real, blur: real, spread: real): var {
         return { color: tint, x: x, y: y, blur: blur, spread: spread }
-    }
-
-    function shade(wallpaper: bool, index: int, boost: real): color {
-        const tone = wallpaper ? shadeWallpaper : shadePicture
-        const stops = wallpaper ? shadeWallpaperStops : shadePictureStops
-        return Qt.rgba(tone.r, tone.g, tone.b, Math.min(1, stops[index] + boost))
     }
 }

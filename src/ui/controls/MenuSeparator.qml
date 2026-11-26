@@ -6,11 +6,11 @@ T.MenuSeparator {
     implicitWidth: implicitContentWidth + leftPadding + rightPadding
     implicitHeight: implicitContentHeight + topPadding + bottomPadding
     height: visible || parent === null || !parent.visible ? implicitHeight : 0
-    horizontalPadding: Theme.space.xs
-    verticalPadding: Theme.space.xs
+    horizontalPadding: Theme.space.sm
+    verticalPadding: Theme.space.xs + Theme.size.stroke
 
     contentItem: Rectangle {
         implicitHeight: Theme.size.stroke
-        color: Theme.colors.strokeSubtle
+        color: Theme.glass.divider
     }
 }

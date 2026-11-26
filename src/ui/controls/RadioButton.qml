@@ -13,14 +13,14 @@ T.Control {
 
     signal toggled(bool checked)
 
-    implicitWidth: control.text === "" ? Theme.size.checkbox : Theme.size.checkbox + Theme.space.sm + label.implicitWidth
-    implicitHeight: Math.max(Theme.size.checkbox, label.implicitHeight)
+    implicitWidth: control.text === "" ? Theme.size.check : Theme.size.check + control.spacing + label.implicitWidth
+    implicitHeight: Math.max(Theme.size.check, label.implicitHeight)
     padding: 0
     spacing: Theme.space.sm
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     opacity: enabled ? 1 : Theme.disabledOpacity
-    font.pixelSize: Theme.type.label.size
+    font: Theme.type.body.font
 
     Accessible.role: Accessible.RadioButton
     Accessible.name: control.text
@@ -47,7 +47,7 @@ T.Control {
     Text {
         id: label
 
-        x: control.text === "" ? 0 : Theme.size.checkbox + control.spacing
+        x: control.text === "" ? 0 : Theme.size.check + control.spacing
         anchors.verticalCenter: parent.verticalCenter
         visible: control.text !== ""
         textFormat: Text.PlainText
@@ -61,44 +61,25 @@ T.Control {
 
         x: 0
         y: (control.height - height) / 2
-        width: Theme.size.checkbox
-        height: Theme.size.checkbox
+        width: Theme.size.check
+        height: Theme.size.check
         radius: width / 2
-        color: control.checked ? Theme.colors.accent : Theme.glass.well
-        border.width: control.checked ? 0 : Theme.size.stroke
-        border.color: Theme.colors.strokeStrong
+        color: "transparent"
+        border.width: control.checked ? Theme.size.radioDot : Theme.size.strokeBold
+        border.color: control.checked ? Theme.colors.accent : Theme.colors.strokeStrong
 
-        Behavior on color {
-            ColorAnimation {
+        Behavior on border.width {
+            NumberAnimation {
                 duration: Theme.motion.fast
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.standard
             }
         }
 
         StateLayer {
             anchors.fill: parent
             radius: ring.radius
+            visible: !control.checked
             hovered: control.hovered
             pressed: tap.pressed
-        }
-
-        Rectangle {
-            anchors.centerIn: parent
-            visible: control.checked
-            width: Theme.size.checkbox - 2 * Theme.space.xs - Theme.space.xxs
-            height: width
-            radius: width / 2
-            color: Theme.colors.textOnAccent
-            scale: control.checked ? 1 : Theme.motion.popScale
-
-            Behavior on scale {
-                NumberAnimation {
-                    duration: Theme.motion.bouncy
-                    easing.type: Easing.OutBack
-                    easing.overshoot: Theme.motion.overshoot
-                }
-            }
         }
 
         FocusRing {

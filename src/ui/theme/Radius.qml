@@ -22,6 +22,8 @@ QtObject {
     final readonly property int thumb: 10
     final readonly property int rail: 12
     final readonly property int logo: 5
+    final readonly property int logoFrame: 2
+    final readonly property int grip: 10
     final readonly property int node: 12
     final readonly property int appIcon: 13
     final readonly property int phone: 36

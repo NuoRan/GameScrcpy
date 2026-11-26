@@ -26,8 +26,8 @@ Item {
         internal.revealed = false
     }
 
-    implicitWidth: row.implicitWidth + 2 * Theme.space.xs
-    implicitHeight: Theme.size.toolbar
+    implicitWidth: row.implicitWidth + 2 * Theme.size.capsulePadding
+    implicitHeight: Theme.size.capsule
     opacity: internal.revealed ? 1 : 0
     visible: opacity > 0
 
@@ -47,7 +47,7 @@ Item {
         NumberAnimation {
             duration: fade.targetValue > 0 ? Theme.motion.fast : Theme.motion.base
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: fade.targetValue > 0 ? Theme.motion.standard : Theme.motion.exit
+            easing.bezierCurve: Theme.motion.standard
         }
     }
 
@@ -89,6 +89,7 @@ Item {
             visible: !toolbar.flat
             level: GlassPanel.Thick
             radius: height / 2
+            tintOverride: Theme.glass.capsule
         }
 
         Row {

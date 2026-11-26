@@ -1,5 +1,3 @@
-pragma ComponentBehavior: Bound
-
 import QtQuick
 import GameScrcpy.Theme
 
@@ -9,129 +7,113 @@ Item {
     enum Level {
         Island,
         Card,
-        Thick
+        Thick,
+        Well
     }
 
     property int level: GlassPanel.Island
-    property real radius: Theme.radius.xl
+    property real radius: panel.level === GlassPanel.Island ? Theme.radius.xl
+                          : panel.level === GlassPanel.Thick ? Theme.radius.lg
+                          : panel.level === GlassPanel.Well ? Theme.radius.md : Theme.radius.lg
     property bool shadowed: true
     property bool hovered: false
+    property bool selected: false
+    property bool glinted: panel.level === GlassPanel.Island || panel.level === GlassPanel.Card
+    property bool outlined: panel.level === GlassPanel.Thick
+    property bool frosted: panel.level === GlassPanel.Thick
+    property real blur: Theme.glass.thickBlur
+    property color tintOverride: "transparent"
+    property bool bare: false
+    property bool clipped: false
     default property alias content: inner.data
+
     readonly property color tint: {
-        switch (level) {
+        if (panel.tintOverride.a > 0)
+            return panel.tintOverride
+        switch (panel.level) {
         case GlassPanel.Card:
-            return hovered ? Theme.glass.cardHover : Theme.glass.card
+            return panel.hovered || panel.selected ? Theme.glass.cardHover : Theme.glass.card
         case GlassPanel.Thick:
             return Theme.glass.thick
-        default:
-            return Theme.glass.island
+        case GlassPanel.Well:
+            return Theme.glass.well
         }
+        return Theme.glass.island
     }
-    readonly property ShadowSpec farShadow: {
-        switch (level) {
+    readonly property var shadowSpecs: {
+        if (!panel.shadowed)
+            return []
+        switch (panel.level) {
         case GlassPanel.Card:
-            return hovered ? Theme.glass.cardHoverFar : Theme.glass.cardFar
+            return panel.hovered || panel.selected ? Theme.glass.cardHoverShadow : Theme.glass.cardShadow
         case GlassPanel.Thick:
-            return Theme.glass.floatFar
-        default:
-            return Theme.glass.islandFar
+            return Theme.glass.floatShadow
+        case GlassPanel.Well:
+            return []
         }
-    }
-    readonly property ShadowSpec nearShadow: {
-        switch (level) {
-        case GlassPanel.Card:
-            return hovered ? Theme.glass.cardHoverNear : Theme.glass.cardNear
-        case GlassPanel.Thick:
-            return Theme.glass.floatNear
-        default:
-            return Theme.glass.islandNear
-        }
+        return Theme.glass.islandShadow
     }
 
-    component Cast: SoftShadow {
-        required property ShadowSpec spec
+    Shadows {
+        anchors.fill: parent
+        visible: !panel.bare
+        radius: panel.radius
+        specs: panel.shadowSpecs
+    }
 
-        radius: face.radius
-        color: spec.color
-        blur: spec.blur
-        spread: spec.spread
-        offset: spec.offset
+    Frosted {
+        anchors.fill: parent
+        radius: panel.radius
+        blur: panel.blur
+        visible: panel.frosted && !panel.bare
+    }
+
+    Rectangle {
+        objectName: "face"
+        anchors.fill: parent
+        visible: !panel.bare
+        radius: panel.radius
+        color: panel.tint
+        border.width: panel.level === GlassPanel.Well ? Theme.size.stroke : 0
+        border.color: Theme.glass.wellStroke
 
         Behavior on color {
             ColorAnimation {
-                duration: Theme.motion.base
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.standard
+                duration: Theme.motion.fast
             }
-        }
-        Behavior on blur {
-            NumberAnimation {
-                duration: Theme.motion.base
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.standard
-            }
-        }
-        Behavior on offset {
-            NumberAnimation {
-                duration: Theme.motion.base
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.standard
-            }
-        }
-        Behavior on spread {
-            NumberAnimation {
-                duration: Theme.motion.base
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.standard
-            }
-        }
-    }
-
-    Loader {
-        anchors.fill: face
-        active: panel.shadowed && (panel.farShadow.color.a > 0
-                                   || panel.level === GlassPanel.Card && Theme.glass.cardHoverFar.color.a > 0)
-        sourceComponent: Cast {
-            spec: panel.farShadow
-        }
-    }
-
-    Loader {
-        anchors.fill: face
-        active: panel.shadowed && (panel.nearShadow.color.a > 0
-                                   || panel.level === GlassPanel.Card && Theme.glass.cardHoverNear.color.a > 0)
-        sourceComponent: Cast {
-            spec: panel.nearShadow
         }
     }
 
     Rectangle {
-        id: face
-
         anchors.fill: parent
-        radius: panel.radius
-        color: panel.tint
-
-        Behavior on color {
-            ColorAnimation {
-                duration: Theme.motion.fade
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.standard
-            }
-        }
+        anchors.margins: -Theme.size.stroke
+        visible: panel.outlined && !panel.bare
+        radius: panel.radius + Theme.size.stroke
+        color: "transparent"
+        border.width: Theme.size.stroke
+        border.color: Theme.colors.strokeDefault
     }
 
-    Loader {
-        anchors.fill: face
-        active: panel.level !== GlassPanel.Card && Theme.glass.glint.a > 0
-        sourceComponent: Glint {
-            radius: face.radius
-        }
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: -Theme.size.strokeBold
+        visible: panel.selected
+        radius: panel.radius + Theme.size.strokeBold
+        color: "transparent"
+        border.width: Theme.size.strokeBold
+        border.color: Theme.glass.select
     }
 
     Item {
         id: inner
 
         anchors.fill: parent
+        clip: panel.clipped
+    }
+
+    Glint {
+        anchors.fill: parent
+        visible: panel.glinted && !panel.bare && color.a > 0
+        radius: panel.radius
     }
 }

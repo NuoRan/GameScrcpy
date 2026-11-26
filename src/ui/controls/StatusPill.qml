@@ -1,14 +1,28 @@
 import QtQuick
 import GameScrcpy.Theme
 
-Rectangle {
+Item {
     id: pill
 
     property string text
     property string tone: "idle"
+    property bool onPicture: false
 
     readonly property color foreground: {
-        switch (tone) {
+        if (pill.onPicture) {
+            switch (pill.tone) {
+            case "live":
+                return Theme.glass.onPictureLive
+            case "ok":
+                return Theme.glass.onPictureOk
+            case "warn":
+                return Theme.glass.onPictureWarn
+            case "bad":
+                return Theme.glass.onPictureBad
+            }
+            return Theme.glass.onPictureText
+        }
+        switch (pill.tone) {
         case "live":
             return Theme.colors.accentText
         case "ok":
@@ -17,71 +31,86 @@ Rectangle {
             return Theme.colors.warningText
         case "bad":
             return Theme.colors.dangerText
-        default:
-            return Theme.colors.textSecondary
         }
+        return Theme.colors.textSecondary
     }
-
-    implicitWidth: row.implicitWidth + 2 * Theme.space.sm
-    implicitHeight: Theme.size.pill
-    radius: height / 2
-    color: {
-        switch (tone) {
+    readonly property color dot: {
+        switch (pill.tone) {
         case "live":
-            return Theme.colors.accentSubtle
+            return Theme.colors.accent
         case "ok":
-            return Theme.colors.successSubtle
+            return Theme.colors.success
         case "warn":
-            return Theme.colors.warningSubtle
+            return Theme.colors.warning
         case "bad":
-            return Theme.colors.dangerSubtle
-        default:
-            return Theme.glass.chip
+            return Theme.colors.danger
+        case "off":
+            return Theme.colors.textDisabled
         }
+        return Theme.colors.textTertiary
+    }
+    readonly property color fill: {
+        if (pill.onPicture)
+            return Theme.glass.onPicture
+        switch (pill.tone) {
+        case "live":
+            return Theme.colors.accentHalo
+        case "ok":
+            return Theme.glass.pillOk
+        case "warn":
+            return Theme.glass.pillWarn
+        case "bad":
+            return Theme.glass.pillBad
+        }
+        return Theme.glass.chip
     }
 
+    implicitWidth: row.implicitWidth + 2 * Theme.space.sm + Theme.size.stroke
+    implicitHeight: Theme.size.pill
     Accessible.role: Accessible.StaticText
-    Accessible.name: text
+    Accessible.name: pill.text
+
+    Rectangle {
+        anchors.fill: parent
+        radius: height / 2
+        color: pill.fill
+        border.width: pill.onPicture ? Theme.size.stroke : 0
+        border.color: Theme.glass.onPictureEdge
+    }
 
     Row {
         id: row
 
-        anchors.centerIn: parent
-        spacing: Theme.space.xs + Theme.space.xxs
+        x: Theme.space.sm
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Theme.size.pillDot
 
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
-            visible: pill.tone !== "idle"
             width: Theme.size.pillDot
             height: width
             radius: width / 2
-            color: pill.foreground
+            color: pill.dot
 
-            SequentialAnimation on opacity {
-                running: pill.tone === "live" && !Theme.reducedMotion && pill.visible && pill.Window.active
-                loops: Animation.Infinite
-                alwaysRunToEnd: true
-
-                NumberAnimation {
-                    to: Theme.motion.pulseLow
-                    duration: Theme.motion.breathe / 2
-                    easing.type: Easing.InOutSine
-                }
-                NumberAnimation {
-                    to: 1
-                    duration: Theme.motion.breathe / 2
-                    easing.type: Easing.InOutSine
-                }
+            Rectangle {
+                anchors.centerIn: parent
+                visible: pill.tone === "live"
+                width: parent.width + 2 * Theme.size.pillHalo
+                height: width
+                radius: width / 2
+                color: "transparent"
+                border.width: Theme.size.pillHalo
+                border.color: Theme.colors.accentRing
             }
         }
 
         Text {
+            objectName: "text"
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
             text: pill.text
             color: pill.foreground
-            font.pixelSize: Theme.type.micro.size
-            font.weight: Theme.type.micro.weight
+            font: Theme.type.tinyMedium.font
         }
     }
 }

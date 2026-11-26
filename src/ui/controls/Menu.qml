@@ -20,8 +20,9 @@ T.Menu {
                             contentWidth + leftPadding + rightPadding)
     implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
                              contentHeight + topPadding + bottomPadding)
-    padding: Theme.space.xs + Theme.space.xxs
+    padding: Theme.size.menuPadding
     margins: Theme.space.sm
+    overlap: Theme.size.menuPadding
 
     delegate: MenuItem {}
 
@@ -51,8 +52,25 @@ T.Menu {
     }
 
     background: PopupSurface {
-        implicitWidth: Theme.size.menuMinWidth
+        implicitWidth: Theme.size.menuWidth - 2 * Theme.size.menuPadding
         implicitHeight: Theme.size.menuItem
+    }
+
+    enter: Transition {
+        NumberAnimation {
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: Theme.motion.fadeIn
+        }
+    }
+
+    exit: Transition {
+        NumberAnimation {
+            property: "opacity"
+            to: 0
+            duration: Theme.motion.fast
+        }
     }
 
     onOpened: {

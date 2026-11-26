@@ -11,4 +11,7 @@ QtObject {
     readonly property real points: style.size * 0.75
     readonly property font font: Qt.font({ family: style.family, pointSize: style.points, weight: style.weight,
                                            letterSpacing: style.tracking, kerning: true })
+    readonly property font figures: Qt.font({ family: style.family, pointSize: style.points, weight: style.weight,
+                                              letterSpacing: style.tracking, kerning: true,
+                                              features: { "tnum": 1 } })
 }

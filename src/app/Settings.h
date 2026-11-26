@@ -172,22 +172,18 @@ inline constexpr std::array<std::string_view, 2> kHintBarNames{"bottom", "top"};
 enum class SystemToggle : std::uint8_t { System, On, Off };
 inline constexpr std::array<std::string_view, 3> kSystemToggleNames{"system", "on", "off"};
 
-enum class BackdropStreaming : std::uint8_t { Phone, Solid };
-inline constexpr std::array<std::string_view, 2> kBackdropStreamingNames{"phone", "solid"};
-
-enum class BackdropIdle : std::uint8_t { Wallpaper, Studio };
-inline constexpr std::array<std::string_view, 2> kBackdropIdleNames{"wallpaper", "studio"};
+enum class BackdropStyle : std::uint8_t { Blue, Neutral };
+inline constexpr std::array<std::string_view, 2> kBackdropStyleNames{"blue", "neutral"};
 
 struct Appearance {
     static constexpr std::size_t kMaxPaletteLength = 64 + 1 + 4 * 64;
 
     ThemeMode theme = ThemeMode::Dark;
+    BackdropStyle style = BackdropStyle::Blue;
     Accent accent = Accent::Ember;
     SystemToggle reducedMotion = SystemToggle::System;
     SystemToggle reducedTransparency = SystemToggle::System;
     std::string palette;
-    BackdropStreaming backdropStreaming = BackdropStreaming::Phone;
-    BackdropIdle backdropIdle = BackdropIdle::Wallpaper;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -195,6 +191,11 @@ struct Appearance {
         v.choice("theme", m.theme, kThemeModeNames,
                  {.title = GS_TRANSLATE_NOOP("Settings", "Theme"),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "dark light mode color scheme"),
+                  .live = true});
+        v.choice("style", m.style, kBackdropStyleNames,
+                 {.title = GS_TRANSLATE_NOOP("Settings", "Style"),
+                  .description = GS_TRANSLATE_NOOP("Settings", "The moving light behind the windows: blue, or neutral grey with a warm corner."),
+                  .keywords = GS_TRANSLATE_NOOP("Settings", "background backdrop blue neutral style light"),
                   .live = true});
         v.choice("accent", m.accent, kAccentNames,
                  {.title = GS_TRANSLATE_NOOP("Settings", "Accent color"),
@@ -209,16 +210,6 @@ struct Appearance {
                   .keywords = GS_TRANSLATE_NOOP("Settings", "transparent opacity blur accessibility"),
                   .live = true});
         v.text("palette", m.palette, kMaxPaletteLength);
-        v.choice("backdropStreaming", m.backdropStreaming, kBackdropStreamingNames,
-                 {.title = GS_TRANSLATE_NOOP("Settings", "Window background while mirroring"),
-                  .description = GS_TRANSLATE_NOOP("Settings", "The phone's picture, blurred, behind the window; or a plain colour."),
-                  .keywords = GS_TRANSLATE_NOOP("Settings", "background backdrop wallpaper blur phone picture mirror solid"),
-                  .live = true});
-        v.choice("backdropIdle", m.backdropIdle, kBackdropIdleNames,
-                 {.title = GS_TRANSLATE_NOOP("Settings", "Window background when not mirroring"),
-                  .description = GS_TRANSLATE_NOOP("Settings", "The desktop wallpaper of the screen the window is on, lined up with it, or studio light."),
-                  .keywords = GS_TRANSLATE_NOOP("Settings", "background backdrop wallpaper desktop studio light blur"),
-                  .live = true});
     }
 
     friend bool operator==(const Appearance&, const Appearance&) = default;

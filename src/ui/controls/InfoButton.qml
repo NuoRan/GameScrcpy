@@ -20,8 +20,8 @@ T.AbstractButton {
             bubble.close()
     }
 
-    implicitWidth: Theme.size.infoButton
-    implicitHeight: Theme.size.infoButton
+    implicitWidth: Theme.size.infoDot
+    implicitHeight: Theme.size.infoDot
     padding: 0
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
@@ -68,33 +68,17 @@ T.AbstractButton {
     contentItem: Item {
         Icon {
             anchors.centerIn: parent
-            name: "circle-help"
-            size: Theme.size.infoIcon
-            color: {
-                if (control.pinned)
-                    return Theme.colors.accentText
-                return control.hovered ? Theme.colors.textPrimary : Theme.colors.textTertiary
-            }
+            name: "info"
+            size: Theme.size.iconSmall
+            color: control.pinned ? Theme.colors.accentText
+                                  : control.hovered ? Theme.colors.textSecondary : Theme.colors.textTertiary
         }
     }
 
-    background: Rectangle {
-        id: face
-
-        radius: height / 2
-        color: control.pinned ? Theme.colors.accentSubtle : "transparent"
-
-        StateLayer {
-            anchors.fill: parent
-            radius: face.radius
-            visible: !control.pinned
-            hovered: control.hovered
-            pressed: control.down
-        }
-
+    background: Item {
         FocusRing {
             visible: control.visualFocus
-            baseRadius: face.radius
+            baseRadius: Theme.size.infoDot / 2
         }
     }
 
@@ -102,23 +86,33 @@ T.AbstractButton {
         id: bubble
 
         objectName: "bubble"
-        x: -Theme.space.md
-        y: control.height + Theme.space.xs
-        width: Theme.size.infoBubble
+        x: 0
+        y: control.height + Theme.space.md
+        width: Theme.size.tipWidth
         implicitHeight: implicitContentHeight + topPadding + bottomPadding
         margins: Theme.space.sm
-        padding: Theme.space.md
-        leftPadding: Theme.space.md + Theme.space.xxs
-        rightPadding: leftPadding
+        topPadding: Theme.size.tipPaddingV
+        bottomPadding: Theme.size.tipPaddingV
+        leftPadding: Theme.size.tipPaddingH
+        rightPadding: Theme.size.tipPaddingH
         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent
         onClosed: control.pinned = false
 
         background: PopupSurface {
-            radius: Theme.radius.lg
+            radius: Theme.radius.tip
+        }
+
+        enter: Transition {
+            NumberAnimation {
+                property: "opacity"
+                from: 0
+                to: 1
+                duration: Theme.motion.fadeIn
+            }
         }
 
         contentItem: Column {
-            spacing: Theme.space.xs
+            spacing: Theme.space.xxs + Theme.size.stroke
 
             Text {
                 objectName: "bubbleTitle"
@@ -127,8 +121,7 @@ T.AbstractButton {
                 textFormat: Text.PlainText
                 text: control.title
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.label.size
-                font.weight: Font.DemiBold
+                font: Theme.type.strong13.font
                 wrapMode: Text.Wrap
                 Accessible.role: Accessible.StaticText
                 Accessible.name: control.title
@@ -140,12 +133,36 @@ T.AbstractButton {
                 textFormat: Text.PlainText
                 text: control.info
                 color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.caption.size
-                lineHeight: Theme.type.caption.lineHeight
+                font: Theme.type.small.font
+                lineHeight: Theme.type.small.lineHeight
                 lineHeightMode: Text.FixedHeight
                 wrapMode: Text.Wrap
                 Accessible.role: Accessible.StaticText
                 Accessible.name: control.info
+            }
+
+            Item {
+                width: parent.width
+                height: Theme.space.xxs
+                visible: control.pinned
+            }
+
+            Row {
+                visible: control.pinned
+                spacing: Theme.space.xs + Theme.space.xxs
+
+                Keycap {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Esc"
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: qsTr("Close")
+                    color: Theme.colors.textTertiary
+                    font: Theme.type.cap.font
+                }
             }
         }
     }

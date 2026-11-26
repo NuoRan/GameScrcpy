@@ -1,7 +1,7 @@
 import QtQuick
 import GameScrcpy.Theme
 
-Rectangle {
+Item {
     id: frame
 
     property bool focused: false
@@ -9,39 +9,28 @@ Rectangle {
     property bool warning: false
     property bool hovered: false
     property bool bare: false
+    property real radius: Theme.radius.md
 
     readonly property bool plain: bare && !focused && !error
 
-    radius: Theme.radius.md
-    color: plain ? "transparent" : Theme.glass.well
-    border.width: Theme.size.stroke
-    border.color: {
-        if (error)
-            return Theme.colors.danger
-        if (focused)
-            return Theme.colors.accent
-        if (warning)
-            return Theme.colors.warningLine
-        if (plain)
-            return hovered ? Theme.colors.strokeDefault : "transparent"
-        return hovered ? Theme.colors.strokeStrong : Theme.glass.wellStroke
-    }
-
-    Behavior on border.color {
-        ColorAnimation {
-            duration: Theme.motion.fast
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.motion.standard
-        }
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: -Theme.space.xs + Theme.size.stroke
+        visible: frame.focused || frame.error
+        radius: frame.radius + Theme.space.xs - Theme.size.stroke
+        color: "transparent"
+        border.width: Theme.space.xs - Theme.size.stroke
+        border.color: frame.error ? Theme.glass.dangerGlow : Theme.glass.focusGlow
     }
 
     Rectangle {
-        visible: frame.focused || frame.error
+        objectName: "face"
         anchors.fill: parent
-        anchors.margins: -Theme.size.fieldGlow
-        radius: frame.radius + Theme.size.fieldGlow
-        color: "transparent"
-        border.width: Theme.size.fieldGlow
-        border.color: frame.error ? Theme.colors.dangerSubtle : Theme.colors.accentRing
+        radius: frame.radius
+        color: frame.plain ? "transparent" : Theme.glass.well
+        border.width: frame.plain ? 0 : Theme.size.stroke
+        border.color: frame.error ? Theme.colors.danger
+                      : frame.focused ? Theme.colors.accent
+                      : frame.warning ? Theme.colors.warning : Theme.glass.wellStroke
     }
 }

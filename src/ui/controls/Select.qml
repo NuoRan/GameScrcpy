@@ -13,9 +13,10 @@ FocusScope {
     property string valueRole: ""
     property int currentIndex: 0
     property string shownText
+    property bool dense: false
     focusPolicy: Qt.StrongFocus
-    property real leftPadding: Theme.space.md
-    property real rightPadding: Theme.space.md + Theme.size.iconSmall + Theme.space.sm
+    property real leftPadding: Theme.size.fieldPadding
+    property real rightPadding: Theme.size.fieldPadding + Theme.size.icon + Theme.space.sm
     property int highlighted: 0
     property bool focusedByPointer: false
 
@@ -91,7 +92,7 @@ FocusScope {
     }
 
     implicitWidth: Math.max(Theme.size.fieldWidth, label.implicitWidth + leftPadding + rightPadding)
-    implicitHeight: Theme.size.control
+    implicitHeight: control.dense ? Theme.size.fieldSmall : Theme.size.field
     width: implicitWidth
     height: implicitHeight
     opacity: enabled ? 1 : Theme.disabledOpacity
@@ -131,7 +132,7 @@ FocusScope {
     TextMetrics {
         id: measure
 
-        font: label.font
+        font: Theme.type.text13.font
     }
 
     HoverHandler {
@@ -162,7 +163,7 @@ FocusScope {
         anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
         text: control.displayText
-        font.pixelSize: Theme.type.label.size
+        font: control.dense ? Theme.type.small.font : Theme.type.text13.font
         color: Theme.colors.textPrimary
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
@@ -170,20 +171,10 @@ FocusScope {
 
     Icon {
         anchors.right: parent.right
-        anchors.rightMargin: Theme.space.md
+        anchors.rightMargin: Theme.size.fieldPadding
         anchors.verticalCenter: parent.verticalCenter
-        name: "chevron-down"
-        size: Theme.size.iconSmall
-        color: Theme.colors.textSecondary
-        rotation: choices.visible ? 180 : 0
-
-        Behavior on rotation {
-            NumberAnimation {
-                duration: Theme.motion.fast
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.standard
-            }
-        }
+        name: "cd"
+        color: Theme.colors.textTertiary
     }
 
     T.Popup {
@@ -192,18 +183,18 @@ FocusScope {
         y: control.height + Theme.space.xs
         width: control.width
         implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
-        padding: Theme.space.xs + Theme.space.xxs
+        padding: Theme.size.menuPadding
         margins: Theme.space.sm
         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent
         onAboutToShow: {
             control.highlighted = Math.max(0, Math.min(control.currentIndex, control.count - 1))
             choices.width = Math.max(control.width, control.widestText() + choices.leftPadding + choices.rightPadding
-                                     + 2 * (Theme.space.sm + Theme.space.xxs) + Theme.space.md
-                                     + Theme.size.iconSmall + Theme.space.sm)
+                                     + 2 * Theme.size.menuItemPadding + Theme.size.menuCheck + Theme.size.menuGap)
         }
 
         contentItem: ListView {
-            implicitHeight: Math.min(contentHeight, Theme.size.selectListMax)
+            objectName: "menuScroll"
+            implicitHeight: Math.min(contentHeight, 5 * Theme.size.menuItem)
             clip: true
             model: rows.texts
             currentIndex: control.highlighted
@@ -219,11 +210,12 @@ FocusScope {
 
                 width: ListView.view.width
                 implicitHeight: Theme.size.menuItem
-                horizontalPadding: Theme.space.sm + Theme.space.xxs
+                horizontalPadding: Theme.size.menuItemPadding
+                spacing: Theme.size.menuGap
                 text: modelData
                 highlighted: control.highlighted === index
                 hoverEnabled: true
-                font: control.font
+                font: Theme.type.text13.font
 
                 onClicked: control.choose(index)
                 onHoveredChanged: {
@@ -231,33 +223,32 @@ FocusScope {
                         control.highlighted = index
                 }
 
-                contentItem: Item {
-                    implicitWidth: choiceText.implicitWidth + Theme.space.md + Theme.size.iconSmall
-                    implicitHeight: choiceText.implicitHeight
+                contentItem: Row {
+                    spacing: row.spacing
+
+                    Item {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Theme.size.menuCheck
+                        height: Theme.size.icon
+
+                        Icon {
+                            id: check
+
+                            anchors.centerIn: parent
+                            visible: row.current
+                            name: "check"
+                            color: Theme.colors.accentText
+                        }
+                    }
 
                     Text {
-                        id: choiceText
-
-                        anchors.left: parent.left
-                        anchors.right: check.left
-                        anchors.rightMargin: Theme.space.sm
                         anchors.verticalCenter: parent.verticalCenter
+                        width: row.availableWidth - Theme.size.menuCheck - row.spacing
                         textFormat: Text.PlainText
                         text: row.modelData
                         font: row.font
                         color: Theme.colors.textPrimary
                         elide: Text.ElideRight
-                    }
-
-                    Icon {
-                        id: check
-
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: row.current
-                        name: "check"
-                        size: Theme.size.iconSmall
-                        color: Theme.colors.accentText
                     }
                 }
 
@@ -277,9 +268,7 @@ FocusScope {
                 property: "opacity"
                 from: 0
                 to: 1
-                duration: Theme.motion.fast
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.standard
+                duration: Theme.motion.fadeIn
             }
         }
 
@@ -288,8 +277,6 @@ FocusScope {
                 property: "opacity"
                 to: 0
                 duration: Theme.motion.fast
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.exit
             }
         }
     }

@@ -35,10 +35,12 @@ T.Control {
         activated(page)
     }
 
-    implicitWidth: compact ? Theme.size.navRailCompact : Theme.size.navRail
+    implicitWidth: compact ? Theme.size.railCompact : Theme.size.rail
     implicitHeight: topItems.implicitHeight + bottomColumn.implicitHeight + topPadding + bottomPadding
-    topPadding: Theme.space.xs + Theme.space.xxs
-    bottomPadding: Theme.space.md
+    topPadding: Theme.size.railTop
+    bottomPadding: Theme.size.railBottom
+    leftPadding: 0
+    rightPadding: 0
     focusPolicy: Qt.StrongFocus
 
     Accessible.role: Accessible.PageTabList
@@ -63,16 +65,7 @@ T.Control {
     }
 
     contentItem: Item {
-        SoftShadow {
-            visible: pill.visible
-            anchors.fill: pill
-            radius: pill.radius
-            color: Theme.glass.pillNear.color
-            blur: Theme.glass.pillNear.blur
-            offset: Theme.glass.pillNear.offset
-        }
-
-        Rectangle {
+        Item {
             id: pill
 
             objectName: "navRailPill"
@@ -84,25 +77,34 @@ T.Control {
             y: target === null ? 0 : low ? bottomColumn.y + bottomPages.y + target.y : topItems.y + target.y
             width: target ? target.width : 0
             height: target ? target.height : 0
-            radius: Theme.radius.lg
-            color: Theme.glass.navPill
+
+            Behavior on y {
+                NumberAnimation {
+                    duration: Theme.motion.slow
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.motion.spring
+                }
+            }
+
+            Shadows {
+                anchors.fill: parent
+                radius: Theme.radius.rail
+                specs: Theme.glass.controlShadow
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: Theme.radius.rail
+                color: Theme.glass.navPill
+            }
 
             Rectangle {
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.leftMargin: pill.radius
-                anchors.rightMargin: pill.radius
+                anchors.leftMargin: Theme.radius.rail
+                anchors.rightMargin: Theme.radius.rail
                 height: Theme.size.stroke
                 color: Theme.glass.glintSoft
-            }
-
-            Behavior on y {
-                enabled: !Theme.reducedMotion
-
-                SpringAnimation {
-                    spring: Theme.motion.springStrength
-                    damping: Theme.motion.springDamping
-                }
             }
         }
 
@@ -110,7 +112,7 @@ T.Control {
             id: topItems
 
             anchors.horizontalCenter: parent.horizontalCenter
-            spacing: Theme.space.xs
+            spacing: Theme.size.railGap
 
             Repeater {
                 model: control.topEntries
@@ -124,20 +126,20 @@ T.Control {
 
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            spacing: Theme.space.xs
+            spacing: Theme.size.railGap
 
             Column {
                 id: footerItems
 
                 anchors.horizontalCenter: parent.horizontalCenter
-                spacing: Theme.space.xs
+                spacing: Theme.size.railGap
             }
 
             Column {
                 id: bottomPages
 
                 anchors.horizontalCenter: parent.horizontalCenter
-                spacing: Theme.space.xs
+                spacing: Theme.size.railGap
 
                 Repeater {
                     model: control.bottomEntries

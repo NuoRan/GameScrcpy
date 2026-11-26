@@ -73,11 +73,10 @@ TextFieldBase {
     }
 
     implicitWidth: Theme.size.numberField
-    dense: true
-    mono: true
     suffix: word !== "" ? "" : unit
-    horizontalAlignment: TextInput.AlignRight
+    horizontalAlignment: TextInput.AlignLeft
     inputMethodHints: Qt.ImhFormattedNumbersOnly
+    font: control.dense ? Theme.type.small.figures : Theme.type.text13.figures
     color: automatic && !activeFocus ? Theme.colors.textSecondary : Theme.colors.textPrimary
     Component.onCompleted: control.syncText()
     onShownTextChanged: {

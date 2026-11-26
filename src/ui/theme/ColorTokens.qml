@@ -78,7 +78,7 @@ QtObject {
     final readonly property color bpCustomInk: overrides.bpCustomInk ?? "#FFFFFF"
     final readonly property color bpCodeTint: overrides.bpCodeTint ?? "#A83A86"
     final readonly property color bpCodeInk: overrides.bpCodeInk ?? "#FFFFFF"
-    final readonly property color bpExec: overrides.bpExec ?? (dark ? "#EDEFF3" : "#111318")
+    final readonly property color bpExec: overrides.bpExec ?? (dark ? "#E8EAEE" : "#5B6372")
     final readonly property color bpBool: overrides.bpBool ?? "#FF6B6B"
     final readonly property color bpNumber: overrides.bpNumber ?? "#5ED39A"
     final readonly property color bpText: overrides.bpText ?? "#F472B6"
@@ -91,7 +91,7 @@ QtObject {
     final readonly property color bpDuration: overrides.bpDuration ?? "#7DD3FC"
     final readonly property color bpList: overrides.bpList ?? "#E879F9"
     final readonly property color bpAny: overrides.bpAny ?? "#9CA3AF"
-    final readonly property color bpTransition: overrides.bpTransition ?? (dark ? "#B0B6C2" : "#39404E")
+    final readonly property color bpTransition: overrides.bpTransition ?? bpExec
     final readonly property color bpComment: overrides.bpComment ?? (dark ? "#08FFFFFF" : "#80FFFFFF")
     final readonly property color bpCommentStroke: overrides.bpCommentStroke ?? (dark ? "#29FFFFFF" : "#2E141E32")
     final readonly property color bpCommentBlue: overrides.bpCommentBlue ?? "#144C8DFF"

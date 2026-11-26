@@ -11,6 +11,7 @@ T.Control {
     property string text
 
     readonly property bool pressed: knobArea.pressed
+    readonly property real gap: Theme.space.md
 
     signal toggled(bool checked)
 
@@ -20,10 +21,8 @@ T.Control {
     spacing: Theme.space.md
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
-    opacity: enabled ? 1 : Theme.disabledOpacity
-    font.pixelSize: Theme.type.label.size
-
-    readonly property real gap: Theme.space.md
+    opacity: enabled ? 1 : Theme.switchDisabledOpacity
+    font: Theme.type.text13.font
 
     Accessible.role: Accessible.CheckBox
     Accessible.name: control.text
@@ -74,34 +73,27 @@ T.Control {
         Behavior on color {
             ColorAnimation {
                 duration: Theme.motion.fast
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.standard
             }
-        }
-
-        StateLayer {
-            anchors.fill: parent
-            radius: track.radius
-            hovered: control.hovered
-            pressed: knobArea.pressed
         }
 
         Rectangle {
             id: knob
 
+            objectName: "knob"
             anchors.verticalCenter: parent.verticalCenter
-            x: track.height / 2 - width / 2 + knobArea.shownRatio * (track.width - track.height)
+            x: Theme.size.switchInset + knobArea.shownRatio * (track.width - width - 2 * Theme.size.switchInset)
             width: Theme.size.switchKnob
             height: width
             radius: width / 2
             color: control.checked ? Theme.colors.knob : Theme.colors.textSecondary
 
             Behavior on x {
-                enabled: !knobArea.pressed && !Theme.reducedMotion
+                enabled: !knobArea.pressed
 
-                SpringAnimation {
-                    spring: Theme.motion.springStrength
-                    damping: Theme.motion.springDamping
+                NumberAnimation {
+                    duration: Theme.motion.slow
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.motion.spring
                 }
             }
         }
@@ -115,9 +107,9 @@ T.Control {
     MouseArea {
         id: knobArea
 
-        readonly property real travel: track.width - track.height
-        readonly property real startX: track.height / 2
-        readonly property real shownRatio: pressed ? dragRatio : (control.checked ? 1 : 0)
+        readonly property real travel: track.width - Theme.size.switchKnob - 2 * Theme.size.switchInset
+        readonly property real startX: Theme.size.switchInset + Theme.size.switchKnob / 2
+        readonly property real shownRatio: pressed && dragging ? dragRatio : (control.checked ? 1 : 0)
 
         property real pressRatio: 0
         property real dragRatio: 0

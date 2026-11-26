@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Templates as T
 import GameScrcpy.Theme
@@ -7,13 +9,15 @@ T.TextField {
     id: control
 
     property string shortcut
+    property bool dense: false
+    readonly property var shortcutKeys: control.shortcut === "" ? [] : control.shortcut.split("+")
 
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
                             contentWidth + leftPadding + rightPadding)
-    implicitHeight: Theme.size.search
-    leftPadding: Theme.space.md + Theme.size.iconSmall + Theme.space.sm
-    rightPadding: Theme.space.xs + Math.max(clear.visible ? clear.width : 0,
-                                            hint.visible ? hint.width + Theme.space.xs : 0) + Theme.space.xs
+    implicitHeight: control.dense ? Theme.size.fieldSmall : Theme.size.field
+    leftPadding: Theme.size.fieldPadding + Theme.size.icon + Theme.space.sm
+    rightPadding: Theme.size.fieldPadding + Math.max(clear.visible ? clear.width : 0,
+                                                     hint.visible ? hint.width + Theme.space.sm : 0)
     topPadding: 0
     bottomPadding: 0
     verticalAlignment: TextInput.AlignVCenter
@@ -24,23 +28,21 @@ T.TextField {
     placeholderTextColor: Theme.colors.textTertiary
     selectionColor: Theme.colors.accentLine
     selectedTextColor: Theme.colors.textPrimary
-    font.pixelSize: Theme.type.label.size
+    font: control.dense ? Theme.type.small.font : Theme.type.text13.font
 
     Accessible.role: Accessible.EditableText
     Accessible.searchEdit: true
 
     background: FieldFrame {
         implicitWidth: Theme.size.fieldWidth
-        radius: Theme.radius.md
         focused: control.activeFocus
         hovered: control.hovered
     }
 
     Icon {
-        x: Theme.space.md
+        x: Theme.size.fieldPadding
         anchors.verticalCenter: parent.verticalCenter
         name: "search"
-        size: Theme.size.iconSmall
         color: Theme.colors.textTertiary
     }
 
@@ -57,14 +59,24 @@ T.TextField {
         elide: Text.ElideRight
     }
 
-    Keycap {
+    Row {
         id: hint
 
-        visible: control.shortcut !== "" && control.length === 0 && !control.activeFocus
+        visible: control.shortcutKeys.length > 0 && control.length === 0 && !control.activeFocus
         anchors.right: parent.right
-        anchors.rightMargin: Theme.space.sm
+        anchors.rightMargin: Theme.size.fieldPadding - Theme.space.xs
         anchors.verticalCenter: parent.verticalCenter
-        text: control.shortcut
+        spacing: Theme.size.kbdGap
+
+        Repeater {
+            model: control.shortcutKeys
+
+            delegate: Keycap {
+                required property string modelData
+
+                text: modelData
+            }
+        }
     }
 
     Button {
@@ -76,7 +88,7 @@ T.TextField {
         anchors.rightMargin: Theme.space.xs
         anchors.verticalCenter: parent.verticalCenter
         tone: "ghost"
-        small: true
+        tiny: true
         iconName: "x"
         description: qsTr("Clear")
         focusPolicy: Qt.NoFocus

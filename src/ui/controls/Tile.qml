@@ -7,19 +7,25 @@ Rectangle {
 
     property string iconName
     property string iconPath
-    property string tone
+    property string tone: "slate"
     property bool large: false
+    property bool huge: false
+    property bool small: false
 
-    implicitWidth: large ? Theme.size.tileLarge : Theme.size.tile
-    implicitHeight: implicitWidth
-    radius: large ? Theme.radius.lg : Theme.radius.md
-    color: Theme.toneFill(tone)
+    readonly property int side: huge ? Theme.size.tileHuge : large ? Theme.size.tileLarge
+                                : small ? Theme.size.tileSmall : Theme.size.tile
+
+    implicitWidth: tile.side
+    implicitHeight: tile.side
+    radius: huge ? Theme.radius.tileHuge : large ? Theme.radius.tileLarge : small ? Theme.radius.tileSmall : Theme.radius.tile
+    color: Theme.toneFill(tile.tone)
 
     Icon {
         anchors.centerIn: parent
         name: tile.iconName
         customPath: tile.iconPath
-        size: tile.large ? Theme.size.iconLarge : Theme.size.iconSmall
+        size: tile.huge ? Theme.size.iconHuge : tile.large ? Theme.size.iconLarge
+              : tile.small ? Theme.size.iconSmall : Theme.size.iconTile
         color: Theme.toneInk(tile.tone)
     }
 }

@@ -2,69 +2,72 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import GameScrcpy.Theme
-import GameScrcpy.Icons
 
-Rectangle {
+Item {
     id: preview
 
     property var markers: []
     property bool portrait: false
+    property url picture
+    property real radius: Theme.radius.thumb
 
     implicitWidth: portrait ? Theme.size.previewPortrait : Theme.size.previewLong
     implicitHeight: Theme.size.previewShort
-    radius: Theme.radius.md
-    color: Theme.glass.well
-    border.width: Theme.size.stroke
-    border.color: Theme.glass.wellStroke
-    clip: true
 
     Accessible.role: Accessible.Graphic
     Accessible.ignored: true
 
-    Repeater {
-        model: preview.markers
+    Rectangle {
+        id: plate
 
-        delegate: Item {
-            id: marker
+        anchors.fill: parent
+        radius: preview.radius
+        color: Theme.colors.videoBackdrop
+        clip: true
 
-            required property var modelData
+        Image {
+            anchors.fill: parent
+            visible: preview.picture.toString() !== ""
+            source: preview.picture
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            smooth: true
+        }
 
-            readonly property bool ring: ["wasd", "rightWalk", "padStick", "skill", "dial"].indexOf(modelData.type) >= 0
-            readonly property bool camera: modelData.type === "camera" || modelData.type === "padCamera"
+        Rectangle {
+            anchors.fill: parent
+            color: Theme.glass.thumbDim
+        }
 
-            objectName: "marker"
-            x: modelData.x * preview.width
-            y: modelData.y * preview.height
+        Repeater {
+            model: preview.markers
 
-            Rectangle {
-                visible: marker.ring
-                x: -width / 2
-                y: -height / 2
-                width: Math.max(Theme.size.previewDot, 2 * marker.modelData.rx * preview.width)
-                height: Math.max(Theme.size.previewDot, 2 * marker.modelData.ry * preview.height)
-                radius: Math.min(width, height) / 2
-                color: Theme.colors.accentSubtle
-                border.width: Theme.size.stroke
-                border.color: Theme.colors.accentLine
-            }
+            delegate: Item {
+                id: marker
 
-            Icon {
-                visible: marker.camera
-                x: -width / 2
-                y: -height / 2
-                name: "crosshair"
-                size: Theme.size.iconSmall
-                color: Theme.colors.accentText
-            }
+                required property var modelData
 
-            Rectangle {
-                visible: !marker.ring && !marker.camera
-                x: -width / 2
-                y: -height / 2
-                width: Theme.size.previewDot
-                height: width
-                radius: width / 2
-                color: Theme.colors.accent
+                objectName: "marker"
+                x: modelData.x * preview.width
+                y: modelData.y * preview.height
+
+                Rectangle {
+                    x: -width / 2
+                    y: -height / 2
+                    width: Theme.size.keyCapTiny
+                    height: width
+                    radius: width / 2
+                    color: Theme.colors.keyHintFill
+
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: -Theme.size.stroke
+                        radius: width / 2
+                        color: "transparent"
+                        border.width: Theme.size.stroke
+                        border.color: Theme.colors.keyHintStroke
+                    }
+                }
             }
         }
     }

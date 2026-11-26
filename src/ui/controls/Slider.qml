@@ -10,7 +10,7 @@ Item {
     property real from: 0
     property real to: 1
     property real stepSize: 0
-    property bool showValue: true
+    property bool showValue: false
     property string valueText: Math.round(control.shownValue).toString()
     property bool automatic: false
     property var ticks: []
@@ -29,10 +29,10 @@ Item {
     readonly property real draggedValue: control.valueAt(position)
     readonly property real shownValue: control.pressed ? draggedValue : value
     readonly property real visualPosition: position
-    readonly property real valueWidth: showValue ? Theme.space.md + Theme.size.sliderValue : 0
-    readonly property real band: ticks.length > 0 ? Theme.size.sliderBand : height
-    readonly property real leftPadding: Theme.size.sliderHandlePressed / 2
-    readonly property real rightPadding: Theme.size.sliderHandlePressed / 2 + valueWidth
+    readonly property real valueWidth: showValue ? Theme.space.md + valueLabel.implicitWidth : 0
+    readonly property real band: Theme.size.slider
+    readonly property real leftPadding: 0
+    readonly property real rightPadding: valueWidth
     readonly property real availableWidth: Math.max(0, width - leftPadding - rightPadding)
     readonly property Item handle: knob
     readonly property bool visualFocus: control.activeFocus && !control.focusedByPointer
@@ -41,8 +41,8 @@ Item {
     signal valueEdited(real value)
     signal tickActivated(int index)
 
-    implicitWidth: Theme.size.sliderWidth + valueWidth
-    implicitHeight: ticks.length > 0 ? Theme.size.sliderTicked : Theme.size.control
+    implicitWidth: Theme.size.sliderMinimum + valueWidth
+    implicitHeight: ticks.length > 0 ? Theme.size.slider + Theme.space.md + Theme.space.xxs : Theme.size.slider
     width: implicitWidth
     height: implicitHeight
     opacity: enabled ? 1 : Theme.disabledOpacity
@@ -115,7 +115,9 @@ Item {
         width: control.availableWidth
         height: Theme.size.sliderTrack
         radius: height / 2
-        color: Theme.colors.strokeStrong
+        color: Theme.glass.well
+        border.width: Theme.size.stroke
+        border.color: Theme.glass.wellStroke
     }
 
     Rectangle {
@@ -126,6 +128,22 @@ Item {
         height: Theme.size.sliderTrack
         radius: height / 2
         color: control.automatic ? Theme.colors.textDisabled : Theme.colors.accent
+        gradient: control.automatic ? null : fillGradient
+
+        Gradient {
+            id: fillGradient
+
+            orientation: Gradient.Horizontal
+
+            GradientStop {
+                position: 0
+                color: Theme.alpha(Theme.colors.accent, 0.7)
+            }
+            GradientStop {
+                position: 1
+                color: Theme.colors.accent
+            }
+        }
     }
 
     Item {
@@ -133,71 +151,26 @@ Item {
 
         x: control.leftPadding + control.position * control.availableWidth - width / 2
         y: control.band / 2 - height / 2
-        width: control.pressed ? Theme.size.sliderHandlePressed : Theme.size.sliderHandle
+        width: Theme.size.sliderKnob
         height: width
-        scale: pointer.containsMouse && !control.pressed ? Theme.motion.hoverScale : 1
 
-        Behavior on scale {
-            NumberAnimation {
-                duration: Theme.motion.fast
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.standard
-            }
+        Shadows {
+            anchors.fill: parent
+            radius: width / 2
+            specs: Theme.glass.knobShadow
         }
 
         Rectangle {
             objectName: "knob"
             anchors.fill: parent
             radius: width / 2
-            color: control.automatic ? Theme.glass.thick : Theme.colors.knob
-            border.width: control.automatic ? Theme.size.focusRing : Theme.size.stroke
-            border.color: control.automatic ? Theme.colors.textSecondary : Theme.colors.strokeStrong
-
-            Behavior on color {
-                ColorAnimation {
-                    duration: Theme.motion.fast
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.motion.standard
-                }
-            }
+            color: Theme.colors.knob
+            border.width: Theme.size.stroke
+            border.color: Theme.glass.knobEdge
 
             FocusRing {
                 visible: control.visualFocus
                 baseRadius: width / 2
-            }
-        }
-
-        Rectangle {
-            id: bubble
-
-            objectName: "bubble"
-            visible: control.pressed && !control.showValue
-            x: (parent.width - width) / 2
-            y: -Theme.space.sm - height
-            width: bubbleText.implicitWidth + 2 * Theme.space.sm
-            height: Theme.size.sliderBubble
-            radius: Theme.radius.sm
-            color: Theme.glass.thick
-
-            SoftShadow {
-                z: -1
-                anchors.fill: parent
-                radius: bubble.radius
-                color: Theme.glass.floatNear.color
-                blur: Theme.glass.floatNear.blur
-                spread: Theme.glass.floatNear.spread
-                offset: Theme.glass.floatNear.offset
-            }
-
-            Text {
-                id: bubbleText
-
-                anchors.centerIn: parent
-                textFormat: Text.PlainText
-                text: control.valueText
-                color: Theme.colors.textPrimary
-                font.family: Theme.type.monoFamily
-                font.pixelSize: Theme.type.caption.size
             }
         }
     }
@@ -205,54 +178,39 @@ Item {
     Repeater {
         model: control.ticks
 
-        delegate: Item {
+        delegate: Text {
             id: tick
 
             required property var modelData
             required property int index
-            readonly property bool first: modelData.position <= 0
-            readonly property bool last: modelData.position >= 1
 
-            x: control.leftPadding + tick.modelData.position * control.availableWidth
-            y: control.band / 2
+            objectName: "tick"
+            x: control.leftPadding + tick.modelData.position * control.availableWidth - width / 2
+            y: Theme.size.slider - Theme.space.xs
+            textFormat: Text.PlainText
+            text: tick.modelData.text
+            color: tick.modelData.current ? Theme.colors.textPrimary : Theme.colors.textTertiary
+            font: tick.modelData.current ? Theme.type.markStrong.font : Theme.type.mark.font
 
-            Rectangle {
-                x: -width / 2
-                width: Theme.size.stroke
-                height: Theme.size.sliderTick
-                color: Theme.colors.strokeStrong
-            }
-
-            Text {
-                objectName: "tick"
-                x: tick.first ? 0 : tick.last ? -width : -width / 2
-                y: Theme.size.sliderTick + Theme.space.xxs
-                textFormat: Text.PlainText
-                text: tick.modelData.text
-                color: tick.modelData.current ? Theme.colors.textPrimary : Theme.colors.textTertiary
-                font.pixelSize: Theme.type.micro.size
-                font.weight: tick.modelData.current ? Font.DemiBold : Font.Normal
-
-                MouseArea {
-                    anchors.fill: parent
-                    enabled: control.enabled
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: control.tickActivated(tick.index)
-                }
+            MouseArea {
+                anchors.fill: parent
+                enabled: control.enabled
+                cursorShape: Qt.PointingHandCursor
+                onClicked: control.tickActivated(tick.index)
             }
         }
     }
 
     Text {
+        id: valueLabel
+
         visible: control.showValue
         x: control.width - width
-        width: Theme.size.sliderValue
         height: control.band
         textFormat: Text.PlainText
         text: control.valueText
         color: Theme.colors.textSecondary
-        font.family: Theme.type.monoFamily
-        font.pixelSize: Theme.type.mono.size
+        font: Theme.type.text13.figures
         horizontalAlignment: Text.AlignRight
         verticalAlignment: Text.AlignVCenter
     }
@@ -260,9 +218,9 @@ Item {
     MouseArea {
         id: pointer
 
-        x: 0
+        x: -Theme.size.sliderKnob / 2
         y: 0
-        width: control.leftPadding + control.availableWidth + control.leftPadding
+        width: control.availableWidth + Theme.size.sliderKnob
         height: control.band
         enabled: control.enabled
         hoverEnabled: true
@@ -274,7 +232,7 @@ Item {
                 control.focusedByPointer = true
                 control.forceActiveFocus(Qt.MouseFocusReason)
             }
-            control.draft = control.positionAt(mouse.x)
+            control.draft = control.positionAt(mouse.x + pointer.x)
             control.startValue = control.value
             control.reported = control.value
             control.dragged = false
@@ -283,7 +241,7 @@ Item {
         onPositionChanged: mouse => {
             if (!control.pressed)
                 return
-            const next = control.positionAt(mouse.x)
+            const next = control.positionAt(mouse.x + pointer.x)
             if (next === control.draft)
                 return
             control.draft = next

@@ -11,10 +11,10 @@ T.AbstractButton {
     property bool selected: false
 
     implicitWidth: implicitContentWidth + leftPadding + rightPadding
-    implicitHeight: Theme.size.chip
-    leftPadding: Theme.space.md
-    rightPadding: Theme.space.md
-    spacing: Theme.space.xs + Theme.space.xxs
+    implicitHeight: Theme.size.chipLarge
+    leftPadding: Theme.size.chipPaddingLarge
+    rightPadding: Theme.size.chipPaddingLarge
+    spacing: Theme.size.chipGap
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     opacity: enabled ? 1 : Theme.disabledOpacity
@@ -33,17 +33,16 @@ T.AbstractButton {
             anchors.verticalCenter: parent.verticalCenter
             visible: control.iconName !== ""
             name: control.iconName
-            size: Theme.size.infoIcon
-            color: control.selected ? Theme.colors.accentText : Theme.colors.textSecondary
+            size: Theme.size.iconTiny
+            color: control.selected ? Theme.colors.textPrimary : Theme.colors.textSecondary
         }
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
             text: control.text
-            color: control.selected ? Theme.colors.accentText : Theme.colors.textSecondary
-            font.pixelSize: Theme.type.caption.size
-            font.weight: control.selected ? Font.DemiBold : Font.Normal
+            color: control.selected ? Theme.colors.textPrimary : Theme.colors.textSecondary
+            font: Theme.type.smallMedium.font
         }
 
         Text {
@@ -52,26 +51,43 @@ T.AbstractButton {
             visible: control.count >= 0
             textFormat: Text.PlainText
             text: control.count
-            color: control.selected ? Theme.colors.accentText : Theme.colors.textTertiary
-            font.pixelSize: Theme.type.micro.size
-            font.features: ({ "tnum": 1 })
+            color: Theme.colors.textTertiary
+            font: Theme.type.smallMedium.font
         }
     }
 
-    background: Rectangle {
-        id: face
-
-        radius: height / 2
-        color: control.selected ? Theme.colors.accentSubtle : "transparent"
-        border.width: control.selected ? 0 : Theme.size.stroke
-        border.color: Theme.glass.controlEdge
-
-        StateLayer {
+    background: Item {
+        Shadows {
             anchors.fill: parent
+            visible: control.selected
             radius: face.radius
-            visible: !control.selected
-            hovered: control.hovered
-            pressed: control.down
+            specs: Theme.glass.controlShadow
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: control.selected && !Theme.dark ? -Theme.size.stroke : 0
+            radius: height / 2
+            color: "transparent"
+            visible: !control.selected || !Theme.dark
+            border.width: Theme.size.stroke
+            border.color: control.selected ? Theme.glass.lightEdge : Theme.colors.strokeDefault
+        }
+
+        Rectangle {
+            id: face
+
+            anchors.fill: parent
+            radius: height / 2
+            color: control.selected ? Theme.glass.thumb : "transparent"
+
+            StateLayer {
+                anchors.fill: parent
+                radius: face.radius
+                visible: !control.selected
+                hovered: control.hovered
+                pressed: control.down
+            }
         }
 
         FocusRing {

@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Templates as T
 import GameScrcpy.Theme
@@ -6,40 +8,61 @@ import GameScrcpy.Icons
 T.Popup {
     id: control
 
+    component ActionText: T.AbstractButton {
+        id: act
+
+        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+        width: visible ? implicitWidth : 0
+        implicitWidth: actLabel.implicitWidth + 2 * Theme.space.sm
+        implicitHeight: Theme.size.buttonTiny
+        focusPolicy: Qt.NoFocus
+        hoverEnabled: true
+
+        Accessible.role: Accessible.Button
+        Accessible.name: act.text
+
+        contentItem: Text {
+            id: actLabel
+
+            textFormat: Text.PlainText
+            text: act.text
+            font: Theme.type.strong13.font
+            color: Theme.colors.accentText
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+
+        background: Rectangle {
+            radius: Theme.radius.sm
+            color: act.pressed ? Theme.colors.statePress : act.hovered ? Theme.colors.stateHover : "transparent"
+        }
+    }
+
     property string text
     property string tone: "info"
     property string actionText
     property string secondActionText
     property string iconName
+    property var keys: []
     property bool capsule: false
+    property bool closable: false
     property int actionDuration: 0
     readonly property bool hovered: toastHover.hovered
     property int duration: Math.min(3 * Theme.motion.toastStay, Math.max(Theme.motion.toastStay, 150 * text.length))
     readonly property real widest: parent ? Math.min(Theme.size.toastMaxWidth, parent.width - 2 * Theme.space.sm)
                                           : Theme.size.toastMaxWidth
+    readonly property bool trailing: actionText !== "" || secondActionText !== "" || closable
 
     readonly property color toneColor: {
         switch (tone) {
         case "ok":
-            return Theme.colors.success
+            return Theme.colors.successText
         case "warn":
-            return Theme.colors.warning
+            return Theme.colors.warningText
         case "bad":
-            return Theme.colors.danger
+            return Theme.colors.dangerText
         default:
-            return Theme.colors.info
-        }
-    }
-    readonly property color toneSubtle: {
-        switch (tone) {
-        case "ok":
-            return Theme.colors.successSubtle
-        case "warn":
-            return Theme.colors.warningSubtle
-        case "bad":
-            return Theme.colors.dangerSubtle
-        default:
-            return Theme.colors.infoSubtle
+            return Theme.colors.textPrimary
         }
     }
 
@@ -57,39 +80,44 @@ T.Popup {
     y: parent ? parent.height - height - Theme.space.xxl : 0
     implicitWidth: Math.min(widest, implicitContentWidth + leftPadding + rightPadding)
     implicitHeight: Theme.size.toast
-    leftPadding: {
-        if (!capsule)
-            return Theme.space.sm + Theme.size.toastBar + Theme.space.md
-        return iconName !== "" ? Theme.space.xs + Theme.space.xxs : Theme.space.lg
-    }
-    rightPadding: Theme.space.xs + Theme.space.xxs
+    leftPadding: control.capsule ? Theme.space.lg : Theme.size.toastLeft
+    rightPadding: control.capsule ? Theme.space.lg : control.trailing ? Theme.size.toastRight : Theme.size.toastLeft
     verticalPadding: 0
     modal: false
     focus: false
     closePolicy: T.Popup.NoAutoClose
 
     contentItem: Row {
-        spacing: Theme.space.sm
+        spacing: Theme.space.md - Theme.space.xxs
 
         Accessible.role: Accessible.AlertMessage
         Accessible.name: control.text
 
-        Rectangle {
+        Icon {
             id: badge
 
             objectName: "iconBadge"
             anchors.verticalCenter: parent.verticalCenter
-            visible: control.capsule && control.iconName !== ""
-            width: visible ? Theme.size.icon + 2 * Theme.space.sm : 0
-            height: width
-            radius: width / 2
-            color: control.toneSubtle
+            visible: control.iconName !== ""
+            name: control.iconName
+            color: control.toneColor
+        }
 
-            Icon {
-                anchors.centerIn: parent
-                name: control.iconName
-                size: Theme.size.icon
-                color: control.toneColor
+        Row {
+            id: keyRow
+
+            anchors.verticalCenter: parent.verticalCenter
+            visible: control.keys.length > 0
+            spacing: Theme.size.kbdGap
+
+            Repeater {
+                model: control.keys
+
+                delegate: Keycap {
+                    required property string modelData
+
+                    text: modelData
+                }
             }
         }
 
@@ -97,44 +125,36 @@ T.Popup {
             objectName: "message"
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, control.widest - control.leftPadding - control.rightPadding
-                            - badge.width - action.width - secondAction.width - dismiss.width
-                            - ((badge.visible ? 1 : 0) + (action.visible ? 1 : 0) + (secondAction.visible ? 1 : 0)
-                               + 1) * parent.spacing)
+                            - (badge.visible ? badge.width + parent.spacing : 0)
+                            - (keyRow.visible ? keyRow.width + parent.spacing : 0)
+                            - (action.visible ? action.width + parent.spacing : 0)
+                            - (secondAction.visible ? secondAction.width + parent.spacing : 0)
+                            - (dismiss.visible ? dismiss.width + parent.spacing : 0))
             textFormat: Text.PlainText
             text: control.text
             color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.label.size
+            font: Theme.type.text13.font
             elide: Text.ElideRight
         }
 
-        Button {
+        ActionText {
             id: action
 
             objectName: "action"
-            anchors.verticalCenter: parent.verticalCenter
             visible: control.actionText !== ""
-            width: visible ? implicitWidth : 0
-            tone: "ghost"
-            small: true
             text: control.actionText
-            focusPolicy: Qt.NoFocus
             onClicked: {
                 control.actionTriggered()
                 control.close()
             }
         }
 
-        Button {
+        ActionText {
             id: secondAction
 
             objectName: "secondAction"
-            anchors.verticalCenter: parent.verticalCenter
             visible: control.secondActionText !== ""
-            width: visible ? implicitWidth : 0
-            tone: "ghost"
-            small: true
             text: control.secondActionText
-            focusPolicy: Qt.NoFocus
             onClicked: {
                 control.secondActionTriggered()
                 control.close()
@@ -144,9 +164,12 @@ T.Popup {
         Button {
             id: dismiss
 
+            objectName: "dismiss"
             anchors.verticalCenter: parent.verticalCenter
+            visible: control.closable
+            width: visible ? implicitWidth : 0
             tone: "ghost"
-            small: true
+            tiny: true
             iconName: "x"
             description: qsTr("Dismiss")
             focusPolicy: Qt.NoFocus
@@ -155,21 +178,10 @@ T.Popup {
     }
 
     background: PopupSurface {
-        radius: control.capsule ? height / 2 : Theme.radius.lg
+        radius: height / 2
 
         HoverHandler {
             id: toastHover
-        }
-
-        Rectangle {
-            visible: !control.capsule
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.space.sm
-            anchors.verticalCenter: parent.verticalCenter
-            width: Theme.size.toastBar
-            height: parent.height - 2 * Theme.space.md
-            radius: width / 2
-            color: control.toneColor
         }
     }
 
@@ -188,16 +200,14 @@ T.Popup {
                 from: 0
                 to: 1
                 duration: Theme.motion.snappy
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.standard
             }
             NumberAnimation {
                 property: "scale"
-                from: Theme.motion.dialogScale
+                from: Theme.motion.enterScale
                 to: 1
-                duration: Theme.motion.bouncy
-                easing.type: Easing.OutBack
-                easing.overshoot: Theme.motion.overshoot
+                duration: Theme.motion.slow
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.motion.spring
             }
         }
     }
@@ -206,8 +216,6 @@ T.Popup {
             property: "opacity"
             to: 0
             duration: Theme.motion.fast
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.motion.exit
         }
     }
 }

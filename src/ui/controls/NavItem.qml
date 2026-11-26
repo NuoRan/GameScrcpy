@@ -14,12 +14,11 @@ T.AbstractButton {
     property string badge
     property bool dot: false
 
-    implicitWidth: compact ? Theme.size.navItemCompact : Theme.size.navItemWidth
-    implicitHeight: compact ? Theme.size.navItemCompact : Theme.size.navItemHeight
+    implicitWidth: compact ? Theme.size.railItemCompact : Theme.size.railItemWidth
+    implicitHeight: compact ? Theme.size.railItemCompact : Theme.size.railItemHeight
     hoverEnabled: true
     focusPolicy: Qt.NoFocus
-    font.pixelSize: Theme.type.navLabel.size
-    font.weight: Theme.type.navLabel.weight
+    font: Theme.type.elevenMedium.font
 
     Accessible.role: Accessible.PageTab
     Accessible.name: control.badge !== "" ? control.text + " · " + control.badge : control.text
@@ -37,7 +36,7 @@ T.AbstractButton {
                 customPath: control.iconPath
                 size: Theme.size.iconLarge
                 color: control.current ? Theme.colors.accentText
-                                       : control.hovered ? Theme.colors.textPrimary : Theme.colors.textTertiary
+                                       : control.hovered ? Theme.colors.textSecondary : Theme.colors.textTertiary
             }
 
             Text {
@@ -46,60 +45,47 @@ T.AbstractButton {
                 textFormat: Text.PlainText
                 text: control.text
                 font: control.font
-                color: control.current || control.hovered ? Theme.colors.textPrimary : Theme.colors.textTertiary
+                lineHeightMode: Text.FixedHeight
+                lineHeight: Theme.type.elevenMedium.lineHeight
+                color: control.current ? Theme.colors.textPrimary
+                                       : control.hovered ? Theme.colors.textSecondary : Theme.colors.textTertiary
             }
         }
 
         Rectangle {
             objectName: "navItemDot"
             visible: control.dot && control.badge === ""
-            x: parent.width / 2 + Theme.size.iconLarge / 2 - width / 2
-            y: Theme.space.sm
-            width: Theme.size.navBadgeDot
+            x: parent.width - Theme.size.railDotRight - width
+            y: Theme.size.railDotTop
+            width: Theme.size.railDot
             height: width
             radius: width / 2
             color: Theme.colors.accent
+            border.width: 0
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: -Theme.size.focusRing
+                z: -1
+                radius: width / 2
+                color: Theme.glass.railDotRing
+            }
         }
 
-        Rectangle {
+        Badge {
             objectName: "navItemBadge"
             visible: control.badge !== ""
-            x: parent.width / 2 + Theme.size.iconLarge / 2 - Theme.space.xs
-            y: Theme.space.xs + Theme.space.xxs
-            width: Math.max(height, badgeText.implicitWidth + Theme.space.sm)
-            height: Theme.size.iconSmall
-            radius: height / 2
-            color: Theme.colors.accent
-
-            Text {
-                id: badgeText
-
-                anchors.centerIn: parent
-                textFormat: Text.PlainText
-                text: control.badge
-                color: Theme.colors.knob
-                font.pixelSize: Theme.type.badge.size
-                font.weight: Theme.type.badge.weight
-            }
+            x: parent.width - Theme.size.railBadgeRight - width
+            y: Theme.size.railBadgeTop
+            text: control.badge
         }
     }
 
-    background: Rectangle {
-        id: face
-
-        radius: Theme.radius.lg
-        color: "transparent"
-
-        StateLayer {
-            anchors.fill: parent
-            radius: face.radius
-            hovered: control.hovered && !control.current
-            pressed: control.down
-        }
-
+    background: Item {
         FocusRing {
+            anchors.fill: parent
             visible: control.focusShown
-            baseRadius: face.radius
+            baseRadius: Theme.radius.rail
         }
     }
 

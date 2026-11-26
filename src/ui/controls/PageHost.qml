@@ -68,8 +68,6 @@ Item {
             property: "opacity"
             to: 0
             duration: Theme.motion.fast
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.motion.exit
         }
         PropertyAction {
             target: transition.from
@@ -94,7 +92,7 @@ Item {
             NumberAnimation {
                 target: transition.to
                 property: "y"
-                from: Theme.space.sm
+                from: Theme.motion.reduced ? 0 : Theme.space.sm
                 to: 0
                 duration: Theme.motion.base
                 easing.type: Easing.BezierSpline

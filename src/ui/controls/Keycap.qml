@@ -2,31 +2,39 @@ import QtQuick
 import GameScrcpy.Theme
 import GameScrcpy.Icons
 
-Rectangle {
+Item {
     id: keycap
 
     property string text
     property string iconName
     property bool large: false
 
-    readonly property real inset: large ? Theme.space.sm : Theme.space.xs + Theme.space.xxs
-
-    implicitWidth: Math.max(implicitHeight, content.implicitWidth + 2 * inset)
-    implicitHeight: large ? Theme.size.keycapLarge : Theme.size.keycap
-    radius: Theme.radius.xs
-    color: Theme.glass.control
-    border.width: Theme.size.stroke
-    border.color: Theme.colors.strokeDefault
-
+    implicitWidth: Math.max(Theme.size.kbd, content.implicitWidth + 2 * Theme.size.kbdPadding)
+    implicitHeight: Theme.size.kbd
     Accessible.role: Accessible.StaticText
-    Accessible.name: text
+    Accessible.name: keycap.text
+
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: -Theme.size.stroke
+        radius: Theme.radius.kbd + Theme.size.stroke
+        color: "transparent"
+        border.width: Theme.size.stroke
+        border.color: Theme.colors.strokeDefault
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        radius: Theme.radius.kbd
+        color: Theme.glass.control
+    }
 
     Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.leftMargin: keycap.radius
-        anchors.rightMargin: keycap.radius
+        anchors.leftMargin: Theme.radius.kbd / 2
+        anchors.rightMargin: Theme.radius.kbd / 2
         height: Theme.size.stroke
         color: Theme.colors.strokeStrong
     }
@@ -35,23 +43,23 @@ Rectangle {
         id: content
 
         anchors.centerIn: parent
-        spacing: Theme.space.xs
+        spacing: Theme.space.xxs
 
         Icon {
             anchors.verticalCenter: parent.verticalCenter
             visible: keycap.iconName !== ""
             name: keycap.iconName
-            size: keycap.large ? Theme.size.iconSmall : Theme.size.keyHintTagIcon
-            color: keycap.large ? Theme.colors.textPrimary : Theme.colors.textSecondary
+            size: Theme.size.iconTiny
+            color: Theme.colors.textSecondary
         }
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
+            visible: keycap.text !== ""
             textFormat: Text.PlainText
             text: keycap.text
-            color: keycap.large ? Theme.colors.textPrimary : Theme.colors.textSecondary
-            font.pixelSize: keycap.large ? Theme.type.caption.size : Theme.type.micro.size
-            font.weight: keycap.large ? Font.Medium : Theme.type.micro.weight
+            font: Theme.type.kbd.font
+            color: Theme.colors.textSecondary
         }
     }
 }

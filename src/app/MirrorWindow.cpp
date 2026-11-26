@@ -1,6 +1,5 @@
 #include "MirrorWindow.h"
 
-#include "Backdrop.h"
 #include "CompanionInput.h"
 #include "CompanionLink.h"
 #include "DiagnosticsOverlay.h"
@@ -325,9 +324,6 @@ void MirrorWindow::attachOverlay(QQmlEngine& engine)
 {
     if (m_overlay != nullptr) {
         return;
-    }
-    if (Backdrops* backdrops = Backdrops::instance(); backdrops != nullptr) {
-        backdrops->attachWindow(this);
     }
     QQmlComponent component(&engine, QStringLiteral("GameScrcpy.App"), QStringLiteral("MirrorOverlay"));
     QObject* created = component.createWithInitialProperties({{QStringLiteral("serial"), m_serial}});

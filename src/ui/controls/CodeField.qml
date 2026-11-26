@@ -13,7 +13,7 @@ FocusScope {
 
     signal completed(string code)
 
-    readonly property real groupGap: Theme.space.sm + Theme.space.xs + Theme.space.xxs
+    readonly property real groupGap: Theme.space.md
     readonly property int half: Math.ceil(length / 2)
 
     implicitWidth: length * Theme.size.codeCellWidth + (length - 1) * Theme.space.sm + groupGap
@@ -45,39 +45,22 @@ FocusScope {
     Repeater {
         model: control.length
 
-        delegate: Rectangle {
+        delegate: FieldFrame {
             id: cell
 
             required property int index
-            readonly property bool current: input.activeFocus
-                                            && index === Math.min(input.length, control.length - 1)
 
             x: index * (Theme.size.codeCellWidth + Theme.space.sm) + (index >= control.half ? control.groupGap : 0)
             width: Theme.size.codeCellWidth
             height: Theme.size.codeCellHeight
-            radius: Theme.radius.md
-            color: Theme.glass.well
-            border.width: Theme.size.stroke
-            border.color: current ? Theme.colors.accent : Theme.glass.wellStroke
-
-            Rectangle {
-                anchors.fill: parent
-                anchors.margins: -Theme.size.fieldGlow
-                radius: cell.radius + Theme.size.fieldGlow
-                visible: cell.current
-                color: "transparent"
-                border.width: Theme.size.fieldGlow
-                border.color: Theme.colors.accentSubtle
-            }
+            focused: input.activeFocus && index === Math.min(input.length, control.length - 1)
 
             Text {
                 anchors.centerIn: parent
                 textFormat: Text.PlainText
                 text: input.text.charAt(cell.index)
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.title.size
-                font.weight: Theme.type.title.weight
-                font.features: ({ "tnum": 1 })
+                font: Theme.type.title.figures
             }
         }
     }

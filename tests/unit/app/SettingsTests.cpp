@@ -1044,6 +1044,34 @@ TEST_CASE("reduce motion and reduce transparency follow Windows unless set, and 
     CHECK(save(current.document).find("\"reducedTransparency\": \"off\"") != std::string::npos);
 }
 
+TEST_CASE("R12: the theme starts dark and the style blue, and the style takes only blue or neutral")
+{
+    CHECK(Settings{}.appearance.theme == ThemeMode::Dark);
+    CHECK(Settings{}.appearance.style == BackdropStyle::Blue);
+    const Entry* style = findSetting("appearance.style");
+    REQUIRE(style != nullptr);
+    CHECK(style->kind == Kind::Choice);
+    CHECK(style->page == Page::Appearance);
+    CHECK(style->facets.scope == Scope::Global);
+    CHECK(style->facets.live);
+    CHECK(style->choices == std::vector<std::string_view>{"blue", "neutral"});
+    CHECK(style->defaultValue == Value(std::string("blue")));
+
+    Settings settings;
+    CHECK(assign(settings, "appearance.style", Value(std::string("neutral"))));
+    CHECK(settings.appearance.style == BackdropStyle::Neutral);
+    CHECK_FALSE(assign(settings, "appearance.style", Value(std::string("wallpaper"))));
+    CHECK(settings.appearance.style == BackdropStyle::Neutral);
+
+    const Loaded<Settings> loaded = load<Settings>(R"({"format": "gamescrcpy.settings", "version": 1,)"
+                                                   R"( "appearance": {"style": "neutral"}})");
+    CHECK(loaded.diagnostics.empty());
+    CHECK(loaded.document.appearance.style == BackdropStyle::Neutral);
+    CHECK(save(loaded.document).find("\"style\": \"neutral\"") != std::string::npos);
+    CHECK(findSetting("appearance.backdropStreaming") == nullptr);
+    CHECK(findSetting("appearance.backdropIdle") == nullptr);
+}
+
 TEST_CASE("the key hints show in full for a set time, three seconds unless changed")
 {
     CHECK(Settings{}.keymap.hintIntroMs == 3000);

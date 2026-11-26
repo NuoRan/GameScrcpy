@@ -4,15 +4,14 @@ import QtQuick
 import GameScrcpy.Theme
 import GameScrcpy.Icons
 
-Item {
+Row {
     id: stepper
 
     property list<string> steps: [
-        qsTr("Prepare device"),
-        qsTr("Start server"),
         qsTr("Connect"),
-        qsTr("Verify"),
-        qsTr("Start mirroring")
+        qsTr("Start server"),
+        qsTr("Handshake"),
+        qsTr("Picture ready")
     ]
     property int current: 0
     property bool failed: false
@@ -25,8 +24,7 @@ Item {
         return failed ? "failed" : "current"
     }
 
-    implicitWidth: steps.length * Theme.size.stepWidth
-    implicitHeight: Theme.size.stepDot + Theme.space.sm + Theme.type.caption.lineHeight
+    spacing: Theme.space.xs + Theme.space.xxs
 
     Accessible.role: Accessible.ProgressBar
     Accessible.name: steps[current] ?? ""
@@ -34,97 +32,51 @@ Item {
     Repeater {
         model: stepper.steps
 
-        delegate: Item {
+        delegate: Row {
             id: step
 
             required property string modelData
             required property int index
             readonly property string phase: stepper.phaseOf(index)
+            readonly property color ink: phase === "done" ? Theme.colors.successText
+                                         : phase === "failed" ? Theme.colors.dangerText
+                                         : phase === "current" ? Theme.colors.textPrimary : Theme.colors.textDisabled
 
-            x: index * width
-            width: stepper.width / stepper.steps.length
-            height: stepper.height
+            spacing: Theme.space.xs + Theme.space.xxs
 
-            Rectangle {
-                visible: step.index < stepper.steps.length - 1
-                x: (step.width + Theme.size.stepDot) / 2 + Theme.space.xs
-                y: (Theme.size.stepDot - height) / 2
-                width: step.width - Theme.size.stepDot - 2 * Theme.space.xs
-                height: Theme.size.stepLine
-                radius: height / 2
-                color: step.index < stepper.current ? Theme.colors.success : Theme.colors.strokeDefault
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: step.index > 0
+                textFormat: Text.PlainText
+                text: "·"
+                color: Theme.colors.textDisabled
+                font: Theme.type.tiny.font
             }
 
-            Rectangle {
-                id: dot
+            Row {
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.space.xs + Theme.size.stroke
 
-                x: (step.width - width) / 2
-                width: Theme.size.stepDot
-                height: width
-                radius: width / 2
-                color: {
-                    switch (step.phase) {
-                    case "done":
-                        return Theme.colors.success
-                    case "failed":
-                        return Theme.colors.danger
-                    default:
-                        return "transparent"
-                    }
-                }
-                border.width: step.phase === "current" || step.phase === "pending" ? Theme.size.stepLine : 0
-                border.color: step.phase === "current" ? Theme.colors.accent : Theme.colors.strokeStrong
-
-                Rectangle {
+                Spinner {
+                    anchors.verticalCenter: parent.verticalCenter
                     visible: step.phase === "current"
-                    anchors.fill: parent
-                    anchors.margins: -Theme.size.fieldGlow
-                    radius: width / 2
-                    color: "transparent"
-                    border.width: Theme.size.fieldGlow
-                    border.color: Theme.colors.accentSubtle
-                }
-
-                Rectangle {
-                    visible: step.phase === "current"
-                    anchors.centerIn: parent
-                    width: Theme.size.pillDot
-                    height: width
-                    radius: width / 2
-                    color: Theme.colors.accent
+                    size: Theme.size.iconTiny
                 }
 
                 Icon {
-                    anchors.centerIn: parent
-                    visible: step.phase === "done" || step.phase === "failed"
-                    name: step.phase === "failed" ? "x" : "check"
-                    size: Theme.size.stepDot - Theme.space.xs
-                    color: Theme.colors.textOnAccent
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: step.phase !== "current"
+                    name: step.phase === "done" ? "okc" : step.phase === "failed" ? "xc" : "dot"
+                    color: step.ink
                 }
-            }
 
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: Theme.size.stepDot + Theme.space.sm
-                width: step.width - Theme.space.xs
-                horizontalAlignment: Text.AlignHCenter
-                textFormat: Text.PlainText
-                text: step.modelData
-                color: {
-                    switch (step.phase) {
-                    case "failed":
-                        return Theme.colors.dangerText
-                    case "current":
-                        return Theme.colors.textPrimary
-                    case "done":
-                        return Theme.colors.textSecondary
-                    default:
-                        return Theme.colors.textTertiary
-                    }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: step.modelData
+                    color: step.ink
+                    font: Theme.type.tiny.font
                 }
-                font.pixelSize: Theme.type.caption.size
-                font.weight: step.phase === "current" || step.phase === "failed" ? Font.DemiBold : Font.Normal
-                elide: Text.ElideRight
             }
         }
     }

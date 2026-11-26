@@ -9,18 +9,23 @@ T.Dialog {
     property string acceptText: qsTr("OK")
     property string rejectText: qsTr("Cancel")
     property string alternativeText
+    property string alternativeIcon
+    property bool alternativeCloses: true
     property bool acceptEnabled: true
     property bool danger: false
+    property bool closable: true
     property string iconName
     property string iconPath
     property string tone
     property string subtitle
+    readonly property bool hasFooter: acceptText !== "" || rejectText !== "" || alternativeText !== ""
 
     signal alternativeChosen()
 
     function activateFocused() {
         if (alternativeButton.activeFocus) {
-            control.close()
+            if (control.alternativeCloses)
+                control.close()
             control.alternativeChosen()
         } else if (rejectButton.activeFocus) {
             control.reject()
@@ -41,15 +46,15 @@ T.Dialog {
         else
             ModalStack.release(control)
     }
-    horizontalPadding: Theme.space.xxl
-    topPadding: Theme.space.md
-    bottomPadding: 0
+    horizontalPadding: Theme.size.dialogPadding
+    topPadding: Theme.size.dialogBodyTop
+    bottomPadding: control.hasFooter ? Theme.size.dialogBodyBottom : Theme.size.dialogFootBottom
 
     implicitHeight: implicitHeaderHeight + implicitContentHeight + implicitFooterHeight + topPadding + bottomPadding
 
     header: Item {
         visible: control.title !== ""
-        implicitHeight: headRow.implicitHeight + Theme.space.xxl
+        implicitHeight: headRow.implicitHeight + Theme.size.dialogHeadTop + Theme.size.dialogHeadBottom
         Accessible.role: Accessible.Heading
         Accessible.name: control.title
 
@@ -58,9 +63,10 @@ T.Dialog {
 
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.leftMargin: Theme.space.xxl
-            anchors.rightMargin: Theme.space.xxl
+            anchors.top: parent.top
+            anchors.topMargin: Theme.size.dialogHeadTop
+            anchors.leftMargin: Theme.size.dialogPadding
+            anchors.rightMargin: Theme.size.dialogPadding
             spacing: Theme.space.md
 
             Tile {
@@ -68,7 +74,7 @@ T.Dialog {
                 large: true
                 iconName: control.iconName
                 iconPath: control.iconPath
-                tone: control.tone
+                tone: control.tone !== "" ? control.tone : "slate"
             }
 
             ColumnLayout {
@@ -81,8 +87,9 @@ T.Dialog {
                     textFormat: Text.PlainText
                     text: control.title
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.subtitle.size
-                    font.weight: Font.DemiBold
+                    font: Theme.type.dialogTitle.font
+                    lineHeightMode: Text.FixedHeight
+                    lineHeight: Theme.type.dialogTitle.lineHeight
                     elide: Text.ElideRight
                 }
 
@@ -93,15 +100,28 @@ T.Dialog {
                     textFormat: Text.PlainText
                     text: control.subtitle
                     color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.small.font
                     wrapMode: Text.Wrap
                 }
+            }
+
+            Button {
+                objectName: "dialogClose"
+                Layout.alignment: Qt.AlignVCenter
+                visible: control.closable
+                tone: "ghost"
+                small: true
+                iconName: "x"
+                description: qsTr("Close")
+                focusPolicy: Qt.NoFocus
+                onClicked: control.reject()
             }
         }
     }
 
     footer: Item {
-        implicitHeight: buttons.implicitHeight + 2 * Theme.space.xl
+        visible: control.hasFooter
+        implicitHeight: control.hasFooter ? Theme.size.buttonSmall + Theme.size.dialogFootTop + Theme.size.dialogFootBottom : 0
 
         Keys.onReturnPressed: control.activateFocused()
         Keys.onEnterPressed: control.activateFocused()
@@ -111,13 +131,17 @@ T.Dialog {
 
             objectName: "alternative"
             anchors.left: parent.left
-            anchors.leftMargin: Theme.space.xxl
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: Theme.size.dialogPadding
+            anchors.top: parent.top
+            anchors.topMargin: Theme.size.dialogFootTop
             visible: control.alternativeText !== ""
             tone: "ghost"
+            small: true
+            iconName: control.alternativeIcon
             text: control.alternativeText
             onClicked: {
-                control.close()
+                if (control.alternativeCloses)
+                    control.close()
                 control.alternativeChosen()
             }
         }
@@ -126,8 +150,9 @@ T.Dialog {
             id: buttons
 
             anchors.right: parent.right
-            anchors.rightMargin: Theme.space.xxl
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.rightMargin: Theme.size.dialogPadding
+            anchors.top: parent.top
+            anchors.topMargin: Theme.size.dialogFootTop
             spacing: Theme.space.sm
 
             Button {
@@ -136,6 +161,7 @@ T.Dialog {
                 objectName: "reject"
                 focus: control.danger
                 visible: control.rejectText !== ""
+                small: true
                 text: control.rejectText
                 onClicked: control.reject()
             }
@@ -145,7 +171,9 @@ T.Dialog {
                 focus: !control.danger
                 visible: control.acceptText !== ""
                 enabled: control.acceptEnabled
-                tone: control.danger ? "danger" : "primary"
+                small: true
+                tone: "primary"
+                danger: control.danger
                 text: control.acceptText
                 onClicked: control.accept()
             }
@@ -154,6 +182,7 @@ T.Dialog {
 
     background: PopupSurface {
         radius: Theme.radius.xxl
+        blur: Theme.glass.dialogBlur
     }
 
     T.Overlay.modal: Rectangle {
@@ -173,16 +202,14 @@ T.Dialog {
                 from: 0
                 to: 1
                 duration: Theme.motion.snappy
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.standard
             }
             NumberAnimation {
                 property: "scale"
                 from: Theme.motion.dialogScale
                 to: 1
                 duration: Theme.motion.bouncy
-                easing.type: Easing.OutBack
-                easing.overshoot: Theme.motion.overshoot
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.motion.spring
             }
         }
     }
@@ -191,16 +218,14 @@ T.Dialog {
             NumberAnimation {
                 property: "opacity"
                 to: 0
-                duration: Theme.motion.fast
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.exit
+                duration: Theme.motion.base
             }
             NumberAnimation {
                 property: "scale"
                 to: Theme.motion.dialogScale
-                duration: Theme.motion.fast
+                duration: Theme.motion.base
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.exit
+                easing.bezierCurve: Theme.motion.standard
             }
         }
     }

@@ -7,182 +7,157 @@ Item {
     property alias barContent: barSlot.data
     property alias leftContent: leftSlot.data
     property alias sidebarContent: sidebarSlot.data
-    property alias toolsContent: tools.content
+    property alias toolsContent: toolsRow.data
     property alias bottomContent: bottomSlot.data
+    property alias centerContent: centerSlot.data
     property bool leftOpen: false
     property bool bottomOpen: false
     property bool barShown: true
-    property bool barOnFrame: false
+    property bool barOnFrame: true
     property bool bodyShown: true
     property bool toolsShown: true
     property bool toolsBelow: false
-    property bool islands: false
-    property int sidebarWidth: Theme.size.workbenchSidebar
+    property bool islands: true
+    property bool centerFace: true
+    property int sidebarWidth: Theme.size.workbenchRight
     property int leftSize: Theme.size.workbenchLeft
+    property int bottomSize: Theme.size.workbenchBottom
+    readonly property int gap: Theme.size.workbenchGap
     readonly property int barHeight: barShown ? Theme.size.workbenchBar : 0
     readonly property int leftWidth: leftOpen ? leftSize : 0
-    readonly property int toolsRoom: toolsBelow ? tools.height + 2 * Theme.space.md : 0
-    readonly property rect canvasRect: Qt.rect(leftWidth, barHeight,
-                                               Math.max(0, width - sidebarWidth - leftWidth),
-                                               Math.max(0, height - barHeight - toolsRoom
-                                                        - (bottomOpen ? Theme.size.workbenchBottom : 0)))
+    readonly property int toolsRoom: toolsBelow && toolsVisible ? tools.height + Theme.space.md + Theme.space.xxs : 0
+    readonly property bool toolsVisible: workbench.toolsShown && workbench.bodyShown && toolsRow.children.length > 0
+    readonly property rect islandRect: {
+        const left = gap + (leftOpen ? leftSize + gap : 0)
+        const right = gap + (sidebarWidth > 0 ? sidebarWidth + gap : 0)
+        return Qt.rect(left, barHeight, Math.max(0, width - left - right), Math.max(0, height - barHeight - gap))
+    }
+    readonly property rect canvasRect: Qt.rect(islandRect.x, islandRect.y, islandRect.width,
+                                               Math.max(0, islandRect.height - toolsRoom
+                                                        - (bottomOpen ? bottomSize + Theme.size.stroke : 0)))
 
-    Rectangle {
+    component Island: GlassPanel {
+        level: GlassPanel.Island
+        radius: Theme.radius.xl
+        clipped: true
+    }
+
+    Item {
         id: barArea
 
         objectName: "workbenchBar"
         visible: workbench.barShown
         width: parent.width
         height: workbench.barHeight
-        color: workbench.barOnFrame ? "transparent" : Theme.colors.bgBase
 
         Item {
             id: barSlot
 
             anchors.fill: parent
-            anchors.leftMargin: Theme.space.lg
-            anchors.rightMargin: Theme.space.lg
-        }
-
-        Rectangle {
-            visible: !workbench.barOnFrame
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: Theme.size.stroke
-            color: Theme.colors.strokeSubtle
+            anchors.leftMargin: Theme.size.workbenchBarLeft
+            anchors.rightMargin: Theme.size.workbenchBarRight
         }
     }
 
-    Rectangle {
+    Island {
         id: leftArea
 
         objectName: "workbenchLeft"
         visible: workbench.leftOpen && workbench.bodyShown
-        y: barArea.height
+        x: workbench.gap
+        y: workbench.barHeight
         width: workbench.leftSize
-        height: Math.max(0, parent.height - barArea.height)
-        color: workbench.islands ? "transparent" : Theme.colors.bgRaised
-
-        Rectangle {
-            objectName: "workbenchLeftIsland"
-            visible: workbench.islands
-            anchors.fill: parent
-            anchors.margins: Theme.space.sm
-            anchors.rightMargin: 0
-            radius: Theme.radius.xl
-            color: Theme.glass.island
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.strokeSubtle
-        }
+        height: workbench.islandRect.height
 
         Item {
             id: leftSlot
 
             anchors.fill: parent
-            anchors.topMargin: workbench.islands ? Theme.space.sm : 0
-            anchors.bottomMargin: workbench.islands ? Theme.space.sm : 0
-            anchors.leftMargin: workbench.islands ? Theme.space.sm : 0
-            anchors.rightMargin: Theme.size.stroke
-        }
-
-        Rectangle {
-            visible: !workbench.islands
-            anchors.right: parent.right
-            width: Theme.size.stroke
-            height: parent.height
-            color: Theme.colors.strokeSubtle
         }
     }
 
-    Rectangle {
+    Island {
+        id: centerArea
+
+        objectName: "workbenchCenter"
+        visible: workbench.bodyShown
+        bare: !workbench.centerFace
+        x: workbench.islandRect.x
+        y: workbench.islandRect.y
+        width: workbench.islandRect.width
+        height: workbench.islandRect.height
+
+        Item {
+            id: centerSlot
+
+            width: parent.width
+            height: workbench.canvasRect.height
+        }
+
+        Item {
+            id: bottomArea
+
+            objectName: "workbenchBottom"
+            visible: workbench.bottomOpen
+            y: parent.height - height
+            width: parent.width
+            height: workbench.bottomSize
+
+            Rectangle {
+                width: parent.width
+                height: Theme.size.stroke
+                color: Theme.glass.divider
+            }
+
+            Item {
+                id: bottomSlot
+
+                anchors.fill: parent
+                anchors.topMargin: Theme.size.stroke
+            }
+        }
+    }
+
+    Island {
         id: sidebarArea
 
         objectName: "workbenchSidebar"
         visible: workbench.bodyShown && workbench.sidebarWidth > 0
-        anchors.right: parent.right
-        y: barArea.height
+        x: workbench.width - workbench.gap - width
+        y: workbench.barHeight
         width: workbench.sidebarWidth
-        height: Math.max(0, parent.height - barArea.height)
-        color: workbench.islands ? "transparent" : Theme.colors.bgRaised
-
-        Rectangle {
-            visible: !workbench.islands
-            width: Theme.size.stroke
-            height: parent.height
-            color: Theme.colors.strokeSubtle
-        }
-
-        Rectangle {
-            objectName: "workbenchSidebarIsland"
-            visible: workbench.islands
-            anchors.fill: parent
-            anchors.margins: Theme.space.sm
-            anchors.leftMargin: 0
-            radius: Theme.radius.xl
-            color: Theme.glass.island
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.strokeSubtle
-        }
+        height: workbench.islandRect.height
 
         Item {
             id: sidebarSlot
 
             anchors.fill: parent
-            anchors.topMargin: workbench.islands ? Theme.space.sm : 0
-            anchors.bottomMargin: workbench.islands ? Theme.space.sm : 0
-            anchors.rightMargin: workbench.islands ? Theme.space.sm : 0
-            anchors.leftMargin: Theme.size.stroke
         }
     }
 
-    Rectangle {
-        id: bottomArea
-
-        objectName: "workbenchBottom"
-        visible: workbench.bottomOpen && workbench.bodyShown
-        x: workbench.canvasRect.x
-        y: workbench.canvasRect.y + workbench.canvasRect.height + workbench.toolsRoom
-        width: workbench.canvasRect.width
-        height: Theme.size.workbenchBottom
-        color: workbench.islands ? "transparent" : Theme.colors.bgRaised
-
-        Rectangle {
-            visible: !workbench.islands
-            width: parent.width
-            height: Theme.size.stroke
-            color: Theme.colors.strokeSubtle
-        }
-
-        Rectangle {
-            objectName: "workbenchBottomIsland"
-            visible: workbench.islands
-            anchors.fill: parent
-            anchors.margins: Theme.space.sm
-            radius: Theme.radius.xl
-            color: Theme.glass.island
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.strokeSubtle
-        }
-
-        Item {
-            id: bottomSlot
-
-            anchors.fill: parent
-            anchors.margins: workbench.islands ? Theme.space.sm : 0
-            anchors.topMargin: workbench.islands ? Theme.space.sm : Theme.size.stroke
-        }
-    }
-
-    FloatingToolbar {
+    Item {
         id: tools
 
         objectName: "workbenchTools"
-        visible: workbench.toolsShown && workbench.bodyShown && content.length > 0 && opacity > 0
-        pinned: true
+        visible: workbench.toolsVisible
         x: workbench.canvasRect.x + (workbench.canvasRect.width - width) / 2
-        y: workbench.toolsBelow ? workbench.canvasRect.y + workbench.canvasRect.height + Theme.space.md
-                                : workbench.canvasRect.y + workbench.canvasRect.height - height - Theme.space.lg
-        Component.onCompleted: reveal()
+        y: workbench.toolsBelow ? workbench.canvasRect.y + workbench.canvasRect.height + Theme.space.md - Theme.space.xxs
+                                : workbench.canvasRect.y + workbench.canvasRect.height - height - Theme.space.md - Theme.space.xxs
+        width: toolsRow.implicitWidth + 2 * Theme.size.capsulePadding
+        height: Theme.size.canvasTools
+
+        GlassPanel {
+            anchors.fill: parent
+            level: GlassPanel.Thick
+            outlined: false
+            radius: height / 2
+        }
+
+        Row {
+            id: toolsRow
+
+            anchors.centerIn: parent
+            spacing: Theme.space.xxs
+        }
     }
 }

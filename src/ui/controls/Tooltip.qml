@@ -13,12 +13,15 @@ Item {
         property string text
         property string shortcut
         property string detail
+        property Component extra: null
+        readonly property bool titled: body.detail !== "" || body.extra !== null
         readonly property real lineWidth: line.implicitWidth
         readonly property real lineHeight: line.implicitHeight
-        readonly property real detailWidth: detailText.implicitWidth
-        readonly property real detailHeight: detailText.implicitHeight
+        readonly property real detailWidth: detailText.visible ? detailText.implicitWidth : 0
+        readonly property real detailHeight: (detailText.visible ? detailText.implicitHeight : 0)
+                                             + (extraLoader.active ? Theme.space.sm + extraLoader.implicitHeight : 0)
 
-        spacing: Theme.space.xxs
+        spacing: body.titled ? Theme.space.xxs + Theme.size.stroke : 0
 
         Row {
             id: line
@@ -29,15 +32,24 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
                 text: body.text
-                font.pixelSize: Theme.type.caption.size
-                font.weight: body.detail === "" ? Font.Normal : Theme.type.label.weight
-                color: Theme.colors.textPrimary
+                font: body.titled ? Theme.type.strong13.font : Theme.type.small.font
+                color: body.titled ? Theme.colors.textPrimary : Theme.colors.textSecondary
             }
 
-            Keycap {
+            Row {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: body.shortcut !== ""
-                text: body.shortcut
+                spacing: Theme.size.kbdGap
+
+                Repeater {
+                    model: body.shortcut === "" ? [] : body.shortcut.split("+")
+
+                    delegate: Keycap {
+                        required property string modelData
+
+                        text: modelData
+                    }
+                }
             }
         }
 
@@ -50,23 +62,35 @@ Item {
             textFormat: Text.PlainText
             text: body.detail
             wrapMode: Text.Wrap
-            lineHeight: 1.15
-            font.pixelSize: Theme.type.caption.size
+            lineHeightMode: Text.FixedHeight
+            lineHeight: Theme.type.small.lineHeight
+            font: Theme.type.small.font
             color: Theme.colors.textSecondary
+        }
+
+        Loader {
+            id: extraLoader
+
+            width: body.width
+            active: body.extra !== null
+            sourceComponent: body.extra
         }
     }
 
     property string text
     property string shortcut
     property string detail
+    property Component extra: null
     property bool wanted: false
-    property int delay: Theme.motion.tooltipDelay
+    property int delay: Theme.motion.hoverDelay
     property bool shown: false
     readonly property bool opened: shown && opacity === 1
     readonly property alias contentItem: surface
     readonly property Item overlayItem: T.Overlay.overlay
-    readonly property real padding: Theme.space.sm + Theme.space.xxs
+    readonly property real horizontalPadding: Theme.size.tipPaddingH
+    readonly property real verticalPadding: Theme.size.tipPaddingV
     readonly property Body body: bodyLoader.item as Body
+    readonly property bool titled: control.detail !== "" || control.extra !== null
     readonly property real lineWidth: body !== null ? body.lineWidth : 0
     readonly property real lineHeight: body !== null ? body.lineHeight : 0
     readonly property real detailWidth: body !== null ? body.detailWidth : 0
@@ -106,14 +130,12 @@ Item {
     onHeightChanged: control.place()
 
     x: parent ? (parent.width - width) / 2 : 0
-    y: -height - Theme.space.xs
-    implicitWidth: control.detail === ""
-                   ? control.lineWidth + 2 * control.padding
-                   : Math.min(Theme.size.tooltipWide, Math.max(control.lineWidth, control.detailWidth)
-                                                      + 2 * control.padding)
-    implicitHeight: control.detail === ""
-                    ? Theme.size.tooltip
-                    : control.lineHeight + Theme.space.xxs + control.detailHeight + 2 * Theme.space.sm
+    y: -height - Theme.space.sm
+    implicitWidth: control.titled
+                   ? Theme.size.tipWidth
+                   : Math.min(Theme.size.tipWidth, control.lineWidth + 2 * control.horizontalPadding)
+    implicitHeight: control.lineHeight + (control.titled ? Theme.space.xxs + Theme.size.stroke + control.detailHeight : 0)
+                    + 2 * control.verticalPadding
     visible: opacity > 0
     opacity: shown ? 1 : 0
     enabled: false
@@ -121,8 +143,6 @@ Item {
     Behavior on opacity {
         NumberAnimation {
             duration: Theme.motion.fast
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: control.shown ? Theme.motion.standard : Theme.motion.exit
         }
     }
 
@@ -142,8 +162,7 @@ Item {
         opacity: control.opacity
         enabled: false
         z: 1
-        radius: Theme.radius.md
-        deep: false
+        radius: Theme.radius.tip
         onParentChanged: control.place()
 
         Loader {
@@ -151,15 +170,17 @@ Item {
 
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.leftMargin: control.padding
-            anchors.rightMargin: control.padding
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.top: parent.top
+            anchors.leftMargin: control.horizontalPadding
+            anchors.rightMargin: control.horizontalPadding
+            anchors.topMargin: control.verticalPadding
             active: control.visible
 
             sourceComponent: Body {
                 text: control.text
                 shortcut: control.shortcut
                 detail: control.detail
+                extra: control.extra
             }
         }
     }

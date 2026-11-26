@@ -29,6 +29,11 @@ QtObject {
     final readonly property int searchRight: 6
     final readonly property int titleLeft: 14
     final readonly property int logo: 18
+    final readonly property real logoStroke: 1.6
+    final readonly property int logoFrameX: 5
+    final readonly property int logoFrameY: 4
+    final readonly property int logoFrameWidth: 8
+    final readonly property int logoFrameHeight: 10
 
     final readonly property int rail: 76
     final readonly property int railCompact: 58
@@ -39,6 +44,10 @@ QtObject {
     final readonly property int railBottom: 12
     final readonly property int railGap: 4
     final readonly property int railDot: 7
+    final readonly property int railDotTop: 9
+    final readonly property int railDotRight: 15
+    final readonly property int railBadgeTop: 6
+    final readonly property int railBadgeRight: 9
     final readonly property int islandGap: 8
     final readonly property int narrowWindow: 980
 
@@ -63,6 +72,9 @@ QtObject {
     final readonly property int fieldSmall: 28
     final readonly property int fieldPadding: 10
     final readonly property int fieldWidth: 200
+    final readonly property int keyCaptureWidth: 260
+    final readonly property int codeCellWidth: 36
+    final readonly property int codeCellHeight: 44
     final readonly property int numberField: 92
 
     final readonly property int segment: 28
@@ -107,6 +119,11 @@ QtObject {
     final readonly property int spinnerStroke: 2
     final readonly property int progress: 4
 
+    final readonly property int scrollBar: 4
+    final readonly property int scrollBarInset: 3
+    final readonly property int scrollBarHit: 10
+    final readonly property int scrollBarThumbMin: 24
+
     final readonly property int menuItem: 32
     final readonly property int menuPadding: 6
     final readonly property int menuItemPadding: 10
@@ -118,10 +135,12 @@ QtObject {
     final readonly property int tipPaddingH: 12
     final readonly property int tipPaddingV: 10
     final readonly property int toast: 40
+    final readonly property int toastMaxWidth: 560
     final readonly property int toastLeft: 14
     final readonly property int toastRight: 8
 
     final readonly property int dialogWidth: 480
+    final readonly property int sheetWidth: 620
     final readonly property int dialogPadding: 22
     final readonly property int dialogHeadTop: 20
     final readonly property int dialogHeadBottom: 4
@@ -135,6 +154,7 @@ QtObject {
     final readonly property int listRow: 36
     final readonly property int sideNavRow: 34
     final readonly property int treeRow: 30
+    final readonly property int treeStep: 16
     final readonly property int treeIndent: 26
     final readonly property int treeIndentDeep: 42
     final readonly property int tab: 28
@@ -150,22 +170,44 @@ QtObject {
     final readonly property int settingControlWide: 360
     final readonly property int settingNest: 34
     final readonly property int settingOverride: 18
+    final readonly property int settingOverridePadding: 7
     final readonly property int sideNav: 232
 
     final readonly property int pagePaddingH: 28
     final readonly property int pagePaddingV: 24
     final readonly property int workbenchBar: 48
+    final readonly property int workbenchBarLeft: 16
+    final readonly property int workbenchBarRight: 12
+    final readonly property int workbenchLeft: 248
+    final readonly property int workbenchRight: 304
+    final readonly property int workbenchBottom: 220
+    final readonly property int canvasTools: 40
     final readonly property int workbenchGap: 8
 
     final readonly property int mirrorBar: 40
     final readonly property int capsule: 44
     final readonly property int capsuleButton: 34
+    final readonly property int toolbarSeparator: 20
     final readonly property int capsulePadding: 6
     final readonly property int statusPill: 26
+    final readonly property int statusPillPadding: 10
+    final readonly property int recordingDot: 8
     final readonly property int keyCap: 34
+    final readonly property int keyCapSmall: 26
+    final readonly property int keyCapTiny: 20
+    final readonly property int previewLong: 236
+    final readonly property int previewShort: 132
+    final readonly property int previewPortrait: 74
     final readonly property int keyCapLarge: 46
     final readonly property int keyCapSquareRadius: 9
     final readonly property int conflictDot: 9
+    final readonly property int toolbarReveal: 24
+    final readonly property int revealLine: 3
+    final readonly property int gripWidth: 72
+    final readonly property int gripHeight: 16
+    final readonly property int edgeHalo: 24
+    final readonly property int edgeLine: 2
+    final readonly property var camZoneDash: [3, 3]
 
     final readonly property int nodeWidth: 176
     final readonly property int nodeHeader: 30
@@ -173,11 +215,15 @@ QtObject {
     final readonly property int nodePinStroke: 2
     final readonly property int nodeTag: 18
     final readonly property int gridStep: 22
-    final readonly property real gridDot: 1.3
+    final readonly property real gridDot: 1.2
     final readonly property real wire: 2.2
 
     final readonly property int stat: 24
     final readonly property int sparkline: 22
+    final readonly property int sparkWidth: 100
+    final readonly property int sparkFloor: 2
+    final readonly property int sparkRoom: 5
+    final readonly property real sparkArea: 0.18
     final readonly property real sparkStroke: 1.6
     final readonly property int taskbar: 40
     final readonly property int systemToast: 364

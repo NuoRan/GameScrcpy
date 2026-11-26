@@ -16,14 +16,14 @@ T.Control {
 
     signal toggled(bool checked)
 
-    implicitWidth: control.text === "" ? Theme.size.checkbox : Theme.size.checkbox + control.spacing + label.implicitWidth
-    implicitHeight: Math.max(Theme.size.checkbox, label.implicitHeight)
+    implicitWidth: control.text === "" ? Theme.size.check : Theme.size.check + control.spacing + label.implicitWidth
+    implicitHeight: Math.max(Theme.size.check, label.implicitHeight)
     padding: 0
     spacing: Theme.space.sm
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     opacity: enabled ? 1 : Theme.disabledOpacity
-    font.pixelSize: Theme.type.label.size
+    font: Theme.type.body.font
 
     Accessible.role: Accessible.CheckBox
     Accessible.name: control.text
@@ -51,7 +51,7 @@ T.Control {
     Text {
         id: label
 
-        x: control.text === "" ? 0 : Theme.size.checkbox + control.spacing
+        x: control.text === "" ? 0 : Theme.size.check + control.spacing
         anchors.verticalCenter: parent.verticalCenter
         visible: control.text !== ""
         textFormat: Text.PlainText
@@ -67,24 +67,23 @@ T.Control {
 
         x: 0
         y: (control.height - height) / 2
-        width: Theme.size.checkbox
-        height: Theme.size.checkbox
-        radius: Theme.radius.xs
-        color: filled ? Theme.colors.accent : Theme.glass.well
-        border.width: filled ? 0 : Theme.size.stroke
+        width: Theme.size.check
+        height: Theme.size.check
+        radius: Theme.radius.check
+        color: box.filled ? Theme.colors.accent : "transparent"
+        border.width: box.filled ? 0 : Theme.size.strokeBold
         border.color: Theme.colors.strokeStrong
 
         Behavior on color {
             ColorAnimation {
                 duration: Theme.motion.fast
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.standard
             }
         }
 
         StateLayer {
             anchors.fill: parent
             radius: box.radius
+            visible: !box.filled
             hovered: control.hovered
             pressed: tap.pressed
         }
@@ -93,17 +92,9 @@ T.Control {
             anchors.centerIn: parent
             visible: box.filled
             name: control.checkState === Qt.PartiallyChecked ? "minus" : "check"
-            size: Theme.size.checkbox - Theme.space.xs
-            color: Theme.colors.textOnAccent
-            scale: box.filled ? 1 : Theme.motion.popScale
-
-            Behavior on scale {
-                NumberAnimation {
-                    duration: Theme.motion.bouncy
-                    easing.type: Easing.OutBack
-                    easing.overshoot: Theme.motion.overshoot
-                }
-            }
+            size: Theme.size.checkIcon
+            stroke: Theme.size.iconStrokeCheck
+            color: Theme.colors.knob
         }
 
         FocusRing {

@@ -11,46 +11,74 @@ T.Button {
     property string iconName
     property string tone: "secondary"
     property bool small: false
+    property bool tiny: false
+    property bool selected: false
+    property bool danger: false
+    property bool busy: false
+    property bool chevron: false
+    property var keys: []
     property string description
     property string joined
     property string toolTip
     property string shortcut
-    readonly property bool raised: tone === "primary" || tone === "secondary" || tone === "danger"
+    readonly property bool raised: tone !== "ghost"
+    readonly property bool iconOnly: text === ""
+    readonly property int size: tiny ? Theme.size.buttonTiny : small ? Theme.size.buttonSmall : Theme.size.button
+    readonly property real cornerRadius: tiny ? Theme.radius.sm : Theme.radius.md
 
     readonly property color foreground: {
-        switch (tone) {
+        if (control.tone === "accent")
+            return Theme.colors.textOnAccent
+        if (control.danger)
+            return Theme.colors.dangerText
+        if (control.selected)
+            return Theme.colors.textPrimary
+        switch (control.tone) {
         case "primary":
             return Theme.colors.accentText
         case "danger":
             return Theme.colors.dangerText
         case "ghost":
-            return hovered && enabled ? Theme.colors.textPrimary : Theme.colors.textSecondary
-        default:
-            return Theme.colors.textPrimary
+            return control.hovered && control.enabled ? Theme.colors.textPrimary : Theme.colors.textSecondary
         }
+        return Theme.colors.textPrimary
+    }
+    readonly property color fill: {
+        if (control.tone === "accent")
+            return Theme.colors.accent
+        if (control.selected)
+            return Theme.colors.stateSelected
+        switch (control.tone) {
+        case "ghost":
+            return control.hovered && control.enabled ? Theme.colors.stateHover : "transparent"
+        case "primary":
+            return Theme.glass.primary
+        }
+        return control.hovered && control.enabled ? Theme.glass.controlHover : Theme.glass.control
     }
 
-    implicitHeight: small ? Theme.size.controlSmall : Theme.size.control
-    implicitWidth: text === "" ? implicitHeight : implicitContentWidth + leftPadding + rightPadding
-    horizontalPadding: text === "" ? 0 : small ? Theme.space.md - Theme.space.xxs : Theme.space.md + Theme.space.xxs
+    implicitHeight: control.size
+    implicitWidth: control.iconOnly ? control.size : implicitContentWidth + leftPadding + rightPadding
+    leftPadding: control.iconOnly ? 0 : control.tiny ? Theme.size.buttonPaddingTiny
+                                     : control.small ? Theme.size.buttonPaddingSmall : Theme.size.buttonPadding
+    rightPadding: leftPadding
     verticalPadding: 0
-    spacing: small ? Theme.space.xs + Theme.space.xxs : Theme.space.sm
+    spacing: control.tiny ? Theme.size.buttonGapTiny : control.small ? Theme.size.buttonGapSmall : Theme.size.buttonGap
     hoverEnabled: true
     opacity: enabled ? 1 : Theme.disabledOpacity
-    font.pixelSize: small ? Theme.type.caption.size : Theme.type.label.size
-    font.weight: tone === "primary" ? Font.DemiBold : Font.Medium
+    font: control.tiny ? Theme.type.capMedium.font : control.small ? Theme.type.smallMedium.font : Theme.type.label.font
     scale: down ? Theme.motion.pressScale : 1
 
     Behavior on scale {
-        enabled: !Theme.reducedMotion
-
-        SpringAnimation {
-            spring: Theme.motion.springStrength
-            damping: Theme.motion.springDamping
+        NumberAnimation {
+            duration: Theme.motion.fast
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.motion.spring
         }
     }
 
     Accessible.name: text !== "" ? text : description !== "" ? description : toolTip
+    Accessible.description: text !== "" ? description : ""
 
     Tooltip {
         objectName: "toolTip"
@@ -65,14 +93,19 @@ T.Button {
 
         Row {
             id: row
+
             anchors.centerIn: parent
             spacing: control.spacing
 
+            Spinner {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: control.busy
+            }
+
             Icon {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: control.iconName !== ""
+                visible: control.iconName !== "" && !control.busy
                 name: control.iconName
-                size: control.text === "" && !control.small ? Theme.size.icon : Theme.size.iconSmall
                 color: control.foreground
             }
 
@@ -84,85 +117,83 @@ T.Button {
                 font: control.font
                 color: control.foreground
             }
+
+            Row {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: control.keys.length > 0
+                leftPadding: Theme.space.xs - Theme.space.xxs
+                spacing: Theme.space.xxs
+
+                Repeater {
+                    model: control.keys
+
+                    delegate: Keycap {
+                        required property string modelData
+
+                        text: modelData
+                    }
+                }
+            }
+
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: control.chevron
+                name: "cd"
+                color: Theme.colors.textTertiary
+            }
         }
     }
 
-    background: Rectangle {
-        id: face
+    background: Item {
+        implicitWidth: control.size
+        implicitHeight: control.size
 
-        implicitWidth: control.implicitHeight
-        implicitHeight: control.implicitHeight
-        radius: Theme.radius.md
-        topLeftRadius: control.joined === "end" ? 0 : radius
-        bottomLeftRadius: control.joined === "end" ? 0 : radius
-        topRightRadius: control.joined === "start" ? 0 : radius
-        bottomRightRadius: control.joined === "start" ? 0 : radius
-        color: {
-            switch (control.tone) {
-            case "ghost":
-                return "transparent"
-            case "primary":
-                return control.hovered && control.enabled ? Theme.glass.primaryHover : Theme.glass.primary
-            default:
-                return control.hovered && control.enabled ? Theme.glass.controlHover : Theme.glass.control
-            }
-        }
-        border.width: control.raised && Theme.glass.controlEdge.a > 0 ? Theme.size.stroke : 0
-        border.color: Theme.glass.controlEdge
-
-        Behavior on color {
-            ColorAnimation {
-                duration: Theme.motion.fast
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.standard
-            }
-        }
-
-        Loader {
-            z: -1
+        Shadows {
             anchors.fill: parent
-            active: control.enabled && control.tone === "primary"
-            sourceComponent: SoftShadow {
-                radius: face.radius
-                color: Theme.glass.primaryFar.color
-                blur: Theme.glass.primaryFar.blur
-                spread: Theme.glass.primaryFar.spread
-                offset: Theme.glass.primaryFar.offset
-            }
-        }
-
-        Loader {
-            z: -1
-            anchors.fill: parent
-            active: control.raised && Theme.glass.controlNear.color.a > 0
-            sourceComponent: SoftShadow {
-                radius: face.radius
-                color: Theme.glass.controlNear.color
-                blur: Theme.glass.controlNear.blur
-                offset: Theme.glass.controlNear.offset
-            }
-        }
-
-        Loader {
-            anchors.fill: parent
-            active: control.raised && Theme.glass.glintControl.a > 0
-            sourceComponent: Glint {
-                radius: face.topLeftRadius
-                reach: Theme.size.glintControlReach
-                depth: Theme.size.glintControlDepth
-                color: Theme.glass.glintControl
-            }
-        }
-
-        StateLayer {
-            anchors.fill: parent
+            visible: control.raised && control.tone !== "accent" && !control.selected
             radius: face.radius
-            topLeftRadius: face.topLeftRadius
-            bottomLeftRadius: face.bottomLeftRadius
-            topRightRadius: face.topRightRadius
-            bottomRightRadius: face.bottomRightRadius
-            hovered: control.hovered && control.tone === "ghost"
-            pressed: control.down
+            specs: control.tone === "primary" ? Theme.glass.primaryShadow : Theme.glass.controlShadow
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -Theme.size.stroke
+            visible: !Theme.dark && control.raised && control.tone !== "accent" && !control.selected
+            radius: face.radius + Theme.size.stroke
+            topLeftRadius: control.joined === "end" ? 0 : radius
+            bottomLeftRadius: control.joined === "end" ? 0 : radius
+            topRightRadius: control.joined === "start" ? 0 : radius
+            bottomRightRadius: control.joined === "start" ? 0 : radius
+            color: "transparent"
+            border.width: Theme.size.stroke
+            border.color: Theme.glass.lightEdge
+        }
+
+        Rectangle {
+            id: face
+
+            objectName: "face"
+            anchors.fill: parent
+            radius: control.cornerRadius
+            topLeftRadius: control.joined === "end" ? 0 : radius
+            bottomLeftRadius: control.joined === "end" ? 0 : radius
+            topRightRadius: control.joined === "start" ? 0 : radius
+            bottomRightRadius: control.joined === "start" ? 0 : radius
+            color: control.fill
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: Theme.motion.fast
+                }
+            }
+        }
+
+        Glint {
+            anchors.fill: parent
+            visible: control.raised && color.a > 0
+            radius: face.radius
+            angleDegrees: 150
+            reach: 0.42
         }
 
         FocusRing {

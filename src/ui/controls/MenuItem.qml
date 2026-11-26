@@ -20,26 +20,28 @@ T.MenuItem {
         return danger ? Theme.colors.dangerText : Theme.colors.textPrimary
     }
     readonly property bool marked: checkable ? checked : choice && chosen
+    readonly property bool marks: checkable || choice
     readonly property string namedIcon: control.iconName !== "" ? control.iconName
                                                                   : ((control.subMenu as Menu)?.iconName ?? "")
-    readonly property string shownIcon: checkable || choice ? (marked ? "check" : "") : namedIcon
 
     activeFocusOnTab: control.visible || control.activeFocus
     Accessible.name: control.text
     Accessible.description: [control.description, control.hint].filter(part => part !== "").join(" ")
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
                             implicitContentWidth + leftPadding + rightPadding)
-    implicitHeight: description === "" ? Theme.size.menuItem : Theme.size.menuItem + Theme.type.caption.lineHeight
+    implicitHeight: description === "" ? Theme.size.menuItem
+                                        : Theme.size.menuItem + Theme.type.cap.lineHeight
     height: visible || parent === null || !parent.visible ? implicitHeight : 0
-    horizontalPadding: Theme.space.sm + Theme.space.xxs
+    horizontalPadding: Theme.size.menuItemPadding
     verticalPadding: 0
-    spacing: Theme.space.sm + Theme.space.xxs
+    spacing: Theme.size.menuGap
     hoverEnabled: true
-    font.pixelSize: Theme.type.label.size
+    font: Theme.type.text13.font
 
     contentItem: Item {
-        implicitWidth: row.implicitWidth + (control.shortcut !== "" ? Theme.space.xxl + keys.implicitWidth : 0)
-                       + (control.subMenu !== null ? Theme.space.xxl + Theme.size.iconSmall : 0)
+        implicitWidth: row.implicitWidth
+                       + (keys.visible ? Theme.size.menuKeyGap + keys.implicitWidth : 0)
+                       + (control.subMenu !== null ? Theme.size.menuKeyGap + Theme.size.icon : 0)
         implicitHeight: row.implicitHeight
 
         Row {
@@ -49,18 +51,25 @@ T.MenuItem {
             spacing: control.spacing
 
             Item {
+                objectName: "checkMark"
                 anchors.verticalCenter: parent.verticalCenter
-                visible: control.namedIcon !== "" || control.checkable || control.choice
-                width: Theme.size.iconSmall
-                height: Theme.size.iconSmall
+                visible: control.marks
+                width: Theme.size.menuCheck
+                height: Theme.size.icon
 
                 Icon {
-                    anchors.fill: parent
-                    name: control.shownIcon
-                    size: Theme.size.iconSmall
-                    color: control.danger ? Theme.colors.dangerText
-                         : control.checkable || control.choice ? Theme.colors.accentText : Theme.colors.textSecondary
+                    anchors.centerIn: parent
+                    visible: control.marked
+                    name: "check"
+                    color: Theme.colors.accentText
                 }
+            }
+
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: control.namedIcon !== ""
+                name: control.namedIcon
+                color: control.danger ? Theme.colors.dangerText : Theme.colors.textSecondary
             }
 
             Column {
@@ -79,7 +88,7 @@ T.MenuItem {
                     textFormat: Text.PlainText
                     text: control.description
                     color: control.enabled ? Theme.colors.textTertiary : Theme.colors.textDisabled
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.cap.font
                 }
             }
         }
@@ -89,9 +98,8 @@ T.MenuItem {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             visible: control.subMenu !== null
-            name: "chevron-right"
-            size: Theme.size.iconSmall
-            color: control.enabled ? Theme.colors.textTertiary : Theme.colors.textDisabled
+            name: "cr"
+            color: Theme.colors.textSecondary
         }
 
         Text {
@@ -103,14 +111,13 @@ T.MenuItem {
             textFormat: Text.PlainText
             text: control.shortcut
             color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size
+            font: Theme.type.cap.font
         }
     }
 
     background: Rectangle {
         radius: Theme.radius.md
-        color: !control.highlighted ? "transparent"
-             : control.visualFocus ? Theme.colors.accentSubtle : Theme.colors.stateSelected
+        color: control.highlighted ? Theme.colors.stateSelected : "transparent"
     }
 
     Tooltip {

@@ -33,6 +33,7 @@ class AppSettings : public QObject
     QML_ELEMENT
     QML_SINGLETON
     Q_PROPERTY(QString theme READ theme WRITE setTheme NOTIFY appearanceChanged FINAL)
+    Q_PROPERTY(QString style READ style WRITE setStyle NOTIFY appearanceChanged FINAL)
     Q_PROPERTY(QString accent READ accent WRITE setAccent NOTIFY appearanceChanged FINAL)
     Q_PROPERTY(QString palette READ palette WRITE setPalette NOTIFY appearanceChanged FINAL)
     Q_PROPERTY(bool reducedMotion READ reducedMotion NOTIFY appearanceChanged FINAL)
@@ -66,6 +67,8 @@ public:
 
     [[nodiscard]] QString theme() const;
     void setTheme(const QString& theme);
+    [[nodiscard]] QString style() const;
+    void setStyle(const QString& style);
     [[nodiscard]] QString accent() const;
     void setAccent(const QString& accent);
     [[nodiscard]] QString palette() const;

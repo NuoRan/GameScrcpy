@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
 import GameScrcpy.Theme
 
 Item {
@@ -9,7 +8,7 @@ Item {
     property string summary
     default property alias actions: actionRow.data
 
-    implicitWidth: titles.implicitWidth + actionRow.implicitWidth + Theme.space.lg
+    implicitWidth: titles.implicitWidth + actionRow.implicitWidth + Theme.space.md
     implicitHeight: Math.max(titles.implicitHeight, actionRow.implicitHeight)
 
     Column {
@@ -17,8 +16,8 @@ Item {
 
         anchors.left: parent.left
         anchors.right: actionRow.left
-        anchors.rightMargin: Theme.space.lg
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.rightMargin: Theme.space.md
+        anchors.bottom: parent.bottom
         spacing: Theme.space.xxs
 
         Text {
@@ -27,8 +26,9 @@ Item {
             textFormat: Text.PlainText
             text: header.title
             color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.display.size
-            font.weight: Theme.type.display.weight
+            font: Theme.type.display.font
+            lineHeightMode: Text.FixedHeight
+            lineHeight: Theme.type.display.lineHeight
             elide: Text.ElideRight
             Accessible.role: Accessible.Heading
             Accessible.name: text
@@ -41,8 +41,9 @@ Item {
             textFormat: Text.PlainText
             text: header.summary
             color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size
-            font.features: ({ "tnum": 1 })
+            font: Theme.type.small.figures
+            lineHeightMode: Text.FixedHeight
+            lineHeight: Theme.type.small.lineHeight
             elide: Text.ElideRight
         }
     }
@@ -51,7 +52,7 @@ Item {
         id: actionRow
 
         anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.bottom: parent.bottom
         spacing: Theme.space.sm
     }
 }

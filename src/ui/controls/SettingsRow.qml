@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
 import GameScrcpy.Theme
+import GameScrcpy.Icons
 
 Item {
     id: row
@@ -15,16 +16,22 @@ Item {
     property var keys: []
     property var phoneMarks: []
     property bool overridden: false
-    property bool divider: false
+    property string resetText: qsTr("Reset")
+    property bool divider: row.parent !== null && row.parent.visibleChildren.length > 1
+                           && row.parent.visibleChildren[0] !== row
     property bool nested: false
+    property bool wide: false
+    property bool stack: false
     default property alias control: trailing.data
     property alias below: belowArea.data
+    property alias tag: tagArea.data
 
-    readonly property int inset: Theme.space.lg + Theme.space.xxs
-    readonly property int lead: nested ? inset + Theme.space.xl : inset
+    readonly property int inset: Theme.size.settingRowPaddingH
+    readonly property int lead: nested ? Theme.size.settingNest : inset
     readonly property bool explainedInline: highlight !== "" && description !== ""
-    readonly property bool stacked: belowArea.visibleChildren.length > 0
-    readonly property real headHeight: Math.max(texts.implicitHeight, trailing.implicitHeight)
+    readonly property bool stacked: stack || belowArea.visibleChildren.length > 0
+    readonly property real controlWidth: wide ? Theme.size.settingControlWide : Theme.size.settingControl
+    readonly property real headHeight: stack ? texts.implicitHeight : Math.max(texts.implicitHeight, trailing.implicitHeight)
 
     signal resetRequested()
     signal markActivated(var mark)
@@ -50,9 +57,12 @@ Item {
         return result
     }
 
-    implicitWidth: lead + texts.implicitWidth + Theme.space.xxl + trailing.implicitWidth + inset
-    implicitHeight: stacked ? headHeight + Theme.space.sm + belowArea.implicitHeight + 2 * Theme.space.md
-                            : Math.max(Theme.size.settingsRow, headHeight + 2 * Theme.space.md)
+    implicitWidth: lead + texts.implicitWidth + Theme.space.lg + (stack ? 0 : controlWidth) + inset
+    implicitHeight: stacked
+                    ? Theme.size.settingRowPaddingV + headHeight + Theme.space.md - Theme.space.xxs
+                      + (stack ? trailing.implicitHeight : 0) + (belowArea.visibleChildren.length > 0 ? belowArea.implicitHeight : 0)
+                      + Theme.size.settingRowPaddingV
+                    : Math.max(Theme.size.settingRow, headHeight + 2 * Theme.size.settingRowPaddingV)
 
     Accessible.role: Accessible.Grouping
     Accessible.name: title
@@ -60,34 +70,23 @@ Item {
 
     Rectangle {
         visible: row.divider
-        x: row.inset
-        width: row.width - 2 * row.inset
+        width: row.width
         height: Theme.size.stroke
-        color: Theme.colors.strokeSubtle
-    }
-
-    Rectangle {
-        objectName: "nestLine"
-        visible: row.nested
-        x: row.inset + Theme.space.xs + Theme.space.xxs
-        width: Theme.size.focusRing
-        height: row.height
-        radius: width / 2
-        color: Theme.colors.strokeDefault
+        color: Theme.glass.divider
     }
 
     Column {
         id: texts
 
         anchors.left: parent.left
-        anchors.right: trailing.left
+        anchors.right: parent.right
         anchors.leftMargin: row.lead
-        anchors.rightMargin: Theme.space.xxl
-        y: row.stacked ? Theme.space.md + (row.headHeight - height) / 2 : (row.height - height) / 2
+        anchors.rightMargin: row.stack ? row.inset : row.inset + Math.max(row.controlWidth, trailing.width) + Theme.space.lg
+        y: row.stacked ? Theme.size.settingRowPaddingV + (row.headHeight - height) / 2 : (row.height - height) / 2
         spacing: Theme.space.xxs
 
         Row {
-            spacing: Theme.space.sm
+            spacing: Theme.space.xs + Theme.space.xxs
 
             Text {
                 objectName: "title"
@@ -95,8 +94,9 @@ Item {
                 text: row.highlight === "" ? row.title : row.marked(row.title, row.highlight)
                 textFormat: row.highlight === "" ? Text.PlainText : Text.StyledText
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.body.size
-                font.weight: Font.Medium
+                font: Theme.type.rowTitle.font
+                lineHeightMode: Text.FixedHeight
+                lineHeight: Theme.type.rowTitle.lineHeight
                 Accessible.ignored: true
             }
 
@@ -104,7 +104,7 @@ Item {
                 objectName: "keys"
                 anchors.verticalCenter: parent.verticalCenter
                 visible: row.keys.length > 0
-                spacing: Theme.space.xxs
+                spacing: Theme.size.kbdGap
 
                 Repeater {
                     model: row.keys
@@ -125,26 +125,6 @@ Item {
                 info: row.description
             }
 
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: row.overridden
-                width: badge.implicitWidth + 2 * Theme.space.xs + Theme.space.xxs
-                height: Theme.size.pill
-                radius: height / 2
-                color: Theme.colors.accentSubtle
-
-                Text {
-                    id: badge
-
-                    anchors.centerIn: parent
-                    textFormat: Text.PlainText
-                    text: qsTr("Overridden")
-                    color: Theme.colors.accentText
-                    font.pixelSize: Theme.type.micro.size
-                    font.weight: Theme.type.micro.weight
-                }
-            }
-
             Repeater {
                 model: row.phoneMarks
 
@@ -155,8 +135,8 @@ Item {
 
                     objectName: "settingMark"
                     anchors.verticalCenter: parent.verticalCenter
-                    implicitWidth: markText.implicitWidth + 2 * Theme.space.sm
-                    implicitHeight: Theme.size.pill
+                    implicitWidth: markRow.implicitWidth + 2 * Theme.size.settingOverridePadding
+                    implicitHeight: Theme.size.settingOverride
                     hoverEnabled: true
                     text: mark.modelData.text ?? ""
                     Accessible.name: mark.text
@@ -167,16 +147,49 @@ Item {
                         color: mark.hovered ? Theme.colors.accentLine : Theme.colors.accentSubtle
                     }
 
-                    contentItem: Text {
-                        id: markText
+                    contentItem: Item {
+                        Row {
+                            id: markRow
 
-                        textFormat: Text.PlainText
-                        text: mark.text
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        color: Theme.colors.accentText
-                        font.pixelSize: Theme.type.micro.size
-                        font.weight: Theme.type.micro.weight
+                            anchors.centerIn: parent
+                            spacing: Theme.space.xs
+
+                            Icon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: "phone"
+                                color: Theme.colors.accentText
+                            }
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                textFormat: Text.PlainText
+                                text: mark.text
+                                color: Theme.colors.accentText
+                                font: Theme.type.elevenMedium.font
+                            }
+                        }
+                    }
+                }
+            }
+
+            Row {
+                id: tagArea
+
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.space.xs
+
+                Button {
+                    objectName: "reset"
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: row.overridden
+                    tone: "ghost"
+                    tiny: true
+                    iconName: "reset"
+                    text: row.resetText
+                    onClicked: {
+                        if (activeFocus)
+                            nextItemInFocusChain(true)?.forceActiveFocus(Qt.TabFocusReason)
+                        row.resetRequested()
                     }
                 }
             }
@@ -189,7 +202,7 @@ Item {
             textFormat: Text.StyledText
             text: row.explainedInline ? row.marked(row.description, row.highlight) : ""
             color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size
+            font: Theme.type.cap.font
             wrapMode: Text.Wrap
             Accessible.role: Accessible.StaticText
             Accessible.name: row.description
@@ -202,7 +215,7 @@ Item {
             textFormat: Text.PlainText
             text: row.note
             color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size
+            font: Theme.type.cap.font
             wrapMode: Text.Wrap
             Accessible.role: Accessible.StaticText
             Accessible.name: row.note
@@ -212,30 +225,19 @@ Item {
     RowLayout {
         id: trailing
 
-        anchors.right: parent.right
-        anchors.rightMargin: row.inset
-        y: row.stacked ? Theme.space.md + (row.headHeight - height) / 2 : (row.height - height) / 2
+        x: row.stack ? row.lead : row.width - row.inset - width
+        y: row.stack ? Theme.size.settingRowPaddingV + row.headHeight + Theme.space.md - Theme.space.xxs
+                     : row.stacked ? Theme.size.settingRowPaddingV + (row.headHeight - height) / 2 : (row.height - height) / 2
+        width: row.stack ? row.width - row.lead - row.inset : implicitWidth
         spacing: Theme.space.sm
-
-        Button {
-            objectName: "reset"
-            visible: row.overridden
-            tone: "ghost"
-            small: true
-            text: qsTr("Reset")
-            onClicked: {
-                if (activeFocus)
-                    nextItemInFocusChain(true)?.forceActiveFocus(Qt.TabFocusReason)
-                row.resetRequested()
-            }
-        }
     }
 
     Column {
         id: belowArea
 
         x: row.lead
-        y: Theme.space.md + row.headHeight + Theme.space.sm
+        y: Theme.size.settingRowPaddingV + row.headHeight + Theme.space.md - Theme.space.xxs
+           + (row.stack ? trailing.implicitHeight + Theme.space.md - Theme.space.xxs : 0)
         width: row.width - row.lead - row.inset
         spacing: Theme.space.sm
     }
