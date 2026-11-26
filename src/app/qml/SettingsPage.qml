@@ -812,6 +812,14 @@ Item {
                         marks: [32, 64, 128, 256, 512]
                         enabled: sound.value === true
                     }
+                    SliderSetting {
+                        objectName: "audioDelay"
+                        path: "audio.delayMs"
+                        unit: "ms"
+                        step: 10
+                        marks: [0, 100, 200, 300, 400, 500]
+                        enabled: sound.value === true
+                    }
                 }
 
                 SpeechSettings {
@@ -1208,8 +1216,34 @@ Item {
                         path: "screenshots.folder"
                         folderSource: ScreenshotFiles
                     }
+                    SwitchSetting {
+                        objectName: "screenshotCopy"
+                        path: "screenshots.copyToClipboard"
+                    }
                 }
-            }
+
+                SettingCard {
+                    objectName: "taskHistoryCard"
+                    title: qsTr("Task run records")
+                    iconName: "history"
+                    tone: "teal"
+
+                    SegmentsSetting {
+                        id: keepBy
+
+                        path: "taskHistory.keep"
+                        labels: ({ days: qsTr("By days"), runs: qsTr("By runs") })
+                    }
+                    NumberSetting {
+                        visible: keepBy.value !== "runs" && matched
+                        path: "taskHistory.keepDays"
+                        unit: qsTr("days")
+                    }
+                    NumberSetting {
+                        visible: keepBy.value === "runs" && matched
+                        path: "taskHistory.keepRuns"
+                    }
+                }            }
 
             Section {
                 name: "ai"
@@ -1360,8 +1394,44 @@ Item {
                     tone: "azure"
 
                     SwitchSetting {
+                        objectName: "appUpdatesSwitch"
+                        path: "updates.app"
+                    }
+                    SwitchSetting {
                         objectName: "extensionUpdatesSwitch"
                         path: "updates.extensions"
+                    }
+                }
+
+                SettingCard {
+                    objectName: "noticesCard"
+                    title: qsTr("Notifications")
+                    iconName: "bell"
+                    tone: "amber"
+
+                    SwitchSetting {
+                        path: "notifications.mcp"
+                    }
+                    SwitchSetting {
+                        path: "notifications.clip"
+                    }
+                    SwitchSetting {
+                        path: "notifications.logic"
+                    }
+                    SwitchSetting {
+                        path: "notifications.update"
+                    }
+                }
+
+                SettingCard {
+                    objectName: "trashCard"
+                    title: qsTr("Recently deleted")
+                    iconName: "trash-2"
+                    tone: ""
+
+                    NumberSetting {
+                        path: "trash.keepDays"
+                        unit: qsTr("days")
                     }
                 }
             }

@@ -25,6 +25,17 @@ SettingCard {
               : ""
     }
 
+    SegmentsSetting {
+        objectName: "mcpApproval"
+        path: "mcp.approval"
+        labels: ({ run: qsTr("Until GameScrcpy closes"), ask: qsTr("Ask each time") })
+    }
+
+    SwitchSetting {
+        objectName: "mcpNotice"
+        path: "notifications.mcp"
+    }
+
     SettingsRow {
         objectName: "mcpClients"
         width: parent ? parent.width : implicitWidth
