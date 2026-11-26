@@ -34,7 +34,7 @@ SettingRow {
         Keys.onRightPressed: row.select(row.currentIndex + 1)
 
         contentItem: Row {
-            spacing: Theme.space.xs
+            spacing: Theme.space.sm
 
             Repeater {
                 model: row.choices
@@ -46,7 +46,7 @@ SettingRow {
                     required property int index
                     readonly property bool selected: index === row.currentIndex
 
-                    implicitWidth: Theme.size.swatch + 2 * Theme.size.focusRing
+                    implicitWidth: Theme.size.swatch
                     implicitHeight: implicitWidth
                     focusPolicy: Qt.NoFocus
                     hoverEnabled: true
@@ -57,11 +57,17 @@ SettingRow {
                     Accessible.checked: checked
                     onClicked: row.select(index)
 
-                    background: Rectangle {
-                        radius: width / 2
-                        color: "transparent"
-                        border.width: Theme.size.focusRing
-                        border.color: swatch.hovered && !swatch.selected ? Theme.colors.strokeStrong : "transparent"
+                    background: Item {
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: Theme.size.swatch + 2 * Theme.size.focusRing + 2 * Theme.size.focusRing
+                            height: width
+                            radius: width / 2
+                            visible: swatch.selected || swatch.hovered
+                            color: "transparent"
+                            border.width: Theme.size.focusRing
+                            border.color: swatch.selected ? Theme.colors.accent : Theme.colors.strokeStrong
+                        }
 
                         Rectangle {
                             anchors.centerIn: parent
@@ -69,14 +75,8 @@ SettingRow {
                             height: width
                             radius: width / 2
                             color: Theme.accentChoices[swatch.modelData]
-
-                            Icon {
-                                anchors.centerIn: parent
-                                visible: swatch.selected
-                                name: "check"
-                                size: Theme.size.iconSmall
-                                color: Theme.colors.textOnAccent
-                            }
+                            border.width: Theme.size.stroke
+                            border.color: Theme.colors.strokeDefault
                         }
 
                         FocusRing {

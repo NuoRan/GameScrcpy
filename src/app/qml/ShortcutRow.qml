@@ -23,7 +23,7 @@ Item {
     property string removed: ""
     readonly property var taken: pending === "" ? [] : Commands.conflicts(commandId, pending)
     readonly property var shown: pending !== "" ? Commands.keyCapsOf(pending) : keys
-    readonly property int inset: Theme.space.lg + Theme.space.xxs
+    readonly property int inset: Theme.size.settingRowPaddingH
     readonly property string warning: taken.length > 0
                                         ? qsTr("Also used by “%1”. Using it here removes it there.").arg(taken.join("”, “"))
                                         : ""
@@ -79,8 +79,9 @@ Item {
         Commands.resetShortcut(commandId)
     }
 
-    implicitWidth: inset + titleText.implicitWidth + Theme.space.xxl + trailing.implicitWidth + inset
-    implicitHeight: Math.max(texts.implicitHeight, trailing.implicitHeight) + 2 * (Theme.space.md + Theme.space.xxs)
+    implicitWidth: inset + titleText.implicitWidth + Theme.space.lg + trailing.implicitWidth + inset
+    implicitHeight: Math.max(Theme.size.shortcutRow, Math.max(texts.implicitHeight, trailing.implicitHeight)
+                             + 2 * Theme.size.settingRowPaddingV)
 
     KeyCapture {
         id: capture
@@ -103,44 +104,40 @@ Item {
 
     Rectangle {
         visible: row.divider
-        x: row.inset
-        width: row.width - 2 * row.inset
+        width: row.width
         height: Theme.size.stroke
-        color: Theme.colors.strokeSubtle
+        color: Theme.glass.divider
+    }
+
+    Tile {
+        id: tile
+
+        x: row.inset
+        anchors.verticalCenter: parent.verticalCenter
+        small: true
+        tone: "slate"
+        iconName: Commands.icon(row.commandId)
     }
 
     Column {
         id: texts
 
-        anchors.left: parent.left
+        anchors.left: tile.right
         anchors.right: trailing.left
-        anchors.leftMargin: row.inset
-        anchors.rightMargin: Theme.space.xxl
+        anchors.leftMargin: Theme.space.lg
+        anchors.rightMargin: Theme.space.lg
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.space.xxs
 
-        Row {
+        Text {
+            id: titleText
+
             width: parent.width
-            spacing: Theme.space.sm + Theme.space.xxs
-
-            Icon {
-                anchors.verticalCenter: parent.verticalCenter
-                name: Commands.icon(row.commandId)
-                size: Theme.size.iconSmall
-                color: Theme.colors.textTertiary
-            }
-
-            Text {
-                id: titleText
-
-                width: parent.width - Theme.size.iconSmall - parent.spacing
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
-                text: row.title
-                color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.body.size
-                font.weight: Font.Medium
-            }
+            elide: Text.ElideRight
+            textFormat: Text.PlainText
+            text: row.title
+            color: Theme.colors.textPrimary
+            font: Theme.type.rowTitle.font
         }
 
         Text {
@@ -151,7 +148,7 @@ Item {
             textFormat: Text.PlainText
             text: message
             color: Theme.colors.warningText
-            font.pixelSize: Theme.type.caption.size
+            font: Theme.type.cap.font
             wrapMode: Text.Wrap
         }
     }
@@ -164,6 +161,14 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.space.sm
 
+        Chip {
+            objectName: "shortcutConflict"
+            visible: (row.conflicted && !row.capturing) || row.taken.length > 0
+            tone: "warn"
+            iconName: "alert"
+            text: row.taken.length > 0 ? qsTr("Conflicts with “%1”").arg(row.taken[0]) : qsTr("Conflict")
+        }
+
         Checkbox {
             objectName: "globalShortcut"
             visible: row.globalEligible && !row.capturing && row.keys.length > 0
@@ -175,7 +180,7 @@ Item {
 
         Row {
             visible: row.shown.length > 0 && (!row.capturing || row.pending !== "")
-            spacing: Theme.space.xxs
+            spacing: Theme.size.kbdGap
 
             Repeater {
                 model: row.shown
@@ -192,7 +197,7 @@ Item {
             objectName: "captureField"
             visible: row.capturing && row.pending === ""
             Layout.preferredWidth: Theme.size.captureField
-            Layout.preferredHeight: Theme.size.control
+            Layout.preferredHeight: Theme.size.field
             focused: true
 
             Accessible.role: Accessible.StaticText
@@ -202,9 +207,9 @@ Item {
             Rectangle {
                 id: recording
 
-                x: Theme.space.md
+                x: Theme.size.fieldPadding
                 anchors.verticalCenter: parent.verticalCenter
-                width: Theme.space.sm
+                width: Theme.size.recordDot
                 height: width
                 radius: width / 2
                 color: Theme.colors.accent
@@ -213,38 +218,38 @@ Item {
             Text {
                 anchors.left: recording.right
                 anchors.leftMargin: Theme.space.sm
-                anchors.right: cancelCapture.left
+                anchors.right: escapeHint.left
                 anchors.rightMargin: Theme.space.sm
                 anchors.verticalCenter: parent.verticalCenter
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
-                text: qsTr("Press keys or a mouse button…")
+                text: qsTr("Press a new shortcut…")
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.label.size
+                font: Theme.type.text13.font
             }
 
-            Button {
-                id: cancelCapture
+            Text {
+                id: escapeHint
 
                 objectName: "cancelCapture"
                 anchors.right: parent.right
-                anchors.rightMargin: Theme.space.xs
+                anchors.rightMargin: Theme.size.fieldPadding
                 anchors.verticalCenter: parent.verticalCenter
-                visible: row.capturing && row.pending === ""
-                small: true
-                tone: "ghost"
-                iconName: "x"
-                focusPolicy: Qt.NoFocus
-                toolTip: qsTr("Cancel")
-                Accessible.name: toolTip
-                onClicked: row.finish()
+                textFormat: Text.PlainText
+                text: qsTr("Esc cancels")
+                color: Theme.colors.textTertiary
+                font: Theme.type.cap.font
+
+                TapHandler {
+                    onTapped: row.finish()
+                }
             }
         }
 
         Button {
             visible: row.pending !== ""
             tone: "primary"
-            small: true
+            tiny: true
             text: qsTr("Use here")
             onClicked: row.confirm()
         }
@@ -252,7 +257,7 @@ Item {
         Button {
             visible: row.pending !== ""
             tone: "ghost"
-            small: true
+            tiny: true
             text: qsTr("Cancel")
             onClicked: row.finish()
         }
@@ -260,7 +265,7 @@ Item {
         Button {
             visible: !row.capturing
             tone: "ghost"
-            small: true
+            tiny: true
             text: row.keys.length > 0 ? qsTr("Change") : qsTr("Set")
             Accessible.description: row.title
             onClicked: row.begin()
@@ -269,7 +274,7 @@ Item {
         Button {
             visible: !row.capturing && row.keys.length > 0
             tone: "ghost"
-            small: true
+            tiny: true
             iconName: "x"
             toolTip: qsTr("Remove the shortcut")
             Accessible.name: toolTip
@@ -280,8 +285,8 @@ Item {
         Button {
             visible: !row.capturing && row.custom
             tone: "ghost"
-            small: true
-            iconName: "rotate-ccw"
+            tiny: true
+            iconName: "reset"
             toolTip: row.defaultText === "" ? qsTr("Restore the default (none)")
                                             : qsTr("Restore the default (%1)").arg(row.defaultText)
             Accessible.name: toolTip

@@ -18,6 +18,7 @@ class AppInfo : public QObject
     Q_PROPERTY(QVariantList licenses READ licenses CONSTANT FINAL)
     Q_PROPERTY(QString sponsorUrl READ sponsorUrl CONSTANT FINAL)
     Q_PROPERTY(QString authorUrl READ authorUrl CONSTANT FINAL)
+    Q_PROPERTY(QString sourceUrl READ sourceUrl CONSTANT FINAL)
 
 public:
     explicit AppInfo(QObject* parent = nullptr);
@@ -28,6 +29,7 @@ public:
     [[nodiscard]] QVariantList licenses() const;
     [[nodiscard]] QString sponsorUrl() const;
     [[nodiscard]] QString authorUrl() const;
+    [[nodiscard]] QString sourceUrl() const;
 };
 
 }

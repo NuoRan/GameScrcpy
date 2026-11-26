@@ -44,7 +44,6 @@ SettingCard {
     title: qsTr("Reading aloud and voice commands")
     iconName: "audio-lines"
     tone: "rose"
-
     Component.onCompleted: SpeechEngines.loadVoices(card.speaker)
     onSpeakerChanged: card.reload()
 
@@ -137,7 +136,7 @@ SettingCard {
 
         Button {
             objectName: "speechPreviewButton"
-            small: true
+            tiny: true
             iconName: "play"
             text: qsTr("Read aloud")
             enabled: card.speakers.length > 0

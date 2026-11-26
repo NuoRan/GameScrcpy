@@ -32,7 +32,7 @@ Column {
     Repeater {
         model: allowed.devices
 
-        delegate: Item {
+        delegate: SettingsRow {
             id: deviceRow
 
             required property var modelData
@@ -40,65 +40,23 @@ Column {
 
             objectName: "allowedDevice"
             width: allowed.width
-            implicitHeight: Math.max(Theme.size.settingsRow, line.implicitHeight + 2 * Theme.space.md)
+            divider: deviceRow.index > 0
+            title: deviceRow.modelData.name ?? ""
+            note: deviceRow.modelData.present === true ? deviceRow.modelData.detail ?? "" : qsTr("Not connected")
 
-            Rectangle {
-                visible: deviceRow.index > 0
-                x: allowed.inset
-                width: deviceRow.width - 2 * allowed.inset
-                height: Theme.size.stroke
-                color: Theme.colors.strokeSubtle
+            Icon {
+                name: allowed.iconOf(deviceRow.modelData.kind ?? "")
+                color: Theme.colors.textTertiary
             }
 
-            RowLayout {
-                id: line
-
-                x: allowed.inset
-                width: deviceRow.width - 2 * allowed.inset
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.space.md
-
-                Icon {
-                    name: allowed.iconOf(deviceRow.modelData.kind ?? "")
-                    size: Theme.size.iconSmall
-                    color: Theme.colors.textSecondary
-                }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.space.xxs
-
-                    Text {
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                        text: deviceRow.modelData.name ?? ""
-                        color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.body.size
-                        font.weight: Font.Medium
-                        elide: Text.ElideRight
-                    }
-
-                    Text {
-                        objectName: "deviceDetail"
-                        Layout.fillWidth: true
-                        visible: text !== ""
-                        textFormat: Text.PlainText
-                        text: deviceRow.modelData.present === true ? deviceRow.modelData.detail ?? ""
-                                                                    : qsTr("Not connected")
-                        color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
-                        elide: Text.ElideRight
-                    }
-                }
-
-                Button {
-                    objectName: "takeBackDevice"
-                    small: true
-                    tone: "ghost"
-                    text: qsTr("Take back")
-                    Accessible.description: deviceRow.modelData.name ?? ""
-                    onClicked: HardwareAccess.forget(allowed.owner, deviceRow.modelData.id ?? "")
-                }
+            Button {
+                objectName: "takeBackDevice"
+                tiny: true
+                tone: "ghost"
+                iconName: "unlink"
+                text: qsTr("Take back")
+                Accessible.description: deviceRow.modelData.name ?? ""
+                onClicked: HardwareAccess.forget(allowed.owner, deviceRow.modelData.id ?? "")
             }
         }
     }

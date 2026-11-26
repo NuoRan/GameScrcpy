@@ -5,129 +5,107 @@ import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.App
 
-SettingCard {
-    id: card
+Column {
+    id: mcp
 
     property bool copied: false
     property string skillNote: ""
 
-    title: qsTr("AI clients")
-    iconName: "sparkles"
-    tone: "azure"
+    width: parent ? parent.width : implicitWidth
+    spacing: Theme.space.md
 
-    SwitchSetting {
-        id: allowed
+    SettingCard {
+        objectName: "mcpConnectionCard"
+        title: qsTr("Connection")
+        iconName: "plug"
+        tone: "violet"
 
-        objectName: "mcpEnabled"
-        path: "mcp.enabled"
-        fact: McpServer.problem !== "" ? McpServer.problem
-              : McpServer.connected.length > 0 ? qsTr("Connected now: %1").arg(McpServer.connected.join(qsTr(", ", "list separator")))
-              : ""
-    }
+        SwitchSetting {
+            id: allowed
 
-    SegmentsSetting {
-        objectName: "mcpApproval"
-        path: "mcp.approval"
-        labels: ({ run: qsTr("Until GameScrcpy closes"), ask: qsTr("Ask each time") })
-    }
+            objectName: "mcpEnabled"
+            path: "mcp.enabled"
+            fact: McpServer.problem !== "" ? McpServer.problem
+                  : McpServer.connected.length > 0 ? qsTr("Connected now: %1").arg(McpServer.connected.join(qsTr(", ", "list separator")))
+                  : ""
+        }
 
-    SwitchSetting {
-        objectName: "mcpNotice"
-        path: "notifications.mcp"
-    }
+        SwitchSetting {
+            objectName: "mcpNotice"
+            path: "notifications.mcp"
+        }
 
-    SettingsRow {
-        objectName: "mcpClients"
-        width: parent ? parent.width : implicitWidth
-        visible: allowed.matched
-        divider: true
-        title: qsTr("Approved clients")
-        note: McpServer.clients.length === 0 ? qsTr("None yet.") : ""
-        below: Repeater {
-            model: McpServer.clients
-
-            delegate: Item {
-                id: client
-
-                required property string modelData
-
-                width: parent ? parent.width : implicitWidth
-                height: Math.max(clientName.implicitHeight, remove.implicitHeight)
-
-                Text {
-                    id: clientName
-
-                    anchors.left: parent.left
-                    anchors.right: remove.left
-                    anchors.rightMargin: Theme.space.md
-                    anchors.verticalCenter: parent.verticalCenter
-                    textFormat: Text.PlainText
-                    text: client.modelData
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.body.size
-                    elide: Text.ElideRight
-                }
-
-                Button {
-                    id: remove
-
-                    objectName: "mcpRevoke"
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    tone: "ghost"
-                    small: true
-                    iconName: "unlink"
-                    text: qsTr("Remove")
-                    Accessible.description: client.modelData
-                    onClicked: McpServer.revoke(client.modelData)
-                }
-            }
+        SegmentsSetting {
+            objectName: "mcpApproval"
+            path: "mcp.approval"
+            labels: ({ run: qsTr("Until GameScrcpy closes"), ask: qsTr("Ask each time") })
         }
     }
 
-    SettingsRow {
-        objectName: "mcpAllowedNow"
-        width: parent ? parent.width : implicitWidth
-        visible: allowed.matched && McpServer.allowedNow.length > 0
-        divider: true
-        title: qsTr("Allowed without asking")
-        description: qsTr("Until GameScrcpy closes.")
-        below: Repeater {
+    SettingCard {
+        objectName: "mcpClientsCard"
+        custom: true
+        visible: built && !SettingsCatalog.searching && allowed.visible
+        title: McpServer.approvalLastsRun ? qsTr("Approved until GameScrcpy closes") : qsTr("Approved clients")
+        iconName: "shield"
+        tone: "slate"
+
+        SettingsRow {
+            objectName: "mcpClients"
+            width: parent ? parent.width : implicitWidth
+            visible: McpServer.approvedClients.length === 0
+            title: qsTr("None yet")
+        }
+
+        Repeater {
+            model: McpServer.approvedClients
+
+            delegate: SettingsRow {
+                id: client
+
+                required property var modelData
+                required property int index
+
+                objectName: "mcpClient"
+                width: parent ? parent.width : implicitWidth
+                divider: client.index > 0
+                title: client.modelData.client ?? ""
+                note: qsTr("Approved %1").arg(Qt.formatDateTime(new Date(client.modelData.milliseconds ?? 0),
+                                                                   "MM-dd hh:mm"))
+
+                Button {
+                    objectName: "mcpRevoke"
+                    tone: "ghost"
+                    tiny: true
+                    iconName: "unlink"
+                    text: qsTr("Take back")
+                    Accessible.description: client.modelData.client ?? ""
+                    onClicked: McpServer.revoke(client.modelData.client ?? "")
+                }
+            }
+        }
+
+        Repeater {
             model: McpServer.allowedNow
 
-            delegate: Item {
+            delegate: SettingsRow {
                 id: grant
 
                 required property var modelData
 
+                objectName: "mcpAllowedNow"
                 width: parent ? parent.width : implicitWidth
-                height: Math.max(grantText.implicitHeight, takeBack.implicitHeight)
-
-                Text {
-                    id: grantText
-
-                    anchors.left: parent.left
-                    anchors.right: takeBack.left
-                    anchors.rightMargin: Theme.space.md
-                    anchors.verticalCenter: parent.verticalCenter
-                    textFormat: Text.PlainText
-                    text: grant.modelData.kind === "tool"
-                          ? qsTr("%1 · uses %2").arg(grant.modelData.client).arg(grant.modelData.what)
-                          : qsTr("%1 · runs scripts on %2").arg(grant.modelData.client).arg(grant.modelData.what)
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.body.size
-                    elide: Text.ElideRight
-                }
+                divider: true
+                title: grant.modelData.kind === "tool"
+                       ? qsTr("%1 · uses %2").arg(grant.modelData.client).arg(grant.modelData.what)
+                       : qsTr("%1 · runs scripts on %2").arg(grant.modelData.client).arg(grant.modelData.what)
+                note: qsTr("Without asking, until GameScrcpy closes")
 
                 Button {
-                    id: takeBack
-
                     objectName: "mcpEndAllowed"
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
                     tone: "ghost"
-                    small: true
-                    iconName: "rotate-ccw"
+                    tiny: true
+                    iconName: "unlink"
                     text: qsTr("Take back")
                     Accessible.description: grant.modelData.client
                     onClicked: McpServer.endAllowed(grant.modelData.client, grant.modelData.key)
@@ -136,51 +114,86 @@ SettingCard {
         }
     }
 
-    SettingsRow {
-        objectName: "mcpConfiguration"
-        width: parent ? parent.width : implicitWidth
-        visible: allowed.matched
-        divider: true
-        title: qsTr("Configuration for AI clients")
-        note: card.copied ? qsTr("Copied. Paste it into the AI client's MCP settings.") : ""
+    SettingCard {
+        objectName: "mcpConfigurationCard"
+        custom: true
+        visible: built && !SettingsCatalog.searching && allowed.visible
+        title: qsTr("Client configuration")
+        note: mcp.copied ? qsTr("Copied. Paste it into the AI client's MCP settings.") : ""
+        iconName: "code"
+        tone: "teal"
 
-        Button {
-            objectName: "mcpCopy"
-            small: true
-            iconName: "copy"
-            text: qsTr("Copy configuration")
-            onClicked: card.copied = McpServer.copyConfiguration()
+        Item {
+            objectName: "mcpConfiguration"
+            width: parent ? parent.width : implicitWidth
+            height: configBox.height + Theme.space.lg
+
+            Rectangle {
+                id: configBox
+
+                x: Theme.size.settingRowPaddingH
+                width: parent.width - 2 * x
+                height: Math.max(configText.implicitHeight, copyButton.height + Theme.space.sm)
+                        + 2 * Theme.space.md
+                radius: Theme.radius.thumb
+                color: Theme.glass.codeBg
+
+                TextEdit {
+                    id: configText
+
+                    x: Theme.space.md + Theme.space.xxs
+                    y: Theme.space.md
+                    width: copyButton.x - x - Theme.space.sm
+                    readOnly: true
+                    selectByMouse: true
+                    textFormat: TextEdit.PlainText
+                    wrapMode: TextEdit.WrapAnywhere
+                    text: McpServer.configuration()
+                    color: Theme.colors.textSecondary
+                    selectionColor: Theme.colors.accentLine
+                    selectedTextColor: Theme.colors.textPrimary
+                    font: Theme.type.codeBox.font
+                }
+
+                Button {
+                    id: copyButton
+
+                    objectName: "mcpCopy"
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.space.sm
+                    y: Theme.space.sm
+                    small: true
+                    iconName: "copy"
+                    text: qsTr("Copy")
+                    onClicked: mcp.copied = McpServer.copyConfiguration()
+                }
+            }
         }
-    }
 
-    SettingsRow {
-        objectName: "mcpSkill"
-        width: parent ? parent.width : implicitWidth
-        visible: allowed.matched
-        divider: true
-        title: qsTr("Skill for AI coding apps")
-        description: qsTr("A short guide for Cursor and Claude Code.")
-        note: card.skillNote
-
-        Row {
-            spacing: Theme.space.sm
+        SettingsRow {
+            objectName: "mcpSkill"
+            width: parent ? parent.width : implicitWidth
+            divider: true
+            title: qsTr("Skill for AI coding apps")
+            description: qsTr("A short guide for Cursor and Claude Code.")
+            note: mcp.skillNote
 
             Button {
                 objectName: "mcpInstallSkill"
-                small: true
+                tiny: true
                 iconName: "import"
                 text: qsTr("Install")
-                onClicked: card.skillNote = McpServer.installSkill()
+                onClicked: mcp.skillNote = McpServer.installSkill()
             }
 
             Button {
                 objectName: "mcpCopySkill"
-                small: true
+                tiny: true
                 tone: "ghost"
                 iconName: "copy"
                 text: qsTr("Copy")
-                onClicked: card.skillNote = McpServer.copySkill()
-                                             ? qsTr("Copied. Paste it into your AI app's skills.") : ""
+                onClicked: mcp.skillNote = McpServer.copySkill()
+                                           ? qsTr("Copied. Paste it into your AI app's skills.") : ""
             }
         }
     }

@@ -23,19 +23,23 @@ Item {
     property bool wide: false
     property bool stack: false
     property bool compact: false
+    property bool headless: false
+    property bool blocked: false
     default property alias control: trailing.data
     property alias below: belowArea.data
     property alias tag: tagArea.data
 
     readonly property int inset: compact ? 0 : Theme.size.settingRowPaddingH
-    readonly property int lead: nested ? Theme.size.settingNest : inset
+    readonly property int lead: blocked ? 0 : nested ? Theme.size.settingNest : inset
     readonly property int padding: compact ? Theme.size.settingCompactPaddingV : Theme.size.settingRowPaddingV
-    readonly property int minimum: compact ? Theme.size.settingCompact : Theme.size.settingRow
+    readonly property int minimum: compact ? Theme.size.settingCompact : blocked ? Theme.size.settingBlockRow
+                                                                                : Theme.size.settingRow
     readonly property bool explainedInline: highlight !== "" && description !== ""
-    readonly property bool stacked: stack || belowArea.visibleChildren.length > 0
+    readonly property bool stacked: !headless && (stack || belowArea.visibleChildren.length > 0)
     readonly property real controlWidth: compact ? trailing.implicitWidth
                                                  : wide ? Theme.size.settingControlWide : Theme.size.settingControl
-    readonly property real headHeight: stack ? texts.implicitHeight : Math.max(texts.implicitHeight, trailing.implicitHeight)
+    readonly property real headHeight: headless ? 0 : stack ? texts.implicitHeight
+                                                            : Math.max(texts.implicitHeight, trailing.implicitHeight)
 
     signal resetRequested()
     signal markActivated(var mark)
@@ -62,7 +66,9 @@ Item {
     }
 
     implicitWidth: lead + texts.implicitWidth + Theme.space.lg + (stack ? 0 : controlWidth) + inset
-    implicitHeight: stacked
+    implicitHeight: headless
+                    ? Theme.space.xs + trailing.implicitHeight + Theme.space.lg
+                    : stacked
                     ? row.padding + headHeight + Theme.space.md - Theme.space.xxs
                       + (stack ? trailing.implicitHeight : 0) + (belowArea.visibleChildren.length > 0 ? belowArea.implicitHeight : 0)
                       + row.padding
@@ -82,6 +88,7 @@ Item {
     Column {
         id: texts
 
+        visible: !row.headless
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.leftMargin: row.lead
@@ -229,10 +236,11 @@ Item {
     RowLayout {
         id: trailing
 
-        x: row.stack ? row.lead : row.width - row.inset - width
-        y: row.stack ? row.padding + row.headHeight + Theme.space.md - Theme.space.xxs
+        x: row.stack || row.headless ? row.lead : row.width - row.inset - width
+        y: row.headless ? Theme.space.xs
+           : row.stack ? row.padding + row.headHeight + Theme.space.md - Theme.space.xxs
                      : row.stacked ? row.padding + (row.headHeight - height) / 2 : (row.height - height) / 2
-        width: row.stack ? row.width - row.lead - row.inset : implicitWidth
+        width: row.stack || row.headless ? row.width - row.lead - row.inset : implicitWidth
         spacing: Theme.space.sm
     }
 

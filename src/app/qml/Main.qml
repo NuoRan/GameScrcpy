@@ -959,7 +959,9 @@ Window {
                 id: settingsPage
 
                 page: Component {
-                    SettingsPage {}
+                    SettingsPage {
+                        onExtensionWanted: id => root.showExtension(id)
+                    }
                 }
             }
 

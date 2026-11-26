@@ -66,4 +66,9 @@ QString AppInfo::authorUrl() const
     return QStringLiteral("https://space.bilibili.com/14198451");
 }
 
+QString AppInfo::sourceUrl() const
+{
+    return QStringLiteral("https://github.com/NuoRan/GameScrcpy");
+}
+
 }

@@ -15,7 +15,8 @@ Card {
     property bool custom: false
     property bool built: true
     default property alias rows: list.data
-    readonly property int inset: Theme.space.lg + Theme.space.xxs
+    property alias actions: actionRow.data
+    readonly property int inset: Theme.size.settingRowPaddingH
     readonly property bool hasIcon: card.iconName !== "" || card.iconPath !== ""
     readonly property var settingRows: {
         const found = []
@@ -47,9 +48,9 @@ Card {
         width: parent.width
 
         Item {
-            visible: card.title !== ""
+            visible: card.title !== "" && !SettingsCatalog.searching
             width: parent.width
-            height: Theme.size.tile + Theme.space.md + Theme.space.xxs + Theme.space.md
+            height: Theme.space.md + Theme.space.xxs + Theme.size.tileSmall + Theme.space.sm + Theme.space.xxs
 
             Tile {
                 id: tile
@@ -57,6 +58,7 @@ Card {
                 x: card.inset
                 y: Theme.space.md + Theme.space.xxs
                 visible: card.hasIcon
+                small: true
                 iconName: card.iconName
                 iconPath: card.iconPath
                 tone: card.tone
@@ -67,13 +69,12 @@ Card {
 
                 objectName: "heading"
                 anchors.left: card.hasIcon ? tile.right : parent.left
-                anchors.leftMargin: card.hasIcon ? Theme.space.md : card.inset
+                anchors.leftMargin: card.hasIcon ? Theme.space.sm + Theme.space.xxs : card.inset
                 anchors.verticalCenter: tile.verticalCenter
                 textFormat: Text.PlainText
                 text: card.title
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.body.size
-                font.weight: Font.DemiBold
+                font: Theme.type.groupTitle.font
                 Accessible.role: Accessible.Heading
                 Accessible.name: card.title
             }
@@ -92,41 +93,46 @@ Card {
             Text {
                 objectName: "note"
                 anchors.left: headingInfo.visible ? headingInfo.right : heading.right
-                anchors.leftMargin: headingInfo.visible ? Theme.space.md : Theme.space.lg
-                anchors.right: card.restorable ? restore.left : parent.right
-                anchors.rightMargin: card.restorable ? Theme.space.md : card.inset
+                anchors.leftMargin: Theme.space.sm + Theme.space.xxs
+                anchors.right: tools.left
+                anchors.rightMargin: Theme.space.sm + Theme.space.xxs
                 anchors.verticalCenter: tile.verticalCenter
                 visible: card.note !== ""
-                horizontalAlignment: Text.AlignRight
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
                 text: card.note
                 color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
+                font: Theme.type.cap.font
             }
 
-            Button {
-                id: restore
+            Row {
+                id: tools
 
-                objectName: "restoreGroup"
                 anchors.right: parent.right
-                anchors.rightMargin: card.inset - Theme.space.sm
+                anchors.rightMargin: card.inset
                 anchors.verticalCenter: tile.verticalCenter
-                visible: card.restorable
-                tone: "ghost"
-                small: true
-                iconName: "rotate-ccw"
-                text: SettingsCatalog.device === "" ? qsTr("Restore defaults") : qsTr("Back to global defaults")
-                Accessible.description: card.title
-                onClicked: card.restoreAll()
-            }
+                spacing: Theme.space.sm
 
-            Rectangle {
-                x: card.inset
-                anchors.bottom: parent.bottom
-                width: parent.width - 2 * card.inset
-                height: Theme.size.stroke
-                color: Theme.colors.strokeSubtle
+                Row {
+                    id: actionRow
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Theme.space.sm
+                }
+
+                Button {
+                    id: restore
+
+                    objectName: "restoreGroup"
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: card.restorable
+                    tone: "ghost"
+                    tiny: true
+                    iconName: "reset"
+                    text: SettingsCatalog.device === "" ? qsTr("Restore defaults") : qsTr("Back to global defaults")
+                    Accessible.description: card.title
+                    onClicked: card.restoreAll()
+                }
             }
         }
 

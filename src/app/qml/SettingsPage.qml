@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
 import QtQml.Models
 import QtQuick.Templates as T
 import GameScrcpy.Theme
@@ -16,13 +17,8 @@ Item {
     property var phone: ({})
     property string videoProblem
     readonly property real titleReserve: scopeRow.visible ? scopeRow.width + Theme.space.lg : 0
-    readonly property int headingLine: SettingsCatalog.searching ? Theme.type.title.lineHeight
-                                                                 : Theme.type.display.lineHeight
     readonly property int nativeSide: phone.longSide ?? 0
     readonly property int phoneAndroid: phone.android ?? 0
-    readonly property bool audioPhoneSoundPossible: phoneAndroid === 0 || phoneAndroid >= 13
-    readonly property string audioPhoneSoundFact: phoneAndroid > 0 && phoneAndroid < 13
-                                                   ? qsTr("Playing the sound on the phone too needs Android 13 or later.") : ""
     readonly property var ownGrants: HardwareAccess.grants["mine"] ?? []
     readonly property var ownFolders: FileAccess.folders["mine"] ?? []
     readonly property var settingsPanels: ExtensionPanels.panels.filter(entry => entry.where === "settings")
@@ -51,14 +47,14 @@ Item {
 
     readonly property var groups: [
         { name: "video", text: qsTr("Mirrored picture"), icon: "monitor" },
-        { name: "window", text: qsTr("Mirror window"), icon: "monitor-play" },
-        { name: "audio", text: qsTr("Audio"), icon: "volume-2" },
-        { name: "input", text: qsTr("Keys and controls"), icon: "gamepad-2" },
+        { name: "window", text: qsTr("Mirror window"), icon: "monplay" },
+        { name: "audio", text: qsTr("Audio"), icon: "vol" },
+        { name: "input", text: qsTr("Keys and controls"), icon: "gamepad" },
         { name: "shortcuts", text: qsTr("Keyboard shortcuts"), icon: "keyboard" },
-        { name: "phone", text: qsTr("Phone and connection"), icon: "smartphone" },
-        { name: "recording", text: qsTr("Recording and screenshots"), icon: "camera" },
+        { name: "phone", text: qsTr("Phone and connection"), icon: "phone" },
+        { name: "recording", text: qsTr("Recording and screenshots"), icon: "record" },
         { name: "ai", text: qsTr("AI assistant"), icon: "sparkles" },
-        { name: "mcp", text: qsTr("MCP"), icon: "plug" },
+        { name: "mcp", text: qsTr("MCP connection"), icon: "plug" },
         { name: "appearance", text: qsTr("Appearance"), icon: "palette" },
         { name: "startup", text: qsTr("Startup and tray"), icon: "power" },
         { name: "extensions", text: qsTr("Extensions"), icon: "puzzle" },
@@ -75,6 +71,7 @@ Item {
     })
 
     signal diagnosticsRequested()
+    signal extensionWanted(string id)
 
     function open(name: string) {
         search.clear()
@@ -344,57 +341,26 @@ Item {
         elideWidth: Theme.size.scopeName
     }
 
+    Toast {
+        id: recordsNotice
+
+        objectName: "recordsNotice"
+    }
+
     Item {
         id: nav
 
-        readonly property Item currentGroup: {
-            if (SettingsCatalog.searching || groupList.count === 0)
-                return null
-            const at = page.navGroups.findIndex(group => group.name === page.current)
-            return at >= 0 ? groupList.itemAt(at) : null
-        }
-
-        width: Theme.size.sideNav
+        width: Theme.size.settingsNav
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-
-        SoftShadow {
-            visible: navPill.visible
-            anchors.fill: navPill
-            radius: navPill.radius
-            color: Theme.glass.pillNear.color
-            blur: Theme.glass.pillNear.blur
-            offset: Theme.glass.pillNear.offset
-        }
-
-        Rectangle {
-            id: navPill
-
-            objectName: "settingsNavPill"
-            visible: nav.currentGroup !== null
-            x: groupColumn.x
-            y: nav.currentGroup ? groupColumn.y + nav.currentGroup.y : groupColumn.y
-            width: groupColumn.width
-            height: nav.currentGroup ? nav.currentGroup.height : 0
-            radius: Theme.radius.md
-            color: Theme.glass.navPill
-
-            Behavior on y {
-                enabled: !Theme.reducedMotion && navPill.visible
-
-                SpringAnimation {
-                    spring: Theme.motion.springStrength
-                    damping: Theme.motion.springDamping
-                }
-            }
-        }
 
         SearchField {
             id: search
 
-            x: Theme.space.xl
-            y: Theme.space.xxl
-            width: parent.width - Theme.space.xl - Theme.space.md
+            x: Theme.space.md
+            y: Theme.space.lg + Theme.space.xxs
+            width: parent.width - 2 * Theme.space.md
+            dense: true
             placeholderText: qsTr("Search settings")
             shortcut: searchCommand.shortcut
             Keys.onEscapePressed: clear()
@@ -405,10 +371,9 @@ Item {
             id: groupColumn
 
             anchors.top: search.bottom
-            anchors.topMargin: Theme.space.md + Theme.space.xxs
+            anchors.topMargin: Theme.space.sm + Theme.space.xxs
             x: search.x
             width: search.width
-            spacing: Theme.space.xxs
 
             Repeater {
                 id: groupList
@@ -420,6 +385,10 @@ Item {
 
                     required property var modelData
                     readonly property bool heading: modelData.label !== undefined
+                    readonly property int hits: page.pagesOf(entry.modelData.name ?? "")
+                                                    .reduce((sum, part) => sum + (SettingsCatalog.pageHits[part] ?? 0), 0)
+                    readonly property int own: (SettingsCatalog.pageOverrides[page.ownedPages[entry.modelData.name] ?? ""]
+                                                ?? []).length
 
                     width: parent ? parent.width : implicitWidth
                     height: heading ? groupLabel.implicitHeight : groupButton.implicitHeight
@@ -434,24 +403,58 @@ Item {
                         textFormat: Text.PlainText
                         text: entry.modelData.label ?? ""
                         color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.micro.size
-                        font.weight: Theme.type.micro.weight
+                        font: Theme.type.micro.font
                         Accessible.role: Accessible.Heading
                         Accessible.name: entry.modelData.label ?? ""
                         Accessible.ignored: !entry.heading
                     }
 
-                    GroupItem {
+                    ListRow {
                         id: groupButton
 
+                        objectName: "settingsGroup"
                         visible: !entry.heading
                         width: parent.width
+                        sideNav: true
                         text: entry.modelData.text ?? ""
                         iconName: entry.modelData.icon ?? ""
-                        count: (SettingsCatalog.pageOverrides[page.ownedPages[entry.modelData.name] ?? ""] ?? []).length
                         current: !SettingsCatalog.searching && page.current === entry.modelData.name
+                        note: SettingsCatalog.searching ? (entry.hits > 0 ? String(entry.hits) : "")
+                                                        : entry.own > 0 ? String(entry.own) : ""
+                        Accessible.role: Accessible.PageTab
+                        Accessible.description: entry.own > 0 ? qsTr("%n setting(s) of its own", "", entry.own) : ""
                         onClicked: page.open(entry.modelData.name)
                     }
+                }
+            }
+        }
+    }
+
+    Item {
+        id: fadeMask
+
+        anchors.fill: content
+        visible: false
+        layer.enabled: true
+
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop {
+                    position: 0
+                    color: Theme.glass.maskOpaque
+                }
+                GradientStop {
+                    position: Math.max(0, 1 - Theme.size.settingsFade / Math.max(1, fadeMask.height))
+                    color: Theme.glass.maskOpaque
+                }
+                GradientStop {
+                    position: Math.max(0, 1 - Theme.size.settingsFadeEnd / Math.max(1, fadeMask.height))
+                    color: "transparent"
+                }
+                GradientStop {
+                    position: 1
+                    color: "transparent"
                 }
             }
         }
@@ -465,9 +468,16 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         contentWidth: width
-        contentHeight: sections.y + sections.implicitHeight + Theme.size.panelPaddingV
+        contentHeight: sections.y + sections.implicitHeight + Theme.size.settingsBottom
         boundsBehavior: Flickable.StopAtBounds
         clip: true
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            maskEnabled: true
+            maskSource: fadeMask
+            maskThresholdMin: 0
+            maskSpreadAtMin: 1
+        }
 
         T.ScrollBar.vertical: ScrollBar {}
 
@@ -475,7 +485,7 @@ Item {
             id: scopeRow
 
             anchors.right: sections.right
-            y: sections.y + (page.headingLine - height) / 2
+            y: sections.y + (Theme.type.title.lineHeight - height) / 2
             z: 1
             visible: SettingsCatalog.scopeDevice !== ""
             spacing: Theme.space.sm + Theme.space.xxs
@@ -485,7 +495,7 @@ Item {
                 textFormat: Text.PlainText
                 text: qsTr("Applies to")
                 color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
+                font: Theme.type.cap.font
                 Accessible.role: Accessible.StaticText
                 Accessible.name: text
             }
@@ -494,7 +504,8 @@ Item {
                 id: scopeChoice
 
                 objectName: "scopeChoice"
-                model: [qsTr("Global default"), { text: deviceName.elidedText, icon: "smartphone" }]
+                small: true
+                model: [qsTr("Global default"), { text: deviceName.elidedText, icon: "phone" }]
                 currentIndex: SettingsCatalog.scoped ? 1 : 0
                 Accessible.name: SettingsCatalog.scoped ? deviceName.text : qsTr("Global default")
                 Accessible.description: qsTr("Applies to")
@@ -510,10 +521,34 @@ Item {
         Column {
             id: sections
 
-            x: Theme.size.panelPaddingH
-            y: Theme.space.xxl
-            width: Math.min(content.width - 2 * Theme.size.panelPaddingH, Theme.size.formWidth)
-            spacing: Theme.space.x3l
+            x: Theme.space.sm
+            y: Theme.size.settingsTop
+            width: Math.min(content.width - Theme.space.sm - Theme.size.settingsRight, Theme.size.settingsContent)
+            spacing: Theme.space.md
+
+            Column {
+                objectName: "searchHeading"
+                visible: SettingsCatalog.searching
+                width: parent.width
+                bottomPadding: Theme.space.xs
+                spacing: Theme.space.xxs + Theme.space.xxs / 2
+
+                Text {
+                    textFormat: Text.PlainText
+                    text: qsTr("Search results")
+                    color: Theme.colors.textPrimary
+                    font: Theme.type.title.font
+                    Accessible.role: Accessible.Heading
+                    Accessible.name: text
+                }
+
+                Text {
+                    textFormat: Text.PlainText
+                    text: qsTr("“%1” · %n result(s)", "", SettingsCatalog.hitCount).arg(SettingsCatalog.query.trim())
+                    color: Theme.colors.textTertiary
+                    font: Theme.type.cap.figures
+                }
+            }
 
             Section {
                 name: "video"
@@ -530,7 +565,7 @@ Item {
                 }
 
                 SettingCard {
-                    title: qsTr("Video")
+                    title: qsTr("Quality")
                     iconName: "monitor"
                     tone: "orange"
                     note: DeviceManager.mirroringCount > 0
@@ -552,33 +587,16 @@ Item {
                             text: qsTr("Original resolution"),
                             word: qsTr("Original"),
                             fallback: 1920,
+                            atEnd: true,
                             note: page.nativeSide > 0 ? page.sentSize(0) : ""
                         })
                     }
-                    SliderSetting {
+                    FrameRateSetting {
+                        objectName: "frameRate"
                         path: "video.maxFps"
-                        unit: "fps"
-                        sliderFrom: 1
-                        marks: [30, 60, 90, 120, 144, 240]
-                        info: page.refreshText()
-                        special: ({
-                            value: 0,
-                            text: qsTr("Follow phone"),
-                            fallback: 60,
-                            note: page.refreshText()
-                        })
+                        fact: page.refreshText()
                     }
-                    SelectSetting {
-                        path: "video.codec"
-                        labels: ({ h264: qsTr("H.264 (AVC)"), h265: qsTr("H.265 (HEVC)"), av1: "AV1" })
-                        fact: (page.phone.codecs ?? []).length > 0
-                              ? qsTr("This phone supports %1").arg(page.phone.codecs.join(" · ")) : ""
-                    }
-                    VideoEncoderSetting {
-                        objectName: "videoEncoder"
-                        path: "video.encoder"
-                    }
-                    SelectSetting {
+                    SegmentsSetting {
                         path: "video.priority"
                         labels: ({ balanced: qsTr("Balanced"), quality: qsTr("Picture quality"),
                                    latency: qsTr("Low latency") })
@@ -596,10 +614,27 @@ Item {
                 }
 
                 SettingCard {
+                    title: qsTr("Encoding")
+                    iconName: "chip"
+                    tone: "azure"
+
+                    SelectSetting {
+                        path: "video.codec"
+                        labels: ({ h264: qsTr("H.264 (AVC)"), h265: qsTr("H.265 (HEVC)"), av1: "AV1" })
+                        fact: (page.phone.codecs ?? []).length > 0
+                              ? qsTr("This phone supports %1").arg(page.phone.codecs.join(" · ")) : ""
+                    }
+                    VideoEncoderSetting {
+                        objectName: "videoEncoder"
+                        path: "video.encoder"
+                    }
+                }
+
+                SettingCard {
                     objectName: "videoSourceCard"
-                    title: qsTr("Display and crop")
-                    iconName: "picture-in-picture-2"
-                    tone: "orange"
+                    title: qsTr("Picture area")
+                    iconName: "crop"
+                    tone: "teal"
 
                     VideoDisplaySetting {
                         objectName: "videoDisplay"
@@ -634,7 +669,7 @@ Item {
 
                 SettingCard {
                     title: qsTr("Independent displays")
-                    iconName: "monitor-smartphone"
+                    iconName: "monitor"
                     tone: "azure"
 
                     SelectSetting {
@@ -689,19 +724,19 @@ Item {
                 SettingCard {
                     objectName: "mirrorWindowCard"
                     title: qsTr("Window")
-                    iconName: "monitor-play"
-                    tone: "azure"
+                    iconName: "monplay"
+                    tone: "orange"
 
-                    SelectSetting {
+                    SegmentsSetting {
                         path: "display.titleBar"
                         labels: ({ fixed: qsTr("Fixed above the picture"), auto: qsTr("Shown with the toolbar") })
                     }
-                    SelectSetting {
+                    SegmentsSetting {
                         path: "display.toolbar"
-                        labels: ({ dwell: qsTr("Rest the pointer at the top"), pinned: qsTr("Pinned above the picture"),
+                        labels: ({ pinned: qsTr("Fixed"), dwell: qsTr("When the pointer rests at the top"),
                                    shortcut: qsTr("Shortcut only") })
                     }
-                    SelectSetting {
+                    SegmentsSetting {
                         path: "display.statusCapsule"
                         labels: ({ auto: qsTr("Automatic"), always: qsTr("Always shown"), hidden: qsTr("Hidden") })
                     }
@@ -716,30 +751,7 @@ Item {
                 SettingCard {
                     objectName: "onPictureCard"
                     title: qsTr("On the picture")
-                    iconName: "image"
-                    tone: "amber"
-
-                    SwitchSetting {
-                        path: "display.lowLatency"
-                    }
-                    SliderSetting {
-                        path: "display.sharpness"
-                        unit: "%"
-                        step: 5
-                    }
-                    SwitchSetting {
-                        objectName: "phoneStatusSwitch"
-                        path: "display.phoneStatus"
-                    }
-                    SwitchSetting {
-                        objectName: "cameraGlowSwitch"
-                        path: "display.cameraGlow"
-                    }
-                }
-
-                SettingCard {
-                    title: qsTr("Key hints")
-                    iconName: "keyboard"
+                    iconName: "eye"
                     tone: "teal"
 
                     SwitchSetting {
@@ -752,12 +764,15 @@ Item {
                         path: "keymap.hintOpacity"
                         unit: "%"
                         step: 5
+                        nested: true
+                        numberWidth: Theme.size.rangeNumberSmall
                         enabled: hints.value === true
                     }
                     SwitchSetting {
                         id: intro
 
                         path: "keymap.hintIntro"
+                        nested: true
                         enabled: hints.value === true
                     }
                     SliderSetting {
@@ -767,7 +782,33 @@ Item {
                         step: 0.5
                         decimals: 1
                         nested: true
+                        numberWidth: Theme.size.rangeNumberSmall
                         enabled: hints.value === true && intro.value === true
+                    }
+                    SwitchSetting {
+                        objectName: "phoneStatusSwitch"
+                        path: "display.phoneStatus"
+                    }
+                    SwitchSetting {
+                        objectName: "cameraGlowSwitch"
+                        path: "display.cameraGlow"
+                    }
+                }
+
+                SettingCard {
+                    objectName: "pictureLookCard"
+                    title: qsTr("Picture")
+                    iconName: "gauge"
+                    tone: "azure"
+
+                    SwitchSetting {
+                        path: "display.lowLatency"
+                    }
+                    SliderSetting {
+                        path: "display.sharpness"
+                        unit: "%"
+                        step: 5
+                        numberWidth: Theme.size.rangeNumberSmall
                     }
                 }
             }
@@ -780,15 +821,17 @@ Item {
 
                 SettingCard {
                     title: qsTr("Sound")
-                    iconName: "volume-2"
-                    tone: "teal"
+                    iconName: "vol"
+                    tone: "violet"
                     note: DeviceManager.mirroringCount > 0
                           ? qsTr("Changes take effect from the next connection.") : ""
 
-                    SwitchSetting {
+                    SoundPlaceSetting {
                         id: sound
 
-                        path: "audio.enabled"
+                        objectName: "soundPlace"
+                        android: page.phoneAndroid
+                        phoneName: SettingsCatalog.device !== "" ? SettingsCatalog.scopeDeviceName : ""
                     }
                     SelectSetting {
                         id: soundSource
@@ -796,14 +839,6 @@ Item {
                         path: "audio.source"
                         labels: ({ system: qsTr("The phone's sound"), microphone: qsTr("Microphone") })
                         enabled: sound.value === true
-                    }
-                    SwitchSetting {
-                        id: phoneSound
-
-                        path: "audio.phoneSound"
-                        enabled: sound.value === true && page.audioPhoneSoundPossible
-                                && soundSource.value !== "microphone"
-                        fact: page.audioPhoneSoundFact
                     }
                     SliderSetting {
                         path: "audio.bitrateKbps"
@@ -846,7 +881,7 @@ Item {
                 SettingCard {
                     objectName: "phoneCursorCard"
                     title: qsTr("GameScrcpy Companion on the phone")
-                    iconName: "monitor-smartphone"
+                    iconName: "mouse"
                     tone: "lime"
 
                     SwitchSetting {
@@ -876,41 +911,8 @@ Item {
 
                 SettingCard {
                     objectName: "pictureCard"
-                    title: qsTr("Picture")
-                    iconName: "image"
-                    tone: "orange"
-
-                    PictureSourceSetting {
-                        id: pictureSource
-
-                        objectName: "pictureSource"
-                        path: "picture.source"
-                        labels: ({ phone: qsTr("Phone"), capture: qsTr("Capture card"), none: qsTr("No picture") })
-                    }
-
-                    Item {
-                        objectName: "pictureCaptureLink"
-                        visible: pictureSource.captureOpenable && pictureSource.visible
-                        width: parent.width
-                        height: visible ? captureSettingsButton.implicitHeight + Theme.space.md : 0
-
-                        Button {
-                            id: captureSettingsButton
-
-                            objectName: "pictureCaptureSettings"
-                            x: pictureSource.inset - Theme.space.sm
-                            tone: "ghost"
-                            small: true
-                            iconName: "monitor-play"
-                            text: qsTr("Capture card settings…")
-                            onClicked: Commands.trigger("device.settings", pictureSource.captureSerial)
-                        }
-                    }
-                }
-
-                SettingCard {
-                    title: qsTr("Touch")
-                    iconName: "smartphone"
+                    title: qsTr("Defaults")
+                    iconName: "phone"
                     tone: "azure"
 
                     TouchMethodSetting {
@@ -947,12 +949,12 @@ Item {
 
                         objectName: "touchMethod"
                         path: "touch.method"
-                        labels: ({ inject: qsTr("Normal"), uhid: qsTr("UHID touch screen"), aoa: qsTr("AOA"),
+                        labels: ({ inject: qsTr("Normal"), uhid: qsTr("UHID"), aoa: qsTr("AOA"),
                                    none: qsTr("No touch") })
                         description: [touchMethod.baseDescription, touchMethod.methodInfo]
                                      .filter(text => text !== "").join("\n\n")
                         confirmFirst: ["aoa"]
-                        fact: [touchMethod.stateText, touchMethod.blockedText, touchMethod.writeProblem]
+                        fact: [touchMethod.stateText, touchMethod.writeProblem]
                               .filter(text => text !== "").join("\n")
                         onConfirmationWanted: option => touchMethod.pending = String(option)
                         onCurrentChanged: touchMethod.pending = ""
@@ -1017,10 +1019,10 @@ Item {
                                 }
                             }
 
-                            Button {
-                                objectName: "aoaCancel"
-                                tone: "ghost"
-                                small: true
+                        Button {
+                            objectName: "aoaCancel"
+                            tone: "ghost"
+                            tiny: true
                                 text: qsTr("Keep the current touch method")
                                 onClicked: touchMethod.pending = ""
                             }
@@ -1038,10 +1040,37 @@ Item {
 
                             x: touchMethod.inset - Theme.space.sm
                             tone: "ghost"
-                            small: true
-                            iconName: "circle-help"
+                            tiny: true
+                            iconName: "help"
                             text: qsTr("How to install the WinUSB driver")
                             onClicked: Commands.trigger("app.help", "aoa-driver")
+                        }
+                    }
+
+                    PictureSourceSetting {
+                        id: pictureSource
+
+                        objectName: "pictureSource"
+                        path: "picture.source"
+                        labels: ({ phone: qsTr("Phone mirroring"), capture: qsTr("Capture card"), none: qsTr("No picture") })
+                    }
+
+                    Item {
+                        objectName: "pictureCaptureLink"
+                        visible: pictureSource.captureOpenable && pictureSource.visible
+                        width: parent.width
+                        height: visible ? captureSettingsButton.implicitHeight + Theme.space.md : 0
+
+                        Button {
+                            id: captureSettingsButton
+
+                            objectName: "pictureCaptureSettings"
+                            x: pictureSource.inset - Theme.space.sm
+                            tone: "ghost"
+                            tiny: true
+                            iconName: "monplay"
+                            text: qsTr("Capture card settings…")
+                            onClicked: Commands.trigger("device.settings", pictureSource.captureSerial)
                         }
                     }
 
@@ -1068,28 +1097,35 @@ Item {
                 title: qsTr("Keyboard shortcuts")
                 titleReserve: page.titleReserve
                 shown: page.shows(name, true)
-                tools: [
+
+                Item {
+                    visible: !SettingsCatalog.searching
+                    width: parent.width
+                    height: Theme.size.buttonSmall
+
                     Button {
-                        visible: Commands.customized && !SettingsCatalog.searching
+                        objectName: "restoreAllShortcuts"
+                        anchors.right: parent.right
                         tone: "ghost"
                         small: true
-                        iconName: "rotate-ccw"
+                        iconName: "reset"
                         text: qsTr("Restore all defaults")
+                        enabled: Commands.customized
                         onClicked: Commands.resetAllShortcuts()
                     }
-                ]
+                }
 
                 ShortcutCard {
                     title: qsTr("Mirror window")
-                    iconName: "monitor-play"
+                    iconName: "monplay"
                     tone: "orange"
                     device: true
                 }
 
                 ShortcutCard {
                     title: qsTr("Any window")
-                    iconName: "panel-top"
-                    tone: ""
+                    iconName: "globe"
+                    tone: "azure"
                     device: false
                 }
             }
@@ -1103,8 +1139,8 @@ Item {
                 SettingCard {
                     objectName: "connectionsCard"
                     title: qsTr("Connection")
-                    iconName: "usb"
-                    tone: "lime"
+                    iconName: "link"
+                    tone: "azure"
 
                     SwitchSetting {
                         objectName: "autoMirrorOnUsbSwitch"
@@ -1115,12 +1151,16 @@ Item {
                 SettingCard {
                     objectName: "phoneScreenCard"
                     title: qsTr("Screen")
-                    iconName: "smartphone"
-                    tone: "teal"
+                    iconName: "moon"
+                    tone: "violet"
 
                     SwitchSetting {
                         objectName: "screenOffWhileMirroringSwitch"
                         path: "display.screenOffWhileMirroring"
+                    }
+                    SwitchSetting {
+                        objectName: "wakeOnConnectSwitch"
+                        path: "display.wakeOnConnect"
                     }
                     SwitchSetting {
                         objectName: "stayAwakeSwitch"
@@ -1135,8 +1175,8 @@ Item {
                 SettingCard {
                     objectName: "hiddenDevicesCard"
                     title: qsTr("Hidden devices")
-                    iconName: "eye"
-                    tone: "amber"
+                    iconName: "eye-off"
+                    tone: "slate"
                     visible: !SettingsCatalog.searching && SettingsCatalog.device === ""
                              && DeviceManager.hiddenCaptureCards.length > 0
 
@@ -1156,8 +1196,9 @@ Item {
                             note: qsTr("Not shown on the Devices page")
 
                             Button {
-                                small: true
+                                tiny: true
                                 tone: "ghost"
+                                iconName: "eye"
                                 text: qsTr("Show")
                                 onClicked: DeviceManager.unhideCaptureDevice(hiddenRow.modelData.serial)
                             }
@@ -1174,7 +1215,7 @@ Item {
 
                 SettingCard {
                     title: qsTr("Recording")
-                    iconName: "camera"
+                    iconName: "record"
                     tone: "rose"
 
                     FolderSetting {
@@ -1208,7 +1249,7 @@ Item {
 
                 SettingCard {
                     title: qsTr("Screenshots")
-                    iconName: "image"
+                    iconName: "camera"
                     tone: "amber"
 
                     FolderSetting {
@@ -1225,7 +1266,7 @@ Item {
                 SettingCard {
                     objectName: "taskHistoryCard"
                     title: qsTr("Task run records")
-                    iconName: "history"
+                    iconName: "bot"
                     tone: "teal"
 
                     SegmentsSetting {
@@ -1233,17 +1274,41 @@ Item {
 
                         path: "taskHistory.keep"
                         labels: ({ days: qsTr("By days"), runs: qsTr("By runs") })
+                        fact: TaskRecords.keepProblem
                     }
                     NumberSetting {
                         visible: keepBy.value !== "runs" && matched
                         path: "taskHistory.keepDays"
                         unit: qsTr("days")
+                        nested: true
                     }
                     NumberSetting {
                         visible: keepBy.value === "runs" && matched
                         path: "taskHistory.keepRuns"
+                        nested: true
                     }
-                }            }
+                    SettingsRow {
+                        objectName: "clearTaskRecords"
+                        width: parent ? parent.width : implicitWidth
+                        visible: !SettingsCatalog.searching && SettingsCatalog.device === ""
+                        title: qsTr("Clear all records")
+
+                        Button {
+                            tiny: true
+                            tone: "ghost"
+                            danger: true
+                            iconName: "trash"
+                            text: qsTr("Clear")
+                            onClicked: {
+                                if (TaskRecords.clearAll())
+                                    recordsNotice.show(qsTr("All task run records are cleared"), "ok")
+                                else
+                                    recordsNotice.show(qsTr("Could not clear the task run records"), "bad")
+                            }
+                        }
+                    }
+                }
+            }
 
             Section {
                 name: "ai"
@@ -1257,13 +1322,12 @@ Item {
 
                 AiSettings {
                     objectName: "aiSettings"
-                    title: qsTr("AI model")
                 }
             }
 
             Section {
                 name: "mcp"
-                title: qsTr("MCP")
+                title: qsTr("MCP connection")
                 info: qsTr("AI clients on this computer can use GameScrcpy through MCP: look up the script API, try "
                          + "logic on recordings, see a phone's picture, read the log, change profiles and run "
                          + "scripts. They connect through a named pipe that only your Windows account can open; no "
@@ -1273,7 +1337,6 @@ Item {
 
                 McpSettings {
                     objectName: "mcpSettings"
-                    title: qsTr("Let other AI apps connect (MCP)")
                 }
             }
 
@@ -1284,7 +1347,7 @@ Item {
                 shown: page.shows(name, true)
 
                 SettingCard {
-                    title: qsTr("Theme and color")
+                    title: qsTr("Theme")
                     iconName: "palette"
                     tone: "rose"
 
@@ -1299,6 +1362,7 @@ Item {
                     }
                     AccentSetting {
                         path: "appearance.accent"
+                        divider: false
                         labels: ({
                             ember: qsTr("Ember"),
                             teal: qsTr("Teal"),
@@ -1320,6 +1384,7 @@ Item {
 
                             readonly property var themes: ExtensionHost.themes
 
+                            width: Theme.size.fieldWidth
                             model: [qsTr("Default")].concat(paletteSelect.themes.map(theme => theme.name))
                             currentIndex: paletteSelect.themes.findIndex(theme => theme.key === AppSettings.palette) + 1
                             Accessible.name: qsTr("Color theme")
@@ -1328,38 +1393,35 @@ Item {
                             }
                         }
                     }
-                    SelectSetting {
-                        path: "appearance.reducedMotion"
-                        labels: page.toggleLabels(AppSettings.systemReducedMotion)
-                    }
-                    SelectSetting {
-                        path: "appearance.reducedTransparency"
-                        labels: page.toggleLabels(AppSettings.systemReducedTransparency)
-                    }
                 }
 
                 SettingCard {
-                    objectName: "windowBackgroundCard"
-                    title: qsTr("Window background")
+                    objectName: "styleCard"
+                    title: qsTr("Style")
                     iconName: "image"
                     tone: "azure"
 
-                    SegmentsSetting {
-                        objectName: "backdropStreaming"
-                        path: "appearance.backdropStreaming"
-                        labels: ({ phone: qsTr("Phone picture"), solid: qsTr("No picture") })
+                    ThemeSetting {
+                        objectName: "styleSetting"
+                        path: "appearance.style"
+                        styles: true
+                        labels: ({ blue: qsTr("Blue"), neutral: qsTr("Neutral") })
                     }
                     SegmentsSetting {
-                        objectName: "backdropIdle"
-                        path: "appearance.backdropIdle"
-                        labels: ({ wallpaper: qsTr("Desktop wallpaper"), studio: qsTr("Studio light") })
+                        path: "appearance.reducedTransparency"
+                        divider: false
+                        labels: page.toggleLabels(AppSettings.systemReducedTransparency)
+                    }
+                    SegmentsSetting {
+                        path: "appearance.reducedMotion"
+                        labels: page.toggleLabels(AppSettings.systemReducedMotion)
                     }
                 }
 
                 SettingCard {
                     title: qsTr("Language")
-                    iconName: "languages"
-                    tone: ""
+                    iconName: "lang"
+                    tone: "teal"
 
                     LanguageSetting {
                         labels: ({ system: qsTr("Follow Windows"), zh_CN: "简体中文", en: "English" })
@@ -1374,32 +1436,28 @@ Item {
                 shown: page.shows(name, true)
 
                 SettingCard {
-                    objectName: "closingCard"
-                    title: qsTr("Closing the window")
-                    iconName: "monitor"
-                    tone: "teal"
+                    objectName: "startupCard"
+                    title: qsTr("Startup")
+                    iconName: "power"
+                    tone: "lime"
 
-                    SelectSetting {
-                        objectName: "closeMainWindow"
-                        path: "tray.closeMainWindow"
-                        labels: ({ ask: qsTr("Ask each time"), keepRunning: qsTr("Minimize to the tray"),
-                                   quit: qsTr("Quit GameScrcpy") })
+                    SwitchSetting {
+                        objectName: "autoConnectLastSwitch"
+                        path: "connections.autoConnectLast"
                     }
                 }
 
                 SettingCard {
-                    objectName: "updatesCard"
-                    title: qsTr("Updates")
-                    iconName: "refresh-cw"
-                    tone: "azure"
+                    objectName: "closingCard"
+                    title: qsTr("When the main window closes")
+                    iconName: "tray"
+                    tone: "slate"
 
-                    SwitchSetting {
-                        objectName: "appUpdatesSwitch"
-                        path: "updates.app"
-                    }
-                    SwitchSetting {
-                        objectName: "extensionUpdatesSwitch"
-                        path: "updates.extensions"
+                    SegmentsSetting {
+                        objectName: "closeMainWindow"
+                        path: "tray.closeMainWindow"
+                        labels: ({ ask: qsTr("Ask each time"), keepRunning: qsTr("Minimize to the tray"),
+                                   quit: qsTr("Quit") })
                     }
                 }
 
@@ -1424,10 +1482,26 @@ Item {
                 }
 
                 SettingCard {
+                    objectName: "updatesCard"
+                    title: qsTr("Updates")
+                    iconName: "refresh"
+                    tone: "azure"
+
+                    SwitchSetting {
+                        objectName: "appUpdatesSwitch"
+                        path: "updates.app"
+                    }
+                    SwitchSetting {
+                        objectName: "extensionUpdatesSwitch"
+                        path: "updates.extensions"
+                    }
+                }
+
+                SettingCard {
                     objectName: "trashCard"
                     title: qsTr("Recently deleted")
-                    iconName: "trash-2"
-                    tone: ""
+                    iconName: "trash"
+                    tone: "slate"
 
                     NumberSetting {
                         path: "trash.keepDays"
@@ -1455,6 +1529,13 @@ Item {
                         title: modelData.name
                         iconName: ExtensionLook.icon(lead)
                         tone: ExtensionLook.tone(lead)
+                        actions: Button {
+                            tiny: true
+                            tone: "ghost"
+                            iconName: "ext"
+                            text: qsTr("Open on the Extensions page")
+                            onClicked: page.extensionWanted(extensionCard.modelData.id)
+                        }
 
                         Repeater {
                             model: extensionCard.modelData.settings
@@ -1596,7 +1677,7 @@ Item {
 
                         Button {
                             objectName: "registerLinks"
-                            small: true
+                            tiny: true
                             iconName: "link"
                             text: ExtensionLinks.registration === "this" ? qsTr("Remove gamescrcpy:// links")
                                                                          : qsTr("Register gamescrcpy:// links")
@@ -1624,33 +1705,40 @@ Item {
             }
 
             Column {
+                objectName: "noSettingMatches"
                 width: parent.width
                 visible: SettingsCatalog.searching && SettingsCatalog.hitCount === 0
-                topPadding: Theme.space.x4l
-                spacing: Theme.space.lg
-
-                Icon {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    name: "search"
-                    size: Theme.size.iconHero
-                    color: Theme.colors.textTertiary
-                }
+                spacing: Theme.space.sm
 
                 Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: parent.width
                     textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
                     text: SettingsCatalog.device === ""
                           ? qsTr("No setting matches “%1”.").arg(SettingsCatalog.query.trim())
                           : qsTr("No per-device setting matches “%1”.").arg(SettingsCatalog.query.trim())
                     color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.body.size
+                    font: Theme.type.text13.font
                 }
 
-                Button {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    visible: SettingsCatalog.device !== ""
-                    text: qsTr("Search the global defaults")
-                    onClicked: SettingsCatalog.enterGlobal()
+                Row {
+                    spacing: Theme.space.sm
+
+                    Button {
+                        visible: SettingsCatalog.device === ""
+                        small: true
+                        tone: "ghost"
+                        iconName: "search"
+                        text: qsTr("Find it in the global search")
+                        onClicked: Commands.trigger("app.commandPalette")
+                    }
+
+                    Button {
+                        visible: SettingsCatalog.device !== ""
+                        small: true
+                        text: qsTr("Search the global defaults")
+                        onClicked: SettingsCatalog.enterGlobal()
+                    }
                 }
             }
         }
@@ -1686,17 +1774,26 @@ Item {
 
         width: parent ? parent.width : implicitWidth
         visible: shown
-        spacing: Theme.space.lg + Theme.space.xxs
+        spacing: Theme.space.md
+
+        Text {
+            visible: SettingsCatalog.searching
+            textFormat: Text.PlainText
+            text: section.title
+            color: Theme.colors.textTertiary
+            font: Theme.type.micro.font
+        }
 
         Item {
+            visible: !SettingsCatalog.searching
             width: parent.width
-            height: Math.max(heading.implicitHeight, toolRow.implicitHeight)
+            height: heading.implicitHeight + Theme.space.xs
 
             Column {
                 id: heading
 
                 width: parent.width - section.titleReserve - (toolRow.width > 0 ? toolRow.width + Theme.space.lg : 0)
-                spacing: Theme.space.xxs
+                spacing: Theme.space.xxs + Theme.space.xxs / 2
 
                 Row {
                     width: parent.width
@@ -1708,11 +1805,7 @@ Item {
                         textFormat: Text.PlainText
                         text: section.title
                         color: Theme.colors.textPrimary
-                        font.pixelSize: SettingsCatalog.searching ? Theme.type.title.size : Theme.type.display.size
-                        font.weight: SettingsCatalog.searching ? Theme.type.title.weight : Theme.type.display.weight
-                        lineHeight: page.headingLine
-                        lineHeightMode: Text.FixedHeight
-                        verticalAlignment: Text.AlignVCenter
+                        font: Theme.type.title.font
                         Accessible.role: Accessible.Heading
                         Accessible.name: section.title
                     }
@@ -1728,7 +1821,7 @@ Item {
                 }
 
                 Row {
-                    visible: section.ownPaths.length > 0 && !SettingsCatalog.searching
+                    visible: section.ownPaths.length > 0
                     spacing: Theme.space.sm
 
                     Text {
@@ -1736,14 +1829,14 @@ Item {
                         textFormat: Text.PlainText
                         text: qsTr("%n setting(s) of its own", "", section.ownPaths.length)
                         color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
+                        font: Theme.type.cap.font
                     }
 
                     Button {
                         anchors.verticalCenter: parent.verticalCenter
                         tone: "ghost"
-                        small: true
-                        iconName: "rotate-ccw"
+                        tiny: true
+                        iconName: "reset"
                         text: qsTr("Restore all to the global defaults")
                         onClicked: section.forgetAll()
                     }
@@ -1756,7 +1849,7 @@ Item {
 
                     readonly property var rows: section.brokenPaths
 
-                    visible: rows.length > 0 && !SettingsCatalog.searching
+                    visible: rows.length > 0
                     width: parent.width
                     spacing: Theme.space.xxs
 
@@ -1783,7 +1876,7 @@ Item {
                                                ?? brokenRow.modelData.path)
                                           .arg(brokenRow.modelData.reason ?? "")
                                 color: Theme.colors.warningText
-                                font.pixelSize: Theme.type.caption.size
+                                font: Theme.type.cap.font
                             }
 
                             Button {
@@ -1792,8 +1885,8 @@ Item {
                                 objectName: "invalidOverrideForget"
                                 anchors.verticalCenter: parent.verticalCenter
                                 tone: "ghost"
-                                small: true
-                                iconName: "trash-2"
+                                tiny: true
+                                iconName: "trash"
                                 text: qsTr("Remove this value")
                                 onClicked: AppSettings.resetDeviceValue(SettingsCatalog.device,
                                                                         brokenRow.modelData.path ?? "")
@@ -1808,7 +1901,7 @@ Item {
 
                 anchors.right: parent.right
                 anchors.rightMargin: section.titleReserve
-                y: (page.headingLine - height) / 2
+                y: (Theme.type.title.lineHeight - height) / 2
                 spacing: Theme.space.sm
             }
         }
@@ -1820,7 +1913,7 @@ Item {
             textFormat: Text.PlainText
             text: qsTr("Everything on this page applies to all devices.")
             color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.body.size
+            font: Theme.type.text13.font
             wrapMode: Text.Wrap
         }
 
@@ -1828,7 +1921,7 @@ Item {
             id: cardList
 
             width: parent.width
-            spacing: Theme.space.md + Theme.space.xxs
+            spacing: Theme.space.md
         }
     }
 
@@ -1857,27 +1950,28 @@ Item {
             width: parent.width
 
             Item {
+                visible: !SettingsCatalog.searching
                 width: parent.width
-                height: Theme.size.tile + Theme.space.md + Theme.space.xxs + Theme.space.md
+                height: Theme.space.md + Theme.space.xxs + Theme.size.tileSmall + Theme.space.sm + Theme.space.xxs
 
                 Tile {
                     id: cardTile
 
-                    x: Theme.space.lg + Theme.space.xxs
+                    x: Theme.size.settingRowPaddingH
                     y: Theme.space.md + Theme.space.xxs
+                    small: true
                     iconName: shortcutCard.iconName
                     tone: shortcutCard.tone
                 }
 
                 Text {
                     anchors.left: cardTile.right
-                    anchors.leftMargin: Theme.space.md
+                    anchors.leftMargin: Theme.space.sm + Theme.space.xxs
                     anchors.verticalCenter: cardTile.verticalCenter
                     textFormat: Text.PlainText
                     text: shortcutCard.title
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.body.size
-                    font.weight: Font.DemiBold
+                    font: Theme.type.groupTitle.font
                 }
             }
 
@@ -1888,7 +1982,7 @@ Item {
                     required property int index
 
                     width: parent ? parent.width : implicitWidth
-                    divider: true
+                    divider: index > 0
                 }
             }
         }
@@ -1907,8 +2001,8 @@ Item {
         Accessible.name: problemLine.text
 
         Icon {
-            y: (Theme.type.caption.lineHeight - height) / 2
-            name: "triangle-alert"
+            y: (Theme.type.cap.lineHeight - height) / 2
+            name: "alert"
             size: Theme.size.iconSmall
             color: Theme.colors.warningText
         }
@@ -1919,91 +2013,10 @@ Item {
             wrapMode: Text.Wrap
             text: problemLine.text
             color: Theme.colors.warningText
-            font.pixelSize: Theme.type.caption.size
-            lineHeight: Theme.type.caption.lineHeight
+            font: Theme.type.cap.font
+            lineHeight: Theme.type.cap.lineHeight
             lineHeightMode: Text.FixedHeight
             Accessible.ignored: true
-        }
-    }
-
-    component GroupItem: T.AbstractButton {
-        id: groupItem
-
-        property string iconName
-        property bool current: false
-        property int count: 0
-
-        implicitWidth: implicitContentWidth + leftPadding + rightPadding
-        implicitHeight: Theme.size.listItem
-        leftPadding: Theme.space.sm + Theme.space.xxs
-        rightPadding: leftPadding
-        spacing: Theme.space.sm + Theme.space.xxs
-        hoverEnabled: true
-        font.pixelSize: Theme.type.label.size
-        font.weight: current ? Font.DemiBold : Font.Normal
-
-        Accessible.role: Accessible.PageTab
-        Accessible.name: groupItem.text
-        Accessible.selectable: true
-        Accessible.selected: current
-        Accessible.description: count > 0 ? qsTr("%n setting(s) of its own", "", count) : ""
-
-        contentItem: Item {
-            implicitWidth: label.implicitWidth + (counter.visible ? counter.implicitWidth + groupItem.spacing : 0)
-            implicitHeight: label.implicitHeight
-
-            Row {
-                id: label
-
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: groupItem.spacing
-
-                Icon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: groupItem.iconName
-                    size: Theme.size.iconSmall
-                    color: groupItem.current ? Theme.colors.accentText : Theme.colors.textSecondary
-                }
-
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    textFormat: Text.PlainText
-                    text: groupItem.text
-                    font: groupItem.font
-                    color: groupItem.current || groupItem.hovered ? Theme.colors.textPrimary : Theme.colors.textSecondary
-                }
-            }
-
-            Text {
-                id: counter
-
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                visible: groupItem.count > 0
-                textFormat: Text.PlainText
-                text: groupItem.count
-                color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
-            }
-        }
-
-        background: Rectangle {
-            id: face
-
-            radius: Theme.radius.md
-            color: "transparent"
-
-            StateLayer {
-                anchors.fill: parent
-                radius: face.radius
-                hovered: groupItem.hovered && !groupItem.current
-                pressed: groupItem.down
-            }
-
-            FocusRing {
-                visible: groupItem.visualFocus
-                baseRadius: face.radius
-            }
         }
     }
 }

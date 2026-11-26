@@ -12,6 +12,7 @@ Item {
     property real pinnedTime: -1
     property bool solid: Theme.reducedTransparency
     property string style: Theme.style
+    property bool dark: Theme.dark
 
     readonly property bool still: Theme.reducedMotion || BackdropClock.fixed || pinnedTime >= 0
     readonly property real stillTime: pinnedTime >= 0 ? pinnedTime : BackdropClock.fixed ? BackdropClock.fixedTime : 0
@@ -22,7 +23,7 @@ Item {
                                   && window.visibility !== Window.Hidden && !covered
     readonly property bool moving: !solid && !still && shown
     readonly property var scene: {
-        const theme = Theme.dark ? "dark" : "light"
+        const theme = backdrop.dark ? "dark" : "light"
         const palette = Theme.glass.backdropPalettes[backdrop.style === "neutral" ? "neutral-" + theme : "blue"]
         const shade = backdrop.style === "neutral" ? null : Theme.glass.backdropShades[theme]
         return Ambience.scene(theme, backdrop.style, palette, shade, backdrop.seed)

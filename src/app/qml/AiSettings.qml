@@ -7,300 +7,414 @@ import GameScrcpy.Icons
 import GameScrcpy.Controls
 import GameScrcpy.App
 
-SettingCard {
-    id: card
+Column {
+    id: ai
 
     readonly property string service: AiAssistant.service
-    readonly property bool external: card.service === "extension"
+    readonly property bool external: ai.service === "extension"
     readonly property string modelName: String(AppSettings.values["assistant." + service + ".model"] ?? "").trim()
-    readonly property var traits: AiAssistant.service !== "" ? AiAssistant.traits(card.modelName) : ({})
-    readonly property bool thinking: card.traits.alwaysThinks === true
-                                     || (card.traits.think === true
+    readonly property var traits: AiAssistant.service !== "" ? AiAssistant.traits(ai.modelName) : ({})
+    readonly property bool thinking: ai.traits.alwaysThinks === true
+                                     || (ai.traits.think === true
                                          && AppSettings.values["assistant." + service + ".thinking"] === true)
     readonly property var efforts: {
-        const all = card.traits.efforts ?? []
-        if (card.traits.thinkingEffort === true && AppSettings.values["assistant." + service + ".thinking"] !== true)
+        const all = ai.traits.efforts ?? []
+        if (ai.traits.thinkingEffort === true && AppSettings.values["assistant." + service + ".thinking"] !== true)
             return []
-        if (card.traits.topEffortsThink === true && !card.thinking)
+        if (ai.traits.topEffortsThink === true && !ai.thinking)
             return all.filter(level => level !== "xhigh" && level !== "max")
         return all
     }
+    readonly property bool hasCapabilities: ai.traits.think === true || ai.traits.alwaysThinks === true
+                                            || ai.efforts.length > 0 || ai.traits.longContext === true
+                                            || ai.traits.millionContext === true
 
     function saveKey() {
-        if (AiAssistant.saveKey(keyField.text))
+        if (keyField.text.trim() !== "" && AiAssistant.saveKey(keyField.text))
             keyField.clear()
     }
 
-    title: qsTr("AI assistant")
-    iconName: "bot"
-    tone: "azure"
+    width: parent ? parent.width : implicitWidth
+    spacing: Theme.space.md
 
-    SettingRow {
-        id: serviceRow
+    SettingCard {
+        id: card
 
-        readonly property var builtIn: ["openai", "openaiResponses", "anthropic"]
-        readonly property var labels: ({ openai: qsTr("Compatible with OpenAI"),
-                                         openaiResponses: qsTr("OpenAI Responses"), anthropic: qsTr("Anthropic") })
-        readonly property var options: {
-            const entries = serviceRow.builtIn.map(name => ({ service: name, provider: "",
-                                                              title: serviceRow.labels[name] }))
-            for (const provider of AiAssistant.providers) {
-                const label = provider.title === provider.extensionName
-                              ? provider.title : qsTr("%1 (%2)").arg(provider.title).arg(provider.extensionName)
-                entries.push({ service: "extension", provider: provider.id, title: label })
+        objectName: "aiModelCard"
+        title: qsTr("Model")
+        iconName: "sparkles"
+        tone: "accent"
+
+        SettingRow {
+            id: serviceRow
+
+            readonly property var builtIn: ["openai", "openaiResponses", "anthropic"]
+            readonly property var labels: ({ openai: qsTr("Compatible with OpenAI"),
+                                             openaiResponses: qsTr("OpenAI Responses"), anthropic: qsTr("Anthropic") })
+            readonly property var options: {
+                const entries = serviceRow.builtIn.map(name => ({ service: name, provider: "",
+                                                                  title: serviceRow.labels[name] }))
+                for (const provider of AiAssistant.providers) {
+                    const label = provider.title === provider.extensionName
+                                  ? provider.title : qsTr("%1 (%2)").arg(provider.title).arg(provider.extensionName)
+                    entries.push({ service: "extension", provider: provider.id, title: label })
+                }
+                if (ai.external && AiAssistant.providerMissing)
+                    entries.push({ service: "extension", provider: AiAssistant.providerId,
+                                   title: qsTr("%1 (not available)").arg(AiAssistant.providerTitle) })
+                return entries
             }
-            if (card.external && AiAssistant.providerMissing)
-                entries.push({ service: "extension", provider: AiAssistant.providerId,
-                               title: qsTr("%1 (not available)").arg(AiAssistant.providerTitle) })
-            return entries
-        }
-        readonly property int chosen: serviceRow.options.findIndex(option => option.service === card.service
-                                                                   && option.provider === AiAssistant.providerId)
-        readonly property bool listed: AiAssistant.providers.length > 0 || card.external
+            readonly property int chosen: serviceRow.options.findIndex(option => option.service === ai.service
+                                                                       && option.provider === AiAssistant.providerId)
 
-        objectName: "aiService"
-        path: "assistant.service"
-        relatedPaths: ["assistant.extension.provider"]
-        globalText: serviceRow.chosen >= 0 ? serviceRow.options[serviceRow.chosen].title
-                                           : String(serviceRow.globalValue ?? "")
-        fact: card.external && AiAssistant.providerMissing
-              ? qsTr("The extension that adds it is not installed, is turned off or may not provide AI. The assistant "
-                     + "and logic that ask AI get an error until it is back or you choose another service.")
-              : ""
+            objectName: "aiService"
+            path: "assistant.service"
+            relatedPaths: ["assistant.extension.provider"]
+            globalText: serviceRow.chosen >= 0 ? serviceRow.options[serviceRow.chosen].title
+                                               : String(serviceRow.globalValue ?? "")
+            fact: ai.external && AiAssistant.providerMissing
+                  ? qsTr("The extension that adds it is not installed, is turned off or may not provide AI. The assistant "
+                         + "and logic that ask AI get an error until it is back or you choose another service.")
+                  : ""
 
-        SegmentedControl {
-            id: serviceSegments
-
-            visible: !serviceRow.listed
-            model: serviceRow.builtIn.map(name => serviceRow.labels[name])
-            currentIndex: serviceRow.builtIn.indexOf(serviceRow.value)
-            Accessible.name: serviceRow.title
-            onActivated: index => serviceRow.commit(serviceRow.builtIn[index])
-        }
-
-        Select {
-            objectName: "aiServiceSelect"
-            visible: serviceRow.listed
-            model: serviceRow.options.map(option => option.title)
-            currentIndex: serviceRow.chosen
-            Accessible.name: serviceRow.title
-            onActivated: index => {
-                const option = serviceRow.options[index]
-                if (option.service === "extension")
-                    AiAssistant.chooseProvider(option.provider)
-                else
-                    serviceRow.commit(option.service)
+            Select {
+                objectName: "aiServiceSelect"
+                width: Theme.size.aiServiceSelect
+                model: serviceRow.options.map(option => option.title)
+                currentIndex: serviceRow.chosen
+                Accessible.name: serviceRow.title
+                onActivated: index => {
+                    const option = serviceRow.options[index]
+                    if (option.service === "extension")
+                        AiAssistant.chooseProvider(option.provider)
+                    else
+                        serviceRow.commit(option.service)
+                }
             }
         }
-    }
 
-    TextRow {
-        objectName: "aiAddress"
-        path: "assistant." + card.service + ".address"
-        placeholder: AiAssistant.defaultAddress
-        wide: true
-        visible: matched && !card.external
-    }
+        SettingRow {
+            id: addressRow
 
-    SettingsRow {
-        id: keyRow
+            objectName: "aiAddress"
+            path: "assistant." + ai.service + ".address"
+            shown: !ai.external
+            wide: true
 
-        objectName: "aiKey"
-        width: parent ? parent.width : implicitWidth
-        visible: serviceRow.matched && !card.external
-        divider: true
-        title: qsTr("API key")
-        description: qsTr("Kept in Windows Credential Manager.")
-        note: AiAssistant.keyProblem !== "" ? AiAssistant.keyProblem
-              : AiAssistant.hasKey ? qsTr("A key is saved.") : qsTr("No key is saved.")
+            TextField {
+                id: addressField
 
-        TextField {
-            id: keyField
-
-            objectName: "aiKeyField"
-            implicitWidth: Theme.size.fieldWidth
-            echoMode: TextInput.Password
-            inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhHiddenText
-            placeholderText: AiAssistant.hasKey ? qsTr("Type a new key to replace it") : qsTr("Paste the key")
-            Accessible.name: keyRow.title
-            onAccepted: card.saveKey()
+                objectName: "aiAddressField"
+                width: Theme.size.settingControl
+                mono: true
+                maximumLength: addressRow.entry && addressRow.entry.maxLength > 0 ? addressRow.entry.maxLength : 2048
+                placeholderText: AiAssistant.defaultAddress
+                value: addressRow.value === undefined ? "" : String(addressRow.value)
+                Accessible.name: addressRow.title
+                onEdited: entered => {
+                    if (!addressRow.commit(entered.trim()))
+                        addressField.errorText = qsTr("Could not save this text")
+                }
+                Keys.onEscapePressed: addressField.revert()
+            }
         }
 
-        Button {
-            objectName: "aiKeySave"
-            small: true
-            text: qsTr("Save")
-            enabled: keyField.text.trim() !== ""
-            onClicked: card.saveKey()
+        SettingsRow {
+            id: keyRow
+
+            objectName: "aiKey"
+            width: parent ? parent.width : implicitWidth
+            visible: serviceRow.matched && !ai.external
+            title: qsTr("API key")
+            description: qsTr("Kept in Windows Credential Manager.")
+            note: AiAssistant.keyProblem !== "" ? AiAssistant.keyProblem
+                  : AiAssistant.hasKey ? qsTr("A key is saved.") : ""
+
+            TextField {
+                id: keyField
+
+                property bool revealed: false
+
+                objectName: "aiKeyField"
+                width: Theme.size.aiKeyField
+                mono: true
+                echoMode: keyField.revealed ? TextInput.Normal : TextInput.Password
+                inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhHiddenText
+                placeholderText: AiAssistant.hasKey ? qsTr("Type a new key to replace it") : qsTr("Paste the key")
+                Accessible.name: keyRow.title
+                onAccepted: ai.saveKey()
+                onEdited: ai.saveKey()
+            }
+
+            Button {
+                objectName: "aiKeyReveal"
+                tiny: true
+                tone: "ghost"
+                iconName: keyField.revealed ? "eye-off" : "eye"
+                description: keyField.revealed ? qsTr("Hide the key") : qsTr("Show the key")
+                onClicked: keyField.revealed = !keyField.revealed
+            }
+
+            Button {
+                objectName: "aiKeyRemove"
+                visible: AiAssistant.hasKey && keyField.text === ""
+                tiny: true
+                tone: "ghost"
+                text: qsTr("Remove")
+                Accessible.description: keyRow.title
+                onClicked: AiAssistant.forgetKey()
+            }
         }
 
-        Button {
-            objectName: "aiKeyRemove"
-            visible: AiAssistant.hasKey
-            small: true
-            tone: "ghost"
-            text: qsTr("Remove")
-            Accessible.description: keyRow.title
-            onClicked: AiAssistant.forgetKey()
+        SettingRow {
+            id: modelRow
+
+            property bool asked: false
+
+            function fetch() {
+                modelRow.asked = true
+                AiAssistant.fetchModels()
+            }
+
+            objectName: "aiModel"
+            path: "assistant." + ai.service + ".model"
+            note: AiAssistant.modelsState === "running" ? qsTr("Asking the service…")
+                  : AiAssistant.modelsProblem !== "" ? AiAssistant.modelsProblem
+                  : AiAssistant.models.length > 0 ? qsTr("%n model(s) available", "", AiAssistant.models.length) : ""
+
+            Select {
+                id: modelSelect
+
+                readonly property var names: {
+                    const listed = Array.from(AiAssistant.models)
+                    return ai.modelName === "" || listed.indexOf(ai.modelName) >= 0 ? listed : [ai.modelName].concat(listed)
+                }
+
+                objectName: "aiModelSelect"
+                width: Theme.size.aiKeyField
+                model: modelSelect.names.map(name => AiAssistant.modelNames[name] ?? name)
+                currentIndex: modelSelect.names.indexOf(ai.modelName)
+                shownText: modelSelect.currentIndex < 0 ? qsTr("Choose a model") : ""
+                Accessible.name: modelRow.title
+                onActivated: index => modelRow.commit(modelSelect.names[index])
+            }
+
+            Button {
+                objectName: "aiModelsFetch"
+                small: true
+                iconName: "refresh"
+                text: qsTr("Get")
+                busy: AiAssistant.modelsState === "running"
+                toolTip: ai.external ? qsTr("Asks the extension which models it offers")
+                                     : qsTr("Asks the service which models the key can use")
+                enabled: AiAssistant.modelsState !== "running"
+                onClicked: modelRow.fetch()
+            }
+        }
+
+        Item {
+            objectName: "aiCapabilities"
+            visible: modelRow.matched && ai.modelName !== "" && ai.hasCapabilities
+            width: parent ? parent.width : implicitWidth
+            height: visible ? capabilities.implicitHeight + 2 * Theme.space.xs + Theme.space.md + Theme.space.xxs : 0
+
+            Rectangle {
+                x: Theme.size.settingNest
+                y: Theme.space.xs
+                width: Theme.size.focusRing
+                height: capabilities.implicitHeight
+                color: Theme.colors.strokeDefault
+            }
+
+            Column {
+                id: capabilities
+
+                x: Theme.size.settingNest + Theme.space.md + Theme.space.xxs
+                y: Theme.space.xs
+                width: parent.width - x - Theme.size.settingRowPaddingH
+
+                SwitchSetting {
+                    objectName: "aiThinking"
+                    path: "assistant." + ai.service + ".thinking"
+                    blocked: true
+                    shown: ai.traits.think === true
+                }
+
+                SettingsRow {
+                    objectName: "aiAlwaysThinks"
+                    width: parent ? parent.width : implicitWidth
+                    visible: ai.traits.alwaysThinks === true
+                    blocked: true
+                    title: qsTr("Thinks before every answer")
+                }
+
+                SettingRow {
+                    id: effortRow
+
+                    readonly property var options: ["auto"].concat(ai.efforts)
+                    readonly property var labels: ({ auto: qsTr("Automatic"), minimal: qsTr("Minimal"), low: qsTr("Low"),
+                                                     medium: qsTr("Medium"), high: qsTr("High"), xhigh: qsTr("Extra high"),
+                                                     max: qsTr("Max") })
+
+                    objectName: "aiEffort"
+                    path: "assistant." + ai.service + ".effort"
+                    blocked: true
+                    shown: ai.efforts.length > 0
+                    globalText: effortRow.labels[globalValue] ?? String(globalValue)
+
+                    SegmentedControl {
+                        small: true
+                        model: effortRow.options.map(option => effortRow.labels[option] ?? String(option))
+                        currentIndex: effortRow.options.indexOf(effortRow.value)
+                        Accessible.name: effortRow.title
+                        onActivated: index => effortRow.commit(effortRow.options[index])
+                    }
+                }
+
+                SettingRow {
+                    id: contextRow
+
+                    objectName: "aiLongContext"
+                    path: "assistant." + ai.service + ".longContext"
+                    blocked: true
+                    shown: ai.traits.longContext === true || ai.traits.millionContext === true
+                    title: qsTr("Context length")
+
+                    SegmentedControl {
+                        small: true
+                        model: [{ text: qsTr("Usual"), enabled: ai.traits.millionContext !== true },
+                                { text: qsTr("1M") }]
+                        currentIndex: ai.traits.millionContext === true || contextRow.value === true ? 1 : 0
+                        Accessible.name: contextRow.title
+                        onActivated: index => contextRow.commit(index === 1)
+                    }
+                }
+            }
+        }
+
+        SettingsRow {
+            objectName: "aiTest"
+            width: parent ? parent.width : implicitWidth
+            visible: serviceRow.matched
+            divider: !capabilitiesShown
+            title: qsTr("Test connection")
+            note: AiAssistant.testState === "running" ? qsTr("Waiting for the service…") : AiAssistant.testMessage
+
+            readonly property bool capabilitiesShown: modelRow.matched && ai.modelName !== "" && ai.hasCapabilities
+
+            Chip {
+                objectName: "aiTestResult"
+                visible: AiAssistant.testState === "passed" || AiAssistant.testState === "failed"
+                tone: AiAssistant.testState === "passed" ? "ok" : "bad"
+                iconName: AiAssistant.testState === "passed" ? "check" : "alert"
+                text: AiAssistant.testState === "passed" ? qsTr("Connected") : qsTr("Failed")
+            }
+
+            Button {
+                objectName: "aiTestButton"
+                tiny: true
+                busy: AiAssistant.testState === "running"
+                text: qsTr("Test")
+                enabled: AiAssistant.testState !== "running"
+                onClicked: AiAssistant.testConnection()
+            }
         }
     }
 
-    ModelRow {
-        id: modelRow
+    SettingCard {
+        objectName: "aiAssistantCard"
+        title: qsTr("Assistant")
+        iconName: "chat"
+        tone: "violet"
 
-        objectName: "aiModel"
-        path: "assistant." + card.service + ".model"
-    }
-
-    SwitchSetting {
-        objectName: "aiThinking"
-        path: "assistant." + card.service + ".thinking"
-        nested: true
-        divider: false
-        visible: matched && card.traits.think === true
-    }
-
-    SettingsRow {
-        objectName: "aiAlwaysThinks"
-        width: parent ? parent.width : implicitWidth
-        visible: modelRow.matched && card.traits.alwaysThinks === true
-        nested: true
-        title: qsTr("Thinks before every answer")
-    }
-
-    EffortRow {
-        objectName: "aiEffort"
-        path: "assistant." + card.service + ".effort"
-        nested: true
-        divider: false
-        visible: matched && card.efforts.length > 0
-    }
-
-    SwitchSetting {
-        objectName: "aiLongContext"
-        path: "assistant." + card.service + ".longContext"
-        nested: true
-        divider: false
-        visible: matched && card.traits.longContext === true
-    }
-
-    SettingsRow {
-        objectName: "aiMillionContext"
-        width: parent ? parent.width : implicitWidth
-        visible: modelRow.matched && card.traits.millionContext === true
-        nested: true
-        title: qsTr("Long context")
-        description: qsTr("Always on for this model.")
-    }
-
-    SettingsRow {
-        objectName: "aiTest"
-        width: parent ? parent.width : implicitWidth
-        visible: serviceRow.matched
-        divider: true
-        title: qsTr("Test connection")
-        note: AiAssistant.testState === "running" ? qsTr("Waiting for the service…") : AiAssistant.testMessage
-
-        StatusPill {
-            objectName: "aiTestResult"
-            visible: AiAssistant.testState === "passed" || AiAssistant.testState === "failed"
-            tone: AiAssistant.testState === "passed" ? "ok" : "bad"
-            text: AiAssistant.testState === "passed" ? qsTr("Connected") : qsTr("Failed")
+        SwitchSetting {
+            objectName: "aiBubble"
+            path: "assistant.bubble"
         }
 
-        Button {
-            objectName: "aiTestButton"
-            small: true
-            iconName: "zap"
-            text: qsTr("Test connection")
-            enabled: AiAssistant.testState !== "running"
-            onClicked: AiAssistant.testConnection()
-        }
-    }
-
-    SwitchSetting {
-        objectName: "aiExplain"
-        path: "assistant.explain"
-    }
-
-    SwitchSetting {
-        id: scriptsRow
-
-        objectName: "aiScripts"
-        path: "assistant.scripts"
-        fact: scriptsRow.value === true && !AiAssistant.ready
-              ? qsTr("Logic that asks gets an error until the service above is set up.") : ""
-    }
-
-    SwitchSetting {
-        objectName: "aiBubble"
-        path: "assistant.bubble"
-    }
-
-    SwitchSetting {
-        objectName: "aiMirrorBubble"
-        path: "assistant.mirrorBubble"
-    }
-
-    SwitchSetting {
-        objectName: "aiReadTools"
-        path: "assistant.readTools"
-    }
-
-    SwitchSetting {
-        objectName: "aiAskBeforeChanges"
-        path: "assistant.askBeforeChanges"
-    }
-
-    SwitchSetting {
-        objectName: "aiPhoneTools"
-        path: "assistant.phoneTools"
-    }
-
-    SwitchSetting {
-        id: separateWindowRow
-
-        objectName: "aiSeparateWindow"
-        path: "assistant.separateWindow"
-    }
-
-    SwitchSetting {
-        objectName: "aiWindowOnTop"
-        path: "assistant.windowOnTop"
-        visible: separateWindowRow.value === true
-        nested: true
-        divider: false
-    }
-
-    SettingsRow {
-        objectName: "aiHistory"
-        width: parent ? parent.width : implicitWidth
-        visible: serviceRow.matched
-        divider: true
-        title: qsTr("Saved conversations")
-        note: AiChats.recent.length === 0 ? qsTr("None yet") : qsTr("%n saved", "", AiChats.recent.length)
-
-        Button {
-            objectName: "aiHistoryOpen"
-            small: true
-            tone: "ghost"
-            iconName: "history"
-            text: qsTr("Show all")
-            enabled: AiChats.recent.length > 0
-            onClicked: AiChats.openWindow()
+        SwitchSetting {
+            objectName: "aiMirrorBubble"
+            path: "assistant.mirrorBubble"
         }
 
-        Button {
-            objectName: "aiHistoryClear"
-            small: true
-            tone: "ghost"
-            iconName: "trash-2"
-            text: qsTr("Delete all")
-            enabled: AiChats.recent.length > 0
-            onClicked: {
-                const problem = AiChats.clearAll()
-                if (problem !== "")
-                    notice.show(problem, "bad")
+        SwitchSetting {
+            id: separateWindowRow
+
+            objectName: "aiSeparateWindow"
+            path: "assistant.separateWindow"
+        }
+
+        SwitchSetting {
+            objectName: "aiWindowOnTop"
+            path: "assistant.windowOnTop"
+            shown: separateWindowRow.value === true
+            nested: true
+        }
+
+        SwitchSetting {
+            objectName: "aiReadTools"
+            path: "assistant.readTools"
+        }
+
+        SwitchSetting {
+            objectName: "aiAskBeforeChanges"
+            path: "assistant.askBeforeChanges"
+        }
+
+        SwitchSetting {
+            objectName: "aiPhoneTools"
+            path: "assistant.phoneTools"
+        }
+
+        SwitchSetting {
+            objectName: "aiExplain"
+            path: "assistant.explain"
+        }
+
+        SwitchSetting {
+            id: scriptsRow
+
+            objectName: "aiScripts"
+            path: "assistant.scripts"
+            fact: scriptsRow.value === true && !AiAssistant.ready
+                  ? qsTr("Logic that asks gets an error until the service above is set up.") : ""
+        }
+
+        SettingsRow {
+            objectName: "aiHistory"
+            width: parent ? parent.width : implicitWidth
+            visible: serviceRow.matched
+            divider: true
+            title: qsTr("Saved conversations")
+
+            Text {
+                textFormat: Text.PlainText
+                text: AiChats.recent.length === 0 ? qsTr("None yet") : qsTr("%n saved", "", AiChats.recent.length)
+                color: Theme.colors.textTertiary
+                font: Theme.type.cap.figures
+            }
+
+            Button {
+                objectName: "aiHistoryOpen"
+                tiny: true
+                tone: "ghost"
+                text: qsTr("Show all")
+                enabled: AiChats.recent.length > 0
+                onClicked: AiChats.openWindow()
+            }
+
+            Button {
+                objectName: "aiHistoryClear"
+                tiny: true
+                tone: "ghost"
+                danger: true
+                text: qsTr("Delete all")
+                enabled: AiChats.recent.length > 0
+                onClicked: {
+                    const problem = AiChats.clearAll()
+                    if (problem !== "")
+                        notice.show(problem, "bad")
+                }
             }
         }
     }
@@ -309,191 +423,5 @@ SettingCard {
         id: notice
 
         objectName: "aiHistoryNotice"
-    }
-
-    component TextRow: SettingRow {
-        id: row
-
-        property string placeholder
-        property bool wide: false
-
-        function textOf(stored: var): string {
-            return stored === undefined ? "" : String(stored)
-        }
-
-        function submit(entered: string) {
-            if (entered === row.textOf(row.value))
-                return
-            if (!row.commit(entered.trim()))
-                field.errorText = qsTr("Could not save this text")
-        }
-
-        onValueChanged: field.errorText = ""
-        onPathChanged: field.errorText = ""
-
-        TextField {
-            id: field
-
-            implicitWidth: row.wide ? Theme.size.captureField : Theme.size.fieldWidth
-            maximumLength: row.entry && row.entry.maxLength > 0 ? row.entry.maxLength : 2048
-            placeholderText: row.placeholder
-            value: row.textOf(row.value)
-            Accessible.name: row.title
-            onEdited: entered => row.submit(entered)
-            Keys.onEscapePressed: field.revert()
-        }
-    }
-
-    component ModelRow: SettingRow {
-        id: chooser
-
-        property bool asked: false
-
-        function textOf(stored: var): string {
-            return stored === undefined ? "" : String(stored)
-        }
-
-        function submit(entered: string) {
-            if (entered === chooser.textOf(chooser.value))
-                return
-            if (!chooser.commit(entered.trim()))
-                modelField.errorText = qsTr("Could not save this text")
-        }
-
-        function fetch() {
-            chooser.asked = true
-            AiAssistant.fetchModels()
-        }
-
-        function showModels() {
-            if (AiAssistant.models.length > 0)
-                modelsMenu.open()
-            else
-                chooser.fetch()
-        }
-
-        note: AiAssistant.modelsState === "running" ? qsTr("Asking the service…") : AiAssistant.modelsProblem
-        onValueChanged: modelField.errorText = ""
-        onPathChanged: modelField.errorText = ""
-
-        Connections {
-            target: AiAssistant
-
-            function onModelsChanged() {
-                if (chooser.asked && AiAssistant.modelsState !== "running") {
-                    chooser.asked = false
-                    if (AiAssistant.models.length > 0)
-                        modelsMenu.open()
-                }
-            }
-        }
-
-        TextField {
-            id: modelField
-
-            objectName: "aiModelField"
-            implicitWidth: Theme.size.captureField
-            rightPadding: modelField.edge + Theme.size.iconSmall + Theme.space.sm
-            maximumLength: chooser.entry && chooser.entry.maxLength > 0 ? chooser.entry.maxLength : 256
-            placeholderText: card.external ? qsTr("One of the models the extension lists")
-                             : card.service === "anthropic" ? qsTr("For example claude-sonnet-4-5")
-                                                            : qsTr("For example gpt-4.1 or deepseek-chat")
-            value: chooser.textOf(chooser.value)
-            Accessible.name: chooser.title
-            onEdited: entered => chooser.submit(entered)
-            Keys.onEscapePressed: modelField.revert()
-            Keys.onDownPressed: chooser.showModels()
-
-            T.AbstractButton {
-                id: dropButton
-
-                objectName: "aiModelsDrop"
-                x: modelField.width - width - Theme.space.xs
-                y: (modelField.height - modelField.messageHeight - height) / 2
-                width: Theme.size.segment
-                height: Theme.size.segment
-                focusPolicy: Qt.NoFocus
-                hoverEnabled: true
-                enabled: AiAssistant.modelsState !== "running"
-                Accessible.name: qsTr("Show the models of this service")
-                onClicked: chooser.showModels()
-
-                contentItem: Icon {
-                    name: "chevron-down"
-                    size: Theme.size.iconSmall
-                    color: dropButton.hovered ? Theme.colors.textPrimary : Theme.colors.textSecondary
-                    rotation: modelsMenu.visible ? 180 : 0
-
-                    Behavior on rotation {
-                        NumberAnimation {
-                            duration: Theme.motion.fast
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: Theme.motion.standard
-                        }
-                    }
-                }
-
-                background: StateLayer {
-                    radius: Theme.radius.sm
-                    hovered: dropButton.hovered
-                    pressed: dropButton.down
-                }
-            }
-
-            Menu {
-                id: modelsMenu
-
-                objectName: "aiModelsMenu"
-                y: modelField.height + Theme.space.xs
-                width: Math.max(modelField.width, implicitWidth)
-
-                Instantiator {
-                    model: AiAssistant.models
-
-                    delegate: MenuItem {
-                        required property string modelData
-
-                        text: AiAssistant.modelNames[modelData] ?? modelData
-                        choice: true
-                        chosen: modelData === card.modelName
-                        onTriggered: chooser.commit(modelData)
-                    }
-
-                    onObjectAdded: (index, object) => modelsMenu.insertItem(index, object as Item)
-                    onObjectRemoved: (index, object) => modelsMenu.removeItem(object as Item)
-                }
-            }
-        }
-
-        Button {
-            objectName: "aiModelsFetch"
-            small: true
-            iconName: "refresh-cw"
-            text: qsTr("Get")
-            toolTip: card.external ? qsTr("Asks the extension which models it offers")
-                                   : qsTr("Asks the service which models the key can use")
-            enabled: AiAssistant.modelsState !== "running"
-            onClicked: chooser.fetch()
-        }
-    }
-
-    component EffortRow: SettingRow {
-        id: effortRow
-
-        readonly property var options: ["auto"].concat(card.efforts)
-        readonly property var labels: ({ auto: qsTr("Automatic"), minimal: qsTr("Minimal"), low: qsTr("Low"),
-                                         medium: qsTr("Medium"), high: qsTr("High"), xhigh: qsTr("Extra high"),
-                                         max: qsTr("Max") })
-
-        globalText: effortRow.labels[globalValue] ?? String(globalValue)
-
-        SegmentedControl {
-            id: effortSegments
-
-            model: effortRow.options.map(option => effortRow.labels[option] ?? String(option))
-            currentIndex: effortRow.options.indexOf(effortRow.value)
-            Accessible.name: effortRow.title
-            onActivated: index => effortRow.commit(effortRow.options[index])
-        }
     }
 }

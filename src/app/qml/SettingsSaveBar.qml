@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
 import GameScrcpy.Theme
+import GameScrcpy.Icons
 import GameScrcpy.Controls
 import GameScrcpy.App
 
@@ -19,32 +20,26 @@ T.Pane {
                             implicitContentWidth + leftPadding + rightPadding)
     implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
                              implicitContentHeight + topPadding + bottomPadding)
-    padding: Theme.space.lg
-    leftPadding: Theme.space.md + Theme.size.toastBar + Theme.space.md
+    horizontalPadding: Theme.size.bannerPaddingH
+    verticalPadding: Theme.size.bannerPaddingV
 
     Accessible.role: Accessible.AlertMessage
     Accessible.name: bar.message
 
     background: Rectangle {
-        id: face
-
-        radius: Theme.radius.xl
-        color: Theme.colors.bgOverlay
-        border.width: Theme.size.stroke
-        border.color: Theme.colors.strokeSubtle
-
-        Rectangle {
-            x: Theme.space.md
-            y: Theme.space.md
-            width: Theme.size.toastBar
-            height: face.height - 2 * Theme.space.md
-            radius: width / 2
-            color: Theme.colors.warning
-        }
+        radius: Theme.radius.lg
+        color: Theme.glass.bannerWarn
     }
 
     contentItem: RowLayout {
-        spacing: Theme.space.md
+        spacing: Theme.space.sm + Theme.space.xxs
+
+        Icon {
+            Layout.alignment: Qt.AlignTop
+            Layout.topMargin: Theme.space.xxs
+            name: "alert"
+            color: Theme.colors.warningText
+        }
 
         Text {
             objectName: "message"
@@ -52,13 +47,13 @@ T.Pane {
             textFormat: Text.PlainText
             text: bar.message
             color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.body.size
-            font.weight: Font.Medium
+            font: Theme.type.strong13.font
             wrapMode: Text.Wrap
         }
 
         Button {
             objectName: "retry"
+            small: true
             tone: "primary"
             text: qsTr("Try again")
             onClicked: AppSettings.retrySave()

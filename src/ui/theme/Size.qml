@@ -108,6 +108,24 @@ QtObject {
     final readonly property int fieldWidth: 200
     final readonly property int selectWidth: 180
     final readonly property int rangeNumber: 96
+    final readonly property int rangeNumberSmall: 80
+    final readonly property int swatch: 22
+    final readonly property int themePreview: 70
+    final readonly property int captureField: 260
+    final readonly property int recordDot: 7
+    final readonly property int shortcutRow: 44
+    final readonly property int settingBlockRow: 44
+    final readonly property int settingsNav: 228
+    final readonly property int settingsContent: 880
+    final readonly property int settingsTop: 20
+    final readonly property int settingsRight: 26
+    final readonly property int settingsBottom: 72
+    final readonly property int settingsFade: 96
+    final readonly property int settingsFadeEnd: 30
+    final readonly property int aboutLogo: 56
+    final readonly property int scopeName: 140
+    final readonly property int aiServiceSelect: 240
+    final readonly property int aiKeyField: 220
     final readonly property int bitrateField: 110
     final readonly property int keyCaptureWidth: 260
     final readonly property int codeCellWidth: 36

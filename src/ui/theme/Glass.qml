@@ -170,6 +170,11 @@ QtObject {
     final readonly property var aiBubbleHoverGlow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.75), 0, 0, 34, -4)]
     final readonly property var previewKeyGlow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.8), 0, 0, 16, 0)]
     final readonly property color previewDim: "#66000000"
+    final readonly property color previewRailDark: "#14FFFFFF"
+    final readonly property color previewRailLight: "#0F000000"
+    final readonly property color previewPanelDark: "#0FFFFFFF"
+    final readonly property color previewPanelLight: "#CCFFFFFF"
+    final readonly property color maskOpaque: "#FF000000"
     final readonly property color codeBg: dark ? "#52000000" : "#0D141E32"
     final readonly property color conflictRing: "#80000000"
     final readonly property color grip: "#E01A1C24"

@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.App
@@ -10,95 +9,83 @@ Column {
     id: about
 
     readonly property var licenses: AppInfo.licenses
+    property bool licensesShown: false
 
     signal diagnosticsRequested()
 
     width: parent ? parent.width : implicitWidth
-    spacing: Theme.space.md + Theme.space.xxs
+    spacing: Theme.space.md
 
     Card {
         objectName: "aboutCard"
         width: parent.width
+        padding: Theme.size.dialogPadding
 
-        RowLayout {
+        Row {
             width: parent.width
-            spacing: Theme.space.lg
+            spacing: Theme.space.lg + Theme.space.xxs
 
-            Tile {
-                Layout.alignment: Qt.AlignTop
-                large: true
-                iconName: "info"
-                tone: "orange"
+            Logo {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Theme.size.aboutLogo
+                height: Theme.size.aboutLogo
             }
 
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Theme.space.xxs
+            Column {
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - Theme.size.aboutLogo - parent.spacing
 
                 Text {
                     objectName: "aboutTitle"
                     textFormat: Text.PlainText
                     text: "GameScrcpy"
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.subtitle.size
-                    font.weight: Theme.type.subtitle.weight
+                    font: Theme.type.title.font
                     Accessible.role: Accessible.Heading
                     Accessible.name: text
                 }
 
                 Text {
                     objectName: "version"
-                    Layout.fillWidth: true
+                    width: parent.width
+                    topPadding: Theme.space.xxs + Theme.space.xxs / 2
                     textFormat: Text.PlainText
-                    text: qsTr("Version %1 · %2").arg(AppInfo.version).arg(AppInfo.revision)
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.body.size
-                    elide: Text.ElideRight
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
-                }
-
-                Text {
-                    objectName: "build"
-                    Layout.fillWidth: true
-                    textFormat: Text.PlainText
-                    text: qsTr("Build %1").arg(AppInfo.build)
+                    text: qsTr("%1 (%2) · build %3").arg(AppInfo.version).arg(AppInfo.revision).arg(AppInfo.build)
                     color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.cap.figures
                     elide: Text.ElideRight
                     Accessible.role: Accessible.StaticText
                     Accessible.name: text
                 }
 
-                Text {
-                    objectName: "aboutIntro"
-                    Layout.fillWidth: true
-                    Layout.topMargin: Theme.space.xs
-                    textFormat: Text.PlainText
-                    text: qsTr("Android mirroring, key mapping and automation for Windows. Open source under the Apache License 2.0.")
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.body.size
-                    wrapMode: Text.Wrap
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
+                Row {
+                    topPadding: Theme.space.sm + Theme.space.xxs
                     spacing: Theme.space.sm
 
                     Button {
                         objectName: "authorOnBilibili"
-                        tone: "ghost"
+                        small: true
+                        iconName: "tv"
                         text: qsTr("Author on Bilibili")
                         onClicked: Qt.openUrlExternally(AppInfo.authorUrl)
                     }
 
                     Button {
-                        objectName: "termsOfUse"
+                        objectName: "sourceOnGitHub"
+                        small: true
                         tone: "ghost"
-                        text: qsTr("Terms of use")
-                        onClicked: Commands.trigger("app.help", "disclaimer")
+                        iconName: "github"
+                        text: qsTr("GitHub")
+                        onClicked: Qt.openUrlExternally(AppInfo.sourceUrl)
+                    }
+
+                    Button {
+                        objectName: "sponsor"
+                        small: true
+                        tone: "primary"
+                        iconName: "heart"
+                        text: qsTr("Sponsor")
+                        onClicked: Commands.trigger("app.sponsor")
                     }
                 }
             }
@@ -107,7 +94,47 @@ Column {
 
     SettingCard {
         objectName: "diagnosticsCard"
-        visible: true
+        custom: true
+
+        SettingsRow {
+            width: parent ? parent.width : implicitWidth
+            title: qsTr("Author")
+
+            Text {
+                textFormat: Text.PlainText
+                text: "NuoRan"
+                color: Theme.colors.textSecondary
+                font: Theme.type.text13.font
+            }
+        }
+
+        SettingsRow {
+            objectName: "licensesRow"
+            width: parent ? parent.width : implicitWidth
+            title: qsTr("Open-source licenses")
+            note: qsTr("%n component(s)", "", about.licenses.length)
+
+            Button {
+                objectName: "licensesToggle"
+                tiny: true
+                tone: "ghost"
+                text: about.licensesShown ? qsTr("Hide") : qsTr("View")
+                onClicked: about.licensesShown = !about.licensesShown
+            }
+        }
+
+        SettingsRow {
+            width: parent ? parent.width : implicitWidth
+            title: qsTr("Terms of use")
+
+            Button {
+                objectName: "termsOfUse"
+                tiny: true
+                tone: "ghost"
+                text: qsTr("View")
+                onClicked: Commands.trigger("app.help", "disclaimer")
+            }
+        }
 
         SettingsRow {
             width: parent ? parent.width : implicitWidth
@@ -116,8 +143,9 @@ Column {
 
             Button {
                 objectName: "exportDiagnostics"
-                text: qsTr("Export diagnostics…")
-                iconName: "share"
+                tiny: true
+                iconName: "down"
+                text: qsTr("Export…")
                 enabled: !DiagnosticsBundle.exporting
                 onClicked: about.diagnosticsRequested()
             }
@@ -126,14 +154,15 @@ Column {
 
     SettingCard {
         objectName: "licensesCard"
-        visible: true
+        custom: true
+        visible: about.licensesShown
         title: qsTr("Open-source licenses")
         note: qsTr("%n component(s)", "", about.licenses.length)
-        iconName: "code-xml"
+        iconName: "code"
         tone: "teal"
 
         Repeater {
-            model: about.licenses
+            model: about.licensesShown ? about.licenses : []
 
             delegate: LicenseRow {}
         }
@@ -158,7 +187,7 @@ Column {
             Button {
                 objectName: "toggle"
                 tone: "ghost"
-                small: true
+                tiny: true
                 text: licenseRow.expanded ? qsTr("Hide") : qsTr("Show")
                 Accessible.description: licenseRow.modelData.name
                 onClicked: licenseRow.expanded = !licenseRow.expanded
@@ -167,21 +196,19 @@ Column {
 
         Rectangle {
             objectName: "licenseText"
-            x: Theme.space.lg + Theme.space.xxs
+            x: Theme.size.settingRowPaddingH
             width: parent.width - 2 * x
-            height: licenseText.implicitHeight + 2 * Theme.space.md
+            height: licenseText.implicitHeight + 2 * (Theme.space.sm + Theme.space.xxs)
             visible: licenseRow.expanded
-            radius: Theme.radius.md
-            color: Theme.colors.bgSunken
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.strokeSubtle
+            radius: Theme.radius.thumb
+            color: Theme.glass.codeBg
 
             TextEdit {
                 id: licenseText
 
-                x: Theme.space.md
-                y: Theme.space.md
-                width: parent.width - 2 * Theme.space.md
+                x: Theme.space.md + Theme.space.xxs
+                y: Theme.space.sm + Theme.space.xxs
+                width: parent.width - 2 * x
                 readOnly: true
                 selectByMouse: true
                 textFormat: TextEdit.PlainText
@@ -190,8 +217,7 @@ Column {
                 color: Theme.colors.textSecondary
                 selectionColor: Theme.colors.accentLine
                 selectedTextColor: Theme.colors.textPrimary
-                font.family: Theme.type.monoFamily
-                font.pixelSize: Theme.type.caption.size
+                font: Theme.type.codeBox.font
             }
         }
     }
