@@ -6,13 +6,20 @@ QtObject {
     property string problem: ""
     property var connected: []
     property var clients: []
+    property var approvedClients: []
+    property bool approvalLastsRun: false
     property var allowedNow: []
     property var calls: []
     property string approval: ""
     property var confirmation: ({})
 
+    function configuration() {
+        return "{ \"mcpServers\": { \"gamescrcpy\": { \"command\": \"gs\", \"args\": [\"mcp\"] } } }"
+    }
+
     function revoke(client) {
         clients = clients.filter(name => name !== client)
+        approvedClients = approvedClients.filter(entry => entry.client !== client)
         calls = calls.concat([{ call: "revoke", client: client }])
     }
 

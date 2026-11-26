@@ -7,6 +7,7 @@ BuildInfo buildInfo() noexcept
     return BuildInfo{
         .version = "@PROJECT_VERSION@",
         .revision = "@GS_SOURCE_REVISION@",
+        .date = "@GS_SOURCE_DATE@",
     };
 }
 

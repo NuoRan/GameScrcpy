@@ -14,6 +14,8 @@ T.Pane {
 
     padding: Theme.space.lg
     hoverEnabled: lifts
+    implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset, contentWidth + leftPadding + rightPadding)
+    implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset, contentHeight + topPadding + bottomPadding)
 
     background: GlassPanel {
         level: GlassPanel.Card

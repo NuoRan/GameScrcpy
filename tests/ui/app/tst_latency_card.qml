@@ -37,8 +37,7 @@ Item {
             card.progress = ({ running: false, measured: 3, target: 4, missed: 0, slow: 1, slowAfterMs: 2000,
                                samples: 3, medianMs: 48.2, lowMs: 41, highMs: 57.4 })
             compare(card.headline, "Real latency 48 ms")
-            verify(card.detail.indexOf("median of 3 presses, 41 to 57 ms") >= 0)
-            verify(card.detail.indexOf("1 slower than 2 s") >= 0)
+            compare(card.detail, "Median of 3 · 41–57 ms · 1 slower than 2 s")
         }
 
         function test_r10TooFewPressesStillNamesTheSlowOnes() {

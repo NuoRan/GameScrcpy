@@ -94,8 +94,14 @@ Dialog {
                 Accessible.name: card.modelData.name
                 Accessible.description: card.modelData.description
                 Accessible.checked: card.chosen
-                Keys.onReturnPressed: card.clicked()
-                Keys.onEnterPressed: card.clicked()
+                Keys.onReturnPressed: {
+                    dialog.choose(card.modelData.key)
+                    dialog.create()
+                }
+                Keys.onEnterPressed: {
+                    dialog.choose(card.modelData.key)
+                    dialog.create()
+                }
                 onClicked: dialog.choose(card.modelData.key)
                 onDoubleClicked: {
                     dialog.choose(card.modelData.key)

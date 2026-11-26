@@ -49,7 +49,9 @@ Item {
                 unavailableFeatures: [],
                 connectionStage: null,
                 fixes: [],
-                lastConnection: null
+                lastConnection: null,
+                profileId: "",
+                profileName: ""
             })
             verify(test.card !== null)
         }
@@ -65,13 +67,20 @@ Item {
             DeviceManager.calls = []
         }
 
+        function shownChild(item, name) {
+            if (item.objectName === name && item.visible)
+                return item
+            for (let index = 0; index < item.children.length; ++index) {
+                const found = shownChild(item.children[index], name)
+                if (found !== null)
+                    return found
+            }
+            return null
+        }
+
         function test_R10_theCardOffersAppsAndFilesWithoutMirroring() {
-            const apps = findChild(test.card, "deviceAppsQuick")
-            const files = findChild(test.card, "deviceFilesQuick")
-            verify(apps !== null)
-            verify(files !== null)
-            verify(apps.visible)
-            verify(files.visible)
+            verify(shownChild(test.card, "deviceAppsQuick") !== null)
+            verify(shownChild(test.card, "deviceFilesQuick") !== null)
         }
 
         function test_R11_theRestartSubmenuIsListedInTheMoreMenuAndStaysClosed() {
@@ -100,15 +109,18 @@ Item {
         }
 
         function test_unavailableFeaturesShowOneLineWithTheReasonsInItsInfo() {
-            const line = findChild(test.card, "deviceProblem")
+            verify(shownChild(test.card, "deviceProblem") === null)
+            test.card.unavailableFeatures = [
+                { feature: "Sound", reason: "Android 13", sentence: "Sound on the phone needs Android 13 or later" },
+                { feature: "Displays", reason: "Off", sentence: "Independent displays are turned off on the phone" }
+            ]
+            const line = shownChild(test.card, "deviceProblem")
             verify(line !== null)
-            verify(!line.visible)
-            test.card.unavailableFeatures = ["Sound on the phone needs Android 13 or later",
-                                             "Independent displays are turned off on the phone"]
-            verify(line.visible)
-            const info = findChild(test.card, "deviceProblemInfo")
-            verify(info.visible)
-            verify(info.info.indexOf("Android 13") >= 0)
+            verify(line.text.indexOf("2") >= 0)
+            const info = shownChild(test.card, "deviceProblemInfo")
+            verify(info !== null)
+            verify(info.Accessible.description.indexOf("Android 13") >= 0)
+            verify(info.Accessible.description.indexOf("Independent displays") >= 0)
             test.card.unavailableFeatures = []
             verify(!line.visible)
         }

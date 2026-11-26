@@ -55,7 +55,7 @@ Item {
         name: "KeyCaptureField"
         when: windowShown
 
-        readonly property real middle: Theme.size.control / 2
+        readonly property real middle: Theme.size.field / 2
 
         function init() {
             failOnWarning(/.?/)
@@ -69,7 +69,7 @@ Item {
         }
 
         function start() {
-            mouseClick(field, Theme.space.x4l, middle)
+            mouseClick(field, Theme.space.x4, middle)
             verify(field.capturing)
             verify(field.activeFocus)
         }
@@ -109,24 +109,24 @@ Item {
 
         function test_mouseButtonsAndTheWheelInsideTheFieldAreTaken() {
             start()
-            mouseClick(field, Theme.space.x4l, middle, Qt.RightButton)
+            mouseClick(field, Theme.space.x4, middle, Qt.RightButton)
             compare(mice.count, 1)
             compare(mice.signalArguments[0][0], Qt.RightButton)
             verify(!field.capturing)
             start()
-            mouseClick(field, Theme.space.x4l, middle)
+            mouseClick(field, Theme.space.x4, middle)
             compare(mice.count, 2)
             compare(mice.signalArguments[1][0], Qt.LeftButton)
             start()
-            mouseWheel(field, Theme.space.x4l, middle, 0, -120)
+            mouseWheel(field, Theme.space.x4, middle, 0, -120)
             compare(wheels.count, 1)
             compare(wheels.signalArguments[0][1], -120)
             verify(!field.capturing)
         }
 
         function test_aRightClickOrTheWheelDoNothingWhileIdle() {
-            mouseClick(field, Theme.space.x4l, middle, Qt.RightButton)
-            mouseWheel(field, Theme.space.x4l, middle, 0, 120)
+            mouseClick(field, Theme.space.x4, middle, Qt.RightButton)
+            mouseWheel(field, Theme.space.x4, middle, 0, 120)
             verify(!field.capturing)
             compare(mice.count, 0)
             compare(wheels.count, 0)
@@ -151,13 +151,17 @@ Item {
             field.keys = [{ text: "Ctrl" }, { text: "F" }]
             verify(findChild(field, "keyCaps").visible)
             verify(!findChild(field, "keyPlaceholder").visible)
-            const end = findChild(field, "keyCaptureEnd")
-            verify(end.visible)
-            mouseClick(end)
+            const remove = findChild(field, "keyRemove")
+            mouseMove(root, root.width - 1, root.height - 1)
+            compare(remove.opacity, 0)
+            mouseMove(field, field.width / 2, middle)
+            tryCompare(remove, "opacity", 1)
+            waitForItemPolished(remove.parent)
+            mouseClick(remove)
             compare(clears.count, 1)
             verify(!field.capturing)
             field.clearable = false
-            verify(!end.visible)
+            verify(!remove.visible)
         }
 
         function test_keyboardUsersStartWithSpaceAndClearWithBackspace() {
@@ -175,16 +179,18 @@ Item {
             compare(clears.count, 1)
         }
 
-        function test_aConflictIsWrittenUnderTheField() {
+        function test_aConflictIsShownBesideTheKeys() {
             const before = field.implicitHeight
             field.keys = [{ text: "R" }]
             field.conflictText = "Also bound to “Reload”"
             const message = findChild(field, "keyConflict")
+            const caps = findChild(field, "keyCaps")
             verify(message.visible)
-            verify(field.implicitHeight > before)
+            compare(field.implicitHeight, before)
+            waitForItemPolished(caps.parent)
+            verify(message.mapToItem(field, 0, 0).x + message.width <= caps.mapToItem(field, 0, 0).x)
             field.conflictText = ""
             verify(!message.visible)
-            compare(field.implicitHeight, before)
         }
 
         function test_R10_theFieldReadsWhatItHoldsAndWhenItWaits() {
@@ -196,7 +202,7 @@ Item {
             compare(field.Accessible.description, "Also bound to “Reload”")
             field.conflictText = ""
             start()
-            compare(field.Accessible.name, "Waiting for a key…")
+            compare(field.Accessible.name, "Press the new shortcut…")
             field.cancel()
             field.keys = []
         }

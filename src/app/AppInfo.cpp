@@ -40,6 +40,11 @@ QString AppInfo::revision() const
     return toQString(gs::buildInfo().revision);
 }
 
+QString AppInfo::date() const
+{
+    return toQString(gs::buildInfo().date);
+}
+
 QString AppInfo::build() const
 {
     return QStringLiteral("%1 · MSVC %2.%3.%4 · Qt %5")

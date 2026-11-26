@@ -100,6 +100,7 @@ T.AbstractButton {
 
     background: Item {
         Rectangle {
+            objectName: "face"
             anchors.fill: parent
             radius: control.capsule ? height / 2 : Theme.radius.md
             color: control.selected ? Theme.colors.stateSelected

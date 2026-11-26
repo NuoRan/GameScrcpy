@@ -284,7 +284,7 @@ Dialog {
         }
     }
 
-    component Label: Text {
+    component FieldLabel: Text {
         width: parent ? parent.width : 0
         textFormat: Text.PlainText
         color: Theme.colors.textSecondary
@@ -566,7 +566,7 @@ Dialog {
                             width: (setupGrid.width - setupGrid.columnSpacing) / 2
                             spacing: Theme.space.xs + Theme.size.stroke
 
-                            Label {
+                            FieldLabel {
                                 text: qsTr("Service")
                             }
 
@@ -585,7 +585,7 @@ Dialog {
                             width: (setupGrid.width - setupGrid.columnSpacing) / 2
                             spacing: Theme.space.xs + Theme.size.stroke
 
-                            Label {
+                            FieldLabel {
                                 text: qsTr("Address")
                             }
 
@@ -605,7 +605,7 @@ Dialog {
                             width: (setupGrid.width - setupGrid.columnSpacing) / 2
                             spacing: Theme.space.xs + Theme.size.stroke
 
-                            Label {
+                            FieldLabel {
                                 text: qsTr("API key")
                             }
 
@@ -626,7 +626,7 @@ Dialog {
                             width: (setupGrid.width - setupGrid.columnSpacing) / 2
                             spacing: Theme.space.xs + Theme.size.stroke
 
-                            Label {
+                            FieldLabel {
                                 text: qsTr("Model")
                             }
 
@@ -687,7 +687,7 @@ Dialog {
                     visible: !dialog.drafted
                     spacing: Theme.space.sm - Theme.space.xxs
 
-                    Label {
+                    FieldLabel {
                         text: qsTr("Describe the keys")
                     }
 
@@ -783,7 +783,7 @@ Dialog {
                 width: dialog.narrow ? body.width : dialog.sideWidth
                 spacing: Theme.space.md - Theme.space.xxs
 
-                Label {
+                FieldLabel {
                     text: qsTr("Name")
                 }
 
@@ -802,7 +802,7 @@ Dialog {
                     }
                 }
 
-                Label {
+                FieldLabel {
                     topPadding: Theme.space.xs
                     text: qsTr("Linked game")
                 }
@@ -817,7 +817,7 @@ Dialog {
                     onActivated: index => currentIndex = index
                 }
 
-                Label {
+                FieldLabel {
                     topPadding: Theme.space.xs
                     text: qsTr("Orientation")
                 }

@@ -87,6 +87,7 @@ T.AbstractButton {
         Rectangle {
             id: face
 
+            objectName: "face"
             anchors.fill: parent
             radius: height / 2
             color: control.selected ? Theme.glass.thumb : "transparent"

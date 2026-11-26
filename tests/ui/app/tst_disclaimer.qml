@@ -51,14 +51,14 @@ Item {
             const dialog = loader.item
             dialog.maybeOpen()
             tryVerify(() => dialog.opened)
-            compare(dialog.title, "Before you use GameScrcpy")
-            compare(dialog.acceptText, "Agree and continue")
-            compare(dialog.rejectText, "Quit")
+            compare(findChild(dialog.contentItem, "disclaimerTitle").text, "Before you use GameScrcpy")
+            compare(findChild(dialog.contentItem, "accept").text, "Agree and continue")
+            compare(findChild(dialog.contentItem, "reject").text, "Quit")
 
             keyClick(Qt.Key_Escape)
             verify(dialog.opened)
 
-            const accept = findChild(dialog.footer, "accept")
+            const accept = findChild(dialog.contentItem, "accept")
             verify(accept !== null)
             verify(!accept.enabled)
             const agree = findChild(dialog.contentItem, "disclaimerAgree")
@@ -79,7 +79,7 @@ Item {
             const dialog = loader.item
             dialog.maybeOpen()
             tryVerify(() => dialog.opened)
-            const accept = findChild(dialog.footer, "accept")
+            const accept = findChild(dialog.contentItem, "accept")
             const agree = findChild(dialog.contentItem, "disclaimerAgree")
             verify(!accept.enabled)
             mouseClick(accept)
@@ -100,7 +100,7 @@ Item {
             const dialog = loader.item
             dialog.maybeOpen()
             tryVerify(() => dialog.opened)
-            const quit = findChild(dialog.footer, "reject")
+            const quit = findChild(dialog.contentItem, "reject")
             verify(quit !== null)
             mouseClick(quit)
             compare(quitSpy.count, 1)

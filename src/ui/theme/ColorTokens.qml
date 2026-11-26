@@ -12,9 +12,14 @@ QtObject {
     final readonly property color bgOverlay: overrides.bgOverlay ?? (dark ? "#1F2026" : "#FFFFFF")
     final readonly property color bgElevated: overrides.bgElevated ?? (dark ? "#24262D" : "#FFFFFF")
     final readonly property color bgSunken: overrides.bgSunken ?? (dark ? "#0D0E12" : "#E4E7EC")
-    final readonly property color bgFrosted: overrides.bgFrosted ?? (dark ? "#E61E2028" : "#F0FBFCFD")
-    final readonly property color bgCode: overrides.bgCode ?? (dark ? "#52000000" : "#0D141E32")
-    final readonly property color bgEditor: overrides.bgEditor ?? (dark ? "#0D0F13" : "#EEF0F4")
+    final readonly property color bgFrosted: overrides.bgFrosted ?? (overrides.bgElevated !== undefined
+                                                                     ? Qt.rgba(bgElevated.r, bgElevated.g, bgElevated.b,
+                                                                               dark ? 0xE6 / 255 : 0xF0 / 255)
+                                                                     : (dark ? "#E61E2028" : "#F0FBFCFD"))
+    final readonly property color bgCode: overrides.bgCode ?? (dark ? overrides.bgSunken ?? "#52000000"
+                                                                    : overrides.bgOverlay ?? "#0D141E32")
+    final readonly property color bgEditor: overrides.bgEditor ?? (dark ? overrides.bgBase ?? "#0D0F13"
+                                                                        : overrides.bgOverlay ?? "#EEF0F4")
     final readonly property color strokeSubtle: overrides.strokeSubtle ?? (dark ? "#0FFFFFFF" : "#14141E32")
     final readonly property color strokeDefault: overrides.strokeDefault ?? (dark ? "#1AFFFFFF" : "#1F141E32")
     final readonly property color strokeStrong: overrides.strokeStrong ?? (dark ? "#29FFFFFF" : "#2E141E32")

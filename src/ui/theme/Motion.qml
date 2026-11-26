@@ -12,6 +12,7 @@ QtObject {
     readonly property int bouncy: reduced ? 0 : 420
     readonly property int fadeIn: 120
     readonly property int backdropFrame: 33
+    readonly property real backdropGrainPeriod: 61
     readonly property real overshoot: 1.25
     readonly property real springStrength: 4.5
     readonly property real springDamping: 0.32

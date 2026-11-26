@@ -46,7 +46,7 @@ Item {
 
         function test_reduceTransparencyDrawsTheCapsuleSolid() {
             verify(capsule.visible)
-            const pill = findChild(capsule, "lockMark").parent.parent
+            const pill = findChild(findChild(capsule, "lockMark"), "pillFace")
             verify(pill.color.a < 1)
             Theme.reducedTransparency = true
             compare(pill.color.a, 1)

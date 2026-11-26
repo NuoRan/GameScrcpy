@@ -183,7 +183,7 @@ Item {
             compare(bar.visible, true)
             const table = settle(make({ type: "table", columns: ["Name"], rows: [] }))
             compare(table.visible, true)
-            verify(table.implicitHeight >= Theme.size.listItem)
+            verify(table.implicitHeight >= Theme.size.listRow)
             const chart = settle(make({ type: "chart" }))
             compare(chart.visible, true)
             drop(bar)

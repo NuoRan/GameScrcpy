@@ -4,6 +4,7 @@ import QtQuick
 
 QtObject {
     property var calls: []
+    property string keepProblem: ""
     readonly property ListModel runs: ListModel {
         property string task
     }

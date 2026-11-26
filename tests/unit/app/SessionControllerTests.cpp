@@ -663,6 +663,7 @@ TEST_CASE("R12: a sleeping phone is woken once when it connects, and not again a
     REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
 
     REQUIRE(rig.device().sendControl(protocol::ScreenState{.awake = false, .displayOff = false}));
+    REQUIRE(settle([&rig] { return !rig.controller().phoneAwake(); }, 10s));
     REQUIRE(rig.device().waitForReceived<protocol::Key>(2, 10s));
     const std::vector<protocol::Key> keys = rig.device().received<protocol::Key>();
     REQUIRE(keys.size() == 2);
@@ -672,8 +673,10 @@ TEST_CASE("R12: a sleeping phone is woken once when it connects, and not again a
 
     rig.device().dropControl();
     REQUIRE(rig.device().waitForHandshakes(2, 20s));
-    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+    REQUIRE(rig.device().sendControl(protocol::ScreenState{.awake = true, .displayOff = false}));
+    REQUIRE(settle([&rig] { return rig.controller().phoneAwake(); }, 10s));
     REQUIRE(rig.device().sendControl(protocol::ScreenState{.awake = false, .displayOff = false}));
+    REQUIRE(settle([&rig] { return !rig.controller().phoneAwake(); }, 10s));
     CHECK_FALSE(rig.device().waitForReceived<protocol::Key>(3, 500ms));
 
     CHECK(rig.stop());

@@ -131,7 +131,7 @@ Item {
     function whenText(ms: double): string {
         const when = new Date(ms)
         const today = new Date(page.dayStart)
-        const yesterday = new Date(page.dayStart - 86400000)
+        const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)
         const time = String(when.getHours()).padStart(2, "0") + ":" + String(when.getMinutes()).padStart(2, "0")
         if (when.toDateString() === today.toDateString())
             return qsTr("Today %1").arg(time)

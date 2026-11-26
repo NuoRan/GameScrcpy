@@ -89,18 +89,20 @@ TestCase {
     }
 
     function test_codeSurfacesFollowTheirLayers() {
-        verify(Qt.colorEqual(Theme.colors.bgCode, Theme.colors.bgSunken))
-        verify(Qt.colorEqual(Theme.colors.bgEditor, Theme.colors.bgBase))
+        verify(Qt.colorEqual(Theme.colors.bgCode, "#52000000"))
+        verify(Qt.colorEqual(Theme.colors.bgEditor, "#0D0F13"))
         Theme.dark = false
-        verify(Qt.colorEqual(Theme.colors.bgCode, "#FFFFFF"))
-        verify(Qt.colorEqual(Theme.colors.bgEditor, "#FFFFFF"))
+        verify(Qt.colorEqual(Theme.colors.bgCode, "#0D141E32"))
+        verify(Qt.colorEqual(Theme.colors.bgEditor, "#EEF0F4"))
         verify(!Qt.colorEqual(Theme.colors.bgEditor, Theme.colors.bgBase))
         Theme.palette = { dark: { bgSunken: "#010203" }, light: { bgOverlay: "#FAFBFC" } }
         verify(Qt.colorEqual(Theme.colors.bgCode, "#FAFBFC"))
         verify(Qt.colorEqual(Theme.colors.bgEditor, "#FAFBFC"))
         Theme.dark = true
         verify(Qt.colorEqual(Theme.colors.bgCode, "#010203"))
-        verify(Qt.colorEqual(Theme.colors.bgEditor, darkDefaults.bgBase))
+        verify(Qt.colorEqual(Theme.colors.bgEditor, darkDefaults.bgEditor))
+        Theme.palette = { dark: { bgBase: "#0A1B2C" } }
+        verify(Qt.colorEqual(Theme.colors.bgEditor, "#0A1B2C"))
         Theme.palette = { dark: { bgCode: "#112233", bgEditor: "#445566" } }
         verifyTokens(Object.assign({}, darkDefaults, { bgCode: "#112233", bgEditor: "#445566" }), "dark")
     }
@@ -160,7 +162,7 @@ TestCase {
         verifyTokens(table, "dark")
         Theme.dark = false
         verifyTokens(lightDefaults, "light")
-        verify(Qt.colorEqual(Theme.colors.bgBase, "#E8EBEF"))
+        verify(Qt.colorEqual(Theme.colors.bgBase, "#E9ECF1"))
     }
 
     function test_anEmptyPaletteRestoresTheDefaults() {
@@ -169,12 +171,12 @@ TestCase {
         verifyTokens(table, "dark")
         Theme.palette = ({})
         verifyTokens(darkDefaults, "dark")
-        verify(Qt.colorEqual(Theme.colors.bgBase, "#0B0C0F"))
+        verify(Qt.colorEqual(Theme.colors.bgBase, "#0B0C10"))
         Theme.dark = false
         Theme.palette = { dark: table, light: table }
         verifyTokens(table, "light")
         Theme.palette = ({})
         verifyTokens(lightDefaults, "light")
-        verify(Qt.colorEqual(Theme.colors.bgBase, "#E8EBEF"))
+        verify(Qt.colorEqual(Theme.colors.bgBase, "#E9ECF1"))
     }
 }

@@ -1,6 +1,7 @@
 # gs_base: standard-library-only foundations shared by every module (no Qt, no platform headers).
 
 set(GS_SOURCE_REVISION "unknown")
+set(GS_SOURCE_DATE "")
 find_package(Git QUIET)
 if(GIT_FOUND)
     execute_process(
@@ -13,6 +14,17 @@ if(GIT_FOUND)
     )
     if(git_result EQUAL 0)
         set(GS_SOURCE_REVISION "${git_revision}")
+    endif()
+    execute_process(
+        COMMAND "${GIT_EXECUTABLE}" log -1 --format=%cs HEAD
+        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+        OUTPUT_VARIABLE git_date
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        ERROR_QUIET
+        RESULT_VARIABLE git_date_result
+    )
+    if(git_date_result EQUAL 0)
+        set(GS_SOURCE_DATE "${git_date}")
     endif()
     execute_process(
         COMMAND "${GIT_EXECUTABLE}" symbolic-ref -q HEAD

@@ -48,9 +48,9 @@ Item {
 
             const terms = findChild(page, "termsOfUse")
             verify(terms !== null)
-            compare(terms.text, "Terms of use")
+            compare(terms.text, "View")
             verify(terms.visible)
-            compare(terms.Accessible.name, "Terms of use")
+            compare(terms.Accessible.description, "Terms of use")
 
             mouseClick(terms)
             compare(Commands.calls.length, 1)
@@ -70,18 +70,13 @@ Item {
             const version = findChild(page, "version")
             verify(version !== null)
             compare(version.Accessible.role, Accessible.StaticText)
-            compare(version.Accessible.name, "Version 2.0.0 · 992648d6")
+            compare(version.Accessible.name, "2.0.0 (992648d6) · 2026-11-26")
+            compare(version.Accessible.description, "Debug · MSVC 19.44 · Qt 6.10.1")
+            compare(findChild(version, "buildTip").text, "Debug · MSVC 19.44 · Qt 6.10.1")
 
-            const build = findChild(page, "build")
-            verify(build !== null)
-            compare(build.Accessible.role, Accessible.StaticText)
-            compare(build.Accessible.name, "Build Debug · MSVC 19.44 · Qt 6.10.1")
+            verify(findChild(page, "aboutIntro") === null)
 
-            const intro = findChild(page, "aboutIntro")
-            verify(intro !== null)
-            compare(intro.Accessible.role, Accessible.StaticText)
-            verify(intro.Accessible.name.startsWith("Android mirroring"))
-
+            mouseClick(findChild(page, "licensesToggle"))
             const license = root.rowWithTitle(page, "Qt")
             verify(license !== null)
             compare(license.Accessible.role, Accessible.Grouping)

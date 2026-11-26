@@ -487,11 +487,11 @@ QtObject {
     final readonly property int extensionPanelMin: 240
     final readonly property int extensionPanelMax: 480
     final readonly property int extensionStatusBar: 48
+    final readonly property int extensionChart: 160
     final readonly property int readableWidth: 960
     final readonly property int numberFieldWide: 112
     final readonly property int sliderValue: 52
     final readonly property int stepWidth: 104
-    final readonly property int stepDot: 20
     final readonly property int dialogMargin: 64
     final readonly property int detailsLine: 19
 

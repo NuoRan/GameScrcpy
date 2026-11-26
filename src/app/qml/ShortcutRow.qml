@@ -236,7 +236,7 @@ Item {
                 anchors.rightMargin: Theme.size.fieldPadding
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
-                text: qsTr("Esc cancels")
+                text: qsTr("Cancel")
                 color: Theme.colors.textTertiary
                 font: Theme.type.cap.font
 

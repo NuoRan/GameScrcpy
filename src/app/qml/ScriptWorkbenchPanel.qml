@@ -419,7 +419,7 @@ Item {
                 }
             }
 
-            TapHandler {
+            overlay: TapHandler {
                 acceptedButtons: Qt.RightButton
                 enabled: problem.internalDetail !== ""
                 onTapped: eventPoint => {

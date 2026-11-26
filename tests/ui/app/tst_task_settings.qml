@@ -51,7 +51,8 @@ Item {
             compare(time.text, "09:00")
             compare(mode.currentIndex, 1)
             verify(!wake.checked)
-            compare(findChild(panel, "onError").currentIndex, 0)
+            verify(findChild(panel, "onErrorStop").checked)
+            verify(!findChild(panel, "onErrorRetry").checked)
             compare(findChild(panel, "sleepAfter").visible, true)
         }
 
@@ -69,7 +70,8 @@ Item {
             compare(name.text, "Evening")
             compare(time.text, "18:00")
             verify(wake.checked)
-            compare(findChild(panel, "onError").currentIndex, 1)
+            verify(findChild(panel, "onErrorRetry").checked)
+            verify(!findChild(panel, "onErrorStop").checked)
         }
 
         function typeText(text) {
@@ -147,17 +149,14 @@ Item {
             compare(time.text, "18:00")
         }
 
-        function test_R11_aCardRemovalAsksAboutThatCardNotTheOpenOne() {
+        function test_R11_aCardRemovalDeletesThatCardNotTheOpenOne() {
             const panel = loader.item
             compare(panel.task.id, "morning")
             panel.confirmRemoval(root.evening)
-            const removal = findChild(panel, "removeTaskDialog")
-            verify(removal !== null)
-            tryVerify(() => removal.opened)
-            compare(removal.title, "Delete Evening?")
-            compare(panel.task.id, "morning")
-            mouseClick(findChild(removal.footer, "accept"))
-            tryVerify(() => !removal.visible)
+            compare(findChild(panel, "removeTaskDialog"), null)
+            const stops = DeviceManager.calls.filter(call => call.call === "stopTask")
+            compare(stops.length, 1)
+            compare(stops[0].id, "evening")
             const removals = TaskLibrary.calls.filter(call => call.call === "remove")
             compare(removals.length, 1)
             compare(removals[0].id, "evening")

@@ -69,8 +69,8 @@ Item {
         blending: false
         fragmentShader: "shaders/backdrop.frag.qsb"
 
-        property real aspect: backdrop.height > 0 ? backdrop.width / backdrop.height : 1
-        property real grain: backdrop.at % 61
+        property real aspect: backdrop.height <= 0 ? 1 : backdrop.width / backdrop.height
+        property real grain: backdrop.at % Theme.motion.backdropGrainPeriod
         property vector4d base: Qt.vector4d(backdrop.scene.base[0], backdrop.scene.base[1], backdrop.scene.base[2], 1)
         property vector4d shadeTone: shade === null ? Qt.vector4d(0, 0, 0, 0)
                                                     : Qt.vector4d(shade.color[0], shade.color[1], shade.color[2], 1)

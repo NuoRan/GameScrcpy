@@ -4,6 +4,7 @@ QtObject {
     id: bench
 
     property var files: []
+    property bool filesCutOff: false
     property string currentPath: ""
     property int dirtyCount: 0
     property var problems: []

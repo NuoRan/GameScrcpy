@@ -17,7 +17,7 @@ Row {
     property bool failed: false
 
     function phaseOf(index: int): string {
-        if (index < current)
+        if (index < current || current >= steps.length)
             return "done"
         if (index > current)
             return "pending"

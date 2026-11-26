@@ -150,6 +150,7 @@ Item {
     ListView {
         id: tabs
 
+        objectName: "bpPageTabs"
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width - (parentLink.visible ? parentLink.width + Theme.space.md : 0)
         height: Theme.size.chipLarge

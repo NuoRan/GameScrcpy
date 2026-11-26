@@ -51,7 +51,7 @@ Item {
         function test_R10_theConsoleIsAList() {
             const view = findChild(root.panel, "console")
             compare(view.Accessible.role, Accessible.List)
-            compare(view.Accessible.name, "Console")
+            compare(view.Accessible.name, "Log")
         }
 
         function test_R11_theStopButtonAppearsOnlyWhileACheckRunsAndCancelsIt() {
@@ -80,18 +80,14 @@ Item {
             root.panel.showProblems()
             const view = findChild(root.panel, "problems")
             tryCompare(view, "count", 1)
-            tryVerify(() => findChild(view.contentItem, "problemLabel") !== null)
-            const label = findChild(view.contentItem, "problemLabel")
-            const where = findChild(view.contentItem, "problemWhere")
-            verify(label !== null)
-            verify(where !== null)
-            compare(label.text, "“Text” needs a value or a wire")
-            compare(where.text, "Print Text · Events")
-            verify(label.text.indexOf("diag:") < 0)
-            verify(label.text.indexOf("n2") < 0)
-            verify(where.text.indexOf("bp.requiredPin") < 0)
-            verify(where.text.indexOf("g1") < 0)
+            tryVerify(() => findChild(view.contentItem, "problemRow") !== null)
             const row = findChild(view.contentItem, "problemRow")
+            compare(row.text, "“Text” needs a value or a wire")
+            compare(row.detail, "Print Text · Events")
+            verify(row.text.indexOf("diag:") < 0)
+            verify(row.text.indexOf("n2") < 0)
+            verify(row.detail.indexOf("bp.requiredPin") < 0)
+            verify(row.detail.indexOf("g1") < 0)
             compare(row.Accessible.description, "bp.requiredPin · g1 · n2 · text")
             root.panel.blueprintProblems = []
             root.panel.blueprintMode = false

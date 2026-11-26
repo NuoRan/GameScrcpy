@@ -1230,11 +1230,13 @@ Item {
             id: keymapMenuButton
 
             readonly property bool iconOnly: floatingToolbar.tight
+            readonly property real fullWidth: profileRow.implicitWidth + 2 * Theme.size.profileWidgetPadding
+            readonly property real tightWidth: Theme.size.capsuleButton
 
             objectName: "profileWidget"
             anchors.verticalCenter: parent.verticalCenter
             visible: overlay.shownAt("profile", false, false)
-            implicitWidth: iconOnly ? Theme.size.capsuleButton : profileRow.implicitWidth + 2 * Theme.size.profileWidgetPadding
+            implicitWidth: iconOnly ? tightWidth : fullWidth
             implicitHeight: Theme.size.capsuleButton
             hoverEnabled: true
             focusPolicy: Qt.TabFocus

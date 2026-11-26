@@ -65,6 +65,7 @@ Item {
         }
 
         Rectangle {
+            objectName: "pillFace"
             anchors.fill: parent
             visible: !capsule.flat
             radius: height / 2
@@ -171,6 +172,7 @@ Item {
         }
 
         Pill {
+            objectName: "profilePill"
             visible: capsule.profileText !== "" && !capsule.recording
 
             PillIcon {
@@ -184,6 +186,7 @@ Item {
         }
 
         Pill {
+            objectName: "ratePill"
             visible: capsule.rateText !== "" && !capsule.recording
 
             PillIcon {
@@ -197,6 +200,7 @@ Item {
         }
 
         Pill {
+            objectName: "transportPill"
             visible: capsule.transport !== "" && !capsule.recording
 
             PillIcon {

@@ -151,7 +151,7 @@ Item {
             compare(overlay.hole.width, 160)
             compare(overlay.hole.height, 48)
             compare(findChild(overlay, "sentence").text, "Plug the phone in")
-            compare(findChild(overlay, "counter").text, "Step 1 of 2")
+            compare(findChild(overlay, "chapter").text, "1 / 2")
 
             spot.x = 120
             spot.y = 200
@@ -176,7 +176,7 @@ Item {
             test.actionDone = true
             tryCompare(overlay, "step", 1)
             tryCompare(findChild(overlay, "sentence"), "text", "Press Mirroring")
-            compare(findChild(overlay, "counter").text, "Step 2 of 2")
+            compare(findChild(overlay, "chapter").text, "2 / 2")
             verify(overlay.running)
             wait(20)
             compare(overlay.step, 1)
@@ -186,13 +186,14 @@ Item {
             compare(store.seen, ["devices"])
         }
 
-        function test_skipEndsTheTourAndRemembersIt() {
+        function test_laterEndsAPageTourWithoutRememberingIt() {
             overlay.start()
-            const skip = findChild(overlay, "skip")
-            verify(skip !== null)
-            mouseClick(skip)
+            compare(findChild(overlay, "skip"), null)
+            const later = findChild(overlay, "later")
+            verify(later.visible)
+            mouseClick(later)
             compare(overlay.running, false)
-            compare(store.seen, ["devices"])
+            compare(store.seen, [])
         }
 
         function test_escapeSkipsTheTour() {
@@ -345,7 +346,7 @@ Item {
             compare(overlay.step, 0)
             verify(overlay.running)
             verify(overlay.missing)
-            compare(findChild(overlay, "counter").text, "Step 1 of 2")
+            compare(findChild(overlay, "chapter").text, "1 / 2")
             other.visible = true
             tryVerify(() => overlay.hole.width === 220)
             compare(overlay.step, 0)
@@ -407,7 +408,7 @@ Item {
             compare(overlay.step, 1)
             verify(back.visible)
             compare(next.text, "Done")
-            verify(!findChild(overlay, "skip").visible)
+            verify(!findChild(overlay, "skipStep").visible)
             waitForItemPolished(back.parent)
             mouseClick(back)
             compare(overlay.step, 0)
@@ -545,8 +546,8 @@ Item {
             compare(overlay.step, 0)
             verify(overlay.waitingForClick)
             const next = findChild(overlay, "next")
-            verify(!next.enabled)
-            compare(next.text, "Waiting for your click…")
+            verify(!next.visible)
+            verify(findChild(overlay, "waiting").visible)
             verify(findChild(overlay, "skipStep").visible)
 
             keyClick(Qt.Key_Right)
@@ -630,11 +631,11 @@ Item {
             ]
             overlay.start()
             const chapter = findChild(overlay, "chapter")
-            compare(chapter.text, "One · 1/2")
+            compare(chapter.text, "One · 1 / 2")
             overlay.forward()
-            compare(chapter.text, "One · 2/2")
+            compare(chapter.text, "One · 2 / 2")
             overlay.forward()
-            compare(chapter.text, "Two · 1/1")
+            compare(chapter.text, "Two · 1 / 1")
         }
 
         function test_R11_laterAsksForItAgainNextTime() {
@@ -707,19 +708,19 @@ Item {
             overlay.start()
             verify(findChild(overlay, "art").visible)
             verify(findChild(overlay, "tip").visible)
-            compare(findChild(overlay, "chapter").text, "One · 1/1")
+            compare(findChild(overlay, "chapter").text, "One · 1 / 1")
             compare(findChild(overlay, "next").text, "Start the tour")
-            verify(!findChild(overlay, "counter").visible)
+            verify(findChild(overlay, "dots").visible)
         }
 
-        function test_R11_theContentsOpenOnTheLastStepOnly() {
+        function test_R11_theContentsAreOfferedOnEveryStepOfTheWholeAppTour() {
             overlay.wholeApp = true
             overlay.steps = [
                 { target: spot, text: "One", chapter: "One" },
                 { centered: true, text: "Two", chapter: "Two", finish: true }
             ]
             overlay.start()
-            verify(!findChild(overlay, "contents").visible)
+            verify(findChild(overlay, "contents").visible)
             overlay.forward()
             verify(findChild(overlay, "contents").visible)
             compare(overlay.chapters.length, 1)
@@ -729,9 +730,8 @@ Item {
         function test_R11_aPageTourHasNoChapterOrContents() {
             overlay.steps = [{ target: spot, text: "Devices", chapter: "One" }]
             overlay.start()
-            verify(!findChild(overlay, "chapter").visible)
+            compare(findChild(overlay, "chapter").text, "1 / 1")
             verify(!findChild(overlay, "contents").visible)
-            verify(findChild(overlay, "counter").visible)
             keyClick(Qt.Key_T)
             verify(!overlay.contentsOpen)
         }

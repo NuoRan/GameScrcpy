@@ -519,6 +519,7 @@ Item {
             compare(code.Accessible.role, Accessible.ListItem)
             compare(code.Accessible.name, "Add Two · Code · From library.ts")
             compare(code.Accessible.description, "Adds two numbers.")
+            tryVerify(() => findChild(list, "bpPickerItem_wait") !== null)
             const macro = findChild(list, "bpPickerItem_call.macro:blueprints/macros.gsbp:combo")
             verify(macro !== null)
             compare(macro.Accessible.name, "Combo · Library · From blueprints/macros.gsbp")
@@ -643,7 +644,7 @@ Item {
 
         function test_draggingACommentMovesTheNodesInside() {
             const box = findChild(canvas, "bpComment_c3")
-            const from = box.mapToItem(canvas, Theme.space.x5l, Theme.size.bpCommentTitle / 2)
+            const from = box.mapToItem(canvas, Theme.space.x4, Theme.size.bpCommentTitle / 2)
             dragBetween(from, Qt.point(from.x + 40, from.y + 30))
             compare(moves.count, 1)
             const keys = moves.signalArguments[0][0]
@@ -1251,7 +1252,7 @@ Item {
             verify(entry !== null)
             verify(entry.visible)
             verify(entry.enabled)
-            compare(entry.shownIcon, "align-start-vertical")
+            compare(entry.namedIcon, "align-start-vertical")
             menu.close()
             tryVerify(() => !menu.visible)
 

@@ -258,7 +258,6 @@ T.AbstractButton {
                 objectName: "aiPickLongContext"
                 visible: picker.traits.longContext === true
                 title: qsTr("Context")
-                detail: qsTr("1M tokens costs more")
 
                 SegmentedControl {
                     anchors.verticalCenter: parent.verticalCenter

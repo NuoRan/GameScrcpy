@@ -38,9 +38,9 @@ QtObject {
     final readonly property color desk: dark ? "#101116" : "#C9CED7"
     final readonly property color docBg: dark ? "#0D0E12" : "#E4E7EC"
     final readonly property color docPanel: dark ? "#15161B" : "#F4F5F8"
-    final readonly property color mirrorBar: dark ? "#F514151B" : thick
-    final readonly property color capsule: dark ? "#E61A1C24" : thick
-    final readonly property color statusPill: dark ? "#DB16181E" : thick
+    final readonly property color mirrorBar: solid ? thickSolid : dark ? "#F514151B" : thick
+    final readonly property color capsule: solid ? thickSolid : dark ? "#E61A1C24" : thick
+    final readonly property color statusPill: solid ? thickSolid : dark ? "#DB16181E" : thick
     final readonly property color onPicture: "#99080A0E"
     final readonly property color onPictureEdge: "#1FFFFFFF"
     final readonly property color onPictureText: "#EDEFF3"

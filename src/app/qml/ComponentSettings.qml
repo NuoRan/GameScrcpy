@@ -33,7 +33,7 @@ Flickable {
 
     T.ScrollBar.vertical: ScrollBar {}
 
-    component Label: Text {
+    component FieldLabel: Text {
         width: parent ? parent.width : 0
         topPadding: Theme.space.md
         bottomPadding: Theme.space.sm - Theme.space.xxs
@@ -120,7 +120,7 @@ Flickable {
             width: parent.width
             visible: !settings.locked
 
-            Label {
+            FieldLabel {
                 topPadding: Theme.space.md + Theme.space.xxs
                 text: qsTr("Name")
             }
@@ -135,7 +135,7 @@ Flickable {
                 onEdited: entered => settings.store("name", nameField, entered)
             }
 
-            Label {
+            FieldLabel {
                 text: qsTr("Description")
             }
 
@@ -149,7 +149,7 @@ Flickable {
                 onEdited: entered => settings.store("description", descriptionField, entered)
             }
 
-            Label {
+            FieldLabel {
                 text: qsTr("Icon")
             }
 
@@ -174,7 +174,7 @@ Flickable {
                 }
             }
 
-            Label {
+            FieldLabel {
                 text: qsTr("Category")
             }
 
@@ -189,7 +189,7 @@ Flickable {
             }
         }
 
-        Label {
+        FieldLabel {
             text: qsTr("Profiles that use it")
         }
 

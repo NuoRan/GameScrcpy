@@ -54,6 +54,7 @@ Item {
             failOnWarning(/.?/)
             const panel = loader.item
             verify(panel !== null)
+            mouseMove(root, 1, 1)
             panel.submenuLeft = false
             panel.reset(root.sample)
             panel.forceActiveFocus()
@@ -197,6 +198,21 @@ Item {
             mouseMove(open, open.width / 2, open.height / 2)
             compare(panel.opened, -1)
             compare(panel.current, 2)
+        }
+
+        function test_aRestingPointerDoesNotUndoTheKeyboard() {
+            const panel = loader.item
+            const open = findChild(panel, "tray_open")
+            mouseMove(open, open.width / 2, open.height / 2)
+            compare(panel.current, 2)
+            keyClick(Qt.Key_Down)
+            compare(panel.current, 4)
+            keyClick(Qt.Key_Right)
+            compare(panel.opened, 4)
+            wait(50)
+            compare(panel.opened, 4)
+            compare(panel.current, 4)
+            keyClick(Qt.Key_Left)
         }
 
         function test_theSubmenuSitsBesideTheMenuOnTheSideWithRoom() {

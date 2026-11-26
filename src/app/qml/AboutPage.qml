@@ -50,12 +50,25 @@ Column {
                     width: parent.width
                     topPadding: Theme.space.xxs + Theme.space.xxs / 2
                     textFormat: Text.PlainText
-                    text: qsTr("%1 (%2) · build %3").arg(AppInfo.version).arg(AppInfo.revision).arg(AppInfo.build)
+                    text: AppInfo.date !== ""
+                          ? qsTr("%1 (%2) · %3").arg(AppInfo.version).arg(AppInfo.revision).arg(AppInfo.date)
+                          : qsTr("%1 (%2)").arg(AppInfo.version).arg(AppInfo.revision)
                     color: Theme.colors.textTertiary
                     font: Theme.type.cap.figures
                     elide: Text.ElideRight
                     Accessible.role: Accessible.StaticText
                     Accessible.name: text
+                    Accessible.description: AppInfo.build
+
+                    HoverHandler {
+                        id: versionHover
+                    }
+
+                    Tooltip {
+                        objectName: "buildTip"
+                        text: AppInfo.build
+                        wanted: versionHover.hovered
+                    }
                 }
 
                 Row {
@@ -119,6 +132,7 @@ Column {
                 tiny: true
                 tone: "ghost"
                 text: about.licensesShown ? qsTr("Hide") : qsTr("View")
+                Accessible.description: qsTr("Open-source licenses")
                 onClicked: about.licensesShown = !about.licensesShown
             }
         }
@@ -132,6 +146,7 @@ Column {
                 tiny: true
                 tone: "ghost"
                 text: qsTr("View")
+                Accessible.description: qsTr("Terms of use")
                 onClicked: Commands.trigger("app.help", "disclaimer")
             }
         }

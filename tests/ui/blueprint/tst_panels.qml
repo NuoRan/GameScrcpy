@@ -17,7 +17,7 @@ Item {
         id: sidebar
 
         width: Theme.size.workbenchLeft
-        height: 600
+        height: 680
         sections: mock.sidebar
     }
 
@@ -99,7 +99,7 @@ Item {
         id: details
 
         x: canvas.x + canvas.width
-        width: Theme.size.workbenchSidebar
+        width: Theme.size.workbenchRight
         height: 900
     }
 
@@ -328,9 +328,9 @@ Item {
 
         function test_sectionsCollapseAndAdd() {
             verify(findChild(sidebar, "bpItem_controls_control:fire") !== null)
-            mouseClick(findChild(sidebar, "bpSection_controls"), Theme.space.x3l, Theme.size.bpSection / 2)
+            mouseClick(findChild(sidebar, "bpSection_controls"), Theme.space.x3, Theme.size.bpSection / 2)
             tryVerify(() => findChild(sidebar, "bpItem_controls_control:fire") === null)
-            mouseClick(findChild(sidebar, "bpSection_controls"), Theme.space.x3l, Theme.size.bpSection / 2)
+            mouseClick(findChild(sidebar, "bpSection_controls"), Theme.space.x3, Theme.size.bpSection / 2)
             tryVerify(() => findChild(sidebar, "bpItem_controls_control:fire") !== null)
             mouseClick(findChild(sidebar, "bpAdd_vars"))
             compare(adds.count, 1)
@@ -409,15 +409,24 @@ Item {
         }
 
         function test_pagesAndCrumbsAsk() {
-            mouseClick(findChild(pages, "bpPage_fn:combo"))
-            compare(chosenPages.count, 1)
-            compare(chosenPages.signalArguments[0][0], "fn:combo")
+            const crumbs = pages.crumbs
             verify(findChild(pages, "bpCrumbs").visible)
+            verify(!findChild(pages, "bpPageTabs").visible)
             mouseClick(findChild(pages, "bpCrumb_1"))
             compare(chosenCrumbs.count, 1)
             compare(chosenCrumbs.signalArguments[0][0], "fn:run")
             mouseClick(findChild(pages, "bpCrumb_2"))
             compare(chosenCrumbs.count, 1)
+            pages.crumbs = []
+            verify(!findChild(pages, "bpCrumbs").visible)
+            const strip = findChild(pages, "bpPageTabs")
+            tryVerify(() => strip.visible && findChild(strip, "bpPage_fn:combo") !== null)
+            const tab = findChild(strip, "bpPage_fn:combo")
+            waitForItemPolished(strip)
+            mouseClick(tab)
+            compare(chosenPages.count, 1)
+            compare(chosenPages.signalArguments[0][0], "fn:combo")
+            pages.crumbs = crumbs
         }
 
         function test_r10_anEventTabMenuRenamesAndDeletes() {
@@ -1324,7 +1333,8 @@ Item {
                                                      pageTitle: "加分", node: "n4", title: "设置变量 score",
                                                      detail: "Set" }] })
             wait(0)
-            compare(findChild(referencesPanel, "referencesTitle").text, "2 reference(s) to score")
+            compare(findChild(referencesPanel, "referencesTitle").text, "References to “score”")
+            compare(findChild(referencesPanel, "referencesCount").text, "2 place(s)")
             verify(!findChild(referencesPanel, "referencesSearch").visible)
             const scope = findChild(referencesPanel, "referencesScope")
             verify(scope.visible)
@@ -1431,9 +1441,9 @@ Item {
             const empty = findChild(referencesPanel, "referencesEmpty")
             verify(empty !== null)
             verify(empty.visible)
-            compare(empty.text, "Nothing searched yet")
+            compare(empty.text, "Select a variable or block and choose Find references")
             compare(findChild(referencesPanel, "referencesTitle").text, "")
-            compare(referencesPanel.Accessible.name, "Nothing searched yet")
+            compare(referencesPanel.Accessible.name, "Select a variable or block and choose Find references")
             compare(findChild(referencesPanel, "referencesScope").visible, true)
             referencesPanel.references = before
             wait(0)

@@ -4,6 +4,7 @@ import QtQuick
 
 QtObject {
     property string service: "openai"
+    property string host: "api.openai.com"
     property string providerId: ""
     property string providerTitle: ""
     property bool providerMissing: false

@@ -65,10 +65,6 @@ T.Control {
         event.accepted = true
         if (event.isAutoRepeat)
             return
-        if (event.key === Qt.Key_Escape && event.modifiers === Qt.NoModifier) {
-            control.cancel()
-            return
-        }
         if (internal.isModifier(event.key)) {
             internal.pendingKey = event.key
             internal.pendingScanCode = event.nativeScanCode
@@ -112,6 +108,10 @@ T.Control {
     background: FieldFrame {
         visible: control.capturing
         focused: true
+    }
+
+    HoverHandler {
+        id: hover
     }
 
     Item {
@@ -163,6 +163,37 @@ T.Control {
             anchors.verticalCenter: parent.verticalCenter
             visible: !control.capturing
             spacing: Theme.space.sm
+
+            T.AbstractButton {
+                id: remove
+
+                objectName: "keyRemove"
+                anchors.verticalCenter: parent.verticalCenter
+                visible: control.bound && control.clearable
+                opacity: hover.hovered ? 1 : 0
+                hoverEnabled: true
+                focusPolicy: Qt.NoFocus
+                implicitWidth: Theme.size.buttonTiny
+                implicitHeight: Theme.size.buttonTiny
+                text: qsTr("Remove the key")
+                Accessible.name: text
+                Accessible.ignored: !hover.hovered
+                onClicked: control.cleared()
+
+                contentItem: Item {
+                    Icon {
+                        anchors.centerIn: parent
+                        name: "x"
+                        size: Theme.size.iconSmall
+                        color: remove.hovered ? Theme.colors.textPrimary : Theme.colors.textTertiary
+                    }
+                }
+
+                background: Rectangle {
+                    radius: Theme.radius.sm
+                    color: remove.hovered ? Theme.colors.stateHover : "transparent"
+                }
+            }
 
             Chip {
                 objectName: "keyConflict"
@@ -247,47 +278,30 @@ T.Control {
 
             objectName: "keyCaptureEnd"
             anchors.right: parent.right
-            anchors.rightMargin: control.capturing ? Theme.size.fieldPadding : -width - Theme.space.xs
+            anchors.rightMargin: Theme.size.fieldPadding
             anchors.verticalCenter: parent.verticalCenter
-            visible: control.capturing || (control.bound && control.clearable && (area.containsMouse || hovered))
+            visible: control.capturing
             hoverEnabled: true
             focusPolicy: Qt.NoFocus
-            implicitWidth: control.capturing ? stop.implicitWidth : Theme.size.buttonTiny
+            implicitWidth: stop.implicitWidth
             implicitHeight: Theme.size.buttonTiny
-            text: control.capturing ? qsTr("Stop waiting") : qsTr("Remove the key")
+            text: qsTr("Stop waiting")
             Accessible.name: text
-            onClicked: {
-                if (control.capturing)
-                    control.cancel()
-                else
-                    control.cleared()
-            }
+            onClicked: control.cancel()
 
             contentItem: Item {
                 Text {
                     id: stop
 
                     anchors.centerIn: parent
-                    visible: control.capturing
                     textFormat: Text.PlainText
-                    text: qsTr("Esc to cancel")
+                    text: qsTr("Cancel")
                     color: end.hovered ? Theme.colors.textSecondary : Theme.colors.textTertiary
                     font: Theme.type.cap.font
                 }
-
-                Icon {
-                    anchors.centerIn: parent
-                    visible: !control.capturing
-                    name: "x"
-                    size: Theme.size.iconSmall
-                    color: end.hovered ? Theme.colors.textPrimary : Theme.colors.textTertiary
-                }
             }
 
-            background: Rectangle {
-                radius: Theme.radius.sm
-                color: !control.capturing && end.hovered ? Theme.colors.stateHover : "transparent"
-            }
+            background: Item {}
         }
     }
 }

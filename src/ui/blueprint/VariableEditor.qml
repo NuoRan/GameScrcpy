@@ -198,7 +198,7 @@ Item {
 
     onSpecChanged: load(spec)
 
-    component Label: Text {
+    component FieldLabel: Text {
         width: parent ? parent.width : 0
         topPadding: Theme.space.md
         bottomPadding: Theme.space.sm - Theme.space.xxs
@@ -475,7 +475,7 @@ Item {
             width: parent.width
             visible: editor.byName
 
-            Label {
+            FieldLabel {
                 text: qsTr("Keys are")
             }
 
@@ -501,7 +501,7 @@ Item {
             Row {
                 spacing: Theme.space.sm - Theme.space.xxs
 
-                Label {
+                FieldLabel {
                     width: implicitWidth
                     text: qsTr("Starting value")
                 }
@@ -527,7 +527,7 @@ Item {
                 onTextEdited: editor.value = valueField.text
             }
 
-            Label {
+            FieldLabel {
                 text: qsTr("Category")
             }
 
@@ -542,7 +542,7 @@ Item {
                 onTextEdited: editor.category = categoryField.text
             }
 
-            Label {
+            FieldLabel {
                 text: qsTr("Description")
             }
 

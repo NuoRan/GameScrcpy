@@ -54,10 +54,11 @@ Item {
 
             const label = test.page.whenText(yesterday.getTime())
             verify(!label.startsWith("Today"))
-            compare(label, "5/19 23:50")
+            compare(label, "Yesterday 23:50")
 
             const today = new Date(2026, 4, 20, 9, 5, 0, 0)
             compare(test.page.whenText(today.getTime()), "Today 09:05")
+            compare(test.page.whenText(new Date(2026, 4, 18, 23, 50, 0, 0).getTime()), "05-18 23:50")
         }
 
         function test_R11_theDayFollowsTheCalendarNotTheLastRun() {

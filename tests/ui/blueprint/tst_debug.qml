@@ -293,9 +293,7 @@ Item {
             wait(0)
             const entry = findChild(moment, "bpStack_0")
             verify(entry !== null)
-            const shown = findChild(moment, "bpStackPlace")
-            verify(shown !== null)
-            compare(shown.text, "logic.gsbp#n2")
+            compare(entry.detail, "logic.gsbp#n2")
             mouseClick(entry)
             compare(frames.count, 1)
             compare(frames.signalArguments[0][0], 0)
@@ -305,9 +303,9 @@ Item {
             timeline.lanes = [{ key: "code", title: "Steps" }]
             timeline.steps = [{ lane: "code", start: 1000, end: 1300, text: "按键 · F · 开火", tone: "action" }]
             wait(0)
-            const shown = findChild(timeline, "bpStepText")
+            const shown = findChild(timeline, "bpStep")
             verify(shown !== null)
-            compare(shown.text, "按键 · F · 开火")
+            compare(shown.Accessible.name, "按键 · F · 开火")
         }
 
         function test_theDebugListsShowBreakpointsAndWatches() {
@@ -327,6 +325,9 @@ Item {
 
             const drop = findChild(lists, "bpWatchRemove_0")
             verify(drop !== null)
+            mouseMove(watch, watch.width / 3, watch.height / 2)
+            tryVerify(() => drop.visible)
+            waitForItemPolished(drop.parent)
             mouseClick(drop, drop.width / 2, drop.height / 2)
             compare(unwatched.count, 1)
             compare(unwatched.signalArguments[0][0], "n2")
@@ -342,7 +343,7 @@ Item {
             wait(0)
             verify(findChild(lists, "bpNoBreakpoints").visible)
             verify(findChild(lists, "bpNoWatches").visible)
-            verify(!findChild(lists, "bpClearBreakpoints").enabled)
+            verify(!findChild(lists, "bpClearBreakpoints").visible)
         }
     }
 }

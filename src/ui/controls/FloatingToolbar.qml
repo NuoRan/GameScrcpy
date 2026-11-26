@@ -113,7 +113,8 @@ Item {
                 continue
             if (piece.available === false)
                 continue
-            const width = piece.implicitWidth > 0 ? piece.implicitWidth : piece.width
+            const sized = mode === "tight" ? piece.tightWidth : piece.fullWidth
+            const width = sized !== undefined ? sized : piece.implicitWidth > 0 ? piece.implicitWidth : piece.width
             if (width <= 0)
                 continue
             total += width

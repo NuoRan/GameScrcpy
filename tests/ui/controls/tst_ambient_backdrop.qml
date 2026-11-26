@@ -96,6 +96,8 @@ Item {
         }
 
         function test_theShaderPaintsWhatTheAlgorithmWorksOut() {
+            if (backdrop.GraphicsInfo.api === GraphicsInfo.Software)
+                skip("the software scene graph runs no shaders; gs_backdrop_shader checks this on the graphics card")
             Theme.reducedMotion = true
             for (const style of ["blue", "neutral"]) {
                 for (const dark of [true, false]) {

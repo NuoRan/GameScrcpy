@@ -28,11 +28,26 @@ TestCase {
 
     function test_derivedTokensFollowAnOverriddenBase() {
         Theme.palette = { dark: { bgElevated: "#204060" } }
-        verify(Qt.colorEqual(Theme.colors.bgFrosted, Qt.rgba(0x20 / 255, 0x40 / 255, 0x60 / 255, 0.86)))
+        verify(Qt.colorEqual(Theme.colors.bgFrosted, Qt.rgba(0x20 / 255, 0x40 / 255, 0x60 / 255, 0xE6 / 255)))
     }
 
     function test_unknownTokenNamesAreIgnored() {
         Theme.palette = { dark: { notAToken: "#FFFFFF" } }
-        verify(Qt.colorEqual(Theme.colors.bgBase, "#0B0C0F"))
+        verify(Qt.colorEqual(Theme.colors.bgBase, "#0B0C10"))
+    }
+
+    function test_everyTextStyleKeepsItsFractionalSize_data() {
+        return [
+            { tag: "text13", style: Theme.type.text13 },
+            { tag: "cap", style: Theme.type.cap },
+            { tag: "micro", style: Theme.type.micro },
+            { tag: "small", style: Theme.type.small }
+        ]
+    }
+
+    function test_everyTextStyleKeepsItsFractionalSize(data) {
+        compare(data.style.font.pointSize, data.style.size * 0.75)
+        compare(data.style.figures.pointSize, data.style.size * 0.75)
+        compare(data.style.font.weight, data.style.weight)
     }
 }

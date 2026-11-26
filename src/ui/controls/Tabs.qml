@@ -123,6 +123,7 @@ T.Control {
         Row {
             id: row
 
+            objectName: "tabsRow"
             height: parent.height
             spacing: control.underline ? Theme.size.underlineTabGap : Theme.space.xxs
 

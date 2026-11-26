@@ -19,6 +19,7 @@ T.AbstractButton {
     property bool markerSlot: false
     property color marker: "transparent"
     default property alias trailing: trailingRow.data
+    property alias overlay: overlayItem.data
 
     implicitWidth: implicitContentWidth + leftPadding + rightPadding
     implicitHeight: control.treeStyle ? Theme.size.treeRow : control.sideNav ? Theme.size.sideNavRow : Theme.size.listRow
@@ -143,5 +144,11 @@ T.AbstractButton {
             visible: control.visualFocus
             baseRadius: Theme.radius.md
         }
+    }
+
+    Item {
+        id: overlayItem
+
+        anchors.fill: parent
     }
 }

@@ -65,7 +65,7 @@ Dialog {
             width: parent.width
             topPadding: dialog.logic.length > 0 ? Theme.space.xs : 0
             textFormat: Text.PlainText
-            text: qsTr("Logic can tap the screen by itself, read the picture and read the clipboard. Only import profiles you trust.")
+            text: qsTr("Logic can tap the screen and read the picture by itself.")
             color: Theme.colors.textSecondary
             font: Theme.type.cap.font
             wrapMode: Text.Wrap

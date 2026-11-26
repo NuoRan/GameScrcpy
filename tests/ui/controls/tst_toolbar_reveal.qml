@@ -30,7 +30,7 @@ Item {
         id: toolbar
 
         x: (root.width - width) / 2
-        y: Theme.space.x5l
+        y: Theme.space.x4
 
         ToolbarButton {
             id: back
@@ -174,16 +174,14 @@ Item {
             compare(backClicks.count, 0)
         }
 
-        function test_gripShowsNearTheTopAndRevealsAtOnce() {
+        function test_gripStaysVisibleAndAClickRevealsAtOnce() {
             area.dwell = 5000
             const grip = findChild(area, "grip")
-            verify(!grip.visible)
-            hoverTop(20, 20)
-            tryCompare(grip, "opacity", 1)
+            verify(grip.visible)
             verify(!toolbar.shown)
-            mouseMove(root, root.width / 2, grip.y + grip.height / 2)
+            mouseClick(grip)
             tryCompare(toolbar, "shown", true)
-            tryCompare(grip, "opacity", 0)
+            verify(!grip.visible)
         }
 
         function test_inactiveAreaNeverReveals() {

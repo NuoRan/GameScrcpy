@@ -452,6 +452,7 @@ Card {
             visible: card.unavailableFeatures.length > 0
             tint: Theme.colors.accentText
             title: qsTr("Unavailable features")
+            Accessible.description: card.unavailableFeatures.map(entry => entry.sentence ?? "").join("\n")
             extra: Component {
                 Column {
                     spacing: Theme.space.xs + Theme.size.stroke
@@ -922,7 +923,7 @@ Card {
 
                 Binding on steps {
                     when: card.stageStep >= 0 && (card.connectionStage.steps ?? []).length > 0
-                    value: card.connectionStage.steps
+                    value: card.connectionStage?.steps ?? []
                 }
             }
 

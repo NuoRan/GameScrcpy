@@ -38,7 +38,6 @@ FocusScope {
         panel.closeSubmenu()
         panel.entries = entries
         panel.current = -1
-        panel.pointer = Qt.point(-1, -1)
         column.forceLayout()
     }
 
@@ -202,6 +201,8 @@ FocusScope {
 
     function hoverAt(position: point) {
         const from = panel.pointer
+        if (from.x === position.x && from.y === position.y)
+            return
         panel.pointer = position
         const index = panel.rowAt(rows, position.y - column.y)
         if (index === panel.current || panel.aiming(from, position))

@@ -113,9 +113,9 @@ Item {
             verify(mark.visible)
             compare(findChild(capsule, "lockText").text, "Camera locked")
             compare(capsule.Accessible.name, "Camera locked")
-            verify(!findChild(capsule, "text").visible)
+            verify(!findChild(capsule, "transportPill").visible)
             capsule.transport = "USB"
-            verify(findChild(capsule, "text").visible)
+            verify(findChild(capsule, "transportPill").visible)
             compare(capsule.Accessible.name, "Camera locked · USB")
             capsule.cameraLocked = false
             verify(!mark.visible)
@@ -140,34 +140,40 @@ Item {
         }
 
         function test_capsuleNamesTheProfileFirst() {
-            const text = findChild(capsule, "text")
             capsule.profileName = "Shooter"
             verify(capsule.visible)
-            compare(text.text, "Shooter")
+            compare(findChild(capsule, "profileText").text, "Shooter")
+            compare(capsule.summary, "Shooter")
             capsule.framesPerSecond = 60
             capsule.transport = "USB"
-            compare(text.text, "Shooter · 60 fps · USB")
+            compare(capsule.summary, "Shooter · 60 fps · USB")
+            compare(findChild(capsule, "rateText").text, "60 fps")
+            compare(findChild(capsule, "transportText").text, "USB")
+            const profile = findChild(capsule, "profilePill")
+            const transport = findChild(capsule, "transportPill")
+            waitForItemPolished(profile.parent)
+            verify(profile.mapToItem(capsule, 0, 0).x < transport.mapToItem(capsule, 0, 0).x)
         }
 
-        function test_compactButtonIsNarrowAndStaysRound() {
+        function test_compactButtonKeepsTheSquareAndShrinksItsIcon() {
             const chevron = createTemporaryQmlObject(
                 "import GameScrcpy.Controls\nToolbarButton { compact: true; iconName: \"chevron-down\"; text: \"Options\" }", root)
-            compare(chevron.implicitWidth, Theme.size.toolbarChevron)
-            compare(chevron.implicitHeight, Theme.size.toolbarButton)
-            compare(chevron.background.radius, Theme.size.toolbarChevron / 2)
-            compare(back.background.radius, Theme.size.toolbarButton / 2)
+            compare(chevron.implicitWidth, Theme.size.toolButton)
+            compare(chevron.implicitHeight, Theme.size.toolButton)
+            compare(chevron.contentItem.children[0].size, Theme.size.iconSmall)
+            compare(back.contentItem.children[0].size, Theme.size.icon)
         }
 
         function test_keyHintGrowsWithItsTextAndShowsItsTag() {
             const hint = createTemporaryQmlObject("import GameScrcpy.Controls\nKeyHint { text: \"W\" }", root)
-            compare(hint.implicitHeight, Theme.size.keyHint)
-            compare(hint.implicitWidth, Theme.size.keyHint)
+            compare(hint.implicitHeight, Theme.size.keyCap)
+            compare(hint.implicitWidth, Theme.size.keyCap)
             verify(!findChild(hint, "tag").visible)
             const wide = hint.implicitWidth
             hint.text = "Space"
             tryVerify(() => hint.implicitWidth > wide)
             hint.small = true
-            compare(hint.implicitHeight, Theme.size.keyHintSmall)
+            compare(hint.implicitHeight, Theme.size.keyCapSmall)
             hint.tagIcon = "refresh-cw"
             verify(findChild(hint, "tag").visible)
             compare(hint.Accessible.name, "Space")
@@ -175,63 +181,55 @@ Item {
 
         function test_keyHintShapes_data() {
             return [
-                { tag: "tap", shape: "tap", mark: "" },
-                { tag: "long press", shape: "longPress", mark: "holdArc" },
-                { tag: "turbo", shape: "turbo", mark: "echo" },
-                { tag: "camera", shape: "camera", mark: "reticle" },
-                { tag: "free look", shape: "freeLook", mark: "lens" },
-                { tag: "skill", shape: "aim", mark: "castRing" },
-                { tag: "zoom in", shape: "zoomIn", mark: "chevrons" },
-                { tag: "zoom out", shape: "zoomOut", mark: "chevrons" }
+                { tag: "tap", shape: "tap" },
+                { tag: "long press", shape: "longPress" },
+                { tag: "turbo", shape: "turbo" },
+                { tag: "camera", shape: "camera" },
+                { tag: "free look", shape: "freeLook" },
+                { tag: "skill", shape: "aim" },
+                { tag: "zoom in", shape: "zoomIn" },
+                { tag: "zoom out", shape: "zoomOut" }
             ]
         }
 
         function test_keyHintShapes(data) {
             const hint = createTemporaryQmlObject("import GameScrcpy.Controls\nKeyHint { text: \"Q\"; shape: \"" + data.shape + "\" }", root)
-            compare(hint.implicitHeight, Theme.size.keyHintRound)
-            if (data.shape === "freeLook") {
-                compare(hint.implicitWidth, 2 * Theme.size.keyHintRound)
-                compare(hint.border.width, 0)
-            } else {
-                compare(hint.implicitWidth, Theme.size.keyHintRound)
-                compare(hint.radius, hint.height / 2)
-            }
-            for (const mark of ["holdArc", "echo", "echoFar", "reticle", "lens", "castRing", "chevrons"]) {
-                const shown = mark === data.mark || (data.mark === "echo" && mark === "echoFar")
-                compare(findChild(hint, mark).visible, shown, mark)
-            }
+            compare(hint.implicitHeight, Theme.size.keyCap)
+            compare(hint.implicitWidth, Theme.size.keyCap)
+            compare(hint.corner, hint.side / 2)
+            compare(findChild(hint, "face").radius, hint.side / 2)
             hint.text = "Ctrl+Shift+F"
-            tryVerify(() => hint.implicitWidth > Theme.size.keyHintRound)
+            tryVerify(() => hint.implicitWidth > Theme.size.keyCap)
         }
 
-        function test_keyHintKeepsTheSquareKeyByDefault() {
+        function test_keyHintIsRoundUnlessSquare() {
             const hint = createTemporaryQmlObject("import GameScrcpy.Controls\nKeyHint { text: \"W\"; small: true }", root)
             compare(hint.shape, "key")
-            compare(hint.radius, Theme.radius.md)
-            compare(hint.implicitHeight, Theme.size.keyHintSmall)
-            verify(!findChild(hint, "mouseGlyph").visible)
+            compare(hint.corner, hint.side / 2)
+            compare(hint.implicitHeight, Theme.size.keyCapSmall)
+            compare(hint.shownIcon, "")
+            hint.square = true
+            compare(hint.corner, Theme.size.keyCapSquareRadius)
+            compare(findChild(hint, "face").radius, Theme.size.keyCapSquareRadius)
         }
 
         function test_keyHintDrawsMouseButtons_data() {
             return [
-                { tag: "left", button: "left", parts: ["pressedHalf"] },
-                { tag: "right", button: "right", parts: ["pressedHalf"] },
-                { tag: "middle", button: "middle", parts: ["wheel"] },
-                { tag: "wheel up", button: "wheelUp", parts: ["wheel", "wheelArrow"] },
-                { tag: "wheel left", button: "wheelLeft", parts: ["wheel", "wheelArrow"] },
-                { tag: "back", button: "back", parts: ["sideButton"] }
+                { tag: "left", button: "left" },
+                { tag: "right", button: "right" },
+                { tag: "middle", button: "middle" },
+                { tag: "wheel up", button: "wheelUp" },
+                { tag: "wheel left", button: "wheelLeft" },
+                { tag: "back", button: "back" }
             ]
         }
 
         function test_keyHintDrawsMouseButtons(data) {
             const hint = createTemporaryQmlObject("import GameScrcpy.Controls\nKeyHint { shape: \"tap\"; mouseButton: \"" + data.button + "\" }", root)
-            const glyph = findChild(hint, "mouseGlyph")
-            verify(glyph.visible)
-            compare(hint.implicitWidth, Theme.size.keyHintRound)
-            for (const part of ["pressedHalf", "wheel", "wheelArrow", "sideButton"])
-                compare(findChild(glyph, part).visible, data.parts.indexOf(part) >= 0, part)
+            compare(hint.shownIcon, "mouse")
+            compare(hint.implicitWidth, Theme.size.keyCap)
             hint.text = "Shift+"
-            tryVerify(() => hint.implicitWidth > Theme.size.keyHintRound)
+            tryVerify(() => hint.implicitWidth > Theme.size.keyCap)
         }
 
         function test_mappingPreviewPlacesItsMarkers() {
@@ -301,7 +299,7 @@ Item {
             verify(!findChild(flat, "face").visible)
             flat.flat = false
             verify(findChild(flat, "face").visible)
-            compare(flat.implicitHeight, Theme.size.toolbar)
+            compare(flat.implicitHeight, Theme.size.capsule)
         }
 
         function test_toolbarStartsHidden() {
@@ -370,9 +368,10 @@ Item {
 
         function test_selectedButtonLeavesTheStateToItsOwner() {
             showToolbar()
-            verify(Qt.colorEqual(diagnostics.background.color, "transparent"))
+            const face = findChild(diagnostics.background, "face")
+            verify(Qt.colorEqual(face.color, "transparent"))
             diagnostics.selected = true
-            verify(Qt.colorEqual(diagnostics.background.color, Theme.colors.accentSubtle))
+            verify(Qt.colorEqual(face.color, Theme.colors.stateSelected))
             mouseClick(diagnostics)
             compare(diagnosticsClicks.count, 1)
             verify(diagnostics.selected)
@@ -404,53 +403,54 @@ Item {
         }
 
         function test_toolTipNamesTheShortcut() {
-            compare(findChild(back, "toolTip").text, "Back (Esc)")
+            compare(findChild(back, "toolTip").text, "Back")
+            compare(findChild(back, "toolTip").shortcut, "Esc")
             compare(findChild(mute, "toolTip").text, "Mute")
+            compare(findChild(mute, "toolTip").shortcut, "")
         }
 
         function test_capsuleShowsOnlyTheKnownValues() {
-            const text = findChild(capsule, "text")
             verify(!capsule.visible)
             capsule.framesPerSecond = 59.6
-            compare(text.text, "60 fps")
+            compare(capsule.summary, "60 fps")
             verify(capsule.visible)
             capsule.transport = "USB"
-            compare(text.text, "60 fps · USB")
+            compare(capsule.summary, "60 fps · USB")
             capsule.latencyMs = 12.4
-            compare(text.text, "60 fps · 12 ms · USB")
+            compare(capsule.summary, "60 fps · 12 ms · USB")
+            compare(findChild(capsule, "rateText").text, "60 fps · 12 ms")
             capsule.framesPerSecond = -1
-            compare(text.text, "12 ms · USB")
+            compare(capsule.summary, "12 ms · USB")
             capsule.latencyMs = 0
             capsule.transport = ""
-            compare(text.text, "0 ms")
+            compare(capsule.summary, "0 ms")
+            verify(!findChild(capsule, "transportPill").visible)
             capsule.latencyMs = -1
-            compare(text.text, "")
+            compare(capsule.summary, "")
             verify(!capsule.visible)
         }
 
-        function test_capsuleToastShowsItsIconInARoundBadge() {
+        function test_toastsArePillsThatShowTheirIcon() {
             const toast = createTemporaryQmlObject(
                 "import GameScrcpy.Controls\nToast { capsule: true; iconName: \"keyboard\" }", root)
             toast.show("Rest the pointer at the top to show the toolbar", "info")
             tryVerify(() => toast.opened)
             const badge = findChild(toast.contentItem, "iconBadge")
             verify(badge.visible)
-            compare(badge.width, badge.height)
             compare(toast.background.radius, toast.height / 2)
             toast.iconName = ""
             verify(!badge.visible)
-            compare(badge.width, 0)
             toast.close()
             tryVerify(() => !toast.visible)
         }
 
-        function test_plainToastHasNoBadge() {
+        function test_plainToastIsAPillToo() {
             const toast = createTemporaryQmlObject(
                 "import GameScrcpy.Controls\nToast { iconName: \"keyboard\" }", root)
             toast.show("Saved", "ok")
             tryVerify(() => toast.opened)
-            verify(!findChild(toast.contentItem, "iconBadge").visible)
-            compare(toast.background.radius, Theme.radius.lg)
+            verify(findChild(toast.contentItem, "iconBadge").visible)
+            compare(toast.background.radius, toast.height / 2)
             toast.close()
             tryVerify(() => !toast.visible)
         }
@@ -466,7 +466,8 @@ Item {
             verify(toast.x >= Theme.space.sm)
             verify(findChild(toast.contentItem, "message").truncated)
             narrow.width = 1000
-            tryCompare(toast, "width", Theme.size.toastMaxWidth)
+            tryVerify(() => !findChild(toast.contentItem, "message").truncated)
+            verify(toast.width <= Theme.size.toastMaxWidth)
             toast.close()
             tryVerify(() => !toast.visible)
         }

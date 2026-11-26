@@ -855,10 +855,6 @@ Item {
         id: stepsPart
 
         ConnectionStepper {
-            readonly property int stepCount: (root.node?.steps ?? []).length
-
-            implicitWidth: stepCount * Theme.size.stepWidth
-            implicitHeight: stepCount > 0 ? Theme.size.stepDot + Theme.space.sm + Theme.type.cap.lineHeight : 0
             steps: root.node?.steps ?? []
             current: root.node?.current ?? 0
             failed: root.node?.failed === true

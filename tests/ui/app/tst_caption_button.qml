@@ -22,7 +22,7 @@ Item {
         function makeButton(description) {
             const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/CaptionButton.qml"))
             compare(component.status, Component.Ready, component.errorString())
-            const made = component.createObject(root, { glyph: "\uE8BB", destructive: true, description: description })
+            const made = component.createObject(root, { iconName: "x", destructive: true, description: description })
             verify(made !== null)
             return made
         }

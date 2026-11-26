@@ -9,9 +9,15 @@ QtObject {
     final property int weight: Font.Normal
     final property real tracking: 0
     readonly property real points: style.size * 0.75
-    readonly property font font: Qt.font({ family: style.family, pointSize: style.points, weight: style.weight,
-                                           letterSpacing: style.tracking, kerning: true })
-    readonly property font figures: Qt.font({ family: style.family, pointSize: style.points, weight: style.weight,
-                                              letterSpacing: style.tracking, kerning: true,
-                                              features: { "tnum": 1 } })
+    readonly property font font: style.made(false)
+    readonly property font figures: style.made(true)
+
+    function made(tabular: bool): font {
+        const shaped = tabular ? Qt.font({ family: style.family, weight: style.weight, kerning: true,
+                                           features: { "tnum": 1 } })
+                               : Qt.font({ family: style.family, weight: style.weight, kerning: true })
+        shaped.pointSize = style.points
+        shaped.letterSpacing = style.tracking
+        return shaped
+    }
 }

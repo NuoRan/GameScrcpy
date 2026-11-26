@@ -16,6 +16,7 @@ Item {
     property var entries: []
     property string renaming: ""
     property string renameProblem: ""
+    property bool committingRename: false
     property bool scrolls: true
     readonly property real wantedHeight: heading.height + (tree.adding ? nameField.height + Theme.space.xs : 0)
                                          + files.contentHeight + (cutOffRow.visible ? cutOffRow.height : 0)
@@ -92,14 +93,16 @@ Item {
     }
 
     function finishRename(path: string, current: string, typed: string) {
-        if (tree.renaming !== path)
+        if (tree.renaming !== path || tree.committingRename)
             return
         const name = typed.trim()
         if (name === "" || name === current) {
             tree.renaming = ""
             return
         }
+        tree.committingRename = true
         const problem = tree.bench.renameFile(path, name)
+        tree.committingRename = false
         if (problem !== "") {
             tree.renameProblem = problem
             return
@@ -260,53 +263,54 @@ Item {
                     tree.opened(row.modelData.path)
             }
 
-            TapHandler {
-                acceptedButtons: Qt.RightButton
-                onTapped: eventPoint => {
-                    const at = row.mapToItem(tree, eventPoint.position.x, eventPoint.position.y)
-                    if (row.modelData.folder)
-                        tree.openNewMenuAt(at.x, at.y)
-                    else
-                        tree.openFileMenu(row.modelData, at.x, at.y)
-                }
-            }
+            overlay: [
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: eventPoint => {
+                        const at = row.mapToItem(tree, eventPoint.position.x, eventPoint.position.y)
+                        if (row.modelData.folder)
+                            tree.openNewMenuAt(at.x, at.y)
+                        else
+                            tree.openFileMenu(row.modelData, at.x, at.y)
+                    }
+                },
+                TextField {
+                    id: renameField
 
-            TextField {
-                id: renameField
+                    objectName: "renameFileName"
+                    x: row.leftPadding + Theme.size.icon + row.spacing
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(0, row.width - x - row.rightPadding)
+                    visible: row.renamingHere
+                    dense: true
+                    mono: true
+                    errorText: row.renamingHere ? tree.renameProblem : ""
+                    Accessible.name: qsTr("New name")
 
-                objectName: "renameFileName"
-                x: row.leftPadding + Theme.size.icon + row.spacing
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.max(0, row.width - x - row.rightPadding)
-                visible: row.renamingHere
-                dense: true
-                mono: true
-                errorText: row.renamingHere ? tree.renameProblem : ""
-                Accessible.name: qsTr("New name")
+                    function takeFocus() {
+                        forceActiveFocus()
+                        const dot = text.lastIndexOf(".")
+                        select(0, dot > 0 ? dot : text.length)
+                    }
 
-                function takeFocus() {
-                    forceActiveFocus()
-                    const dot = text.lastIndexOf(".")
-                    select(0, dot > 0 ? dot : text.length)
+                    onVisibleChanged: {
+                        if (!visible)
+                            return
+                        text = row.modelData.name
+                        renameField.takeFocus()
+                    }
+                    onTextEdited: tree.renameProblem = ""
+                    onAccepted: tree.finishRename(row.modelData.path, row.modelData.name, text)
+                    onActiveFocusChanged: {
+                        if (!activeFocus && row.renamingHere && !fileMenu.visible && tree.renameProblem === "")
+                            tree.finishRename(row.modelData.path, row.modelData.name, text)
+                    }
+                    Keys.onEscapePressed: {
+                        tree.renameProblem = ""
+                        tree.renaming = ""
+                    }
                 }
-
-                onVisibleChanged: {
-                    if (!visible)
-                        return
-                    text = row.modelData.name
-                    renameField.takeFocus()
-                }
-                onTextEdited: tree.renameProblem = ""
-                onAccepted: tree.finishRename(row.modelData.path, row.modelData.name, text)
-                onActiveFocusChanged: {
-                    if (!activeFocus && row.renamingHere && !fileMenu.visible && tree.renameProblem === "")
-                        tree.finishRename(row.modelData.path, row.modelData.name, text)
-                }
-                Keys.onEscapePressed: {
-                    tree.renameProblem = ""
-                    tree.renaming = ""
-                }
-            }
+            ]
 
             Connections {
                 target: tree

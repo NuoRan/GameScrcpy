@@ -1828,7 +1828,7 @@ Window {
                             objectName: "positionField"
                             visible: details.kind === "region" || details.kind === "point"
                             title: details.kind === "region" ? qsTr("Position and size") : qsTr("Position")
-                            info: qsTr("Drag the box or its corners on the picture, or type the numbers. The arrow keys move it by one pixel, Shift and an arrow key by ten.")
+                            info: qsTr("The arrow keys move it by one pixel, Shift and an arrow key by ten.")
 
                             Grid {
                                 columns: 2
@@ -2002,7 +2002,7 @@ Window {
                         Group {
                             visible: details.kind === "path"
                             title: qsTr("Points", "path")
-                            info: qsTr("Drag a point on the picture to move the whole path. The arrow keys move it by one pixel.")
+                            info: qsTr("Dragging a point moves the whole path. The arrow keys move it by one pixel.")
 
                             Repeater {
                                 model: details.kind === "path" ? details.item.points ?? [] : []

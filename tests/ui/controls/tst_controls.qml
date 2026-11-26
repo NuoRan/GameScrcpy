@@ -97,7 +97,7 @@ Item {
         NavRail {
             id: rail
 
-            height: 3 * Theme.size.navItemHeight + 4 * Theme.space.lg
+            height: 3 * Theme.size.railItemHeight + 4 * Theme.space.lg
             onActivated: index => currentIndex = index
             model: [
                 { text: "One", icon: "house" },
@@ -394,7 +394,7 @@ Item {
         function test_tabsSwitchByClickAndArrowKeysAndShowACount() {
             tabs.currentIndex = 0
             const indicator = findChild(tabs, "tabIndicator")
-            const row = tabs.contentItem.children[0]
+            const row = findChild(tabs, "tabsRow")
             tryVerify(() => indicator.width === row.children[0].width)
             mouseClick(row.children[1])
             compare(tabs.currentIndex, 1)
@@ -434,9 +434,9 @@ Item {
             keyClick("a")
             keyClick("b")
             compare(field.text, "ab")
-            compare(field.implicitHeight, Theme.size.control)
+            compare(field.implicitHeight, Theme.size.field)
             field.errorText = "Not an address"
-            verify(field.implicitHeight > Theme.size.control)
+            verify(field.implicitHeight > Theme.size.field)
         }
 
         function test_codeFieldTakesDigitsAndCompletes() {
@@ -498,8 +498,10 @@ Item {
             verify(select.activeFocus)
             verify(select.visualFocus)
             verify(select.width > 0)
-            compare(select.height, Theme.size.control)
-            compare(select.font.pixelSize, Theme.type.label.size)
+            compare(select.height, Theme.size.field)
+            compare(select.font.pointSize, Theme.type.text13.points)
+            compare(Theme.type.text13.font.pointSize, 9.75)
+            compare(Theme.type.cap.figures.pointSize, Theme.type.cap.points)
         }
 
         function test_sliderKeepsItsValueWhenItsKnobIsClicked() {
@@ -667,8 +669,12 @@ Item {
                 'import GameScrcpy.Controls\nMenu { MenuItem { text: "Show the window of this device"; shortcut: "Ctrl Shift Enter" } }',
                 root)
             const item = wide.itemAt(0)
-            verify(item.implicitWidth > Theme.size.menuMinWidth)
+            wide.open()
+            tryVerify(() => wide.opened)
+            verify(item.implicitWidth > Theme.size.menuWidth)
             verify(wide.implicitWidth >= item.implicitWidth + wide.leftPadding + wide.rightPadding)
+            wide.close()
+            tryVerify(() => !wide.visible)
         }
 
         function test_R11_aHiddenMenuItemLeavesNoRowAndDoesNotWidenTheMenu() {
@@ -695,7 +701,7 @@ Item {
                 'import GameScrcpy.Controls\nMenu { MenuItem { text: "Launch" } MenuItem { text: "Launch"; description: "On the phone screen" } }',
                 root)
             compare(menu.itemAt(0).implicitHeight, Theme.size.menuItem)
-            compare(menu.itemAt(1).implicitHeight, Theme.size.menuItem + Theme.type.caption.lineHeight)
+            compare(menu.itemAt(1).implicitHeight, Theme.size.menuItem + Theme.type.cap.lineHeight)
             verify(!findChild(menu.itemAt(0), "description").visible)
         }
 
@@ -756,16 +762,18 @@ Item {
 
         function test_joinedButtonsSquareTheInnerCorners() {
             const start = createTemporaryQmlObject('import GameScrcpy.Controls\nButton { joined: "start"; text: "Launch" }', root)
-            compare(start.background.topRightRadius, 0)
-            compare(start.background.bottomRightRadius, 0)
-            compare(start.background.topLeftRadius, Theme.radius.md)
+            const startFace = findChild(start.background, "face")
+            compare(startFace.topRightRadius, 0)
+            compare(startFace.bottomRightRadius, 0)
+            compare(startFace.topLeftRadius, Theme.radius.md)
             const end = createTemporaryQmlObject('import GameScrcpy.Controls\nButton { joined: "end"; iconName: "chevron-down" }', root)
-            compare(end.background.topLeftRadius, 0)
-            compare(end.background.bottomRightRadius, Theme.radius.md)
+            const endFace = findChild(end.background, "face")
+            compare(endFace.topLeftRadius, 0)
+            compare(endFace.bottomRightRadius, Theme.radius.md)
         }
 
         function test_navRailFollowsClicksAndArrowKeys() {
-            const second = rail.topPadding + Theme.size.navItemHeight + Theme.space.xs + Theme.size.navItemHeight / 2
+            const second = rail.topPadding + Theme.size.railItemHeight + Theme.space.xs + Theme.size.railItemHeight / 2
             mouseClick(rail, rail.width / 2, second)
             compare(rail.currentIndex, 1)
             rail.forceActiveFocus(Qt.TabFocusReason)
@@ -871,24 +879,22 @@ Item {
 
         function test_settingsRowShowsItsKeysAndNestsUnderTheRowAbove() {
             const keys = findChild(settingsRow, "keys")
-            const line = findChild(settingsRow, "nestLine")
             const title = findChild(settingsRow, "title")
             verify(!keys.visible)
             settingsRow.keys = ["Ctrl", "F7"]
             verify(keys.visible)
             compare(keys.children.length >= 2, true)
-            verify(!line.visible)
             const plainX = title.mapToItem(settingsRow, 0, 0).x
+            compare(plainX, Theme.size.settingRowPaddingH)
             settingsRow.nested = true
-            verify(line.visible)
-            compare(title.mapToItem(settingsRow, 0, 0).x, plainX + Theme.space.xl)
+            compare(title.mapToItem(settingsRow, 0, 0).x, Theme.size.settingNest)
             settingsRow.nested = false
             settingsRow.keys = []
             verify(!keys.visible)
         }
 
         function test_settingsRowIsAtLeastOneInlineRowTall() {
-            verify(settingsRow.height >= Theme.size.settingsRow)
+            verify(settingsRow.height >= Theme.size.settingRow)
         }
 
         function test_infoOpensOnHoverAndStaysOnceClicked() {
@@ -1168,10 +1174,8 @@ Item {
 
         function tickLabel(slider: var, text: string): var {
             for (const child of slider.children) {
-                for (const grand of child.children) {
-                    if (grand.objectName === "tick" && grand.text === text)
-                        return grand
-                }
+                if (child.objectName === "tick" && child.text === text)
+                    return child
             }
             return null
         }
@@ -1180,36 +1184,35 @@ Item {
             const ticked = createTemporaryQmlObject('import GameScrcpy.Controls\nSlider { x: 20; y: 200; width: 300; value: 0.2; showValue: false; ticks: [{ position: 0, text: "1", current: false }, { position: 0.5, text: "10", current: true }, { position: 1, text: "100", current: false }] }', root)
             const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "tickActivated" }', root)
             spy.target = ticked
-            compare(ticked.implicitHeight, Theme.size.sliderTicked)
+            compare(ticked.implicitHeight, Theme.size.slider + Theme.space.md + Theme.space.xxs)
             const first = tickLabel(ticked, "1")
             const middle = tickLabel(ticked, "10")
             const last = tickLabel(ticked, "100")
             compare(middle.font.weight, Font.DemiBold)
             compare(first.font.weight, Font.Normal)
-            compare(first.mapToItem(ticked, 0, 0).x, ticked.leftPadding)
-            fuzzyCompare(last.mapToItem(ticked, last.width, 0).x, ticked.leftPadding + ticked.availableWidth, 0.5)
+            fuzzyCompare(first.mapToItem(ticked, first.width / 2, 0).x, ticked.leftPadding, 0.5)
+            fuzzyCompare(last.mapToItem(ticked, last.width / 2, 0).x, ticked.leftPadding + ticked.availableWidth, 0.5)
             mouseClick(middle)
             compare(spy.count, 1)
             compare(spy.signalArguments[0][0], 1)
             compare(ticked.value, 0.2)
         }
 
-        function test_sliderShowsItsAutomaticStateAndADragBubble() {
-            const plain = createTemporaryQmlObject('import GameScrcpy.Controls\nSlider { x: 20; y: 260; width: 300; value: 0.5; showValue: false; valueText: "50 %" }', root)
+        function test_sliderGreysItsFillWhileAutomaticAndShowsTheDraggedValue() {
+            const plain = createTemporaryQmlObject('import GameScrcpy.Controls\nSlider { x: 20; y: 260; width: 300; from: 0; to: 100; value: 50; showValue: true }', root)
             const knob = findChild(plain, "knob")
             const fill = findChild(plain, "fill")
-            const bubble = findChild(plain, "bubble")
             compare(fill.color, Theme.colors.accent)
             plain.automatic = true
             compare(fill.color, Theme.colors.textDisabled)
-            compare(knob.border.width, Theme.size.focusRing)
             plain.automatic = false
-            verify(!bubble.visible)
+            compare(fill.color, Theme.colors.accent)
+            compare(plain.valueText, "50")
             const center = knob.mapToItem(plain, knob.width / 2, knob.height / 2)
             mousePress(plain, center.x, center.y)
-            verify(bubble.visible)
-            mouseRelease(plain, center.x, center.y)
-            verify(!bubble.visible)
+            mouseMove(plain, plain.leftPadding + 0.75 * plain.availableWidth, center.y)
+            compare(plain.valueText, "75")
+            mouseRelease(plain, plain.leftPadding + 0.75 * plain.availableWidth, center.y)
         }
 
         function test_r10SliderJumpsToWhereTheTrackIsClicked() {
@@ -1300,7 +1303,7 @@ Item {
                 'import QtQuick\nimport GameScrcpy.Controls\nTabs { x: 20; y: 820; model: ["A", "B"]; currentIndex: 0 }', root)
             const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "activated" }', root)
             spy.target = row
-            const strip = row.contentItem.children[0]
+            const strip = findChild(row, "tabsRow")
             mouseClick(strip.children[1])
             compare(spy.count, 1)
             compare(spy.signalArguments[0][0], 1)
@@ -1468,7 +1471,7 @@ Item {
                 + 'model: [{ text: "A", icon: "house" }, { text: "B", icon: "monitor" }] }', root)
             const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "activated" }', root)
             spy.target = rail
-            const second = rail.topPadding + Theme.size.navItemHeight + Theme.space.xs + Theme.size.navItemHeight / 2
+            const second = rail.topPadding + Theme.size.railItemHeight + Theme.space.xs + Theme.size.railItemHeight / 2
             mouseClick(rail, rail.width / 2, second)
             compare(spy.count, 1)
             compare(spy.signalArguments[0][0], 1)
@@ -1625,7 +1628,7 @@ Item {
             const detail = findChild(tip, "tooltipDetail")
             verify(detail !== null)
             compare(detail.text, "More")
-            verify(tip.implicitWidth > 2 * tip.padding)
+            verify(tip.implicitWidth > 2 * tip.horizontalPadding)
             tip.wanted = false
             tryVerify(() => !tip.visible)
             tryVerify(() => findChild(tip, "tooltipDetail") === null)
@@ -1841,7 +1844,8 @@ Item {
             const wide = findChild(stacked, "wide")
             compare(wide.width, 480 - 2 * stacked.inset)
             verify(wide.mapToItem(stacked, 0, 0).y >= field.mapToItem(stacked, 0, field.height).y)
-            compare(stacked.implicitHeight, stacked.headHeight + Theme.space.sm + 40 + 2 * Theme.space.md)
+            compare(stacked.implicitHeight, stacked.headHeight + 2 * Theme.size.settingRowPaddingV + Theme.space.md
+                                            - Theme.space.xxs + 40)
         }
 
         function test_filterChipShowsItsCountAndSelection() {
@@ -1855,28 +1859,27 @@ Item {
             verify(!chip.Accessible.selected)
             mouseClick(chip)
             compare(spy.count, 1)
-            compare(chip.background.color, Qt.rgba(0, 0, 0, 0))
+            compare(findChild(chip.background, "face").color, Qt.rgba(0, 0, 0, 0))
             chip.selected = true
             verify(chip.Accessible.selected)
-            compare(chip.background.color, Theme.colors.accentSubtle)
+            compare(findChild(chip.background, "face").color, Theme.glass.thumb)
             chip.count = -1
             verify(!count.visible)
             compare(chip.Accessible.name, "All")
         }
 
-        function test_tileTakesItsToneFromTheAccentHues() {
+        function test_tileTakesItsToneFromTheHueTable() {
             const tile = createTemporaryQmlObject('import GameScrcpy.Controls\nTile { iconName: "monitor"; tone: "teal" }', root)
-            const teal = Qt.color(Theme.accentChoices.teal)
-            fuzzyCompare(tile.color.r, teal.r, 0.01)
-            fuzzyCompare(tile.color.g, teal.g, 0.01)
-            fuzzyCompare(tile.color.b, teal.b, 0.01)
-            verify(tile.color.a > 0 && tile.color.a < 0.5)
-            compare(Theme.toneInk("teal"), teal)
+            verify(Qt.colorEqual(tile.color, "#262DD4BF"))
+            compare(Theme.toneInk("teal"), Qt.color("#4FD8C4"))
             Theme.dark = false
-            compare(Theme.toneInk("teal"), Qt.color(Theme.accentTextChoices.teal))
+            compare(Theme.toneInk("teal"), Qt.color("#0F8A7A"))
             Theme.dark = true
+            tile.tone = "accent"
+            fuzzyCompare(tile.color.a, 0.15, 0.01)
+            compare(Theme.toneInk("accent"), Theme.colors.accentText)
             tile.tone = "nothing"
-            compare(tile.color, Theme.colors.statePress)
+            compare(tile.color, Theme.glass.chip)
             compare(Theme.toneInk("nothing"), Theme.colors.textSecondary)
         }
 
@@ -2024,14 +2027,31 @@ Item {
             verify(made.copiedDetails)
         }
 
+        function test_aListRowOverlayCoversTheWholeRowAndTrailingItemsSitAtTheEnd() {
+            const row = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nListRow { width: 300; text: "logic.ts"; property int taps: 0\n'
+                + 'overlay: TapHandler { acceptedButtons: Qt.RightButton; onTapped: parent.parent.taps += 1 }\n'
+                + 'Text { objectName: "tail"; textFormat: Text.PlainText; text: "end" } }',
+                root)
+            waitForItemPolished(row)
+            mouseClick(row, 10, row.height / 2, Qt.RightButton)
+            compare(row.taps, 1)
+            const tail = findChild(row, "tail")
+            verify(tail.mapToItem(row, 0, 0).x > row.width / 2)
+        }
+
         function test_menuItemOfAChoiceMarksTheChosenOne() {
             const menu = createTemporaryQmlObject(
                 'import GameScrcpy.Controls\nMenu { MenuItem { choice: true; chosen: true; text: "Portrait" } MenuItem { choice: true; text: "Landscape" } }',
                 root)
-            compare(menu.itemAt(0).shownIcon, "check")
-            compare(menu.itemAt(1).shownIcon, "")
+            verify(menu.itemAt(0).marked)
+            verify(!menu.itemAt(1).marked)
+            menu.open()
+            tryVerify(() => menu.opened)
+            verify(findChild(menu.itemAt(1), "checkMark").visible)
             menu.itemAt(1).chosen = true
-            compare(menu.itemAt(1).shownIcon, "check")
+            verify(menu.itemAt(1).marked)
+            menu.close()
         }
 
         function test_connectionStepperPhases() {
@@ -2047,17 +2067,18 @@ Item {
         function test_workbenchLeavesTheCanvasBetweenItsBars() {
             const bench = createTemporaryQmlObject(
                 "import QtQuick\nimport GameScrcpy.Controls\nWorkbench { width: 1000; height: 700 }", root)
-            compare(bench.canvasRect.x, 0)
+            const gap = Theme.size.workbenchGap
+            compare(bench.canvasRect.x, gap)
             compare(bench.canvasRect.y, Theme.size.workbenchBar)
-            compare(bench.canvasRect.width, 1000 - Theme.size.workbenchSidebar)
-            compare(bench.canvasRect.height, 700 - Theme.size.workbenchBar)
+            compare(bench.canvasRect.width, 1000 - 3 * gap - Theme.size.workbenchRight)
+            compare(bench.canvasRect.height, 700 - Theme.size.workbenchBar - gap)
             verify(!findChild(bench, "workbenchBottom").visible)
             bench.bottomOpen = true
-            compare(bench.canvasRect.height, 700 - Theme.size.workbenchBar - Theme.size.workbenchBottom)
+            compare(bench.canvasRect.height,
+                    700 - Theme.size.workbenchBar - gap - Theme.size.workbenchBottom - Theme.size.stroke)
             verify(findChild(bench, "workbenchBottom").visible)
-            const tools = findChild(bench, "workbenchTools")
-            tryVerify(() => tools.shown)
-            compare(findChild(bench, "workbenchSidebar").width, Theme.size.workbenchSidebar)
+            compare(findChild(bench, "workbenchSidebar").width, Theme.size.workbenchRight)
+            compare(findChild(bench, "workbenchSidebar").x, 1000 - gap - Theme.size.workbenchRight)
         }
 
         function test_workbenchToolsStepAsideOnRequest() {
@@ -2070,7 +2091,6 @@ Item {
             verify(!tools.visible)
             bench.toolsShown = true
             verify(tools.visible)
-            verify(tools.shown)
         }
 
         function test_workbenchLeftPanelShiftsTheCanvasOnlyWhenOpen() {
@@ -2078,36 +2098,39 @@ Item {
                 "import QtQuick\nimport GameScrcpy.Controls\nWorkbench {\n    width: 1000; height: 700; bottomOpen: true\n"
                 + "    toolsContent: [ToolbarButton { iconName: \"plus\"; text: \"Zoom in\" }]\n"
                 + "    leftContent: [Item { objectName: \"files\"; anchors.fill: parent }]\n}", root)
+            const gap = Theme.size.workbenchGap
             const left = findChild(bench, "workbenchLeft")
             const bottom = findChild(bench, "workbenchBottom")
             const tools = findChild(bench, "workbenchTools")
             tryVerify(() => tools.visible)
             verify(!left.visible)
-            compare(bench.canvasRect.x, 0)
-            compare(bench.canvasRect.width, 1000 - Theme.size.workbenchSidebar)
-            compare(bottom.x, 0)
-            compare(bottom.width, 1000 - Theme.size.workbenchSidebar)
-            compare(tools.x, (1000 - Theme.size.workbenchSidebar - tools.width) / 2)
+            compare(bench.canvasRect.x, gap)
+            compare(bench.canvasRect.width, 1000 - 3 * gap - Theme.size.workbenchRight)
+            compare(bottom.mapToItem(bench, 0, 0).x, gap)
+            compare(bottom.width, bench.canvasRect.width)
+            compare(tools.x, gap + (bench.canvasRect.width - tools.width) / 2)
 
             bench.leftOpen = true
             verify(left.visible)
+            compare(left.x, gap)
             compare(left.width, Theme.size.workbenchLeft)
             compare(left.y, Theme.size.workbenchBar)
-            compare(left.height, 700 - Theme.size.workbenchBar)
-            compare(findChild(bench, "files").width, Theme.size.workbenchLeft - Theme.size.stroke)
-            compare(bench.canvasRect.x, Theme.size.workbenchLeft)
+            compare(left.height, 700 - Theme.size.workbenchBar - gap)
+            compare(findChild(bench, "files").width, Theme.size.workbenchLeft)
+            compare(bench.canvasRect.x, 2 * gap + Theme.size.workbenchLeft)
             compare(bench.canvasRect.y, Theme.size.workbenchBar)
-            compare(bench.canvasRect.width, 1000 - Theme.size.workbenchSidebar - Theme.size.workbenchLeft)
-            compare(bench.canvasRect.height, 700 - Theme.size.workbenchBar - Theme.size.workbenchBottom)
-            compare(bottom.x, Theme.size.workbenchLeft)
+            compare(bench.canvasRect.width, 1000 - 4 * gap - Theme.size.workbenchRight - Theme.size.workbenchLeft)
+            compare(bench.canvasRect.height,
+                    700 - Theme.size.workbenchBar - gap - Theme.size.workbenchBottom - Theme.size.stroke)
+            compare(bottom.mapToItem(bench, 0, 0).x, bench.canvasRect.x)
             compare(bottom.width, bench.canvasRect.width)
-            compare(tools.x, Theme.size.workbenchLeft + (bench.canvasRect.width - tools.width) / 2)
-            compare(findChild(bench, "workbenchSidebar").width, Theme.size.workbenchSidebar)
+            compare(tools.x, bench.canvasRect.x + (bench.canvasRect.width - tools.width) / 2)
+            compare(findChild(bench, "workbenchSidebar").width, Theme.size.workbenchRight)
 
             bench.leftOpen = false
             verify(!left.visible)
-            compare(bench.canvasRect.x, 0)
-            compare(bottom.x, 0)
+            compare(bench.canvasRect.x, gap)
+            compare(bottom.mapToItem(bench, 0, 0).x, gap)
         }
 
         function test_R10_settingsRowReadsItsTitleAndExplanation() {
@@ -2139,7 +2162,7 @@ Item {
         }
 
         function test_R10_tabsAndSegmentsReadWhichOneIsChosen() {
-            const tabRow = tabs.contentItem.children[0]
+            const tabRow = findChild(tabs, "tabsRow")
             tabs.currentIndex = 1
             compare(tabRow.children[0].Accessible.role, Accessible.PageTab)
             compare(tabRow.children[0].Accessible.selected, false)

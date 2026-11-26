@@ -136,9 +136,9 @@ Item {
                                 today: false }]
             const window = makeWindow()
             const headings = test.childrenNamed(window.contentItem, "aiWindowGroupTitle")
-            compare(headings.length, 2)
-            compare(headings[0].visible, false)
-            compare(headings[1].visible, true)
+            compare(headings.length, 1)
+            compare(headings[0].text, "Earlier")
+            compare(headings[0].visible, true)
         }
 
         function test_N64_searchingListsOnlyTheConversationsThatMatch() {
@@ -265,9 +265,12 @@ Item {
             AiChats.current = "a"
             AiChats.removeProblem = "The conversation file could not be deleted"
             const window = makeWindow()
+            const row = findChild(window.contentItem, "aiWindowRecentRow")
             const remove = findChild(window.contentItem, "aiWindowRemove")
             verify(remove !== null)
-            verify(remove.visible)
+            verify(!remove.visible)
+            mouseMove(row, row.width / 2, row.height / 2)
+            tryVerify(() => remove.visible)
             mouseClick(remove)
             compare(AiChats.calls.filter(call => call.call === "remove").length, 1)
             const notice = findChild(window, "aiWindowNotice")
@@ -281,9 +284,11 @@ Item {
             AiChats.recent = [{ id: "a", title: "Kept", updated: new Date(), today: true }]
             AiChats.current = "a"
             const window = makeWindow()
+            const row = findChild(window.contentItem, "aiWindowRecentRow")
             const remove = findChild(window.contentItem, "aiWindowRemove")
             verify(remove !== null)
-            verify(remove.visible)
+            mouseMove(row, row.width / 2, row.height / 2)
+            tryVerify(() => remove.visible)
             mouseClick(remove)
             compare(AiChats.calls.filter(call => call.call === "remove").length, 1)
             const notice = findChild(window, "aiWindowNotice")

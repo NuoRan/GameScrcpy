@@ -89,7 +89,7 @@ Item {
             verify(findChild(canvas, "bpAddState").visible)
             compare(findChild(canvas, "bpArrange").text, "Tidy up")
             verify(!findChild(canvas, "bpCommentBox").visible)
-            compare(findChild(canvas, "bpStateClock_settle"), null)
+            verify(!findChild(canvas, "bpStateClock_settle").visible)
             const clock = findChild(canvas, "bpStateClock_playing")
             verify(clock !== null && clock.visible)
             verify(clock.text.startsWith("03:1"), clock.text)
