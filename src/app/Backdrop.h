@@ -85,8 +85,6 @@ private:
 class Backdrops : public QObject, private QAbstractNativeEventFilter
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_SINGLETON
 
 public:
     explicit Backdrops(QObject* parent = nullptr);
@@ -166,6 +164,20 @@ private:
     qreal m_studioBrightness = 0.0;
     quint64 m_wallpaperGeneration = 0;
     bool m_refreshing = false;
+};
+
+struct BackdropsSingleton
+{
+    Q_GADGET
+    QML_FOREIGN(Backdrops)
+    QML_NAMED_ELEMENT(Backdrops)
+    QML_SINGLETON
+
+public:
+    static Backdrops* create(QQmlEngine* qmlEngine, QJSEngine* jsEngine)
+    {
+        return Backdrops::create(qmlEngine, jsEngine);
+    }
 };
 
 }

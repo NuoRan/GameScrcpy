@@ -16,8 +16,6 @@ namespace gs::app {
 class UndoActions : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_SINGLETON
     Q_PROPERTY(QVariantMap latest READ latest NOTIFY latestChanged FINAL)
     Q_PROPERTY(int count READ count NOTIFY latestChanged FINAL)
 
@@ -57,6 +55,20 @@ private:
 
     std::vector<Entry> m_entries;
     int m_lastId = 0;
+};
+
+struct UndoActionsSingleton
+{
+    Q_GADGET
+    QML_FOREIGN(UndoActions)
+    QML_NAMED_ELEMENT(UndoActions)
+    QML_SINGLETON
+
+public:
+    static UndoActions* create(QQmlEngine* qmlEngine, QJSEngine* jsEngine)
+    {
+        return UndoActions::create(qmlEngine, jsEngine);
+    }
 };
 
 }

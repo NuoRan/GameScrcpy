@@ -35,8 +35,6 @@ using GlobalSearchDeviceSource = std::function<std::vector<GlobalSearchDevice>()
 class GlobalSearch : public QAbstractListModel
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_SINGLETON
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged FINAL)
     Q_PROPERTY(int groupLimit READ groupLimit WRITE setGroupLimit NOTIFY groupLimitChanged FINAL)
     Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
@@ -145,6 +143,20 @@ private:
     GlobalSearchDeviceSource m_deviceSource;
     mutable std::optional<Sources> m_sources;
     std::vector<Row> m_rows;
+};
+
+struct GlobalSearchSingleton
+{
+    Q_GADGET
+    QML_FOREIGN(GlobalSearch)
+    QML_NAMED_ELEMENT(GlobalSearch)
+    QML_SINGLETON
+
+public:
+    static GlobalSearch* create(QQmlEngine* qmlEngine, QJSEngine* jsEngine)
+    {
+        return GlobalSearch::create(qmlEngine, jsEngine);
+    }
 };
 
 }
