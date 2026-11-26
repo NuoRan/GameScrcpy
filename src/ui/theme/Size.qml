@@ -198,6 +198,20 @@ QtObject {
     final readonly property int workbenchGap: 8
     final readonly property int workbenchCenter: 560
     final readonly property int workbenchCenterHeight: 360
+    final readonly property int libraryHead: 84
+    final readonly property int editWindowWidth: 1280
+    final readonly property int editWindowHeight: 800
+    final readonly property int islandPaddingH: 16
+    final readonly property int componentRow: 40
+    final readonly property int handle: 12
+    final readonly property int conflictMark: 7
+    final readonly property int wheelStep: 64
+    final readonly property int bindCapsule: 38
+    final readonly property int editorMenu: 220
+    final readonly property int hintOpacityField: 76
+    final readonly property int wheelCellIndex: 24
+    final readonly property int propertyNumber: 84
+    final readonly property int propertySelect: 140
 
     final readonly property int mirrorBar: 40
     final readonly property int capsule: 44

@@ -15,8 +15,11 @@ Item {
     required property bool separated
     property ProfileEditor editor
     property string keyId
+    property bool compact: false
 
-    readonly property real topSpace: first ? Theme.space.lg : Theme.space.md + Theme.space.xxs
+    readonly property real inset: compact ? 0 : Theme.size.islandPaddingH
+    readonly property real topSpace: compact ? 0 : Theme.space.md
+    readonly property real bottomSpace: compact ? 0 : Theme.space.md
     readonly property real gap: Theme.space.sm
     property string refused: ""
 
@@ -36,22 +39,22 @@ Item {
         }
     }
 
-    implicitHeight: topSpace + cells.height + (last ? Theme.space.lg : 0) + (refusal.visible ? refusal.height : 0)
+    implicitHeight: topSpace + cells.height + bottomSpace + (refusal.visible ? refusal.height + Theme.space.xs : 0)
     height: implicitHeight
 
     Rectangle {
-        visible: row.separated
+        visible: !row.compact && (row.separated || !row.first)
         width: parent.width
         height: Theme.size.stroke
-        color: Theme.colors.strokeSubtle
+        color: Theme.glass.divider
     }
 
     Row {
         id: cells
 
-        x: Theme.space.lg
+        x: row.inset
         y: row.topSpace
-        width: row.width - 2 * Theme.space.lg
+        width: row.width - 2 * row.inset
         spacing: row.gap
 
         Repeater {
@@ -63,7 +66,7 @@ Item {
                 required property int index
                 readonly property var field: index < row.fields.length ? row.fields[index] : ({})
                 readonly property string widget: field.widget ?? ""
-                readonly property bool inline: widget === "switch"
+                readonly property bool inline: widget === "switch" || (widget === "select" && row.compact)
                 readonly property bool bare: widget === "note"
                 readonly property real headingGap: Theme.space.xs + Theme.space.xxs
 
@@ -89,7 +92,7 @@ Item {
                         id: titleRow
 
                         width: parent.width - (hint.visible ? hint.implicitWidth + Theme.space.sm : 0)
-                        spacing: Theme.space.xs
+                        spacing: Theme.space.xs + Theme.space.xxs
 
                         Text {
                             id: title
@@ -101,9 +104,8 @@ Item {
                             elide: Text.ElideRight
                             textFormat: Text.PlainText
                             text: cell.field.title ?? ""
-                            color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.label.size
-                            font.weight: Theme.type.label.weight
+                            color: cell.inline ? Theme.colors.textPrimary : Theme.colors.textSecondary
+                            font: cell.inline ? Theme.type.label.font : Theme.type.capMedium.font
                         }
 
                         InfoButton {
@@ -126,7 +128,7 @@ Item {
                         textFormat: Text.PlainText
                         text: cell.field.hint ?? ""
                         color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
+                        font: Theme.type.cap.font
                     }
                 }
 
@@ -168,6 +170,7 @@ Item {
 
                     TextField {
                         objectName: "text"
+                        dense: true
                         value: cell.field.value ?? ""
                         maximumLength: 255
                         Accessible.name: cell.field.title ?? ""
@@ -200,7 +203,7 @@ Item {
                             wrapMode: Text.Wrap
                             text: cell.field.value ?? ""
                             color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.caption.size
+                            font: Theme.type.cap.font
                         }
                     }
                 }
@@ -266,13 +269,13 @@ Item {
                             row.write(cell.field.key ?? "", value)
                         }
 
-                        implicitHeight: Theme.size.control
+                        implicitHeight: Theme.size.field
 
                         Slider {
                             id: slider
 
                             objectName: "slider"
-                            width: parent.width - number.width - Theme.space.md
+                            width: parent.width - number.width - Theme.space.sm - Theme.space.xxs
                             height: parent.height
                             from: 0
                             to: 1
@@ -310,6 +313,7 @@ Item {
 
                             objectName: "sliderNumber"
                             x: parent.width - width
+                            width: Theme.size.propertyNumber
                             numbers: sliding.numbers
                             unit: sliding.unit
                             value: slider.pressed ? sliding.dragged : sliding.shown
@@ -363,6 +367,7 @@ Item {
                             }
 
                             objectName: "segments"
+                            small: true
                             model: options.map(option => option.text)
                             currentIndex: chosen()
                             Accessible.name: cell.field.title ?? ""
@@ -386,6 +391,8 @@ Item {
                         }
 
                         objectName: "select"
+                        implicitWidth: cell.inline ? Theme.size.propertySelect : cell.width
+                        dense: true
                         model: options.map(option => option.text)
                         currentIndex: chosen()
                         Accessible.name: cell.field.title ?? ""
@@ -450,11 +457,11 @@ Item {
                         readonly property real inset: Theme.space.sm + Theme.space.xxs
 
                         objectName: "rhythm"
-                        implicitHeight: Theme.size.control
-                        radius: Theme.radius.sm
-                        color: Theme.colors.bgSunken
+                        implicitHeight: Theme.size.fieldSmall
+                        radius: Theme.radius.md
+                        color: Theme.glass.well
                         border.width: Theme.size.stroke
-                        border.color: Theme.colors.strokeDefault
+                        border.color: Theme.glass.wellStroke
                         Accessible.name: cell.field.hint ?? ""
 
                         Repeater {
@@ -484,14 +491,14 @@ Item {
 
         objectName: "fieldRefusal"
 
-        x: Theme.space.lg
+        x: row.inset
         y: cells.y + cells.height + Theme.space.xs
-        width: row.width - 2 * Theme.space.lg
+        width: row.width - 2 * row.inset
         visible: row.refused !== ""
         textFormat: Text.PlainText
         wrapMode: Text.WordWrap
         text: row.refused
-        color: Theme.colors.danger
-        font.pixelSize: Theme.type.caption.size
+        color: Theme.colors.dangerText
+        font: Theme.type.cap.font
     }
 }

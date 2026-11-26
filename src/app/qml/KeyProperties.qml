@@ -33,6 +33,7 @@ Item {
     }
     readonly property string component: keyData.component ?? ""
     readonly property string placedRef: row !== null ? row.component ?? "" : ""
+    readonly property real inset: Theme.size.islandPaddingH
 
     signal finished()
     signal opened(string ref)
@@ -65,42 +66,46 @@ Item {
         property string title
         property string caption
         property string info
+        property bool divided: true
         default property alias content: body.data
 
         width: parent !== null ? parent.width : 0
-        implicitHeight: heading.height + body.implicitHeight + Theme.space.md + 2 * Theme.space.lg
+        implicitHeight: (group.title !== "" ? heading.height + Theme.space.xs + Theme.space.xxs : 0)
+                        + body.implicitHeight + 2 * Theme.space.md
 
         Rectangle {
+            visible: group.divided
             width: parent.width
             height: Theme.size.stroke
-            color: Theme.colors.strokeSubtle
+            color: Theme.glass.divider
         }
 
         Item {
             id: heading
 
-            x: Theme.space.lg
-            y: Theme.space.lg
-            width: parent.width - 2 * Theme.space.lg
+            x: panel.inset
+            y: Theme.space.md
+            width: parent.width - 2 * panel.inset
+            visible: group.title !== ""
             height: Math.max(titleText.implicitHeight, groupInfo.visible ? groupInfo.implicitHeight : 0)
 
             Text {
                 id: titleText
 
+                anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth, parent.width - (groupInfo.visible ? groupInfo.width + Theme.space.xs : 0))
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
                 text: group.title
-                color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.label.size
-                font.weight: Theme.type.label.weight
+                color: Theme.colors.textSecondary
+                font: Theme.type.capMedium.font
             }
 
             InfoButton {
                 id: groupInfo
 
                 objectName: "groupInfo"
-                x: titleText.width + Theme.space.xs
+                x: titleText.width + Theme.space.xs + Theme.space.xxs
                 anchors.verticalCenter: titleText.verticalCenter
                 visible: group.info !== ""
                 title: group.title
@@ -109,7 +114,7 @@ Item {
 
             Text {
                 anchors.right: parent.right
-                anchors.baseline: titleText.baseline
+                anchors.verticalCenter: titleText.verticalCenter
                 width: Math.max(0, parent.width - titleText.width - Theme.space.sm
                                 - (groupInfo.visible ? groupInfo.width + Theme.space.xs : 0))
                 horizontalAlignment: Text.AlignRight
@@ -117,17 +122,65 @@ Item {
                 textFormat: Text.PlainText
                 text: group.caption
                 color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
+                font: Theme.type.cap.font
             }
         }
 
         Item {
             id: body
 
-            x: Theme.space.lg
-            y: heading.y + heading.height + Theme.space.md
-            width: parent.width - 2 * Theme.space.lg
+            x: panel.inset
+            y: group.title !== "" ? heading.y + heading.height + Theme.space.xs + Theme.space.xxs : Theme.space.md
+            width: parent.width - 2 * panel.inset
             implicitHeight: childrenRect.height
+        }
+    }
+
+    component LineRow: Item {
+        id: line
+
+        property string text
+        property string info
+        default property alias trailing: trailingRow.data
+
+        width: parent !== null ? parent.width : 0
+        implicitHeight: Math.max(lineText.implicitHeight, trailingRow.implicitHeight)
+
+        Row {
+            anchors.left: parent.left
+            anchors.right: trailingRow.left
+            anchors.rightMargin: Theme.space.sm
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.space.xs + Theme.space.xxs
+
+            Text {
+                id: lineText
+
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, parent.width - (lineInfo.visible ? lineInfo.width + parent.spacing : 0))
+                textFormat: Text.PlainText
+                text: line.text
+                elide: Text.ElideRight
+                color: Theme.colors.textPrimary
+                font: Theme.type.label.font
+            }
+
+            InfoButton {
+                id: lineInfo
+
+                anchors.verticalCenter: parent.verticalCenter
+                visible: line.info !== ""
+                title: line.text
+                info: line.info
+            }
+        }
+
+        Row {
+            id: trailingRow
+
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.space.sm
         }
     }
 
@@ -144,17 +197,17 @@ Item {
 
         objectName: "propertyHeader"
         width: parent.width
-        height: Theme.space.lg + Theme.size.tileLarge + Theme.space.lg
-                + (openButton.visible ? openButton.height + Theme.space.md : 0)
+        height: Theme.space.lg + Theme.size.tileLarge + Theme.space.md
 
         Tile {
             id: tile
 
             objectName: "propertyTile"
-            x: Theme.space.lg
+            x: panel.inset
             y: Theme.space.lg
             large: true
             iconName: panel.iconName
+            tone: "slate"
         }
 
         TextField {
@@ -163,16 +216,15 @@ Item {
             property string editingId
 
             objectName: "propertyName"
-            x: tile.x + tile.width + Theme.space.md - Theme.space.sm
+            x: tile.x + tile.width + Theme.space.md - Theme.space.xs
             y: tile.y - Theme.space.xxs
             width: more.x - x - Theme.space.sm
-            height: Theme.size.controlSmall
+            height: Theme.size.fieldSmall
             dense: true
             bare: true
             maximumLength: 64
             value: panel.row !== null ? panel.row.name : ""
-            font.pixelSize: Theme.type.heading.size
-            font.weight: Theme.type.heading.weight
+            font: Theme.type.head.font
             Accessible.name: qsTr("Name")
 
             onEdited: entered => {
@@ -198,36 +250,23 @@ Item {
             y: nameField.y + nameField.height
             width: more.x - x - Theme.space.sm
             textFormat: Text.PlainText
-            text: panel.typeHint !== "" ? qsTr("%1 · %2").arg(panel.typeText).arg(panel.typeHint) : panel.typeText
+            text: panel.typeText
             elide: Text.ElideRight
             color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size
-        }
-
-        Button {
-            id: openButton
-
-            objectName: "openComponent"
-            x: Theme.space.lg
-            y: tile.y + tile.height + Theme.space.md
-            width: parent.width - 2 * Theme.space.lg
-            visible: panel.placedRef !== ""
-            small: true
-            iconName: "code-xml"
-            text: qsTr("Open component")
-            onClicked: panel.opened(panel.placedRef)
+            font: Theme.type.cap.font
         }
 
         Button {
             id: more
 
             objectName: "propertyMore"
-            x: parent.width - width - Theme.space.lg
+            x: parent.width - width - panel.inset
             y: tile.y + (tile.height - height) / 2
             small: true
             tone: "ghost"
-            iconName: "ellipsis"
-            toolTip: qsTr("More")
+            iconName: "dots"
+            description: qsTr("More")
+            toolTip: description
             onClicked: moreMenu.open()
 
             Menu {
@@ -290,7 +329,7 @@ Item {
 
                 MenuItem {
                     objectName: "restoreDefault"
-                    iconName: "rotate-ccw"
+                    iconName: "reset"
                     text: qsTr("Restore factory default")
                     enabled: moreMenu.visible && panel.component !== "" && panel.editor.hasSavedDefault(panel.keyId)
                     onTriggered: panel.editor.restoreFactoryDefault(panel.keyId)
@@ -300,7 +339,7 @@ Item {
 
                 MenuItem {
                     objectName: "deleteKey"
-                    iconName: "trash-2"
+                    iconName: "trash"
                     danger: true
                     text: qsTr("Delete")
                     shortcut: Commands.shortcutText("editor.delete")
@@ -318,7 +357,7 @@ Item {
         anchors.topMargin: header.height
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        contentHeight: groupColumn.implicitHeight
+        contentHeight: groupColumn.implicitHeight + Theme.space.md
 
         MouseArea {
             width: properties.width
@@ -334,63 +373,6 @@ Item {
 
             width: properties.width
 
-            Item {
-                id: codeNameRow
-
-                objectName: "codeName"
-                width: groupColumn.width
-                height: codeNameColumn.implicitHeight + 2 * Theme.space.lg
-                visible: panel.keyId !== "" && panel.editor !== null
-
-                Rectangle {
-                    width: parent.width
-                    height: Theme.size.stroke
-                    color: Theme.colors.strokeSubtle
-                }
-
-                Column {
-                    id: codeNameColumn
-
-                    x: Theme.space.lg
-                    y: Theme.space.lg
-                    width: parent.width - 2 * Theme.space.lg
-                    spacing: Theme.space.xs
-
-                    Text {
-                        id: codeNameTitle
-
-                        width: parent.width
-                        elide: Text.ElideRight
-                        textFormat: Text.PlainText
-                        text: qsTr("Code name")
-                        color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.label.size
-                        font.weight: Theme.type.label.weight
-                    }
-
-                    TextField {
-                        id: codeNameField
-
-                        objectName: "propertyCodeName"
-                        width: parent.width
-                        dense: true
-                        maximumLength: 64
-                        value: panel.keyId
-                        placeholderText: qsTr("The logic calls it controls.%1").arg(panel.keyId)
-                        Accessible.name: qsTr("Code name")
-                        onEdited: entered => {
-                            if (panel.editor === null || entered === panel.keyId)
-                                return
-                            const problem = panel.editor.codeNameProblem(panel.keyId, entered)
-                            errorText = problem
-                            if (problem === "")
-                                panel.editor.renameCode(panel.keyId, entered)
-                        }
-                        onTextEdited: errorText = ""
-                    }
-                }
-            }
-
             Repeater {
                 id: rows
 
@@ -403,58 +385,41 @@ Item {
                 }
             }
 
-            Item {
+            Group {
                 objectName: "onAtStart"
-                width: groupColumn.width
-                height: Math.max(startSwitch.implicitHeight, startHeading.implicitHeight) + 2 * Theme.space.lg
+                title: ""
 
-                Rectangle {
-                    visible: rows.count > 0
+                Column {
                     width: parent.width
-                    height: Theme.size.stroke
-                    color: Theme.colors.strokeSubtle
-                }
+                    spacing: Theme.space.md
 
-                Row {
-                    id: startHeading
-
-                    x: Theme.space.lg
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Theme.space.xs
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        textFormat: Text.PlainText
+                    LineRow {
                         text: qsTr("On at start")
-                        color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.label.size
-                        font.weight: Theme.type.label.weight
+                        info: qsTr("Off means the key does nothing until the logic turns it on.")
+
+                        Switch {
+                            id: startSwitch
+
+                            objectName: "onAtStartSwitch"
+                            checked: panel.onAtStart
+                            Accessible.name: qsTr("On at start")
+                            onToggled: on => {
+                                if (panel.editor !== null && panel.keyId !== "")
+                                    panel.editor.setValue(panel.keyId, "enabled", on)
+                            }
+                        }
                     }
-                }
 
-                Switch {
-                    id: startSwitch
+                    Repeater {
+                        model: conditionForm
 
-                    objectName: "onAtStartSwitch"
-                    anchors.right: parent.right
-                    anchors.rightMargin: Theme.space.lg
-                    anchors.verticalCenter: parent.verticalCenter
-                    checked: panel.onAtStart
-                    Accessible.name: qsTr("On at start")
-                    onToggled: on => {
-                        if (panel.editor !== null && panel.keyId !== "")
-                            panel.editor.setValue(panel.keyId, "enabled", on)
+                        delegate: KeyFieldRow {
+                            width: parent.width
+                            editor: panel.editor
+                            keyId: panel.keyId
+                            compact: true
+                        }
                     }
-                }
-            }
-
-            Repeater {
-                model: conditionForm
-
-                delegate: KeyFieldRow {
-                    width: groupColumn.width
-                    editor: panel.editor
-                    keyId: panel.keyId
                 }
             }
 
@@ -507,17 +472,17 @@ Item {
                                 spacing: Theme.space.xs
 
                                 Text {
-                                    width: Theme.space.xxl
+                                    width: Theme.size.wheelCellIndex
                                     anchors.verticalCenter: parent.verticalCenter
                                     textFormat: Text.PlainText
                                     text: (cellRow.index + 1).toString()
                                     color: Theme.colors.textTertiary
-                                    font.pixelSize: Theme.type.caption.size
+                                    font: Theme.type.cap.figures
                                 }
 
                                 TextField {
                                     objectName: "wheelCellName"
-                                    width: (parent.width - Theme.space.xxl - 2 * Theme.space.xs) / 2
+                                    width: (parent.width - Theme.size.wheelCellIndex - 2 * Theme.space.xs) / 2
                                     dense: true
                                     showsMessage: false
                                     value: cellRow.modelData.name ?? ""
@@ -531,7 +496,8 @@ Item {
 
                                 Select {
                                     objectName: "wheelCellAction"
-                                    width: (parent.width - Theme.space.xxl - 2 * Theme.space.xs) / 2
+                                    width: (parent.width - Theme.size.wheelCellIndex - 2 * Theme.space.xs) / 2
+                                    dense: true
                                     model: [qsTr("Empty"), qsTr("Press a component"), qsTr("Tap a spot"), qsTr("Hand to logic")]
                                     currentIndex: wheelGroup.actions.indexOf(cellRow.modelData.action)
                                     Accessible.name: qsTr("What cell %1 does").arg(cellRow.index + 1)
@@ -546,8 +512,9 @@ Item {
                             Select {
                                 objectName: "wheelCellControl"
                                 visible: cellRow.modelData.action === "control"
-                                x: Theme.space.xxl + Theme.space.xs
+                                x: Theme.size.wheelCellIndex + Theme.space.xs
                                 width: parent.width - x
+                                dense: true
                                 model: wheelGroup.targets.map(target => target.name)
                                 currentIndex: wheelGroup.targets.findIndex(target => target.id === cellRow.modelData.control)
                                 shownText: currentIndex < 0 ? qsTr("Choose a component") : currentText
@@ -561,13 +528,13 @@ Item {
 
                             Text {
                                 visible: cellRow.modelData.action === "tap"
-                                x: Theme.space.xxl + Theme.space.xs
+                                x: Theme.size.wheelCellIndex + Theme.space.xs
                                 width: parent.width - x
                                 wrapMode: Text.Wrap
                                 textFormat: Text.PlainText
                                 text: qsTr("Drag dot %1 on the picture").arg(cellRow.index + 1)
                                 color: Theme.colors.textTertiary
-                                font.pixelSize: Theme.type.caption.size
+                                font: Theme.type.cap.font
                             }
                         }
                     }
@@ -602,7 +569,7 @@ Item {
                     textFormat: Text.PlainText
                     text: qsTr("The saved values of this component are nested too deeply to be read, so they cannot be shown here and nothing will be changed.")
                     color: Theme.colors.warningText
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.cap.font
                 }
             }
 
@@ -642,53 +609,27 @@ Item {
                                                            : !modelData.available
                                                            ? qsTr("%1 is not installed or is off").arg(modelData.extension)
                                                            : !modelData.fits ? qsTr("Does not fit this kind of component")
-                                                                             : modelData.extension
+                                                                             : ""
 
                             objectName: "addOn"
                             width: parent.width
                             spacing: Theme.space.sm
 
-                            Item {
-                                width: parent.width
-                                height: Math.max(addOnSwitch.implicitHeight, addOnText.implicitHeight)
+                            LineRow {
+                                text: addOn.modelData.title
 
-                                Column {
-                                    id: addOnText
-
-                                    anchors.left: parent.left
-                                    anchors.right: addOnSwitch.left
-                                    anchors.rightMargin: Theme.space.sm
+                                Chip {
+                                    objectName: "addOnSource"
                                     anchors.verticalCenter: parent.verticalCenter
-
-                                    Text {
-                                        objectName: "addOnTitle"
-                                        width: parent.width
-                                        elide: Text.ElideRight
-                                        textFormat: Text.PlainText
-                                        text: addOn.modelData.title
-                                        color: addOn.modelData.available ? Theme.colors.textPrimary : Theme.colors.textTertiary
-                                        font.pixelSize: Theme.type.label.size
-                                        font.weight: Theme.type.label.weight
-                                    }
-
-                                    Text {
-                                        objectName: "addOnNote"
-                                        width: parent.width
-                                        elide: Text.ElideRight
-                                        textFormat: Text.PlainText
-                                        text: addOn.note
-                                        color: addOn.modelData.available && addOn.modelData.fits ? Theme.colors.textTertiary
-                                                                                                 : Theme.colors.warningText
-                                        font.pixelSize: Theme.type.caption.size
-                                    }
+                                    visible: addOn.modelData.extension !== ""
+                                    iconName: "puzzle"
+                                    text: addOn.modelData.extension
                                 }
 
                                 Switch {
                                     id: addOnSwitch
 
                                     objectName: "addOnSwitch"
-                                    anchors.right: addOnMore.visible ? addOnMore.left : parent.right
-                                    anchors.rightMargin: addOnMore.visible ? Theme.space.xs : 0
                                     anchors.verticalCenter: parent.verticalCenter
                                     checked: addOn.modelData.enabled
                                     enabled: addOn.modelData.available
@@ -707,13 +648,13 @@ Item {
                                     id: addOnMore
 
                                     objectName: "addOnMore"
-                                    anchors.right: parent.right
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: !addOn.fromGlobal
-                                    small: true
+                                    tiny: true
                                     tone: "ghost"
-                                    iconName: "ellipsis"
-                                    toolTip: qsTr("More")
+                                    iconName: "dots"
+                                    description: qsTr("More")
+                                    toolTip: description
                                     onClicked: addOnMenu.open()
 
                                     Menu {
@@ -740,13 +681,25 @@ Item {
 
                                         MenuItem {
                                             objectName: "addOnRemove"
-                                            iconName: "trash-2"
+                                            iconName: "trash"
                                             danger: true
                                             text: qsTr("Remove")
                                             onTriggered: panel.editor.removeAttachment(panel.keyId, addOn.place)
                                         }
                                     }
                                 }
+                            }
+
+                            Text {
+                                objectName: "addOnNote"
+                                width: parent.width
+                                visible: text !== ""
+                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
+                                text: addOn.note
+                                color: addOn.modelData.available && addOn.modelData.fits ? Theme.colors.textTertiary
+                                                                                         : Theme.colors.warningText
+                                font: Theme.type.cap.font
                             }
 
                             DeclaredParams {
@@ -767,7 +720,7 @@ Item {
                                 textFormat: Text.PlainText
                                 text: qsTr("The saved values of this add-on are nested too deeply to be read, so they cannot be shown here and nothing will be changed.")
                                 color: Theme.colors.warningText
-                                font.pixelSize: Theme.type.caption.size
+                                font: Theme.type.cap.font
                             }
                         }
                     }
@@ -776,10 +729,12 @@ Item {
                         id: addAddOn
 
                         objectName: "addAddOn"
-                        width: parent.width
+                        visible: addOns.offers.length > 0
+                        tiny: true
+                        tone: "ghost"
                         iconName: "plus"
                         text: qsTr("Add")
-                        enabled: addOns.offers.length > 0 && addOns.own < addOns.most
+                        enabled: addOns.own < addOns.most
                         toolTip: addOns.own >= addOns.most ? qsTr("A component takes at most %1 add-ons").arg(addOns.most)
                                                            : ""
                         onClicked: offerMenu.open()
@@ -810,30 +765,107 @@ Item {
                 }
             }
 
-            Row {
-                id: logicKeyNote
+            Group {
+                objectName: "logicGroup"
+                visible: panel.keyId !== "" && panel.editor !== null
+                title: qsTr("Logic")
 
-                objectName: "logicKeyNote"
-                x: Theme.space.lg
-                width: parent.width - 2 * Theme.space.lg
-                topPadding: Theme.space.lg
-                bottomPadding: Theme.space.lg
-                visible: panel.row !== null && panel.row.logicKey === true
-                spacing: Theme.space.xs
+                Column {
+                    width: parent.width
+                    spacing: Theme.space.md
 
-                Icon {
-                    name: "workflow"
-                    size: Theme.size.iconSmall
-                    color: Theme.colors.accentText
-                }
+                    Item {
+                        objectName: "logicFile"
+                        width: parent.width
+                        height: Math.max(logicName.implicitHeight, openButton.implicitHeight)
+                        visible: panel.placedRef !== ""
 
-                Text {
-                    width: logicKeyNote.width - Theme.size.iconSmall - logicKeyNote.spacing
-                    textFormat: Text.PlainText
-                    text: qsTr("Pressing %1 only runs the logic").arg(panel.row !== null ? panel.row.keys : "")
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
+                        Text {
+                            id: logicName
+
+                            anchors.left: parent.left
+                            anchors.right: openButton.left
+                            anchors.rightMargin: Theme.space.sm
+                            anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
+                            text: panel.placedRef
+                            elide: Text.ElideMiddle
+                            color: Theme.colors.textPrimary
+                            font: Theme.type.mono.font
+                        }
+
+                        Button {
+                            id: openButton
+
+                            objectName: "openComponent"
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            tiny: true
+                            iconName: "workflow"
+                            text: qsTr("Open")
+                            onClicked: panel.opened(panel.placedRef)
+                        }
+                    }
+
+                    Column {
+                        id: codeNameColumn
+
+                        objectName: "codeName"
+                        width: parent.width
+                        spacing: Theme.space.xs + Theme.space.xxs
+
+                        Text {
+                            textFormat: Text.PlainText
+                            text: qsTr("Code name")
+                            color: Theme.colors.textSecondary
+                            font: Theme.type.capMedium.font
+                        }
+
+                        TextField {
+                            id: codeNameField
+
+                            objectName: "propertyCodeName"
+                            width: parent.width
+                            dense: true
+                            mono: true
+                            maximumLength: 64
+                            value: panel.keyId
+                            placeholderText: qsTr("The logic calls it controls.%1").arg(panel.keyId)
+                            Accessible.name: qsTr("Code name")
+                            onEdited: entered => {
+                                if (panel.editor === null || entered === panel.keyId)
+                                    return
+                                const problem = panel.editor.codeNameProblem(panel.keyId, entered)
+                                errorText = problem
+                                if (problem === "")
+                                    panel.editor.renameCode(panel.keyId, entered)
+                            }
+                            onTextEdited: errorText = ""
+                        }
+                    }
+
+                    Row {
+                        id: logicKeyNote
+
+                        objectName: "logicKeyNote"
+                        width: parent.width
+                        visible: panel.row !== null && panel.row.logicKey === true
+                        spacing: Theme.space.xs + Theme.space.xxs
+
+                        Icon {
+                            name: "workflow"
+                            color: Theme.colors.accentText
+                        }
+
+                        Text {
+                            width: logicKeyNote.width - Theme.size.icon - logicKeyNote.spacing
+                            textFormat: Text.PlainText
+                            text: qsTr("Pressing %1 only runs the logic").arg(panel.row !== null ? panel.row.keys : "")
+                            color: Theme.colors.textSecondary
+                            font: Theme.type.cap.font
+                            wrapMode: Text.Wrap
+                        }
+                    }
                 }
             }
         }

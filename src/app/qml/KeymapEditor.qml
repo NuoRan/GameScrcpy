@@ -110,47 +110,47 @@ Item {
     readonly property var currentRow: selectedCount === 1
                                      ? keyRows.find(row => keymapEditor.selectionSet[row.id] === true) ?? null : null
     readonly property real snapDistance: Theme.space.sm
-    readonly property real handleMinimum: Theme.size.keyHint / 2
+    readonly property real handleMinimum: Theme.size.keyCap / 2
     readonly property real tileGap: Theme.space.xs + Theme.space.xxs
     readonly property var library: [
         { title: qsTr("Basics"), items: [
-            { kind: "tap", icon: "mouse-pointer-click", text: qsTr("Tap"), hint: qsTr("Taps quickly once"),
+            { kind: "tap", icon: "tap", text: qsTr("Tap"), hint: qsTr("Taps quickly once"),
               tip: qsTr("Each key press taps the screen once, however long the key is held. For buttons you only touch, like jump or pick up.") },
             { kind: "hold", icon: "pointer", text: qsTr("Hold"), hint: qsTr("Held as long as the key"),
               tip: qsTr("The screen stays pressed as long as the key is held. For buttons you keep pressed, like fire, scope or crouch.") },
             { kind: "longPress", icon: "timer", text: qsTr("Long press"), hint: qsTr("Holds for a set time"),
               tip: qsTr("Each key press holds the screen for the time you set, even if the key is let go sooner. For buttons that need a long press.") },
-            { kind: "turbo", icon: "tap-echo", text: qsTr("Turbo"), hint: qsTr("Taps again and again while held"),
+            { kind: "turbo", icon: "zap", text: qsTr("Turbo"), hint: qsTr("Taps again and again while held"),
               tip: qsTr("While the key is held, taps the screen again and again at the rate you set. For single-shot weapons or repeated pickups.") },
-            { kind: "swipe", icon: "swipe-path", text: qsTr("Swipe"), hint: qsTr("Swipes along a path once"),
+            { kind: "swipe", icon: "swipe", text: qsTr("Swipe"), hint: qsTr("Swipes along a path once"),
               tip: qsTr("Each key press swipes along the path you draw on the picture.") },
-            { kind: "pinch", icon: "expand", text: qsTr("Pinch"), hint: qsTr("Zooms in or out"),
+            { kind: "pinch", icon: "pinch", text: qsTr("Pinch"), hint: qsTr("Zooms in or out"),
               tip: qsTr("Two keys spread or pinch two fingers, for zooming a map or a scope.") },
-            { kind: "multiPress", icon: "multi-touch", text: qsTr("Multi-press"), hint: qsTr("Holds several places at once"),
+            { kind: "multiPress", icon: "multi", text: qsTr("Multi-press"), hint: qsTr("Holds several places at once"),
               tip: qsTr("While the key is held, several places on the screen stay pressed together, like peek and fire. Drag the dots to place them.") }
         ] },
         { title: qsTr("Movement"), items: [
-            { kind: "wasd", icon: "joystick-ring", text: qsTr("WASD stick"), hint: qsTr("Walk with the keyboard"),
+            { kind: "wasd", icon: "move", text: qsTr("WASD stick"), hint: qsTr("Walk with the keyboard"),
               tip: qsTr("W A S D push the stick on the screen; the walk and sprint keys push it less or more.") },
-            { kind: "rightWalk", icon: "navigation", text: qsTr("Right-click walk"), hint: qsTr("Right-click to walk there"),
+            { kind: "rightWalk", icon: "mouse", text: qsTr("Right-click walk"), hint: qsTr("Right-click to walk there"),
               tip: qsTr("A click walks the hero toward that spot, as in MOBA games on a computer.") },
-            { kind: "padStick", icon: "gamepad-2", text: qsTr("Gamepad stick"), hint: qsTr("Left stick pushes the stick"),
+            { kind: "padStick", icon: "gamepad", text: qsTr("Gamepad stick"), hint: qsTr("Left stick pushes the stick"),
               tip: qsTr("A gamepad's stick pushes the stick on the screen.") }
         ] },
         { title: qsTr("Wheels"), items: [
-            { kind: "dial", icon: "dial-cells", text: qsTr("Direction wheel"), hint: qsTr("Slides to a wheel cell"),
+            { kind: "dial", icon: "dial", text: qsTr("Direction wheel"), hint: qsTr("Slides to a wheel cell"),
               tip: qsTr("Holding the key presses the middle of the game's weapon, item or emote wheel; move the mouse toward a cell and let go to pick it.") },
-            { kind: "actionWheel", icon: "wheel-slices", text: qsTr("Action wheel"), hint: qsTr("Runs the cell you point at"),
+            { kind: "actionWheel", icon: "wheel", text: qsTr("Action wheel"), hint: qsTr("Runs the cell you point at"),
               tip: qsTr("Holding the key opens a wheel in the middle of the picture; move the mouse toward a cell and let go to press a component, tap a spot or tell the logic.") }
         ] },
         { title: qsTr("View"), items: [
-            { kind: "camera", icon: "crosshair", text: qsTr("View"), hint: qsTr("Mouse turns after locking"),
+            { kind: "camera", icon: "cross", text: qsTr("View"), hint: qsTr("Mouse turns after locking"),
               tip: qsTr("After the lock key, moving the mouse turns the view. For shooters.") },
-            { kind: "padCamera", icon: "move", text: qsTr("Gamepad view"), hint: qsTr("Right stick turns the view"),
+            { kind: "padCamera", icon: "gamepad", text: qsTr("Gamepad view"), hint: qsTr("Right stick turns the view"),
               tip: qsTr("A gamepad's right stick turns the view.") },
             { kind: "freeLook", icon: "eye", text: qsTr("Free look"), hint: qsTr("Hold to look around"),
               tip: qsTr("While the key is held, the mouse looks around without turning the character.") },
-            { kind: "tempCursor", icon: "cursor-arrow", text: qsTr("Temporary cursor"), hint: qsTr("Shows the cursor while held"),
+            { kind: "tempCursor", icon: "pointer", text: qsTr("Temporary cursor"), hint: qsTr("Shows the cursor while held"),
               tip: qsTr("While the view is locked, holding the key brings out the cursor to click on the picture; letting go locks the view again.") }
         ] },
         { title: qsTr("MOBA"), items: [
@@ -160,15 +160,15 @@ Item {
     ]
     readonly property var customLibrary: {
         const tileOf = entry => ({ kind: "component:" + entry.ref, ref: entry.ref,
-                                   icon: entry.icon !== "" ? entry.icon : "sparkles", text: entry.name,
+                                   icon: entry.icon !== "" ? entry.icon : "workflow", text: entry.name,
                                    hint: entry.description !== "" ? entry.description : qsTr("Made with logic"),
                                    tip: (entry.extensionId ?? "") !== ""
                                         ? qsTr("Comes with the extension %1. Click to copy it to your components, then place your copy. Double-click to see how it is made.").arg(entry.extension ?? "")
                                         : entry.example ? qsTr("Drag it onto the picture. Double-click to see how it is made.")
                                                         : qsTr("Drag it onto the picture. Double-click to change it."),
-                                   badge: (entry.extensionId ?? "") !== "" ? "puzzle" : entry.example ? "workflow" : "",
+                                   badge: (entry.extensionId ?? "") !== "" ? "puzzle" : "",
                                    extensionId: entry.extensionId ?? "" })
-        const fresh = { kind: "new", icon: "plus", text: qsTr("New component…"), hint: "",
+        const fresh = { kind: "new", icon: "plus", text: qsTr("New component"), hint: "",
                         tip: qsTr("Make your own component. It starts with one key that taps where you place it."),
                         badge: "" }
         return [{ title: qsTr("Example components"), items: ComponentLibrary.examples.map(tileOf) },
@@ -483,7 +483,7 @@ Item {
             wrapMode: Text.Wrap
             text: qsTr("The blocks that use it stop working. Deleting them takes the whole statements out of the logic.")
             color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.body.size
+            font: Theme.type.body.font
         }
     }
 
@@ -491,16 +491,28 @@ Item {
         id: field
 
         required property string label
+        property string info
 
         width: parent ? parent.width : implicitWidth
-        spacing: Theme.space.xs
+        spacing: Theme.space.xs + Theme.space.xxs
 
-        Text {
-            textFormat: Text.PlainText
-            text: field.label
-            color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.caption.size
-            font.weight: Font.Medium
+        Row {
+            spacing: Theme.space.xs + Theme.space.xxs
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: field.label
+                color: Theme.colors.textSecondary
+                font: Theme.type.capMedium.font
+            }
+
+            InfoButton {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: field.info !== ""
+                title: field.label
+                info: field.info
+            }
         }
     }
 
@@ -511,7 +523,6 @@ Item {
         readonly property bool fresh: modelData.kind === "new"
         readonly property bool copyOnly: (modelData.extensionId ?? "") !== ""
         readonly property bool hot: tileMouse.containsMouse || tileMouse.pressed || activeFocus
-        readonly property color foreground: hot ? Theme.colors.textPrimary : Theme.colors.textSecondary
 
         function activate() {
             if (tile.fresh)
@@ -525,10 +536,11 @@ Item {
         objectName: "componentTile"
         width: (componentList.width - keymapEditor.tileGap) / 2
         height: Theme.size.componentRow
-        radius: Theme.radius.lg
-        color: fresh ? (hot ? Theme.colors.stateHover : "transparent") : hot ? Theme.colors.stateSelected : Theme.colors.bgOverlay
-        border.width: Theme.size.stroke
-        border.color: hot ? Theme.colors.strokeStrong : fresh ? Theme.colors.strokeDefault : Theme.colors.strokeSubtle
+        radius: Theme.radius.componentTile
+        color: tile.fresh ? (tile.hot ? Theme.colors.stateHover : "transparent")
+                          : tile.hot ? Theme.glass.cardHover : Theme.glass.card
+        border.width: tile.fresh ? Theme.size.stroke : 0
+        border.color: Theme.colors.strokeDefault
         enabled: keymapEditor.arranging
         opacity: enabled ? 1 : Theme.disabledOpacity
         activeFocusOnTab: true
@@ -541,56 +553,43 @@ Item {
         Keys.onReturnPressed: tile.activate()
         Keys.onSpacePressed: tile.activate()
 
+        Shadows {
+            z: -1
+            anchors.fill: parent
+            visible: !tile.fresh
+            radius: tile.radius
+            specs: tile.hot ? Theme.glass.cardHoverShadow : Theme.glass.cardShadow
+        }
+
         FocusRing {
             visible: tile.activeFocus
             baseRadius: tile.radius
         }
 
-        Icon {
-            id: tileIcon
-
-            x: Theme.space.sm
-            anchors.verticalCenter: parent.verticalCenter
-            visible: !tile.fresh
-            name: tile.modelData.icon
-            size: Theme.size.iconLarge
-            color: tile.foreground
-        }
-
-        Text {
-            objectName: "componentName"
-            x: tileIcon.x + tileIcon.width + Theme.space.sm
-            width: tile.width - x - Theme.space.sm
-            anchors.verticalCenter: parent.verticalCenter
-            visible: !tile.fresh
-            textFormat: Text.PlainText
-            text: tile.modelData.text
-            elide: Text.ElideRight
-            color: tile.hot ? Theme.colors.textPrimary : Theme.colors.textSecondary
-            font.pixelSize: Theme.type.label.size
-            font.weight: Theme.type.label.weight
-        }
-
         Row {
-            anchors.centerIn: parent
-            visible: tile.fresh
-            spacing: Theme.space.xs
+            x: tile.fresh ? (tile.width - width) / 2 : Theme.space.sm + Theme.space.xxs
+            width: tile.fresh ? implicitWidth : tile.width - x - Theme.space.sm
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: tile.fresh ? Theme.space.xs + Theme.space.xxs : Theme.space.sm + Theme.size.stroke
 
             Icon {
+                id: tileIcon
+
                 anchors.verticalCenter: parent.verticalCenter
                 name: tile.modelData.icon
-                size: Theme.size.iconSmall
-                color: tile.foreground
+                size: tile.fresh ? Theme.size.icon : Theme.size.iconTile
+                color: Theme.colors.textSecondary
             }
 
             Text {
-                objectName: tile.fresh ? "newComponent" : ""
+                objectName: tile.fresh ? "newComponent" : "componentName"
                 anchors.verticalCenter: parent.verticalCenter
+                width: tile.fresh ? implicitWidth : parent.width - tileIcon.width - parent.spacing
                 textFormat: Text.PlainText
                 text: tile.modelData.text
-                color: tile.foreground
-                font.pixelSize: Theme.type.label.size
-                font.weight: Theme.type.label.weight
+                elide: Text.ElideRight
+                color: tile.fresh ? Theme.colors.textSecondary : Theme.colors.textPrimary
+                font: Theme.type.small.font
             }
         }
 
@@ -598,10 +597,10 @@ Item {
             objectName: "componentBadge"
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: Theme.space.xs + Theme.space.xxs
+            anchors.margins: Theme.space.xs
             visible: (tile.modelData.badge ?? "") !== ""
             name: tile.modelData.badge ?? ""
-            size: Theme.size.componentBadge
+            size: Theme.size.iconTiny
             color: Theme.toneInk("teal")
         }
 
@@ -711,10 +710,10 @@ Item {
 
         x: canvas.x + atX - width / 2
         y: canvas.y + atY - height / 2
-        width: Theme.space.md
+        width: Theme.size.handle
         height: width
         radius: width / 2
-        color: Theme.colors.bgElevated
+        color: Theme.colors.knob
         border.width: Theme.size.focusRing
         border.color: Theme.colors.accent
 
@@ -764,8 +763,8 @@ Item {
                     return
                 }
                 const precise = wheel.pixelDelta.x !== 0 || wheel.pixelDelta.y !== 0
-                const across = precise ? wheel.pixelDelta.x : wheel.angleDelta.x * Theme.space.x6l / 120
-                const down = precise ? wheel.pixelDelta.y : wheel.angleDelta.y * Theme.space.x6l / 120
+                const across = precise ? wheel.pixelDelta.x : wheel.angleDelta.x * Theme.size.wheelStep / 120
+                const down = precise ? wheel.pixelDelta.y : wheel.angleDelta.y * Theme.size.wheelStep / 120
                 const sideways = (wheel.modifiers & Qt.ShiftModifier) !== 0 && across === 0
                 DeviceManager.scrollPicture(keymapEditor.serial, sideways ? -down : -across, sideways ? 0 : -down)
             }
@@ -778,9 +777,9 @@ Item {
             y: keymapEditor.shown.y
             width: keymapEditor.shown.width
             height: keymapEditor.shown.height
-            color: Theme.colors.bgSunken
+            color: Theme.glass.well
             border.width: Theme.size.stroke
-            border.color: Theme.colors.strokeStrong
+            border.color: Theme.colors.strokeDefault
 
             Image {
                 id: backdropImage
@@ -804,7 +803,7 @@ Item {
                 textFormat: Text.PlainText
                 text: qsTr("No picture")
                 color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
+                font: Theme.type.cap.font
                 wrapMode: Text.Wrap
             }
         }
@@ -891,28 +890,6 @@ Item {
             intro: false
         }
 
-        Repeater {
-            model: keymapEditor.markers
-
-            delegate: Rectangle {
-                required property var modelData
-                readonly property real reach: Math.max(modelData.rx, modelData.ry, Theme.size.keyHint / 2)
-                                              + Theme.space.xs
-
-                objectName: "selection"
-                visible: keymapEditor.selectedOf(modelData) && !keymapEditor.trying
-                         && keymapEditor.isRing(modelData.type)
-                x: keymapEditor.stage.x + modelData.x - reach
-                y: keymapEditor.stage.y + modelData.y - reach
-                width: 2 * reach
-                height: width
-                radius: width / 2
-                color: "transparent"
-                border.width: Theme.size.focusRing
-                border.color: Theme.colors.accent
-            }
-        }
-
         Shape {
             id: cameraArea
 
@@ -962,9 +939,9 @@ Item {
                     const marker = keymapEditor.markers[i]
                     if (keymapEditor.isRing(marker.type)) {
                         const distance = Math.hypot(px - marker.x, py - marker.y)
-                        if (distance <= Theme.size.keyHint / 2 + margin)
+                        if (distance <= Theme.size.keyCap / 2 + margin)
                             return marker
-                        if (wide === null && distance <= Math.max(marker.rx, Theme.size.keyHint / 2) + margin)
+                        if (wide === null && distance <= Math.max(marker.rx, Theme.size.keyCap / 2) + margin)
                             wide = marker
                         continue
                     }
@@ -1276,7 +1253,7 @@ Item {
                 objectName: "pathHandle"
                 visible: keymapEditor.arranging && point !== null && keymapEditor.current !== null
                          && Math.hypot(point.x - keymapEditor.current.x, point.y - keymapEditor.current.y)
-                            > Theme.size.keyHint / 2
+                            > Theme.size.keyCap / 2
                 atX: point !== null ? point.x : 0
                 atY: point !== null ? point.y : 0
                 onDragged: at => keymapEditor.editor.setPathPoint(keymapEditor.current.id, index, at.x / canvas.width,
@@ -1318,17 +1295,61 @@ Item {
         bodyShown: !keymapEditor.logicShown
         islands: true
         leftOpen: keymapEditor.libraryShown
-        leftSize: Theme.size.componentLibrary
-        sidebarWidth: keymapEditor.trying ? 0 : Theme.size.workbenchSidebar
+        leftSize: Theme.size.workbenchLeft
+        sidebarWidth: keymapEditor.trying ? 0 : Theme.size.workbenchRight
         leftContent: [
+            Item {
+                id: libraryHead
+
+                width: parent.width
+                height: Theme.size.libraryHead
+
+                Text {
+                    x: Theme.size.islandPaddingH
+                    anchors.verticalCenter: addComponent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: qsTr("Components")
+                    color: Theme.colors.textPrimary
+                    font: Theme.type.head.font
+                }
+
+                Button {
+                    id: addComponent
+
+                    objectName: "addComponent"
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.size.islandPaddingH
+                    y: Theme.space.md
+                    tiny: true
+                    tone: "ghost"
+                    iconName: "plus"
+                    description: qsTr("New component…")
+                    toolTip: description
+                    enabled: keymapEditor.arranging
+                    onClicked: keymapEditor.newComponent()
+                }
+
+                SearchField {
+                    id: componentSearch
+
+                    objectName: "componentSearch"
+                    x: Theme.space.md
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: Theme.space.sm + Theme.space.xxs
+                    width: parent.width - 2 * Theme.space.md
+                    dense: true
+                    placeholderText: qsTr("Search components")
+                }
+            },
             Flickable {
                 id: libraryView
 
                 objectName: "library"
                 anchors.fill: parent
+                anchors.topMargin: libraryHead.height
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                contentHeight: componentList.implicitHeight + Theme.space.md + Theme.space.lg
+                contentHeight: componentList.implicitHeight + Theme.space.md
 
                 T.ScrollBar.vertical: ScrollBar {
                     objectName: "libraryScrollBar"
@@ -1338,43 +1359,7 @@ Item {
                     id: componentList
 
                     x: Theme.space.md
-                    y: Theme.space.md
                     width: libraryView.width - 2 * Theme.space.md
-                    spacing: Theme.space.xs
-
-                    Row {
-                        width: parent.width
-                        spacing: Theme.space.xs
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - addComponent.width - parent.spacing
-                            textFormat: Text.PlainText
-                            text: qsTr("Components")
-                            color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.label.size
-                            font.weight: Font.DemiBold
-                        }
-
-                        ToolbarButton {
-                            id: addComponent
-
-                            objectName: "addComponent"
-                            compact: true
-                            iconName: "plus"
-                            text: qsTr("New component…")
-                            enabled: keymapEditor.arranging
-                            onClicked: keymapEditor.newComponent()
-                        }
-                    }
-
-                    SearchField {
-                        id: componentSearch
-
-                        objectName: "componentSearch"
-                        width: parent.width
-                        placeholderText: qsTr("Search components")
-                    }
 
                     Repeater {
                         model: keymapEditor.shownLibrary
@@ -1385,15 +1370,15 @@ Item {
                             required property var modelData
 
                             width: componentList.width
-                            spacing: keymapEditor.tileGap
 
                             Text {
-                                topPadding: Theme.space.sm
+                                leftPadding: Theme.space.xs
+                                topPadding: Theme.space.sm + Theme.space.xxs
+                                bottomPadding: Theme.space.xs + Theme.space.xxs
                                 textFormat: Text.PlainText
                                 text: group.modelData.title
                                 color: Theme.colors.textTertiary
-                                font.pixelSize: Theme.type.micro.size
-                                font.weight: Theme.type.micro.weight
+                                font: Theme.type.micro.font
                             }
 
                             Grid {
@@ -1419,7 +1404,7 @@ Item {
                         wrapMode: Text.Wrap
                         text: qsTr("No component matches “%1”").arg(componentSearch.text.trim())
                         color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.label.size
+                        font: Theme.type.small.font
                     }
                 }
             }
@@ -1452,8 +1437,7 @@ Item {
                     text: qsTr("This is %1's draft, not in effect yet")
                               .arg(keymapEditor.editor !== null ? keymapEditor.editor.previewClient : "")
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.body.size
-                    font.weight: Font.DemiBold
+                    font: Theme.type.label.font
                 }
 
                 StatusPill {
@@ -1484,7 +1468,7 @@ Item {
                 Button {
                     objectName: "draftDiscard"
                     small: true
-                    iconName: "trash-2"
+                    iconName: "trash"
                     text: qsTr("Discard")
                     tone: "danger"
                     onClicked: DeviceManager.discardDraftPreview(keymapEditor.serial)
@@ -1506,20 +1490,26 @@ Item {
 
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.space.md
+                spacing: Theme.space.sm
+
+                Tile {
+                    anchors.verticalCenter: parent.verticalCenter
+                    small: true
+                    iconName: "layers"
+                    tone: "slate"
+                }
 
                 Text {
                     objectName: "profileName"
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(implicitWidth, Math.max(0, modeSwitch.x - Theme.space.lg - saveState.width
                                                             - (conflicts.visible ? conflicts.width + titleRow.spacing : 0)
-                                                            - titleRow.spacing))
+                                                            - Theme.size.tileSmall - 3 * titleRow.spacing))
                     textFormat: Text.PlainText
                     text: keymapEditor.editor !== null ? keymapEditor.editor.profileName : ""
                     elide: Text.ElideRight
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.body.size
-                    font.weight: Font.DemiBold
+                    font: Theme.type.head.font
                 }
 
                 Text {
@@ -1530,16 +1520,17 @@ Item {
                     textFormat: Text.PlainText
                     text: keymapEditor.unsaved ? qsTr("Not saved") : qsTr("Saved")
                     color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
+                    font: Theme.type.cap.font
                 }
 
-                StatusPill {
+                Chip {
                     id: conflicts
 
                     objectName: "conflicts"
                     anchors.verticalCenter: parent.verticalCenter
                     visible: keymapEditor.editor !== null && keymapEditor.editor.conflictCount > 0
                     tone: "bad"
+                    iconName: "alert"
                     text: qsTr("%n conflict(s)", "", keymapEditor.editor !== null ? keymapEditor.editor.conflictCount : 0)
 
                     HoverHandler {
@@ -1560,6 +1551,7 @@ Item {
                 objectName: "modeSwitch"
                 anchors.verticalCenter: parent.verticalCenter
                 x: Math.max(0, Math.min((parent.width - width) / 2, actionsRow.x - width - Theme.space.lg))
+                small: true
                 model: [{ text: qsTr("Picture"), icon: "image" }, { text: qsTr("Logic"), icon: "workflow" },
                         { text: qsTr("Vision"), icon: "scan" }]
                 currentIndex: keymapEditor.logicShown ? 1 : 0
@@ -1570,7 +1562,7 @@ Item {
                                                                           keymapEditor.profileEntry !== null
                                                                           ? keymapEditor.profileEntry.id : "")
                         if (problem !== "")
-                            keymapEditor.notify(problem, "triangle-alert")
+                            keymapEditor.notify(problem, "alert")
                         return
                     }
                     keymapEditor.showView(index === 1)
@@ -1583,21 +1575,12 @@ Item {
 
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.space.xs
-
-                ToolbarButton {
-                    objectName: "debug"
-                    visible: keymapEditor.logicShown && keymapEditor.logicBench !== null
-                    iconName: "activity"
-                    text: keymapEditor.logicBench !== null && keymapEditor.logicBench.debugging ? qsTr("Stop debugging")
-                                                                                              : qsTr("Debug")
-                    selected: keymapEditor.logicBench !== null && keymapEditor.logicBench.debugging
-                    onClicked: keymapEditor.logicBench.debug(!keymapEditor.logicBench.debugging)
-                }
+                spacing: Theme.space.sm
 
                 ToolbarButton {
                     objectName: "undo"
-                    iconName: "undo-2"
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "undo"
                     text: qsTr("Undo")
                     shortcut: "Ctrl+Z"
                     enabled: keymapEditor.logicShown ? keymapEditor.logicView !== null && keymapEditor.logicView.canUndo
@@ -1612,7 +1595,8 @@ Item {
 
                 ToolbarButton {
                     objectName: "redo"
-                    iconName: "redo-2"
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "redo"
                     text: qsTr("Redo")
                     shortcut: "Ctrl+Y"
                     enabled: keymapEditor.logicShown ? keymapEditor.logicView !== null && keymapEditor.logicView.canRedo
@@ -1625,113 +1609,44 @@ Item {
                     }
                 }
 
-                Button {
+                ToolbarButton {
                     objectName: "tryToggle"
                     anchors.verticalCenter: parent.verticalCenter
-                    small: true
-                    tone: keymapEditor.trying ? "secondary" : "ghost"
-                    iconName: "flask-conical"
-                    text: keymapEditor.trying ? qsTr("Back to editing") : qsTr("Try")
-                    toolTip: keymapEditor.trying ? "" : qsTr("Try the keys on the phone")
+                    showText: true
+                    iconName: "flask"
+                    text: qsTr("Try")
+                    selected: keymapEditor.trying
                     enabled: keymapEditor.editor !== null
                     onClicked: keymapEditor.editor.setTrying(!keymapEditor.trying)
                 }
 
                 ToolbarButton {
-                    id: moreButton
-
-                    readonly property var entry: keymapEditor.profileEntry
-                    readonly property bool patched: entry !== null && entry.userPatch === true
-
-                    iconName: "ellipsis"
-                    text: qsTr("More")
-                    onClicked: moreMenu.open()
-
-                    Menu {
-                        id: moreMenu
-
-                        x: moreButton.width - width
-                        y: moreButton.height + Theme.space.xs
-
-                        MenuItem {
-                            objectName: "saveAs"
-                            iconName: "copy"
-                            text: qsTr("Save as…")
-                            enabled: keymapEditor.editor !== null
-                            onTriggered: saveAsDialog.start(keymapEditor.editor.profileName)
-                        }
-
-                        MenuItem {
-                            objectName: "renameProfile"
-                            visible: moreButton.entry !== null && !moreButton.entry.readOnly
-                            iconName: "pencil"
-                            text: qsTr("Rename…")
-                            onTriggered: renameDialog.start(moreButton.entry.id, moreButton.entry.name)
-                        }
-
-                        MenuItem {
-                            objectName: "restoreOriginal"
-                            visible: moreButton.patched
-                            iconName: "rotate-ccw"
-                            text: qsTr("Restore original…")
-                            onTriggered: restoreDialog.open()
-                        }
-
-                        MenuItem {
-                            objectName: "openFolder"
-                            visible: keymapEditor.logicBench !== null
-                            iconName: "folder-open"
-                            text: qsTr("Open folder")
-                            onTriggered: keymapEditor.logicBench.openFolder()
-                        }
-
-                        MenuItem {
-                            objectName: "openExternal"
-                            visible: keymapEditor.logicBench !== null
-                            iconName: "share"
-                            text: qsTr("Open in external editor")
-                            onTriggered: keymapEditor.logicBench.openExternal()
-                        }
-
-                        MenuSeparator {}
-
-                        MenuItem {
-                            objectName: "discard"
-                            iconName: "x"
-                            text: qsTr("Discard changes and exit")
-                            onTriggered: {
-                                if (keymapEditor.alone !== null) {
-                                    keymapEditor.alone.discard()
-                                    keymapEditor.leaveAlone()
-                                } else {
-                                    DeviceManager.finishEditing(keymapEditor.serial, false)
-                                }
-                            }
-                        }
-                    }
-
-                    SaveAsDialog {
-                        id: saveAsDialog
-
-                        serial: keymapEditor.serial
-                    }
-
-                    RenameProfileDialog {
-                        id: renameDialog
-                    }
-
-                    RestoreDialog {
-                        id: restoreDialog
-
-                        profileName: moreButton.entry !== null ? moreButton.entry.name : ""
-                        extensionName: moreButton.entry !== null ? moreButton.entry.extensionName ?? "" : ""
-                        onAccepted: DeviceManager.restoreEditing(keymapEditor.serial)
-                    }
+                    objectName: "debug"
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: keymapEditor.logicShown && keymapEditor.logicBench !== null
+                    showText: true
+                    iconName: "activity"
+                    text: qsTr("Debug")
+                    selected: keymapEditor.logicBench !== null && keymapEditor.logicBench.debugging
+                    onClicked: keymapEditor.logicBench.debug(!keymapEditor.logicBench.debugging)
                 }
 
-                Item {
-                    width: Theme.space.xs
-                    height: 1
+                Repeater {
+                    model: keymapEditor.alone !== null ? keymapEditor.alone.phones : []
+
+                    delegate: Button {
+                        required property var modelData
+
+                        objectName: "applyAloneTo"
+                        anchors.verticalCenter: parent.verticalCenter
+                        small: true
+                        iconName: "play"
+                        text: qsTr("Apply to %1").arg(modelData.name)
+                        onClicked: {
+                            if (keymapEditor.alone.applyTo(modelData.serial))
+                                keymapEditor.leaveAlone()
+                        }
+                    }
                 }
 
                 Button {
@@ -1767,6 +1682,103 @@ Item {
                         }
                     }
                 }
+
+                ToolbarButton {
+                    id: moreButton
+
+                    readonly property var entry: keymapEditor.profileEntry
+                    readonly property bool patched: entry !== null && entry.userPatch === true
+
+                    objectName: "editorMore"
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "dots"
+                    text: qsTr("More")
+                    selected: moreMenu.visible
+                    onClicked: moreMenu.open()
+
+                    Menu {
+                        id: moreMenu
+
+                        x: moreButton.width - width
+                        y: moreButton.height + Theme.space.xs
+                        width: Theme.size.editorMenu
+
+                        MenuItem {
+                            objectName: "saveAs"
+                            iconName: "copy"
+                            text: qsTr("Save as…")
+                            enabled: keymapEditor.editor !== null
+                            onTriggered: saveAsDialog.start(keymapEditor.editor.profileName)
+                        }
+
+                        MenuItem {
+                            objectName: "renameProfile"
+                            visible: moreButton.entry !== null && !moreButton.entry.readOnly
+                            iconName: "pencil"
+                            text: qsTr("Rename…")
+                            onTriggered: renameDialog.start(moreButton.entry.id, moreButton.entry.name)
+                        }
+
+                        MenuItem {
+                            objectName: "restoreOriginal"
+                            visible: moreButton.patched
+                            iconName: "reset"
+                            text: qsTr("Restore original…")
+                            onTriggered: restoreDialog.open()
+                        }
+
+                        MenuItem {
+                            objectName: "openFolder"
+                            visible: keymapEditor.logicBench !== null
+                            iconName: "folder"
+                            text: qsTr("Open folder")
+                            onTriggered: keymapEditor.logicBench.openFolder()
+                        }
+
+                        MenuItem {
+                            objectName: "openExternal"
+                            visible: keymapEditor.logicBench !== null
+                            iconName: "ext"
+                            text: qsTr("Open in external editor")
+                            onTriggered: keymapEditor.logicBench.openExternal()
+                        }
+
+                        MenuSeparator {}
+
+                        MenuItem {
+                            objectName: "discard"
+                            iconName: "logout"
+                            danger: true
+                            text: qsTr("Discard changes and exit")
+                            onTriggered: {
+                                if (keymapEditor.alone !== null) {
+                                    keymapEditor.alone.discard()
+                                    keymapEditor.leaveAlone()
+                                } else {
+                                    DeviceManager.finishEditing(keymapEditor.serial, false)
+                                }
+                            }
+                        }
+                    }
+
+                    SaveAsDialog {
+                        id: saveAsDialog
+
+                        serial: keymapEditor.serial
+                    }
+
+                    RenameProfileDialog {
+                        id: renameDialog
+                    }
+
+                    RestoreDialog {
+                        id: restoreDialog
+
+                        profileName: moreButton.entry !== null ? moreButton.entry.name : ""
+                        extensionName: moreButton.entry !== null ? moreButton.entry.extensionName ?? "" : ""
+                        onAccepted: DeviceManager.restoreEditing(keymapEditor.serial)
+                    }
+                }
             }
         ]
 
@@ -1774,10 +1786,66 @@ Item {
         toolsBelow: true
         toolsContent: [
             ToolbarButton {
+                objectName: "zoomIn"
+                iconName: "zoomin"
+                text: qsTr("Zoom in")
+                enabled: keymapEditor.zoom < keymapEditor.zoomSteps[keymapEditor.zoomSteps.length - 1]
+                onClicked: keymapEditor.zoomStep(1, keymapEditor.viewCenter)
+            },
+            T.AbstractButton {
+                id: zoomLevel
+
+                objectName: "zoomLevel"
+                anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: zoomMetrics.advanceWidth + 2 * Theme.space.xs + 2 * Theme.space.xxs
+                implicitHeight: Theme.size.toolButton
+                hoverEnabled: true
+                text: qsTr("%1%").arg(Math.round(keymapEditor.zoom * 100))
+                Accessible.name: qsTr("Zoom %1%, back to 100%").arg(Math.round(keymapEditor.zoom * 100))
+                onClicked: keymapEditor.zoomTo(1, keymapEditor.viewCenter)
+
+                background: StateLayer {
+                    radius: Theme.radius.md
+                    hovered: zoomLevel.hovered
+                    pressed: zoomLevel.down
+                }
+
+                contentItem: Text {
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    textFormat: Text.PlainText
+                    text: zoomLevel.text
+                    color: Theme.colors.textSecondary
+                    font: Theme.type.cap.figures
+                }
+
+                TextMetrics {
+                    id: zoomMetrics
+
+                    font: Theme.type.cap.figures
+                    text: qsTr("%1%").arg(200)
+                }
+            },
+            ToolbarButton {
+                objectName: "zoomFit"
+                iconName: "fit"
+                text: qsTr("Fit the picture")
+                onClicked: keymapEditor.zoomTo(1, keymapEditor.viewCenter)
+            },
+            ToolbarSeparator {},
+            ToolbarButton {
+                objectName: "snapToggle"
+                iconName: "grid"
+                text: qsTr("Snap to other keys and the center")
+                selected: keymapEditor.snapping
+                onClicked: keymapEditor.snapping = !keymapEditor.snapping
+            },
+            ToolbarButton {
                 objectName: "freezeFrame"
                 visible: !keymapEditor.noPicture
+                showText: true
                 iconName: "pause"
-                text: qsTr("Freeze the picture")
+                text: qsTr("Freeze")
                 selected: keymapEditor.frozen
                 onClicked: keymapEditor.setFrozen(!keymapEditor.frozen)
             },
@@ -1786,15 +1854,16 @@ Item {
 
                 objectName: "backgroundPicture"
                 visible: keymapEditor.noPicture
+                showText: true
                 iconName: "image"
-                text: qsTr("Background picture")
+                text: qsTr("Background")
                 selected: keymapEditor.backdropUrl !== ""
                 onClicked: backdropMenu.open()
 
                 Menu {
                     id: backdropMenu
 
-                    y: backdropButton.height + Theme.space.xs
+                    y: -height - Theme.space.sm
 
                     MenuItem {
                         objectName: "importBackground"
@@ -1819,7 +1888,7 @@ Item {
 
                     MenuItem {
                         objectName: "clearBackground"
-                        iconName: "trash-2"
+                        iconName: "trash"
                         enabled: keymapEditor.backdropUrl !== ""
                         text: qsTr("Clear the background")
                         onTriggered: DeviceManager.clearBackground(keymapEditor.serial)
@@ -1838,91 +1907,52 @@ Item {
                 }
             },
             ToolbarButton {
-                objectName: "snapToggle"
-                iconName: "magnet"
-                text: qsTr("Snap to other keys and the center")
-                selected: keymapEditor.snapping
-                onClicked: keymapEditor.snapping = !keymapEditor.snapping
-            },
-            ToolbarButton {
-                objectName: "namesToggle"
-                iconName: "type"
-                text: qsTr("Show the names under the keys")
-                selected: keymapEditor.showingNames
-                onClicked: keymapEditor.showingNames = !keymapEditor.showingNames
-            },
-            ToolbarSeparator {},
-            Select {
-                id: aspectSelect
+                id: viewMore
 
-                objectName: "aspectSelect"
-                anchors.verticalCenter: parent.verticalCenter
-                width: ratioMetrics.advanceWidth + leftPadding + rightPadding
-                model: keymapEditor.ratios
-                textRole: "text"
-                currentIndex: keymapEditor.ratioIndex
-                Accessible.name: qsTr("Screen shape to preview")
-                onActivated: index => keymapEditor.ratioIndex = index
+                objectName: "canvasMore"
+                iconName: "dots"
+                text: qsTr("More")
+                selected: viewMenu.visible || keymapEditor.previewing
+                onClicked: viewMenu.open()
 
-                TextMetrics {
-                    id: ratioMetrics
+                Menu {
+                    id: viewMenu
 
-                    font: aspectSelect.font
-                    text: keymapEditor.ratios.reduce((widest, ratio) => ratio.text.length > widest.length ? ratio.text
-                                                                                                         : widest, "")
+                    y: -height - Theme.space.sm
+
+                    MenuItem {
+                        objectName: "namesToggle"
+                        toggle: true
+                        chosen: keymapEditor.showingNames
+                        text: qsTr("Show the names under the keys")
+                        onTriggered: keymapEditor.showingNames = !keymapEditor.showingNames
+                    }
+
+                    MenuSeparator {}
+
+                    MenuLabel {
+                        text: qsTr("Preview on another screen shape")
+                    }
+
+                    Instantiator {
+                        model: keymapEditor.ratios
+
+                        delegate: MenuItem {
+                            required property var modelData
+                            required property int index
+
+                            objectName: "aspectChoice"
+                            choice: true
+                            chosen: keymapEditor.ratioIndex === index
+                            text: modelData.text
+                            shortcut: index > 0 ? qsTr("Preview only") : ""
+                            onTriggered: keymapEditor.ratioIndex = index
+                        }
+
+                        onObjectAdded: (index, object) => viewMenu.insertItem(3 + index, object as Item)
+                        onObjectRemoved: (index, object) => viewMenu.removeItem(object as Item)
+                    }
                 }
-
-                Tooltip {
-                    objectName: "toolTip"
-                    text: qsTr("Preview the keys on a screen of another shape")
-                    wanted: aspectSelect.hovered && !aspectSelect.popup.visible
-                }
-            },
-            Text {
-                objectName: "previewNote"
-                anchors.verticalCenter: parent.verticalCenter
-                visible: keymapEditor.previewing
-                leftPadding: Theme.space.xs
-                rightPadding: Theme.space.xs
-                textFormat: Text.PlainText
-                text: qsTr("Preview only")
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.caption.size
-            },
-            ToolbarSeparator {},
-            ToolbarButton {
-                objectName: "zoomOut"
-                iconName: "minus"
-                text: qsTr("Zoom out")
-                enabled: keymapEditor.zoom > keymapEditor.zoomSteps[0]
-                onClicked: keymapEditor.zoomStep(-1, keymapEditor.viewCenter)
-            },
-            Button {
-                id: zoomLevel
-
-                objectName: "zoomLevel"
-                anchors.verticalCenter: parent.verticalCenter
-                width: zoomMetrics.advanceWidth + leftPadding + rightPadding
-                small: true
-                tone: "ghost"
-                text: qsTr("%1%").arg(Math.round(keymapEditor.zoom * 100))
-                toolTip: qsTr("Fit the picture")
-                Accessible.name: qsTr("Zoom %1%, fit the picture").arg(Math.round(keymapEditor.zoom * 100))
-                onClicked: keymapEditor.zoomTo(1, keymapEditor.viewCenter)
-
-                TextMetrics {
-                    id: zoomMetrics
-
-                    font: zoomLevel.font
-                    text: qsTr("%1%").arg(200)
-                }
-            },
-            ToolbarButton {
-                objectName: "zoomIn"
-                iconName: "plus"
-                text: qsTr("Zoom in")
-                enabled: keymapEditor.zoom < keymapEditor.zoomSteps[keymapEditor.zoomSteps.length - 1]
-                onClicked: keymapEditor.zoomStep(1, keymapEditor.viewCenter)
             }
         ]
 
@@ -1930,39 +1960,31 @@ Item {
             Item {
                 id: sideStrip
 
+                readonly property bool tabbed: keymapEditor.readOnly || keymapEditor.selectedCount === 0
+
                 objectName: "sideStrip"
                 width: parent.width
-                height: tabsLine.y + tabsLine.height
+                height: sideTabs.y + sideTabs.height + Theme.space.xs + Theme.space.xxs
+                visible: sideStrip.tabbed
 
                 Tabs {
                     id: sideTabs
 
                     readonly property var pages: keymapEditor.readOnly
                                                  ? [qsTr("Changes")]
-                                                 : keymapEditor.selectedCount === 0
-                                                 ? [{ text: qsTr("Placed"), count: keymapEditor.keyRows.length }, qsTr("Profile settings")]
-                                                 : [keymapEditor.selectedCount === 1 ? qsTr("Properties") : qsTr("Arrange")]
-                    readonly property int page: keymapEditor.readOnly ? 0
-                                                : keymapEditor.selectedCount === 0 ? keymapEditor.browsePage : 0
+                                                 : [{ text: qsTr("Placed"), count: keymapEditor.keyRows.length },
+                                                    qsTr("Profile settings")]
+                    readonly property int page: keymapEditor.readOnly ? 0 : keymapEditor.browsePage
 
                     objectName: "sideTabs"
-                    x: Theme.space.lg
-                    y: Theme.space.xs
+                    x: Theme.size.islandPaddingH
+                    y: Theme.space.md
                     model: sideTabs.pages
                     currentIndex: sideTabs.page
                     onActivated: index => {
                         if (keymapEditor.selectedCount === 0)
                             keymapEditor.browsePage = index
                     }
-                }
-
-                Rectangle {
-                    id: tabsLine
-
-                    y: sideTabs.y + sideTabs.height
-                    width: parent.width
-                    height: Theme.size.stroke
-                    color: Theme.colors.strokeSubtle
                 }
             },
             Flickable {
@@ -1982,14 +2004,15 @@ Item {
                 Column {
                     id: changesColumn
 
-                    x: Theme.space.lg
-                    y: Theme.space.md
-                    width: parent.width - 2 * Theme.space.lg
-                    spacing: Theme.space.xs
+                    x: Theme.space.sm + Theme.space.xxs
+                    y: Theme.space.xs + Theme.space.xxs
+                    width: parent.width - 2 * x
 
                     Text {
                         objectName: "draftSummary"
                         width: parent.width
+                        leftPadding: Theme.space.sm + Theme.space.xxs
+                        bottomPadding: Theme.space.sm
                         textFormat: Text.PlainText
                         wrapMode: Text.Wrap
                         text: {
@@ -2007,54 +2030,38 @@ Item {
                             return qsTr("%1 added · %2 changed · %3 removed").arg(added).arg(changed).arg(removed)
                         }
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.label.size
-                        font.weight: Font.DemiBold
+                        font: Theme.type.label.font
                     }
 
                     Repeater {
                         model: keymapEditor.diffRows
 
-                        delegate: Row {
+                        delegate: ListRow {
                             id: changedRow
 
                             required property var modelData
 
                             width: changesColumn.width
-                            height: Theme.size.listItem
-                            spacing: Theme.space.sm
-
-                            Rectangle {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: Theme.size.pillDot + Theme.size.focusRing
-                                height: width
-                                radius: width / 2
-                                color: changedRow.modelData.diff === "added" ? Theme.colors.success
-                                     : changedRow.modelData.diff === "changed" ? Theme.colors.warning
-                                     : Theme.colors.danger
-                            }
-
-                            Text {
-                                width: parent.width - parent.spacing - Theme.size.pillDot - Theme.size.focusRing
-                                anchors.verticalCenter: parent.verticalCenter
-                                textFormat: Text.PlainText
-                                text: (changedRow.modelData.name ?? "") !== "" ? changedRow.modelData.name
-                                                                               : changedRow.modelData.id
-                                elide: Text.ElideRight
-                                color: Theme.colors.textPrimary
-                                font.pixelSize: Theme.type.label.size
-                            }
+                            text: (changedRow.modelData.name ?? "") !== "" ? changedRow.modelData.name
+                                                                           : changedRow.modelData.id
+                            iconName: changedRow.modelData.diff === "added" ? "plus"
+                                      : changedRow.modelData.diff === "changed" ? "pencil" : "minus"
+                            iconColor: changedRow.modelData.diff === "added" ? Theme.colors.successText
+                                       : changedRow.modelData.diff === "changed" ? Theme.colors.warningText
+                                       : Theme.colors.dangerText
                         }
                     }
 
                     Text {
                         objectName: "draftSame"
                         width: parent.width
+                        leftPadding: Theme.space.sm + Theme.space.xxs
                         visible: keymapEditor.diffRows.length === 0
                         textFormat: Text.PlainText
                         wrapMode: Text.Wrap
                         text: qsTr("This draft has the same keys as the profile in use.")
                         color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.label.size
+                        font: Theme.type.small.font
                     }
                 }
             },
@@ -2062,7 +2069,6 @@ Item {
                 objectName: "browse"
                 anchors.fill: parent
                 anchors.topMargin: sideStrip.height
-                anchors.bottomMargin: keymapEditor.toolsRoom
                 visible: keymapEditor.selectedCount === 0 && !keymapEditor.readOnly
 
                 Flickable {
@@ -2070,7 +2076,6 @@ Item {
 
                     objectName: "keyList"
                     anchors.fill: parent
-                    anchors.topMargin: Theme.space.sm
                     visible: keymapEditor.browsePage === 0
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
@@ -2085,90 +2090,47 @@ Item {
                     Column {
                         id: keyListColumn
 
-                        width: keyListView.width
+                        x: Theme.space.sm + Theme.space.xxs
+                        y: Theme.space.xs + Theme.space.xxs
+                        width: keyListView.width - 2 * x
 
                         Text {
-                            x: Theme.space.lg
-                            width: parent.width - 2 * Theme.space.lg
+                            width: parent.width
+                            leftPadding: Theme.space.sm + Theme.space.xxs
+                            rightPadding: Theme.space.sm + Theme.space.xxs
                             visible: keymapEditor.keyRows.length === 0
                             topPadding: Theme.space.sm
                             textFormat: Text.PlainText
                             wrapMode: Text.Wrap
                             text: qsTr("Nothing placed yet. Drag a component from the library onto the picture.")
                             color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.label.size
+                            font: Theme.type.small.font
                         }
 
                         Repeater {
                             model: keymapEditor.keyRows
 
-                            delegate: Rectangle {
+                            delegate: ListRow {
                                 id: keyRow
 
                                 required property var modelData
 
                                 objectName: "keyRow"
                                 width: parent.width
-                                height: Theme.size.listItem
-                                color: keymapEditor.selectionSet[modelData.id] === true ? Theme.colors.stateSelected
-                                     : rowHover.hovered ? Theme.colors.stateHover : "transparent"
+                                depth: keyRow.modelData.depth ?? 0
+                                markerSlot: true
+                                marker: keyRow.modelData.conflict === true
+                                        ? keyHints.conflictColor(keyRow.modelData.conflictGroup ?? 0) : "transparent"
+                                current: keymapEditor.selectionSet[modelData.id] === true
+                                iconName: keymapEditor.iconOfRow(keyRow.modelData)
+                                text: keyRow.modelData.name
+                                opacity: keyRow.modelData.enabled ? 1 : Theme.fadedOpacity
                                 Accessible.role: Accessible.ListItem
                                 Accessible.name: keyRow.modelData.name + " · "
                                                  + (keyRow.modelData.keys !== "" ? keyRow.modelData.keys
                                                                                  : qsTr("Not bound"))
-                                Accessible.selected: keymapEditor.selectionSet[keyRow.modelData.id] === true
-
-                                HoverHandler {
-                                    id: rowHover
-                                }
-
-                                TapHandler {
-                                    onTapped: keymapEditor.editor.select([keyRow.modelData.id])
-                                }
-
-                                Rectangle {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    x: Theme.space.xs
-                                    visible: keyRow.modelData.conflict
-                                    width: Theme.size.pillDot
-                                    height: width
-                                    radius: width / 2
-                                    color: keyHints.conflictColor(keyRow.modelData.conflictGroup ?? 0)
-                                }
-
-                                Icon {
-                                    id: rowIcon
-
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    x: Theme.space.lg + (keyRow.modelData.depth ?? 0) * (Theme.size.iconSmall + Theme.space.sm)
-                                    name: keymapEditor.iconOfRow(keyRow.modelData)
-                                    size: Theme.size.iconSmall
-                                    color: Theme.colors.textSecondary
-                                }
-
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    x: rowIcon.x + rowIcon.width + Theme.space.sm
-                                    width: parent.width / 2 - x
-                                    textFormat: Text.PlainText
-                                    text: keyRow.modelData.name
-                                    elide: Text.ElideRight
-                                    color: keyRow.modelData.enabled ? Theme.colors.textPrimary : Theme.colors.textTertiary
-                                    font.pixelSize: Theme.type.label.size
-                                }
-
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    anchors.right: parent.right
-                                    anchors.rightMargin: Theme.space.lg
-                                    width: parent.width / 2 - Theme.space.lg
-                                    horizontalAlignment: Text.AlignRight
-                                    textFormat: Text.PlainText
-                                    text: keyRow.modelData.keys !== "" ? keyRow.modelData.keys : qsTr("Not bound")
-                                    elide: Text.ElideLeft
-                                    color: keyRow.modelData.keys !== "" ? Theme.colors.textSecondary : Theme.colors.textTertiary
-                                    font.pixelSize: Theme.type.caption.size
-                                }
+                                Accessible.selected: current
+                                onClicked: keymapEditor.editor.select([keyRow.modelData.id])
                             }
                         }
                     }
@@ -2191,7 +2153,7 @@ Item {
                         readonly property bool changeable: entry !== null && entry.readOnly !== true
 
                         x: Theme.space.lg
-                        y: Theme.space.md
+                        y: Theme.space.md + Theme.space.xxs
                         width: parent.width - 2 * Theme.space.lg
                         spacing: Theme.space.md
 
@@ -2232,61 +2194,55 @@ Item {
 
                         SettingField {
                             label: qsTr("Gamepad")
+                            info: keymapEditor.editor !== null && keymapEditor.editor.gamepadPassthrough
+                                  ? qsTr("The phone sees a gamepad; keys on the screen ignore it")
+                                  : qsTr("Now the gamepad presses the keys on the screen")
 
-                            Column {
+                            SegmentedControl {
                                 objectName: "gamepadMode"
-                                width: parent.width
-                                spacing: Theme.space.xs
+                                small: true
                                 enabled: keymapEditor.editor !== null && !keymapEditor.readOnly
-                                Accessible.role: Accessible.Grouping
+                                model: [qsTr("Map to the keys"), qsTr("Hand it to the game")]
+                                currentIndex: keymapEditor.editor !== null && keymapEditor.editor.gamepadPassthrough ? 1 : 0
                                 Accessible.name: qsTr("Gamepad")
-
-                                RadioButton {
-                                    width: parent.width
-                                    text: qsTr("Map to the keys")
-                                    checked: keymapEditor.editor !== null && !keymapEditor.editor.gamepadPassthrough
-                                    onToggled: on => {
-                                        if (on)
-                                            keymapEditor.editor.setGamepadPassthrough(false)
-                                    }
-                                }
-
-                                RadioButton {
-                                    width: parent.width
-                                    text: qsTr("Hand it to the game")
-                                    checked: keymapEditor.editor !== null && keymapEditor.editor.gamepadPassthrough
-                                    onToggled: on => {
-                                        if (on)
-                                            keymapEditor.editor.setGamepadPassthrough(true)
-                                    }
-                                }
-                            }
-
-                            Text {
-                                width: parent.width
-                                textFormat: Text.PlainText
-                                text: keymapEditor.editor !== null && keymapEditor.editor.gamepadPassthrough
-                                      ? qsTr("The phone sees a gamepad; keys on the screen ignore it")
-                                      : qsTr("Now the gamepad presses the keys on the screen")
-                                color: Theme.colors.textTertiary
-                                font.pixelSize: Theme.type.caption.size
-                                wrapMode: Text.Wrap
+                                onActivated: index => keymapEditor.editor.setGamepadPassthrough(index === 1)
                             }
                         }
 
                         SettingField {
                             label: qsTr("Key hint opacity")
 
-                            Slider {
-                                objectName: "hintOpacity"
+                            Row {
                                 width: parent.width
-                                from: 10
-                                to: 100
-                                stepSize: 5
-                                value: AppSettings.values["keymap.hintOpacity"] ?? 70
-                                valueText: Math.round(shownValue) + "%"
-                                Accessible.name: qsTr("Key hint opacity")
-                                onMoved: AppSettings.setValue("keymap.hintOpacity", Math.round(value))
+                                spacing: Theme.space.sm + Theme.space.xxs
+
+                                Slider {
+                                    id: hintSlider
+
+                                    objectName: "hintOpacity"
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width - hintNumber.width - parent.spacing
+                                    from: 10
+                                    to: 100
+                                    stepSize: 5
+                                    showValue: false
+                                    value: AppSettings.values["keymap.hintOpacity"] ?? 70
+                                    Accessible.name: qsTr("Key hint opacity")
+                                    onMoved: AppSettings.setValue("keymap.hintOpacity", Math.round(value))
+                                }
+
+                                NumberField {
+                                    id: hintNumber
+
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Theme.size.hintOpacityField
+                                    numbers.minimum: 10
+                                    numbers.maximum: 100
+                                    unit: "%"
+                                    value: Math.round(hintSlider.value)
+                                    Accessible.name: qsTr("Key hint opacity")
+                                    onSubmitted: value => AppSettings.setValue("keymap.hintOpacity", Math.round(value))
+                                }
                             }
                         }
                     }
@@ -2295,7 +2251,6 @@ Item {
             KeyProperties {
                 objectName: "properties"
                 anchors.fill: parent
-                anchors.topMargin: sideStrip.height
                 visible: keymapEditor.selectedCount === 1 && !keymapEditor.readOnly
                 editor: keymapEditor.editor
                 row: keymapEditor.currentRow
@@ -2308,77 +2263,129 @@ Item {
             Column {
                 objectName: "arrange"
                 anchors.fill: parent
-                anchors.margins: Theme.space.lg
-                anchors.topMargin: sideStrip.height + Theme.space.lg
                 visible: keymapEditor.selectedCount >= 2 && !keymapEditor.readOnly
-                spacing: Theme.space.md
 
                 Text {
+                    leftPadding: Theme.size.islandPaddingH
+                    topPadding: Theme.space.md
+                    bottomPadding: Theme.space.xs + Theme.space.xxs
                     textFormat: Text.PlainText
-                    text: qsTr("%n key(s) selected", "", keymapEditor.selectedCount)
+                    text: qsTr("%n selected", "", keymapEditor.selectedCount)
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.body.size
-                    font.weight: Font.DemiBold
+                    font: Theme.type.head.font
                 }
 
-                Text {
-                    textFormat: Text.PlainText
-                    text: qsTr("Align")
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                    font.weight: Font.DemiBold
-                }
+                Column {
+                    x: Theme.space.lg
+                    width: parent.width - 2 * Theme.space.lg
+                    topPadding: Theme.space.xs
+                    spacing: Theme.space.xs + Theme.space.xxs
 
-                Row {
-                    spacing: Theme.space.xxs
+                    FieldLabel {
+                        text: qsTr("Align")
+                    }
 
-                    Repeater {
-                        model: [
-                            { edge: "left", icon: "align-start-vertical", text: qsTr("Align left") },
-                            { edge: "centerX", icon: "align-center-vertical", text: qsTr("Align centers across") },
-                            { edge: "right", icon: "align-end-vertical", text: qsTr("Align right") },
-                            { edge: "top", icon: "align-start-horizontal", text: qsTr("Align top") },
-                            { edge: "centerY", icon: "align-center-horizontal", text: qsTr("Align centers down") },
-                            { edge: "bottom", icon: "align-end-horizontal", text: qsTr("Align bottom") }
-                        ]
+                    Row {
+                        spacing: Theme.space.xs
 
-                        delegate: ToolbarButton {
-                            required property var modelData
+                        Repeater {
+                            model: [
+                                { edge: "left", icon: "sidebar", text: qsTr("Align left") },
+                                { edge: "centerX", icon: "grid", text: qsTr("Align centers across") },
+                                { edge: "right", icon: "sidebar", text: qsTr("Align right") },
+                                { edge: "top", icon: "panelb", text: qsTr("Align top") },
+                                { edge: "centerY", icon: "grid", text: qsTr("Align centers down") },
+                                { edge: "bottom", icon: "panelb", text: qsTr("Align bottom") }
+                            ]
 
-                            iconName: modelData.icon
-                            text: modelData.text
-                            onClicked: keymapEditor.editor.alignSelection(modelData.edge)
+                            delegate: Button {
+                                required property var modelData
+
+                                small: true
+                                iconName: modelData.icon
+                                description: modelData.text
+                                toolTip: modelData.text
+                                onClicked: keymapEditor.editor.alignSelection(modelData.edge)
+                            }
                         }
                     }
-                }
 
-                Text {
-                    textFormat: Text.PlainText
-                    text: qsTr("Distribute")
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                    font.weight: Font.DemiBold
-                }
-
-                Row {
-                    spacing: Theme.space.xxs
-
-                    ToolbarButton {
-                        iconName: "align-horizontal-distribute-center"
-                        text: qsTr("Space evenly across")
-                        enabled: keymapEditor.selectedCount >= 3
-                        onClicked: keymapEditor.editor.distributeSelection(true)
+                    Item {
+                        width: 1
+                        height: Theme.space.sm
                     }
 
-                    ToolbarButton {
-                        iconName: "align-vertical-distribute-center"
-                        text: qsTr("Space evenly down")
-                        enabled: keymapEditor.selectedCount >= 3
-                        onClicked: keymapEditor.editor.distributeSelection(false)
+                    FieldLabel {
+                        text: qsTr("Distribute")
+                    }
+
+                    Row {
+                        spacing: Theme.space.xs
+
+                        Button {
+                            small: true
+                            iconName: "move"
+                            text: qsTr("Space evenly across")
+                            enabled: keymapEditor.selectedCount >= 3
+                            onClicked: keymapEditor.editor.distributeSelection(true)
+                        }
+
+                        Button {
+                            small: true
+                            iconName: "move"
+                            text: qsTr("Space evenly down")
+                            enabled: keymapEditor.selectedCount >= 3
+                            onClicked: keymapEditor.editor.distributeSelection(false)
+                        }
+                    }
+
+                    Item {
+                        width: 1
+                        height: Theme.space.sm
+                        visible: arrangeConflicts.visible
+                    }
+
+                    Column {
+                        id: arrangeConflicts
+
+                        readonly property var clashing: keymapEditor.keyRows.filter(
+                                                            row => keymapEditor.selectionSet[row.id] === true
+                                                                   && row.conflict === true)
+
+                        width: parent.width
+                        visible: clashing.length > 0
+                        topPadding: Theme.space.md
+                        spacing: Theme.space.xs + Theme.space.xxs
+
+                        Rectangle {
+                            width: parent.width
+                            height: Theme.size.stroke
+                            color: Theme.glass.divider
+                        }
+
+                        FieldLabel {
+                            text: qsTr("Conflicts")
+                        }
+
+                        InlineAlert {
+                            objectName: "arrangeConflict"
+                            width: parent.width
+                            tone: "bad"
+                            title: qsTr("%1 is bound to more than one key")
+                                       .arg(arrangeConflicts.clashing.map(row => row.name).join(qsTr(", ", "list separator")))
+                            actionText: qsTr("Select only these")
+                            onActionTriggered: keymapEditor.editor.selectConflicts()
+                        }
                     }
                 }
             }
         ]
+    }
+
+    component FieldLabel: Text {
+        textFormat: Text.PlainText
+        color: Theme.colors.textSecondary
+        font: Theme.type.capMedium.font
     }
 
     Loader {
@@ -2406,7 +2413,7 @@ Item {
         textFormat: Text.PlainText
         text: qsTr("Reading the logic…")
         color: Theme.colors.textTertiary
-        font.pixelSize: Theme.type.body.size
+        font: Theme.type.body.font
     }
 
     Connections {
@@ -2529,7 +2536,7 @@ Item {
         Rectangle {
             readonly property var marker: (keymapEditor.markers ?? []).find(each => each.id === capture.target) ?? null
             readonly property real reach: Math.max(marker !== null ? Math.max(marker.rx ?? 0, marker.ry ?? 0) : 0,
-                                                   Theme.size.keyHint / 2) + Theme.space.sm
+                                                   Theme.size.keyCap / 2) + Theme.space.sm
 
             objectName: "captureRing"
             x: capture.at.x - reach
@@ -2574,13 +2581,19 @@ Item {
         Rectangle {
             objectName: "capturePrompt"
             x: Math.max(0, Math.min(capture.at.x - width / 2, capture.width - width))
-            y: Math.max(0, Math.min(capture.at.y + Theme.size.keyHint / 2 + Theme.space.md, capture.height - height))
-            width: Math.min(promptRow.implicitWidth + Theme.space.md + Theme.space.xs, capture.width)
-            height: Theme.size.capsule
+            y: Math.max(0, Math.min(capture.at.y + Theme.size.keyCapLarge / 2 + Theme.space.sm + Theme.space.xxs,
+                                    capture.height - height))
+            width: Math.min(promptRow.implicitWidth + Theme.space.md + Theme.space.xs + Theme.space.xxs, capture.width)
+            height: Theme.size.bindCapsule
             radius: height / 2
-            color: Theme.colors.bgElevated
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.accent
+            color: Theme.glass.thick
+
+            Shadows {
+                z: -1
+                anchors.fill: parent
+                radius: parent.radius
+                specs: Theme.glass.floatShadow
+            }
 
             MouseArea {
                 anchors.fill: parent
@@ -2593,15 +2606,14 @@ Item {
 
                 x: Theme.space.md
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.space.sm
+                spacing: Theme.space.sm + Theme.space.xxs
 
                 Icon {
                     id: promptIcon
 
                     anchors.verticalCenter: parent.verticalCenter
                     name: "keyboard"
-                    size: Theme.size.iconSmall
-                    color: Theme.colors.accent
+                    color: Theme.colors.accentText
                 }
 
                 Text {
@@ -2610,10 +2622,10 @@ Item {
                                     - promptSkip.implicitWidth - 2 * promptRow.spacing)
                     textFormat: Text.PlainText
                     text: capture.swapping ? qsTr("Press a key to replace “%1”").arg(capture.label)
-                                           : qsTr("Press a key for “%1”").arg(capture.label)
+                                           : qsTr("Press a key to bind “%1”").arg(capture.label)
                     elide: Text.ElideRight
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
+                    font: Theme.type.label.font
                 }
 
                 Button {
@@ -2621,7 +2633,7 @@ Item {
 
                     objectName: "captureSkip"
                     anchors.verticalCenter: parent.verticalCenter
-                    small: true
+                    tiny: true
                     tone: "ghost"
                     focusPolicy: Qt.NoFocus
                     text: capture.replacing !== "" ? qsTr("Cancel") : qsTr("Skip")
@@ -2641,30 +2653,39 @@ Item {
         visible: item !== null
         x: at.x - width / 2
         y: at.y - height / 2
-        width: Theme.size.componentTile
-        height: width
-        radius: Theme.radius.lg
-        color: Theme.colors.bgElevated
-        border.width: Theme.size.focusRing
+        width: ghostRow.implicitWidth + 2 * (Theme.space.sm + Theme.space.xxs)
+        height: Theme.size.componentRow
+        radius: Theme.radius.componentTile
+        color: Theme.glass.thick
+        border.width: Theme.size.strokeBold
         border.color: Theme.colors.accent
 
-        Column {
+        Shadows {
+            z: -1
+            anchors.fill: parent
+            radius: ghost.radius
+            specs: Theme.glass.floatShadow
+        }
+
+        Row {
+            id: ghostRow
+
             anchors.centerIn: parent
-            spacing: keymapEditor.tileGap
+            spacing: Theme.space.sm + Theme.size.stroke
 
             Icon {
-                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.verticalCenter: parent.verticalCenter
                 name: ghost.item !== null ? ghost.item.icon : ""
-                size: Theme.size.iconLarge
-                color: Theme.colors.textPrimary
+                size: Theme.size.iconTile
+                color: Theme.colors.accentText
             }
 
             Text {
-                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
                 text: ghost.item !== null ? ghost.item.text : ""
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.caption.size
+                font: Theme.type.small.font
             }
         }
     }

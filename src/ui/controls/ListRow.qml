@@ -16,6 +16,8 @@ T.AbstractButton {
     property bool sideNav: false
     property bool tree: false
     property int depth: 0
+    property bool markerSlot: false
+    property color marker: "transparent"
     default property alias trailing: trailingRow.data
 
     implicitWidth: implicitContentWidth + leftPadding + rightPadding
@@ -44,6 +46,16 @@ T.AbstractButton {
             anchors.rightMargin: control.spacing
             anchors.verticalCenter: parent.verticalCenter
             spacing: control.spacing
+
+            Rectangle {
+                objectName: "marker"
+                anchors.verticalCenter: parent.verticalCenter
+                visible: control.markerSlot
+                width: Theme.size.conflictMark
+                height: width
+                radius: width / 2
+                color: control.marker
+            }
 
             Tile {
                 anchors.verticalCenter: parent.verticalCenter

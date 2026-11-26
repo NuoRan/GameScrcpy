@@ -10,21 +10,25 @@ Window {
 
     required property ProfileEditSession session
     readonly property KeymapEditor keymap: keymapLoader.item as KeymapEditor
-    readonly property int toolsRoom: root.keymap !== null ? root.keymap.toolsRoom : 0
+    readonly property rect area: root.keymap !== null ? root.keymap.view
+                                                      : Qt.rect(0, titleBarItem.height + Theme.size.workbenchBar,
+                                                                root.width, root.height - titleBarItem.height
+                                                                - Theme.size.workbenchBar)
     readonly property rect pictureRect: {
         if (!root.session.hasPicture || still.status !== Image.Ready)
-            return Qt.rect(area.x, area.y, area.width, area.height)
-        return Qt.rect(area.x + (area.width - still.paintedWidth) / 2, area.y + (area.height - still.paintedHeight) / 2,
+            return root.area
+        return Qt.rect(root.area.x + (root.area.width - still.paintedWidth) / 2,
+                       root.area.y + (root.area.height - still.paintedHeight) / 2,
                        still.paintedWidth, still.paintedHeight)
     }
 
     objectName: "profileEditWindow"
-    width: 1280
-    height: 800
-    minimumWidth: 960
-    minimumHeight: 600
+    width: Theme.size.editWindowWidth
+    height: Theme.size.editWindowHeight
+    minimumWidth: Theme.size.windowMinWidth
+    minimumHeight: Theme.size.windowMinHeight
     visible: false
-    title: qsTr("%1 — Edit key mapping").arg(root.session.profileName)
+    title: qsTr("%1 — Edit profile").arg(root.session.profileName)
     color: Theme.glass.base
 
     onClosing: close => {
@@ -58,54 +62,17 @@ Window {
         id: titleBarItem
 
         window: root
+        searchShown: false
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-
-        Row {
-            anchors.centerIn: parent
-            spacing: Theme.space.sm
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: text !== ""
-                textFormat: Text.PlainText
-                text: root.session.hasPicture ? root.session.pictureNote : ""
-                color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
-            }
-
-            Repeater {
-                model: root.session.phones
-
-                delegate: Button {
-                    required property var modelData
-
-                    objectName: "applyAloneTo"
-                    anchors.verticalCenter: parent.verticalCenter
-                    small: true
-                    iconName: "smartphone"
-                    text: qsTr("Apply to %1").arg(modelData.name)
-                    onClicked: {
-                        if (root.session.applyTo(modelData.serial))
-                            root.close()
-                    }
-                }
-            }
-        }
     }
 
     Item {
-        id: area
-
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: titleBarItem.bottom
-        anchors.bottom: parent.bottom
-        anchors.topMargin: Theme.size.workbenchBar
-        anchors.leftMargin: root.keymap !== null && root.keymap.libraryShown ? Theme.size.componentLibrary : 0
-        anchors.rightMargin: root.keymap !== null && root.keymap.trying ? 0 : Theme.size.workbenchSidebar
-        anchors.bottomMargin: root.toolsRoom
+        x: root.area.x
+        y: root.area.y
+        width: root.area.width
+        height: root.area.height
 
         Rectangle {
             anchors.fill: parent
@@ -140,6 +107,16 @@ Window {
         }
     }
 
+    Chip {
+        objectName: "aloneShotNote"
+        x: root.area.x + Theme.space.md + Theme.space.xxs
+        y: root.area.y + Theme.space.md + Theme.space.xxs
+        visible: root.session.hasPicture && root.session.pictureNote !== ""
+                 && !(root.keymap !== null && root.keymap.logicShown)
+        iconName: "image"
+        text: root.session.pictureNote
+    }
+
     Dialog {
         id: leaveDialog
 
@@ -169,7 +146,7 @@ Window {
                    ? qsTr("%n logic file(s) changed", "", leaveDialog.summary.logicFiles) : ""]
                   .filter(part => part !== "").join(" · ")
             color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.body.size
+            font: Theme.type.body.font
             wrapMode: Text.Wrap
         }
     }

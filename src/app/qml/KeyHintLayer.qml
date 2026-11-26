@@ -164,6 +164,15 @@ Item {
             opacity: spot.modelData.ghost === true ? Theme.disabledOpacity
                      : spot.modelData.dim === true ? hintLayer.dimmedOpacity : 1
 
+            CameraZone {
+                objectName: "cameraZone"
+                visible: (spot.type === "camera" || spot.type === "freeLook") && (spot.modelData.rx ?? 0) > 0
+                x: -(spot.modelData.rx ?? 0)
+                y: -(spot.modelData.ry ?? 0)
+                width: 2 * (spot.modelData.rx ?? 0)
+                height: 2 * (spot.modelData.ry ?? 0)
+            }
+
             Item {
                 objectName: "castRange"
                 visible: spot.modelData.castRx !== undefined && hintLayer.aiming[spot.modelData.control] === true
