@@ -4,6 +4,8 @@
 #include <gs/render/FrameSlot.h>
 #include <gs/script/Resources.h>
 
+#include "LogicUsage.h"
+
 #include <QByteArray>
 #include <QFileSystemWatcher>
 #include <QImage>
@@ -113,6 +115,8 @@ class VisionWorkbench final : public QObject
     Q_PROPERTY(QVariantList paths READ paths NOTIFY resourcesChanged FINAL)
     Q_PROPERTY(QVariantList colors READ colors NOTIFY resourcesChanged FINAL)
     Q_PROPERTY(QString selectedKind READ selectedKind NOTIFY selectionChanged FINAL)
+    Q_PROPERTY(int uses READ uses NOTIFY usesChanged FINAL)
+    Q_PROPERTY(int usedIn READ usedIn NOTIFY usesChanged FINAL)
     Q_PROPERTY(QString selectedName READ selectedName NOTIFY selectionChanged FINAL)
     Q_PROPERTY(QVariantMap selected READ selected NOTIFY selectionChanged FINAL)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY historyChanged FINAL)
@@ -127,6 +131,7 @@ class VisionWorkbench final : public QObject
     Q_PROPERTY(int requestCurrent READ requestCurrent NOTIFY requestCurrentChanged FINAL)
     Q_PROPERTY(bool requestAnswered READ requestAnswered NOTIFY requestChanged FINAL)
     Q_PROPERTY(int requestDoneCount READ requestDoneCount NOTIFY requestChanged FINAL)
+    Q_PROPERTY(gs::app::LogicUsage* usage READ usage CONSTANT FINAL)
 
 public:
     static constexpr std::size_t kMostUndo = 100;
@@ -172,6 +177,9 @@ public:
     [[nodiscard]] int requestCurrent() const noexcept { return m_requestCurrent; }
     [[nodiscard]] bool requestAnswered() const;
     [[nodiscard]] int requestDoneCount() const;
+    [[nodiscard]] LogicUsage* usage() noexcept { return &m_usage; }
+    [[nodiscard]] int uses() const noexcept { return m_uses; }
+    [[nodiscard]] int usedIn() const noexcept { return m_usedIn; }
     [[nodiscard]] QStringList existingOf(const QString& kind) const;
     void beginRequest(std::vector<VisionRequestItem> items, VisionRequestDone done);
     void abandonRequest();
@@ -222,6 +230,7 @@ signals:
     void phoneChanged();
     void resourcesChanged();
     void selectionChanged();
+    void usesChanged();
     void historyChanged();
     void resultsChanged();
     void pickChanged();
@@ -288,6 +297,8 @@ private:
     [[nodiscard]] QString pictureKey(const QByteArray& bytes) const;
     [[nodiscard]] QSize pictureSizeOf(const QByteArray& bytes) const;
 
+    void publishUses();
+
     VisionSetup m_setup;
     std::filesystem::path m_res;
     State m_state;
@@ -324,6 +335,9 @@ private:
     int m_revision = 0;
     std::set<QString> m_published;
     mutable std::map<QString, QSize> m_sizes;
+    int m_uses = 0;
+    int m_usedIn = 0;
+    LogicUsage m_usage;
 };
 
 }

@@ -2,6 +2,7 @@
 
 #include "BlueprintModel.h"
 #include "DebugRecord.h"
+#include "LogicUsage.h"
 #include "RecordingConvert.h"
 #include "ScriptHighlighter.h"
 #include "ScriptWorkbenchApi.h"
@@ -272,6 +273,7 @@ class ScriptWorkbench final : public QObject
     Q_PROPERTY(QVariantMap opening READ opening NOTIFY openingChanged FINAL)
     Q_PROPERTY(QVariantMap progress READ progress NOTIFY progressChanged FINAL)
     Q_PROPERTY(QVariantMap migration READ migration NOTIFY filesChanged FINAL)
+    Q_PROPERTY(gs::app::LogicUsage* usage READ usage CONSTANT FINAL)
 
 public:
     ScriptWorkbench(DeviceManager& devices, QString folder, QString name, QObject* parent = nullptr);
@@ -351,6 +353,7 @@ public:
     Q_INVOKABLE QVariantList folderFiles() const;
     Q_INVOKABLE QVariantMap migrationState() const;
     [[nodiscard]] QVariantMap migration() const;
+    [[nodiscard]] LogicUsage* usage() noexcept { return &m_usage; }
     Q_INVOKABLE void dismissMigrationNotice();
     Q_INVOKABLE QVariantMap migrate();
     Q_INVOKABLE QVariantMap undoMigration();
@@ -537,6 +540,7 @@ private:
     QString m_lastError;
     QImage m_thumbnail;
     ScriptConsoleModel m_console;
+    LogicUsage m_usage;
     QTimer m_live;
     QTimer m_recordClock;
     DebugRecord m_record;

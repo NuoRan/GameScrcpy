@@ -846,10 +846,13 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
     , m_name(std::move(name))
     , m_documents(this)
     , m_console(this)
+    , m_usage(m_folder)
 {
     m_settle.setInterval(kSettleMs);
     m_settle.setSingleShot(true); // source-rule-allow R9: a debounce; editors write a file in several steps
     connect(&m_settle, &QTimer::timeout, this, &ScriptWorkbench::settled);
+    m_usage.setTexts([this] { return openScriptTexts(); });
+    connect(this, &ScriptWorkbench::currentChanged, this, [this] { m_usage.setCurrentFile(currentPath()); });
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this] { m_settle.start(); });
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] { m_settle.start(); });
     m_checkDelay.setInterval(kCheckDelayMs);
@@ -2670,6 +2673,7 @@ void ScriptWorkbench::settled()
         }
     }
     watch();
+    m_usage.refresh();
     if (sources) {
         emit sourcesChanged();
         if (!m_runProblems.empty()) {
