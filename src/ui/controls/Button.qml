@@ -21,6 +21,9 @@ T.Button {
     property string joined
     property string toolTip
     property string shortcut
+    property bool showHover: false
+    property bool showFocus: false
+    readonly property bool lit: (control.hovered || control.showHover) && control.enabled
     readonly property bool raised: tone !== "ghost"
     readonly property bool iconOnly: text === ""
     readonly property int size: tiny ? Theme.size.buttonTiny : small ? Theme.size.buttonSmall : Theme.size.button
@@ -39,7 +42,7 @@ T.Button {
         case "danger":
             return Theme.colors.dangerText
         case "ghost":
-            return control.hovered && control.enabled ? Theme.colors.textPrimary : Theme.colors.textSecondary
+            return control.lit ? Theme.colors.textPrimary : Theme.colors.textSecondary
         }
         return Theme.colors.textPrimary
     }
@@ -50,11 +53,11 @@ T.Button {
             return Theme.colors.stateSelected
         switch (control.tone) {
         case "ghost":
-            return control.hovered && control.enabled ? Theme.colors.stateHover : "transparent"
+            return control.lit ? Theme.colors.stateHover : "transparent"
         case "primary":
             return Theme.glass.primary
         }
-        return control.hovered && control.enabled ? Theme.glass.controlHover : Theme.glass.control
+        return control.lit ? Theme.glass.controlHover : Theme.glass.control
     }
 
     implicitHeight: control.size
@@ -192,12 +195,12 @@ T.Button {
             anchors.fill: parent
             visible: control.raised && color.a > 0
             radius: face.radius
-            angleDegrees: 150
-            reach: 0.42
+            angleDegrees: Theme.glass.buttonGlintAngle
+            reach: Theme.glass.buttonGlintReach
         }
 
         FocusRing {
-            visible: control.visualFocus
+            visible: control.visualFocus || control.showFocus
             baseRadius: face.radius
         }
     }

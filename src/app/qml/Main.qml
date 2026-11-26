@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Dialogs
+import QtQuick.Layouts
 import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
@@ -9,10 +10,10 @@ import GameScrcpy.App
 Window {
     id: root
 
-    width: 1180
-    height: 760
-    minimumWidth: 880
-    minimumHeight: 560
+    width: Theme.size.windowWidth
+    height: Theme.size.windowHeight
+    minimumWidth: Theme.size.windowMinWidth
+    minimumHeight: Theme.size.windowMinHeight
     visible: false
     title: qsTr("GameScrcpy")
     color: Theme.glass.base
@@ -20,24 +21,19 @@ Window {
     AmbientBackdrop {
         id: ambience
 
-        readonly property Backdrop origin: Backdrops.forWindow(root)
-
         objectName: "mainAmbience"
         z: -1
         anchors.fill: parent
-        kind: origin !== null ? origin.kind : "studio"
-        source: origin !== null ? origin.url : ""
-        screenRect: origin !== null ? origin.monitor : Qt.rect(0, 0, 0, 0)
-        brightest: origin !== null ? origin.brightness : -1
     }
 
     property bool wasMaximized: false
+    property bool searchOpen: false
     property bool extensionsNoticeWanted: false
     property AiWindow assistantWindow: null
     readonly property bool narrow: root.width < Theme.size.narrowWindow
     readonly property int updateCount: Object.values(ExtensionUpdates.states)
                                              .filter(state => (state?.version ?? "") !== "").length
-    readonly property var pageNames: ["devices", "profiles", "tasks", "extensions", "settings"]
+    readonly property var pageNames: ["devices", "profiles", "tasks", "extensions", "settings", "help"]
     readonly property var extensionPages: ExtensionPanels.panels.filter(entry => entry.where === "page")
 
     onVisibilityChanged: {
@@ -156,25 +152,21 @@ Window {
     }
 
     function showHelp(topic: string) {
-        const pages = helpPage.parent.children
-        for (let i = 0; i < pages.length; ++i) {
-            if (pages[i] === helpPage) {
-                rail.currentIndex = i
-                break
-            }
-        }
+        rail.currentIndex = 5
         (helpPage.ensure() as HelpPage).open(topic)
+    }
+
+    function showSettings(section: string) {
+        SettingsCatalog.enterGlobal()
+        const settings = settingsPage.ensure() as SettingsPage
+        rail.currentIndex = 4
+        if (section !== "")
+            settings.open(section)
     }
 
     function showExtensionPage(entry: var) {
         extensionPage.entryId = entry.id
-        const pages = extensionPage.parent.children
-        for (let i = 0; i < pages.length; ++i) {
-            if (pages[i] === extensionPage) {
-                rail.currentIndex = i
-                break
-            }
-        }
+        rail.currentIndex = 6
     }
 
     function replayTour(key: string) {
@@ -323,6 +315,8 @@ Window {
         } else if (index === 4) {
             SettingsCatalog.enterGlobal()
             settingsPage.ensure()
+        } else if (index === 5) {
+            helpPage.ensure()
         }
         rail.currentIndex = index
     }
@@ -403,6 +397,11 @@ Window {
         property: "dark"
         value: AppSettings.theme === "system" ? Application.styleHints.colorScheme !== Qt.ColorScheme.Light
                                               : AppSettings.theme !== "light"
+    }
+    Binding {
+        target: Theme
+        property: "style"
+        value: AppSettings.style
     }
     Binding {
         target: Theme
@@ -582,6 +581,10 @@ Window {
         function onModulesFailed(name: string) {
             root.notify(qsTr("%1 failed three times within 10 seconds and was turned off").arg(name), "bad")
         }
+
+        function onExtensionsChanged() {
+            Qt.callLater(root.playWaitingTour)
+        }
     }
 
     Connections {
@@ -621,6 +624,13 @@ Window {
         function onExtensionStopped(name: string) {
             root.notify(qsTr("%1 stopped working three times within a minute and was turned off").arg(name), "bad")
         }
+
+        function onRebootRequested(serial: string, name: string, mode: int) {
+            rebootDialog.targetSerial = serial
+            rebootDialog.targetName = name
+            rebootDialog.mode = mode
+            rebootDialog.open()
+        }
     }
 
     Connections {
@@ -647,10 +657,7 @@ Window {
         target: AiAssistant
 
         function onSettingsWanted() {
-            SettingsCatalog.enterGlobal()
-            const settings = settingsPage.ensure() as SettingsPage
-            rail.currentIndex = 4
-            settings.open("assistant")
+            root.showSettings("assistant")
             root.bringForward()
         }
     }
@@ -673,19 +680,13 @@ Window {
         function onPageWanted(page: string, section: string) {
             if (page === "help") {
                 root.showHelp(section)
+            } else if (page === "settings") {
+                root.showSettings(section)
             } else {
                 const index = root.pageNames.indexOf(page)
                 if (index < 0)
                     return
-                if (page === "settings") {
-                    SettingsCatalog.enterGlobal()
-                    const settings = settingsPage.ensure() as SettingsPage
-                    rail.currentIndex = index
-                    if (section !== "")
-                        settings.open(section)
-                } else {
-                    rail.currentIndex = index
-                }
+                rail.currentIndex = index
             }
             root.bringForward()
         }
@@ -725,7 +726,7 @@ Window {
                 devicesPage.startPairing()
                 break
             case "app.about":
-                about.open()
+                root.showSettings("about")
                 break
             case "app.sponsor":
                 sponsorDialog.offer()
@@ -736,11 +737,13 @@ Window {
                                                                      : root.pageNames[rail.currentIndex] ?? ""))
                 break
             case "app.guide":
-                Qt.callLater(() => tourMenu.openAt(helpItem))
+                root.showHelp("tours")
                 break
             case "app.commandPalette":
-                commandPalette.open()
-                break
+                root.bringForward()
+                root.searchOpen = true
+                Qt.callLater(searchField.begin)
+                return
             case "app.assistant":
                 AiChats.toggle()
                 return
@@ -794,17 +797,6 @@ Window {
         }
     }
 
-    Connections {
-        target: DeviceManager
-
-        function onRebootRequested(serial: string, name: string, mode: int) {
-            rebootDialog.targetSerial = serial
-            rebootDialog.targetName = name
-            rebootDialog.mode = mode
-            rebootDialog.open()
-        }
-    }
-
     DeviceSettingsSheet {
         id: phoneSheet
     }
@@ -830,20 +822,21 @@ Window {
 
     TitleBar {
         id: titleBarItem
+
         window: root
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
+        searchShown: !root.narrow || root.searchOpen
 
         GlobalSearchField {
             id: searchField
 
-            anchors.centerIn: parent
-            compact: root.narrow
-            opacity: commandPalette.visible ? 0 : 1
-            width: compact ? implicitWidth : Math.max(Math.min(Theme.size.titleSearchWidth, parent.width),
-                                                      Math.min(Theme.size.titleSearchMin, parent.width))
-            onClicked: commandPalette.open()
+            anchors.fill: parent
+            onSearchingChanged: {
+                if (!searching)
+                    root.searchOpen = false
+            }
             Component.onCompleted: chrome.setHitTestVisible(searchField, true)
         }
     }
@@ -854,20 +847,20 @@ Window {
         anchors.left: parent.left
         anchors.top: titleBarItem.bottom
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: Theme.glass.islandGap
         width: implicitWidth
         compact: root.narrow
         model: [
-            { text: qsTr("Devices"), icon: "smartphone" },
+            { text: qsTr("Devices"), icon: "phone" },
             { text: qsTr("Profiles"), icon: "layers" },
             { text: qsTr("Tasks"), icon: "bot", dot: DeviceManager.taskRuns.length > 0 },
             { text: qsTr("Extensions"), icon: "puzzle", badge: root.updateCount > 0 ? String(root.updateCount) : "" },
-            { text: qsTr("Settings"), icon: "settings-2", bottom: true }
+            { text: qsTr("Help"), icon: "help", bottom: true, page: 5 },
+            { text: qsTr("Settings"), icon: "gear", bottom: true, page: 4 }
         ]
         onActivated: index => {
-            rail.currentIndex = index
             if (index === 4)
                 SettingsCatalog.enterGlobal()
+            rail.currentIndex = index
         }
 
         UiNavSection {
@@ -876,83 +869,23 @@ Window {
             pages: root.extensionPages
             currentId: extensionPage.entryId
             active: pageHost.current === extensionPage
-            maximumHeight: rail.availableHeight - rail.model.length * (Theme.size.navItemHeight + Theme.space.xs)
-                           - helpItem.height - Theme.space.xl
+            maximumHeight: rail.availableHeight - 6 * (Theme.size.railItemHeight + Theme.size.railGap)
             onPicked: entry => root.showExtensionPage(entry)
         }
-
-        NavItem {
-            id: helpItem
-
-            text: qsTr("Help")
-            iconName: "circle-help"
-            compact: root.narrow
-            current: pageHost.current === helpPage
-            onClicked: helpMenu.open()
-
-            Menu {
-                id: helpMenu
-
-                x: helpItem.width + Theme.space.xs
-                y: helpItem.height - height
-
-                CommandMenuItem { commandState: helpCommand }
-                CommandMenuItem { commandState: guideCommand }
-                CommandMenuItem { commandState: aboutCommand }
-                CommandMenuItem { commandState: sponsorCommand }
-            }
-
-            TourMenu {
-                id: tourMenu
-
-                x: helpItem.width + Theme.space.xs
-                y: helpItem.height - height
-                extensionTours: ExtensionHost.tours
-                chapters: root.tourNames()
-                seen: {
-                    const marks = {}
-                    for (const entry of HelpLibrary.tourDirectory)
-                        marks[entry.key] = entry.seen === true
-                    return marks
-                }
-                onChosen: key => root.replayTour(key)
-            }
-        }
     }
 
-    CommandState {
-        id: helpCommand
-
-        command: "app.help"
-    }
-
-    CommandState {
-        id: guideCommand
-
-        command: "app.guide"
-    }
-
-    CommandState {
-        id: aboutCommand
-
-        command: "app.about"
-    }
-
-    CommandState {
-        id: sponsorCommand
-
-        command: "app.sponsor"
-    }
-
-    ContentPanel {
+    GlassPanel {
         id: panel
 
+        objectName: "contentIsland"
         anchors.left: rail.right
         anchors.top: titleBarItem.bottom
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.rightMargin: Theme.glass.islandGap
-        anchors.bottomMargin: Theme.glass.islandGap
+        anchors.rightMargin: Theme.size.islandGap
+        anchors.bottomMargin: Theme.size.islandGap
+        level: GlassPanel.Island
+        clipped: true
 
         SettingsSaveBar {
             id: settingsSaveBar
@@ -1101,23 +1034,34 @@ Window {
             Qt.callLater(root.confirmPackage, found[0])
         }
 
-        Rectangle {
+        Item {
             anchors.fill: parent
             visible: packageDrop.containsDrag
-            topLeftRadius: Theme.radius.xl
-            color: Theme.colors.bgFrosted
-            border.width: Theme.size.focusRing
-            border.color: Theme.colors.accentLine
+
+            GlassPanel {
+                anchors.fill: parent
+                level: GlassPanel.Thick
+                outlined: false
+                radius: Theme.radius.xl
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: Theme.radius.xl
+                color: "transparent"
+                border.width: Theme.size.focusRing
+                border.color: Theme.colors.accent
+            }
 
             Column {
                 anchors.centerIn: parent
-                spacing: Theme.space.lg
+                spacing: Theme.space.md
 
-                Icon {
+                Tile {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    name: packageDrop.profiles ? "keyboard" : "puzzle"
-                    size: Theme.size.iconHero
-                    color: Theme.colors.accentText
+                    huge: true
+                    tone: "accent"
+                    iconName: packageDrop.profiles ? "keyboard" : "puzzle"
                 }
 
                 Text {
@@ -1125,8 +1069,7 @@ Window {
                     textFormat: Text.PlainText
                     text: packageDrop.profiles ? qsTr("Drop to import the profile") : qsTr("Drop to install the extension")
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.subtitle.size
-                    font.weight: Theme.type.subtitle.weight
+                    font: Theme.type.sub.font
                 }
             }
         }
@@ -1134,6 +1077,8 @@ Window {
 
     CommandPalette {
         id: commandPalette
+
+        field: searchField
     }
 
     Connections {
@@ -1161,6 +1106,76 @@ Window {
         }
     }
 
+    component CloseChoice: T.AbstractButton {
+        id: choice
+
+        property string iconName
+        property string note
+
+        implicitHeight: choiceColumn.implicitHeight + 2 * Theme.space.lg
+        hoverEnabled: true
+        Accessible.name: choice.text
+        Accessible.description: choice.note
+
+        background: Item {
+            GlassPanel {
+                anchors.fill: parent
+                level: GlassPanel.Card
+                radius: Theme.radius.option
+                glinted: false
+                hovered: choice.hovered
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: -Theme.size.strokeBold
+                visible: choice.hovered
+                radius: Theme.radius.option + Theme.size.strokeBold
+                color: "transparent"
+                border.width: Theme.size.strokeBold
+                border.color: Theme.colors.strokeStrong
+            }
+
+            FocusRing {
+                visible: choice.visualFocus
+                baseRadius: Theme.radius.option
+            }
+        }
+
+        contentItem: Item {
+            Column {
+                id: choiceColumn
+
+                x: Theme.space.lg
+                y: Theme.space.lg
+                width: parent.width - 2 * Theme.space.lg
+                spacing: Theme.space.sm
+
+                Tile {
+                    large: true
+                    iconName: choice.iconName
+                }
+
+                Text {
+                    width: parent.width
+                    textFormat: Text.PlainText
+                    text: choice.text
+                    color: Theme.colors.textPrimary
+                    font: Theme.type.labelLarge.font
+                }
+
+                Text {
+                    width: parent.width
+                    textFormat: Text.PlainText
+                    text: choice.note
+                    wrapMode: Text.Wrap
+                    color: Theme.colors.textTertiary
+                    font: Theme.type.cap.font
+                }
+            }
+        }
+    }
+
     Dialog {
         id: closeWindowDialog
 
@@ -1178,7 +1193,9 @@ Window {
         }
 
         objectName: "closeWindowDialog"
+        implicitWidth: Theme.size.closeDialogWidth
         iconName: "power"
+        tone: "slate"
         title: qsTr("Close the main window")
         subtitle: [DeviceManager.mirroringCount > 0 ? qsTr("%n phone(s) mirroring", "", DeviceManager.mirroringCount) : "",
                    DeviceManager.taskRuns.length > 0 ? qsTr("%n task(s) running", "", DeviceManager.taskRuns.length) : ""]
@@ -1188,7 +1205,7 @@ Window {
 
         Column {
             width: parent.width
-            spacing: Theme.space.md
+            spacing: Theme.space.md + Theme.space.xxs
 
             Row {
                 width: parent.width
@@ -1223,93 +1240,60 @@ Window {
         }
     }
 
-    component CloseChoice: T.AbstractButton {
-        id: choice
-
-        property string iconName
-        property string note
-
-        implicitHeight: choiceColumn.implicitHeight + 2 * Theme.space.md
-        hoverEnabled: true
-        Accessible.name: choice.text
-        Accessible.description: choice.note
-
-        background: GlassPanel {
-            level: GlassPanel.Card
-            radius: Theme.radius.lg
-            hovered: choice.hovered
-
-            FocusRing {
-                visible: choice.visualFocus
-                baseRadius: Theme.radius.lg
-            }
-        }
-
-        contentItem: Item {
-            Column {
-                id: choiceColumn
-
-                x: Theme.space.md
-                y: Theme.space.md
-                width: parent.width - 2 * Theme.space.md
-                spacing: Theme.space.sm
-
-                Tile {
-                    iconName: choice.iconName
-                }
-
-                Text {
-                    width: parent.width
-                    textFormat: Text.PlainText
-                    text: choice.text
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Font.DemiBold
-                }
-
-                Text {
-                    width: parent.width
-                    textFormat: Text.PlainText
-                    text: choice.note
-                    wrapMode: Text.Wrap
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                }
-            }
-        }
-    }
-
     Dialog {
         id: updateDialog
 
         readonly property var offer: Notifications.pendingUpdate
+        readonly property var changes: (updateDialog.offer.note ?? "").split("\n").map(line => line.trim())
+                                                                      .filter(line => line !== "")
 
         objectName: "appUpdateDialog"
-        iconName: "download"
-        tone: "orange"
-        title: qsTr("GameScrcpy %1 is out").arg(updateDialog.offer.version ?? "")
+        implicitWidth: Theme.size.updateDialogWidth
+        iconName: "down"
+        tone: "azure"
+        title: qsTr("Version %1").arg(updateDialog.offer.version ?? "")
         subtitle: qsTr("You have %1").arg(AppInfo.version)
         acceptText: qsTr("Download")
         rejectText: qsTr("Later")
-        alternativeText: qsTr("Skip this version")
+        alternativeText: qsTr("Release notes")
+        alternativeIcon: "ext"
+        alternativeCloses: false
         onAccepted: {
             AppUpdates.download(updateDialog.offer.url ?? "")
             Notifications.dismissUpdate()
         }
         onRejected: Notifications.dismissUpdate()
-        onAlternativeChosen: {
-            AppUpdates.skip(updateDialog.offer.version ?? "")
-            Notifications.dismissUpdate()
-        }
+        onAlternativeChosen: Qt.openUrlExternally(updateDialog.offer.url ?? "")
 
-        Text {
-            width: updateDialog.availableWidth
-            visible: text !== ""
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            text: updateDialog.offer.note ?? ""
-            color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.body.size
+        Column {
+            width: parent.width
+            spacing: Theme.space.xs + Theme.space.xxs
+
+            Repeater {
+                model: updateDialog.changes
+
+                delegate: Row {
+                    required property string modelData
+
+                    spacing: Theme.space.sm
+
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "check"
+                        color: Theme.colors.successText
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: updateDialog.availableWidth - Theme.size.icon - Theme.space.sm
+                        textFormat: Text.PlainText
+                        text: modelData
+                        wrapMode: Text.Wrap
+                        color: Theme.colors.textPrimary
+                        font: Theme.type.text13.font
+                    }
+                }
+            }
         }
     }
 
@@ -1317,61 +1301,9 @@ Window {
         target: Notifications
 
         function onPendingUpdateChanged() {
-            if ((Notifications.pendingUpdate.version ?? "") !== "" && !updateDialog.visible)
+            if ((Notifications.pendingUpdate.version ?? "") !== "" && !updateDialog.visible
+                    && DeviceManager.mirroringCount === 0)
                 updateDialog.open()
-        }
-    }
-
-    Dialog {
-        id: about
-
-        title: qsTr("About GameScrcpy")
-        acceptText: qsTr("Close")
-        rejectText: ""
-        alternativeText: qsTr("Sponsor")
-        onAlternativeChosen: Qt.openUrlExternally(AppInfo.sponsorUrl)
-
-        Column {
-            width: parent.width
-            spacing: Theme.space.sm
-
-            Text {
-                width: parent.width
-                textFormat: Text.PlainText
-                text: qsTr("Version %1 · %2").arg(AppInfo.version).arg(AppInfo.revision)
-                color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.body.size
-            }
-
-            Text {
-                width: parent.width
-                textFormat: Text.PlainText
-                text: qsTr("Android mirroring, key mapping and automation for Windows. Open source under the Apache License 2.0.")
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.body.size
-                wrapMode: Text.Wrap
-            }
-
-            Row {
-                spacing: Theme.space.sm
-
-                Button {
-                    objectName: "aboutAuthor"
-                    tone: "ghost"
-                    text: qsTr("Author on Bilibili")
-                    onClicked: Qt.openUrlExternally(AppInfo.authorUrl)
-                }
-
-                Button {
-                    objectName: "aboutTerms"
-                    tone: "ghost"
-                    text: qsTr("Terms of use")
-                    onClicked: {
-                        about.close()
-                        Commands.trigger("app.help", "disclaimer")
-                    }
-                }
-            }
         }
     }
 
@@ -1399,13 +1331,17 @@ Window {
     Dialog {
         id: rebootDialog
 
-        objectName: "rebootDialog"
         property string targetSerial
         property string targetName
         property int mode: 0
+
+        objectName: "rebootDialog"
+        iconName: "power"
+        tone: "danger"
         title: rebootDialog.mode === 0 ? qsTr("Restart %1?").arg(targetName)
                : rebootDialog.mode === 1 ? qsTr("Restart %1 into recovery?").arg(targetName)
                                          : qsTr("Restart %1 into the bootloader?").arg(targetName)
+        subtitle: rebootDialog.targetName
         acceptText: qsTr("Restart")
         danger: true
 
@@ -1418,7 +1354,9 @@ Window {
                     ? qsTr("The phone will restart into recovery; the picture stops until it is back on adb.")
                     : qsTr("The phone will restart into the bootloader; the picture stops until it is back on adb.")
             color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.body.size
+            font: Theme.type.body.font
+            lineHeightMode: Text.FixedHeight
+            lineHeight: Theme.type.body.lineHeight
         }
 
         onAccepted: DeviceManager.reboot(rebootDialog.targetSerial, rebootDialog.mode)
@@ -1470,7 +1408,7 @@ Window {
 
         objectName: "linkDownload"
         y: parent ? parent.height - height - Theme.space.xxl - (toast.visible ? toast.height + Theme.space.sm : 0) : 0
-        tone: "info"
+        iconName: "down"
         text: ExtensionLinks.progress >= 0
               ? qsTr("Downloading an extension from %1 · %2%").arg(ExtensionLinks.source)
                                                               .arg(Math.round(ExtensionLinks.progress * 100))
@@ -1485,6 +1423,7 @@ Window {
         property string extensionId
 
         y: parent ? parent.height - height - Theme.space.xxl - (toast.visible ? toast.height + Theme.space.sm : 0) : 0
+        iconName: "gauge"
         actionText: qsTr("Turn off")
         onActionTriggered: ExtensionHost.enable(budgetToast.extensionId, false)
     }
@@ -1497,9 +1436,7 @@ Window {
 
         objectName: "undoNotice"
         y: parent ? parent.height - height - Theme.space.xxl - (toast.visible ? toast.height + Theme.space.sm : 0) : 0
-        tone: "info"
-        capsule: true
-        iconName: "undo-2"
+        iconName: "undo"
         actionText: qsTr("Undo")
         actionDuration: Theme.motion.undoStay
         onActionTriggered: {
@@ -1524,6 +1461,7 @@ Window {
                 return
             undoToast.acted = false
             undoToast.undoId = latest.id
+            undoToast.iconName = latest.kind === "delete" || latest.kind === "clear-task-history" ? "trash" : "reset"
             undoToast.text = latest.text ?? ""
             undoToast.open()
         }
@@ -1535,6 +1473,8 @@ Window {
         objectName: "crashNotice"
         y: parent ? parent.height - height - Theme.space.xxl - (toast.visible ? toast.height + Theme.space.sm : 0) : 0
         tone: "warn"
+        iconName: "alert"
+        closable: true
         text: qsTr("GameScrcpy closed unexpectedly last time.")
         actionText: qsTr("Export diagnostics…")
         onActionTriggered: root.exportDiagnostics()
@@ -1604,14 +1544,6 @@ Window {
         steps: root.welcomeSteps()
         startWhen: AppSettings.welcomeTourDue && AppSettings.disclaimerShown && AppSettings.setupGuideShown
         onPageWanted: index => root.showTourPage(index)
-    }
-
-    Connections {
-        target: ExtensionHost
-
-        function onExtensionsChanged() {
-            Qt.callLater(root.playWaitingTour)
-        }
     }
 
     Connections {

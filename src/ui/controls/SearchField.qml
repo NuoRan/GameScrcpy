@@ -10,6 +10,7 @@ T.TextField {
 
     property string shortcut
     property bool dense: false
+    property bool showFocus: false
     readonly property var shortcutKeys: control.shortcut === "" ? [] : control.shortcut.split("+")
 
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
@@ -35,7 +36,7 @@ T.TextField {
 
     background: FieldFrame {
         implicitWidth: Theme.size.fieldWidth
-        focused: control.activeFocus
+        focused: control.activeFocus || control.showFocus
         hovered: control.hovered
     }
 

@@ -7,22 +7,25 @@ Item {
 
     required property Window window
     property string caption: titleBar.window.title
+    property bool searchShown: true
     default property alias center: middle.data
 
     readonly property Item minimizeButton: minimizeCaption
     readonly property Item maximizeButton: maximizeCaption
     readonly property Item closeButton: closeCaption
-    readonly property real middleWidth: Math.max(0, width - 2 * Math.max(lead.width, captions.width) - 2 * Theme.space.lg)
+    readonly property real side: Math.max(lead.implicitWidth, captions.width)
+    readonly property real middleWidth: Math.max(Theme.size.searchMin,
+                                                 Math.min(Theme.size.searchMax,
+                                                          width - Theme.size.titleLeft - 2 * side))
 
     implicitHeight: Theme.size.titleBar
 
     Row {
         id: lead
 
-        anchors.left: parent.left
-        anchors.leftMargin: Theme.space.md + Theme.space.xxs
+        x: Theme.size.titleLeft
         anchors.verticalCenter: parent.verticalCenter
-        spacing: Theme.space.sm
+        spacing: Theme.space.sm + Theme.size.stroke
 
         Logo {
             anchors.verticalCenter: parent.verticalCenter
@@ -31,23 +34,23 @@ Item {
         Text {
             objectName: "windowCaption"
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, Math.max(0, captions.x - lead.x - Theme.size.logo - Theme.space.x3l))
+            width: Math.min(implicitWidth, Math.max(0, middle.x - lead.x - Theme.size.logo - Theme.space.xl))
             textFormat: Text.PlainText
             text: titleBar.caption
             elide: Text.ElideRight
             color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.caption.size
-            font.weight: Font.DemiBold
+            font: Theme.type.smallStrong.font
         }
     }
 
     Item {
         id: middle
 
-        anchors.horizontalCenter: parent.horizontalCenter
+        visible: titleBar.searchShown
+        x: Theme.size.titleLeft + (titleBar.width - Theme.size.titleLeft - width) / 2
         anchors.verticalCenter: parent.verticalCenter
         width: titleBar.middleWidth
-        height: parent.height
+        height: Theme.size.searchHeight
     }
 
     Row {
@@ -59,14 +62,16 @@ Item {
 
         CaptionButton {
             id: minimizeCaption
-            glyph: "\uE921"
+
+            iconName: "minus"
             description: qsTr("Minimize")
             onClicked: titleBar.window.showMinimized()
         }
 
         CaptionButton {
             id: maximizeCaption
-            glyph: titleBar.window.visibility === Window.Maximized ? "\uE923" : "\uE922"
+
+            iconName: "stop"
             description: titleBar.window.visibility === Window.Maximized ? qsTr("Restore") : qsTr("Maximize")
             onClicked: {
                 if (titleBar.window.visibility === Window.Maximized)
@@ -78,7 +83,8 @@ Item {
 
         CaptionButton {
             id: closeCaption
-            glyph: "\uE8BB"
+
+            iconName: "x"
             destructive: true
             description: qsTr("Close")
             onClicked: titleBar.window.close()

@@ -24,6 +24,7 @@ QtObject {
     final readonly property TextStyle body: TextStyle { family: type.family; size: 14; lineHeight: 20 }
     final readonly property TextStyle lead: TextStyle { family: type.family; size: 15; lineHeight: 25 }
     final readonly property TextStyle label: TextStyle { family: type.family; size: 13; lineHeight: 18; weight: Font.Medium }
+    final readonly property TextStyle labelLarge: TextStyle { family: type.family; size: 14; lineHeight: 18; weight: Font.Medium }
     final readonly property TextStyle text13: TextStyle { family: type.family; size: 13; lineHeight: 18 }
     final readonly property TextStyle strong13: TextStyle { family: type.family; size: 13; lineHeight: 18; weight: Font.DemiBold }
     final readonly property TextStyle small: TextStyle { family: type.family; size: 12.5; lineHeight: 18 }
@@ -37,6 +38,7 @@ QtObject {
     final readonly property TextStyle tinyMedium: TextStyle { family: type.family; size: 11.5; lineHeight: 14; weight: Font.Medium }
     final readonly property TextStyle tinyStrong: TextStyle { family: type.family; size: 11.5; lineHeight: 16; weight: Font.DemiBold }
     final readonly property TextStyle micro: TextStyle { family: type.family; size: 11; lineHeight: 14; weight: Font.DemiBold; tracking: 0.22 }
+    final readonly property TextStyle docLabel: TextStyle { family: type.family; size: 11; lineHeight: 14; weight: Font.DemiBold; tracking: 0.33 }
     final readonly property TextStyle eleven: TextStyle { family: type.family; size: 11; lineHeight: 14 }
     final readonly property TextStyle elevenMedium: TextStyle { family: type.family; size: 11; lineHeight: 14; weight: Font.Medium }
     final readonly property TextStyle mark: TextStyle { family: type.family; size: 10.5; lineHeight: 14 }

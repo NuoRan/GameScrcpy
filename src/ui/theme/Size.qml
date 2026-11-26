@@ -21,6 +21,12 @@ QtObject {
     final readonly property real iconStrokeCheck: 2.6
 
     final readonly property int titleBar: 44
+    final readonly property int windowWidth: 1200
+    final readonly property int windowHeight: 760
+    final readonly property int windowMinWidth: 920
+    final readonly property int windowMinHeight: 680
+    final readonly property int closeDialogWidth: 600
+    final readonly property int updateDialogWidth: 520
     final readonly property int captionButton: 46
     final readonly property int searchHeight: 30
     final readonly property int searchMin: 260
@@ -231,4 +237,5 @@ QtObject {
     final readonly property int qr: 168
     final readonly property int fileRow: 38
     final readonly property int phoneBezel: 9
+    final readonly property int galleryWidth: 1280
 }

@@ -11,9 +11,9 @@ T.Control {
     property int currentIndex: 0
     property bool compact: false
     default property alias footer: footerItems.data
-    readonly property var topEntries: control.model.map((entry, page) => ({ entry: entry, page: page }))
+    readonly property var topEntries: control.model.map((entry, page) => ({ entry: entry, page: entry.page ?? page }))
                                                    .filter(item => !(item.entry.bottom ?? false))
-    readonly property var bottomEntries: control.model.map((entry, page) => ({ entry: entry, page: page }))
+    readonly property var bottomEntries: control.model.map((entry, page) => ({ entry: entry, page: entry.page ?? page }))
                                                       .filter(item => item.entry.bottom ?? false)
     readonly property Item currentItem: {
         for (const column of [topItems, bottomPages]) {
@@ -29,7 +29,8 @@ T.Control {
     signal activated(int index)
 
     function select(index: int) {
-        const page = Math.max(0, Math.min(index, control.model.length - 1))
+        const pages = control.model.map((entry, page) => entry.page ?? page)
+        const page = Math.max(Math.min(...pages), Math.min(index, Math.max(...pages)))
         if (page === currentIndex)
             return
         activated(page)

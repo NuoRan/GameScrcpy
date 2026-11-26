@@ -75,7 +75,6 @@ QtObject {
     final readonly property Glass glass: Glass {
         dark: theme.dark
         solid: theme.reducedTransparency
-        style: theme.style
         accent: theme.colors.accent
     }
     final readonly property Typography type: Typography {}

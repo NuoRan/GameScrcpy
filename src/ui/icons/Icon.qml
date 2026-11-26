@@ -47,9 +47,11 @@ Item {
         }
 
         ShapePath {
-            strokeColor: "transparent"
-            strokeWidth: -1
+            strokeColor: icon.filled ? "transparent" : icon.color
+            strokeWidth: icon.filled ? -1 : icon.stroke
             fillColor: icon.color
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
 
             PathSvg {
                 path: icon.drawing.f ?? ""

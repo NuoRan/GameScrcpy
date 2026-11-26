@@ -1,10 +1,11 @@
 import QtQuick
 import GameScrcpy.Theme
+import GameScrcpy.Icons
 
 Item {
     id: button
 
-    required property string glyph
+    required property string iconName
     property bool destructive: false
     property string description
 
@@ -23,30 +24,22 @@ Item {
             if (!mouse.containsMouse)
                 return "transparent"
             if (button.destructive)
-                return mouse.pressed ? Theme.colors.dangerText : Theme.colors.danger
+                return mouse.pressed ? Theme.glass.closePress : Theme.glass.closeHover
             return mouse.pressed ? Theme.colors.statePress : Theme.colors.stateHover
-        }
-
-        Behavior on color {
-            ColorAnimation {
-                duration: Theme.motion.fast
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.motion.standard
-            }
         }
     }
 
-    Text {
+    Icon {
         anchors.centerIn: parent
-        textFormat: Text.PlainText
-        text: button.glyph
-        font.family: Theme.type.iconFamily
-        font.pixelSize: Theme.type.captionGlyph.size
+        name: button.iconName
+        size: Theme.size.iconSmall
+        stroke: Theme.size.iconStrokeThin
         color: button.destructive && mouse.containsMouse ? Theme.colors.knob : Theme.colors.textSecondary
     }
 
     MouseArea {
         id: mouse
+
         anchors.fill: parent
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton

@@ -1,79 +1,110 @@
 import QtQuick
-import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
 
-T.AbstractButton {
-    id: control
+FocusScope {
+    id: field
 
     property bool compact: false
+    property alias text: input.text
+    readonly property alias input: input
+    readonly property bool searching: input.activeFocus
+    readonly property string placeholderText: qsTr("Search commands, settings, profiles and phones")
+
+    signal opened()
+    signal keyPressed(var event)
+
+    function begin() {
+        input.forceActiveFocus(Qt.ShortcutFocusReason)
+        field.opened()
+    }
 
     objectName: "globalSearchField"
-    implicitHeight: Theme.size.titleSearch
-    implicitWidth: compact ? Theme.size.titleSearch : Theme.size.titleSearchWidth
-    hoverEnabled: true
-    focusPolicy: Qt.NoFocus
-    text: qsTr("Search commands, settings, profiles and phones")
+    implicitHeight: Theme.size.searchHeight
+    implicitWidth: compact ? Theme.size.searchHeight : Theme.size.searchMax
+    activeFocusOnTab: false
 
-    Accessible.role: Accessible.Button
-    Accessible.name: control.text
+    Accessible.role: Accessible.EditableText
+    Accessible.name: field.placeholderText
+    Accessible.searchEdit: true
 
-    background: Rectangle {
+    Rectangle {
+        anchors.fill: parent
         radius: Theme.radius.md
-        color: control.compact ? "transparent" : Theme.glass.well
-        border.width: control.compact ? 0 : Theme.size.stroke
+        color: field.compact ? (hover.hovered ? Theme.colors.stateHover : "transparent") : Theme.glass.well
+        border.width: field.compact ? 0 : Theme.size.stroke
         border.color: Theme.glass.wellStroke
+    }
 
-        StateLayer {
+    HoverHandler {
+        id: hover
+
+        cursorShape: field.compact ? Qt.PointingHandCursor : Qt.IBeamCursor
+    }
+
+    TapHandler {
+        onTapped: field.begin()
+    }
+
+    Icon {
+        id: lens
+
+        x: field.compact ? (field.width - width) / 2 : Theme.size.searchLeft
+        anchors.verticalCenter: parent.verticalCenter
+        name: "search"
+        color: Theme.colors.textTertiary
+    }
+
+    TextInput {
+        id: input
+
+        objectName: "globalSearchInput"
+        visible: !field.compact
+        anchors.left: lens.right
+        anchors.leftMargin: Theme.space.sm
+        anchors.right: keys.visible ? keys.left : parent.right
+        anchors.rightMargin: keys.visible ? Theme.space.sm : Theme.size.searchRight
+        anchors.verticalCenter: parent.verticalCenter
+        clip: true
+        color: Theme.colors.textTertiary
+        selectionColor: Theme.colors.accentLine
+        selectedTextColor: Theme.colors.textPrimary
+        font: Theme.type.small.font
+        selectByMouse: true
+        onActiveFocusChanged: {
+            if (activeFocus)
+                field.opened()
+        }
+        Keys.onPressed: event => field.keyPressed(event)
+
+        Text {
             anchors.fill: parent
-            radius: parent.radius
-            hovered: control.hovered
-            pressed: control.down
+            visible: input.length === 0 && input.preeditText === ""
+            textFormat: Text.PlainText
+            text: field.placeholderText
+            font: input.font
+            color: Theme.colors.textTertiary
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
         }
     }
 
-    contentItem: Item {
-        Icon {
-            id: lens
+    Row {
+        id: keys
 
-            x: control.compact ? (parent.width - width) / 2 : Theme.space.md - Theme.space.xxs
-            anchors.verticalCenter: parent.verticalCenter
-            name: "search"
-            size: Theme.size.iconSmall
-            color: Theme.colors.textTertiary
+        anchors.right: parent.right
+        anchors.rightMargin: Theme.size.searchRight
+        anchors.verticalCenter: parent.verticalCenter
+        visible: !field.compact && input.length === 0
+        spacing: Theme.size.kbdGap
+
+        Keycap {
+            text: "Ctrl"
         }
 
-        Text {
-            anchors.left: lens.right
-            anchors.leftMargin: Theme.space.sm
-            anchors.right: keys.left
-            anchors.rightMargin: Theme.space.sm
-            anchors.verticalCenter: parent.verticalCenter
-            visible: !control.compact
-            textFormat: Text.PlainText
-            text: control.text
-            elide: Text.ElideRight
-            color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.caption.size
-        }
-
-        Row {
-            id: keys
-
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.space.xs + Theme.space.xxs
-            anchors.verticalCenter: parent.verticalCenter
-            visible: !control.compact
-            spacing: Theme.space.xxs
-
-            Keycap {
-                text: "Ctrl"
-            }
-
-            Keycap {
-                text: "K"
-            }
+        Keycap {
+            text: "K"
         }
     }
 }

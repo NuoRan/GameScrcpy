@@ -5,15 +5,21 @@ QtObject {
 
     property bool dark: true
     property bool solid: false
-    property string style: "blue"
     property color accent: "#FF6B3D"
 
     final readonly property color base: dark ? "#0B0C10" : "#E9ECF1"
-    final readonly property color island: solid ? islandSolid : (dark ? "#7512131A" : "#8FFFFFFF")
+    final readonly property color island: solid ? islandSolid : islandClear
+    final readonly property color islandClear: dark ? "#7512131A" : "#8FFFFFFF"
     final readonly property color islandSolid: dark ? "#16171C" : "#F3F4F7"
-    final readonly property color card: solid ? (dark ? "#1F2026" : "#FFFFFF") : (dark ? "#0DFFFFFF" : "#ADFFFFFF")
-    final readonly property color cardHover: solid ? (dark ? "#25262D" : "#FFFFFF") : (dark ? "#15FFFFFF" : "#E0FFFFFF")
-    final readonly property color thick: solid ? (dark ? "#24262D" : "#FFFFFF") : (dark ? "#E61E2028" : "#F0FBFCFD")
+    final readonly property color card: solid ? cardSolid : cardClear
+    final readonly property color cardClear: dark ? "#0DFFFFFF" : "#ADFFFFFF"
+    final readonly property color cardSolid: dark ? "#1F2026" : "#FFFFFF"
+    final readonly property color cardHover: solid ? cardHoverSolid : cardHoverClear
+    final readonly property color cardHoverClear: dark ? "#15FFFFFF" : "#E0FFFFFF"
+    final readonly property color cardHoverSolid: dark ? "#25262D" : "#FFFFFF"
+    final readonly property color thick: solid ? thickSolid : thickClear
+    final readonly property color thickClear: dark ? "#E61E2028" : "#F0FBFCFD"
+    final readonly property color thickSolid: dark ? "#24262D" : "#FFFFFF"
     final readonly property color control: dark ? "#11FFFFFF" : "#CCFFFFFF"
     final readonly property color controlHover: dark ? "#1AFFFFFF" : "#FFFFFFFF"
     final readonly property color primary: dark ? "#17FFFFFF" : "#EBFFFFFF"
@@ -54,6 +60,8 @@ QtObject {
     final readonly property color focusGlow: Qt.rgba(accent.r, accent.g, accent.b, 0.22)
     final readonly property color spinnerTrack: Qt.rgba(accent.r, accent.g, accent.b, 0.25)
     final readonly property color dangerGlow: "#29FF5A5F"
+    final readonly property color closeHover: "#C42B1C"
+    final readonly property color closePress: "#B22A1C"
     final readonly property color bannerWarn: "#1AFFB020"
     final readonly property color pillOk: "#1F3DDC97"
     final readonly property color pillWarn: "#21FFB020"
@@ -118,11 +126,12 @@ QtObject {
         dark: { color: "#0A0B0F", stops: [[0, 0.68], [0.5, 0.65], [1, 0.72]] },
         light: { color: "#F0F3F8", stops: [[0, 0.66], [0.5, 0.60], [1, 0.70]] }
     })
-    final readonly property string backdropTheme: dark ? "dark" : "light"
-    final readonly property var backdropPalette: backdropPalettes[style === "neutral" ? "neutral-" + backdropTheme : "blue"]
-    final readonly property var backdropShade: style === "neutral" ? null : backdropShades[backdropTheme]
 
     final readonly property real thickBlur: 24
+    final readonly property real glintAngle: 140
+    final readonly property real glintReach: 0.34
+    final readonly property real buttonGlintAngle: 150
+    final readonly property real buttonGlintReach: 0.42
     final readonly property real statusBlur: 20
     final readonly property real hintBlur: 10
     final readonly property color recordingHalo: "#4DFF5A5F"
@@ -150,6 +159,7 @@ QtObject {
     final readonly property var keyCapShadow: [shadow("#99000000", 0, 4, 10, -4)]
     final readonly property var keyCapSelectedGlow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.7), 0, 0, 18, -2)]
     final readonly property var joySelectedGlow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.6), 0, 0, 22, -4)]
+    final readonly property var aiBubbleGlow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.55), 0, 0, 24, -6)]
     final readonly property color conflictRing: "#80000000"
     final readonly property color grip: "#E01A1C24"
     final readonly property color gripEdge: "#1FFFFFFF"

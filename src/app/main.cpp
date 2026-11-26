@@ -486,6 +486,10 @@ int main(int argc, char* argv[])
     parser.addOption(smokeTest);
     const QCommandLineOption gallery(u"gallery"_s, u"Show the component gallery instead of the main window."_s);
     parser.addOption(gallery);
+    const QCommandLineOption galleryScreen(u"gallery-screen"_s,
+                                           u"Open the component gallery on the given mockup screen, such as SY2.1."_s,
+                                           u"screen"_s);
+    parser.addOption(galleryScreen);
     const QCommandLineOption safeMode(u"safe-mode"_s, u"Start without loading any extension."_s);
     parser.addOption(safeMode);
     const QCommandLineOption demoDevice(u"demo-device"_s,
@@ -1029,6 +1033,9 @@ int main(int argc, char* argv[])
                                  device->share(*window);
                              }
                          });
+    }
+    if (parser.isSet(gallery)) {
+        engine.setInitialProperties({{u"screenId"_s, parser.value(galleryScreen)}});
     }
     engine.loadFromModule(u"GameScrcpy.App"_s, parser.isSet(gallery) ? u"Gallery"_s : u"Main"_s);
     if (auto* catalog = engine.singletonInstance<gs::app::SettingsCatalog*>("GameScrcpy.App", "SettingsCatalog")) {

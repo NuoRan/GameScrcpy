@@ -9,18 +9,24 @@ Item {
 
     property real seed: BackdropClock.seed
     property real time: BackdropClock.now()
+    property real pinnedTime: -1
+    property bool solid: Theme.reducedTransparency
+    property string style: Theme.style
 
-    readonly property bool solid: Theme.reducedTransparency
-    readonly property bool still: Theme.reducedMotion || BackdropClock.fixed
-    readonly property real stillTime: BackdropClock.fixed ? BackdropClock.fixedTime : 0
+    readonly property bool still: Theme.reducedMotion || BackdropClock.fixed || pinnedTime >= 0
+    readonly property real stillTime: pinnedTime >= 0 ? pinnedTime : BackdropClock.fixed ? BackdropClock.fixedTime : 0
     readonly property real at: still ? stillTime : time
     readonly property Window window: backdrop.Window.window
     readonly property bool covered: BackdropClock.revision >= 0 && BackdropClock.covered(backdrop.window)
     readonly property bool shown: window !== null && window.visible && window.visibility !== Window.Minimized
                                   && window.visibility !== Window.Hidden && !covered
     readonly property bool moving: !solid && !still && shown
-    readonly property var scene: Ambience.scene(Theme.glass.backdropTheme, Theme.style, Theme.glass.backdropPalette,
-                                                Theme.glass.backdropShade, backdrop.seed)
+    readonly property var scene: {
+        const theme = Theme.dark ? "dark" : "light"
+        const palette = Theme.glass.backdropPalettes[backdrop.style === "neutral" ? "neutral-" + theme : "blue"]
+        const shade = backdrop.style === "neutral" ? null : Theme.glass.backdropShades[theme]
+        return Ambience.scene(theme, backdrop.style, palette, shade, backdrop.seed)
+    }
     readonly property var blobs: Ambience.blobsAt(backdrop.scene, backdrop.at)
 
     function place(index: int): vector4d {

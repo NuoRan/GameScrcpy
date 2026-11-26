@@ -17,6 +17,7 @@ T.TextField {
     property bool dense: false
     property bool bare: false
     property bool showsMessage: true
+    property bool showFocus: false
 
     readonly property bool hasError: errorText !== ""
     readonly property real messageHeight: hasError && showsMessage ? message.implicitHeight + Theme.space.xs : 0
@@ -48,7 +49,7 @@ T.TextField {
 
     background: FieldFrame {
         implicitWidth: Theme.size.fieldWidth
-        focused: control.activeFocus
+        focused: control.activeFocus || control.showFocus
         error: control.hasError
         hovered: control.hovered
         bare: control.bare

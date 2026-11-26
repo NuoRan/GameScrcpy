@@ -5,8 +5,8 @@ ShaderEffect {
     id: glint
 
     property real radius: 0
-    property real angleDegrees: 140
-    property real reach: 0.34
+    property real angleDegrees: Theme.glass.glintAngle
+    property real reach: Theme.glass.glintReach
     property color color: Theme.glass.glint
 
     readonly property size area: Qt.size(width, height)

@@ -8,6 +8,8 @@ T.Pane {
     property bool active: false
     property bool lifts: false
     property bool glinted: true
+    property bool solid: Theme.reducedTransparency
+    property real radius: Theme.radius.lg
     readonly property bool raised: lifts && hovered
 
     padding: Theme.space.lg
@@ -15,8 +17,10 @@ T.Pane {
 
     background: GlassPanel {
         level: GlassPanel.Card
+        radius: control.radius
         hovered: control.raised
         selected: control.active
         glinted: control.glinted
+        solid: control.solid
     }
 }

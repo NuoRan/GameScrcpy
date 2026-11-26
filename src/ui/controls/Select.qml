@@ -14,6 +14,7 @@ FocusScope {
     property int currentIndex: 0
     property string shownText
     property bool dense: false
+    property bool showFocus: false
     focusPolicy: Qt.StrongFocus
     property real leftPadding: Theme.size.fieldPadding
     property real rightPadding: Theme.size.fieldPadding + Theme.size.icon + Theme.space.sm
@@ -149,7 +150,7 @@ FocusScope {
 
     FieldFrame {
         anchors.fill: parent
-        focused: control.visualFocus || choices.visible
+        focused: control.visualFocus || choices.visible || control.showFocus
         hovered: control.hovered
     }
 

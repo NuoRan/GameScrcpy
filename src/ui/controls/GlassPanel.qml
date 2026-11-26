@@ -25,20 +25,24 @@ Item {
     property color tintOverride: "transparent"
     property bool bare: false
     property bool clipped: false
+    property bool solid: Theme.reducedTransparency
     default property alias content: inner.data
 
     readonly property color tint: {
         if (panel.tintOverride.a > 0)
             return panel.tintOverride
+        const glass = Theme.glass
         switch (panel.level) {
         case GlassPanel.Card:
-            return panel.hovered || panel.selected ? Theme.glass.cardHover : Theme.glass.card
+            if (panel.hovered || panel.selected)
+                return panel.solid ? glass.cardHoverSolid : glass.cardHoverClear
+            return panel.solid ? glass.cardSolid : glass.cardClear
         case GlassPanel.Thick:
-            return Theme.glass.thick
+            return panel.solid ? glass.thickSolid : glass.thickClear
         case GlassPanel.Well:
-            return Theme.glass.well
+            return glass.well
         }
-        return Theme.glass.island
+        return panel.solid ? glass.islandSolid : glass.islandClear
     }
     readonly property var shadowSpecs: {
         if (!panel.shadowed)
@@ -65,7 +69,7 @@ Item {
         anchors.fill: parent
         radius: panel.radius
         blur: panel.blur
-        visible: panel.frosted && !panel.bare
+        visible: panel.frosted && !panel.bare && !panel.solid
     }
 
     Rectangle {
