@@ -129,3 +129,51 @@ TEST_CASE("R12: a profile edited without a phone reports the reason it cannot be
     REQUIRE(saved != nullptr);
     CHECK(saved->controls == 1);
 }
+
+TEST_CASE("R12: the editor opened without a phone switches to its logic, and says why when the logic is busy")
+{
+    const Application application;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const std::filesystem::path profiles = std::filesystem::path(root.path().toStdWString()) / "profiles";
+    writeProfile(profiles / "shooter", std::string(kProfile));
+    ProfileLibrary library(profiles);
+    const gs::app::ProfileEntry* entry = library.find(library.all().front().id);
+    REQUIRE(entry != nullptr);
+    REQUIRE(entry->profile != nullptr);
+
+    auto* editor = new ProfileEditor(*entry->profile, gs::input::ScreenGeometry{.width = 2400, .height = 1080});
+    const QString folder = root.path() + QStringLiteral("/profiles/shooter");
+    editor->setLogic(folder, QString(), [folder](QString&) { return folder; });
+    ProfileEditSession session(library, editor, entry->id, entry->app,
+                               [](const QString&, const QString&, QString&) { return false; });
+    QString said;
+    QObject::connect(&session, &ProfileEditSession::problem, &session, [&said](const QString& text) { said = text; });
+
+    CHECK_FALSE(editor->showLogic(true));
+    CHECK_FALSE(editor->logicShown());
+
+    bool busy = true;
+    QString askedFor;
+    session.setLogicOpener([&busy, &askedFor](const QString& wanted, QString& problem) -> QObject* {
+        askedFor = wanted;
+        if (busy) {
+            problem = QStringLiteral("open somewhere else");
+            return nullptr;
+        }
+        return new QObject;
+    });
+    CHECK_FALSE(editor->showLogic(true));
+    CHECK(askedFor == folder);
+    CHECK(said == QStringLiteral("open somewhere else"));
+    CHECK_FALSE(editor->logicShown());
+
+    busy = false;
+    said.clear();
+    CHECK(editor->showLogic(true));
+    CHECK(editor->logicShown());
+    CHECK(editor->logic() != nullptr);
+    CHECK(said.isEmpty());
+    CHECK(editor->showLogic(false));
+    CHECK_FALSE(editor->logicShown());
+}

@@ -1607,16 +1607,15 @@ ProfileEditSession* DeviceManager::editProfileAlone(const QString& id)
         showWindow(serial);
     });
     connect(session, &QObject::destroyed, this, [this, id] { m_editSessions.erase(id); });
-    connect(editor, &ProfileEditor::logicWanted, session, [this, editor, session, name = entry->name](const QString& folder) {
+    session->setLogicOpener([this, editor, name = entry->name](const QString& folder, QString& problem) -> QObject* {
         const LogicBusy busy = releaseLogicFolder(editor, folder, name);
         if (!busy.text.isEmpty()) {
-            emit session->problem(busy.text);
-            return;
+            problem = busy.text;
+            return nullptr;
         }
-        editor->attachLogic(new ScriptWorkbench(*this, folder, name));
         qInfo("logic view opened for %s without a phone", qUtf8Printable(folder));
+        return new ScriptWorkbench(*this, folder, name);
     });
-    connect(editor, &ProfileEditor::logicProblem, session, &ProfileEditSession::problem);
     m_editSessions.emplace(id, session);
     const QString package = entry->app;
     if (m_stills != nullptr) {

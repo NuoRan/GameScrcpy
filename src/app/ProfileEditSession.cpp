@@ -19,10 +19,30 @@ ProfileEditSession::ProfileEditSession(ProfileLibrary& library, ProfileEditor* e
         m_editor->setParent(this);
         connect(m_editor, &ProfileEditor::changed, this, &ProfileEditSession::changed);
         connect(m_editor, &ProfileEditor::gamePictureChanged, this, &ProfileEditSession::pictureChanged);
+        connect(m_editor, &ProfileEditor::logicProblem, this, &ProfileEditSession::problem);
+        connect(m_editor, &ProfileEditor::logicWanted, this, [this](const QString& folder) {
+            if (!m_openLogic || m_editor == nullptr) {
+                return;
+            }
+            QString why;
+            QObject* logic = m_openLogic(folder, why);
+            if (logic == nullptr) {
+                if (!why.isEmpty()) {
+                    emit problem(why);
+                }
+                return;
+            }
+            m_editor->attachLogic(logic);
+        });
     }
 }
 
 ProfileEditSession::~ProfileEditSession() = default;
+
+void ProfileEditSession::setLogicOpener(OpenLogic open)
+{
+    m_openLogic = std::move(open);
+}
 
 QString ProfileEditSession::profileName() const
 {
