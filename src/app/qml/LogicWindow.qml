@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import GameScrcpy.Theme
 import GameScrcpy.Controls
+import GameScrcpy.Icons
 import GameScrcpy.App
 
 Window {
@@ -168,6 +169,29 @@ Window {
                 }
 
                 ToolbarButton {
+                    objectName: "recordRun"
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "record"
+                    visible: root.bench.task === "" && root.bench.component === ""
+                    enabled: root.bench.canRecord || root.bench.recording
+                    selected: root.bench.recording
+                    text: root.bench.recording ? qsTr("Stop recording · %1").arg(root.bench.recordElapsed) : qsTr("Record a run")
+                    Accessible.description: root.bench.recordWhy
+                    onClicked: root.bench.toggleRecording()
+                }
+
+                ToolbarButton {
+                    objectName: "runLastRecording"
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "play"
+                    visible: root.bench.lastRecording !== "" && !root.bench.recording
+                    text: qsTr("Run on what was just recorded")
+                    Accessible.description: root.bench.lastRecordingNote
+                    enabled: !root.bench.replaying
+                    onClicked: root.bench.runOnLatestRecording()
+                }
+
+                ToolbarButton {
                     objectName: "debug"
                     anchors.verticalCenter: parent.verticalCenter
                     iconName: "activity"
@@ -305,14 +329,61 @@ Window {
         onLoaded: root.bench.logicShown()
     }
 
-    Text {
+    Column {
+        id: opening
+
+        readonly property var progress: root.bench.opening ?? ({})
+        readonly property var steps: [
+            { key: "reading", text: qsTr("Reading the files") },
+            { key: "compiling", text: qsTr("Compiling the blueprints") },
+            { key: "connecting", text: (opening.progress.phone ?? "") !== "" ? qsTr("Connecting to %1").arg(opening.progress.phone)
+                                                                         : qsTr("Connecting to the phone") }
+        ]
+
         objectName: "logicLoading"
         anchors.centerIn: logicLoader
-        visible: logicLoader.status !== Loader.Ready
-        textFormat: Text.PlainText
-        text: qsTr("Reading the logic…")
-        color: Theme.colors.textTertiary
-        font.pixelSize: Theme.type.body.size
+        visible: logicLoader.status !== Loader.Ready || ((opening.progress.step ?? "") !== "" && opening.progress.done !== true)
+        spacing: Theme.space.sm
+
+        Text {
+            textFormat: Text.PlainText
+            text: (opening.progress.name ?? "") !== "" ? qsTr("Opening %1").arg(opening.progress.name) : qsTr("Reading the logic…")
+            color: Theme.colors.textPrimary
+            font.pixelSize: Theme.type.subtitle.size
+            font.weight: Theme.type.subtitle.weight
+        }
+
+        Repeater {
+            model: (opening.progress.step ?? "") !== "" ? opening.steps : []
+
+            delegate: Row {
+                id: openingStep
+
+                required property var modelData
+                required property int index
+                readonly property int at: (opening.progress.index ?? 1) - 1
+                readonly property bool done: openingStep.index < openingStep.at || opening.progress.done === true
+                readonly property bool now: openingStep.index === openingStep.at && opening.progress.done !== true
+
+                spacing: Theme.space.sm
+
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: openingStep.done ? "circle-check" : openingStep.now ? "loader-circle" : "circle-x"
+                    size: Theme.size.iconSmall
+                    color: openingStep.done ? Theme.colors.successText
+                           : openingStep.now ? Theme.colors.accentText : Theme.colors.textDisabled
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: openingStep.modelData.text
+                    color: openingStep.done || openingStep.now ? Theme.colors.textSecondary : Theme.colors.textTertiary
+                    font.pixelSize: Theme.type.body.size
+                }
+            }
+        }
     }
 
     Dialog {

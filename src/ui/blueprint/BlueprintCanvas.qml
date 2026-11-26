@@ -56,6 +56,7 @@ FocusScope {
     signal insertRequested(string wire, string node)
     signal promoteRequested(string node, string pin)
     signal removeRequested(var keys)
+    signal reconnectRequested(var keys)
     signal duplicateRequested(var keys)
     signal copyRequested(var keys)
     signal pasteRequested(real x, real y)
@@ -2361,6 +2362,14 @@ FocusScope {
             shortcut: "Del"
             danger: true
             onTriggered: canvas.removeRequested((canvas.selection ?? []).slice())
+        }
+        MenuItem {
+            objectName: "bpMenuReconnect"
+            visible: !canvas.readOnly
+            height: visible ? implicitHeight : 0
+            iconName: "unlink"
+            text: qsTr("Delete and reconnect")
+            onTriggered: canvas.reconnectRequested((canvas.selection ?? []).slice())
         }
         MenuItem {
             objectName: "bpMenuDuplicate"

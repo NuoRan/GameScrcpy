@@ -1366,6 +1366,7 @@ Item {
             onInsertRequested: (wire, node) => view.placed(blueprintModel.insertOnWire(wire, node))
             onPromoteRequested: (node, pin) => view.report(blueprintModel.promoteToVariable(node, pin))
             onRemoveRequested: keys => view.report(blueprintModel.remove(keys))
+            onReconnectRequested: keys => view.report(blueprintModel.removeAndReconnect(keys))
             onDuplicateRequested: keys => view.report(blueprintModel.duplicate(keys))
             onCopyRequested: keys => view.bench.copyText(blueprintModel.copyText(keys))
             onPasteRequested: (x, y) => view.report(blueprintModel.paste(view.bench.clipboardText(), x, y))
