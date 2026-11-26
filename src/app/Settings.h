@@ -1305,7 +1305,7 @@ struct Settings {
         v.object("picture", m.picture, Page::Input);
         v.object("capture", m.capture, Page::Video);
         v.object("screenshots", m.screenshots, Page::Video);
-        v.object("taskRecords", m.taskRecords, Page::Video);
+        v.object("taskHistory", m.taskRecords, Page::Video);
         v.object("files", m.files, Page::General);
         v.object("companion", m.companion, Page::Input);
         v.object("hubWindow", m.hubWindow);
