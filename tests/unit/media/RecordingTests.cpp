@@ -793,18 +793,22 @@ TEST_CASE("R12: a recording set to record the sound only keeps the sound packets
 
 TEST_CASE("R12: the sound delay changes playback only, so the recorded sound keeps its own timestamps")
 {
-    media::AudioPlayer player;
+    gs::media::AudioPlayer player;
     player.setDelay(std::chrono::milliseconds(250));
     REQUIRE(player.delay() == std::chrono::milliseconds(250));
 
-    MediaPacket session = packetOfKind(MediaKind::Session);
-    session.session = gs::protocol::AudioSessionInfo{
-        .codec = gs::protocol::AudioCodec::Raw, .sampleRate = 48'000, .channels = 2};
+    const auto described = gs::protocol::encodeAudioSession(
+        1, gs::protocol::AudioSessionInfo{.codec = gs::protocol::AudioCodec::Raw, .sampleRate = 48'000, .channels = 2});
+    REQUIRE(described);
+    const std::vector<MediaPacket> sessions = packetsOf(*described, MediaChannel::Audio);
+    REQUIRE(sessions.size() == 1);
+    const MediaPacket& session = sessions.front();
     REQUIRE(player.push(session));
     REQUIRE(player.push(packetOfKind(MediaKind::Config)));
 
     const Folder root;
-    auto started = record::Recorder::start(record::RecorderOptions{.folder = root.path() / "late.gsrec"});
+    auto started =
+        record::Recorder::start(record::RecorderOptions{.folder = root.path() / "late.gsrec", .soundOnly = true});
     REQUIRE(started);
     const std::shared_ptr<record::Recorder> recorder = *started;
 

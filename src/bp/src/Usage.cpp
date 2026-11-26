@@ -413,7 +413,7 @@ std::shared_ptr<const UsageIndex> UsageIndex::snapshot() const
     return std::make_shared<const UsageIndex>(*this);
 }
 
-void UsageIndex::label(std::string_view key, std::string_view english) const
+std::string UsageIndex::label(std::string_view key, std::string_view english) const
 {
     if (m_labels != nullptr) {
         std::string made = m_labels->text(key);

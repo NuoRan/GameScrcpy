@@ -999,8 +999,8 @@ Outcome Blueprint::insertOnWire(std::string_view wire, std::string_view node) co
     std::erase_if(canvas->wires, [&from, &to](const Wire& candidate) {
         return candidate.from == *from && candidate.to == *to;
     });
-    for (const Wire& wire : *made) {
-        addWire(*canvas, wire.from, wire.to);
+    for (const Wire& spliced : *made) {
+        addWire(*canvas, spliced.from, spliced.to);
     }
     unghostWired(*canvas);
 
@@ -1062,8 +1062,8 @@ Outcome Blueprint::insertBlockOnWire(std::string_view wire, std::string_view blo
     }
     std::erase_if(canvas->wires,
                   [&from, &to](const Wire& candidate) { return candidate.from == *from && candidate.to == *to; });
-    for (const Wire& wire : *made) {
-        addWire(*canvas, wire.from, wire.to);
+    for (const Wire& spliced : *made) {
+        addWire(*canvas, spliced.from, spliced.to);
     }
     unghostWired(*canvas);
     if (const Node* placedNode = findNode(*canvas, item->id); placedNode != nullptr) {

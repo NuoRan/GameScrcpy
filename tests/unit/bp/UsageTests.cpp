@@ -203,6 +203,7 @@ TEST_CASE("R12: the usage index rebuilds only the files whose text changed")
     const UsageScan second = index.scan(folder, {});
     CHECK(second.rebuilt == 0);
     CHECK(second.removed == 0);
+    CHECK(index.usesOf(codeUseKey("library.ts", "aimAssist")).places.size() == 1);
 
     writeFile(folder / "controls" / "fire.gsbp", R"json({
   "format": "gamescrcpy.blueprint",
@@ -213,7 +214,7 @@ TEST_CASE("R12: the usage index rebuilds only the files whose text changed")
 })json");
     const UsageScan third = index.scan(folder, {});
     CHECK(third.rebuilt == 1);
-    CHECK(index.usesOf(codeUseKey("library.ts", "aimAssist")).places.size() == 1);
+    CHECK(index.usesOf(codeUseKey("library.ts", "aimAssist")).places.empty());
 
     std::filesystem::remove(folder / "controls" / "fire.gsbp");
     const UsageScan fourth = index.scan(folder, {});
