@@ -249,7 +249,7 @@ TEST_CASE("R12: a notice nobody can show is logged once, and the log starts agai
 
     const QtMessageHandler previous =
         qInstallMessageHandler([](QtMsgType type, const QMessageLogContext&, const QString& text) {
-            if (type == QtWarningMsg) {
+            if (type == QtWarningMsg && text.contains(u"notifications:"_s)) {
                 s_noticeWarnings.append(text);
             }
         });

@@ -202,14 +202,12 @@ TEST_CASE("R12: a profile that was one file before the draft became a folder goe
 
 TEST_CASE("R12: an undo that is empty says so instead of claiming the change went back")
 {
-    Setup setup;
     const DraftUndo undo;
     CHECK_FALSE(gs::app::draftRestore(undo).isEmpty());
 }
 
 TEST_CASE("R12: a draft that cannot be shown always has something to tell the user")
 {
-    Setup setup;
     CHECK(gs::app::draftProblemText(u"no mirroring phone"_s) == u"no mirroring phone"_s);
     CHECK_FALSE(gs::app::draftProblemText({}).isEmpty());
     CHECK_FALSE(gs::app::draftProblemText(QString()).isEmpty());

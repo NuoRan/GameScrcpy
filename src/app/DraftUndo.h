@@ -20,7 +20,6 @@ struct DraftUndoFile {
 struct DraftUndo {
     QString target;
     std::filesystem::path removeFolder;
-    bool wholeFolder = false;
     std::filesystem::path putBackFile;
     QByteArray putBackBytes;
     std::vector<DraftUndoFile> files;

@@ -366,7 +366,7 @@ TEST_CASE("R12: a confirmation says how long is left before it counts as refused
     CHECK(shown.value(QStringLiteral("deadlineMs")).toLongLong() == 0);
 }
 
-TEST_CASE("R12: a confirmation about a draft says how many files it would write")
+TEST_CASE("R12: a confirmation that is not about a draft has no file count")
 {
     Setup setup;
     setup.turn(true);

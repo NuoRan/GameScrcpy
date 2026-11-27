@@ -1100,9 +1100,7 @@ McpDraftResult McpDrafts::apply(const QString& client, const QString& target, Dr
     const bool becameFolder = !found->file.empty() && !folderWasThere && !folder.empty();
     if (!folder.empty() && !folderWasThere && found->file.empty()) {
         kept.removeFolder = folder;
-        kept.files.clear();
     } else if (becameFolder) {
-        kept.files.clear();
         kept.removeFolder = folder;
         kept.putBackFile = found->file;
     } else if (folder.empty()) {
