@@ -2271,3 +2271,56 @@ TEST_CASE("R12: the unsaved summary of an editor counts the keys it changed and 
     CHECK_FALSE(editor.unsavedSummary().value(QStringLiteral("dirty")).toBool());
     CHECK(editor.unsavedSummary().value(QStringLiteral("keys")).toInt() == 0);
 }
+
+TEST_CASE("R12: nudging a selected key with the arrow keys makes the profile dirty and saves the new place")
+{
+    constexpr const char* kOneControl = R"({"format":"gamescrcpy.profile","version":3,
+        "meta":{"name":"Shooter"},"controls":[{"id":"fire","type":"tap","inputs":{"press":"KeyQ"}}]})";
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    writeAll(dir.path(), QStringLiteral("shooter.json"), QByteArray(kOneControl));
+
+    ProfileEditor editor(loaded(kOneControl), kScreen);
+    editor.markSaved();
+    REQUIRE_FALSE(editor.dirty());
+    editor.select({QStringLiteral("fire")});
+    REQUIRE(editor.selection() == QStringList{QStringLiteral("fire")});
+    const Vec2 start = centerOf(editor, 0);
+    const int revision = editor.revision();
+
+    editor.moveSelection(1.0 / kScreen.width, 0.0);
+    CHECK(editor.revision() > revision);
+    CHECK(editor.dirty());
+    CHECK(editor.canUndo());
+    const Vec2 nudged = centerOf(editor, 0);
+    CHECK(nudged.x > start.x);
+
+    writeAll(dir.path(), QStringLiteral("shooter.json"), QByteArray::fromStdString(saveProfile(editor.profile())));
+    editor.markSaved();
+    CHECK_FALSE(editor.dirty());
+
+    QFile saved(dir.filePath(QStringLiteral("shooter.json")));
+    REQUIRE(saved.open(QIODevice::ReadOnly));
+    const QByteArray bytes = saved.readAll();
+    saved.close();
+    const std::string text(bytes.constData(), static_cast<std::size_t>(bytes.size()));
+    const LoadResult stored = loadProfile(text);
+    REQUIRE(stored.ok());
+    REQUIRE(stored.profile.controls.size() == 1);
+    const Vec2 storedCenter = CoordinateMapper(kScreen, ScaleMode::ShortSide, SafeArea::Ignore)
+                                  .position(stored.profile.controls[0].anchor, stored.profile.controls[0].offset);
+    CHECK(storedCenter.x == doctest::Approx(nudged.x));
+    CHECK(storedCenter.y == doctest::Approx(nudged.y));
+    CHECK(storedCenter.x > start.x);
+
+    editor.moveSelection(-1.0 / kScreen.width, 0.0);
+    CHECK(editor.dirty());
+    editor.undo();
+    CHECK(centerOf(editor, 0).x == doctest::Approx(nudged.x));
+    CHECK_FALSE(editor.dirty());
+    editor.undo();
+    CHECK(centerOf(editor, 0).x == doctest::Approx(start.x));
+    CHECK(editor.dirty());
+    editor.redo();
+    CHECK_FALSE(editor.dirty());
+}
