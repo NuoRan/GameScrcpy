@@ -820,4 +820,63 @@ bool DebugRecord::open(const QString& folder)
     return true;
 }
 
+std::vector<DebugRecord::Kept> DebugRecord::keptIn(const QString& root)
+{
+    std::vector<Kept> kept;
+    for (const QFileInfo& entry : QDir(root).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        QFile file(QDir(entry.absoluteFilePath()).filePath(QStringLiteral("record.json")));
+        if (!file.open(QIODevice::ReadOnly)) {
+            continue;
+        }
+        const QJsonObject record = QJsonDocument::fromJson(file.readAll()).object();
+        if (record.value(QStringLiteral("format")).toString() != QStringLiteral("gamescrcpy.debug-record")) {
+            continue;
+        }
+        Kept keptOne;
+        keptOne.folder = entry.absoluteFilePath();
+        keptOne.name = record.value(QStringLiteral("name")).toString();
+        if (keptOne.name.isEmpty()) {
+            keptOne.name = entry.fileName();
+        }
+        keptOne.madeAt = entry.lastModified();
+        keptOne.steps = static_cast<int>(record.value(QStringLiteral("steps")).toArray().size());
+        keptOne.events = static_cast<int>(record.value(QStringLiteral("events")).toArray().size());
+        const QJsonArray frames = record.value(QStringLiteral("frames")).toArray();
+        keptOne.frames = static_cast<int>(frames.size());
+        double earliest = 0.0;
+        double latest = 0.0;
+        bool any = false;
+        const auto take = [&earliest, &latest, &any](double at) {
+            if (!any) {
+                earliest = at;
+                latest = at;
+                any = true;
+                return;
+            }
+            earliest = std::min(earliest, at);
+            latest = std::max(latest, at);
+        };
+        for (const QJsonValue& value : record.value(QStringLiteral("steps")).toArray()) {
+            take(value.toObject().value(QStringLiteral("at")).toDouble());
+        }
+        for (const QJsonValue& value : record.value(QStringLiteral("events")).toArray()) {
+            take(value.toObject().value(QStringLiteral("at")).toDouble());
+        }
+        for (const QJsonValue& value : frames) {
+            take(value.toObject().value(QStringLiteral("at")).toDouble());
+        }
+        keptOne.lengthMs = any ? static_cast<qint64>(latest - earliest) : 0;
+        if (!frames.isEmpty()) {
+            const QString file = frames.last().toObject().value(QStringLiteral("file")).toString();
+            const QString picture = QDir(keptOne.folder).filePath(file);
+            if (QFileInfo::exists(picture)) {
+                keptOne.picture = QUrl::fromLocalFile(picture).toString();
+            }
+        }
+        kept.push_back(std::move(keptOne));
+    }
+    std::ranges::sort(kept, [](const Kept& left, const Kept& right) { return left.madeAt > right.madeAt; });
+    return kept;
+}
+
 }

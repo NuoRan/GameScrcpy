@@ -2197,6 +2197,24 @@ QUrl ScriptWorkbench::debugRecordsFolder() const
     return QUrl::fromLocalFile(root);
 }
 
+QVariantList ScriptWorkbench::debugRecordList() const
+{
+    QVariantList list;
+    for (const DebugRecord::Kept& record : DebugRecord::keptIn(debugRecordsRoot())) {
+        list.append(QVariantMap{{QStringLiteral("folder"), record.folder},
+                                {QStringLiteral("name"), record.name},
+                                {QStringLiteral("when"), record.madeAt.toString(Qt::ISODate)},
+                                {QStringLiteral("whenText"),
+                                 record.madeAt.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"))},
+                                {QStringLiteral("lengthMs"), record.lengthMs},
+                                {QStringLiteral("steps"), record.steps},
+                                {QStringLiteral("events"), record.events},
+                                {QStringLiteral("frames"), record.frames},
+                                {QStringLiteral("picture"), record.picture}});
+    }
+    return list;
+}
+
 QString ScriptWorkbench::saveDebugRecord()
 {
     if (!m_record.recording()) {
@@ -2210,6 +2228,7 @@ QString ScriptWorkbench::saveDebugRecord()
         return {};
     }
     emit notify(tr("Saved the last 5 minutes to %1").arg(QDir::toNativeSeparators(folder)), QStringLiteral("info"));
+    emit debugChanged();
     return folder;
 }
 
