@@ -2067,7 +2067,7 @@ public:
         std::vector<std::string> handed;
         {
             const std::scoped_lock lock(m_mutex);
-            if (on && runsItsOwnAction(id)) {
+            if (on && runsItsOwnActionLocked(id)) {
                 return;
             }
             const auto found = std::ranges::find(m_handed, id);
@@ -2094,7 +2094,7 @@ public:
         return controls;
     }
 
-    [[nodiscard]] bool runsItsOwnAction(std::string_view id) const
+    [[nodiscard]] bool runsItsOwnActionLocked(std::string_view id) const
     {
         if (m_profile == nullptr) {
             return false;

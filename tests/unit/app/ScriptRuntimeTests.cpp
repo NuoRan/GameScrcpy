@@ -803,8 +803,9 @@ TEST_CASE("R12: a key without the mark still leaves its action to the logic")
     Logic logic(setup.rig, setup.phone, folder, setup.profile, QStringLiteral("taken"), store,
                 QStringLiteral("test-phone"), nullptr, true);
     REQUIRE(setup.rig.until([&] { return logic.loads == 1; }));
+    REQUIRE(setup.rig.until(
+        [&] { return logic.runtime.handedOver() == QStringList{QStringLiteral("jump")}; }));
     setup.rig.settle(50ms);
-    CHECK(logic.runtime.handedOver() == QStringList{QStringLiteral("jump")});
 
     setup.rig.press(kSpace);
     REQUIRE(setup.rig.until([&] { return store.number(QStringLiteral("taken"), QStringLiteral("presses")) == 1; }));
