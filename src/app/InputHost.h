@@ -131,6 +131,8 @@ public:
     void liftGesture(const ControlChannel* channel, GestureId gesture, Microseconds now);
     void liftAll(const ControlChannel* channel, Microseconds now);
     void androidKey(const ControlChannel* channel, std::uint32_t keycode, bool down);
+    void forwardKeyToFollowers(const ControlChannel* channel, const protocol::Key& key);
+    void forwardTextToFollowers(const ControlChannel* channel, std::string_view text);
     bool feed(const ControlChannel* channel, const input::DeviceEvent& event, Microseconds now);
     std::size_t setFollowers(const std::shared_ptr<ControlChannel>& master,
                              const std::vector<Follower>& followers, Microseconds now);

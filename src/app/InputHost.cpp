@@ -949,6 +949,38 @@ void InputHost::androidKey(const ControlChannel* channel, std::uint32_t keycode,
     }
 }
 
+void InputHost::forwardKeyToFollowers(const ControlChannel* channel, const protocol::Key& key)
+{
+    const Lane* leader = find(channel);
+    if (leader == nullptr) {
+        return;
+    }
+    for (Lane* follower : followersOf(*leader)) {
+        if (!follower->leaderActions.keys || follower->channel == nullptr) {
+            continue;
+        }
+        if (!follower->channel->send(key)) {
+            tellProblem(*follower, "a key press did not reach a following phone");
+        }
+    }
+}
+
+void InputHost::forwardTextToFollowers(const ControlChannel* channel, std::string_view text)
+{
+    const Lane* leader = find(channel);
+    if (leader == nullptr) {
+        return;
+    }
+    for (Lane* follower : followersOf(*leader)) {
+        if (!follower->leaderActions.keys || follower->channel == nullptr) {
+            continue;
+        }
+        if (!follower->channel->type(text)) {
+            tellProblem(*follower, "typed text did not reach a following phone");
+        }
+    }
+}
+
 std::size_t InputHost::setFollowers(const std::shared_ptr<ControlChannel>& master,
                                     const std::vector<Follower>& followers, Microseconds now)
 {

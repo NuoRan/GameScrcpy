@@ -483,6 +483,24 @@ void InputController::setFollowers(const QString& master, const std::shared_ptr<
     });
 }
 
+void InputController::forwardKeyToFollowers(const std::shared_ptr<ControlChannel>& channel, const protocol::Key& key)
+{
+    if (channel == nullptr) {
+        return;
+    }
+    m_capture.post([host = &m_host, channel, key] { host->forwardKeyToFollowers(channel.get(), key); });
+}
+
+void InputController::forwardTextToFollowers(const std::shared_ptr<ControlChannel>& channel, const QString& text)
+{
+    if (channel == nullptr) {
+        return;
+    }
+    m_capture.post([host = &m_host, channel, body = text.toStdString()] {
+        host->forwardTextToFollowers(channel.get(), body);
+    });
+}
+
 void InputController::post(std::function<void(InputHost& host, Microseconds now)> task)
 {
     m_capture.post([host = &m_host, task = std::move(task)] { task(*host, platform::InputCapture::now()); });

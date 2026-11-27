@@ -2008,3 +2008,47 @@ TEST_CASE("R10: a script move the phone refuses is not queued and the next move 
     CHECK(sink.frames[1].points[0].x > input::fixedCoordinate(0.25));
     CHECK(sink.frames[1].points[0].x < input::fixedCoordinate(0.9));
 }
+
+TEST_CASE("R12: a key and a piece of text go to every follower that syncs keys, and to none that does not")
+{
+    RecordingSink sinkA;
+    RecordingSink sinkB;
+    RecordingSink sinkC;
+    const auto a = streaming(sinkA, 7);
+    const auto b = streaming(sinkB, 3);
+    const auto c = streaming(sinkC, 5);
+    const auto profile = profileOf(kProfile);
+    InputHost host{{.pressedMouse = noButtons}};
+    host.setChannel(a, 0us);
+    host.setProfile(profile, 0us);
+    host.setActive(true, 0us);
+    REQUIRE(host.setFollowers(a,
+                              {{.channel = b, .profile = profile, .actions = {.touches = true, .keys = true}},
+                               {.channel = c, .profile = profile, .actions = {.touches = true, .keys = false}}},
+                              0us) == 2);
+
+    protocol::Key back;
+    back.action = protocol::KeyAction::Down;
+    back.keycode = 4;
+    host.forwardKeyToFollowers(a.get(), back);
+    REQUIRE(sinkB.keys.size() == 1);
+    CHECK(sinkB.keys[0] == back);
+    CHECK(sinkC.keys.empty());
+    CHECK(sinkA.keys.empty());
+
+    host.forwardTextToFollowers(a.get(), "gg");
+    REQUIRE(sinkB.texts.size() == 1);
+    CHECK(sinkB.texts[0] == "gg");
+    CHECK(sinkC.texts.empty());
+
+    REQUIRE(host.setFollowers(a, {{.channel = b, .profile = profile, .actions = {.touches = true, .keys = false}}},
+                              1000us) == 1);
+    host.forwardKeyToFollowers(a.get(), back);
+    host.forwardTextToFollowers(a.get(), "wp");
+    CHECK(sinkB.keys.size() == 1);
+    CHECK(sinkB.texts.size() == 1);
+
+    host.forwardKeyToFollowers(nullptr, back);
+    host.forwardTextToFollowers(nullptr, "wp");
+    CHECK(sinkB.keys.size() == 1);
+}
