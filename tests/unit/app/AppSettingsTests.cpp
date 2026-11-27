@@ -1023,40 +1023,230 @@ TEST_CASE("R12: the phone connected last is remembered by its Android identity, 
     CHECK(savedSettings(directory).connections.autoConnectLast);
 }
 
-TEST_CASE("R12: start at logon and the connection method are read back and saved like every other setting")
+TEST_CASE("R12: the connection method is read back and saved like every other setting")
 {
     const TemporaryDirectory directory;
     AppSettings settings(directory.path());
-    CHECK_FALSE(settings.startAtLogon());
     CHECK(settings.values().value(QStringLiteral("connections.method")).toString() == QStringLiteral("auto"));
     CHECK(settings.values().value(QStringLiteral("capture.operations")).toBool());
 
-    CHECK(settings.setValue(QStringLiteral("tray.startAtLogon"), true));
-    CHECK(settings.startAtLogon());
     CHECK(settings.setValue(QStringLiteral("connections.method"), QStringLiteral("wifiDirect")));
     CHECK(settings.setValue(QStringLiteral("capture.operations"), false));
     settings.flush();
     const Settings written = savedSettings(directory);
-    CHECK(written.tray.startAtLogon);
     CHECK(written.connections.method == ConnectionMethod::WifiDirect);
     CHECK_FALSE(written.capture.operations);
 
     CHECK_FALSE(settings.setValue(QStringLiteral("connections.method"), QStringLiteral("default")));
     CHECK(settings.values().value(QStringLiteral("connections.method")).toString() == QStringLiteral("wifiDirect"));
+    CHECK_FALSE(settings.setValue(QStringLiteral("tray.startAtLogon"), true));
+    CHECK_FALSE(settings.setValue(QStringLiteral("tray.autostartCommand"), QStringLiteral("x")));
+    CHECK(settings.autostartState().isEmpty());
 }
 
-TEST_CASE("R12: a settings file from a newer GameScrcpy leaves start at logon alone instead of turning it off")
+namespace {
+
+class FakeStartup
+{
+public:
+    gs::platform::AutostartValue value = gs::platform::AutostartValue::Missing;
+    gs::platform::StartupApproved approved = gs::platform::StartupApproved::Allowed;
+    std::wstring stored;
+    QString program = QStringLiteral("D:\\Tools\\GameScrcpy\\GameScrcpy.exe");
+    bool writesFail = false;
+    bool removesFail = false;
+    int writes = 0;
+    int removals = 0;
+
+    gs::app::AutostartAccess access()
+    {
+        return {
+            .program = [this] { return program; },
+            .read =
+                [this](std::wstring& command) {
+                    command = stored;
+                    return value;
+                },
+            .approved = [this] { return approved; },
+            .write =
+                [this](const std::wstring& command) {
+                    ++writes;
+                    if (writesFail) {
+                        return false;
+                    }
+                    stored = command;
+                    value = gs::platform::AutostartValue::Present;
+                    return true;
+                },
+            .remove =
+                [this] {
+                    ++removals;
+                    if (removesFail) {
+                        return false;
+                    }
+                    stored.clear();
+                    value = gs::platform::AutostartValue::Missing;
+                    return true;
+                },
+        };
+    }
+};
+
+}
+
+TEST_CASE("R12: a fresh data folder starts without touching the Windows startup entry")
+{
+    const TemporaryDirectory directory;
+    AppSettings settings(directory.path());
+    FakeStartup startup;
+    settings.useAutostart(startup.access());
+
+    settings.startAutostart();
+    CHECK(startup.writes == 0);
+    CHECK(startup.removals == 0);
+    CHECK(startup.value == gs::platform::AutostartValue::Missing);
+    CHECK(settings.autostartState().value(QStringLiteral("entry")).toString() == QStringLiteral("missing"));
+    CHECK(settings.autostartState().value(QStringLiteral("windows")).toString() == QStringLiteral("allowed"));
+
+    CHECK(settings.setStartAtLogon(false));
+    CHECK(startup.removals == 0);
+    CHECK(startup.writes == 0);
+}
+
+TEST_CASE("R12: another copy's startup entry is left alone both at startup and when the switch is turned off")
+{
+    const TemporaryDirectory directory;
+    AppSettings settings(directory.path());
+    FakeStartup startup;
+    startup.value = gs::platform::AutostartValue::Present;
+    startup.stored = L"\"C:\\Elsewhere\\GameScrcpy.exe\" --start-hidden";
+    settings.useAutostart(startup.access());
+
+    settings.startAutostart();
+    CHECK(startup.writes == 0);
+    CHECK(startup.removals == 0);
+    CHECK(startup.stored == L"\"C:\\Elsewhere\\GameScrcpy.exe\" --start-hidden");
+    const QVariantMap state = settings.autostartState();
+    CHECK(state.value(QStringLiteral("entry")).toString() == QStringLiteral("anotherProgram"));
+    CHECK(state.value(QStringLiteral("program")).toString() == QStringLiteral("C:\\Elsewhere\\GameScrcpy.exe"));
+
+    CHECK(settings.setStartAtLogon(false));
+    CHECK(startup.removals == 0);
+    CHECK(startup.stored == L"\"C:\\Elsewhere\\GameScrcpy.exe\" --start-hidden");
+
+    startup.value = gs::platform::AutostartValue::Unreadable;
+    startup.stored.clear();
+    settings.startAutostart();
+    CHECK(startup.writes == 0);
+    CHECK(startup.removals == 0);
+    CHECK(settings.autostartState().value(QStringLiteral("entry")).toString() == QStringLiteral("unreadable"));
+}
+
+TEST_CASE("R12: the startup entry follows this program to its new folder, and only then")
+{
+    const TemporaryDirectory directory;
+    AppSettings settings(directory.path());
+    FakeStartup startup;
+    settings.useAutostart(startup.access());
+
+    CHECK(settings.setStartAtLogon(true));
+    CHECK(startup.writes == 1);
+    CHECK(startup.stored == L"\"D:\\Tools\\GameScrcpy\\GameScrcpy.exe\" --start-hidden");
+    settings.flush();
+    CHECK(savedSettings(directory).tray.autostartCommand ==
+          "\"D:\\Tools\\GameScrcpy\\GameScrcpy.exe\" --start-hidden");
+    CHECK(settings.autostartState().value(QStringLiteral("entry")).toString() == QStringLiteral("thisProgram"));
+
+    startup.program = QStringLiteral("E:\\Portable\\GameScrcpy.exe");
+    settings.startAutostart();
+    CHECK(startup.writes == 2);
+    CHECK(startup.stored == L"\"E:\\Portable\\GameScrcpy.exe\" --start-hidden");
+    settings.flush();
+    CHECK(savedSettings(directory).tray.autostartCommand == "\"E:\\Portable\\GameScrcpy.exe\" --start-hidden");
+
+    settings.startAutostart();
+    CHECK(startup.writes == 2);
+}
+
+TEST_CASE("R12: turning the switch on writes the command and records it, and turning it off takes it back")
+{
+    const TemporaryDirectory directory;
+    AppSettings settings(directory.path());
+    FakeStartup startup;
+    settings.useAutostart(startup.access());
+
+    CHECK(settings.setStartAtLogon(true));
+    CHECK(startup.value == gs::platform::AutostartValue::Present);
+    CHECK(startup.writes == 1);
+    settings.flush();
+    CHECK_FALSE(savedSettings(directory).tray.autostartCommand.empty());
+
+    CHECK(settings.setStartAtLogon(true));
+    CHECK(startup.writes == 1);
+
+    CHECK(settings.setStartAtLogon(false));
+    CHECK(startup.removals == 1);
+    CHECK(startup.value == gs::platform::AutostartValue::Missing);
+    settings.flush();
+    CHECK(savedSettings(directory).tray.autostartCommand.empty());
+    CHECK(settings.autostartState().value(QStringLiteral("entry")).toString() == QStringLiteral("missing"));
+}
+
+TEST_CASE("R12: a startup entry that cannot be written or taken away says so and keeps no record")
+{
+    const TemporaryDirectory directory;
+    AppSettings settings(directory.path());
+    FakeStartup startup;
+    settings.useAutostart(startup.access());
+
+    startup.writesFail = true;
+    CHECK_FALSE(settings.setStartAtLogon(true));
+    CHECK(startup.writes == 1);
+    settings.flush();
+    CHECK(savedSettings(directory).tray.autostartCommand.empty());
+    CHECK(settings.autostartState().value(QStringLiteral("entry")).toString() == QStringLiteral("missing"));
+
+    startup.writesFail = false;
+    CHECK(settings.setStartAtLogon(true));
+    startup.removesFail = true;
+    CHECK_FALSE(settings.setStartAtLogon(false));
+    CHECK(startup.removals == 1);
+    settings.flush();
+    CHECK_FALSE(savedSettings(directory).tray.autostartCommand.empty());
+    CHECK(settings.autostartState().value(QStringLiteral("entry")).toString() == QStringLiteral("thisProgram"));
+}
+
+TEST_CASE("R12: the startup state carries what Windows' own startup switch says about it")
+{
+    const TemporaryDirectory directory;
+    AppSettings settings(directory.path());
+    FakeStartup startup;
+    startup.value = gs::platform::AutostartValue::Present;
+    startup.stored = L"\"D:\\Tools\\GameScrcpy\\GameScrcpy.exe\" --start-hidden";
+    settings.useAutostart(startup.access());
+
+    settings.followAutostart();
+    CHECK(settings.autostartState().value(QStringLiteral("windows")).toString() == QStringLiteral("allowed"));
+
+    startup.approved = gs::platform::StartupApproved::Disabled;
+    settings.followAutostart();
+    CHECK(settings.autostartState().value(QStringLiteral("windows")).toString() == QStringLiteral("disabled"));
+
+    startup.approved = gs::platform::StartupApproved::Unknown;
+    settings.followAutostart();
+    CHECK(settings.autostartState().value(QStringLiteral("windows")).toString() == QStringLiteral("unknown"));
+}
+
+TEST_CASE("R12: a settings file from a newer GameScrcpy keeps the startup record of this data folder")
 {
     const TemporaryDirectory directory;
     writeFile(directory.path() / "settings.json", R"({"format": "gamescrcpy.settings", "version": 2})");
-    {
-        AppSettings settings(directory.path());
-        CHECK_FALSE(settings.settingsReadable());
-        CHECK_FALSE(settings.startAtLogon());
-    }
-    const TemporaryDirectory fresh;
-    {
-        const AppSettings readable(fresh.path());
-        CHECK(readable.settingsReadable());
-    }
+    AppSettings settings(directory.path());
+    FakeStartup startup;
+    startup.value = gs::platform::AutostartValue::Present;
+    startup.stored = L"\"C:\\Elsewhere\\GameScrcpy.exe\" --start-hidden";
+    settings.useAutostart(startup.access());
+    settings.startAutostart();
+    CHECK(startup.writes == 0);
+    CHECK(startup.removals == 0);
 }

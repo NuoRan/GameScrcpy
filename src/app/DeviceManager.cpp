@@ -72,7 +72,6 @@
 #include <gs/input/MappingEngine.h>
 #include <gs/input/Profile.h>
 #include <gs/media/FrameSnapshot.h>
-#include <gs/platform/Autostart.h>
 #include <gs/platform/Foreground.h>
 #include <gs/platform/Thread.h>
 #include <gs/platform/TrayNotice.h>
@@ -200,11 +199,6 @@ bool isWireless(const QString& serial)
 bool wirelessRow(RowSource source, const QString& serial)
 {
     return source == RowSource::Adb && isWireless(serial);
-}
-
-session::TransportChoice defaultTransportFor(const QString& serial, settings::ConnectionMethod method)
-{
-    return connectionMethodFor(method, isWireless(serial));
 }
 
 bool offersTunnel(session::SessionPhase phase, const std::optional<session::SessionFailure>& failure)
@@ -647,9 +641,6 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
     connect(this, &DeviceManager::detailsChanged, this, &DeviceManager::publishDeviceOverrides);
     publishDeviceOverrides();
     prepareTray();
-    applyAutostart();
-    connect(&m_settings, &AppSettings::valuesChanged, this, &DeviceManager::applyAutostart);
-    connect(&m_settings, &AppSettings::saveProblemChanged, this, &DeviceManager::applyAutostart);
 }
 
 DeviceManager::~DeviceManager()
@@ -3571,6 +3562,7 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
             row.listed = false;
         }
     }
+    const settings::ConnectionMethod globalMethod = m_settings.effective({}).connections.method;
     for (const adb::DeviceEntry& entry : update.devices) {
         const QString serial = QString::fromStdString(entry.serial);
         QString model = QString::fromStdString(entry.model).replace(u'_', u' ');
@@ -3596,7 +3588,7 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
         row.model = std::move(model);
         row.state = entry.state;
         row.reach = entry.state == adb::DeviceState::Device ? DeviceReach::Online : DeviceReach::Offline;
-        row.transport = defaultTransportFor(serial, m_settings.effective({}).connections.method);
+        row.transport = transportOf(row, globalMethod);
         if (const auto known = m_knownNames.find(serial); known != m_knownNames.end()) {
             row.marketName = known->second[0];
             row.manufacturer = known->second[1];
@@ -3842,10 +3834,8 @@ void DeviceManager::identified(const QString& serial, const std::optional<adb::D
             device.transport = static_cast<settings::Transport>(row.transport);
             row.transportChosen = false;
             m_settings.setDevice(key, device);
-        } else if (device.transport != settings::Transport::Default) {
-            row.transport = static_cast<session::TransportChoice>(device.transport);
         } else {
-            row.transport = defaultTransportFor(row.serial, m_settings.effective({}).connections.method);
+            row.transport = transportOf(row, m_settings.effective({}).connections.method);
         }
         if (!row.closedStarts.isEmpty()) {
             bool stored = false;
@@ -6659,25 +6649,6 @@ void DeviceManager::prepareTray()
     connect(this, &QAbstractItemModel::rowsRemoved, this, &DeviceManager::refreshTrayTip);
 }
 
-void DeviceManager::applyAutostart()
-{
-    if (!m_settings.settingsReadable()) {
-        qInfo("starting with Windows is left as it is: the settings file cannot be read, so the answer is unknown");
-        return;
-    }
-    const bool wanted = m_settings.startAtLogon();
-    const std::wstring command =
-        platform::autostartCommandLine(QCoreApplication::applicationFilePath().toStdWString());
-    const bool applied = platform::applyAutostart(wanted, command);
-    if (wanted && !applied) {
-        qWarning("starting with Windows is turned on in the settings, but the entry cannot be written");
-    }
-    if (wanted != m_autostartOn) {
-        m_autostartOn = wanted;
-        qInfo("starting with Windows is %s", wanted ? "on" : "off");
-    }
-}
-
 QString DeviceManager::mainWindowCloseAction()
 {
     const bool trayReady = tray().showIcon();
@@ -6714,6 +6685,7 @@ bool DeviceManager::startHiddenInTray()
     }
     QGuiApplication::setQuitOnLastWindowClosed(false);
     refreshTrayTip();
+    m_startsInTray = true;
     qInfo("started from the login entry: the main window stays in the notification area");
     return true;
 }
@@ -10345,17 +10317,9 @@ void DeviceManager::applyLiveSettingsNow()
             row.controller->setShowTouches(effective.display.showTouches);
             row.controller->setAudioDelay(std::chrono::milliseconds(effective.audio.delayMs));
         }
-        if (row.demo == nullptr && row.capture == nullptr && !row.aoaOnly && !isBoxRow(row) && !row.provided &&
-            !row.transported && !row.transportChosen && !active(row.session().phase)) {
-            const settings::Transport own =
-                row.deviceId.isEmpty() ? settings::Transport::Default
-                                       : m_settings.device(row.deviceId.toStdString()).transport;
-            const session::TransportChoice wanted =
-                own == settings::Transport::Default ? defaultTransportFor(row.serial, globalMethod)
-                                                    : static_cast<session::TransportChoice>(own);
-            if (wanted != row.transport) {
-                row.transport = wanted;
-            }
+        const session::TransportChoice wanted = transportOf(row, globalMethod);
+        if (wanted != row.transport) {
+            row.transport = wanted;
         }
         if (CaptureFeed* feed = pictureFeedOf(row); feed != nullptr) {
             feed->setDelay(std::chrono::milliseconds(effective.audio.delayMs));
@@ -13448,6 +13412,25 @@ void DeviceManager::matcherSuggested(int matcherTicket, const QString& captureSe
 bool DeviceManager::isBoxRow(const Row& row) noexcept
 {
     return row.provided.has_value();
+}
+
+bool DeviceManager::ownsTransport(const Row& row) noexcept
+{
+    return row.demo == nullptr && row.capture == nullptr && !row.aoaOnly && !isBoxRow(row) && !row.transported;
+}
+
+session::TransportChoice DeviceManager::transportOf(const Row& row, settings::ConnectionMethod method) const
+{
+    return rowTransportFor(RowTransport{
+        .chosenBeforeIdentity = row.transportChosen,
+        .own = row.deviceId.isEmpty() ? settings::Transport::Default
+                                      : m_settings.device(row.deviceId.toStdString()).transport,
+        .method = method,
+        .wireless = wirelessRow(row.source, row.serial),
+        .special = !ownsTransport(row),
+        .running = active(row.session().phase),
+        .current = row.transport,
+    });
 }
 
 bool DeviceManager::noPictureOf(const Row& row) noexcept

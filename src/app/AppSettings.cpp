@@ -8,9 +8,11 @@
 
 #include <gs/base/Log.h>
 #include <gs/platform/Accessibility.h>
+#include <gs/platform/Autostart.h>
 
-#include <QGuiApplication>
+#include <QDesktopServices>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QJSEngine>
 #include <QJsonObject>
 #include <QJsonValue>
@@ -183,6 +185,17 @@ std::filesystem::path dataDirectory()
     return (qEnvironmentVariable("APPDATA") + QStringLiteral("/GameScrcpy")).toStdWString();
 }
 
+AutostartAccess systemAutostart()
+{
+    return AutostartAccess{
+        .program = [] { return QCoreApplication::applicationFilePath(); },
+        .read = [](std::wstring& command) { return platform::autostartValue(command); },
+        .approved = [] { return platform::startupApproved(); },
+        .write = [](const std::wstring& command) { return platform::writeAutostart(command); },
+        .remove = [] { return platform::removeAutostart(); },
+    };
+}
+
 AppSettings::AppSettings(const std::filesystem::path& directory, QObject* parent)
     : QObject(parent),
       m_settingsExisted(settingsFileThere(directory)),
@@ -209,6 +222,7 @@ void AppSettings::refreshSystem()
 {
     const bool motion = !platform::systemAnimationsOn();
     const bool transparency = !platform::systemTransparencyOn();
+    followAutostart();
     if (motion == m_systemReducedMotion && transparency == m_systemReducedTransparency) {
         return;
     }
@@ -711,15 +725,131 @@ bool AppSettings::autoConnectLast() const
     return m_file.document().connections.autoConnectLast;
 }
 
-bool AppSettings::startAtLogon() const
+QVariantMap AppSettings::autostartState() const
 {
-    return m_file.document().tray.startAtLogon;
+    return m_autostartShown;
 }
 
-bool AppSettings::settingsReadable() const noexcept
+void AppSettings::useAutostart(AutostartAccess access)
 {
-    const SaveProblem problem = m_file.saveProblem();
-    return problem != SaveProblem::Unreadable && problem != SaveProblem::ReadOnly;
+    m_autostart = std::move(access);
+}
+
+void AppSettings::startAutostart()
+{
+    if (!m_autostart.read || !m_autostart.program) {
+        return;
+    }
+    const std::wstring program = m_autostart.program().toStdWString();
+    const std::wstring current = platform::autostartCommandLine(program);
+    std::wstring stored;
+    const platform::AutostartValue value = m_autostart.read(stored);
+    const std::string& recorded = m_file.document().tray.autostartCommand;
+    const platform::AutostartStep step =
+        platform::autostartStep(QString::fromStdString(recorded).toStdWString(), value, stored, current);
+    if (step == platform::AutostartStep::Rewrite && m_autostart.write) {
+        if (m_autostart.write(current)) {
+            settings::Settings next = m_file.document();
+            next.tray.autostartCommand = QString::fromStdWString(current).toStdString();
+            m_file.update(next);
+            log::info("autostart", "the startup entry follows the program to its new folder");
+        } else {
+            log::warning("autostart", "the startup entry does not follow the program to its new folder");
+        }
+    }
+    followAutostart();
+}
+
+void AppSettings::followAutostart()
+{
+    if (!m_autostart.read) {
+        return;
+    }
+    const QString program = m_autostart.program ? m_autostart.program() : QString();
+    std::wstring stored;
+    const platform::AutostartValue value = m_autostart.read(stored);
+    const platform::AutostartEntry entry = platform::autostartEntryOf(value, stored, program.toStdWString());
+    const platform::StartupApproved approved =
+        m_autostart.approved ? m_autostart.approved() : platform::StartupApproved::Unknown;
+    QVariantMap next;
+    switch (entry) {
+    case platform::AutostartEntry::Missing:
+        next.insert(QStringLiteral("entry"), QStringLiteral("missing"));
+        break;
+    case platform::AutostartEntry::ThisProgram:
+        next.insert(QStringLiteral("entry"), QStringLiteral("thisProgram"));
+        break;
+    case platform::AutostartEntry::AnotherProgram:
+        next.insert(QStringLiteral("entry"), QStringLiteral("anotherProgram"));
+        next.insert(QStringLiteral("program"),
+                    QString::fromStdWString(platform::programInCommand(stored)));
+        break;
+    case platform::AutostartEntry::Unreadable:
+        next.insert(QStringLiteral("entry"), QStringLiteral("unreadable"));
+        break;
+    }
+    switch (approved) {
+    case platform::StartupApproved::Allowed:
+        next.insert(QStringLiteral("windows"), QStringLiteral("allowed"));
+        break;
+    case platform::StartupApproved::Disabled:
+        next.insert(QStringLiteral("windows"), QStringLiteral("disabled"));
+        break;
+    case platform::StartupApproved::Unknown:
+        next.insert(QStringLiteral("windows"), QStringLiteral("unknown"));
+        if (!std::exchange(m_autostartApprovalReported, true)) {
+            log::warning("autostart", "Windows' startup switch for GameScrcpy holds a value this program does not know");
+        }
+        break;
+    }
+    if (next == m_autostartShown) {
+        return;
+    }
+    m_autostartShown = std::move(next);
+    emit autostartChanged();
+}
+
+bool AppSettings::setStartAtLogon(bool on)
+{
+    if (!m_autostart.read || !m_autostart.write || !m_autostart.remove || !m_autostart.program) {
+        return false;
+    }
+    const std::wstring program = m_autostart.program().toStdWString();
+    std::wstring stored;
+    const platform::AutostartValue value = m_autostart.read(stored);
+    bool changed = true;
+    switch (platform::autostartChange(on, value, stored, program)) {
+    case platform::AutostartChange::Leave:
+        return true;
+    case platform::AutostartChange::Write: {
+        const std::wstring command = platform::autostartCommandLine(program);
+        changed = m_autostart.write(command);
+        if (changed) {
+            settings::Settings next = m_file.document();
+            next.tray.autostartCommand = QString::fromStdWString(command).toStdString();
+            m_file.update(next);
+        }
+        break;
+    }
+    case platform::AutostartChange::Remove:
+        changed = m_autostart.remove();
+        if (changed) {
+            settings::Settings next = m_file.document();
+            next.tray.autostartCommand.clear();
+            m_file.update(next);
+        }
+        break;
+    }
+    if (!changed) {
+        log::warning("autostart", "the Windows startup entry was not changed");
+    }
+    followAutostart();
+    return changed;
+}
+
+void AppSettings::openStartupSettings() const
+{
+    QDesktopServices::openUrl(QUrl(QStringLiteral("ms-settings:startupapps")));
 }
 
 QString AppSettings::lastPhone() const

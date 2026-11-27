@@ -158,6 +158,7 @@ class DeviceManager : public QAbstractListModel
     QML_SINGLETON
     Q_MOC_INCLUDE("ProfileEditSession.h")
     Q_MOC_INCLUDE("RecordingList.h")
+    Q_PROPERTY(bool startsInTray READ startsInTray CONSTANT FINAL)
     Q_PROPERTY(QString setupProblem READ setupProblem NOTIFY setupChanged FINAL)
     Q_PROPERTY(QString setupAction READ setupAction NOTIFY setupChanged FINAL)
     Q_PROPERTY(QString setupDetail READ setupDetail NOTIFY setupChanged FINAL)
@@ -426,6 +427,7 @@ public:
     Q_INVOKABLE bool keepRunningInTray();
     Q_INVOKABLE void quitFromMainWindow();
     [[nodiscard]] bool startHiddenInTray();
+    [[nodiscard]] bool startsInTray() const noexcept { return m_startsInTray; }
     Q_INVOKABLE bool rememberCloseChoice(const QString& choice);
     Q_INVOKABLE QVariantList trayEntries();
     Q_INVOKABLE void chooseTrayEntry(const QVariantMap& entry);
@@ -599,7 +601,6 @@ private:
     platform::TrayNotice& tray();
     void refreshTrayTip();
     void prepareTray();
-    void applyAutostart();
 
     struct PushedSync {
         std::shared_ptr<ControlChannel> channel;
@@ -992,6 +993,8 @@ private:
     void finishProbe(const QString& captureSerial, bool compare);
     void matcherSuggested(int matcherTicket, const QString& captureSerial, const QString& deviceId, double score);
     [[nodiscard]] static bool isBoxRow(const Row& row) noexcept;
+    [[nodiscard]] static bool ownsTransport(const Row& row) noexcept;
+    [[nodiscard]] session::TransportChoice transportOf(const Row& row, settings::ConnectionMethod method) const;
     [[nodiscard]] static bool noPictureOf(const Row& row) noexcept;
     void syncProvided();
     void syncSources();
@@ -1105,7 +1108,7 @@ private:
     std::vector<ScheduledStart> m_scheduledStarts;
     QTimer m_scheduleClock;
     bool m_trayNoticeShown = false;
-    bool m_autostartOn = false;
+    bool m_startsInTray = false;
     bool m_quitting = false;
     QuitStage m_quitStage = QuitStage::Running;
     std::unique_ptr<UsbPhoneWatcher> m_usb;

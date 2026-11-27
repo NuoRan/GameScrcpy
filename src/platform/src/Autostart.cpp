@@ -9,12 +9,15 @@
 #include <cwctype>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace gs::platform {
 
 namespace {
 
 constexpr wchar_t kRunKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+constexpr wchar_t kStartupApprovedKey[] =
+    L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
 constexpr std::string_view kLog = "autostart";
 
 wchar_t folded(wchar_t letter) noexcept
@@ -28,42 +31,63 @@ bool sameText(std::wstring_view left, std::wstring_view right) noexcept
            std::ranges::equal(left, right, [](wchar_t a, wchar_t b) { return folded(a) == folded(b); });
 }
 
-enum class ReadOutcome : std::uint8_t { Missing, Present, Failed };
-
-ReadOutcome readRunValue(std::wstring& stored)
+std::wstring readTextValue(std::wstring_view subKey, std::wstring_view name, bool& present, bool& readFailed)
 {
+    present = false;
+    readFailed = false;
+    const std::wstring key(subKey);
+    const std::wstring valueName(name);
     DWORD type = REG_SZ;
     DWORD bytes = 0;
-    const std::wstring name(kAutostartValueName);
-    LSTATUS status = RegGetValueW(HKEY_CURRENT_USER, kRunKey, name.c_str(), RRF_RT_REG_SZ, &type, nullptr, &bytes);
+    LSTATUS status =
+        RegGetValueW(HKEY_CURRENT_USER, key.c_str(), valueName.c_str(), RRF_RT_REG_SZ, &type, nullptr, &bytes);
     if (status == ERROR_FILE_NOT_FOUND) {
-        return ReadOutcome::Missing;
+        return {};
     }
     if (status == ERROR_UNSUPPORTED_TYPE || status == ERROR_DATATYPE_MISMATCH) {
-        stored.clear();
-        return ReadOutcome::Present;
+        present = true;
+        return {};
     }
     if (status != ERROR_SUCCESS || bytes < sizeof(wchar_t)) {
         log::warning(kLog, "the startup entry cannot be read: {}", static_cast<long>(status));
-        return ReadOutcome::Failed;
+        readFailed = true;
+        return {};
     }
     std::wstring buffer(bytes / sizeof(wchar_t), L'\0');
-    status = RegGetValueW(HKEY_CURRENT_USER, kRunKey, name.c_str(), RRF_RT_REG_SZ, &type, buffer.data(), &bytes);
+    status = RegGetValueW(HKEY_CURRENT_USER, key.c_str(), valueName.c_str(), RRF_RT_REG_SZ, &type, buffer.data(),
+                          &bytes);
     if (status != ERROR_SUCCESS) {
         log::warning(kLog, "the startup entry cannot be read: {}", static_cast<long>(status));
-        return ReadOutcome::Failed;
+        readFailed = true;
+        return {};
     }
     buffer.resize(std::wcslen(buffer.c_str()));
-    stored = std::move(buffer);
-    return ReadOutcome::Present;
+    present = true;
+    return buffer;
 }
 
 }
 
 std::wstring autostartCommandLine(const std::wstring& program)
 {
-    std::wstring command = L"\"" + program + L"\" " + std::wstring(kStartHiddenArgument);
-    return command;
+    return L"\"" + program + L"\" " + std::wstring(kStartHiddenArgument);
+}
+
+std::wstring programInCommand(std::wstring_view command)
+{
+    while (!command.empty() && command.front() == L' ') {
+        command.remove_prefix(1);
+    }
+    if (command.empty()) {
+        return {};
+    }
+    if (command.front() == L'"') {
+        command.remove_prefix(1);
+        const std::size_t closing = command.find(L'"');
+        return std::wstring(command.substr(0, closing == std::wstring_view::npos ? command.size() : closing));
+    }
+    const std::size_t space = command.find(L' ');
+    return std::wstring(command.substr(0, space == std::wstring_view::npos ? command.size() : space));
 }
 
 bool sameAutostartCommand(std::wstring_view stored, std::wstring_view expected) noexcept
@@ -74,13 +98,84 @@ bool sameAutostartCommand(std::wstring_view stored, std::wstring_view expected) 
     return sameText(stored, expected);
 }
 
-AutostartAction autostartAction(bool wanted, bool present, std::wstring_view stored,
-                               std::wstring_view expected) noexcept
+bool commandRunsProgram(std::wstring_view command, std::wstring_view program) noexcept
 {
-    if (wanted) {
-        return present && sameAutostartCommand(stored, expected) ? AutostartAction::None : AutostartAction::Write;
+    if (command.empty() || program.empty()) {
+        return false;
     }
-    return present ? AutostartAction::Remove : AutostartAction::None;
+    return sameText(programInCommand(command), program);
+}
+
+AutostartValue autostartValue(std::wstring& command)
+{
+    bool present = false;
+    bool readFailed = false;
+    command = readTextValue(kRunKey, kAutostartValueName, present, readFailed);
+    if (readFailed) {
+        command.clear();
+        return AutostartValue::Unreadable;
+    }
+    return present ? AutostartValue::Present : AutostartValue::Missing;
+}
+
+AutostartEntry autostartEntryOf(AutostartValue value, std::wstring_view stored, std::wstring_view program) noexcept
+{
+    switch (value) {
+    case AutostartValue::Missing:
+        return AutostartEntry::Missing;
+    case AutostartValue::Unreadable:
+        return AutostartEntry::Unreadable;
+    case AutostartValue::Present:
+        break;
+    }
+    if (stored.empty()) {
+        return AutostartEntry::Unreadable;
+    }
+    return commandRunsProgram(stored, program) ? AutostartEntry::ThisProgram : AutostartEntry::AnotherProgram;
+}
+
+StartupApproved startupApprovedFrom(std::span<const std::uint8_t> bytes) noexcept
+{
+    if (bytes.size() < 4) {
+        return StartupApproved::Unknown;
+    }
+    const std::uint32_t state = static_cast<std::uint32_t>(bytes[0]) |
+                                (static_cast<std::uint32_t>(bytes[1]) << 8) |
+                                (static_cast<std::uint32_t>(bytes[2]) << 16) |
+                                (static_cast<std::uint32_t>(bytes[3]) << 24);
+    if (state == 2) {
+        return StartupApproved::Allowed;
+    }
+    if (state == 3) {
+        return StartupApproved::Disabled;
+    }
+    return StartupApproved::Unknown;
+}
+
+StartupApproved startupApproved()
+{
+    const std::wstring key(kStartupApprovedKey);
+    const std::wstring valueName(kAutostartValueName);
+    DWORD type = REG_BINARY;
+    DWORD bytes = 0;
+    LSTATUS status = RegGetValueW(HKEY_CURRENT_USER, key.c_str(), valueName.c_str(), RRF_RT_REG_BINARY, &type, nullptr,
+                                  &bytes);
+    if (status == ERROR_FILE_NOT_FOUND) {
+        return StartupApproved::Allowed;
+    }
+    if (status != ERROR_SUCCESS || bytes == 0) {
+        log::warning(kLog, "the startup approval state cannot be read: {}", static_cast<long>(status));
+        return StartupApproved::Unknown;
+    }
+    std::vector<std::uint8_t> buffer(bytes, 0);
+    status = RegGetValueW(HKEY_CURRENT_USER, key.c_str(), valueName.c_str(), RRF_RT_REG_BINARY, &type, buffer.data(),
+                          &bytes);
+    if (status != ERROR_SUCCESS) {
+        log::warning(kLog, "the startup approval state cannot be read: {}", static_cast<long>(status));
+        return StartupApproved::Unknown;
+    }
+    buffer.resize(bytes);
+    return startupApprovedFrom(buffer);
 }
 
 bool writeAutostart(const std::wstring& command)
@@ -114,22 +209,33 @@ bool removeAutostart()
     return false;
 }
 
-bool applyAutostart(bool wanted, const std::wstring& command)
+AutostartStep autostartStep(std::wstring_view recorded, AutostartValue value, std::wstring_view stored,
+                            std::wstring_view current) noexcept
 {
-    std::wstring stored;
-    const ReadOutcome outcome = readRunValue(stored);
-    if (outcome == ReadOutcome::Failed) {
-        return false;
+    if (recorded.empty() || value != AutostartValue::Present) {
+        return AutostartStep::None;
     }
-    switch (autostartAction(wanted, outcome == ReadOutcome::Present, stored, command)) {
-    case AutostartAction::None:
-        return true;
-    case AutostartAction::Write:
-        return writeAutostart(command);
-    case AutostartAction::Remove:
-        return removeAutostart();
+    if (!sameAutostartCommand(stored, recorded)) {
+        return AutostartStep::None;
     }
-    return true;
+    return sameAutostartCommand(stored, current) ? AutostartStep::None : AutostartStep::Rewrite;
+}
+
+AutostartChange autostartChange(bool on, AutostartValue value, std::wstring_view stored,
+                                std::wstring_view program) noexcept
+{
+    if (value == AutostartValue::Unreadable) {
+        return AutostartChange::Leave;
+    }
+    if (on) {
+        const std::wstring wanted = autostartCommandLine(std::wstring(program));
+        return value == AutostartValue::Present && sameAutostartCommand(stored, wanted) ? AutostartChange::Leave
+                                                                                       : AutostartChange::Write;
+    }
+    if (value != AutostartValue::Present) {
+        return AutostartChange::Leave;
+    }
+    return commandRunsProgram(stored, program) ? AutostartChange::Remove : AutostartChange::Leave;
 }
 
 }

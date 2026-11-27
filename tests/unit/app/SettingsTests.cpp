@@ -92,32 +92,32 @@ TEST_CASE("R12: an independent display set to follow its window survives a save 
     CHECK(loaded.document == settings);
 }
 
-TEST_CASE("R12: the connection method, recording operations and start at logon keep their defaults and survive a save and "
-          "a load")
+TEST_CASE("R12: the connection method, recording operations and the startup record keep their defaults and survive a "
+          "save and a load")
 {
     Settings fresh;
     CHECK(fresh.connections.method == ConnectionMethod::Auto);
     CHECK(fresh.capture.operations);
-    CHECK_FALSE(fresh.tray.startAtLogon);
+    CHECK(fresh.tray.autostartCommand.empty());
     CHECK(save(fresh).find("method") == std::string::npos);
     CHECK(save(fresh).find("operations") == std::string::npos);
-    CHECK(save(fresh).find("startAtLogon") == std::string::npos);
+    CHECK(save(fresh).find("autostartCommand") == std::string::npos);
 
     Settings settings;
     settings.connections.method = ConnectionMethod::WifiDirect;
     settings.capture.operations = false;
-    settings.tray.startAtLogon = true;
+    settings.tray.autostartCommand = "\"D:\\Tools\\GameScrcpy\\GameScrcpy.exe\" --start-hidden";
     const std::string json = save(settings);
     CHECK(json.find("\"method\": \"wifiDirect\"") != std::string::npos);
     CHECK(json.find("\"operations\": false") != std::string::npos);
-    CHECK(json.find("\"startAtLogon\": true") != std::string::npos);
+    CHECK(json.find("\"autostartCommand\"") != std::string::npos);
     const Loaded<Settings> loaded = load<Settings>(json);
     CHECK(loaded.usable);
     CHECK(loaded.diagnostics.empty());
     CHECK(loaded.document == settings);
     CHECK(loaded.document.connections.method == ConnectionMethod::WifiDirect);
     CHECK_FALSE(loaded.document.capture.operations);
-    CHECK(loaded.document.tray.startAtLogon);
+    CHECK(loaded.document.tray.autostartCommand == settings.tray.autostartCommand);
 }
 
 TEST_CASE("R12: the connection method has three names, so a phone record keeps its fourth of its own")
@@ -140,11 +140,8 @@ TEST_CASE("R12: the connection method has three names, so a phone record keeps i
     CHECK(operations->kind == Kind::Boolean);
     CHECK(operations->facets.scope == Scope::Global);
     CHECK(operations->defaultValue == Value(true));
-    const Entry* logon = findSetting("tray.startAtLogon");
-    REQUIRE(logon != nullptr);
-    CHECK(logon->kind == Kind::Boolean);
-    CHECK(logon->page == Page::General);
-    CHECK(logon->defaultValue == Value(false));
+    CHECK(findSetting("tray.startAtLogon") == nullptr);
+    CHECK(findSetting("tray.autostartCommand") == nullptr);
 }
 
 TEST_CASE("a wrong value resets that setting alone and says where")

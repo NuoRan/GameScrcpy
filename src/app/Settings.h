@@ -62,8 +62,10 @@ inline constexpr std::array<std::string_view, 3> kCloseMainWindowNames{"ask", "k
 
 struct Tray {
     CloseMainWindow closeMainWindow = CloseMainWindow::Ask;
-    bool startAtLogon = false;
+    std::string autostartCommand;
     bool stillRunningNoticeShown = false;
+
+    static constexpr std::size_t kMaxAutostartCommandLength = 2048;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -73,14 +75,7 @@ struct Tray {
                   .keywords = GS_TRANSLATE_NOOP("Settings", "tray notification area background keep running close "
                                                             "exit quit mirror window minimize"),
                   .live = true});
-        v.boolean("startAtLogon", m.startAtLogon,
-                  {.title = GS_TRANSLATE_NOOP("Settings", "Start GameScrcpy when you sign in to Windows"),
-                   .description = GS_TRANSLATE_NOOP("Settings", "Opens in the notification area, without the main "
-                                                                "window. The entry follows the program when its "
-                                                                "folder moves."),
-                   .keywords = GS_TRANSLATE_NOOP("Settings", "start startup logon login sign in boot autostart run "
-                                                             "windows automatically"),
-                   .live = true});
+        v.text("autostartCommand", m.autostartCommand, kMaxAutostartCommandLength);
         v.boolean("stillRunningNoticeShown", m.stillRunningNoticeShown);
     }
 

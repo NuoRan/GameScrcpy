@@ -2,6 +2,8 @@
 
 #include "JsonFile.h"
 
+#include <gs/platform/Autostart.h>
+
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -14,6 +16,7 @@
 
 #include <chrono>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -26,6 +29,16 @@ namespace gs::app {
 [[nodiscard]] std::filesystem::path dataDirectory();
 
 inline constexpr std::string_view kDisclaimerVersion = "2026-11-26";
+
+struct AutostartAccess {
+    std::function<QString()> program;
+    std::function<platform::AutostartValue(std::wstring&)> read;
+    std::function<platform::StartupApproved()> approved;
+    std::function<bool(const std::wstring&)> write;
+    std::function<bool()> remove;
+};
+
+[[nodiscard]] AutostartAccess systemAutostart();
 
 class AppSettings : public QObject
 {
@@ -40,6 +53,7 @@ class AppSettings : public QObject
     Q_PROPERTY(bool reducedTransparency READ reducedTransparency NOTIFY appearanceChanged FINAL)
     Q_PROPERTY(bool systemReducedMotion READ systemReducedMotion NOTIFY appearanceChanged FINAL)
     Q_PROPERTY(bool systemReducedTransparency READ systemReducedTransparency NOTIFY appearanceChanged FINAL)
+    Q_PROPERTY(QVariantMap autostartState READ autostartState NOTIFY autostartChanged FINAL)
     Q_PROPERTY(QVariantMap values READ values NOTIFY valuesChanged FINAL)
     Q_PROPERTY(QVariantMap overrides READ overrides NOTIFY devicesChanged FINAL)
     Q_PROPERTY(QVariantMap invalidOverrides READ invalidOverrides NOTIFY devicesChanged FINAL)
@@ -96,8 +110,12 @@ public:
     [[nodiscard]] settings::Settings effective(const std::string& id) const;
     [[nodiscard]] bool autoMirrorOnUsb() const;
     [[nodiscard]] bool autoConnectLast() const;
-    [[nodiscard]] bool startAtLogon() const;
-    [[nodiscard]] bool settingsReadable() const noexcept;
+    [[nodiscard]] QVariantMap autostartState() const;
+    Q_INVOKABLE bool setStartAtLogon(bool on);
+    Q_INVOKABLE void openStartupSettings() const;
+    void useAutostart(AutostartAccess access);
+    void startAutostart();
+    void followAutostart();
     [[nodiscard]] QString lastPhone() const;
     void setLastPhone(const QString& identity);
 
@@ -171,6 +189,7 @@ public:
 
 signals:
     void appearanceChanged();
+    void autostartChanged();
     void languageChanged();
     void valuesChanged();
     void devicesChanged();
@@ -208,6 +227,9 @@ private:
     std::map<QString, Placed> m_placed;
     bool m_systemReducedMotion = false;
     bool m_systemReducedTransparency = false;
+    AutostartAccess m_autostart;
+    QVariantMap m_autostartShown;
+    bool m_autostartApprovalReported = false;
     bool m_toursQuiet = false;
     std::set<QObject*> m_toursHolding;
     std::set<QObject*> m_wholeToursHolding;
