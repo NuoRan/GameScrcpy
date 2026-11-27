@@ -191,11 +191,12 @@ bool Notifications::mirrorsOn() const
 NoticeResult Notifications::announceMcp(const QString& client)
 {
     if (client.isEmpty()) {
-        log::warning("notice", "mcp: no client name to announce");
+        m_mcpClient.clear();
+        log::debug("notice", "mcp: nobody is waiting for an approval");
         return NoticeResult::Suppressed;
     }
     if (client == m_mcpClient) {
-        log::info("notice", "mcp: {} was already announced", client.toStdString());
+        log::debug("notice", "mcp: {} was already announced", client.toStdString());
         return NoticeResult::Suppressed;
     }
     Notice notice;

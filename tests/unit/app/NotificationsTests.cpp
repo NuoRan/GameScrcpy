@@ -1,12 +1,17 @@
 #include "AppSettings.h"
+#include "McpDrafts.h"
+#include "McpServer.h"
+#include "McpTestSupport.h"
 #include "Notifications.h"
 #include "Settings.h"
 
+#include <gs/base/Clock.h>
 #include <gs/base/Log.h>
 
 #include <doctest/doctest.h>
 
 #include <QCoreApplication>
+#include <QJsonArray>
 #include <QString>
 #include <QStringList>
 #include <QTemporaryDir>
@@ -29,6 +34,18 @@ using gs::app::Notifications;
 using namespace Qt::StringLiterals;
 
 namespace {
+
+class QuietTools final : public gs::app::McpToolHost
+{
+public:
+    [[nodiscard]] QJsonArray tools() const override { return {}; }
+    void call(const gs::app::McpCall& call, Reply reply) override
+    {
+        static_cast<void>(call);
+        reply(gs::app::McpOutcome{});
+    }
+    void cancel(quint64 call) override { static_cast<void>(call); }
+};
 
 struct LogEntry {
     gs::log::Level level = gs::log::Level::Info;
@@ -189,6 +206,51 @@ TEST_CASE("R12: a recording without a folder and an update without an address sa
     CHECK(sink.holds(gs::log::Level::Warning, "recording: no folder to open"));
     CHECK(notifications.offerUpdate(u"2.4.0"_s, u"", u"") == NoticeResult::Unavailable);
     CHECK(sink.holds(gs::log::Level::Warning, "update: no version or download address"));
+}
+
+TEST_CASE("R12: an empty approval list is not a warning, and a client that waits again is announced again")
+{
+    const ApplicationScope application;
+    gs::test::McpFolder folder;
+    AppSettings settings(folder.path());
+    Notifications notifications(settings);
+    QuietTools tools;
+    gs::ManualClock clock;
+    gs::app::McpDrafts drafts{{.root = folder.path() / "drafts"}};
+    gs::app::McpServer server{settings, tools, drafts, clock, gs::test::uniquePipe()};
+    REQUIRE(settings.setValue(QStringLiteral("mcp.enabled"), true));
+    RecordingSink sink;
+    const ScopedSink scope{sink};
+    gs::log::setMinimumLevel(gs::log::Level::Debug);
+    std::vector<Sent> sent;
+    notifications.useSystem(true, [&sent](const Notice& notice, std::function<void(const QString&)> chosen) {
+        sent.push_back({notice, {}});
+        static_cast<void>(chosen);
+        return true;
+    });
+    notifications.attachMcp(server);
+
+    gs::test::McpClient first(server.pipe());
+    REQUIRE(first.connected());
+    CHECK(first.ask(gs::test::hello(1, u"Claude Desktop"_s)).contains(QStringLiteral("result")));
+    REQUIRE(server.approval() == u"Claude Desktop");
+    REQUIRE(sent.size() == 1);
+
+    server.showApproval();
+    CHECK(sent.size() == 1);
+    CHECK(sink.holds(gs::log::Level::Debug, "was already announced"));
+    CHECK_FALSE(sink.holds(gs::log::Level::Info, "was already announced"));
+
+    server.approveOnce(u"Claude Desktop"_s);
+    CHECK(server.approval().isEmpty());
+    CHECK(sink.holds(gs::log::Level::Debug, "nobody is waiting"));
+    CHECK_FALSE(sink.holds(gs::log::Level::Warning, "mcp"));
+
+    gs::test::McpClient again(server.pipe());
+    REQUIRE(again.connected());
+    CHECK(again.ask(gs::test::hello(1, u"Claude Desktop"_s)).contains(QStringLiteral("result")));
+    CHECK(server.approval() == u"Claude Desktop");
+    CHECK(sent.size() == 2);
 }
 
 TEST_CASE("R12: a switch that is off keeps its kind of notification from being sent")
