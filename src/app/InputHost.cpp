@@ -956,7 +956,9 @@ void InputHost::forwardKeyToFollowers(const ControlChannel* channel, const proto
     }
     Lane* lane = find(channel);
     if (lane == nullptr) {
-        static_cast<void>(channel->send(key));
+        if (!channel->send(key)) {
+            log::warning("input", "a key press did not reach the phone, which has no input lane");
+        }
         return;
     }
     if (!lane->channel->send(key)) {
@@ -979,7 +981,9 @@ void InputHost::forwardTextToFollowers(const ControlChannel* channel, std::strin
     }
     Lane* lane = find(channel);
     if (lane == nullptr) {
-        static_cast<void>(channel->type(text));
+        if (!channel->type(text)) {
+            log::warning("input", "typed text did not reach the phone, which has no input lane");
+        }
         return;
     }
     if (!lane->channel->type(text)) {
