@@ -31,9 +31,6 @@ inline constexpr int kVersion = 1;
 
 inline constexpr std::array<std::string_view, 3> kLanguageNames{"system", "zh_CN", "en"};
 
-enum class Transport : std::uint8_t { AdbTunnel, WifiDirect, Auto, Default };
-inline constexpr std::array<std::string_view, 4> kTransportNames{"adbTunnel", "wifiDirect", "auto", "default"};
-
 enum class ConnectionMethod : std::uint8_t { AdbTunnel, WifiDirect, Auto };
 inline constexpr std::array<std::string_view, 3> kConnectionMethodNames{"adbTunnel", "wifiDirect", "auto"};
 
@@ -1397,6 +1394,9 @@ struct Entry {
 
 inline constexpr std::string_view kDevicesFormat = "gamescrcpy.devices";
 inline constexpr int kDevicesVersion = 1;
+
+enum class Transport : std::uint8_t { AdbTunnel, WifiDirect, Auto, Default };
+inline constexpr std::array<std::string_view, 4> kTransportNames{"adbTunnel", "wifiDirect", "auto", "default"};
 
 struct DeviceExtension {
     Scalars values;

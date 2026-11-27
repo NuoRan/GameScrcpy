@@ -425,7 +425,7 @@ public:
     Q_INVOKABLE QString mainWindowCloseAction();
     Q_INVOKABLE bool keepRunningInTray();
     Q_INVOKABLE void quitFromMainWindow();
-    Q_INVOKABLE void startHiddenInTray();
+    [[nodiscard]] bool startHiddenInTray();
     Q_INVOKABLE bool rememberCloseChoice(const QString& choice);
     Q_INVOKABLE QVariantList trayEntries();
     Q_INVOKABLE void chooseTrayEntry(const QVariantMap& entry);

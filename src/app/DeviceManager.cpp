@@ -6660,6 +6660,10 @@ void DeviceManager::prepareTray()
 
 void DeviceManager::applyAutostart()
 {
+    if (!m_settings.settingsReadable()) {
+        qInfo("starting with Windows is left as it is: the settings file cannot be read, so the answer is unknown");
+        return;
+    }
     const bool wanted = m_settings.startAtLogon();
     const std::wstring command =
         platform::autostartCommandLine(QCoreApplication::applicationFilePath().toStdWString());
@@ -6701,16 +6705,16 @@ bool DeviceManager::keepRunningInTray()
     return true;
 }
 
-void DeviceManager::startHiddenInTray()
+bool DeviceManager::startHiddenInTray()
 {
     if (!tray().showIcon()) {
         qWarning("the notification area did not take the GameScrcpy icon: the main window opens instead");
-        emit mainWindowWanted();
-        return;
+        return false;
     }
     QGuiApplication::setQuitOnLastWindowClosed(false);
     refreshTrayTip();
     qInfo("started from the login entry: the main window stays in the notification area");
+    return true;
 }
 
 void DeviceManager::quitFromMainWindow()
@@ -10340,8 +10344,8 @@ void DeviceManager::applyLiveSettingsNow()
             row.controller->setShowTouches(effective.display.showTouches);
             row.controller->setAudioDelay(std::chrono::milliseconds(effective.audio.delayMs));
         }
-        if (row.demo == nullptr && row.capture == nullptr && !isBoxRow(row) && !row.provided && !row.transported &&
-            !row.transportChosen && !active(row.session().phase)) {
+        if (row.demo == nullptr && row.capture == nullptr && !row.aoaOnly && !isBoxRow(row) && !row.provided &&
+            !row.transported && !row.transportChosen && !active(row.session().phase)) {
             const settings::Transport own =
                 row.deviceId.isEmpty() ? settings::Transport::Default
                                        : m_settings.device(row.deviceId.toStdString()).transport;

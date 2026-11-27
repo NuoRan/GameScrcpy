@@ -33,3 +33,19 @@ TEST_CASE("R12: the startup entry follows a program that moved to another folder
     CHECK(sameAutostartCommand(oldPlace, oldPlace));
     CHECK_FALSE(sameAutostartCommand(oldPlace, newPlace));
 }
+
+TEST_CASE("R12: the startup entry is written once, taken away when it is not wanted, and rewritten when the program "
+          "moved")
+{
+    const std::wstring wanted = autostartCommandLine(L"D:\\Tools\\GameScrcpy\\GameScrcpy.exe");
+    const std::wstring elsewhere = autostartCommandLine(L"C:\\Elsewhere\\GameScrcpy.exe");
+    CHECK(autostartAction(true, false, std::wstring(), wanted) == AutostartAction::Write);
+    CHECK(autostartAction(true, true, elsewhere, wanted) == AutostartAction::Write);
+    CHECK(autostartAction(true, true, wanted, wanted) == AutostartAction::None);
+    CHECK(autostartAction(false, false, std::wstring(), wanted) == AutostartAction::None);
+    CHECK(autostartAction(false, true, wanted, wanted) == AutostartAction::Remove);
+    CHECK(autostartAction(false, true, std::wstring(), wanted) == AutostartAction::Remove);
+    CHECK(autostartAction(true, true,
+                          L"\"d:\\tools\\gamescrcpy\\gamescrcpy.exe\" --start-hidden", wanted) ==
+          AutostartAction::None);
+}

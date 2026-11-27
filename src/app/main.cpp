@@ -1056,8 +1056,7 @@ int main(int argc, char* argv[])
     }
     if (auto* hub = engine.rootObjects().isEmpty() ? nullptr
                                                    : qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst())) {
-        if (parser.isSet(startHidden)) {
-            devices.startHiddenInTray();
+        if (parser.isSet(startHidden) && devices.startHiddenInTray()) {
             hub->setProperty("visible", false);
             if (hub->isVisible()) {
                 qWarning("the main window stays open: it could not be hidden for the login entry");

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -12,7 +13,10 @@ inline constexpr std::wstring_view kStartHiddenArgument = L"--start-hidden";
 
 [[nodiscard]] bool sameAutostartCommand(std::wstring_view stored, std::wstring_view expected) noexcept;
 
-[[nodiscard]] bool autostartCommand(std::wstring& stored);
+enum class AutostartAction : std::uint8_t { None, Write, Remove };
+
+[[nodiscard]] AutostartAction autostartAction(bool wanted, bool present, std::wstring_view stored,
+                                              std::wstring_view expected) noexcept;
 
 [[nodiscard]] bool writeAutostart(const std::wstring& command);
 

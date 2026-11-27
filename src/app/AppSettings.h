@@ -97,6 +97,7 @@ public:
     [[nodiscard]] bool autoMirrorOnUsb() const;
     [[nodiscard]] bool autoConnectLast() const;
     [[nodiscard]] bool startAtLogon() const;
+    [[nodiscard]] bool settingsReadable() const noexcept;
     [[nodiscard]] QString lastPhone() const;
     void setLastPhone(const QString& identity);
 
@@ -216,3 +217,4 @@ private:
 };
 
 }
+

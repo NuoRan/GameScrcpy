@@ -716,6 +716,12 @@ bool AppSettings::startAtLogon() const
     return m_file.document().tray.startAtLogon;
 }
 
+bool AppSettings::settingsReadable() const noexcept
+{
+    const SaveProblem problem = m_file.saveProblem();
+    return problem != SaveProblem::Unreadable && problem != SaveProblem::ReadOnly;
+}
+
 QString AppSettings::lastPhone() const
 {
     return QString::fromStdString(m_file.document().connections.lastPhone);
@@ -1253,3 +1259,4 @@ void AppSettings::capture(const QString& which)
 }
 
 }
+
