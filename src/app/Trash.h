@@ -2,8 +2,10 @@
 
 #include <QAbstractListModel>
 #include <QDateTime>
+#include <QJsonObject>
 #include <QObject>
 #include <QString>
+#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
 #include <filesystem>
@@ -23,6 +25,7 @@ struct TrashEntry {
     QString owner;
     QString originalPath;
     QDateTime deletedAt;
+    QJsonObject extra;
 };
 
 class TrashModel final : public QAbstractListModel
@@ -90,7 +93,10 @@ public:
 
     void setKeepDays(int days);
     TrashPut keep(const QString& path, const QString& kind, const QString& name, const QString& owner);
+    TrashPut keep(const QString& path, const QString& kind, const QString& name, const QString& owner,
+                  const QJsonObject& extra, bool withUndo, const QVariantMap& alsoMove = {});
     Q_INVOKABLE QString restore(const QString& id);
+    Q_INVOKABLE QVariantMap extraOf(const QString& id) const;
     Q_INVOKABLE QString empty();
     Q_INVOKABLE void reload();
     Q_INVOKABLE int purge();

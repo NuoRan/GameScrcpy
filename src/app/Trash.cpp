@@ -216,6 +216,12 @@ void Trash::setKeepDays(int days)
 TrashPut Trash::keep(const QString& path, const QString& kind, const QString& name,
                      const QString& owner)
 {
+    return keep(path, kind, name, owner, {}, true);
+}
+
+TrashPut Trash::keep(const QString& path, const QString& kind, const QString& name, const QString& owner,
+                     const QJsonObject& extra, bool withUndo, const QVariantMap& alsoMove)
+{
     TrashPut outcome;
     const QString clean = QDir::cleanPath(QDir::fromNativeSeparators(path));
     if (clean.isEmpty() || !QFileInfo::exists(clean)) {
@@ -228,6 +234,17 @@ TrashPut Trash::keep(const QString& path, const QString& kind, const QString& na
         outcome.problem = ProblemText::of("trash.item-in-trash").summary;
         setLastProblem(outcome.problem);
         return outcome;
+    }
+    QJsonObject also;
+    for (auto each = alsoMove.constBegin(); each != alsoMove.constEnd(); ++each) {
+        const QString other = QDir::cleanPath(QDir::fromNativeSeparators(each.value().toString()));
+        if (other.isEmpty() || !QFileInfo::exists(other)) {
+            continue;
+        }
+        if (inside(other, m_root)) {
+            continue;
+        }
+        also.insert(each.key(), QDir::toNativeSeparators(other));
     }
 
     const QDateTime now = QDateTime::currentDateTimeUtc();
@@ -256,22 +273,44 @@ TrashPut Trash::keep(const QString& path, const QString& kind, const QString& na
         setLastProblem(outcome.problem);
         return outcome;
     }
+    const auto putBackAll = [&folder, &source, &payload, &also] {
+        std::error_code ignored;
+        moveAcrossVolumes(payload, source, ignored);
+        for (auto each = also.begin(); each != also.end(); ++each) {
+            const std::filesystem::path stored = folder / toPath(QStringLiteral("also-") + each.key());
+            moveAcrossVolumes(stored, toPath(each.value().toString()), ignored);
+        }
+        std::filesystem::remove_all(folder, ignored);
+    };
+    for (auto each = also.begin(); each != also.end(); ++each) {
+        const std::filesystem::path stored = folder / toPath(QStringLiteral("also-") + each.key());
+        if (!moveAcrossVolumes(toPath(each.value().toString()), stored, error)) {
+            qWarning("could not move %s into the trash: %s",
+                     qUtf8Printable(each.value().toString()), error.message().c_str());
+            putBackAll();
+            outcome.problem = ProblemText::of("trash.move-failed", {name}).summary;
+            setLastProblem(outcome.problem);
+            return outcome;
+        }
+    }
 
+    QJsonObject stored = extra;
+    if (!also.isEmpty()) {
+        stored.insert(QStringLiteral("also"), also);
+    }
     const QJsonObject info{{QStringLiteral("format"), QString::fromLatin1(kFormat)},
                            {QStringLiteral("version"), kFormatVersion},
                            {QStringLiteral("kind"), kind},
                            {QStringLiteral("name"), name},
                            {QStringLiteral("owner"), owner},
                            {QStringLiteral("path"), QDir::toNativeSeparators(clean)},
+                           {QStringLiteral("extra"), stored},
                            {QStringLiteral("deletedAt"), now.toString(Qt::ISODateWithMs)}};
     const std::string bytes = QJsonDocument(info).toJson(QJsonDocument::Indented).toStdString();
     const std::error_code written =
         platform::writeFileAtomically(folder / toPath(QString::fromLatin1(kInfoFile)), bytes);
     if (written) {
-        std::error_code putBack;
-        moveAcrossVolumes(payload, source, putBack);
-        std::error_code cleanup;
-        std::filesystem::remove_all(folder, cleanup);
+        putBackAll();
         qWarning("could not write the note of %s in the trash: %s",
                  qUtf8Printable(QDir::toNativeSeparators(clean)), written.message().c_str());
         outcome.problem = ProblemText::of("trash.move-failed", {name}).summary;
@@ -283,13 +322,19 @@ TrashPut Trash::keep(const QString& path, const QString& kind, const QString& na
     setLastProblem({});
     reload();
 
-    if (UndoActions* undo = undoService()) {
+    if (UndoActions* undo = undoService(); withUndo && undo != nullptr) {
         const QString kept = id;
         undo->record(QStringLiteral("delete"), tr("Deleted “%1”").arg(name), [this, kept] {
             return restore(kept);
         });
     }
     return outcome;
+}
+
+QVariantMap Trash::extraOf(const QString& id) const
+{
+    const TrashEntry* entry = find(id);
+    return entry != nullptr ? entry->extra.toVariantMap() : QVariantMap{};
 }
 
 QString Trash::restore(const QString& id)
@@ -316,6 +361,15 @@ QString Trash::restore(const QString& id)
         qWarning("could not put %s back: %s", qUtf8Printable(QDir::toNativeSeparators(target)),
                  error.message().c_str());
         return ProblemText::of("trash.restore-failed", {entry->name}).summary;
+    }
+    const QJsonObject also = entry->extra.value(QStringLiteral("also")).toObject();
+    for (auto each = also.begin(); each != also.end(); ++each) {
+        const std::filesystem::path stored = folderOf(id) / toPath(QStringLiteral("also-") + each.key());
+        std::error_code back;
+        if (!moveAcrossVolumes(stored, toPath(each.value().toString()), back)) {
+            qWarning("could not put %s back: %s", qUtf8Printable(each.value().toString()),
+                     back.message().c_str());
+        }
     }
     std::error_code ignored;
     std::filesystem::remove_all(folderOf(id), ignored);
@@ -396,6 +450,7 @@ bool Trash::readEntry(const std::filesystem::path& folder, TrashEntry& entry) co
     entry.name = info.value(QStringLiteral("name")).toString();
     entry.owner = info.value(QStringLiteral("owner")).toString();
     entry.originalPath = info.value(QStringLiteral("path")).toString();
+    entry.extra = info.value(QStringLiteral("extra")).toObject();
     entry.deletedAt = QDateTime::fromString(info.value(QStringLiteral("deletedAt")).toString(), Qt::ISODate);
     if (!entry.deletedAt.isValid()) {
         std::error_code ignored;

@@ -3480,6 +3480,17 @@ QString problemIdentityOf(const script::Report& report)
            + QString::fromStdString(report.location.node);
 }
 
+std::filesystem::path extensionStoreFolder(const std::filesystem::path& storeFolder, const QString& extensionId)
+{
+    if (storeFolder.empty() || extensionId.isEmpty()) {
+        return {};
+    }
+    const QByteArray encoded = QUrl::toPercentEncoding(extensionId);
+    return storeFolder / L".extensions" /
+           std::filesystem::path(std::u8string(encoded.constData(),
+                                               encoded.constData() + encoded.size()));
+}
+
 void ScriptRuntime::announce(const script::Report& report)
 {
     if (report.kind == script::ReportKind::TaskFinished || report.kind == script::ReportKind::TaskCancelled) {

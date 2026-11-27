@@ -1,6 +1,8 @@
 #include "AppSettings.h"
 #include "ExtensionHelp.h"
 #include "ExtensionHost.h"
+#include "Trash.h"
+#include "UndoActions.h"
 
 #include "unit/ext/TestFiles.h"
 
@@ -9,6 +11,10 @@
 
 #include <doctest/doctest.h>
 
+#include <QDateTime>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSet>
 #include <QString>
 #include <QStringList>
@@ -292,6 +298,83 @@ TEST_CASE("removing deletes a user extension from disk and from the list but ref
     CHECK(idsOf(host) == QStringList{QStringLiteral("gamescrcpy.glow")});
     CHECK_FALSE(settings.extensions().contains("alice.glow"));
     CHECK(host.filters("").empty());
+}
+
+TEST_CASE("R12: removing an extension puts its folder, its settings and its data in the trash, and undo brings all three back")
+{
+    const Fixture fixture;
+    fixture.add(fixture.user, "alice.glow", "1.0.0");
+    writeFile(fixture.data / "settings.json",
+              R"({"format": "gamescrcpy.settings", "version": 1,
+                  "extensions": {"alice.glow": {"enabled": true, "values": {"strength": 0.25}}}})");
+    writeFile(fixture.user / ".consent/alice.glow.json", "{}");
+    writeFile(fixture.data / "script-store/.extensions/alice.glow/main/phone.json", R"({"n": 3})");
+    AppSettings settings(fixture.data);
+    ExtensionHost host(settings, {.user = fixture.user, .data = fixture.data});
+    host.start(false);
+    gs::app::UndoActions undo;
+    gs::app::Trash trash(fixture.data / "trash", gs::app::Trash::kDefaultKeepDays, &undo);
+    REQUIRE(host.enable(QStringLiteral("alice.glow"), true));
+    REQUIRE(settings.extensions().contains("alice.glow"));
+    CHECK(undo.count() == 0);
+
+    REQUIRE(host.remove(QStringLiteral("alice.glow"), QStringLiteral("1.0.0")));
+    CHECK_FALSE(fs::exists(fixture.user / "alice.glow/1.0.0"));
+    CHECK_FALSE(fs::exists(fixture.data / "script-store/.extensions/alice.glow"));
+    CHECK_FALSE(settings.extensions().contains("alice.glow"));
+    REQUIRE(trash.count() == 1);
+    CHECK(trash.entries().front().kind == QStringLiteral("extension"));
+    REQUIRE(undo.count() == 1);
+    CHECK(undo.latest().value(QStringLiteral("kind")).toString() == QStringLiteral("remove-extension"));
+
+    const QString undoId = undo.latest().value(QStringLiteral("id")).toString();
+    CHECK(host.undoRemove(undoId).isEmpty());
+    CHECK(fs::exists(fixture.user / "alice.glow/1.0.0/manifest.json"));
+    CHECK(fs::exists(fixture.data / "script-store/.extensions/alice.glow/main/phone.json"));
+    REQUIRE(settings.extensions().contains("alice.glow"));
+    CHECK(settings.extensions().at("alice.glow").enabled);
+    CHECK(settings.extensions().at("alice.glow").values.at("strength") == gs::app::settings::Scalar{0.25});
+    CHECK(std::ranges::find(idsOf(host), QStringLiteral("alice.glow")) != idsOf(host).end());
+    CHECK(trash.count() == 0);
+}
+
+TEST_CASE("R12: an extension removed and not put back is deleted for good when the trash next clears it out")
+{
+    const Fixture fixture;
+    fixture.add(fixture.user, "alice.glow", "1.0.0");
+    AppSettings settings(fixture.data);
+    ExtensionHost host(settings, {.user = fixture.user, .data = fixture.data});
+    host.start(false);
+    gs::app::UndoActions undo;
+    gs::app::Trash trash(fixture.data / "trash", gs::app::Trash::kDefaultKeepDays, &undo);
+    REQUIRE(host.remove(QStringLiteral("alice.glow"), QStringLiteral("1.0.0")));
+    REQUIRE(trash.count() == 1);
+    const QString kept = trash.entries().front().id;
+    const fs::path folder = fixture.data / "trash" / kept.toStdWString();
+    REQUIRE(fs::exists(folder));
+
+    trash.setKeepDays(0);
+    CHECK(trash.purge() == 0);
+    trash.reload();
+    CHECK(trash.count() == 1);
+
+    const fs::path info = folder / "trash.json";
+    REQUIRE(fs::exists(info));
+    QFile file(QString::fromStdWString(info.wstring()));
+    REQUIRE(file.open(QIODevice::ReadOnly));
+    QJsonObject note = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    note.insert(QStringLiteral("deletedAt"),
+                QDateTime::currentDateTimeUtc().addDays(-40).toString(Qt::ISODate));
+    REQUIRE(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write(QJsonDocument(note).toJson());
+    file.close();
+
+    trash.setKeepDays(30);
+    CHECK(trash.purge() == 1);
+    CHECK(trash.count() == 0);
+    CHECK_FALSE(fs::exists(folder));
+    CHECK(host.undoRemove(QStringLiteral("undo-404")).isEmpty() == false);
 }
 
 TEST_CASE("ADR-0112: removing the last installed version of an extension forgets its AppContainer, and a version that stays keeps it")
