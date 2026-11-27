@@ -65,16 +65,11 @@ TEST_CASE("R12: the symbol reader is ready before the first stall so the walk it
 {
     gs::platform::prepareStackWalk();
     gs::platform::prepareStackWalk();
-    CHECK(gs::platform::currentThreadId() != 0);
+    CHECK(gs::platform::currentThreadId() == ::GetCurrentThreadId());
 }
 
 TEST_CASE("R12: no thread id and a limit of zero give no frames")
 {
     CHECK(gs::platform::stackOfThread(0, 8).empty());
     CHECK(gs::platform::stackOfThread(::GetCurrentThreadId(), 0).empty());
-}
-
-TEST_CASE("R12: the current thread has an id")
-{
-    CHECK(gs::platform::currentThreadId() == ::GetCurrentThreadId());
 }
