@@ -137,12 +137,6 @@ bool GridCells::setTarget(const QString& serial)
     return true;
 }
 
-std::size_t GridCells::knownAspects() const
-{
-    return static_cast<std::size_t>(std::ranges::count_if(
-        m_cells, [](const Cell& cell) { return std::isfinite(cell.aspect) && cell.aspect > 0.0; }));
-}
-
 std::vector<GridItem> GridCells::items(const Metrics& metrics) const
 {
     std::vector<GridItem> list;

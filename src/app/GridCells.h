@@ -71,7 +71,6 @@ public:
     [[nodiscard]] const QString& target() const noexcept { return m_target; }
     bool setTarget(const QString& serial);
     [[nodiscard]] GridShape shape() const noexcept { return m_shape; }
-    [[nodiscard]] std::size_t knownAspects() const;
     [[nodiscard]] GridFit fit(double top, const Metrics& metrics) const;
     void layout(const QRectF& area, const Metrics& metrics);
     [[nodiscard]] QSize windowSize(QSize workArea, double top, const Metrics& metrics, double heightShare) const;

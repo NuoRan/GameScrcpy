@@ -698,14 +698,6 @@ TEST_CASE("ADR-0107: a grid cell keeps whole frames per second, its sync role, a
     CHECK(cells.setSync(u"A"_s, {}));
     CHECK(cells.find(u"A"_s)->sync.role.isEmpty());
     CHECK_FALSE(cells.setSync(u"missing"_s, leads));
-
-    CHECK(cells.knownAspects() == 1);
-    CHECK(cells.setAspect(u"B"_s, kLandscape));
-    CHECK(cells.knownAspects() == 2);
-    CHECK(cells.setAspect(u"B"_s, kPortrait));
-    CHECK(cells.knownAspects() == 2);
-    CHECK(cells.remove(u"A"_s));
-    CHECK(cells.knownAspects() == 1);
 }
 
 TEST_CASE("ADR-0107: a press on a cell's menu button opens its menu without choosing the cell or making a double click")
