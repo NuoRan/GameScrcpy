@@ -11,6 +11,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace gs::platform {
 
@@ -166,7 +167,9 @@ SuspendedStack suspendAndCopy(HANDLE thread, std::uint64_t stackBase) noexcept
     if (::GetThreadContext(thread, &stack.context) != FALSE) {
         stack.copied = copyStack(stackPointerOf(stack.context), stackBase);
     }
-    ::ResumeThread(thread);
+    if (::ResumeThread(thread) == static_cast<DWORD>(-1)) {
+        return SuspendedStack{};
+    }
     return stack;
 }
 
