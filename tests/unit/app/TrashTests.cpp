@@ -11,8 +11,10 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QModelIndex>
 #include <QString>
 #include <QTemporaryDir>
+#include <QTimeZone>
 
 #include <array>
 #include <chrono>
@@ -317,6 +319,83 @@ TEST_CASE("R12: a deleted profile and a deleted recording land in the trash unde
     CHECK(QFileInfo::exists(profile));
     CHECK(QFileInfo::exists(recording));
     CHECK(trash.count() == 0);
+}
+
+TEST_CASE("R12: a time written with Z comes back as the same instant, and the list shows the local time of it")
+{
+    const Application application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    const QDir root(directory.path());
+    const QString folders = root.filePath(QStringLiteral("trash"));
+    REQUIRE(QDir().mkpath(folders));
+    const QDateTime at = QDateTime::currentDateTimeUtc().addSecs(-60);
+    const QString id =
+        QStringLiteral("profile-") + at.toString(QStringLiteral("yyyyMMdd-HHmmss")) + QStringLiteral("-1");
+    REQUIRE(QDir().mkpath(QDir(folders).filePath(id + QStringLiteral("/item"))));
+    {
+        QFile file(QDir(folders).filePath(id + QStringLiteral("/trash.json")));
+        REQUIRE(file.open(QIODevice::WriteOnly));
+        const QJsonObject info{
+            {QStringLiteral("format"), QStringLiteral("gamescrcpy.trash")},
+            {QStringLiteral("version"), 1},
+            {QStringLiteral("kind"), QStringLiteral("profile")},
+            {QStringLiteral("name"), QStringLiteral("aa")},
+            {QStringLiteral("owner"), QString()},
+            {QStringLiteral("path"), QDir::toNativeSeparators(root.filePath(QStringLiteral("aa")))},
+            {QStringLiteral("deletedAt"), at.toString(Qt::ISODateWithMs)},
+        };
+        file.write(QJsonDocument(info).toJson());
+    }
+
+    Trash trash(pathOf(folders), 30);
+    REQUIRE(trash.count() == 1);
+    const TrashEntry& entry = trash.entries().front();
+    CHECK(entry.deletedAt.timeSpec() == Qt::UTC);
+    CHECK(entry.deletedAt.toMSecsSinceEpoch() == at.toMSecsSinceEpoch());
+
+    const QModelIndex index = trash.items()->index(0, 0);
+    const QDateTime shown = trash.items()->data(index, gs::app::TrashModel::DeletedAtRole).toDateTime();
+    REQUIRE(shown.isValid());
+    CHECK(shown.toMSecsSinceEpoch() == at.toMSecsSinceEpoch());
+    CHECK(shown.timeSpec() == Qt::LocalTime);
+    CHECK(shown.toString(QStringLiteral("MM-dd HH:mm")) == at.toLocalTime().toString(QStringLiteral("MM-dd HH:mm")));
+    CHECK(shown == at.toLocalTime());
+}
+
+TEST_CASE("R12: a time written without a zone is read as UTC, so an old item keeps the moment it went in")
+{
+    const Application application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    const QDir root(directory.path());
+    const QString folders = root.filePath(QStringLiteral("trash"));
+    REQUIRE(QDir().mkpath(folders));
+    const QDateTime at = QDateTime::currentDateTimeUtc().addSecs(-60);
+    const QString text = at.date().toString(Qt::ISODate) + u'T' + at.time().toString(Qt::ISODate);
+    const QString id =
+        QStringLiteral("task-") + at.toString(QStringLiteral("yyyyMMdd-HHmmss")) + QStringLiteral("-1");
+    REQUIRE(QDir().mkpath(QDir(folders).filePath(id + QStringLiteral("/item"))));
+    {
+        QFile file(QDir(folders).filePath(id + QStringLiteral("/trash.json")));
+        REQUIRE(file.open(QIODevice::WriteOnly));
+        const QJsonObject info{
+            {QStringLiteral("format"), QStringLiteral("gamescrcpy.trash")},
+            {QStringLiteral("version"), 1},
+            {QStringLiteral("kind"), QStringLiteral("task")},
+            {QStringLiteral("name"), QStringLiteral("Nightly")},
+            {QStringLiteral("owner"), QString()},
+            {QStringLiteral("path"), QDir::toNativeSeparators(root.filePath(QStringLiteral("Nightly")))},
+            {QStringLiteral("deletedAt"), text},
+        };
+        file.write(QJsonDocument(info).toJson());
+    }
+
+    Trash trash(pathOf(folders), 30);
+    REQUIRE(trash.count() == 1);
+    const TrashEntry& entry = trash.entries().front();
+    CHECK(entry.deletedAt.timeSpec() == Qt::UTC);
+    CHECK(entry.deletedAt == QDateTime::fromSecsSinceEpoch(at.toSecsSinceEpoch(), QTimeZone::UTC));
 }
 
 TEST_CASE("R12: restoring an item that is no longer in the trash says so")

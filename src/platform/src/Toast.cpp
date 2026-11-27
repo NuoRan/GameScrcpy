@@ -219,12 +219,13 @@ struct Toast::Impl {
                 break;
             }
             if (state != ToastAvailability::Ready) {
-                log::info("toast", "windows notifications are off for GameScrcpy");
+                log::info("toast", "windows notifications are off: {}", toastAvailabilityName(state));
             }
         } catch (const winrt::hresult_error& error) {
             state = error.code().value == kElementNotFound ? ToastAvailability::NoIdentity
                                                            : ToastAvailability::Unsupported;
-            log::info("toast", "windows notifications are unavailable: {}", hexOf(error.code().value));
+            log::info("toast", "windows notifications are unavailable: {} ({})", toastAvailabilityName(state),
+                      hexOf(error.code().value));
         }
     }
 
@@ -251,6 +252,25 @@ ToastAvailability Toast::availability() const
 {
     m_impl->prepare();
     return m_impl->state;
+}
+
+std::string_view toastAvailabilityName(ToastAvailability availability) noexcept
+{
+    switch (availability) {
+    case ToastAvailability::Ready:
+        return "windows notifications are on";
+    case ToastAvailability::NoIdentity:
+        return "no start menu entry carries the application id";
+    case ToastAvailability::OffForApp:
+        return "notifications are turned off for GameScrcpy";
+    case ToastAvailability::OffForUser:
+        return "notifications are turned off for this user";
+    case ToastAvailability::OffByPolicy:
+        return "group policy turns notifications off";
+    case ToastAvailability::Unsupported:
+        break;
+    }
+    return "this windows does not offer notifications";
 }
 
 bool Toast::show(const ToastContent& content, std::function<void(std::wstring action)> chosen)

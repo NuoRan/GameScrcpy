@@ -27,6 +27,7 @@ public:
 void setSink(Sink* sink) noexcept;
 [[nodiscard]] Sink* sink() noexcept;
 void setMinimumLevel(Level level) noexcept;
+[[nodiscard]] Level minimumLevel() noexcept;
 [[nodiscard]] bool isEnabled(Level level) noexcept;
 void write(Level level, std::string_view category, std::string_view message) noexcept;
 

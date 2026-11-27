@@ -26,6 +26,11 @@ void setMinimumLevel(Level level) noexcept
     g_minimumLevel.store(level, std::memory_order_relaxed);
 }
 
+Level minimumLevel() noexcept
+{
+    return g_minimumLevel.load(std::memory_order_relaxed);
+}
+
 bool isEnabled(Level level) noexcept
 {
     return level >= g_minimumLevel.load(std::memory_order_relaxed) &&

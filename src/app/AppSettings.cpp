@@ -38,6 +38,11 @@ namespace {
 constexpr std::chrono::milliseconds kSettle{300};
 constexpr std::string_view kWelcomeTourKey = "welcome";
 
+QString chapterKey(const QString& tour, const QString& chapter)
+{
+    return tour + u'/' + chapter;
+}
+
 template <typename E, std::size_t N>
 QString nameOf(E value, const std::array<std::string_view, N>& names)
 {
@@ -960,6 +965,90 @@ bool AppSettings::tourSeen(const QString& key) const
     const std::vector<std::string>& tours = m_file.document().hints.tours;
     const std::string text = key.toStdString();
     return std::ranges::find(tours, text) != tours.end();
+}
+
+bool AppSettings::tourChapterSeen(const QString& tour, const QString& chapter) const
+{
+    if (!usableTourKey(tour) || chapter.isEmpty() || chapter.contains(u'/')) {
+        return false;
+    }
+    const std::vector<std::string>& tours = m_file.document().hints.tours;
+    if (std::ranges::find(tours, tour.toStdString()) != tours.end()) {
+        return true;
+    }
+    return std::ranges::find(tours, chapterKey(tour, chapter).toStdString()) != tours.end();
+}
+
+void AppSettings::markTourChapterSeen(const QString& tour, const QString& chapter)
+{
+    if (!usableTourKey(tour) || chapter.isEmpty() || chapter.contains(u'/') || tourChapterSeen(tour, chapter)) {
+        return;
+    }
+    const QString partial = chapterKey(tour, chapter);
+    if (!usableTourKey(partial)) {
+        return;
+    }
+    settings::Settings next = m_file.document();
+    std::erase(next.hints.tours, tour.toStdString());
+    if (next.hints.tours.size() >= settings::Hints::kMaxTours) {
+        return;
+    }
+    next.hints.tours.push_back(partial.toStdString());
+    m_file.update(next);
+    emit toursChanged();
+    if (tour == QString::fromLatin1(kWelcomeTourKey)) {
+        emit welcomeTourChanged();
+    }
+}
+
+void AppSettings::markTourChaptersSeen(const QString& tour)
+{
+    if (!usableTourKey(tour)) {
+        return;
+    }
+    settings::Settings next = m_file.document();
+    const QString prefix = tour + u'/';
+    const qsizetype before = static_cast<qsizetype>(next.hints.tours.size());
+    std::erase_if(next.hints.tours, [&prefix](const std::string& entry) {
+        return QString::fromStdString(entry).startsWith(prefix);
+    });
+    if (std::ranges::find(next.hints.tours, tour.toStdString()) == next.hints.tours.end()) {
+        if (next.hints.tours.size() >= settings::Hints::kMaxTours) {
+            return;
+        }
+        next.hints.tours.push_back(tour.toStdString());
+    } else if (static_cast<qsizetype>(next.hints.tours.size()) == before) {
+        return;
+    }
+    m_file.update(next);
+    emit toursChanged();
+    if (tour == QString::fromLatin1(kWelcomeTourKey)) {
+        emit welcomeTourChanged();
+    }
+}
+
+void AppSettings::resetTourChapter(const QString& tour, const QString& chapter)
+{
+    if (!usableTourKey(tour) || chapter.isEmpty() || chapter.contains(u'/')) {
+        return;
+    }
+    const QString partial = chapterKey(tour, chapter);
+    std::vector<std::string> kept;
+    for (const std::string& entry : m_file.document().hints.tours) {
+        if (entry != partial.toStdString()) {
+            kept.push_back(entry);
+        }
+    }
+    if (kept.size() == m_file.document().hints.tours.size()) {
+        return;
+    }
+    settings::Settings next = m_file.document();
+    next.hints.tours = std::move(kept);
+    m_file.update(next);
+    emit toursChanged();
+    if (tour == QString::fromLatin1(kWelcomeTourKey)) {
+        emit welcomeTourChanged();
+    }
 }
 
 void AppSettings::markTourSeen(const QString& key)

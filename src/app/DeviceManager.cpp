@@ -6570,7 +6570,10 @@ platform::TrayNotice& DeviceManager::tray()
     if (m_tray == nullptr) {
         m_tray = std::make_unique<platform::TrayNotice>([this] { openNotice(); });
         m_tray->setActivated([this] { emit mainWindowWanted(); });
-        m_tray->setMenuRequested([this] { emit trayMenuWanted(); });
+        m_tray->setMenuRequested([this](platform::TrayMenuAnchor anchor) {
+            m_trayAnchor = anchor;
+            emit trayMenuWanted();
+        });
     }
     return *m_tray;
 }
@@ -6745,8 +6748,15 @@ void DeviceManager::chooseTrayEntry(const QVariantMap& entry)
 
 QVariantMap DeviceManager::placeTrayMenu(QWindow* window, const QSize& card, int lane) const
 {
-    const QPoint cursor = QCursor::pos();
-    QScreen* screen = QGuiApplication::screenAt(cursor);
+    QPoint spot = QCursor::pos();
+    if (m_trayAnchor.valid) {
+        std::vector<TrayScreen> screens;
+        for (const QScreen* each : QGuiApplication::screens()) {
+            screens.push_back({.geometry = each->geometry(), .ratio = each->devicePixelRatio()});
+        }
+        spot = trayAnchorPoint(QPoint(m_trayAnchor.x, m_trayAnchor.y), screens);
+    }
+    QScreen* screen = QGuiApplication::screenAt(spot);
     if (screen == nullptr) {
         screen = QGuiApplication::primaryScreen();
     }
@@ -6754,7 +6764,7 @@ QVariantMap DeviceManager::placeTrayMenu(QWindow* window, const QSize& card, int
         return {};
     }
     window->setScreen(screen);
-    const TrayMenuPlace place = trayMenuPlace(cursor, screen->geometry(), screen->availableGeometry(), card, lane);
+    const TrayMenuPlace place = trayMenuPlace(spot, screen->geometry(), screen->availableGeometry(), card, lane);
     return {{QStringLiteral("x"), place.card.x()},
             {QStringLiteral("y"), place.card.y()},
             {QStringLiteral("submenuLeft"), place.submenuLeft}};
@@ -6768,6 +6778,7 @@ void DeviceManager::presentTrayMenu(QWindow* window)
     window->show();
     window->raise();
     window->requestActivate();
+    m_trayAnchor = {};
     if (!platform::TrayNotice::bringForward(static_cast<std::uintptr_t>(window->winId()))) {
         qWarning("tray menu: Windows did not let the menu become the foreground window");
     }

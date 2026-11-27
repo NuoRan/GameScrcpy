@@ -55,14 +55,15 @@ std::vector<LanAddress> ownAddresses()
 
 }
 
-WirelessController::WirelessController(adb::AdbClient adb, AppSettings& settings, QObject* parent)
+WirelessController::WirelessController(adb::AdbClient adb, AppSettings& settings, NearbyPhones::Factory nearby,
+                                       QObject* parent)
     : QObject(parent),
       m_adb(adb),
       m_settings(settings)
 {
     Q_ASSERT(s_instance == nullptr);
     s_instance = this;
-    m_nearbyPhones = new NearbyPhones(makeNearbyBrowser, this);
+    m_nearbyPhones = new NearbyPhones(std::move(nearby), this);
     m_nearbyPhones->setConnect([this](const QString& address) { connectTo(address); });
     m_nearbyPhones->setPair([this](const QString& address, const QString& code) { pair(address, code); });
     connect(m_nearbyPhones, &NearbyPhones::phonesChanged, this, &WirelessController::refreshNearby);
@@ -103,6 +104,7 @@ void WirelessController::connectTo(const QString& address)
     m_pending = target;
     m_connectError.reset();
     m_problem.clear();
+    m_problemCode.clear();
     m_action.clear();
     m_detail.clear();
     m_connected.clear();
@@ -152,6 +154,7 @@ void WirelessController::startPairing(const QString& address, const QString& cod
     m_pairing = target;
     m_pairError.reset();
     m_pairProblem.clear();
+    m_pairProblemCode.clear();
     m_pairAction.clear();
     m_pairDetail.clear();
     m_paired.clear();
@@ -211,11 +214,13 @@ bool WirelessController::looksLikeAddress(const QString& address) const
 
 void WirelessController::clearProblem()
 {
-    if (m_problem.isEmpty() && m_action.isEmpty() && m_detail.isEmpty() && !m_connectError.has_value()) {
+    if (m_problem.isEmpty() && m_problemCode.isEmpty() && m_action.isEmpty() && m_detail.isEmpty()
+        && !m_connectError.has_value()) {
         return;
     }
     m_connectError.reset();
     m_problem.clear();
+    m_problemCode.clear();
     m_action.clear();
     m_detail.clear();
     emit stateChanged();
@@ -223,11 +228,13 @@ void WirelessController::clearProblem()
 
 void WirelessController::clearPairProblem()
 {
-    if (m_pairProblem.isEmpty() && m_pairAction.isEmpty() && m_pairDetail.isEmpty() && !m_pairError.has_value()) {
+    if (m_pairProblem.isEmpty() && m_pairProblemCode.isEmpty() && m_pairAction.isEmpty() && m_pairDetail.isEmpty()
+        && !m_pairError.has_value()) {
         return;
     }
     m_pairError.reset();
     m_pairProblem.clear();
+    m_pairProblemCode.clear();
     m_pairAction.clear();
     m_pairDetail.clear();
     emit pairingChanged();
@@ -235,6 +242,7 @@ void WirelessController::clearPairProblem()
 
 void WirelessController::showQrCode()
 {
+    cancelQrPairing();
     const auto randomText = [](int length) {
         static constexpr std::string_view kAlphabet = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         QString text;
@@ -265,8 +273,7 @@ void WirelessController::hideQrCode()
     if (m_qrText.isEmpty()) {
         return;
     }
-    m_qrName.clear();
-    m_qrPassword.clear();
+    cancelQrPairing();
     m_qrText.clear();
     m_qrSize = 0;
     m_qrPath.clear();
@@ -275,16 +282,35 @@ void WirelessController::hideQrCode()
     emit qrChanged();
 }
 
+void WirelessController::cancelQrPairing()
+{
+    const QString name = m_qrName;
+    if (!m_pairing.isEmpty() && m_qrPairingStarted) {
+        ++m_pairAttempt;
+        m_pairingTask.request_stop();
+        m_pairing.clear();
+        emit pairingChanged();
+    }
+    m_qrName.clear();
+    m_qrPassword.clear();
+    m_qrPairingStarted = false;
+    if (!name.isEmpty()) {
+        qInfo().noquote() << "the QR code pairing as" << name << "stopped listening";
+    }
+}
+
 void WirelessController::retranslate()
 {
     if (!m_problem.isEmpty() && m_connectError) {
         const Advice advice = FailureAdvice::forWirelessConnect(*m_connectError);
         m_problem = advice.problem;
+        m_problemCode = advice.code;
         m_action = advice.action;
     }
     if (!m_pairProblem.isEmpty() && m_pairError) {
         const Advice advice = FailureAdvice::forPairing(*m_pairError, m_pairErrorByQr);
         m_pairProblem = advice.problem;
+        m_pairProblemCode = advice.code;
         m_pairAction = advice.action;
     }
     emit stateChanged();
@@ -297,6 +323,7 @@ void WirelessController::clearPairingOutcome()
         return;
     }
     m_pairProblem.clear();
+    m_pairProblemCode.clear();
     m_pairAction.clear();
     m_pairDetail.clear();
     m_paired.clear();
@@ -359,16 +386,20 @@ void WirelessController::finished(std::uint64_t attempt, const adb::AdbResult<st
     if (attempt != m_attempt) {
         return;
     }
+    const QString target = m_pending;
     m_pending.clear();
     if (serial) {
         m_connected = QString::fromStdString(*serial);
         m_settings.rememberConnection(m_connected);
+        qInfo().noquote() << "connected to" << m_connected << "over the network";
     } else {
         m_connectError = serial.error();
         const Advice advice = FailureAdvice::forWirelessConnect(serial.error());
         m_problem = advice.problem;
+        m_problemCode = advice.code;
         m_action = advice.action;
         m_detail = QString::fromStdString(serial.error().message);
+        qWarning().noquote() << "the phone at" << target << "was not reached:" << m_detail;
     }
     emit stateChanged();
 }
@@ -382,13 +413,16 @@ void WirelessController::paired(std::uint64_t attempt, const QString& address, b
     m_pairing.clear();
     if (result) {
         m_paired = address;
+        qInfo().noquote() << "paired with" << address << (byQrCode ? "through the QR code" : "with the pairing code");
     } else {
         m_pairError = result.error();
         m_pairErrorByQr = byQrCode;
         const Advice advice = FailureAdvice::forPairing(result.error(), byQrCode);
         m_pairProblem = advice.problem;
+        m_pairProblemCode = advice.code;
         m_pairAction = advice.action;
         m_pairDetail = QString::fromStdString(result.error().message);
+        qWarning().noquote() << "pairing with" << address << "failed:" << m_pairDetail;
     }
     emit pairingChanged();
 }

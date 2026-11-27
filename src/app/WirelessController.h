@@ -35,12 +35,14 @@ class WirelessController : public QObject
     QML_SINGLETON
     Q_PROPERTY(QString pendingAddress READ pendingAddress NOTIFY stateChanged FINAL)
     Q_PROPERTY(QString problem READ problem NOTIFY stateChanged FINAL)
+    Q_PROPERTY(QString problemCode READ problemCode NOTIFY stateChanged FINAL)
     Q_PROPERTY(QString action READ action NOTIFY stateChanged FINAL)
     Q_PROPERTY(QString detail READ detail NOTIFY stateChanged FINAL)
     Q_PROPERTY(QString connectedAddress READ connectedAddress NOTIFY stateChanged FINAL)
 
     Q_PROPERTY(QString pairingAddress READ pairingAddress NOTIFY pairingChanged FINAL)
     Q_PROPERTY(QString pairProblem READ pairProblem NOTIFY pairingChanged FINAL)
+    Q_PROPERTY(QString pairProblemCode READ pairProblemCode NOTIFY pairingChanged FINAL)
     Q_PROPERTY(QString pairAction READ pairAction NOTIFY pairingChanged FINAL)
     Q_PROPERTY(QString pairDetail READ pairDetail NOTIFY pairingChanged FINAL)
     Q_PROPERTY(QString pairedAddress READ pairedAddress NOTIFY pairingChanged FINAL)
@@ -62,18 +64,21 @@ class WirelessController : public QObject
 public:
     static constexpr std::uint16_t kNetworkPort = 5555;
 
-    WirelessController(adb::AdbClient adb, AppSettings& settings, QObject* parent = nullptr);
+    WirelessController(adb::AdbClient adb, AppSettings& settings,
+                       NearbyPhones::Factory nearby = makeNearbyBrowser, QObject* parent = nullptr);
     ~WirelessController() override;
 
     static WirelessController* create(QQmlEngine* qmlEngine, QJSEngine* jsEngine);
 
     [[nodiscard]] QString pendingAddress() const { return m_pending; }
     [[nodiscard]] QString problem() const { return m_problem; }
+    [[nodiscard]] QString problemCode() const { return m_problemCode; }
     [[nodiscard]] QString action() const { return m_action; }
     [[nodiscard]] QString detail() const { return m_detail; }
     [[nodiscard]] QString connectedAddress() const { return m_connected; }
     [[nodiscard]] QString pairingAddress() const { return m_pairing; }
     [[nodiscard]] QString pairProblem() const { return m_pairProblem; }
+    [[nodiscard]] QString pairProblemCode() const { return m_pairProblemCode; }
     [[nodiscard]] QString pairAction() const { return m_pairAction; }
     [[nodiscard]] QString pairDetail() const { return m_pairDetail; }
     [[nodiscard]] QString pairedAddress() const { return m_paired; }
@@ -98,6 +103,7 @@ public:
     Q_INVOKABLE void cancelPairing();
     Q_INVOKABLE void showQrCode();
     Q_INVOKABLE void hideQrCode();
+    Q_INVOKABLE void cancelQrPairing();
     Q_INVOKABLE void connectOverNetwork(const QString& serial, const QString& name);
     Q_INVOKABLE void stopNetworkSearch();
     Q_INVOKABLE bool looksLikeAddress(const QString& address) const;
@@ -149,6 +155,7 @@ private:
     QString m_pending;
     std::optional<adb::AdbError> m_connectError;
     QString m_problem;
+    QString m_problemCode;
     QString m_action;
     QString m_detail;
     QString m_connected;
@@ -157,6 +164,7 @@ private:
     std::optional<adb::AdbError> m_pairError;
     bool m_pairErrorByQr = false;
     QString m_pairProblem;
+    QString m_pairProblemCode;
     QString m_pairAction;
     QString m_pairDetail;
     QString m_paired;

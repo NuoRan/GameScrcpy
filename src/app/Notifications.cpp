@@ -4,8 +4,12 @@
 #include "AppUpdates.h"
 #include "McpServer.h"
 
+#include <gs/base/Log.h>
+
 #include <QJSEngine>
 
+#include <string>
+#include <string_view>
 #include <utility>
 
 namespace gs::app {
@@ -18,6 +22,25 @@ constexpr QLatin1StringView kLogic("logic");
 constexpr QLatin1StringView kUpdate("update");
 constexpr QLatin1StringView kTray("tray");
 constexpr QLatin1StringView kGeneral("notice");
+
+std::string_view kindName(NoticeKind kind) noexcept
+{
+    switch (kind) {
+    case NoticeKind::Mcp:
+        return "mcp";
+    case NoticeKind::Recording:
+        return "recording";
+    case NoticeKind::Logic:
+        return "logic";
+    case NoticeKind::Update:
+        return "update";
+    case NoticeKind::Tray:
+        return "tray";
+    case NoticeKind::General:
+        break;
+    }
+    return "notice";
+}
 
 QString tagOf(NoticeKind kind)
 {
@@ -168,7 +191,13 @@ bool Notifications::mirrorsOn() const
 
 NoticeResult Notifications::announceMcp(const QString& client)
 {
-    if (client.isEmpty() || client == m_mcpClient) {
+    if (client.isEmpty()) {
+        m_mcpClient.clear();
+        log::debug("notice", "mcp: nobody is waiting for an approval");
+        return NoticeResult::Suppressed;
+    }
+    if (client == m_mcpClient) {
+        log::debug("notice", "mcp: {} was already announced", client.toStdString());
         return NoticeResult::Suppressed;
     }
     Notice notice;
@@ -196,23 +225,32 @@ void Notifications::refuseMcp()
 NoticeResult Notifications::send(const Notice& notice)
 {
     if (!allowed(notice.kind)) {
+        log::info("notice", "{}: turned off in settings", kindName(notice.kind));
         return NoticeResult::Suppressed;
     }
     if (m_available && m_transport) {
         if (m_transport(notice, [this](const QString& action) { handleAction(action); })) {
             m_unavailableLogged = false;
+            log::info("notice", "{}: shown by windows", kindName(notice.kind));
             return NoticeResult::Shown;
         }
+        log::message(m_unavailableLogged ? log::Level::Debug : log::Level::Warning, "notice",
+                     "{}: windows did not show it", kindName(notice.kind));
     }
     if (m_tray && m_tray(notice.title, notice.body, notice.target)) {
         m_unavailableLogged = false;
+        log::info("notice", "{}: shown as a notification area balloon", kindName(notice.kind));
         return NoticeResult::Shown;
     }
-    if (!m_unavailableLogged) {
+    const std::string_view why = m_available
+                                     ? "neither windows nor the notification area showed it"
+                                     : "windows notifications are unavailable and the notification area refused it";
+    if (m_unavailableLogged) {
+        log::debug("notice", "{}: {}: \"{}\"", kindName(notice.kind), why, notice.title.toStdString());
+    } else {
         m_unavailableLogged = true;
-        qWarning("notifications: neither Windows notifications nor the notification area showed \"%s\"; "
-                 "no further failure is logged until a notice is shown",
-                 qUtf8Printable(notice.title));
+        log::warning("notice", "{}: {}: \"{}\"; until a notice is shown, the next ones that fail are debug lines",
+                     kindName(notice.kind), why, notice.title.toStdString());
     }
     return NoticeResult::Unavailable;
 }
@@ -234,6 +272,7 @@ NoticeResult Notifications::sendRecording(const QVariantMap& info)
 {
     const QString folder = info.value(QStringLiteral("folder")).toString();
     if (folder.isEmpty()) {
+        log::warning("notice", "recording: no folder to open, so nothing is announced");
         return NoticeResult::Unavailable;
     }
     Notice notice;
@@ -251,6 +290,7 @@ NoticeResult Notifications::sendRecording(const QVariantMap& info)
 NoticeResult Notifications::offerUpdate(const QString& version, const QString& note, const QString& url)
 {
     if (version.isEmpty() || url.isEmpty()) {
+        log::warning("notice", "update: no version or download address, so nothing is announced");
         return NoticeResult::Unavailable;
     }
     Notice notice;
@@ -276,6 +316,7 @@ NoticeResult Notifications::offerUpdate(const QString& version, const QString& n
 NoticeResult Notifications::sendStillInTray()
 {
     if (m_settings.stillRunningNoticeShown()) {
+        log::info("notice", "tray: the first-stay-in-the-tray notice was already shown once");
         return NoticeResult::Suppressed;
     }
     Notice notice;

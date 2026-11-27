@@ -20,6 +20,7 @@ struct Advice {
     QString problem;
     QString action;
     QString detail;
+    QString code;
 };
 
 struct UnavailablePart {

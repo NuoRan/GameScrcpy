@@ -592,7 +592,11 @@ int main(int argc, char* argv[])
     gs::platform::Toast toast(L"GameScrcpy.GameScrcpy");
     gs::app::Notifications notifications(settings);
     {
-        const bool ready = toastIdentity && toast.availability() == gs::platform::ToastAvailability::Ready;
+        const gs::platform::ToastAvailability availability = toast.availability();
+        const bool ready = toastIdentity && availability == gs::platform::ToastAvailability::Ready;
+        if (!toastIdentity) {
+            gs::log::info("toast", "windows notifications are unavailable: the application identity is not set up");
+        }
         notifications.useSystem(ready, [&toast](const gs::app::Notice& notice,
                                                 std::function<void(const QString&)> chosen) {
             gs::platform::ToastContent content{.title = notice.title.toStdWString(),
@@ -895,7 +899,7 @@ int main(int argc, char* argv[])
          .desktop = [&devices](const QString& serial) { devices.openDesktop(serial); }});
     devices.setAppCatalog(&appCatalog);
     const auto detachCatalog = qScopeGuard([&devices] { devices.setAppCatalog(nullptr); });
-    gs::app::WirelessController wireless(adb, settings);
+    gs::app::WirelessController wireless(adb, settings, gs::app::makeNearbyBrowser);
     const auto followKnownPhones = [&devices, &wireless] {
         QStringList serials = devices.onlineSerials();
         for (const gs::app::DeviceFacts& facts : devices.facts()) {
