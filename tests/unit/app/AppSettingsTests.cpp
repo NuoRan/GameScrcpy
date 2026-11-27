@@ -1268,6 +1268,27 @@ TEST_CASE("R12: turning the switch on writes the command and records it, and tur
     CHECK(settings.autostartState().value(QStringLiteral("entry")).toString() == QStringLiteral("missing"));
 }
 
+TEST_CASE("R12: turning the switch on over this program's own entry records it, so the entry follows a later move")
+{
+    const TemporaryDirectory directory;
+    AppSettings settings(directory.path());
+    FakeStartup startup;
+    startup.value = gs::platform::AutostartValue::Present;
+    startup.stored = L"\"D:\\Tools\\GameScrcpy\\GameScrcpy.exe\" --start-hidden";
+    settings.useAutostart(startup.access());
+
+    CHECK(settings.setStartAtLogon(true));
+    CHECK(startup.writes == 0);
+    settings.flush();
+    CHECK(savedSettings(directory).tray.autostartCommand ==
+          "\"D:\\Tools\\GameScrcpy\\GameScrcpy.exe\" --start-hidden");
+
+    startup.program = QStringLiteral("E:\\Portable\\GameScrcpy.exe");
+    settings.startAutostart();
+    CHECK(startup.writes == 1);
+    CHECK(startup.stored == L"\"E:\\Portable\\GameScrcpy.exe\" --start-hidden");
+}
+
 TEST_CASE("R12: a startup entry that cannot be written or taken away says so and keeps no record")
 {
     const TemporaryDirectory directory;

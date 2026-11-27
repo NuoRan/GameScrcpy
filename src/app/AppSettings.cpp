@@ -829,6 +829,9 @@ bool AppSettings::setStartAtLogon(bool on)
     bool applied = true;
     switch (platform::autostartChange(on, value, stored, program)) {
     case platform::AutostartChange::Leave:
+        if (on) {
+            recordAutostartCommand(platform::autostartCommandLine(program));
+        }
         break;
     case platform::AutostartChange::Write: {
         const std::wstring command = platform::autostartCommandLine(program);
