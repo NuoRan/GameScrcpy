@@ -95,6 +95,8 @@ TEST_CASE("gs mcp answers initialize with an error asking to turn the setting on
     const QJsonObject error = reply.value(QStringLiteral("error")).toObject();
     CHECK(error.value(QStringLiteral("code")).toInt() == gs::app::McpServer::kRefused);
     CHECK(error.value(QStringLiteral("message")).toString().contains(QStringLiteral("Allow AI to connect through MCP")));
+    CHECK(error.value(QStringLiteral("message")).toString().contains(
+        QStringLiteral("Settings > MCP connection > Allow AI to connect through MCP")));
     CHECK(relay.readAllStandardError().contains("GameScrcpy AI connection at"));
 }
 
@@ -113,7 +115,7 @@ TEST_CASE("R11: gs mcp says which pipe it could not open and why, rather than gu
         QJsonDocument::fromJson(relay.readAllStandardOutput().trimmed()).object().value(QStringLiteral("error")).toObject();
     const QString message = error.value(QStringLiteral("message")).toString();
     CHECK(message.contains(pipe));
-    CHECK(message.contains(QStringLiteral("Allow AI to connect through MCP")));
+    CHECK(message.contains(QStringLiteral("Settings > MCP connection > Allow AI to connect through MCP")));
     CHECK_FALSE(message.contains(QStringLiteral("was busy")));
     CHECK(QString::fromUtf8(relay.readAllStandardError()).contains(pipe));
 }

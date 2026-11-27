@@ -449,8 +449,10 @@ private:
         }
         const std::optional<int> level = parseNumber<int>(sdk->out);
         if (!level) {
+            const std::string_view answer = trimmed(sdk->out);
             return makeUnexpected(failure(FailureKind::ShellUnreadable,
-                                          std::format("unreadable Android API level '{}'", trimmed(sdk->out))));
+                                          answer.empty() ? std::string("the phone did not report its Android API level")
+                                                         : std::format("unreadable Android API level '{}'", answer)));
         }
         if (*level < AdbServerHost::kMinimumSdk) {
             return makeUnexpected(failure(FailureKind::UnsupportedAndroid,

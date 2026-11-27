@@ -63,21 +63,22 @@ class Output
 public:
     Output()
     {
-        SECURITY_ATTRIBUTES attributes{};
-        attributes.nLength = sizeof(attributes);
-        attributes.bInheritHandle = TRUE;
-        CreatePipe(&m_read, &m_write, &attributes, 0);
+        CreatePipe(&m_readOut, &m_write, &m_attributes, 64 * 1024);
+        CreatePipe(&m_readErr, &m_writeErr, &m_attributes, 64 * 1024);
         m_oldOut = GetStdHandle(STD_OUTPUT_HANDLE);
         m_oldErr = GetStdHandle(STD_ERROR_HANDLE);
         SetStdHandle(STD_OUTPUT_HANDLE, m_write);
-        SetStdHandle(STD_ERROR_HANDLE, m_write);
+        SetStdHandle(STD_ERROR_HANDLE, m_writeErr);
     }
 
     ~Output()
     {
         static_cast<void>(finish());
-        if (m_read != nullptr) {
-            CloseHandle(m_read);
+        for (HANDLE* handle : {&m_readOut, &m_readErr}) {
+            if (*handle != nullptr) {
+                CloseHandle(*handle);
+                *handle = nullptr;
+            }
         }
     }
 
@@ -86,31 +87,51 @@ public:
 
     [[nodiscard]] std::string finish()
     {
+        if (m_done) {
+            return m_out + m_err;
+        }
+        m_done = true;
         if (m_write != nullptr) {
             SetStdHandle(STD_OUTPUT_HANDLE, m_oldOut);
             SetStdHandle(STD_ERROR_HANDLE, m_oldErr);
             CloseHandle(m_write);
             m_write = nullptr;
+            CloseHandle(m_writeErr);
+            m_writeErr = nullptr;
         }
-        if (m_read == nullptr) {
-            return m_text;
-        }
-        char buffer[4096];
-        DWORD read = 0;
-        while (ReadFile(m_read, buffer, sizeof(buffer), &read, nullptr) && read > 0) {
-            m_text.append(buffer, read);
-        }
-        CloseHandle(m_read);
-        m_read = nullptr;
-        return m_text;
+        drain(m_readOut, m_out);
+        drain(m_readErr, m_err);
+        return m_out + m_err;
     }
 
+    [[nodiscard]] std::string out() const { return m_out; }
+    [[nodiscard]] std::string err() const { return m_err; }
+
 private:
-    HANDLE m_read = nullptr;
+    static void drain(HANDLE& read, std::string& text)
+    {
+        if (read == nullptr) {
+            return;
+        }
+        char buffer[4096];
+        DWORD got = 0;
+        while (ReadFile(read, buffer, sizeof(buffer), &got, nullptr) && got > 0) {
+            text.append(buffer, got);
+        }
+        CloseHandle(read);
+        read = nullptr;
+    }
+
+    SECURITY_ATTRIBUTES m_attributes{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
+    HANDLE m_readOut = nullptr;
+    HANDLE m_readErr = nullptr;
     HANDLE m_write = nullptr;
+    HANDLE m_writeErr = nullptr;
     HANDLE m_oldOut = nullptr;
     HANDLE m_oldErr = nullptr;
-    std::string m_text;
+    bool m_done = false;
+    std::string m_out;
+    std::string m_err;
 };
 
 class Environment
@@ -144,6 +165,7 @@ private:
 struct Call {
     int exit = -1;
     std::string output;
+    std::string err;
 };
 
 Call run(std::initializer_list<std::string> arguments)
@@ -166,7 +188,8 @@ Call run(std::initializer_list<std::string> arguments)
     }
     Output output;
     const int exit = gs::cli::runDeviceCommand(wide);
-    return {exit, output.finish()};
+    static_cast<void>(output.finish());
+    return {exit, output.out(), output.err()};
 }
 
 class FakePhone
@@ -513,4 +536,132 @@ TEST_CASE("R12: gs device refuses a command line it does not understand with exi
 
     const Call noWindowWithList = run({"list", "--no-window"});
     CHECK(noWindowWithList.exit == 2);
+}
+
+TEST_CASE("R12: with --json an error is the one object on the output, with nothing printed beside it")
+{
+    FakePhone phone;
+    phone.setDevices("R58M\tunauthorized transport_id:5\n");
+    const Call failed = run({"list", "--serial", "emulator-5556", "--json"});
+    CHECK(failed.exit == 1);
+    CHECK(contains(failed.output, "\"code\": \"phone-not-found\""));
+    CHECK(failed.err.empty());
+}
+
+TEST_CASE("R12: without --json gs device still says what went wrong in words")
+{
+    FakePhone phone;
+    phone.setDevices("R58M\tunauthorized transport_id:5\n");
+    const Call failed = run({"list", "--serial", "emulator-5556"});
+    CHECK(failed.exit == 1);
+    CHECK(failed.output.empty());
+    CHECK(contains(failed.err, "gs device: no phone with the serial emulator-5556 is connected"));
+}
+
+TEST_CASE("R12: a command line gs device does not understand is JSON alone with --json")
+{
+    const Call usage = run({"nonsense", "--json"});
+    CHECK(usage.exit == 2);
+    CHECK(contains(usage.output, "\"code\": \"usage\""));
+    CHECK(usage.err.empty());
+
+    const Call usageInWords = run({"nonsense"});
+    CHECK(usageInWords.exit == 2);
+    CHECK(usageInWords.output.empty());
+    CHECK(contains(usageInWords.err, "usage: gs device list"));
+}
+
+TEST_CASE("R12: logcat with --json keeps the phone's lines in the one object, error or not")
+{
+    FakePhone phone;
+    phone.setShellOut("11-27 10:00:00.000 I/Test: one\n11-27 10:00:00.001 I/Test: two\n", 0);
+    const Call logged = run({"logcat", "--json"});
+    CHECK(logged.exit == 1);
+    CHECK(logged.err.empty());
+    CHECK(contains(logged.output, "\"ok\": false"));
+    CHECK(contains(logged.output, "\"code\": \"logcat-ended\""));
+    CHECK(contains(logged.output, "\"lines\": 2"));
+    CHECK(contains(logged.output, "\"log\": \"11-27 10:00:00.000 I/Test: one\\n11-27 10:00:00.001 I/Test: two\\n\""));
+}
+
+TEST_CASE("R12: logcat without --json still prints the lines themselves and the word for the failure")
+{
+    FakePhone phone;
+    phone.setShellOut("11-27 10:00:00.000 I/Test: one\n", 0);
+    const Call logged = run({"logcat"});
+    CHECK(logged.exit == 1);
+    CHECK(contains(logged.output, "11-27 10:00:00.000 I/Test: one"));
+    CHECK_FALSE(contains(logged.output, "\"ok\""));
+    CHECK(contains(logged.err, "gs device: logcat ended by itself"));
+}
+
+TEST_CASE("R12: a recording that kept nothing is not announced as recorded and its folder is removed")
+{
+    gs::record::RecorderSummary nothing;
+    nothing.durationMs = 121;
+    CHECK_FALSE(gs::cli::recordingKeepsSomething(nothing));
+
+    std::error_code error;
+    const std::filesystem::path folder =
+        std::filesystem::temp_directory_path() / std::format("gs-device-empty-{}.gsrec", GetCurrentProcessId());
+    std::filesystem::remove_all(folder, error);
+    std::filesystem::create_directories(folder);
+    std::ofstream(folder / "session.json") << "{}";
+    gs::cli::removeEmptyRecording(folder, nothing);
+    CHECK_FALSE(std::filesystem::exists(folder));
+
+    gs::record::RecorderSummary pictures;
+    pictures.video = true;
+    CHECK(gs::cli::recordingKeepsSomething(pictures));
+    std::filesystem::create_directories(folder);
+    gs::cli::removeEmptyRecording(folder, pictures);
+    CHECK(std::filesystem::exists(folder));
+    std::filesystem::remove_all(folder, error);
+}
+
+TEST_CASE("R12: a recording whose picture cannot be exported keeps its folder and says so instead of claiming a file")
+{
+    gs::cli::SessionEnd end;
+    end.recordedSomething = true;
+    end.exportedVideo = false;
+    end.exportProblem = "the recording has neither a picture nor a sound";
+    end.recordAsked = true;
+    const gs::cli::SessionReport report = gs::cli::reportOfSession(end);
+    CHECK_FALSE(report.ok());
+    CHECK(report.code == "export-failed");
+    CHECK(report.keep);
+    CHECK_FALSE(report.wroteVideo);
+    CHECK(contains(report.message, "what was recorded could not be exported"));
+    CHECK(contains(report.message, "neither a picture nor a sound"));
+}
+
+TEST_CASE("R12: a session that recorded nothing at all is a failure that leaves no folder behind")
+{
+    gs::cli::SessionEnd end;
+    end.recordAsked = true;
+    end.failure = "the phone did not report its Android API level";
+    const gs::cli::SessionReport report = gs::cli::reportOfSession(end);
+    CHECK_FALSE(report.ok());
+    CHECK(report.code == "session-failed");
+    CHECK_FALSE(report.keep);
+    CHECK(contains(report.message, "did not report its Android API level"));
+
+    gs::cli::SessionEnd nothingRecorded;
+    nothingRecorded.recordAsked = true;
+    const gs::cli::SessionReport empty = gs::cli::reportOfSession(nothingRecorded);
+    CHECK_FALSE(empty.ok());
+    CHECK(empty.code == "nothing-recorded");
+    CHECK_FALSE(empty.keep);
+}
+
+TEST_CASE("R12: a session that streamed and exported a picture is a success with its file")
+{
+    gs::cli::SessionEnd end;
+    end.recordedSomething = true;
+    end.exportedVideo = true;
+    const gs::cli::SessionReport report = gs::cli::reportOfSession(end);
+    CHECK(report.ok());
+    CHECK(report.keep);
+    CHECK(report.wroteVideo);
+    CHECK(report.message.empty());
 }
