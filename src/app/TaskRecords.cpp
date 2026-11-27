@@ -883,29 +883,31 @@ void TaskRecords::migrateLegacy(const QVariantList& history)
         bool named = false;
         for (int copy = 2; copy < 10'000; ++copy) {
             const QString id = copy == 2 ? stamp : stamp + u'-' + QString::number(copy - 1);
+            if (std::ranges::any_of(m_runs, [&id](const Summary& each) { return each.run.id == id; })) {
+                continue;
+            }
             folder = runFolder(run.task, id);
+            std::error_code looked;
+            const bool taken = std::filesystem::exists(folder / "run.json", looked);
+            if (looked) {
+                qWarning("the record folder %s cannot be looked at: %s",
+                         qUtf8Printable(QDir::toNativeSeparators(pathText(folder))), looked.message().c_str());
+                break;
+            }
+            if (taken) {
+                continue;
+            }
             std::error_code error;
-            const bool fresh = std::filesystem::create_directories(folder, error);
+            std::filesystem::create_directories(folder, error);
             if (error) {
                 qWarning("the old run of %s at %lld cannot be written as a record folder %s: %s",
                          qUtf8Printable(run.name), static_cast<long long>(run.startedMs),
                          qUtf8Printable(QDir::toNativeSeparators(pathText(folder))), error.message().c_str());
                 break;
             }
-            std::error_code looked;
-            const bool taken =
-                std::ranges::any_of(m_runs, [&id](const Summary& each) { return each.run.id == id; }) ||
-                std::filesystem::exists(folder / "run.json", looked);
-            if (looked) {
-                qWarning("the record folder %s cannot be looked at: %s",
-                         qUtf8Printable(QDir::toNativeSeparators(pathText(folder))), looked.message().c_str());
-                break;
-            }
-            if (fresh || !taken) {
-                run.id = id;
-                named = true;
-                break;
-            }
+            run.id = id;
+            named = true;
+            break;
         }
         if (!named) {
             failed = true;
