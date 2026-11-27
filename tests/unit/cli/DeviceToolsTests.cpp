@@ -87,6 +87,10 @@ public:
 
     [[nodiscard]] std::string finish()
     {
+        if (m_done) {
+            return m_out + m_err;
+        }
+        m_done = true;
         if (m_write != nullptr) {
             SetStdHandle(STD_OUTPUT_HANDLE, m_oldOut);
             SetStdHandle(STD_ERROR_HANDLE, m_oldErr);
@@ -95,8 +99,6 @@ public:
             CloseHandle(m_writeErr);
             m_writeErr = nullptr;
         }
-        m_out.clear();
-        m_err.clear();
         drain(m_readOut, m_out);
         drain(m_readErr, m_err);
         return m_out + m_err;
@@ -127,6 +129,7 @@ private:
     HANDLE m_writeErr = nullptr;
     HANDLE m_oldOut = nullptr;
     HANDLE m_oldErr = nullptr;
+    bool m_done = false;
     std::string m_out;
     std::string m_err;
 };
