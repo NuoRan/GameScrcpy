@@ -818,6 +818,11 @@ bool AppSettings::setStartAtLogon(bool on)
     const std::wstring program = m_autostart.program().toStdWString();
     std::wstring stored;
     const platform::AutostartValue value = m_autostart.read(stored);
+    if (value == platform::AutostartValue::Unreadable) {
+        log::warning("autostart", "the Windows startup entry cannot be read, so the switch stays as it is");
+        followAutostart();
+        return false;
+    }
     bool changed = true;
     switch (platform::autostartChange(on, value, stored, program)) {
     case platform::AutostartChange::Leave:
