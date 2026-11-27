@@ -372,6 +372,7 @@ public:
     Q_INVOKABLE QStringList noPictureLimits(const QString& serial = {}) const;
     Q_INVOKABLE bool watchOnly(const QString& serial = {}) const;
     Q_INVOKABLE QString watchOnlyReason(const QString& serial = {}) const;
+    Q_INVOKABLE QString screenshotWhy(const QString& serial = {}) const;
     Q_INVOKABLE QVariantMap phoneDetails(const QString& deviceId) const;
     Q_INVOKABLE QString videoProblem(const QString& deviceId) const;
     Q_INVOKABLE QString openVisionWorkbench(const QString& serial, const QString& profileId);
@@ -749,6 +750,7 @@ private:
     [[nodiscard]] static QString guideOf(const Row& row);
     [[nodiscard]] static std::optional<Advice> adviceOf(const Row& row);
     [[nodiscard]] static bool hasCapability(const Row& row, std::uint32_t capability);
+    [[nodiscard]] static ScreenshotChannel screenshotChannelOf(const Row& row) noexcept;
     [[nodiscard]] DeviceFacts factsOf(const Row& row) const;
     [[nodiscard]] static bool screenOffOf(const Row& row);
     [[nodiscard]] static PanelReach panelReachOf(const Row& row);

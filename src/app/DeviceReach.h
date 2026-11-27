@@ -28,4 +28,53 @@ struct RowSources {
     return listed && reach == DeviceReach::Offline ? DeviceReach::Online : reach;
 }
 
+struct ScreenshotChannel {
+    bool phone = false;
+    bool streaming = false;
+    bool controller = false;
+    bool appDisplay = false;
+    bool bulkReady = false;
+    bool capability = false;
+
+    friend bool operator==(const ScreenshotChannel&, const ScreenshotChannel&) = default;
+};
+
+enum class ScreenshotProblem : std::uint8_t {
+    None,
+    NotAPhone,
+    NotMirroring,
+    NoControlChannel,
+    AppDisplay,
+    ChannelNotOpen,
+    NoCapability,
+};
+
+[[nodiscard]] constexpr ScreenshotProblem screenshotProblem(ScreenshotChannel channel) noexcept
+{
+    if (!channel.phone) {
+        return ScreenshotProblem::NotAPhone;
+    }
+    if (!channel.streaming) {
+        return ScreenshotProblem::NotMirroring;
+    }
+    if (!channel.controller) {
+        return ScreenshotProblem::NoControlChannel;
+    }
+    if (channel.appDisplay) {
+        return ScreenshotProblem::AppDisplay;
+    }
+    if (!channel.bulkReady) {
+        return ScreenshotProblem::ChannelNotOpen;
+    }
+    if (!channel.capability) {
+        return ScreenshotProblem::NoCapability;
+    }
+    return ScreenshotProblem::None;
+}
+
+[[nodiscard]] constexpr bool screenshotPossible(ScreenshotChannel channel) noexcept
+{
+    return screenshotProblem(channel) == ScreenshotProblem::None;
+}
+
 }

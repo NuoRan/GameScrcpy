@@ -133,6 +133,33 @@ TEST_CASE("R12: an unauthorized phone that adb still lists waits for the tap tha
     CHECK(gone.empty());
 }
 
+TEST_CASE("R12: a screenshot needs a phone whose control channel is open, and a demo or a capture card never has one")
+{
+    const auto channel = [](bool phone, bool streaming, bool controller, bool appDisplay, bool bulkReady,
+                            bool capability) {
+        return gs::app::ScreenshotChannel{.phone = phone,
+                                          .streaming = streaming,
+                                          .controller = controller,
+                                          .appDisplay = appDisplay,
+                                          .bulkReady = bulkReady,
+                                          .capability = capability};
+    };
+    using gs::app::ScreenshotProblem;
+    CHECK(gs::app::screenshotProblem(channel(true, true, true, false, true, true)) == ScreenshotProblem::None);
+    CHECK(gs::app::screenshotPossible(channel(true, true, true, false, true, true)));
+    CHECK(gs::app::screenshotProblem(channel(false, true, true, false, true, true)) == ScreenshotProblem::NotAPhone);
+    CHECK(gs::app::screenshotProblem(channel(true, false, true, false, true, true)) ==
+          ScreenshotProblem::NotMirroring);
+    CHECK(gs::app::screenshotProblem(channel(true, true, false, false, true, true)) ==
+          ScreenshotProblem::NoControlChannel);
+    CHECK(gs::app::screenshotProblem(channel(true, true, true, true, true, true)) == ScreenshotProblem::AppDisplay);
+    CHECK(gs::app::screenshotProblem(channel(true, true, true, false, false, true)) ==
+          ScreenshotProblem::ChannelNotOpen);
+    CHECK(gs::app::screenshotProblem(channel(true, true, true, false, true, false)) ==
+          ScreenshotProblem::NoCapability);
+    CHECK_FALSE(gs::app::screenshotPossible(channel(false, false, false, false, false, false)));
+}
+
 TEST_CASE("a phone seen only over AOA is ready with its driver, asks for it without one, and follows its session "
           "(HID-003)")
 {

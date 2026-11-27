@@ -1189,6 +1189,18 @@ bool DeviceManager::screenOffOf(const Row& row)
     return row.screenOff;
 }
 
+ScreenshotChannel DeviceManager::screenshotChannelOf(const Row& row) noexcept
+{
+    return ScreenshotChannel{.phone = row.demo == nullptr && row.capture == nullptr && !row.provided &&
+                                      !row.transported && !isBoxRow(row) && row.host.isEmpty(),
+                             .streaming = row.session().phase == session::SessionPhase::Streaming,
+                             .controller = row.controller != nullptr,
+                             .appDisplay = row.controller != nullptr && row.controller->showsAppDisplay(),
+                             .bulkReady = row.controller != nullptr && row.controller->bulkReady(),
+                             .capability = row.controller != nullptr &&
+                                           (row.controller->capabilities() & protocol::Welcome::kScreenshot) != 0};
+}
+
 DeviceFacts DeviceManager::factsOf(const Row& row) const
 {
     DeviceFacts facts;
@@ -1238,7 +1250,7 @@ DeviceFacts DeviceManager::factsOf(const Row& row) const
     facts.noPicture = noPictureOf(row);
     facts.recording = m_recordings != nullptr && m_recordings->running(row.serial);
     facts.systemPanel = panelReachOf(row) == PanelReach::Ready;
-    facts.screenshot = serving(row) && hasCapability(row, protocol::Welcome::kScreenshot);
+    facts.screenshot = screenshotPossible(screenshotChannelOf(row));
     facts.reboot = filesOnline(row);
     if (const CaptureFeed* feed = pictureFeedOf(row); feed != nullptr) {
         facts.audio = streaming(row) && feed->sound();
@@ -2760,9 +2772,9 @@ bool DeviceManager::captureScreenshot(const QString& serial, bool copy,
         return false;
     }
     const Row& row = m_rows[static_cast<std::size_t>(index)];
-    if (!hasCapability(row, protocol::Welcome::kScreenshot)) {
+    if (!screenshotPossible(screenshotChannelOf(row))) {
         if (finish) {
-            finish(false, tr("This phone cannot take screenshots"));
+            finish(false, screenshotWhy(serial));
         }
         return false;
     }
@@ -8627,8 +8639,7 @@ void DeviceManager::refreshBatchPhones()
                                     row.demo == nullptr && !row.aoaOnly,
                           .mirroring = row.mirror != nullptr && channelOf(row) != nullptr,
                           .apps = row.controller != nullptr && hasCapability(row, protocol::Welcome::kApps),
-                          .shot = row.controller != nullptr &&
-                                  hasCapability(row, protocol::Welcome::kScreenshot)});
+                          .shot = screenshotPossible(screenshotChannelOf(row))});
     }
     m_batch->setPhones(std::move(phones));
 }
@@ -8679,11 +8690,14 @@ std::uint32_t DeviceManager::nextBulkRequest()
 bool DeviceManager::requestScreenshot(const QString& serial, const std::function<void(const QImage&, const QString&)>& done)
 {
     const int index = indexOf(serial);
-    SessionController* controller = index >= 0 ? m_rows[static_cast<std::size_t>(index)].controller : nullptr;
-    if (controller == nullptr || controller->showsAppDisplay() || !controller->bulkReady() ||
-        (controller->capabilities() & protocol::Welcome::kScreenshot) == 0) {
+    if (index < 0) {
         return false;
     }
+    const Row& row = m_rows[static_cast<std::size_t>(index)];
+    if (!screenshotPossible(screenshotChannelOf(row))) {
+        return false;
+    }
+    SessionController* controller = row.controller;
     const std::uint32_t id = m_bulk.reserve();
     if (!controller->requestScreenshot(id)) {
         m_bulk.release(id);
@@ -8990,6 +9004,33 @@ QString DeviceManager::watchOnlyReason(const QString& serial) const
         return {};
     }
     return advice->action;
+}
+
+QString DeviceManager::screenshotWhy(const QString& serial) const
+{
+    const int index = serial.isEmpty() ? -1 : indexOf(serial);
+    if (index < 0) {
+        return tr("This phone is not there any more");
+    }
+    const Row& row = m_rows[static_cast<std::size_t>(index)];
+    switch (screenshotProblem(screenshotChannelOf(row))) {
+    case ScreenshotProblem::None:
+        return {};
+    case ScreenshotProblem::NotAPhone:
+        return row.demo != nullptr ? tr("A demo phone only replays a recording, so it cannot take screenshots")
+                                   : tr("This device does not take screenshots");
+    case ScreenshotProblem::NotMirroring:
+        return tr("Mirror this phone first; a screenshot needs its control channel");
+    case ScreenshotProblem::NoControlChannel:
+        return tr("The phone's control channel is not open");
+    case ScreenshotProblem::AppDisplay:
+        return tr("An app shown on its own display cannot take screenshots");
+    case ScreenshotProblem::ChannelNotOpen:
+        return tr("The phone has not opened the channel a screenshot needs yet");
+    case ScreenshotProblem::NoCapability:
+        return tr("This phone cannot take screenshots");
+    }
+    return {};
 }
 
 void DeviceManager::connectAoa(Row& row)
