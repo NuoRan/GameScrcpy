@@ -880,15 +880,15 @@ int runDeviceSession(const Options& options, const adb::AdbClient& adb, const st
             recording["file"] = utf8(exported.front().file);
         }
     }
-    SessionEnd end;
-    end.recordedSomething = keptSomething;
-    end.exportedVideo = !exported.empty();
-    end.exportProblem = exportProblem;
-    end.failure = failure;
-    end.refused = listener.refused();
-    end.stoppedInTime = stopped;
-    end.recordAsked = run.record;
-    const SessionReport result = reportOfSession(end);
+    SessionEnd outcome;
+    outcome.recordedSomething = keptSomething;
+    outcome.exportedVideo = !exported.empty();
+    outcome.exportProblem = exportProblem;
+    outcome.failure = failure;
+    outcome.refused = listener.refused();
+    outcome.stoppedInTime = stopped;
+    outcome.recordAsked = run.record;
+    const SessionReport result = reportOfSession(outcome);
     const bool ok = result.ok();
     if (options.json) {
         Json report{{"ok", ok}, {"serial", serial}, {"streamed", listener.streamed()}};
