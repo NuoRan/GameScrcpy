@@ -3046,7 +3046,7 @@ QString ExtensionHost::restoreFromTrash(const QString& trashId)
     }
     stayed.append(lost);
     if (!stayed.isEmpty()) {
-        return ProblemText::of("trash.restore-partly", {removedName, stayed.join(QStringLiteral(", "))}).summary;
+        return ProblemText::of("extension.restore-partly", {removedName, stayed.join(QStringLiteral(", "))}).summary;
     }
     return {};
 }

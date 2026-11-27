@@ -39,6 +39,8 @@ constexpr Template kDeviceTemplates[] = {
     {"trash.restore-partly",
      QT_TRANSLATE_NOOP("Problem", "“%1” came back without %2, which stays in Recently deleted"), 2},
     {"trash.empty-failed", QT_TRANSLATE_NOOP("Problem", "Recently deleted could not be emptied"), 0},
+    {"extension.restore-partly",
+     QT_TRANSLATE_NOOP("Problem", "“%1” came back, but %2 did not come back with it"), 2},
     {"nearby.no-mdns", QT_TRANSLATE_NOOP("Problem", "This Windows cannot look for phones over mDNS, so phones on "
                                                      "the network are found only by their address"), 0},
     {"nearby.browse-failed",
