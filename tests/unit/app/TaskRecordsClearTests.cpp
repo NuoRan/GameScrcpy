@@ -81,7 +81,7 @@ TEST_CASE("R12: clearing a task's records keeps them in Recently deleted, and un
     REQUIRE(records.step(run, step, smallPicture()));
     records.end(run, QStringLiteral("done"), {}, {}, {}, {});
     const QString folder = QDir(records.folderOf(QStringLiteral("farm"))).filePath(run);
-    REQUIRE(QFile::exists(folder + u"/run.json"));
+    REQUIRE(QFile::exists(folder + QStringLiteral("/run.json")));
 
     CHECK(records.clearTask(QStringLiteral("farm")));
     CHECK(records.summariesOf(QStringLiteral("farm")).isEmpty());
@@ -92,7 +92,7 @@ TEST_CASE("R12: clearing a task's records keeps them in Recently deleted, and un
     REQUIRE(undo.count() == 1);
     CHECK(undo.latest().value(QStringLiteral("kind")).toString() == QStringLiteral("clear-task-history"));
     CHECK(undo.undo(undo.latest().value(QStringLiteral("id")).toString()).isEmpty());
-    CHECK(QFile::exists(folder + u"/run.json"));
+    CHECK(QFile::exists(folder + QStringLiteral("/run.json")));
     CHECK(records.summariesOf(QStringLiteral("farm")).size() == 1);
     records.openRun(run);
     REQUIRE(records.steps()->count() == 1);
@@ -126,7 +126,7 @@ TEST_CASE("R12: clearing all records keeps them in Recently deleted, and undo br
     REQUIRE(undo.count() == 1);
     CHECK(undo.undo(undo.latest().value(QStringLiteral("id")).toString()).isEmpty());
     CHECK(records.runs()->count() == 2);
-    CHECK(QFile::exists(QDir(records.folderOf(QStringLiteral("farm"))).filePath(runs.front() + u"/run.json")));
+    CHECK(QFile::exists(QDir(records.folderOf(QStringLiteral("farm"))).filePath(runs.front() + QStringLiteral("/run.json"))));
 }
 
 TEST_CASE("R12: a record a run still writes to stays when the records are cleared, and its run.json is written")
@@ -153,5 +153,5 @@ TEST_CASE("R12: a record a run still writes to stays when the records are cleare
     CHECK(left.front().toMap().value(QStringLiteral("runId")).toString() == running);
     CHECK(trash.count() == 1);
     records.end(running, QStringLiteral("stopped"), {}, {}, {}, {});
-    CHECK(QFile::exists(QDir(records.folderOf(QStringLiteral("farm"))).filePath(running + u"/run.json")));
+    CHECK(QFile::exists(QDir(records.folderOf(QStringLiteral("farm"))).filePath(running + QStringLiteral("/run.json"))));
 }

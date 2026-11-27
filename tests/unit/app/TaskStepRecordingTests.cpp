@@ -332,7 +332,7 @@ TEST_CASE("R12: a task that records its steps says so before its logic loads, so
     CHECK(summary.value(QStringLiteral("result")).toString() == QStringLiteral("done"));
     CHECK(summary.value(QStringLiteral("stepCount")).toInt() > 0);
 
-    QFile written(QDir(log.folderOf(QStringLiteral("farm"))).filePath(run + u"/run.json"));
+    QFile written(QDir(log.folderOf(QStringLiteral("farm"))).filePath(run + QStringLiteral("/run.json")));
     REQUIRE(written.open(QIODevice::ReadOnly));
     const QJsonObject object = QJsonDocument::fromJson(written.readAll()).object();
     written.close();
