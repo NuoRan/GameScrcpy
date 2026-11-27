@@ -1218,6 +1218,30 @@ TEST_CASE("R12: deleting without reconnecting keeps the wires of the blocks that
     CHECK_FALSE(current.blueprint.removeAndReconnect("g1", {"missing"}).asset != nullptr);
 }
 
+TEST_CASE("R12: a block cannot be spliced between an event and its default action, and the wire after it still takes one")
+{
+    Session current = session(bp_test::parse(R"json({"format":"gamescrcpy.blueprint","version":1,
+        "kind":"control","control":"fire","graphs":[{"id":"g1","kind":"event","name":"Events","nodes":[
+        {"id":"n1","type":"event.control","x":40,"y":60,"data":{"event":"onPress"},"values":{},"comment":""},
+        {"id":"n2","type":"default.action","x":300,"y":60,"data":{},"values":{},"comment":""},
+        {"id":"n3","type":"flow.stop","x":560,"y":60,"data":{},"values":{},"comment":""}],
+        "wires":[{"from":["n1","then"],"to":["n2","exec"]},{"from":["n2","then"],"to":["n3","exec"]}],
+        "comments":[]}]})json"));
+    const QString eventToDefault = QStringLiteral("n1:then>n2:exec");
+    const Outcome blocked = current.blueprint.insertBlockOnWire(eventToDefault, "flow.doOnce");
+    CHECK_FALSE(blocked.ok());
+    CHECK(blocked.reason == "The default action always comes first in its event");
+
+    const Outcome added = current.blueprint.add("g1", "flow.doOnce", 450, 200, {}, {});
+    REQUIRE_MESSAGE(added.ok(), added.reason);
+    const Outcome nodeBlocked = current.blueprint.insertOnWire(eventToDefault, added.key);
+    CHECK_FALSE(nodeBlocked.ok());
+    CHECK(nodeBlocked.reason == "The default action always comes first in its event");
+
+    const Outcome after = current.blueprint.insertBlockOnWire(QStringLiteral("n2:then>n3:exec"), "flow.doOnce");
+    REQUIRE_MESSAGE(after.ok(), after.reason);
+}
+
 TEST_CASE("R12: a block goes on a wire that exists, and the wire it replaced is gone")
 {
     Session current = session(bp_test::parse(chainJson()));

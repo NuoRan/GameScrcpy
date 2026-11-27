@@ -899,6 +899,10 @@ std::optional<std::vector<Wire>> spliceWires(const Asset& asset, const Graph& ca
         reason = labelText(context, "reason:notFound");
         return std::nullopt;
     }
+    if (target->type == "default.action" && sourceSpec.event) {
+        reason = labelText(context, "reason:defaultFirst");
+        return std::nullopt;
+    }
     const auto free = [&canvas, &placed](const PinSpec& pin, bool input) {
         return !pinConnected(canvas, PinRef{.node = placed.id, .pin = pin.id}, input);
     };
