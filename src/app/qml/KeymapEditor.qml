@@ -373,9 +373,8 @@ Item {
                 editor.select(rows.slice(0, 3).map(row => row.id))
             break
         case "E1.4": {
-            const made = editor.addControl("tap", 0.62, 0.42)
-            if (made !== "")
-                editor.select([made])
+            const turbo = keymapEditor.library[0].items.find(item => item.kind === "turbo")
+            keymapEditor.dropComponent(turbo, Qt.point(canvas.width * 0.61, canvas.height * 0.38))
             break
         }
         case "E1.5":

@@ -528,16 +528,14 @@ Item {
         } else if (screen === "M1.7") {
             volumePanel.open()
         } else if (screen === "M1.8") {
-            hintsCommand.trigger()
+            if (!hintsCommand.checked)
+                hintsCommand.trigger()
             recordCommand.trigger()
             latencyCommand.trigger()
             if (MirrorRequests.words !== "")
                 scriptPrompt.open("0", { kind: "confirm", question: MirrorRequests.words })
         } else if (screen === "M1.9") {
             keymapMenu.open()
-        } else if (screen === "M1.10") {
-            DeviceManager.useProfile(overlay.serial, "")
-            overlay.openStart()
         } else if (screen === "DL1.2") {
             recordingDialog.show(Recordings.describe(Recordings.location + "/" + MirrorRequests.words,
                                                      overlay.serial))

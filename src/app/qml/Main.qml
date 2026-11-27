@@ -224,7 +224,7 @@ Window {
                                 "S1.5": "shortcuts", "S1.6": "phone", "S1.7": "recording", "S1.8": "ai", "S1.9": "mcp",
                                 "S1.10": "appearance", "S1.11": "startup", "S1.12": "extensions", "S1.13": "about",
                                 "S1.15": "video" }
-        const helpTopics = { "H1.1": "", "H1.2": "connecting", "H1.3": "faq", "H1.4": "api", "TR1.8": "tours" }
+        const helpTopics = { "H1.1": "", "H1.2": "connecting", "H1.3": "faq", "H1.4": "api/vision", "TR1.8": "tours" }
         if (settingsPages[id] !== undefined) {
             root.showSettings(settingsPages[id])
             root.settleScreen()
@@ -251,10 +251,16 @@ Window {
         case "A1.5":
             root.searchFor(words)
             break
-        case "D1.5":
-            for (const each of DeviceManager.mirrors)
-                DeviceManager.batch.setSelected(each.serial, true)
+        case "D1.5": {
+            const chosen = DeviceManager.mirrors.map(each => each.serial)
+            for (const each of DeviceManager.onlineSerials) {
+                if (chosen.length < 3 && !chosen.includes(each))
+                    chosen.push(each)
+            }
+            for (const each of chosen)
+                DeviceManager.batch.setSelected(each, true)
             break
+        }
         case "D1.6":
             Commands.trigger("wireless.pair", "")
             break
@@ -262,11 +268,12 @@ Window {
             Commands.trigger("device.settings", serial)
             break
         case "D1.8":
-            Commands.trigger("device.apps", serial)
+        case "D1.9": {
+            const mirrored = DeviceManager.mirrors.map(each => each.serial)
+            const idle = DeviceManager.onlineSerials.find(each => !mirrored.includes(each)) ?? serial
+            Commands.trigger(id === "D1.8" ? "device.apps" : "device.files", idle)
             break
-        case "D1.9":
-            Commands.trigger("device.files", serial)
-            break
+        }
         case "D1.10":
             devicesPage.showSync(serial)
             break
@@ -391,7 +398,7 @@ Window {
             setupGuide.show(2, "", "")
             break
         case "TR1.5":
-            welcomeTour.startAt(0)
+            welcomeTour.startAt(4)
             break
         case "TR1.6":
             welcomeTour.startAt(0)
@@ -449,6 +456,7 @@ Window {
         case "M2.2":
             Commands.trigger("devices.grid", "")
             DeviceManager.setSyncFollowers(serial, DeviceManager.mirrors.slice(1).map(each => each.serial))
+            DeviceManager.showWindow(DeviceManager.mirrors[1]?.serial ?? "")
             break
         case "E1.1":
             Commands.trigger("device.editKeymap", serial)
