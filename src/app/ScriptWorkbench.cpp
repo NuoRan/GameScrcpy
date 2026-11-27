@@ -1528,7 +1528,7 @@ QVariantMap ScriptWorkbench::migrationState() const
             removed.append(toQString(file));
         }
         if (!offer.problem.empty()) {
-            offerProblem = ProblemText::of("blueprint.migrate-failed", {}, toQString(offer.problem)).summary;
+            offerProblem = ProblemText::of("blueprint.migrate-offer-problem", {toQString(offer.problem)}).summary;
         }
     }
     made.insert(QStringLiteral("canMigrate"), canMigrate);

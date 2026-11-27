@@ -72,6 +72,8 @@ constexpr Template kTemplates[] = {
     {"profile.invalid", QT_TRANSLATE_NOOP("Problem", "Something at %1 is not valid."), 1},
     {"profile.unusable", QT_TRANSLATE_NOOP("Problem", "The profile cannot be used."), 0},
     {"blueprint.migrate-failed", QT_TRANSLATE_NOOP("Problem", "This profile's logic was not moved to one file per component"), 0},
+    {"blueprint.migrate-offer-problem",
+     QT_TRANSLATE_NOOP("Problem", "This profile's logic cannot be moved to one file per component: %1"), 1},
     {"blueprint.undo-migration-failed", QT_TRANSLATE_NOOP("Problem", "The profile's old logic files could not all be put back"), 0},
     {"record.already-running", QT_TRANSLATE_NOOP("Problem", "This phone is being recorded already"), 0},
     {"record.folder-exists", QT_TRANSLATE_NOOP("Problem", "A folder with the recording's name is in the way"), 0},
