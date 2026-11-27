@@ -19,6 +19,7 @@
 #include <array>
 #include <memory>
 #include <optional>
+#include <vector>
 
 using gs::app::DebugRecord;
 
