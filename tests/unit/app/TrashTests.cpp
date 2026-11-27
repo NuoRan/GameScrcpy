@@ -467,8 +467,49 @@ TEST_CASE("R12: an item that cannot be moved in nor put back stays in the trash 
     CHECK(QFileInfo::exists(QDir(store).filePath(QStringLiteral("data.json"))));
 }
 
-TEST_CASE("R12: an item whose part cannot be put back goes back into the trash whole, and the caller is told which part "
-          "stayed")
+TEST_CASE("R12: a part the note lists that never made it into the trash does not stop the rest of the item coming back")
+{
+    const Application application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    const QDir root(directory.path());
+    const QString folder = makeFolder(root, QStringLiteral("Extension"));
+    const QString store = QDir(root.filePath(QStringLiteral("store"))).absolutePath();
+    REQUIRE(QDir().mkpath(store));
+    QFile kept(QDir(store).filePath(QStringLiteral("data.json")));
+    REQUIRE(kept.open(QIODevice::WriteOnly));
+    kept.write("{}");
+    kept.close();
+
+    Trash trash(pathOf(root.filePath(QStringLiteral("trash"))));
+    const auto put = trash.keep(folder, QStringLiteral("extension"), QStringLiteral("Extension"),
+                                QStringLiteral("alice.extension"), QJsonObject{}, false,
+                                {{QStringLiteral("store"), store}});
+    REQUIRE(put.ok());
+    const fs::path notePath = pathOf(trash.root()) / put.id.toStdWString() / L"trash.json";
+    REQUIRE(fs::exists(notePath));
+    QFile note(QString::fromStdWString(notePath.wstring()));
+    REQUIRE(note.open(QIODevice::ReadOnly));
+    QJsonObject info = QJsonDocument::fromJson(note.readAll()).object();
+    note.close();
+    info.insert(QStringLiteral("extra"),
+                QJsonObject{{QStringLiteral("also"), QJsonObject{{QStringLiteral("store"),
+                                                                  QDir::toNativeSeparators(store)}}}});
+    REQUIRE(note.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    note.write(QJsonDocument(info).toJson());
+    note.close();
+    const fs::path held = pathOf(trash.root()) / put.id.toStdWString() / L"also-store";
+    REQUIRE(fs::exists(held));
+    std::error_code gone;
+    fs::remove_all(held, gone);
+    REQUIRE_FALSE(gone);
+    trash.reload();
+
+    CHECK(trash.restore(put.id).isEmpty());
+    CHECK(QFileInfo::exists(QDir(folder).filePath(QStringLiteral("profile.json"))));
+    CHECK(QFileInfo::exists(QDir(store).filePath(QStringLiteral("data.json"))));
+    CHECK(trash.count() == 0);
+}
 {
     const Application application;
     QTemporaryDir directory;

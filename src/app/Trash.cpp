@@ -446,6 +446,9 @@ TrashRestore Trash::restoreTraced(const QString& id)
     QJsonObject stuck;
     for (auto each = also.begin(); each != also.end(); ++each) {
         const std::filesystem::path stored = folder / toPath(QStringLiteral("also-") + each.key());
+        if (!std::filesystem::exists(stored)) {
+            continue;
+        }
         std::error_code back;
         if (!move(stored, toPath(each.value().toString()), back)) {
             qWarning("could not put %s back: %s", qUtf8Printable(each.value().toString()),
