@@ -98,7 +98,7 @@ bool sameAutostartCommand(std::wstring_view stored, std::wstring_view expected) 
     return sameText(stored, expected);
 }
 
-bool commandRunsProgram(std::wstring_view command, std::wstring_view program) noexcept
+bool commandRunsProgram(std::wstring_view command, std::wstring_view program)
 {
     if (command.empty() || program.empty()) {
         return false;
@@ -118,7 +118,7 @@ AutostartValue autostartValue(std::wstring& command)
     return present ? AutostartValue::Present : AutostartValue::Missing;
 }
 
-AutostartEntry autostartEntryOf(AutostartValue value, std::wstring_view stored, std::wstring_view program) noexcept
+AutostartEntry autostartEntryOf(AutostartValue value, std::wstring_view stored, std::wstring_view program)
 {
     switch (value) {
     case AutostartValue::Missing:
@@ -222,7 +222,7 @@ AutostartStep autostartStep(std::wstring_view recorded, AutostartValue value, st
 }
 
 AutostartChange autostartChange(bool on, AutostartValue value, std::wstring_view stored,
-                                std::wstring_view program) noexcept
+                                std::wstring_view program)
 {
     if (value == AutostartValue::Unreadable) {
         return AutostartChange::Leave;

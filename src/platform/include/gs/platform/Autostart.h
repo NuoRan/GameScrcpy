@@ -12,7 +12,7 @@ inline constexpr std::wstring_view kStartHiddenArgument = L"--start-hidden";
 
 [[nodiscard]] std::wstring autostartCommandLine(const std::wstring& program);
 [[nodiscard]] std::wstring programInCommand(std::wstring_view command);
-[[nodiscard]] bool commandRunsProgram(std::wstring_view command, std::wstring_view program) noexcept;
+[[nodiscard]] bool commandRunsProgram(std::wstring_view command, std::wstring_view program);
 [[nodiscard]] bool sameAutostartCommand(std::wstring_view stored, std::wstring_view expected) noexcept;
 
 enum class AutostartValue : std::uint8_t { Missing, Present, Unreadable };
@@ -21,7 +21,7 @@ enum class StartupApproved : std::uint8_t { Allowed, Disabled, Unknown };
 
 [[nodiscard]] AutostartValue autostartValue(std::wstring& command);
 [[nodiscard]] AutostartEntry autostartEntryOf(AutostartValue value, std::wstring_view stored,
-                                               std::wstring_view program) noexcept;
+                                               std::wstring_view program);
 [[nodiscard]] StartupApproved startupApproved();
 [[nodiscard]] StartupApproved startupApprovedFrom(std::span<const std::uint8_t> bytes) noexcept;
 
@@ -34,6 +34,6 @@ enum class AutostartStep : std::uint8_t { None, Rewrite };
 
 enum class AutostartChange : std::uint8_t { Write, Remove, Leave };
 [[nodiscard]] AutostartChange autostartChange(bool on, AutostartValue value, std::wstring_view stored,
-                                              std::wstring_view program) noexcept;
+                                              std::wstring_view program);
 
 }
