@@ -2266,3 +2266,60 @@ TEST_CASE("R12: a task run without step recording answers the blueprint's step q
     rig.settle(100ms);
     CHECK(nodes.isEmpty());
 }
+
+TEST_CASE("R12: a code task that keeps a record reports the places it enters, so its record counts every one")
+{
+    const Application app;
+    const Store store;
+    QTemporaryDir recordsRoot;
+    REQUIRE(recordsRoot.isValid());
+    TaskRecords records(std::filesystem::path(recordsRoot.path().toStdWString()));
+    const LogicFolder task("");
+    task.text(QStringLiteral("task.ts"), R"(export default class Steps extends Task {
+    async run() {
+        log.info("first");
+        log.info("second");
+    }
+}
+)");
+    Setup setup;
+    Rig& rig = setup.rig;
+    const QString id = QStringLiteral("code-steps");
+    const QString run = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("gs-demo"),
+                                      QStringLiteral("Demo"), QDateTime::currentMSecsSinceEpoch());
+    REQUIRE_FALSE(run.isEmpty());
+    QStringList places;
+    ScriptRuntime running(LogicSource{.folder = task.path(),
+                                      .entry = "task.ts",
+                                      .profile = setup.profile,
+                                      .id = id,
+                                      .name = id,
+                                      .device = QStringLiteral("test phone"),
+                                      .deviceKey = QStringLiteral("test-phone"),
+                                      .task = true,
+                                      .recordSteps = true,
+                                      .gestureScope = 7},
+                          std::make_shared<TaskLane>(std::make_shared<FakeLane>(rig, setup.phone.channel)),
+                          store.folder());
+    QObject::connect(&running, &ScriptRuntime::codeStepped,
+                     [&records, &run, &places](const QString& file, int line, int, const QString& function) {
+                         TaskRunStep made;
+                         made.name = function.isEmpty() ? file : function;
+                         made.file = file;
+                         made.line = line;
+                         made.startedMs = QDateTime::currentMSecsSinceEpoch();
+                         places.append(file);
+                         static_cast<void>(records.step(run, std::move(made), {}));
+                     });
+    QObject::connect(&running, &ScriptRuntime::ended,
+                     [&records, &run](const QString& result, const QString& message) {
+                         records.end(run, result, message, {}, {}, {});
+                     });
+    REQUIRE(rig.until([&records, &run] {
+        return records.summaryOf(run).value(QStringLiteral("result")).toString() != QStringLiteral("running");
+    }));
+    CHECK(records.summaryOf(run).value(QStringLiteral("result")).toString() == QStringLiteral("done"));
+    CHECK_FALSE(places.isEmpty());
+    CHECK(places.front() == QStringLiteral("task.ts"));
+    CHECK(records.summaryOf(run).value(QStringLiteral("stepCount")).toInt() == static_cast<int>(places.size()));
+}
