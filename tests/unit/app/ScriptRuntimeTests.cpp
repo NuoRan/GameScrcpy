@@ -2112,3 +2112,116 @@ TEST_CASE("logic retunes a component on the phone's engine, offers the change to
     CHECK(around(lastDown().x, 0.91));
     CHECK(around(lastDown().y, 0.8));
 }
+
+TEST_CASE("R12: a task run with step recording on answers the blueprint's step question and reports each step it "
+          "reaches, so the run counts every one")
+{
+    const Application app;
+    const Store store;
+    const LogicFolder task("");
+    task.text(QStringLiteral("task.gsbp"), R"({
+        "format": "gamescrcpy.blueprint",
+        "version": 2,
+        "kind": "task",
+        "variables": [],
+        "structs": [],
+        "enums": [],
+        "dispatchers": [],
+        "graphs": [{
+            "id": "g1",
+            "kind": "event",
+            "name": "Started",
+            "nodes": [
+                {"id": "n1", "type": "event.task", "x": 40, "y": 60, "data": {}, "values": {}, "comment": ""},
+                {"id": "n2", "type": "task.progress", "x": 40, "y": 210, "data": {},
+                 "values": {"text": "first"}, "comment": ""},
+                {"id": "n3", "type": "task.progress", "x": 40, "y": 360, "data": {},
+                 "values": {"text": "second"}, "comment": ""}
+            ],
+            "wires": [
+                {"from": ["n1", "then"], "to": ["n2", "exec"]},
+                {"from": ["n2", "then"], "to": ["n3", "exec"]}
+            ],
+            "comments": []
+        }]
+    })");
+    Setup setup;
+    Rig& rig = setup.rig;
+    const QString id = QStringLiteral("stepping");
+    ScriptRuntime running(LogicSource{.folder = task.path(),
+                                      .entry = "task.gsbp",
+                                      .profile = setup.profile,
+                                      .id = id,
+                                      .name = id,
+                                      .device = QStringLiteral("test phone"),
+                                      .deviceKey = QStringLiteral("test-phone"),
+                                      .task = true,
+                                      .recordSteps = true,
+                                      .gestureScope = 7},
+                          std::make_shared<TaskLane>(std::make_shared<FakeLane>(rig, setup.phone.channel)),
+                          store.folder());
+    QVariantList stepped;
+    QObject::connect(&running, &ScriptRuntime::stepped,
+                     [&stepped](const QVariantList& steps) { stepped.append(steps); });
+    REQUIRE(rig.until([&stepped] { return stepped.size() >= 2; }));
+    QStringList nodes;
+    for (const QVariant& each : stepped) {
+        for (const QVariant& one : each.toList()) {
+            nodes.append(one.toMap().value(QStringLiteral("node")).toString());
+        }
+    }
+    CHECK(nodes.contains(QStringLiteral("n2")));
+    CHECK(nodes.contains(QStringLiteral("n3")));
+}
+
+TEST_CASE("R12: a task run without step recording answers the blueprint's step question with false, and reports no "
+          "steps")
+{
+    const Application app;
+    const Store store;
+    const LogicFolder task("");
+    task.text(QStringLiteral("task.gsbp"), R"({
+        "format": "gamescrcpy.blueprint",
+        "version": 2,
+        "kind": "task",
+        "variables": [],
+        "structs": [],
+        "enums": [],
+        "dispatchers": [],
+        "graphs": [{
+            "id": "g1",
+            "kind": "event",
+            "name": "Started",
+            "nodes": [
+                {"id": "n1", "type": "event.task", "x": 40, "y": 60, "data": {}, "values": {}, "comment": ""},
+                {"id": "n2", "type": "task.progress", "x": 40, "y": 210, "data": {},
+                 "values": {"text": "only"}, "comment": ""}
+            ],
+            "wires": [{"from": ["n1", "then"], "to": ["n2", "exec"]}],
+            "comments": []
+        }]
+    })");
+    Setup setup;
+    Rig& rig = setup.rig;
+    const QString id = QStringLiteral("quiet");
+    ScriptRuntime running(LogicSource{.folder = task.path(),
+                                      .entry = "task.gsbp",
+                                      .profile = setup.profile,
+                                      .id = id,
+                                      .name = id,
+                                      .device = QStringLiteral("test phone"),
+                                      .deviceKey = QStringLiteral("test-phone"),
+                                      .task = true,
+                                      .gestureScope = 7},
+                          std::make_shared<TaskLane>(std::make_shared<FakeLane>(rig, setup.phone.channel)),
+                          store.folder());
+    QVariantList stepped;
+    QObject::connect(&running, &ScriptRuntime::stepped,
+                     [&stepped](const QVariantList& steps) { stepped.append(steps); });
+    QVariantList progresses;
+    QObject::connect(&running, &ScriptRuntime::progressed,
+                     [&progresses](const QString& text) { progresses.append(text); });
+    REQUIRE(rig.until([&progresses] { return progresses.size() >= 1; }));
+    rig.settle(100ms);
+    CHECK(stepped.isEmpty());
+}
