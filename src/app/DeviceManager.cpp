@@ -83,6 +83,7 @@
 #include <QCoreApplication>
 #include <QCursor>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFileInfo>
@@ -3024,6 +3025,15 @@ bool DeviceManager::applyFix(const QString& serial, const QString& fix)
             qInfo("%s: the fix %s opens the help topic %s", qUtf8Printable(name), qUtf8Printable(fix),
                   qUtf8Printable(action.helpTopic));
             emit appCommandRequested(QStringLiteral("app.help"), action.helpTopic);
+            return true;
+        case FixKind::Retry:
+            qInfo("%s: the fix %s connects to it again", qUtf8Printable(name), qUtf8Printable(fix));
+            connectDevice(serial);
+            return true;
+        case FixKind::Download:
+            qInfo("%s: the fix %s opens the download page %s", qUtf8Printable(name), qUtf8Printable(fix),
+                  qUtf8Printable(action.url));
+            QDesktopServices::openUrl(QUrl(action.url));
             return true;
         case FixKind::Transport:
             switchTransport(serial, action.transport);
@@ -10914,7 +10924,7 @@ std::vector<FixAction> DeviceManager::fixActionsOf(const Row& row) const
         return {};
     }
     if (row.session().phase == session::SessionPhase::Failed && row.session().failure) {
-        return Fixes::forFailure(*row.session().failure);
+        return Fixes::forFailure(*row.session().failure, m_package != nullptr);
     }
     if (row.refusals.topic() == protocol::NoticeTopic::Video && row.refusals.code() != protocol::ErrorCode::None &&
         row.session().phase == session::SessionPhase::Streaming) {
