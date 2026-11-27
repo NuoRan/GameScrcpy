@@ -1126,8 +1126,8 @@ McpDraftResult McpDrafts::apply(const QString& client, const QString& target, Dr
                              .live = destination,
                              .existsAfter = bytes.has_value()};
         std::error_code looked;
-        const bool present = fs::is_regular_file(destination, looked);
-        if (looked) {
+        const fs::file_type there = fs::status(destination, looked).type();
+        if (looked && there != fs::file_type::not_found) {
             result.code = QStringLiteral("GS-MCP-010");
             result.problem = QStringLiteral("%1 could not be looked at before it was saved (error %2)")
                                  .arg(file.path)
@@ -1135,6 +1135,7 @@ McpDraftResult McpDrafts::apply(const QString& client, const QString& target, Dr
             reloadLibrary(result.target);
             return result;
         }
+        const bool present = there == fs::file_type::regular;
         record.existedBefore = present;
         if (present) {
             const std::optional<QByteArray> previous = readAll(destination, kMostCopiedFileBytes);

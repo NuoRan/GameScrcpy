@@ -121,10 +121,12 @@ TEST_CASE("R12: undoing an applied draft says nothing went back when a file chan
 
     REQUIRE(setup.write(QStringLiteral("profile:shooter"),
                         {{QStringLiteral("profile.json"),
-                          QString::fromUtf8(kProfile).replace(QStringLiteral("Logic"), QStringLiteral("Shooter"))}})
+                          QString::fromUtf8(kProfile).replace(QStringLiteral("\"name\":\"Shooter\""),
+                                                              QStringLiteral("\"name\":\"Another name\""))}})
                 .ok());
     DraftUndo undo;
     REQUIRE(setup.drafts.apply(kClient, QStringLiteral("profile:shooter"), &undo).ok());
+    REQUIRE(undo.files.size() == 1);
 
     writeBytes(made / "profile.json", "someone else wrote this\n");
     const std::map<std::string, std::string> after = snapshotOf(made);
@@ -151,6 +153,48 @@ TEST_CASE("R12: a folder a draft made for new files goes away when the change is
 
     CHECK(gs::app::draftRestore(undo).isEmpty());
     CHECK_FALSE(fs::exists(made / "scripts"));
+}
+
+TEST_CASE("R12: the folders a draft made for files in different places all go away when the change is undone")
+{
+    Setup setup;
+    const fs::path made = setup.make("shooter");
+
+    REQUIRE(setup.write(QStringLiteral("profile:shooter"),
+                        {{QStringLiteral("scripts/parts/fire.ts"), QStringLiteral("export const fire = 1;\n")},
+                         {QStringLiteral("scripts/other/aim.ts"), QStringLiteral("export const aim = 1;\n")}})
+                .ok());
+    DraftUndo undo;
+    const McpDraftResult applied = setup.drafts.apply(kClient, QStringLiteral("profile:shooter"), &undo);
+    CAPTURE(applied.problem.toStdString());
+    REQUIRE(applied.ok());
+    CHECK(fs::is_regular_file(made / "scripts" / "other" / "aim.ts"));
+
+    const QString problem = gs::app::draftRestore(undo);
+    CAPTURE(problem.toStdString());
+    CHECK(problem.isEmpty());
+    CHECK_FALSE(fs::exists(made / "scripts"));
+}
+
+TEST_CASE("R12: a folder a draft made keeps what the user put in it since, and the undo still goes through")
+{
+    Setup setup;
+    const fs::path made = setup.make("shooter");
+
+    REQUIRE(setup.write(QStringLiteral("profile:shooter"),
+                        {{QStringLiteral("scripts/parts/fire.ts"), QStringLiteral("export const fire = 1;\n")}})
+                .ok());
+    DraftUndo undo;
+    const McpDraftResult applied = setup.drafts.apply(kClient, QStringLiteral("profile:shooter"), &undo);
+    CAPTURE(applied.problem.toStdString());
+    REQUIRE(applied.ok());
+    writeBytes(made / "scripts" / "mine.ts", "export const mine = 1;\n");
+
+    const QString problem = gs::app::draftRestore(undo);
+    CAPTURE(problem.toStdString());
+    CHECK(problem.isEmpty());
+    CHECK_FALSE(fs::exists(made / "scripts" / "parts"));
+    CHECK(readBytes(made / "scripts" / "mine.ts") == "export const mine = 1;\n");
 }
 
 TEST_CASE("R12: a file the draft takes away comes back byte for byte when the change is undone")

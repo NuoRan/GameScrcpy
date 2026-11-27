@@ -308,8 +308,6 @@ qt_add_qml_module(GameScrcpy
         DeviceMemory.h
         DevicePresentation.cpp
         DevicePresentation.h
-        DraftNotice.cpp
-        DraftNotice.h
         DeviceReach.h
         DiagnosticsBundle.cpp
         DiagnosticsBundle.h
@@ -317,6 +315,8 @@ qt_add_qml_module(GameScrcpy
         DiagnosticsOverlay.h
         DraftDiff.cpp
         DraftDiff.h
+        DraftNotice.cpp
+        DraftNotice.h
         DraftPreview.cpp
         DraftPreview.h
         ExtensionBisect.cpp

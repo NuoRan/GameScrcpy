@@ -1909,6 +1909,7 @@ bool DeviceManager::openDraftPreview(const QString& target)
 void DeviceManager::showDraftProblem(const QString& problem)
 {
     const QString text = draftProblemText(problem);
+    const auto showsToast = [](const MirrorWindow& window) { return !window.mini() && window.canShowToast(); };
     MirrorWindow* free = nullptr;
     bool inGrid = false;
     for (const Row& row : m_rows) {
@@ -1919,13 +1920,13 @@ void DeviceManager::showDraftProblem(const QString& problem)
             inGrid = true;
             continue;
         }
-        if (free == nullptr) {
+        if (free == nullptr || (!showsToast(*free) && showsToast(*row.mirror))) {
             free = row.mirror;
         }
     }
     const DraftNoticeState state{
         .mirror = free != nullptr,
-        .mirrorShows = free != nullptr && !free->mini() && free->canShowToast(),
+        .mirrorShows = free != nullptr && showsToast(*free),
         .inGrid = inGrid,
         .gridShows = m_grid != nullptr && m_grid->canShowToast()};
     bool shown = false;

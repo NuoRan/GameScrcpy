@@ -5,10 +5,13 @@
 #include <QCryptographicHash>
 #include <QCoreApplication>
 
+#include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <system_error>
+#include <vector>
 
 namespace gs::app {
 
@@ -99,10 +102,11 @@ QString draftRestore(const DraftUndo& undo)
     }
     for (const DraftUndoFile& file : undo.files) {
         std::error_code error;
-        const bool present = fs::is_regular_file(file.live, error);
-        if (error) {
+        const fs::file_type kind = fs::status(file.live, error).type();
+        if (error && kind != fs::file_type::not_found) {
             return putBackProblem(file.shown, error);
         }
+        const bool present = kind == fs::file_type::regular;
         if (!file.existsAfter) {
             if (present) {
                 return changedSince(file.shown);
@@ -153,11 +157,15 @@ QString draftRestore(const DraftUndo& undo)
             return putBackProblem(pathText(undo.removeFolder), error);
         }
     }
-    for (const std::filesystem::path& made : undo.madeFolders) {
+    std::vector<fs::path> made = undo.madeFolders;
+    std::ranges::sort(made, [](const fs::path& left, const fs::path& right) {
+        return std::distance(left.begin(), left.end()) > std::distance(right.begin(), right.end());
+    });
+    for (const fs::path& folder : made) {
         std::error_code error;
-        fs::remove(made, error);
-        if (error && error != std::make_error_code(std::errc::directory_not_empty)) {
-            return putBackProblem(pathText(made), error);
+        fs::remove(folder, error);
+        if (error && error != std::errc::directory_not_empty) {
+            return putBackProblem(pathText(folder), error);
         }
     }
     if (!undo.putBackFile.empty()) {
