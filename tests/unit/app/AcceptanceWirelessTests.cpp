@@ -2,6 +2,7 @@
 
 #include "AppSettings.h"
 #include "LanHosts.h"
+#include "NearbyPhones.h"
 #include "WirelessController.h"
 
 #include <gs/base/Reaper.h>
@@ -28,6 +29,7 @@
 #include <string_view>
 #include <system_error>
 #include <thread>
+#include <utility>
 #include <vector>
 
 using gs::adb::AdbClient;
@@ -132,6 +134,65 @@ private:
 QString addressAt(const QVariantList& recent, qsizetype index)
 {
     return recent.at(index).toMap().value(QStringLiteral("address")).toString();
+}
+
+QString qrField(const QString& qr, const QString& field)
+{
+    for (const QString& part : qr.split(u';')) {
+        if (part.startsWith(field + u':')) {
+            return part.mid(field.size() + 1);
+        }
+    }
+    return {};
+}
+
+class FakeNearbyBrowser final : public gs::app::NearbyBrowser
+{
+public:
+    void start(Sink sink) override { m_sink = std::move(sink); }
+    void stop() override { m_sink = {}; }
+
+    void found(const QString& instance, const QString& address, gs::app::NearbyKind kind)
+    {
+        report(Change::Found, instance, address, kind);
+    }
+
+    void lost(const QString& instance, gs::app::NearbyKind kind) { report(Change::Lost, instance, {}, kind); }
+
+private:
+    void report(Change change, const QString& instance, const QString& address, gs::app::NearbyKind kind)
+    {
+        if (!m_sink) {
+            return;
+        }
+        Event event;
+        event.change = change;
+        event.service = gs::app::NearbyService{.instance = instance, .address = address, .kind = kind};
+        m_sink(event);
+    }
+
+    Sink m_sink;
+};
+
+struct NearbyPool {
+    std::mutex mutex;
+    std::vector<FakeNearbyBrowser*> browsers;
+};
+
+std::unique_ptr<gs::app::NearbyBrowser> makeFakeNearby(const std::shared_ptr<NearbyPool>& pool)
+{
+    auto browser = std::make_unique<FakeNearbyBrowser>();
+    {
+        const std::lock_guard lock(pool->mutex);
+        pool->browsers.push_back(browser.get());
+    }
+    return browser;
+}
+
+FakeNearbyBrowser* newestNearby(const std::shared_ptr<NearbyPool>& pool)
+{
+    const std::lock_guard lock(pool->mutex);
+    return pool->browsers.empty() ? nullptr : pool->browsers.back();
 }
 
 class LogBook
@@ -406,6 +467,81 @@ TEST_CASE("R12: opening the QR code a second time replaces the first pairing ins
     wireless.hideQrCode();
     CHECK(wireless.qrText().isEmpty());
     CHECK(wireless.qrProblem().isEmpty());
+}
+
+TEST_CASE("R12: closing the QR code stops a pairing the phone has not answered, and a late answer changes nothing")
+{
+    const WirelessApplication application;
+    const TemporaryDirectory directory;
+    std::mutex mutex;
+    std::condition_variable asked;
+    bool requestSeen = false;
+    std::vector<std::string> requests;
+    FakeAdbServer adb([&](FakeConnection& connection) {
+        const std::string request = connection.readRequest();
+        {
+            const std::lock_guard lock(mutex);
+            requests.push_back(request);
+            requestSeen = true;
+        }
+        asked.notify_all();
+        static_cast<void>(connection.waitForClientClose());
+        connection.write("OKAY" + FakeConnection::prefixed(
+                                      "Successfully paired to 192.168.1.37:37123 [guid=adb-R58M123ABC-AbCdEf]"));
+    });
+    const auto pool = std::make_shared<NearbyPool>();
+    AppSettings settings(directory.path());
+    {
+        WirelessController wireless(AdbClient(adb.port()), settings, [pool] { return makeFakeNearby(pool); });
+        wireless.setDiscovering(true);
+        REQUIRE(newestNearby(pool) != nullptr);
+
+        wireless.showQrCode();
+        const QString qr = wireless.qrText();
+        REQUIRE_FALSE(qr.isEmpty());
+        const QString name = qrField(qr, QStringLiteral("S"));
+        const QString code = qrField(qr, QStringLiteral("P"));
+        REQUIRE(name.startsWith(QStringLiteral("gamescrcpy-")));
+        REQUIRE_FALSE(code.isEmpty());
+
+        newestNearby(pool)->found(name + QStringLiteral("._adb-tls-pairing._tcp.local"),
+                                  QStringLiteral("192.168.1.37:37123"), gs::app::NearbyKind::Pairing);
+        REQUIRE(waitUntil([&wireless] { return !wireless.pairingAddress().isEmpty(); }));
+        CHECK(wireless.pairingAddress() == QStringLiteral("192.168.1.37:37123"));
+        {
+            std::unique_lock lock(mutex);
+            REQUIRE(asked.wait_for(lock, std::chrono::seconds(15), [&requestSeen] { return requestSeen; }));
+            CHECK(requests.front() == "host:pair:" + code.toStdString() + ":192.168.1.37:37123");
+        }
+
+        const auto before = std::chrono::steady_clock::now();
+        wireless.hideQrCode();
+        CHECK(wireless.qrText().isEmpty());
+        CHECK(wireless.pairingAddress().isEmpty());
+        CHECK(wireless.pairProblem().isEmpty());
+        CHECK(wireless.pairedAddress().isEmpty());
+
+        REQUIRE(adb.waitForHandled(1, std::chrono::seconds(8)));
+        CHECK(std::chrono::steady_clock::now() - before < std::chrono::seconds(3));
+        CHECK(wireless.pairedAddress().isEmpty());
+        QCoreApplication::processEvents(QEventLoop::AllEvents);
+        CHECK(wireless.pairingAddress().isEmpty());
+        CHECK(wireless.pairProblem().isEmpty());
+        CHECK(wireless.pairedAddress().isEmpty());
+
+        newestNearby(pool)->lost(name + QStringLiteral("._adb-tls-pairing._tcp.local"),
+                                 gs::app::NearbyKind::Pairing);
+        REQUIRE(waitUntil([&wireless] { return wireless.nearby().isEmpty(); }));
+        newestNearby(pool)->found(name + QStringLiteral("._adb-tls-pairing._tcp.local"),
+                                  QStringLiteral("192.168.1.37:37123"), gs::app::NearbyKind::Pairing);
+        REQUIRE(waitUntil([&wireless] { return wireless.nearby().size() == 1; }));
+        QCoreApplication::processEvents(QEventLoop::AllEvents);
+        CHECK(wireless.pairingAddress().isEmpty());
+        {
+            const std::lock_guard lock(mutex);
+            CHECK(requests.size() == 1);
+        }
+    }
 }
 
 TEST_CASE("R10: a wireless connect asked for while another one is running does not wait for it")

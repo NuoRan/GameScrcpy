@@ -55,14 +55,15 @@ std::vector<LanAddress> ownAddresses()
 
 }
 
-WirelessController::WirelessController(adb::AdbClient adb, AppSettings& settings, QObject* parent)
+WirelessController::WirelessController(adb::AdbClient adb, AppSettings& settings, NearbyPhones::Factory nearby,
+                                       QObject* parent)
     : QObject(parent),
       m_adb(adb),
       m_settings(settings)
 {
     Q_ASSERT(s_instance == nullptr);
     s_instance = this;
-    m_nearbyPhones = new NearbyPhones(makeNearbyBrowser, this);
+    m_nearbyPhones = new NearbyPhones(std::move(nearby), this);
     m_nearbyPhones->setConnect([this](const QString& address) { connectTo(address); });
     m_nearbyPhones->setPair([this](const QString& address, const QString& code) { pair(address, code); });
     connect(m_nearbyPhones, &NearbyPhones::phonesChanged, this, &WirelessController::refreshNearby);

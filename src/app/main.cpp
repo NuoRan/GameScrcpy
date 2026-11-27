@@ -896,7 +896,7 @@ int main(int argc, char* argv[])
          .desktop = [&devices](const QString& serial) { devices.openDesktop(serial); }});
     devices.setAppCatalog(&appCatalog);
     const auto detachCatalog = qScopeGuard([&devices] { devices.setAppCatalog(nullptr); });
-    gs::app::WirelessController wireless(adb, settings);
+    gs::app::WirelessController wireless(adb, settings, gs::app::makeNearbyBrowser);
     const auto followKnownPhones = [&devices, &wireless] {
         QStringList serials = devices.onlineSerials();
         for (const gs::app::DeviceFacts& facts : devices.facts()) {

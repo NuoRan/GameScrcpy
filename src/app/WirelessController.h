@@ -64,7 +64,8 @@ class WirelessController : public QObject
 public:
     static constexpr std::uint16_t kNetworkPort = 5555;
 
-    WirelessController(adb::AdbClient adb, AppSettings& settings, QObject* parent = nullptr);
+    WirelessController(adb::AdbClient adb, AppSettings& settings,
+                       NearbyPhones::Factory nearby = makeNearbyBrowser, QObject* parent = nullptr);
     ~WirelessController() override;
 
     static WirelessController* create(QQmlEngine* qmlEngine, QJSEngine* jsEngine);
