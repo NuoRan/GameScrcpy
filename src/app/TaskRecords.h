@@ -68,12 +68,16 @@ struct TaskRetention {
 };
 
 struct TaskRecordsClear {
-    QStringList trashIds;
-    std::vector<TaskRunRecord> legacy;
+    struct Kept {
+        TaskRunRecord run;
+        QString trashId;
+    };
+
+    std::vector<Kept> runs;
     QString problem;
 
     [[nodiscard]] bool ok() const noexcept { return problem.isEmpty(); }
-    [[nodiscard]] bool empty() const noexcept { return trashIds.isEmpty() && legacy.empty(); }
+    [[nodiscard]] bool empty() const noexcept { return runs.empty(); }
 };
 
 class TaskRunRecordsModel final : public QAbstractListModel
@@ -218,7 +222,7 @@ public:
     [[nodiscard]] TaskRecordsClear keepRuns(const QString& task);
     [[nodiscard]] QString restoreRuns(const TaskRecordsClear& kept);
 
-    void addLegacy(const QVariantList& history);
+    void migrateLegacy(const QVariantList& history);
 
 signals:
     void keepProblemChanged();
@@ -233,6 +237,7 @@ private:
     [[nodiscard]] std::filesystem::path runFolder(const QString& task, const QString& runId) const;
     [[nodiscard]] bool writeRun(const Summary& summary) const;
     [[nodiscard]] std::optional<Summary> readRun(const std::filesystem::path& folder) const;
+    [[nodiscard]] std::filesystem::path migrationMark() const;
     void reload();
     void publish();
     void setProblem(QString text);

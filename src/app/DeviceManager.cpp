@@ -7426,7 +7426,7 @@ void DeviceManager::setTaskLibrary(TaskLibrary* tasks)
             m_taskHistory.removeLast();
         }
         if (m_records != nullptr) {
-            m_records->addLegacy(m_taskHistory);
+            m_records->migrateLegacy(m_taskHistory);
         }
     }
     m_scheduleClock.setSingleShot(true); // source-rule-allow R9: firing at the next due time is the behaviour of a task schedule
@@ -7440,7 +7440,7 @@ void DeviceManager::setTaskRecords(TaskRecords* records)
 {
     m_records = records;
     if (m_records != nullptr && m_tasks != nullptr) {
-        m_records->addLegacy(m_taskHistory);
+        m_records->migrateLegacy(m_taskHistory);
     }
 }
 
@@ -7878,6 +7878,10 @@ void DeviceManager::clearTaskHistory()
             notifyMain(tr("The run records could not be cleared"), kept->problem);
             return;
         }
+    }
+    const bool moved = kept.has_value() && !kept->empty();
+    if (m_taskHistory.isEmpty() && !moved) {
+        return;
     }
     const QVariantList before = m_taskHistory;
     m_taskHistory.clear();
