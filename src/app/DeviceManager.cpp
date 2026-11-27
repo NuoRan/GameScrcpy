@@ -1561,60 +1561,60 @@ ProfileEditSession* DeviceManager::editProfileAlone(const QString& id)
     if (m_library == nullptr || m_library->profile(id) == nullptr) {
         return nullptr;
     }
+    return m_editWindows.open(id, [this, id] { return makeEditSession(id); }, {},
+                              [this](QObject& window) { raiseEditWindow(window); });
+}
+
+bool DeviceManager::openProfileEditor(const QString& id)
+{
+    if (m_library == nullptr || m_library->profile(id) == nullptr) {
+        return false;
+    }
+    ProfileEditSession* session = m_editWindows.open(
+        id, [this, id] { return makeEditSession(id); },
+        [this](ProfileEditSession& made) { return createEditWindow(made); },
+        [this](QObject& window) { raiseEditWindow(window); });
+    return session != nullptr && m_editWindows.window(*session) != nullptr;
+}
+
+ProfileEditSession* DeviceManager::makeEditSession(const QString& id)
+{
     const ProfileEntry* entry = m_library->find(id);
     if (entry == nullptr || entry->profile == nullptr) {
         return nullptr;
-    }
-    if (ProfileEditSession* open = m_editWindows.session(id); open != nullptr) {
-        if (QObject* window = m_editWindows.window(*open); window != nullptr) {
-            raiseEditWindow(*window);
-        }
-        return open;
     }
     const input::ScreenGeometry geometry =
         entry->profile->meta.orientation == input::Orientation::Portrait
             ? input::ScreenGeometry{.width = 1080, .height = 2400}
             : input::ScreenGeometry{.width = 2400, .height = 1080};
     auto* editor = new ProfileEditor(*entry->profile, geometry);
-    editor->setLogic(entry->folder.empty() ? QString() : QString::fromStdWString(entry->folder.wstring()),
-                     entry->readOnly() ? tr("%1 comes with an extension and cannot have its own logic. Copy it to your "
-                                            "profiles first")
-                                            .arg(entry->name)
-                                      : QString(),
-                     [this, id, name = entry->name](QString& problem) -> QString {
-                         const QString folder = m_library != nullptr ? m_library->ensureFolder(id) : QString();
-                         if (folder.isEmpty()) {
-                             problem = m_library != nullptr && m_library->lastWriteBusy()
-                                           ? busyText()
-                                           : tr("The logic of %1 cannot be opened").arg(name);
-                         }
-                         return folder;
-                     });
     auto* session = new ProfileEditSession(
         *m_library, editor, id, entry->app,
         [this](const QString& serial, const QString& profileId, QString& problem) {
-            if (editProfileIn(serial, profileId, &problem)) {
-                return true;
-            }
-            return false;
+            return editProfileIn(serial, profileId, &problem);
         },
         this);
+    session->bindLogic();
     session->setStill(QUrl(), QString());
-    m_editWindows.adopt(id, *session);
     connect(session, &ProfileEditSession::applied, this, [this, session](const QString& serial) {
         m_editWindows.forget(*session);
         session->deleteLater();
         showWindow(serial);
     });
-    connect(session, &ProfileEditSession::savedAs, this,
-            [this, session](const QString&) { m_editWindows.rebind(*session, session->profileId()); });
-    session->setLogicOpener([this, editor, name = entry->name](const QString& folder, QString& problem) -> QObject* {
+    connect(session, &ProfileEditSession::savedAs, this, [this, session](const QString&) {
+        if (!m_editWindows.rebind(*session, session->profileId())) {
+            qWarning("the editor of %s kept its old profile id %s", qUtf8Printable(session->profileName()),
+                     qUtf8Printable(session->profileId()));
+        }
+    });
+    session->setLogicOpener([this, editor, session](const QString& folder, QString& problem) -> QObject* {
+        const QString name = session->profileName();
         const LogicBusy busy = releaseLogicFolder(editor, folder, name);
         if (!busy.text.isEmpty()) {
             problem = busy.text;
             return nullptr;
         }
-        qInfo("logic view opened for %s without a phone", qUtf8Printable(folder));
+        qInfo("logic view opened for %s", qUtf8Printable(folder));
         return new ScriptWorkbench(*this, folder, name);
     });
     const QString package = entry->app;
@@ -1627,22 +1627,11 @@ ProfileEditSession* DeviceManager::editProfileAlone(const QString& id)
     return session;
 }
 
-bool DeviceManager::openProfileEditor(const QString& id)
-{
-    ProfileEditSession* session = editProfileAlone(id);
-    if (session == nullptr) {
-        return false;
-    }
-    if (m_editWindows.window(*session) != nullptr) {
-        return true;
-    }
-    return createEditWindow(*session) != nullptr;
-}
-
 QObject* DeviceManager::createEditWindow(ProfileEditSession& session)
 {
     QQmlEngine* engine = m_engine.data();
     if (engine == nullptr) {
+        qWarning("the editor of %s did not open: there is no QML engine yet", qUtf8Printable(session.profileId()));
         return nullptr;
     }
     QQmlComponent component(engine, QStringLiteral("GameScrcpy.App"), QStringLiteral("ProfileEditWindow"));
@@ -1654,20 +1643,11 @@ QObject* DeviceManager::createEditWindow(ProfileEditSession& session)
         delete created;
         return nullptr;
     }
-    m_editWindows.attach(session, *window);
-    connect(window, &QObject::destroyed, this, [this, open = QPointer<ProfileEditSession>(&session)] {
-        if (open == nullptr) {
-            return;
-        }
-        m_editWindows.forget(*open);
-        open->deleteLater();
-    });
     if (m_graphics != nullptr) {
         m_graphics->share(*window);
     }
     releaseMemoryAfter(*window);
-    raiseEditWindow(*window);
-    qInfo("the editor of %s opened without a phone", qUtf8Printable(session.profileId()));
+    qInfo("the editor of %s opened", qUtf8Printable(session.profileId()));
     return window;
 }
 
@@ -9356,6 +9336,9 @@ void DeviceManager::forgetProfile(const QString& id)
     if (phones > 0 || !devices.empty()) {
         qInfo("profile %s: deleted, so %d phone(s) and %zu remembered phone setting(s) stop using it",
               qUtf8Printable(id), phones, devices.size());
+    }
+    if (m_editWindows.close(id)) {
+        qInfo("profile %s: deleted, so its editor closes without saving", qUtf8Printable(id));
     }
 }
 

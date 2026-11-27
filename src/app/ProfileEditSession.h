@@ -20,23 +20,34 @@ namespace gs::app {
 class ProfileLibrary;
 class ProfileEditSession;
 
-class ProfileEditBook final
+class ProfileEditBook final : public QObject
 {
+    Q_OBJECT
+
 public:
+    using MakeSession = std::function<ProfileEditSession*()>;
+    using MakeWindow = std::function<QObject*(ProfileEditSession&)>;
+    using Raise = std::function<void(QObject&)>;
+
     [[nodiscard]] ProfileEditSession* session(const QString& id) const;
     [[nodiscard]] QObject* window(const ProfileEditSession& session) const;
+    ProfileEditSession* open(const QString& id, const MakeSession& makeSession, const MakeWindow& makeWindow = {},
+                             const Raise& bring = {});
+    bool close(const QString& id);
     void adopt(const QString& id, ProfileEditSession& session);
     void attach(ProfileEditSession& session, QObject& window);
-    void rebind(ProfileEditSession& session, const QString& to);
+    [[nodiscard]] bool rebind(ProfileEditSession& session, const QString& to);
     void forget(const ProfileEditSession& session);
     [[nodiscard]] std::vector<ProfileEditSession*> sessions() const;
-    [[nodiscard]] std::size_t size() const noexcept { return m_entries.size(); }
+    [[nodiscard]] std::size_t size() const;
 
 private:
     struct Entry {
         QPointer<ProfileEditSession> session;
         QPointer<QObject> window;
     };
+
+    void prune();
 
     std::map<QString, Entry> m_entries;
 };
@@ -68,6 +79,7 @@ public:
     ProfileEditSession& operator=(const ProfileEditSession&) = delete;
 
     void setLogicOpener(OpenLogic open);
+    void bindLogic();
 
     [[nodiscard]] QString profileId() const { return m_profileId; }
     [[nodiscard]] QString profileName() const;

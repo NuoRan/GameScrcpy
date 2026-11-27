@@ -346,8 +346,6 @@ public:
     Q_INVOKABLE bool editProfile(const QString& serial, const QString& id);
     Q_INVOKABLE gs::app::ProfileEditSession* editProfileAlone(const QString& id);
     Q_INVOKABLE bool openProfileEditor(const QString& id);
-    void raiseEditWindow(QObject& window);
-    QObject* createEditWindow(gs::app::ProfileEditSession& session);
     bool editProfileIn(const QString& serial, const QString& id, QString* problem);
     Q_INVOKABLE bool openDraftPreview(const QString& target);
     Q_INVOKABLE void applyDraftPreview(const QString& serial);
@@ -791,6 +789,9 @@ private:
     void writeClipboardFor(const QString& serial, ScriptRuntime& runtime, quint64 request, const QString& text);
     void phoneClipboardRead(SessionController* controller, bool ok, const QString& text);
     [[nodiscard]] QString logicFolderOf(const Row& row) const;
+    [[nodiscard]] ProfileEditSession* makeEditSession(const QString& id);
+    void raiseEditWindow(QObject& window);
+    QObject* createEditWindow(gs::app::ProfileEditSession& session);
     ScriptWorkbench* openWorkbench(const QString& folder, const QString& name,
                                    const std::function<void(ScriptWorkbench&)>& prepare = {});
     bool showLogicIn(const QString& serial, const QString& id, QString* problem = nullptr);
