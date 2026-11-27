@@ -37,6 +37,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocale>
 #include <QPointer>
 #include <QQmlComponent>
 #include <QQmlEngine>
@@ -974,6 +975,8 @@ void ScriptWorkbench::prepare()
     m_opening.insert(QStringLiteral("index"), m_hasLogic ? 1 : 3);
     m_opening.insert(QStringLiteral("count"), 3);
     m_opening.insert(QStringLiteral("done"), !m_hasLogic);
+    m_opening.insert(QStringLiteral("noPhone"), false);
+    m_opening.insert(QStringLiteral("phone"), QString());
     m_opening.insert(QStringLiteral("name"), m_name);
     m_openingComplete = !m_hasLogic;
     emit openingChanged();
@@ -995,22 +998,31 @@ void ScriptWorkbench::noteOpening()
     if (m_openingComplete) {
         return;
     }
-    const bool reading = !m_readDone && m_hasLogic;
     const bool compiling = checking() || m_types.state() != QProcess::NotRunning;
-    const auto running = std::ranges::find_if(m_phoneStates, [this](const LogicPhone& phone) {
-        return phone.started && (m_task.isEmpty() ? sameFolder(phone.folder, m_folder) : true);
-    });
-    const bool linked = running != m_phoneStates.end();
-    const bool connecting = m_hasLogic && m_task.isEmpty() && !linked;
-    const QString step = reading     ? QStringLiteral("reading")
-                         : compiling ? QStringLiteral("compiling")
-                         : connecting ? QStringLiteral("connecting")
-                                      : QString();
-    const QString phone = linked ? running->name : QString();
-    const bool done = step.isEmpty();
-    const int index = reading ? 1 : compiling ? 2 : 3;
+    std::vector<OpeningPhone> phones;
+    phones.reserve(m_phoneStates.size());
+    for (const LogicPhone& phone : m_phoneStates) {
+        phones.push_back({.name = phone.name,
+                          .folder = phone.folder,
+                          .started = phone.started,
+                          .running = phone.running,
+                          .halted = phone.halted,
+                          .error = !phone.error.isEmpty()});
+    }
+    const bool expectsPhone = openingExpectsPhone(!m_task.isEmpty(), !m_component.isEmpty());
+    const QString linkedPhone = openingLinkedPhone(phones, m_folder, expectsPhone);
+    const bool linked = !linkedPhone.isEmpty();
+    const bool waitForPhone = expectsPhone && openingWaitsForPhone(phones, m_folder);
+    const OpeningState state = openingStateOf(m_hasLogic, m_readDone, compiling, linked, linkedPhone, expectsPhone,
+                                              waitForPhone);
+    const QString step = openingStepName(state.step);
+    const QString phone = state.phone;
+    const bool done = state.done;
+    const int index = state.done ? 3 : static_cast<int>(state.step);
+    const bool noPhone = state.noPhone;
     if (m_opening.value(QStringLiteral("step")).toString() == step &&
         m_opening.value(QStringLiteral("done")).toBool() == done &&
+        m_opening.value(QStringLiteral("noPhone")).toBool() == noPhone &&
         m_opening.value(QStringLiteral("phone")).toString() == phone &&
         m_opening.value(QStringLiteral("name")).toString() == m_name) {
         return;
@@ -1019,6 +1031,7 @@ void ScriptWorkbench::noteOpening()
     m_opening.insert(QStringLiteral("index"), index);
     m_opening.insert(QStringLiteral("count"), 3);
     m_opening.insert(QStringLiteral("done"), done);
+    m_opening.insert(QStringLiteral("noPhone"), noPhone);
     m_opening.insert(QStringLiteral("phone"), phone);
     m_opening.insert(QStringLiteral("name"), m_name);
     emit openingChanged();
@@ -1507,6 +1520,25 @@ QVariantMap ScriptWorkbench::migrationState() const
     const gs::bp::MigrationState state = gs::bp::migrationState(toPath(m_folder));
     QVariantMap made = migrationResultOf(state);
     made.insert(QStringLiteral("notice"), state.done && !state.noticeSeen);
+    gs::bp::MigrationOfferView offer;
+    if (state.needed && state.problem.empty()) {
+        const QString stamp = folderStamp(m_folder);
+        if (m_offerCache.has_value() && m_offerCache->folder == m_folder && m_offerCache->stamp == stamp) {
+            offer = m_offerCache->offer;
+        } else {
+            offer = gs::bp::migrationPlan(toPath(m_folder));
+            m_offerCache = MigrationOfferCache{.folder = m_folder, .stamp = stamp, .offer = offer};
+        }
+    } else {
+        m_offerCache.reset();
+    }
+    const MigrationOffer shown = migrationOfferOf(state, offer);
+    made.insert(QStringLiteral("canMigrate"), shown.canMigrate);
+    made.insert(QStringLiteral("offerWritten"), shown.written);
+    made.insert(QStringLiteral("offerRemoved"), shown.removed);
+    if (!shown.problem.isEmpty()) {
+        made.insert(QStringLiteral("offerProblem"), shown.problem);
+    }
     if (!state.problem.empty()) {
         const ProblemText::Message message = ProblemText::of("blueprint.migrate-failed", {}, toQString(state.problem));
         made.insert(QStringLiteral("problem"), message.summary);
@@ -2174,6 +2206,24 @@ QUrl ScriptWorkbench::debugRecordsFolder() const
     return QUrl::fromLocalFile(root);
 }
 
+QVariantList ScriptWorkbench::debugRecordList() const
+{
+    const QLocale locale;
+    QVariantList list;
+    for (const DebugRecord::Kept& record : DebugRecord::keptIn(debugRecordsRoot())) {
+        list.append(QVariantMap{{QStringLiteral("folder"), record.folder},
+                                {QStringLiteral("name"), record.name},
+                                {QStringLiteral("when"), record.madeAt.toString(Qt::ISODate)},
+                                {QStringLiteral("whenText"), locale.toString(record.madeAt, QLocale::ShortFormat)},
+                                {QStringLiteral("lengthMs"), record.lengthMs},
+                                {QStringLiteral("steps"), record.steps},
+                                {QStringLiteral("events"), record.events},
+                                {QStringLiteral("frames"), record.frames},
+                                {QStringLiteral("picture"), record.picture}});
+    }
+    return list;
+}
+
 QString ScriptWorkbench::saveDebugRecord()
 {
     if (!m_record.recording()) {
@@ -2187,6 +2237,7 @@ QString ScriptWorkbench::saveDebugRecord()
         return {};
     }
     emit notify(tr("Saved the last 5 minutes to %1").arg(QDir::toNativeSeparators(folder)), QStringLiteral("info"));
+    emit debugRecordsChanged();
     return folder;
 }
 
@@ -2446,7 +2497,9 @@ void ScriptWorkbench::sawRecordingDone(const QVariantMap& info)
     m_lastRecording = QUrl::fromLocalFile(QDir::fromNativeSeparators(folder));
     m_lastRecordingNote = tr("Recorded %1 · %2").arg(info.value(QStringLiteral("duration")).toString(),
                                                      info.value(QStringLiteral("size")).toString());
-    addConsoleLine(tr("Recorded %1; run the logic on it with Run on a recording").arg(m_lastRecordingNote),
+    addConsoleLine(tr("Recorded %1 · %2; run the logic on it with Run on a recording")
+                       .arg(info.value(QStringLiteral("duration")).toString(),
+                            info.value(QStringLiteral("size")).toString()),
                    log::Level::Info);
     emit recordingChanged();
     followRecording();
@@ -2531,8 +2584,8 @@ void ScriptWorkbench::replayFinished()
     emit replayMachines(machines);
     const bool ok = result.value(QStringLiteral("ok")).toBool();
     const QString ended = QString::number(result.value(QStringLiteral("ended")).toDouble());
-    m_replayNote = ok ? tr("Ran on %1 up to %2 ms").arg(m_replayName, ended)
-                      : tr("The logic failed on %1; the console shows why").arg(m_replayName);
+    const int operations = result.value(QStringLiteral("operations")).toInt(-1);
+    m_replayNote = replayNoteOf(operations, ok, m_replayName, ended);
     addConsoleLine(m_replayNote, ok ? log::Level::Info : log::Level::Error);
     emit replayChanged();
 }
@@ -2771,7 +2824,7 @@ void ScriptWorkbench::checkFinished()
         m_checkNotice.clear();
         m_checkedPrint = m_checkPrint;
         for (ScriptProblem& problem : outcome.problems) {
-            problem.message = localizedCheckMessage(problem);
+            localizeProblem(problem);
         }
         setProblems(std::move(outcome.problems));
         break;
@@ -3118,8 +3171,13 @@ void ScriptWorkbench::refreshLive()
 
 void ScriptWorkbench::setComponent(const QString& ref, bool locked)
 {
+    const bool changed = ref != m_component;
     m_component = ref;
     m_locked = locked;
+    if (changed) {
+        m_openingComplete = false;
+        noteOpening();
+    }
     emit componentChanged();
 }
 
@@ -3145,7 +3203,9 @@ void ScriptWorkbench::setTask(const QString& id)
         return;
     }
     m_task = id;
+    m_openingComplete = false;
     refreshRun();
+    noteOpening();
     emit runChanged();
 }
 

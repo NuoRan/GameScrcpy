@@ -160,6 +160,7 @@ struct ReplayResult {
     bool reachedLimit = false;
     bool diverged = false;
     Microseconds ended{0};
+    std::size_t operations = 0;
 };
 
 [[nodiscard]] ReplayResult replay(const ReplayOptions& options, RecordingServices& services, ManualClock& clock,

@@ -72,6 +72,8 @@ constexpr Template kTemplates[] = {
     {"profile.invalid", QT_TRANSLATE_NOOP("Problem", "Something at %1 is not valid."), 1},
     {"profile.unusable", QT_TRANSLATE_NOOP("Problem", "The profile cannot be used."), 0},
     {"blueprint.migrate-failed", QT_TRANSLATE_NOOP("Problem", "This profile's logic was not moved to one file per component"), 0},
+    {"blueprint.migrate-offer-problem",
+     QT_TRANSLATE_NOOP("Problem", "This profile's logic cannot be moved to one file per component: %1"), 1},
     {"blueprint.undo-migration-failed", QT_TRANSLATE_NOOP("Problem", "The profile's old logic files could not all be put back"), 0},
     {"task.import-unreadable", QT_TRANSLATE_NOOP("Problem", "The task cannot be read from where you chose it"), 0},
     {"task.import-not-a-task", QT_TRANSLATE_NOOP("Problem", "This is not a task: it has no task.json"), 0},

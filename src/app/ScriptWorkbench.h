@@ -32,6 +32,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <deque>
 #include <functional>
 #include <span>
@@ -267,6 +268,7 @@ class ScriptWorkbench final : public QObject
     Q_PROPERTY(QString debugProblem READ debugProblem NOTIFY debugChanged FINAL)
     Q_PROPERTY(gs::app::DebugRecord* debugRecord READ debugRecord CONSTANT FINAL)
     Q_PROPERTY(QUrl debugRecordsFolder READ debugRecordsFolder CONSTANT FINAL)
+    Q_PROPERTY(QVariantList debugRecords READ debugRecordList NOTIFY debugRecordsChanged FINAL)
     Q_PROPERTY(QString replayNote READ replayNote NOTIFY replayChanged FINAL)
     Q_PROPERTY(gs::app::LogicTests* tests READ tests CONSTANT FINAL)
     Q_PROPERTY(bool hasTests READ hasTests NOTIFY filesChanged FINAL)
@@ -384,6 +386,7 @@ public:
     Q_INVOKABLE void resume(quint64 pause, int mode);
     Q_INVOKABLE QString saveDebugRecord();
     Q_INVOKABLE bool openDebugRecord(const QUrl& folder);
+    [[nodiscard]] QVariantList debugRecordList() const;
     Q_INVOKABLE int openRecorded(const QString& path);
     Q_INVOKABLE int openSymbol(const QString& path, const QString& symbol);
     Q_INVOKABLE void pickOnPicture(const QString& node, const QString& pin, const QString& kind, const QString& prompt);
@@ -437,6 +440,7 @@ signals:
     void openingChanged();
     void progressChanged();
     void debugChanged();
+    void debugRecordsChanged();
     void debugHits(const QVariantList& hits);
     void debugPaused(const QVariantMap& pause);
     void debugResumed(quint64 pause);
@@ -517,6 +521,12 @@ private:
     QString m_recordElapsed;
     bool m_recordWasOn = false;
     mutable QPointer<RecordingListModel> m_recordList;
+    struct MigrationOfferCache {
+        QString folder;
+        QString stamp;
+        gs::bp::MigrationOfferView offer;
+    };
+    mutable std::optional<MigrationOfferCache> m_offerCache;
     LogicTests m_tests;
     QTimer m_checkDelay;
     QTimer m_settle;

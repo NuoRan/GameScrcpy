@@ -459,19 +459,21 @@ inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
         return disposable(dispose);
     };
     const untilOptions = (options) => {
+        const { least, most, usual } = host.ranges.timeoutMs;
         if (options === undefined) {
-            return { timeoutMs: 5000, retry: 0 };
+            return { timeoutMs: usual, retry: 0 };
         }
         if (options === null || typeof options !== "object") {
             throw new TypeError("GS-API-011 the options must be an object");
         }
-        const timeoutMs = options.timeoutMs === undefined ? 5000 : Number(options.timeoutMs);
-        if (!(timeoutMs >= 1 && timeoutMs <= 600000)) {
-            throw new RangeError("GS-API-003 timeoutMs must be from 1 to 600000 milliseconds");
+        const timeoutMs = options.timeoutMs === undefined ? usual : Number(options.timeoutMs);
+        if (!(timeoutMs >= least && timeoutMs <= most)) {
+            throw new RangeError("GS-API-003 timeoutMs must be from " + least + " to " + most + " milliseconds");
         }
         const retry = options.retry === undefined ? 0 : Number(options.retry);
-        if (!Number.isInteger(retry) || retry < 0 || retry > 10) {
-            throw new RangeError("GS-API-017 retry must be a whole number from 0 to 10");
+        if (!Number.isInteger(retry) || retry < host.ranges.retryTimes.least || retry > host.ranges.retryTimes.most) {
+            throw new RangeError("GS-API-017 retry must be a whole number from " + host.ranges.retryTimes.least
+                                 + " to " + host.ranges.retryTimes.most);
         }
         return { timeoutMs, retry };
     };
@@ -2842,8 +2844,9 @@ inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
         },
     };
     const intervalOf = (value) => {
-        if (!(typeof value === "number" && value >= 1 && value <= 86400000)) {
-            throw new RangeError("GS-API-003 the interval must be from 1 to 86400000 milliseconds");
+        const { least, most } = host.ranges.intervalMs;
+        if (!(typeof value === "number" && value >= least && value <= most)) {
+            throw new RangeError("GS-API-003 the interval must be from " + least + " to " + most + " milliseconds");
         }
         return value;
     };
@@ -4259,7 +4262,8 @@ inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
             })();
         },
         retry(times, action) {
-            const most = countOf(times, 0, 10);
+            const { least, most } = host.ranges.retryTimes;
+            const allowed = countOf(times, least, most);
             if (typeof action !== "function") {
                 throw new TypeError("GS-API-008 the action must be a function");
             }
@@ -4268,7 +4272,7 @@ inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
                     try {
                         return await action(tries);
                     } catch (error) {
-                        if (tries >= most || error?.name === "AbortError") {
+                        if (tries >= allowed || error?.name === "AbortError") {
                             throw error;
                         }
                     }
@@ -4276,7 +4280,7 @@ inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
             })();
         },
         withTimeout(timeoutMs, action) {
-            const ms = durationOf(timeoutMs, 0, 600000);
+            const ms = durationOf(timeoutMs, 0, host.ranges.timeoutMs.most);
             if (typeof action !== "function") {
                 throw new TypeError("GS-API-008 the action must be a function");
             }

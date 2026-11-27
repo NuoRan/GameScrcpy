@@ -7,9 +7,11 @@
 #include <doctest/doctest.h>
 
 #include <gs/bp/Context.h>
+#include <gs/script/Report.h>
 
 #include <QByteArray>
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -25,6 +27,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -793,6 +796,308 @@ TEST_CASE("ADR-0091: a task folder's task.ts is its logic entry")
     task.write("export default class A extends Task { async run() {} }\n");
     task.close();
     CHECK(gs::app::logicEntryIn(dir.path()) == QStringLiteral("task.ts"));
+}
+
+TEST_CASE("R12: the opening card ends when no phone is mirroring, and waits while a mirroring phone has not started the logic")
+{
+    const OpeningState plain = openingStateOf(true, true, false, false, {}, false, false);
+    CHECK(plain.done);
+    CHECK(plain.step == OpeningStep::None);
+    CHECK(plain.noPhone);
+
+    const OpeningState waiting = openingStateOf(true, true, false, false, {}, true, true);
+    CHECK_FALSE(waiting.done);
+    CHECK(waiting.step == OpeningStep::Connecting);
+    CHECK_FALSE(waiting.noPhone);
+    CHECK(waiting.phone.isEmpty());
+
+    const OpeningState linked = openingStateOf(true, true, false, true, QStringLiteral("Pixel 8"), true, true);
+    CHECK(linked.done);
+    CHECK(linked.step == OpeningStep::None);
+    CHECK_FALSE(linked.noPhone);
+    CHECK(linked.phone == QStringLiteral("Pixel 8"));
+
+    const OpeningState justLinked = openingStateOf(true, true, false, true, QStringLiteral("Pixel 8"), false, false);
+    CHECK(justLinked.done);
+    CHECK(justLinked.phone == QStringLiteral("Pixel 8"));
+    CHECK_FALSE(justLinked.noPhone);
+
+    CHECK(openingStateOf(true, false, false, false, {}, false, false).step == OpeningStep::Reading);
+    CHECK_FALSE(openingStateOf(true, false, false, false, {}, false, false).done);
+    CHECK(openingStateOf(true, true, true, false, {}, false, false).step == OpeningStep::Compiling);
+    CHECK_FALSE(openingStateOf(true, true, true, false, {}, false, false).done);
+
+    const OpeningState noLogic = openingStateOf(false, false, false, false, {}, false, false);
+    CHECK(noLogic.done);
+    CHECK_FALSE(noLogic.noPhone);
+
+    CHECK(openingStepName(OpeningStep::Reading) == QStringLiteral("reading"));
+    CHECK(openingStepName(OpeningStep::Compiling) == QStringLiteral("compiling"));
+    CHECK(openingStepName(OpeningStep::Connecting) == QStringLiteral("connecting"));
+    CHECK(openingStepName(OpeningStep::None).isEmpty());
+
+    const OpeningState task = openingStateOf(true, true, false, false, {}, false, false);
+    CHECK(task.done);
+    CHECK_FALSE(task.noPhone);
+
+    const OpeningState component = openingStateOf(true, true, false, false, {}, false, false);
+    CHECK(component.done);
+    CHECK_FALSE(component.noPhone);
+}
+
+TEST_CASE("R12: a task or component window never waits for a phone, and a profile window waits only for one that can start")
+{
+    CHECK_FALSE(openingExpectsPhone(true, false));
+    CHECK_FALSE(openingExpectsPhone(false, true));
+    CHECK_FALSE(openingExpectsPhone(true, true));
+    CHECK(openingExpectsPhone(false, false));
+
+    const std::vector<OpeningPhone> phones{
+        {.name = QStringLiteral("Pixel 8"), .folder = QStringLiteral("D:/profiles/aa"), .started = false,
+         .running = false, .halted = false, .error = false},
+        {.name = QStringLiteral("Phone 2"), .folder = QStringLiteral("D:/profiles/bb"), .started = false,
+         .running = true, .halted = true, .error = false},
+    };
+    CHECK(openingPhoneCanStart(phones.at(0)));
+    CHECK_FALSE(openingPhoneCanStart(phones.at(1)));
+
+    CHECK(openingWaitsForPhone(phones, QStringLiteral("D:/profiles/aa")));
+    CHECK_FALSE(openingWaitsForPhone(phones, QStringLiteral("D:/profiles/bb")));
+    CHECK_FALSE(openingWaitsForPhone(phones, QStringLiteral("D:/profiles/cc")));
+
+    std::vector<OpeningPhone> gone = phones;
+    gone.at(0).error = true;
+    CHECK_FALSE(openingWaitsForPhone(gone, QStringLiteral("D:/profiles/aa")));
+    CHECK_FALSE(openingWaitsForPhone({}, QStringLiteral("D:/profiles/aa")));
+
+    const std::vector<OpeningPhone> started{
+        {.name = QStringLiteral("Pixel 8"), .folder = QStringLiteral("D:/profiles/aa"), .started = true,
+         .running = true, .halted = false, .error = false},
+        {.name = QStringLiteral("Phone 2"), .folder = QStringLiteral("D:/profiles/bb"), .started = false,
+         .running = false, .halted = false, .error = false},
+    };
+    CHECK(openingLinkedPhone(started, QStringLiteral("D:/profiles/aa"), true) == QStringLiteral("Pixel 8"));
+    CHECK(openingLinkedPhone(started, QStringLiteral("D:/profiles/bb"), true).isEmpty());
+    CHECK(openingLinkedPhone(started, QStringLiteral("D:/profiles/bb"), false) == QStringLiteral("Pixel 8"));
+    CHECK(openingLinkedPhone({}, QStringLiteral("D:/profiles/aa"), false).isEmpty());
+
+    const OpeningState task = openingStateOf(true, true, false, openingLinkedPhone(started, QStringLiteral("D:/profiles/aa"), false),
+                                            QStringLiteral("Pixel 8"), openingExpectsPhone(true, false), false);
+    CHECK(task.done);
+    CHECK_FALSE(task.noPhone);
+}
+
+TEST_CASE("R12: a syntax problem says its English words only in the details, and the sentence is the translated one")
+{
+    ScriptProblem syntax;
+    syntax.code = QStringLiteral("GS0100");
+    syntax.message = QStringLiteral("syntax error: expected ','");
+    CHECK(gs::app::localizedCheckMessage(syntax) == QStringLiteral("Syntax error: expected ','"));
+
+    ScriptProblem plain;
+    plain.code = QStringLiteral("GS0100");
+    plain.message = QStringLiteral("expected ')'");
+    CHECK(gs::app::localizedCheckMessage(plain) == QStringLiteral("Syntax error: expected ')'"));
+
+    ScriptProblem colon;
+    colon.code = QStringLiteral("GS0100");
+    colon.message = QStringLiteral("syntax error: expected ':'");
+    CHECK(gs::app::localizedCheckMessage(colon) == QStringLiteral("Syntax error: expected ':'"));
+}
+
+TEST_CASE("R12: a compiler's own English words land in the details, not in the sentence shown")
+{
+    ScriptProblem syntax;
+    syntax.code = QStringLiteral("GS0100");
+    syntax.message = QStringLiteral("syntax error: expected ','");
+    const QString sentence = gs::app::localizedCheckMessage(syntax);
+    CHECK(sentence == QStringLiteral("Syntax error: expected ','"));
+    CHECK_FALSE(sentence.startsWith(QStringLiteral("syntax error")));
+
+    ScriptProblem compiler;
+    compiler.code = QStringLiteral("GS-CHECK-012");
+    compiler.arguments = {QStringLiteral("2"), QStringLiteral("tsc: unknown option")};
+    compiler.message = QStringLiteral("the TypeScript compiler failed (exit code 2): tsc: unknown option");
+    CHECK(gs::app::localizedCheckMessage(compiler).startsWith(
+        QStringLiteral("The TypeScript compiler failed (exit code 2)")));
+}
+
+TEST_CASE("R12: a rule problem is worded from its template and keeps the compiler's own words as the detail")
+{
+    ScriptProblem rule;
+    rule.code = QStringLiteral("bp.defaultActionNotFirst");
+    rule.message = QStringLiteral("Default Action must come right after its event");
+    rule.source = QStringLiteral("blueprint");
+    rule.graph = QStringLiteral("g1");
+    rule.node = QStringLiteral("n2");
+    gs::app::localizeProblem(rule);
+    CHECK(rule.message == QStringLiteral("Default Action must come right after its event"));
+    CHECK(rule.detail.isEmpty());
+    CHECK(rule.graph == QStringLiteral("g1"));
+    CHECK(rule.node == QStringLiteral("n2"));
+
+    ScriptProblem syntax;
+    syntax.code = QStringLiteral("GS0100");
+    syntax.message = QStringLiteral("syntax error: expected ','");
+    gs::app::localizeProblem(syntax);
+    CHECK(syntax.message == QStringLiteral("Syntax error: expected ','"));
+    CHECK(syntax.detail == QStringLiteral("syntax error: expected ','"));
+
+    ScriptProblem known;
+    known.code = QStringLiteral("GS-CHECK-004");
+    known.arguments = {QStringLiteral("library.ts")};
+    known.message = QStringLiteral("the file cannot be read");
+    gs::app::localizeProblem(known);
+    CHECK(known.message == QStringLiteral("library.ts cannot be read"));
+    CHECK(known.detail == QStringLiteral("the file cannot be read"));
+
+    ScriptProblem untouched;
+    untouched.code = QStringLiteral("TS2322");
+    untouched.message = QStringLiteral("Type 'string' is not assignable to type 'number'.");
+    gs::app::localizeProblem(untouched);
+    CHECK(untouched.message == QStringLiteral("Type 'string' is not assignable to type 'number'."));
+    CHECK(untouched.detail.isEmpty());
+
+    ScriptProblem kept;
+    kept.code = QStringLiteral("GS0100");
+    kept.message = QStringLiteral("syntax error: expected '}'");
+    kept.detail = QStringLiteral("already here");
+    gs::app::localizeProblem(kept);
+    CHECK(kept.detail == QStringLiteral("already here"));
+}
+
+TEST_CASE("R12: the migration offer is worked out only for a profile that still has old logic")
+{
+    gs::bp::MigrationState state;
+    state.needed = false;
+    gs::bp::MigrationOfferView offer;
+    offer.needed = true;
+    offer.written = {"logic.gsbp"};
+    const MigrationOffer ignored = migrationOfferOf(state, offer);
+    CHECK_FALSE(ignored.canMigrate);
+    CHECK(ignored.written.isEmpty());
+    CHECK(ignored.removed.isEmpty());
+    CHECK(ignored.problem.isEmpty());
+
+    gs::bp::MigrationState broken;
+    broken.needed = true;
+    broken.problem = "two files claim the same control";
+    offer.written = {"logic.gsbp"};
+    offer.removed = {"logic.ts"};
+    const MigrationOffer refused = migrationOfferOf(broken, offer);
+    CHECK_FALSE(refused.canMigrate);
+    CHECK(refused.written.isEmpty());
+    CHECK(refused.removed.isEmpty());
+
+    gs::bp::MigrationState wanted;
+    wanted.needed = true;
+    const MigrationOffer shown = migrationOfferOf(wanted, offer);
+    CHECK(shown.canMigrate);
+    CHECK(shown.written == QStringList{QStringLiteral("logic.gsbp")});
+    CHECK(shown.removed == QStringList{QStringLiteral("logic.ts")});
+    CHECK(shown.problem.isEmpty());
+
+    gs::bp::MigrationOfferView stuck;
+    stuck.needed = true;
+    stuck.problem = "a file cannot be written";
+    const MigrationOffer why = migrationOfferOf(wanted, stuck);
+    CHECK(why.canMigrate);
+    CHECK_FALSE(why.problem.isEmpty());
+}
+
+TEST_CASE("R12: the stamp of a folder changes when a file in it changes")
+{
+    QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    const QString before = folderStamp(folder.path());
+    REQUIRE_FALSE(before.isEmpty());
+    CHECK(folderStamp(folder.path()) == before);
+
+    const QString path = QDir(folder.path()).filePath(QStringLiteral("logic.gsbp"));
+    QFile file(path);
+    REQUIRE(file.open(QIODevice::WriteOnly));
+    file.write("{}\n");
+    file.close();
+    const QString added = folderStamp(folder.path());
+    CHECK(added != before);
+    CHECK(folderStamp(folder.path()) == added);
+
+    const QDateTime later = QDateTime::currentDateTime().addSecs(5);
+    REQUIRE(QFile::setFileTime(path, later, QFileDevice::FileModificationTime));
+    CHECK(folderStamp(folder.path()) != added);
+}
+
+TEST_CASE("R12: a recording with no operations says so rather than reporting a plain run to 0 ms")
+{
+    const QString empty = gs::app::replayNoteOf(0, true, QStringLiteral("aa 2026-11-27"), QStringLiteral("0"));
+    CHECK(empty.contains(QStringLiteral("no operations")));
+    CHECK_FALSE(empty.contains(QStringLiteral("0 ms")));
+
+    const QString emptyFailed = gs::app::replayNoteOf(0, false, QStringLiteral("aa"), QStringLiteral("0"));
+    CHECK(emptyFailed == QStringLiteral("The logic failed on aa; the console shows why"));
+    CHECK_FALSE(emptyFailed.contains(QStringLiteral("no operations")));
+
+    const QString ran = gs::app::replayNoteOf(12, true, QStringLiteral("aa"), QStringLiteral("1500"));
+    CHECK(ran == QStringLiteral("Ran on aa up to 1500 ms"));
+
+    const QString failed = gs::app::replayNoteOf(-1, false, QStringLiteral("aa"), QStringLiteral("0"));
+    CHECK(failed == QStringLiteral("The logic failed on aa; the console shows why"));
+
+    const QString unknown = gs::app::replayNoteOf(-1, true, QStringLiteral("aa"), QStringLiteral("250"));
+    CHECK(unknown == QStringLiteral("Ran on aa up to 250 ms"));
+}
+
+TEST_CASE("R12: runtime lines the console shows come from templates, and the compiler's own English stays in the log")
+{
+    gs::script::Report loaded;
+    loaded.kind = gs::script::ReportKind::ScriptLoaded;
+    loaded.location.module = "logic.gsbp";
+    CHECK(gs::app::consoleSummaryOf(loaded) == QStringLiteral("Loaded logic.gsbp"));
+
+    gs::script::Report spike;
+    spike.kind = gs::script::ReportKind::SliceSpike;
+    spike.duration = std::chrono::milliseconds{24};
+    spike.limit = std::chrono::milliseconds{8};
+    CHECK(gs::app::consoleSummaryOf(spike) ==
+          QStringLiteral("A task ran 24 ms without yielding (a warning above 8 ms)"));
+
+    gs::script::Report stopped;
+    stopped.kind = gs::script::ReportKind::TaskInterrupted;
+    stopped.duration = std::chrono::milliseconds{700};
+    stopped.limit = std::chrono::milliseconds{400};
+    CHECK(gs::app::consoleSummaryOf(stopped) ==
+          QStringLiteral("A task ran 700 ms without yielding and was stopped (limit 400 ms)"));
+
+    gs::script::Report busy;
+    busy.kind = gs::script::ReportKind::SustainedLoad;
+    busy.duration = std::chrono::milliseconds{900};
+    busy.window = std::chrono::milliseconds{2000};
+    busy.limit = std::chrono::milliseconds{500};
+    CHECK(gs::app::consoleSummaryOf(busy) ==
+          QStringLiteral("Scripts were busy 900 ms of the last 2000 ms (a warning above 500 ms)"));
+
+    gs::script::Report heavy;
+    heavy.kind = gs::script::ReportKind::MemoryWarning;
+    heavy.bytes = static_cast<std::size_t>(1536) * 1024 * 1024;
+    heavy.byteLimit = static_cast<std::size_t>(1024) * 1024 * 1024;
+    CHECK(gs::app::consoleSummaryOf(heavy) ==
+          QStringLiteral("Scripts use 1536.0 MiB of memory (a warning above 1024.0 MiB)"));
+
+    gs::script::Report reached;
+    reached.kind = gs::script::ReportKind::MemoryLimit;
+    reached.byteLimit = static_cast<std::size_t>(2048) * 1024 * 1024;
+    CHECK(gs::app::consoleSummaryOf(reached) ==
+          QStringLiteral("Scripts reached the 2048.0 MiB memory limit and were stopped"));
+
+    gs::script::Report log;
+    log.kind = gs::script::ReportKind::Log;
+    log.message = "hello";
+    CHECK(gs::app::consoleSummaryOf(log).isEmpty());
+
+    gs::script::Report failed;
+    failed.kind = gs::script::ReportKind::TaskFailed;
+    failed.message = "boom";
+    CHECK(gs::app::consoleSummaryOf(failed).isEmpty());
 }
 
 TEST_CASE("R11: a check message is chosen by its code and arguments, so other words for it change nothing")

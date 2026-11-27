@@ -245,6 +245,30 @@ PinSpec dataPin(std::string id, std::string label, std::string type, bool option
     return pin;
 }
 
+void declaredRange(PinSpec& pin, const ApiMember& member)
+{
+    const auto found = member.ranges.find(pin.id);
+    if (found == member.ranges.end()) {
+        return;
+    }
+    const ApiRange& range = found->second;
+    if (range.least.has_value()) {
+        pin.min = range.least;
+    }
+    if (range.most.has_value()) {
+        pin.max = range.most;
+    }
+    if (range.usual.has_value() && pin.defaultValue.is_number()) {
+        const double value = pin.defaultValue.get<double>();
+        if (!pin.min.has_value() || value < *pin.min) {
+            pin.defaultValue = *range.usual;
+        }
+        if (pin.max.has_value() && value > *pin.max) {
+            pin.defaultValue = *range.usual;
+        }
+    }
+}
+
 PinSpec paramPin(const Asset& asset, const Context& context, const Param& param, bool optional)
 {
     PinSpec pin;
@@ -908,6 +932,7 @@ void Maker::apiEvent()
         }
         PinSpec made = dataPin(param.name, paramLabel(handler->label, param.name),
                                pinTypeOf(a, c, param.type, param.name, nullptr), param.optional, a, c);
+        declaredRange(made, *handler);
         applyValue(made);
         in(std::move(made));
     }
@@ -1946,6 +1971,7 @@ bool Maker::apiCall(const ApiMember& member, std::string_view path, Tone tone)
         std::vector<Choice> choices;
         const std::string pinType = pinTypeOf(a, c, param.type, param.name, &choices);
         PinSpec made = dataPin(param.name, paramLabel(member.label, param.name), pinType, param.optional, a, c);
+        declaredRange(made, member);
         if (!choices.empty()) {
             made.choices = std::move(choices);
             made.editor = "choice";

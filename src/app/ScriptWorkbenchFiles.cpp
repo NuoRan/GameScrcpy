@@ -3,6 +3,7 @@
 #include "ComponentLibrary.h"
 #include "ProblemText.h"
 #include "QtConversions.h"
+#include "ScriptWorkbenchConsole.h"
 
 #include <gs/bp/Api.h>
 #include <gs/bp/Blueprint.h>
@@ -13,6 +14,7 @@
 
 #include <QByteArray>
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
 #include <QFileInfoList>
@@ -361,11 +363,21 @@ LogicSnippet referenceSnippet(const QString& id)
     return {.text = head + QStringLiteral("\n});\n"), .caret = static_cast<int>(head.size())};
 }
 
+QString syntaxDetail(const QString& english)
+{
+    constexpr auto kPrefix = std::string_view{"syntax error: "};
+    const std::string text = english.toStdString();
+    if (!text.starts_with(kPrefix)) {
+        return english;
+    }
+    return QString::fromStdString(text.substr(kPrefix.size()));
+}
+
 QString localizedCheckMessage(const ScriptProblem& problem)
 {
     const QString& code = problem.code;
     if (code == QStringLiteral("GS0100")) {
-        return QCoreApplication::translate("ScriptCheck", "Syntax error: %1").arg(problem.message);
+        return QCoreApplication::translate("ScriptCheck", "Syntax error: %1").arg(syntaxDetail(problem.message));
     }
     if (!code.startsWith(u"GS")) {
         return problem.message;
@@ -377,6 +389,167 @@ QString localizedCheckMessage(const ScriptProblem& problem)
         return problem.message;
     }
     return ProblemText::of(text, problem.arguments).summary;
+}
+
+QString replayNoteOf(int operations, bool ok, const QString& name, const QString& ended)
+{
+    if (!ok) {
+        return QCoreApplication::translate("gs::app::ScriptWorkbench", "The logic failed on %1; the console shows why")
+            .arg(name);
+    }
+    if (operations == 0) {
+        return QCoreApplication::translate("gs::app::ScriptWorkbench",
+                                           "%1 has no operations, so there was nothing for the logic to react to")
+            .arg(name);
+    }
+    return QCoreApplication::translate("gs::app::ScriptWorkbench", "Ran on %1 up to %2 ms").arg(name, ended);
+}
+
+QString consoleSummaryOf(const gs::script::Report& report)
+{
+    const auto console = [](const char* text) { return QCoreApplication::translate("gs::app::ScriptRuntime", text); };
+    const QString module = QString::fromStdString(report.location.module);
+    const qint64 ran = static_cast<qint64>(report.duration.count() / 1000);
+    const qint64 limit = static_cast<qint64>(report.limit.count() / 1000);
+    switch (report.kind) {
+    case gs::script::ReportKind::Log:
+        return {};
+    case gs::script::ReportKind::ScriptLoaded:
+        return console("Loaded %1").arg(module);
+    case gs::script::ReportKind::ScriptFailed:
+        if (report.limit.count() > 0) {
+            return console("The script ran %1 ms without yielding and was stopped (limit %2 ms)").arg(ran).arg(limit);
+        }
+        return {};
+    case gs::script::ReportKind::TaskInterrupted:
+        return console("A task ran %1 ms without yielding and was stopped (limit %2 ms)").arg(ran).arg(limit);
+    case gs::script::ReportKind::SliceSpike:
+        return console("A task ran %1 ms without yielding (a warning above %2 ms)").arg(ran).arg(limit);
+    case gs::script::ReportKind::SustainedLoad:
+        return console("Scripts were busy %1 ms of the last %2 ms (a warning above %3 ms)")
+            .arg(ran)
+            .arg(static_cast<qint64>(report.window.count() / 1000))
+            .arg(limit);
+    case gs::script::ReportKind::MemoryWarning:
+        return console("Scripts use %1 MiB of memory (a warning above %2 MiB)")
+            .arg(QString::number(static_cast<double>(report.bytes) / (1024.0 * 1024.0), 'f', 1),
+                 QString::number(static_cast<double>(report.byteLimit) / (1024.0 * 1024.0), 'f', 1));
+    case gs::script::ReportKind::MemoryLimit:
+        return console("Scripts reached the %1 MiB memory limit and were stopped")
+            .arg(QString::number(static_cast<double>(report.byteLimit) / (1024.0 * 1024.0), 'f', 1));
+    case gs::script::ReportKind::TaskFailed:
+    case gs::script::ReportKind::UnhandledRejection:
+    case gs::script::ReportKind::TaskFinished:
+    case gs::script::ReportKind::TaskCancelled:
+    case gs::script::ReportKind::DebugHits:
+    case gs::script::ReportKind::DebugPaused:
+    case gs::script::ReportKind::DebugResumed:
+    case gs::script::ReportKind::DebugUnavailable:
+        break;
+    }
+    return {};
+}
+
+void localizeProblem(ScriptProblem& problem)
+{
+    const QString english = problem.message;
+    problem.message = localizedCheckMessage(problem);
+    if (problem.detail.isEmpty() && problem.message != english) {
+        problem.detail = english;
+    }
+}
+
+bool openingExpectsPhone(bool task, bool component)
+{
+    return !task && !component;
+}
+
+bool openingPhoneCanStart(const OpeningPhone& phone)
+{
+    return !phone.halted && !phone.error;
+}
+
+bool openingWaitsForPhone(const std::vector<OpeningPhone>& phones, const QString& folder)
+{
+    return std::ranges::any_of(phones, [&folder](const OpeningPhone& phone) {
+        return sameFolder(phone.folder, folder) && openingPhoneCanStart(phone);
+    });
+}
+
+QString openingLinkedPhone(const std::vector<OpeningPhone>& phones, const QString& folder, bool sameFolderOnly)
+{
+    const auto found = std::ranges::find_if(phones, [&folder, sameFolderOnly](const OpeningPhone& phone) {
+        return phone.started && (!sameFolderOnly || sameFolder(phone.folder, folder));
+    });
+    return found == phones.end() ? QString() : found->name;
+}
+
+OpeningState openingStateOf(bool hasLogic, bool readDone, bool compiling, bool linked, const QString& phoneName,
+                            bool expectsPhone, bool waitForPhone)
+{
+    if (!hasLogic) {
+        return {};
+    }
+    if (!readDone) {
+        return {.step = OpeningStep::Reading, .phone = {}, .done = false, .noPhone = false};
+    }
+    if (compiling) {
+        return {.step = OpeningStep::Compiling, .phone = {}, .done = false, .noPhone = false};
+    }
+    if (linked) {
+        return {.step = OpeningStep::None, .phone = phoneName, .done = true, .noPhone = false};
+    }
+    if (waitForPhone) {
+        return {.step = OpeningStep::Connecting, .phone = {}, .done = false, .noPhone = false};
+    }
+    return {.step = OpeningStep::None, .phone = {}, .done = true, .noPhone = expectsPhone};
+}
+
+MigrationOffer migrationOfferOf(const gs::bp::MigrationState& state, const gs::bp::MigrationOfferView& offer)
+{
+    MigrationOffer made;
+    if (!state.needed || !state.problem.empty()) {
+        return made;
+    }
+    made.canMigrate = offer.needed;
+    for (const std::string& file : offer.written) {
+        made.written.append(toQString(file));
+    }
+    for (const std::string& file : offer.removed) {
+        made.removed.append(toQString(file));
+    }
+    if (!offer.problem.empty()) {
+        made.problem = ProblemText::of("blueprint.migrate-offer-problem", {toQString(offer.problem)}).summary;
+    }
+    return made;
+}
+
+QString folderStamp(const QString& folder)
+{
+    const QDir dir(folder);
+    const QFileInfoList files =
+        dir.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+    QString stamp = QString::number(files.size());
+    qint64 newest = 0;
+    for (const QFileInfo& file : files) {
+        newest = std::max(newest, file.lastModified().toMSecsSinceEpoch());
+    }
+    return stamp + QStringLiteral(":") + QString::number(newest);
+}
+
+QString openingStepName(OpeningStep step)
+{
+    switch (step) {
+    case OpeningStep::Reading:
+        return QStringLiteral("reading");
+    case OpeningStep::Compiling:
+        return QStringLiteral("compiling");
+    case OpeningStep::Connecting:
+        return QStringLiteral("connecting");
+    case OpeningStep::None:
+        break;
+    }
+    return {};
 }
 
 QByteArray profileTsconfig()

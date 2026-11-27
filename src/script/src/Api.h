@@ -3,6 +3,7 @@
 #include <quickjs.h>
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <unordered_map>
@@ -18,11 +19,22 @@ enum class Stability : std::uint8_t {
     Experimental,
 };
 
+struct ParamLimit {
+    double least = 0.0;
+    double most = 0.0;
+    double usual = 0.0;
+};
+
+inline constexpr ParamLimit kIntervalMs{1.0, 86'400'000.0, 100.0};
+inline constexpr ParamLimit kTimeoutMs{1.0, 600'000.0, 5'000.0};
+inline constexpr ParamLimit kRetryTimes{0.0, 10.0, 2.0};
+
 struct Param {
     std::string_view name;
     std::string_view type;
     std::string_view doc;
     bool optional = false;
+    std::optional<ParamLimit> limit;
 };
 
 struct Failure {

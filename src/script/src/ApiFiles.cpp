@@ -463,12 +463,26 @@ nlohmann::ordered_json reportEntry(std::string_view owner, const Function& funct
     for (const Failure& failure : function.failures) {
         errors.push_back(std::string(failure.code));
     }
-    return {{"name", std::string(function.name)},
-            {"signature", signature(owner, function)},
-            {"stability", std::string(detail::api::stabilityName(function.stability))},
-            {"since", std::string(function.since)},
-            {"permission", std::string(function.permission)},
-            {"errors", errors}};
+    nlohmann::ordered_json params = nlohmann::ordered_json::array();
+    for (const Param& param : function.params) {
+        if (!param.limit.has_value()) {
+            continue;
+        }
+        params.push_back({{"name", std::string(param.name)},
+                          {"least", param.limit->least},
+                          {"most", param.limit->most},
+                          {"usual", param.limit->usual}});
+    }
+    nlohmann::ordered_json entry{{"name", std::string(function.name)},
+                                 {"signature", signature(owner, function)},
+                                 {"stability", std::string(detail::api::stabilityName(function.stability))},
+                                 {"since", std::string(function.since)},
+                                 {"permission", std::string(function.permission)},
+                                 {"errors", errors}};
+    if (!params.empty()) {
+        entry["params"] = params;
+    }
+    return entry;
 }
 
 std::string report()

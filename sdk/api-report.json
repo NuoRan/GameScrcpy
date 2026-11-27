@@ -28,6 +28,14 @@
       "errors": [
         "GS-API-003",
         "GS-API-008"
+      ],
+      "params": [
+        {
+          "name": "intervalMs",
+          "least": 1.0,
+          "most": 86400000.0,
+          "usual": 100.0
+        }
       ]
     },
     {
@@ -39,6 +47,14 @@
       "errors": [
         "GS-API-003",
         "GS-API-008"
+      ],
+      "params": [
+        {
+          "name": "delayMs",
+          "least": 1.0,
+          "most": 86400000.0,
+          "usual": 100.0
+        }
       ]
     },
     {
@@ -61,6 +77,14 @@
       "errors": [
         "GS-API-003",
         "GS-API-008"
+      ],
+      "params": [
+        {
+          "name": "times",
+          "least": 0.0,
+          "most": 10.0,
+          "usual": 2.0
+        }
       ]
     },
     {
@@ -72,6 +96,14 @@
       "errors": [
         "GS-API-003",
         "GS-API-008"
+      ],
+      "params": [
+        {
+          "name": "timeoutMs",
+          "least": 1.0,
+          "most": 600000.0,
+          "usual": 5000.0
+        }
       ]
     },
     {
@@ -179,6 +211,14 @@
       "errors": [
         "GS-API-003",
         "GS-API-008"
+      ],
+      "params": [
+        {
+          "name": "intervalMs",
+          "least": 1.0,
+          "most": 86400000.0,
+          "usual": 100.0
+        }
       ]
     },
     {
@@ -190,6 +230,14 @@
       "errors": [
         "GS-API-003",
         "GS-API-008"
+      ],
+      "params": [
+        {
+          "name": "waitMs",
+          "least": 1.0,
+          "most": 86400000.0,
+          "usual": 100.0
+        }
       ]
     },
     {

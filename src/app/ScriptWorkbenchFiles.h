@@ -3,6 +3,8 @@
 #include "ScriptWorkbenchApi.h"
 
 #include <gs/bp/Asset.h>
+#include <gs/bp/Migrate.h>
+#include <gs/script/Report.h>
 
 #include <QByteArray>
 #include <QSet>
@@ -113,6 +115,53 @@ struct LogicSnippet {
 
 [[nodiscard]] LogicSnippet referenceSnippet(const QString& id);
 [[nodiscard]] QString localizedCheckMessage(const ScriptProblem& problem);
+void localizeProblem(ScriptProblem& problem);
+[[nodiscard]] QString replayNoteOf(int operations, bool ok, const QString& name, const QString& ended);
+[[nodiscard]] QString consoleSummaryOf(const gs::script::Report& report);
+
+enum class OpeningStep : std::uint8_t { None, Reading, Compiling, Connecting };
+
+struct OpeningState {
+    OpeningStep step = OpeningStep::None;
+    QString phone;
+    bool done = true;
+    bool noPhone = false;
+};
+
+struct OpeningPhone {
+    QString name;
+    QString folder;
+    bool started = false;
+    bool running = false;
+    bool halted = false;
+    bool error = false;
+};
+
+[[nodiscard]] bool openingExpectsPhone(bool task, bool component);
+
+[[nodiscard]] bool openingPhoneCanStart(const OpeningPhone& phone);
+
+[[nodiscard]] bool openingWaitsForPhone(const std::vector<OpeningPhone>& phones, const QString& folder);
+
+[[nodiscard]] QString openingLinkedPhone(const std::vector<OpeningPhone>& phones, const QString& folder,
+                                        bool sameFolderOnly);
+
+[[nodiscard]] OpeningState openingStateOf(bool hasLogic, bool readDone, bool compiling, bool linked,
+                                          const QString& phoneName, bool expectsPhone, bool waitForPhone);
+
+struct MigrationOffer {
+    bool canMigrate = false;
+    QStringList written;
+    QStringList removed;
+    QString problem;
+};
+
+[[nodiscard]] MigrationOffer migrationOfferOf(const gs::bp::MigrationState& state,
+                                              const gs::bp::MigrationOfferView& offer);
+
+[[nodiscard]] QString folderStamp(const QString& folder);
+
+QString openingStepName(OpeningStep step);
 
 enum class LogicWrite : std::uint8_t { Written, Exists, Busy, Failed };
 enum class NewFileWrite : std::uint8_t { Written, Exists, Busy, Failed };

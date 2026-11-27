@@ -243,6 +243,14 @@ controls.fire.onPress(async () => {
                                 "30 # the recording has no answer to this question, so the replay stops at this point",
                                 "30 ask withdrawn"});
     CHECK(answered.result.diverged);
+    CHECK(answered.result.operations == 1);
+
+    const Replayed quiet = replayScript(R"js(
+log.info("nothing to react to");
+)js",
+                                        {}, controlsNamed({"jump"}));
+    CHECK(quiet.result.operations == 0);
+    CHECK_FALSE(quiet.result.diverged);
 
     const Replayed cancelled = replayScript(R"js(
 controls.fire.whileHeld(async () => {
