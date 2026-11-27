@@ -2,12 +2,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 
 namespace gs::app {
 
 namespace {
 
 constexpr double kTie = 1e-6;
+constexpr double kLeastPicture = 24.0;
 
 double usableAspect(double aspect)
 {
@@ -144,19 +146,36 @@ QSize gridWindowSize(QSize workArea, std::span<const GridItem> items, const Grid
     const double gapsAcross = frame.gap * (shape.columns - 1);
     const double gapsDown = frame.gap * (shape.rows - 1);
     double picture = (high - aroundHeight - gapsDown) / shape.rows - chrome.height();
-    double cellWidth = picture * widest + chrome.width();
     const double roomyCell = (wide - aroundWidth - gapsAcross) / shape.columns;
+    if (!(picture > 0.0)) {
+        picture = std::max(kLeastPicture, (roomyCell - chrome.width()) / widest);
+    }
+    double cellWidth = picture * widest + chrome.width();
     if (cellWidth > roomyCell) {
         cellWidth = roomyCell;
         picture = std::min(picture, (cellWidth - chrome.width()) / narrowest);
     }
     if (!(picture > 0.0)) {
-        return workArea;
+        return {};
     }
     const double windowWidth = shape.columns * cellWidth + gapsAcross + aroundWidth;
     const double windowHeight = shape.rows * (picture + chrome.height()) + gapsDown + aroundHeight;
     return {std::min(workArea.width(), static_cast<int>(std::ceil(windowWidth - kTie))),
             std::min(workArea.height(), static_cast<int>(std::ceil(windowHeight - kTie)))};
+}
+
+GridFit gridFitOf(std::span<const GridItem> items, const GridFrame& frame)
+{
+    GridFit fit{.cells = items.size(), .frame = frame};
+    for (const GridItem& item : items) {
+        if (!std::isfinite(item.aspect) || item.aspect <= 0.0) {
+            continue;
+        }
+        ++fit.known;
+        fit.aspectSum += item.aspect;
+        fit.aspectSquares += item.aspect * item.aspect;
+    }
+    return fit;
 }
 
 }

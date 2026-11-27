@@ -28,6 +28,18 @@ struct GridFrame {
     double top = 0;
     double margin = 0;
     double gap = 0;
+
+    friend bool operator==(const GridFrame&, const GridFrame&) = default;
+};
+
+struct GridFit {
+    std::size_t cells = 0;
+    std::size_t known = 0;
+    double aspectSum = 0.0;
+    double aspectSquares = 0.0;
+    GridFrame frame;
+
+    friend bool operator==(const GridFit&, const GridFit&) = default;
 };
 
 [[nodiscard]] GridShape gridShape(QSizeF area, std::span<const GridItem> items, double gap);
@@ -36,5 +48,6 @@ struct GridFrame {
 [[nodiscard]] std::vector<QRect> tileWindows(const QRect& area, std::span<const GridItem> windows, int gap);
 [[nodiscard]] QSize gridWindowSize(QSize workArea, std::span<const GridItem> items, const GridFrame& frame,
                                    double heightShare);
+[[nodiscard]] GridFit gridFitOf(std::span<const GridItem> items, const GridFrame& frame);
 
 }

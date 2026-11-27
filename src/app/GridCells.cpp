@@ -177,6 +177,11 @@ QSize GridCells::windowSize(QSize workArea, double top, const Metrics& metrics, 
                           heightShare);
 }
 
+GridFit GridCells::fit(double top, const Metrics& metrics) const
+{
+    return gridFitOf(items(metrics), {.top = top, .margin = metrics.margin, .gap = metrics.gap});
+}
+
 GridCells::Press GridCells::press(QPointF at, Qt::MouseButton button, bool doubleClick)
 {
     const auto found = std::ranges::find_if(m_cells, [at](const Cell& each) { return each.area.contains(at); });

@@ -232,6 +232,65 @@ TEST_CASE("tiling puts every mirror window on the work area without overlap and 
     CHECK(gs::app::tileWindows(screen, {}, 8).empty());
 }
 
+TEST_CASE("R12: the grid window size depends on the pictures the cells hold, not on the frame that came last")
+{
+    constexpr double kLandscapeWide = 16.0 / 9.0;
+    GridCells cells;
+    REQUIRE(cells.add(u"a"_s, u"A"_s, kPortrait, false));
+    REQUIRE(cells.add(u"b"_s, u"B"_s, kPortrait, false));
+    REQUIRE(cells.add(u"c"_s, u"C"_s, kPortrait, false));
+    const QSize first = cells.windowSize(kScreen, kTop, kChrome, kHeightShare);
+    CHECK(cells.windowSize(kScreen, kTop, kChrome, kHeightShare) == first);
+
+    REQUIRE(cells.setAspect(u"a"_s, kLandscapeWide));
+    const QSize turned = cells.windowSize(kScreen, kTop, kChrome, kHeightShare);
+    CHECK(turned != first);
+    CHECK(cells.windowSize(kScreen, kTop, kChrome, kHeightShare) == turned);
+
+    const gs::app::GridFit before = cells.fit(kTop, kChrome);
+    REQUIRE(cells.setAspect(u"a"_s, kPortrait));
+    const gs::app::GridFit after = cells.fit(kTop, kChrome);
+    CHECK_FALSE(before == after);
+    CHECK(cells.windowSize(kScreen, kTop, kChrome, kHeightShare) == first);
+}
+
+TEST_CASE("R12: closing the grid and opening it again gives the same window size for the same cells")
+{
+    const std::vector<double> aspects{kPortrait, kPortrait, kPortrait, kPortrait};
+    GridCells first = phonesIn(aspects);
+    const QSize size = first.windowSize(kScreen, kTop, kChrome, kHeightShare);
+
+    GridCells again = phonesIn(aspects);
+    again.layout(QRectF(0.0, kTop, size.width(), size.height() - kTop), kChrome);
+    CHECK(again.windowSize(kScreen, kTop, kChrome, kHeightShare) == size);
+
+    GridCells movedOut = phonesIn(aspects);
+    REQUIRE(movedOut.setSeparate(u"1"_s, true));
+    CHECK(movedOut.windowSize(kScreen, kTop, kChrome, kHeightShare) == size);
+
+    REQUIRE(movedOut.setSeparate(u"1"_s, false));
+    movedOut.layout(QRectF(0.0, kTop, 2562.0, size.height() - kTop), kChrome);
+    CHECK(movedOut.windowSize(kScreen, kTop, kChrome, kHeightShare) == size);
+}
+
+TEST_CASE("R12: the grid window never falls back to the whole work area, however many cells it holds")
+{
+    const QRect area(0, 0, 2048, 1104);
+    for (int count = 1; count <= 12; ++count) {
+        CAPTURE(count);
+        GridCells cells = phonesIn(std::vector<double>(static_cast<std::size_t>(count), kPortrait));
+        const QSize size = cells.windowSize(area.size(), kTop, kChrome, kHeightShare);
+        REQUIRE_FALSE(size.isEmpty());
+        CHECK(size.width() < area.width());
+        CHECK(size.height() <= area.height());
+        CHECK(size.width() >= kChrome.margin * 2);
+    }
+    GridCells unknown = phonesIn({0.0, 0.0, 0.0, 0.0});
+    const QSize size = unknown.windowSize(area.size(), kTop, kChrome, kHeightShare);
+    CHECK(size.width() < area.width());
+    CHECK(size.width() > 0);
+}
+
 TEST_CASE("R10: tiling a portrait phone on a 125% screen keeps the window inside the logical work area")
 {
     const QRect area(0, 0, 2048, 1104);
