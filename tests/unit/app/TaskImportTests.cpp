@@ -4,6 +4,7 @@
 
 #include <doctest/doctest.h>
 
+#include <QByteArray>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
