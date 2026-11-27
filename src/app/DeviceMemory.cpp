@@ -19,6 +19,19 @@ std::optional<QString> autoConnectTarget(const QString& lastPhone, const std::ve
     return found->serial;
 }
 
+QString profileToRestore(const QString& applied, const QString& remembered, bool known)
+{
+    if (!applied.isEmpty() || !known) {
+        return {};
+    }
+    return remembered;
+}
+
+QString profileShown(const QString& applied, const QString& remembered, bool mirroring)
+{
+    return !applied.isEmpty() || mirroring ? applied : remembered;
+}
+
 std::vector<ProfileApplyStep> planProfileApply(const QStringList& serials,
                                                const std::vector<ProfileTarget>& phones,
                                                const QString& missingProblem,

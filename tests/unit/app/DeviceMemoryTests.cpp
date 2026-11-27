@@ -117,6 +117,21 @@ TEST_CASE("R12: forgetting a phone keeps whether it was the last one, and a reco
     CHECK(back->wasLastPhone.isEmpty());
 }
 
+TEST_CASE("R12: a remembered profile is put back until the session applies one, and a mirroring card never borrows it")
+{
+    const QString remembered = QStringLiteral("aa");
+
+    CHECK(gs::app::profileToRestore(QString(), remembered, true) == remembered);
+    CHECK(gs::app::profileToRestore(QStringLiteral("shooter"), remembered, true).isEmpty());
+    CHECK(gs::app::profileToRestore(QString(), remembered, false).isEmpty());
+    CHECK(gs::app::profileToRestore(QString(), QString(), true).isEmpty());
+
+    CHECK(gs::app::profileShown(QStringLiteral("aa"), remembered, true) == remembered);
+    CHECK(gs::app::profileShown(QStringLiteral("shooter"), remembered, true) == QStringLiteral("shooter"));
+    CHECK(gs::app::profileShown(QString(), remembered, true).isEmpty());
+    CHECK(gs::app::profileShown(QString(), remembered, false) == remembered);
+}
+
 TEST_CASE("R12: the undo of a forgotten phone gives a new token each time and keeps the newest")
 {
     ForgottenPhones forgotten;

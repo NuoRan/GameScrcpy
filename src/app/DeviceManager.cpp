@@ -978,9 +978,9 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
                : row.capture != nullptr ? QString::fromStdString(row.capture->sourceExtension)
                                         : QString();
     case ProfileIdRole:
-        return row.profileId.isEmpty() ? rememberedProfile(row) : row.profileId;
+        return profileShown(row.profileId, rememberedProfile(row), row.mirror != nullptr);
     case ProfileNameRole: {
-        const QString id = row.profileId.isEmpty() ? rememberedProfile(row) : row.profileId;
+        const QString id = profileShown(row.profileId, rememberedProfile(row), row.mirror != nullptr);
         return id.isEmpty() ? QString() : profileName(id);
     }
     case ConnectionStageRole: {
@@ -5215,7 +5215,10 @@ void DeviceManager::setProfileLibrary(ProfileLibrary* library)
     m_library = library;
     if (m_library != nullptr) {
         connect(m_library, &ProfileLibrary::entriesChanged, this,
-                [this](const QStringList& changed) { refreshRows(changed, false); });
+                [this](const QStringList& changed) {
+                    refreshRows(changed, false);
+                    restoreProfiles();
+                });
         connect(m_library, &ProfileLibrary::entriesChanged, this, &DeviceManager::rememberedProfilesChanged);
         connect(m_library, &ProfileLibrary::profileRemoved, this, &DeviceManager::forgetProfile);
         connect(m_library, &ProfileLibrary::scanProblemChanged, this,
@@ -6033,6 +6036,40 @@ void DeviceManager::restoreProfile(Row& row)
     if (std::shared_ptr<const input::Profile> profile = m_library->profile(remembered)) {
         row.profileId = remembered;
         row.profile = std::move(profile);
+    }
+}
+
+void DeviceManager::restoreProfiles()
+{
+    if (m_library == nullptr || m_override != nullptr) {
+        return;
+    }
+    bool restored = false;
+    for (std::size_t i = 0; i < m_rows.size(); ++i) {
+        Row& row = m_rows[i];
+        if (row.mirror == nullptr || !row.profileId.isEmpty()) {
+            continue;
+        }
+        const bool taskOwns = std::ranges::any_of(m_taskRuns, [&row](const std::unique_ptr<TaskRun>& run) {
+            return run->serial == row.serial && run->profileSwapped;
+        });
+        if (taskOwns) {
+            continue;
+        }
+        const QString remembered = rememberedProfile(row);
+        if (profileToRestore(row.profileId, remembered, m_library->profile(remembered) != nullptr).isEmpty()) {
+            continue;
+        }
+        restoreProfile(row);
+        applyProfile(row);
+        offerStart(row);
+        rowChanged(static_cast<int>(i));
+        restored = true;
+    }
+    if (restored) {
+        syncInputProfile();
+        applyKeymap();
+        emit mirrorsChanged();
     }
 }
 

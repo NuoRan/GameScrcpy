@@ -44,6 +44,10 @@ struct ProfileApplyStep {
                                                              const QString& missingProblem,
                                                              const QString& unknownProblem);
 
+[[nodiscard]] QString profileToRestore(const QString& applied, const QString& remembered, bool known);
+
+[[nodiscard]] QString profileShown(const QString& applied, const QString& remembered, bool mirroring);
+
 struct ForgottenPhone {
     QString deviceId;
     QStringList keys;
