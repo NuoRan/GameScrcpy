@@ -233,6 +233,36 @@ TEST_CASE("tiling puts every mirror window on the work area without overlap and 
     CHECK(gs::app::tileWindows(screen, {}, 8).empty());
 }
 
+TEST_CASE("R12: the grid fit tells cells apart whose shapes add up to the same sum")
+{
+    constexpr double kFirst = 0.450;
+    constexpr double kSecond = 2.222;
+    constexpr double kThird = 0.5625;
+    constexpr double kFourth = 2.1095;
+    REQUIRE(kFirst + kSecond == doctest::Approx(kThird + kFourth));
+
+    GridCells unlike;
+    REQUIRE(unlike.add(u"a"_s, u"A"_s, kFirst, false));
+    REQUIRE(unlike.add(u"b"_s, u"B"_s, kSecond, false));
+    GridCells other;
+    REQUIRE(other.add(u"a"_s, u"A"_s, kThird, false));
+    REQUIRE(other.add(u"b"_s, u"B"_s, kFourth, false));
+
+    CHECK(unlike.fit(kTop, kChrome) != other.fit(kTop, kChrome));
+
+    GridCells swapped;
+    REQUIRE(swapped.add(u"a"_s, u"A"_s, kThird, false));
+    REQUIRE(swapped.add(u"b"_s, u"B"_s, kFourth, false));
+    CHECK(swapped.fit(kTop, kChrome) == other.fit(kTop, kChrome));
+
+    const gs::app::GridFit fit = unlike.fit(kTop, kChrome);
+    CHECK(fit.cells == 2);
+    REQUIRE(fit.aspects.size() == 2);
+    CHECK(fit.aspects[0] < fit.aspects[1]);
+    CHECK(fit.aspects[0] == 450);
+    CHECK(fit.aspects[1] == 2222);
+}
+
 TEST_CASE("R12: a cropped cell keeps its shape when the first frame arrives")
 {
     const QSize raw(1920, 1080);

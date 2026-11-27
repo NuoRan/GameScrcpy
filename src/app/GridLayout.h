@@ -34,7 +34,7 @@ struct GridFrame {
 
 struct GridFit {
     std::size_t cells = 0;
-    std::uint64_t aspectSum = 0;
+    std::vector<std::uint32_t> aspects;
     int top = 0;
     int margin = 0;
     int gap = 0;

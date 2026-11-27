@@ -168,18 +168,20 @@ QSize gridWindowSize(QSize workArea, std::span<const GridItem> items, const Grid
 GridFit gridFitOf(std::span<const GridItem> items, const GridFrame& frame)
 {
     const auto thousandths = [](double value) {
-        return static_cast<std::uint64_t>(std::llround(value * 1000.0));
+        return static_cast<std::uint32_t>(std::llround(value * 1000.0));
     };
     GridFit fit{.cells = items.size(),
                 .top = static_cast<int>(std::lround(frame.top)),
                 .margin = static_cast<int>(std::lround(frame.margin)),
                 .gap = static_cast<int>(std::lround(frame.gap))};
+    fit.aspects.reserve(items.size());
     for (const GridItem& item : items) {
         if (!std::isfinite(item.aspect) || item.aspect <= 0.0) {
             continue;
         }
-        fit.aspectSum += thousandths(item.aspect);
+        fit.aspects.push_back(thousandths(item.aspect));
     }
+    std::ranges::sort(fit.aspects);
     return fit;
 }
 
