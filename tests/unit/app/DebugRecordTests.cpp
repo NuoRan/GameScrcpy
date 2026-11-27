@@ -149,6 +149,45 @@ TEST_CASE("a debug record keeps the last five minutes and forgets them when debu
     CHECK_FALSE(QFileInfo::exists(live));
 }
 
+TEST_CASE("R12: a frame whose file is gone is left out of the timeline and the moment, so no picture points at a deleted folder")
+{
+    const Application app;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    double clock = 20'000'000.0;
+    DebugRecord record;
+    record.setClock([&clock] { return clock; });
+    const QString live = QDir(root.path()).filePath(QStringLiteral(".live-gone"));
+
+    record.start(live);
+    record.addHits({stepHit(clock - 1000.0, QStringLiteral("3:5")), tapHit(clock - 500.0, 0.5, 0.25)});
+    record.addFrame(picture(Qt::red));
+    QVariantMap timeline = record.timeline();
+    REQUIRE(timeline.value(QStringLiteral("frames")).toList().size() == 1);
+    const QString frameFile =
+        timeline.value(QStringLiteral("frames")).toList().front().toMap().value(QStringLiteral("source")).toUrl()
+            .toLocalFile();
+    REQUIRE(QFileInfo::exists(frameFile));
+    CHECK(record.moment().value(QStringLiteral("frame")).toUrl().toLocalFile() == frameFile);
+
+    REQUIRE(QFile::remove(frameFile));
+    timeline = record.timeline();
+    CHECK(timeline.value(QStringLiteral("frames")).toList().isEmpty());
+    CHECK(record.moment().value(QStringLiteral("frame")).toUrl().isEmpty());
+
+    record.addFrame(picture(Qt::green));
+    timeline = record.timeline();
+    REQUIRE(timeline.value(QStringLiteral("frames")).toList().size() == 1);
+    const QString next = timeline.value(QStringLiteral("frames")).toList().front().toMap()
+                             .value(QStringLiteral("source")).toUrl().toLocalFile();
+    CHECK(QFileInfo::exists(next));
+    CHECK(next != frameFile);
+
+    record.refresh();
+    CHECK(record.timeline().value(QStringLiteral("frames")).toList().size() == 1);
+    record.stop();
+}
+
 TEST_CASE("looking back shows that moment's picture, what was found and the values (SCR-016)")
 {
     const Application app;

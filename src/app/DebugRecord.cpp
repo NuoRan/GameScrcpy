@@ -240,7 +240,12 @@ void DebugRecord::stop()
     m_recording = false;
     clear();
     if (!m_folder.isEmpty()) {
-        QDir(m_folder).removeRecursively();
+        const QString gone = m_folder;
+        m_folder.clear();
+        m_live = true;
+        notify();
+        QDir(gone).removeRecursively();
+        return;
     }
     m_live = true;
     notify();
@@ -534,6 +539,9 @@ QVariantMap DebugRecord::timeline() const
     const double grain = std::max(kStepTailMs, (end - start) / kTimelineCells);
     QVariantList frames;
     for (const Frame& frame : m_frames) {
+        if (!QFileInfo::exists(frame.file)) {
+            continue;
+        }
         frames.push_back(QVariantMap{{QStringLiteral("at"), frame.at},
                                      {QStringLiteral("source"), QUrl::fromLocalFile(frame.file).toString()}});
     }
@@ -591,13 +599,19 @@ QVariantMap DebugRecord::moment() const
     QVariantMap moment{{QStringLiteral("title"), tr("Moment · %1").arg(clockText(at - first()))}};
     QString frameUrl;
     for (auto it = m_frames.rbegin(); it != m_frames.rend(); ++it) {
-        if (it->at <= at) {
+        if (it->at <= at && QFileInfo::exists(it->file)) {
             frameUrl = QUrl::fromLocalFile(it->file).toString();
             break;
         }
     }
     if (frameUrl.isEmpty() && !m_frames.empty()) {
-        frameUrl = QUrl::fromLocalFile(m_frames.front().file).toString();
+        for (const Frame& frame : m_frames) {
+            if (!QFileInfo::exists(frame.file)) {
+                continue;
+            }
+            frameUrl = QUrl::fromLocalFile(frame.file).toString();
+            break;
+        }
     }
     QVariantList boxes;
     QString result;
