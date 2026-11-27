@@ -4,7 +4,6 @@
 #include "LanHosts.h"
 #include "WirelessController.h"
 
-#include <gs/base/Log.h>
 #include <gs/base/Reaper.h>
 
 #include <doctest/doctest.h>
@@ -12,6 +11,7 @@
 #include <QCoreApplication>
 #include <QEventLoop>
 #include <QString>
+#include <QtGlobal>
 #include <QVariant>
 #include <QVariantList>
 #include <QVariantMap>
@@ -134,43 +134,41 @@ QString addressAt(const QVariantList& recent, qsizetype index)
     return recent.at(index).toMap().value(QStringLiteral("address")).toString();
 }
 
-class LogBook final : public gs::log::Sink
+class LogBook
 {
 public:
     LogBook()
     {
-        m_previous = gs::log::sink();
-        gs::log::setSink(this);
-        gs::log::setMinimumLevel(gs::log::Level::Info);
+        {
+            const std::lock_guard lock(m_mutex);
+            m_lines.clear();
+        }
+        m_previous = qInstallMessageHandler(&LogBook::handle);
     }
 
-    ~LogBook() override
-    {
-        gs::log::setSink(m_previous);
-        gs::log::setMinimumLevel(gs::log::Level::Info);
-    }
+    ~LogBook() { qInstallMessageHandler(m_previous); }
 
     LogBook(const LogBook&) = delete;
     LogBook& operator=(const LogBook&) = delete;
 
-    void write(const gs::log::Record& record) noexcept override
-    {
-        const std::scoped_lock lock{m_mutex};
-        m_lines.emplace_back(record.message);
-    }
-
     [[nodiscard]] bool holds(std::string_view text) const
     {
-        const std::scoped_lock lock{m_mutex};
+        const std::lock_guard lock(m_mutex);
         return std::any_of(m_lines.begin(), m_lines.end(), [text](const std::string& line) {
             return line.find(text) != std::string::npos;
         });
     }
 
 private:
-    mutable std::mutex m_mutex;
-    std::vector<std::string> m_lines;
-    gs::log::Sink* m_previous = nullptr;
+    static void handle(QtMsgType, const QMessageLogContext&, const QString& message)
+    {
+        const std::lock_guard lock(m_mutex);
+        m_lines.push_back(message.toStdString());
+    }
+
+    static inline std::mutex m_mutex;
+    static inline std::vector<std::string> m_lines;
+    QtMessageHandler m_previous = nullptr;
 };
 
 }
