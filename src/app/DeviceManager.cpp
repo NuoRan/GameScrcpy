@@ -649,6 +649,7 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
     prepareTray();
     applyAutostart();
     connect(&m_settings, &AppSettings::valuesChanged, this, &DeviceManager::applyAutostart);
+    connect(&m_settings, &AppSettings::saveProblemChanged, this, &DeviceManager::applyAutostart);
 }
 
 DeviceManager::~DeviceManager()
