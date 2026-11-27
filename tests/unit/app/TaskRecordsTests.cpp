@@ -1,6 +1,7 @@
 #include "TaskLibrary.h"
 #include "TaskRecords.h"
 #include "Trash.h"
+#include "UndoActions.h"
 
 #include <doctest/doctest.h>
 
@@ -28,6 +29,8 @@ using gs::app::TaskLibrary;
 using gs::app::TaskRecords;
 using gs::app::TaskRetention;
 using gs::app::TaskRunStep;
+using gs::app::Trash;
+using gs::app::UndoActions;
 
 namespace {
 
@@ -265,4 +268,98 @@ TEST_CASE("R12: an example explains its steps, the pictures it needs and what ea
     REQUIRE(hints.size() == 1);
     CHECK(hints.front().toMap().value(QStringLiteral("name")).toString() == QStringLiteral("app"));
     CHECK(hints.front().toMap().value(QStringLiteral("hint")).toString() == QStringLiteral("The package to open."));
+}
+
+TEST_CASE("R12: clearing a task's records moves their folders to Recently deleted, and undo puts the folder, "
+          "run.json and the list back")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QDir base(root.path());
+    UndoActions undo;
+    Trash trash(pathOf(root) / "trash", Trash::kDefaultKeepDays, &undo);
+    TaskRecords records(pathOf(root));
+    records.setTrash(&trash);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const QString run = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                      QStringLiteral("A"), now - 1'000);
+    REQUIRE_FALSE(run.isEmpty());
+    TaskRunStep step;
+    step.name = QStringLiteral("Only step");
+    step.node = QStringLiteral("n1");
+    step.startedMs = now - 900;
+    REQUIRE(records.step(run, step, smallPicture()));
+    records.end(run, QStringLiteral("done"), {}, {}, {}, {});
+    const QString folder = base.filePath(QStringLiteral("task-records/farm/") + run);
+    REQUIRE(QFile::exists(folder + QStringLiteral("/run.json")));
+
+    CHECK(records.clearTask(QStringLiteral("farm")));
+    CHECK(records.summariesOf(QStringLiteral("farm")).isEmpty());
+    CHECK_FALSE(QFile::exists(folder));
+    REQUIRE(trash.count() == 1);
+    CHECK(trash.entries().front().kind == QStringLiteral("task-records"));
+
+    REQUIRE(undo.count() == 1);
+    CHECK(undo.latest().value(QStringLiteral("kind")).toString() == QStringLiteral("clear-task-history"));
+    CHECK(undo.undo(undo.latest().value(QStringLiteral("id")).toString()).isEmpty());
+    CHECK(QFile::exists(folder + QStringLiteral("/run.json")));
+    CHECK(records.summariesOf(QStringLiteral("farm")).size() == 1);
+    records.openRun(run);
+    REQUIRE(records.steps()->count() == 1);
+    CHECK(records.steps()->stepAt(0).value(QStringLiteral("name")).toString() == QStringLiteral("Only step"));
+}
+
+TEST_CASE("R12: clearing all records moves their folders to Recently deleted, and undo brings every run back")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QDir base(root.path());
+    UndoActions undo;
+    Trash trash(pathOf(root) / "trash", Trash::kDefaultKeepDays, &undo);
+    TaskRecords records(pathOf(root));
+    records.setTrash(&trash);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    QStringList runs;
+    for (const QString& task : {QStringLiteral("farm"), QStringLiteral("check-in")}) {
+        const QString run = records.begin(task, task, QStringLiteral("a"), QStringLiteral("A"), now - 1'000);
+        REQUIRE_FALSE(run.isEmpty());
+        records.end(run, QStringLiteral("done"), {}, {}, {}, {});
+        runs.append(run);
+    }
+    REQUIRE(records.runs()->count() == 2);
+
+    CHECK(records.clearAll());
+    CHECK(records.runs()->count() == 0);
+    REQUIRE(trash.count() == 2);
+
+    REQUIRE(undo.count() == 1);
+    CHECK(undo.undo(undo.latest().value(QStringLiteral("id")).toString()).isEmpty());
+    CHECK(records.runs()->count() == 2);
+    CHECK(QFile::exists(base.filePath(QStringLiteral("task-records/farm/") + runs.front() + QStringLiteral("/run.json"))));
+}
+
+TEST_CASE("R12: a record whose run is still going stays when the records are cleared, and its run.json is written "
+          "when it ends")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    Trash trash(pathOf(root) / "trash");
+    TaskRecords records(pathOf(root));
+    records.setTrash(&trash);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const QString running = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                          QStringLiteral("A"), now - 1'000);
+    REQUIRE_FALSE(running.isEmpty());
+    const QString finished = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                           QStringLiteral("A"), now - 2'000);
+    REQUIRE_FALSE(finished.isEmpty());
+    records.end(finished, QStringLiteral("done"), {}, {}, {}, {});
+
+    CHECK(records.clearTask(QStringLiteral("farm")));
+    const QVariantList left = records.summariesOf(QStringLiteral("farm"));
+    REQUIRE(left.size() == 1);
+    CHECK(left.front().toMap().value(QStringLiteral("runId")).toString() == running);
+    CHECK(trash.count() == 1);
+    records.end(running, QStringLiteral("stopped"), {}, {}, {}, {});
+    CHECK(QFile::exists(QDir(records.folderOf(QStringLiteral("farm"))).filePath(running + QStringLiteral("/run.json"))));
 }
