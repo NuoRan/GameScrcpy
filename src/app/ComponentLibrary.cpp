@@ -718,7 +718,6 @@ QString ComponentLibrary::copyToMine(const QString& ref)
                 if (!read.asset->component.extra.is_object()) {
                     read.asset->component.extra = nlohmann::json::object();
                 }
-                read.asset->component.name = entry.name.toStdString();
                 read.asset->component.extra["label"] = entry.name.toStdString();
                 read.asset->component.description = entry.description.toStdString();
                 const std::string base = read.asset->component.base;

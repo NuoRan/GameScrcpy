@@ -664,13 +664,16 @@ TEST_CASE("R12: copying an example component writes the name and description it 
     const ComponentEntry* source = library.find(QStringLiteral("examples/toggle-hold"));
     REQUIRE(source != nullptr);
     REQUIRE(source->blueprint);
+    const QString sourceDescription = source->description;
+    const QString sourceClass = source->className;
+    REQUIRE_FALSE(sourceClass.isEmpty());
 
     const QString copy = library.copyToMine(QStringLiteral("examples/toggle-hold"));
     REQUIRE(copy == QStringLiteral("mine/toggle-hold-2"));
     const ComponentEntry* made = library.find(copy);
     REQUIRE(made != nullptr);
     CHECK(made->name == QStringLiteral("Toggle hold 2"));
-    CHECK(made->description == source->description);
+    CHECK(made->description == sourceDescription);
 
     QFile file(QDir(made->folder).filePath(QStringLiteral("component.gsbp")));
     REQUIRE(file.open(QIODevice::ReadOnly));
@@ -678,8 +681,9 @@ TEST_CASE("R12: copying an example component writes the name and description it 
         QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("component")).toObject();
     file.close();
     CHECK(component.value(QStringLiteral("description")).toString() == made->description);
-    CHECK(component.value(QStringLiteral("name")).toString() == made->name);
+    CHECK(component.value(QStringLiteral("name")).toString() == sourceClass);
     CHECK(component.value(QStringLiteral("label")).toString() == made->name);
+    CHECK(made->className == sourceClass);
 
     const ComponentLibrary reread(examplesFolder(), pathOf(mine));
     const ComponentEntry* again = reread.find(copy);
