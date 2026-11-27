@@ -208,7 +208,11 @@ QString rawTextOf(const QTextDocument& document)
 class EditedText final : public BlueprintText
 {
 public:
-    explicit EditedText(const QString& text) { m_editor.setPlainText(text); }
+    explicit EditedText(const QString& text)
+    {
+        m_editor.setPlainText(text);
+        m_editor.clearUndoRedoStacks();
+    }
 
     [[nodiscard]] QString text() const override { return rawTextOf(m_editor); }
     bool edit(std::span<const TextChange>) override { return false; }
