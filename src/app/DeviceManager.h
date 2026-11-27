@@ -676,6 +676,7 @@ private:
         QString phoneStatusText;
         PhoneInputBox inputBox;
         bool headless = false;
+        bool syncOpened = false;
         bool enterToCompanion = false;
         bool companionCursor = false;
         std::uint32_t companionApplied = 0;
@@ -745,7 +746,7 @@ private:
 
     [[nodiscard]] bool canConnect(const Row& row) const;
     [[nodiscard]] bool canServe(const Row& row) const;
-    [[nodiscard]] static bool syncable(const Row& row);
+    [[nodiscard]] SyncReach syncReach(const Row& row) const;
     [[nodiscard]] static bool streaming(const Row& row);
     [[nodiscard]] static bool serving(const Row& row);
     [[nodiscard]] static bool connecting(const Row& row);

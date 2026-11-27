@@ -53,17 +53,73 @@ bool SyncGroups::setActions(const QString& master, const SyncActions& actions)
     return true;
 }
 
+SyncReach syncReachOf(const SyncPhoneFacts& facts) noexcept
+{
+    if (!facts.local) {
+        return SyncReach::Unusable;
+    }
+    if (facts.mirroring) {
+        return SyncReach::Mirroring;
+    }
+    if (!facts.plainPhone) {
+        return SyncReach::Unusable;
+    }
+    if (facts.sessionActive) {
+        return SyncReach::ControlOnly;
+    }
+    if (!facts.online) {
+        return SyncReach::Unusable;
+    }
+    return facts.authorized ? SyncReach::Online : SyncReach::Unauthorized;
+}
+
+bool syncCanLead(SyncReach reach) noexcept
+{
+    return reach == SyncReach::Mirroring;
+}
+
+bool syncCanFollow(SyncReach reach) noexcept
+{
+    return reach == SyncReach::Mirroring || reach == SyncReach::ControlOnly || reach == SyncReach::Online;
+}
+
+bool syncKeepsFollowing(SyncReach reach) noexcept
+{
+    return reach == SyncReach::Mirroring || reach == SyncReach::ControlOnly;
+}
+
+QString syncReachName(SyncReach reach)
+{
+    switch (reach) {
+    case SyncReach::Mirroring:
+        return QStringLiteral("mirroring");
+    case SyncReach::ControlOnly:
+    case SyncReach::Online:
+        return QStringLiteral("online");
+    case SyncReach::Unauthorized:
+        return QStringLiteral("unauthorized");
+    case SyncReach::Unusable:
+        break;
+    }
+    return {};
+}
+
 bool SyncGroups::keepOnly(const QStringList& present)
+{
+    return keepOnly(present, present);
+}
+
+bool SyncGroups::keepOnly(const QStringList& leaders, const QStringList& following)
 {
     bool changed = false;
     for (auto group = m_groups.begin(); group != m_groups.end();) {
-        if (!present.contains(group->master)) {
+        if (!leaders.contains(group->master)) {
             group = m_groups.erase(group);
             changed = true;
             continue;
         }
         const qsizetype before = group->followers.size();
-        group->followers.removeIf([&present](const QString& serial) { return !present.contains(serial); });
+        group->followers.removeIf([&following](const QString& serial) { return !following.contains(serial); });
         changed = changed || group->followers.size() != before;
         if (group->followers.isEmpty()) {
             group = m_groups.erase(group);

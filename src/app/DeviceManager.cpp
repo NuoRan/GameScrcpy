@@ -4077,6 +4077,9 @@ void DeviceManager::setSession(const QString& serial, const session::SessionStat
     Row& row = m_rows[static_cast<std::size_t>(index)];
     const bool wasStreaming = row.session().phase == session::SessionPhase::Streaming;
     const bool wasReconnecting = row.session().phase == session::SessionPhase::Reconnecting;
+    const bool resync = m_sync.groupOf(serial) != nullptr &&
+                        ((state.phase == session::SessionPhase::Streaming && !wasStreaming) ||
+                         (active(row.session().phase) && !active(state.phase)));
     row.m_session = state;
     if (state.phase == session::SessionPhase::Streaming && !wasStreaming) {
         row.inputDropped.clear();
@@ -4126,6 +4129,7 @@ void DeviceManager::setSession(const QString& serial, const session::SessionStat
         row.companionHeld = false;
         row.companionRetried = false;
         row.headless = false;
+        row.syncOpened = false;
         row.link.reset();
     }
     if (state.phase != session::SessionPhase::Streaming) {
@@ -4170,6 +4174,9 @@ void DeviceManager::setSession(const QString& serial, const session::SessionStat
     rowChanged(index);
     if (streaming) {
         advanceScheduledStarts();
+    }
+    if (resync) {
+        refreshSync();
     }
 }
 
@@ -8620,16 +8627,22 @@ QVariantMap DeviceManager::taskStepPlace(const QString& runId)
     return steps->stepAt(at);
 }
 
-bool DeviceManager::syncable(const Row& row)
+SyncReach DeviceManager::syncReach(const Row& row) const
 {
-    return row.mirror != nullptr && row.host.isEmpty() && channelOf(row) != nullptr;
+    return syncReachOf({.local = row.host.isEmpty(),
+                        .plainPhone = ownsTransport(row),
+                        .online = m_package && m_adbReady && row.reach == DeviceReach::Online,
+                        .authorized = row.state == adb::DeviceState::Device,
+                        .sessionActive = active(row.session().phase),
+                        .mirroring = row.mirror != nullptr && channelOf(row) != nullptr});
 }
 
 QVariantList DeviceManager::syncCandidates(const QString& master) const
 {
     QVariantList candidates;
     for (const Row& row : m_rows) {
-        if (row.serial == master || !syncable(row)) {
+        const SyncReach reach = syncReach(row);
+        if (row.serial == master || reach == SyncReach::Unusable) {
             continue;
         }
         const QString leader = m_sync.masterOf(row.serial);
@@ -8642,8 +8655,9 @@ QVariantList DeviceManager::syncCandidates(const QString& master) const
         }
         candidates.append(QVariantMap{{QStringLiteral("serial"), row.serial},
                                       {QStringLiteral("name"), row.name()},
+                                      {QStringLiteral("state"), syncReachName(reach)},
                                       {QStringLiteral("checked"), leader == master},
-                                      {QStringLiteral("enabled"), note.isEmpty()},
+                                      {QStringLiteral("enabled"), note.isEmpty() && syncCanFollow(reach)},
                                       {QStringLiteral("note"), note}});
     }
     return candidates;
@@ -8652,7 +8666,7 @@ QVariantList DeviceManager::syncCandidates(const QString& master) const
 QString DeviceManager::setSyncFollowers(const QString& master, const QStringList& followers)
 {
     const int index = indexOf(master);
-    if (index < 0 || !syncable(m_rows[static_cast<std::size_t>(index)])) {
+    if (index < 0 || !syncCanLead(syncReach(m_rows[static_cast<std::size_t>(index)]))) {
         return tr("This phone is not mirroring");
     }
     if (const QString leader = m_sync.masterOf(master); !leader.isEmpty()) {
@@ -8661,17 +8675,38 @@ QString DeviceManager::setSyncFollowers(const QString& master, const QStringList
             .arg(at >= 0 ? m_rows[static_cast<std::size_t>(at)].name() : leader);
     }
     QStringList usable;
-    QStringList notMirroring;
+    QStringList notReady;
+    QStringList toOpen;
     for (const QString& serial : followers) {
         const int at = indexOf(serial);
         const QString shown = at >= 0 ? m_rows[static_cast<std::size_t>(at)].name() : serial;
-        if (usable.contains(serial) || notMirroring.contains(shown)) {
+        if (usable.contains(serial) || notReady.contains(shown)) {
             continue;
         }
-        if (at >= 0 && syncable(m_rows[static_cast<std::size_t>(at)])) {
-            usable.append(serial);
+        const SyncReach reach = at >= 0 ? syncReach(m_rows[static_cast<std::size_t>(at)]) : SyncReach::Unusable;
+        if (!syncCanFollow(reach)) {
+            notReady.append(shown);
+            continue;
+        }
+        usable.append(serial);
+        if (reach == SyncReach::Online && m_sync.canFollow(serial, master)) {
+            toOpen.append(serial);
+        }
+    }
+    for (const QString& serial : toOpen) {
+        connectPhone(serial, true);
+        const int at = indexOf(serial);
+        if (at < 0) {
+            usable.removeAll(serial);
+            continue;
+        }
+        Row& opened = m_rows[static_cast<std::size_t>(at)];
+        if (syncKeepsFollowing(syncReach(opened))) {
+            opened.syncOpened = true;
+            qInfo("sync: %s connected without a window to follow", qUtf8Printable(opened.name()));
         } else {
-            notMirroring.append(shown);
+            usable.removeAll(serial);
+            notReady.append(opened.name());
         }
     }
     const bool changed = m_sync.setFollowers(master, usable);
@@ -8700,9 +8735,9 @@ QString DeviceManager::setSyncFollowers(const QString& master, const QStringList
         refreshSync();
     }
     QStringList problems;
-    if (!notMirroring.isEmpty()) {
-        problems.append(tr("These phones are not mirroring, so they cannot follow this one: %1")
-                            .arg(notMirroring.join(QStringLiteral(", "))));
+    if (!notReady.isEmpty()) {
+        problems.append(tr("These phones are not ready to take actions, so they cannot follow this one: %1")
+                            .arg(notReady.join(QStringLiteral(", "))));
     }
     if (!elsewhere.isEmpty()) {
         problems.append(tr("These phones are in another sync, so they cannot follow this one: %1")
@@ -8760,14 +8795,19 @@ void DeviceManager::refreshSync()
     if (m_input == nullptr || m_batch == nullptr) {
         return;
     }
-    QStringList present;
+    QStringList leaders;
+    QStringList following;
     for (const Row& row : m_rows) {
-        if (syncable(row)) {
-            present.append(row.serial);
+        const SyncReach reach = syncReach(row);
+        if (syncCanLead(reach)) {
+            leaders.append(row.serial);
+        }
+        if (syncKeepsFollowing(reach)) {
+            following.append(row.serial);
         }
     }
-    if (m_sync.keepOnly(present)) {
-        qInfo("sync: phones that stopped mirroring left their sync");
+    if (m_sync.keepOnly(leaders, following)) {
+        qInfo("sync: phones that stopped mirroring or disconnected left their sync");
     }
     pushFollowers();
     for (Row& row : m_rows) {
@@ -8786,6 +8826,20 @@ void DeviceManager::refreshSync()
                             leader >= 0 ? m_rows[static_cast<std::size_t>(leader)].name() : QString());
     }
     refreshGrid();
+    QStringList released;
+    for (Row& row : m_rows) {
+        if (!row.syncOpened || m_sync.groupOf(row.serial) != nullptr) {
+            continue;
+        }
+        row.syncOpened = false;
+        if (row.headless && active(row.session().phase)) {
+            released.append(row.serial);
+        }
+    }
+    for (const QString& serial : released) {
+        qInfo("sync: %s no longer follows; closing the connection it opened for that", qUtf8Printable(serial));
+        disconnectDevice(serial);
+    }
 }
 
 void DeviceManager::pushFollowers()
