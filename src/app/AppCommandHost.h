@@ -48,6 +48,7 @@ public:
     void saveScreenshot(const QString& serial) override;
     void copyScreenshot(const QString& serial) override;
     void requestReboot(const QString& serial, int mode) override;
+    void forgetPhone(const QString& serial) override;
     void fitGrid() override;
     [[nodiscard]] bool gridOpen() const override;
 

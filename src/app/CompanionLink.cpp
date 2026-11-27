@@ -195,27 +195,40 @@ std::unique_ptr<CompanionChannel> plainCompanionChannel(platform::TcpStream stre
 }
 
 std::shared_ptr<const CompanionApk> CompanionApk::load(const std::filesystem::path& apk,
-                                                       const std::filesystem::path& metadata)
+                                                       const std::filesystem::path& metadata,
+                                                       CompanionApkProblem* problem)
 {
+    const auto note = [problem](CompanionApkProblem what) {
+        if (problem != nullptr) {
+            *problem = what;
+        }
+    };
     std::ifstream file(apk, std::ios::binary | std::ios::ate);
     if (!file) {
+        note(CompanionApkProblem::ApkUnreadable);
         return nullptr;
     }
     const std::streamoff size = file.tellg();
     if (size <= 0) {
+        note(CompanionApkProblem::ApkUnreadable);
         return nullptr;
     }
     std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
     file.seekg(0);
     if (!file.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(size))) {
+        note(CompanionApkProblem::ApkUnreadable);
         return nullptr;
     }
     auto loaded = std::make_shared<CompanionApk>();
     loaded->bytes = std::move(bytes);
-    if (std::ifstream described(metadata, std::ios::binary); described) {
-        const std::string text((std::istreambuf_iterator<char>(described)), std::istreambuf_iterator<char>());
-        loaded->versionCode = bundledVersionCode(text);
+    std::ifstream described(metadata, std::ios::binary);
+    if (!described) {
+        note(CompanionApkProblem::MetadataMissing);
+        return loaded;
     }
+    const std::string text((std::istreambuf_iterator<char>(described)), std::istreambuf_iterator<char>());
+    loaded->versionCode = bundledVersionCode(text);
+    note(loaded->versionCode.has_value() ? CompanionApkProblem::None : CompanionApkProblem::MetadataWithoutVersion);
     return loaded;
 }
 

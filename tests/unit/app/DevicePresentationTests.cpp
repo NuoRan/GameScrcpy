@@ -1,10 +1,13 @@
 #include "DevicePresentation.h"
 
+#include "ConnectionFlow.h"
+
 #include <doctest/doctest.h>
 
 #include <optional>
 
 using gs::adb::DeviceState;
+using gs::app::ConnectionStage;
 using gs::app::DevicePresentation;
 using gs::app::DeviceReach;
 using gs::session::FailureKind;
@@ -74,6 +77,87 @@ TEST_CASE("without a session, adb's state decides")
     CHECK(gone.tone == Tone::Idle);
     CHECK(gone.rank == 4);
     CHECK(gone.stage == -1);
+}
+
+TEST_CASE("R12: a phone adb lists but cannot use shows adb's state instead of not detected")
+{
+    CHECK(gs::app::shownReach(DeviceReach::Offline, true) == DeviceReach::Online);
+    CHECK(gs::app::shownReach(DeviceReach::Offline, false) == DeviceReach::Offline);
+    CHECK(gs::app::shownReach(DeviceReach::Reconnecting, false) == DeviceReach::Reconnecting);
+    CHECK(gs::app::shownReach(DeviceReach::Online, true) == DeviceReach::Online);
+
+    const DevicePresentation notDetected =
+        DevicePresentation::of(SessionPhase::Idle, std::nullopt, DeviceReach::Offline, DeviceState::Device);
+    const DevicePresentation waiting = DevicePresentation::of(
+        SessionPhase::Idle, std::nullopt, gs::app::shownReach(DeviceReach::Offline, true), DeviceState::Unauthorized);
+    CHECK(waiting.tone == Tone::Warn);
+    CHECK(waiting.rank == 3);
+    CHECK(waiting.pill != notDetected.pill);
+    CHECK(waiting.pill ==
+          DevicePresentation::of(SessionPhase::Idle, std::nullopt, DeviceReach::Online, DeviceState::Unauthorized).pill);
+
+    const DevicePresentation offline = DevicePresentation::of(
+        SessionPhase::Idle, std::nullopt, gs::app::shownReach(DeviceReach::Offline, true), DeviceState::Offline);
+    CHECK(offline.tone == Tone::Bad);
+}
+
+TEST_CASE("R12: only a row adb lists as a phone counts as listed, not a demo, capture, AOA or extension row")
+{
+    CHECK(gs::app::listedByAdb(gs::app::RowSources{.listed = true}));
+    CHECK_FALSE(gs::app::listedByAdb(gs::app::RowSources{.listed = false}));
+    CHECK_FALSE(gs::app::listedByAdb(gs::app::RowSources{.listed = true, .demo = true}));
+    CHECK_FALSE(gs::app::listedByAdb(gs::app::RowSources{.listed = true, .aoaOnly = true}));
+    CHECK_FALSE(gs::app::listedByAdb(gs::app::RowSources{.listed = true, .capture = true}));
+    CHECK_FALSE(gs::app::listedByAdb(gs::app::RowSources{.listed = true, .provided = true}));
+    CHECK_FALSE(gs::app::listedByAdb(gs::app::RowSources{.listed = true, .transported = true}));
+    CHECK_FALSE(gs::app::listedByAdb(gs::app::RowSources{.listed = true, .demo = true, .capture = true}));
+}
+
+TEST_CASE("R12: an unauthorized phone that adb still lists waits for the tap that allows this computer")
+{
+    const ConnectionStage waiting = ConnectionStage::of(SessionPhase::Idle, std::nullopt,
+                                                        gs::app::shownReach(DeviceReach::Offline, true),
+                                                        DeviceState::Unauthorized, false);
+    REQUIRE_FALSE(waiting.empty());
+    CHECK(waiting.step == 0);
+    CHECK(waiting.waiting);
+    CHECK_FALSE(waiting.done);
+    CHECK_FALSE(waiting.failed);
+    CHECK(waiting.text == ConnectionStage::of(SessionPhase::Idle, std::nullopt, DeviceReach::Online,
+                                              DeviceState::Unauthorized, false)
+                              .text);
+
+    const ConnectionStage gone = ConnectionStage::of(SessionPhase::Idle, std::nullopt,
+                                                     gs::app::shownReach(DeviceReach::Offline, false),
+                                                     DeviceState::Unauthorized, false);
+    CHECK(gone.empty());
+}
+
+TEST_CASE("R12: a screenshot needs a phone whose control channel is open, and a demo or a capture card never has one")
+{
+    const auto channel = [](bool phone, bool streaming, bool controller, bool appDisplay, bool bulkReady,
+                            bool capability) {
+        return gs::app::ScreenshotChannel{.phone = phone,
+                                          .streaming = streaming,
+                                          .controller = controller,
+                                          .appDisplay = appDisplay,
+                                          .bulkReady = bulkReady,
+                                          .capability = capability};
+    };
+    using gs::app::ScreenshotProblem;
+    CHECK(gs::app::screenshotProblem(channel(true, true, true, false, true, true)) == ScreenshotProblem::None);
+    CHECK(gs::app::screenshotPossible(channel(true, true, true, false, true, true)));
+    CHECK(gs::app::screenshotProblem(channel(false, true, true, false, true, true)) == ScreenshotProblem::NotAPhone);
+    CHECK(gs::app::screenshotProblem(channel(true, false, true, false, true, true)) ==
+          ScreenshotProblem::NotMirroring);
+    CHECK(gs::app::screenshotProblem(channel(true, true, false, false, true, true)) ==
+          ScreenshotProblem::NoControlChannel);
+    CHECK(gs::app::screenshotProblem(channel(true, true, true, true, true, true)) == ScreenshotProblem::AppDisplay);
+    CHECK(gs::app::screenshotProblem(channel(true, true, true, false, false, true)) ==
+          ScreenshotProblem::ChannelNotOpen);
+    CHECK(gs::app::screenshotProblem(channel(true, true, true, false, true, false)) ==
+          ScreenshotProblem::NoCapability);
+    CHECK_FALSE(gs::app::screenshotPossible(channel(false, false, false, false, false, false)));
 }
 
 TEST_CASE("a phone seen only over AOA is ready with its driver, asks for it without one, and follows its session "

@@ -696,8 +696,9 @@ QString profileFormat()
         "- `controls`: `id` (stays the same when the control is renamed; logic reaches it as `controls.<id>`), "
         "`name`, `type`, `anchor` (`topLeft`, `top`, `topRight`, `left`, `center`, `right`, `bottomLeft`, `bottom` "
         "or `bottomRight`), `offset` ([x, y] from the anchor), `enabled`, `when` (a condition on the states for the "
-        "control to work), `inputs` (input slot to key, such as `KeyF`, `Space` or `Mouse.Left`) and the settings of "
-        "its type.\n"
+        "control to work), `inputs` (input slot to key, such as `KeyF`, `Space` or `Mouse.Left`), `defaultFirst` "
+        "(`true` runs the key's own action first, then the logic, while the logic listens to it) and "
+        "the settings of its type.\n"
         "- `vars`: shared states that controls and logic read and change: `id`, `name` and `initial` (true or false, "
         "a number or text).\n\n"
         "## Control types\n\n"
@@ -2240,6 +2241,7 @@ void McpTools::applyDraft(const McpCall& call, Reply reply)
                                       {QStringLiteral("name"), name},
                                       {QStringLiteral("files"), shownFiles},
                                       {QStringLiteral("conflicts"), conflicts},
+                                      {QStringLiteral("fileCount"), static_cast<int>(files.size())},
                                       {QStringLiteral("previewable"), target.startsWith(QStringLiteral("profile:"))},
                                       {QStringLiteral("folder"), m_setup.drafts->convertsToFolder(call.client, target)}}};
     if (!call.confirm && !call.consented) {

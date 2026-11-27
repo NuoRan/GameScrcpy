@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <deque>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -400,7 +401,7 @@ private:
     std::vector<const Node*> m_events;
     std::vector<Insertion> m_insertions;
     std::set<const Node*> m_wrapped;
-    std::string m_member;
+    std::map<const Node*, std::string> m_methodNames;
     bool m_inClass = false;
 };
 
@@ -537,7 +538,6 @@ void Instrumenter::event(const Node* statement)
 void Instrumenter::classPage(const Node* classNode)
 {
     const bool saved = m_inClass;
-    const std::string savedMember = m_member;
     m_inClass = true;
     for (const Node* member : classNode->items) {
         if (member->kind != Kind::ClassMember || !member->has(flag::kMethod) || member->has(flag::kGetter)
@@ -551,10 +551,9 @@ void Instrumenter::classPage(const Node* classNode)
             setupPage(member->value);
             continue;
         }
-        m_member = name;
+        m_methodNames[member->value] = name;
         functionPage(member->value);
     }
-    m_member = savedMember;
     m_inClass = saved;
 }
 
@@ -1038,15 +1037,16 @@ std::string Instrumenter::probeText(std::uint32_t offset, bool async)
 
 std::string Instrumenter::functionName(const Node* function) const
 {
-    if (!m_namedSteps) {
+    if (!m_namedSteps || function == nullptr) {
         return {};
     }
-    std::string name = m_member;
-    if (name.empty() && function != nullptr && function->target != nullptr &&
-        function->target->kind == Kind::Identifier) {
+    std::string name;
+    if (const auto method = m_methodNames.find(function); method != m_methodNames.end()) {
+        name = method->second;
+    } else if (function->target != nullptr && function->target->kind == Kind::Identifier) {
         name = std::string(function->target->text);
     }
-    if (name.empty() || function == nullptr) {
+    if (name.empty()) {
         return {};
     }
     std::string quoted;

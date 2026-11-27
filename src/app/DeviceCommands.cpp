@@ -593,6 +593,13 @@ void addDeviceCommands(CommandTable& table, DeviceCommandHost& host, const UiReq
          .icon = "sliders-horizontal",
          .enabled = [](const DeviceFacts& facts) { return !facts.deviceId.isEmpty(); },
          .run = [request](const DeviceFacts& facts) { request(QStringLiteral("device.settings"), facts.serial); }});
+    add(table, host,
+        {.id = "device.forget",
+         .title = GS_TRANSLATE_NOOP("Commands", "Forget this phone"),
+         .keywords = GS_TRANSLATE_NOOP("Commands", "remove delete forget settings remembered"),
+         .icon = "trash-2",
+         .enabled = [](const DeviceFacts& facts) { return facts.canForget; },
+         .run = [&host](const DeviceFacts& facts) { host.forgetPhone(facts.serial); }});
 }
 
 void addHubCommands(CommandTable& table, DeviceCommandHost& host, const UiRequest& request)

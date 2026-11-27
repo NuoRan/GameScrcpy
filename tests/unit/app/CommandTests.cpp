@@ -153,6 +153,7 @@ public:
     {
         calls.append(QStringLiteral("reboot %1 %2").arg(serial).arg(mode));
     }
+    void forgetPhone(const QString& serial) override { calls.append(QStringLiteral("forget ") + serial); }
 };
 
 }
@@ -324,6 +325,27 @@ TEST_CASE("R12: a phone can connect without mirroring, and a headless session co
     CHECK(commands.isEnabled(QStringLiteral("device.screenOff"), QStringLiteral("B")));
     CHECK(commands.isEnabled(QStringLiteral("device.home"), QStringLiteral("B")) == false);
     CHECK(commands.isEnabled(QStringLiteral("mirror.record"), QStringLiteral("B")) == false);
+}
+
+TEST_CASE("R12: a phone with a remembered record can be forgotten, and forgetting is a command like the rest")
+{
+    FakeHost host;
+    DeviceFacts& phone = host.add(QStringLiteral("A"));
+    phone.canForget = true;
+    Commands commands(host);
+
+    CHECK(commands.title(QStringLiteral("device.connectWithoutWindow"), QStringLiteral("A")) ==
+          QStringLiteral("Connect without mirroring"));
+    CHECK(commands.isEnabled(QStringLiteral("device.forget"), QStringLiteral("A")));
+    CHECK_FALSE(commands.isEnabled(QStringLiteral("device.forget"), QStringLiteral("missing")));
+    CHECK(commands.trigger(QStringLiteral("device.forget"), QStringLiteral("A")));
+    CHECK(host.calls == QStringList{QStringLiteral("forget A")});
+
+    host.calls.clear();
+    host.list.front().canForget = false;
+    CHECK_FALSE(commands.isEnabled(QStringLiteral("device.forget"), QStringLiteral("A")));
+    CHECK_FALSE(commands.trigger(QStringLiteral("device.forget"), QStringLiteral("A")));
+    CHECK(host.calls.isEmpty());
 }
 
 TEST_CASE("toggles report their state and name what they will do")

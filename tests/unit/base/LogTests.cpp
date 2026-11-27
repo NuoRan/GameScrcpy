@@ -95,6 +95,17 @@ TEST_CASE("R11: the sink in use can be read back, so a test can put back the one
     CHECK(gs::log::sink() == nullptr);
 }
 
+TEST_CASE("R12: the minimum level in use can be read back, so a test can put back the one it replaced")
+{
+    const gs::log::Level before = gs::log::minimumLevel();
+    gs::log::setMinimumLevel(gs::log::Level::Warning);
+    CHECK(gs::log::minimumLevel() == gs::log::Level::Warning);
+    gs::log::setMinimumLevel(gs::log::Level::Trace);
+    CHECK(gs::log::minimumLevel() == gs::log::Level::Trace);
+    gs::log::setMinimumLevel(before);
+    CHECK(gs::log::minimumLevel() == before);
+}
+
 TEST_CASE("a log sink receives records from many threads")
 {
     RecordingSink sink;

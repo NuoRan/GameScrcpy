@@ -344,6 +344,42 @@ TEST_CASE("tools/call reaches the tool host and leaves one log line; an unknown 
     CHECK(errorCode(client.ask(rpc(4, QStringLiteral("sampling/createMessage")))) == -32601);
 }
 
+TEST_CASE("R12: a confirmation says how long is left before it counts as refused")
+{
+    Setup setup;
+    setup.turn(true);
+    McpClient client(setup.pipe);
+    setup.approved(client, QStringLiteral("Asker"));
+
+    client.send(rpc(2, QStringLiteral("tools/call"), {{QStringLiteral("name"), QStringLiteral("ask")}}));
+    REQUIRE(gs::test::waitUntil([&setup] { return !setup.server.confirmation().isEmpty(); }));
+    QVariantMap shown = setup.server.confirmation();
+    CHECK(shown.value(QStringLiteral("limitMs")).toLongLong() == 120000);
+    CHECK(shown.value(QStringLiteral("deadlineMs")).toLongLong() == 120000);
+
+    setup.clock.advance(std::chrono::seconds(8));
+    shown = setup.server.confirmation();
+    CHECK(shown.value(QStringLiteral("deadlineMs")).toLongLong() == 112000);
+
+    setup.clock.advance(std::chrono::seconds(200));
+    shown = setup.server.confirmation();
+    CHECK(shown.value(QStringLiteral("deadlineMs")).toLongLong() == 0);
+}
+
+TEST_CASE("R12: a confirmation that is not about a draft has no file count")
+{
+    Setup setup;
+    setup.turn(true);
+    McpClient client(setup.pipe);
+    setup.approved(client, QStringLiteral("Asker"));
+
+    client.send(rpc(2, QStringLiteral("tools/call"), {{QStringLiteral("name"), QStringLiteral("ask")}}));
+    REQUIRE(gs::test::waitUntil([&setup] { return !setup.server.confirmation().isEmpty(); }));
+    const QVariantMap shown = setup.server.confirmation();
+    CHECK_FALSE(shown.contains(QStringLiteral("fileCount")));
+    setup.server.answer(shown.value(QStringLiteral("id")).toULongLong(), true);
+}
+
 TEST_CASE("a question about a change is refused when nobody answers within two minutes")
 {
     Setup setup;

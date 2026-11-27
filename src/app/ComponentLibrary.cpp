@@ -554,10 +554,10 @@ const ComponentEntry* ComponentLibrary::find(const QString& ref) const
 
 QString ComponentLibrary::entryIn(const QString& folder)
 {
-    if (QFileInfo(QDir(folder).filePath(blueprintEntryName())).isFile()) {
-        return blueprintEntryName();
+    if (QFileInfo(QDir(folder).filePath(entryName())).isFile()) {
+        return entryName();
     }
-    return entryName();
+    return blueprintEntryName();
 }
 
 std::filesystem::path ComponentLibrary::folderOf(const QString& ref) const
@@ -719,6 +719,7 @@ QString ComponentLibrary::copyToMine(const QString& ref)
                     read.asset->component.extra = nlohmann::json::object();
                 }
                 read.asset->component.extra["label"] = entry.name.toStdString();
+                read.asset->component.description = entry.description.toStdString();
                 const std::string base = read.asset->component.base;
                 constexpr std::string_view kBasePrefix = "component:";
                 if (base.starts_with(kBasePrefix)) {
@@ -805,6 +806,7 @@ bool ComponentLibrary::remove(const QString& ref)
     } else if (!QFile::moveToTrash(folder)) {
         return false;
     }
+    emit componentRemoved(ref);
     reload();
     return true;
 }
@@ -823,7 +825,8 @@ void ComponentLibrary::reveal(const QString& ref) const
 
 QString ComponentLibrary::install(const std::filesystem::path& source)
 {
-    if (readText(source / toPath(entryName())).isEmpty()) {
+    if (readText(source / toPath(entryName())).isEmpty() &&
+        readText(source / toPath(blueprintEntryName())).isEmpty()) {
         return {};
     }
     const QJsonObject info = QJsonDocument::fromJson(readText(source / kInfoFile).toUtf8()).object();
@@ -982,6 +985,10 @@ bool ComponentLibrary::writeBlueprintInfo(const std::filesystem::path& folder, c
     read.asset->component.description = entry.description.toStdString();
     read.asset->component.icon = entry.icon.toStdString();
     read.asset->component.category = entry.category.toStdString();
+    if (!read.asset->component.extra.is_object()) {
+        read.asset->component.extra = nlohmann::json::object();
+    }
+    read.asset->component.extra["label"] = entry.name.toStdString();
     return !platform::writeFileAtomically(file, bp::writeAsset(*read.asset));
 }
 

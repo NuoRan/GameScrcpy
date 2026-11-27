@@ -136,14 +136,17 @@ TEST_CASE("R12: an encoder that will not encode offers the lower resolution and 
     CHECK(actions[1].changes.front().value == gs::app::settings::Value{std::string("h264")});
 
     failure.code = gs::protocol::ErrorCode::None;
-    CHECK(Fixes::forFailure(failure).empty());
+    for (const FixAction& other : Fixes::forFailure(failure)) {
+        CHECK(other.kind != FixKind::Setting);
+        CHECK(other.changes.empty());
+    }
 
     const std::vector<FixAction> stuck = Fixes::forFailure(failed(FailureKind::VideoStuck));
     CHECK(stuck.size() == 2);
     CHECK(stuck.front().id == QString::fromLatin1(gs::app::kFixLowerResolution));
 }
 
-TEST_CASE("R12: a phone that cannot be reached over WiFi direct offers the adb tunnel, and other failures offer nothing")
+TEST_CASE("R12: a phone that cannot be reached over WiFi direct offers the adb tunnel")
 {
     const std::vector<FixAction> tunnel = Fixes::forFailure(failed(FailureKind::DirectUnreachable));
     REQUIRE(tunnel.size() == 1);
@@ -153,16 +156,74 @@ TEST_CASE("R12: a phone that cannot be reached over WiFi direct offers the adb t
     CHECK(tunnel.front().title.contains(QStringLiteral("adb tunnel")));
 
     CHECK(Fixes::forFailure(failed(FailureKind::DirectNoAddress)).size() == 1);
+}
 
+TEST_CASE("R12: a failure another attempt may cure offers trying again, which is the card's own Mirror command")
+{
+    for (const FailureKind kind : {FailureKind::LaunchFailed, FailureKind::TunnelFailed, FailureKind::ConnectFailed,
+                                   FailureKind::ProtocolError, FailureKind::Timeout, FailureKind::ConnectionLost,
+                                   FailureKind::DisplaySizeUnknown}) {
+        CAPTURE(static_cast<int>(kind));
+        const std::vector<FixAction> actions = Fixes::forFailure(failed(kind));
+        REQUIRE(actions.size() == 1);
+        CHECK(actions.front().kind == FixKind::Retry);
+        CHECK(actions.front().id == QString::fromLatin1(gs::app::kFixRetry));
+        CHECK(actions.front().title.contains(QStringLiteral("Try again")));
+        CHECK(actions.front().changes.empty());
+        CHECK(actions.front().url.isEmpty());
+    }
+
+    SessionFailure ended = failed(FailureKind::ServerEnded);
+    CHECK(Fixes::forFailure(ended).size() == 1);
+    CHECK(Fixes::forFailure(ended).front().kind == FixKind::Retry);
+    ended.code = gs::protocol::ErrorCode::EncoderFailure;
+    CHECK(Fixes::forFailure(ended).front().kind == FixKind::Setting);
+
+    SessionFailure mismatched = failed(FailureKind::HandshakeRejected);
+    CHECK(Fixes::forFailure(mismatched).front().kind == FixKind::Retry);
+    mismatched.code = gs::protocol::ErrorCode::VersionMismatch;
+    CHECK(Fixes::forFailure(mismatched).empty());
+}
+
+TEST_CASE("R12: a server component that cannot be installed is retried, or a missing one sends the user to the download")
+{
+    const std::vector<FixAction> retry = Fixes::forFailure(failed(FailureKind::DeployFailed), true);
+    REQUIRE(retry.size() == 1);
+    CHECK(retry.front().kind == FixKind::Retry);
+    CHECK(retry.front().id == QString::fromLatin1(gs::app::kFixRetry));
+
+    const std::vector<FixAction> download = Fixes::forFailure(failed(FailureKind::DeployFailed), false);
+    REQUIRE(download.size() == 1);
+    CHECK(download.front().kind == FixKind::Download);
+    CHECK(download.front().id == QString::fromLatin1(gs::app::kFixReinstall));
+    CHECK(download.front().title.contains(QStringLiteral("Download")));
+    CHECK(download.front().url == QString::fromLatin1(gs::app::kReinstallPage));
+    CHECK(download.front().changes.empty());
+
+    const QVariantMap shown = download.front().toMap();
+    CHECK(shown.value(QStringLiteral("kind")).toInt() == static_cast<int>(FixKind::Download));
+    CHECK(shown.value(QStringLiteral("url")).toString() == QString::fromLatin1(gs::app::kReinstallPage));
+}
+
+TEST_CASE("R12: a failure another attempt cannot cure offers nothing, and the phone's own state is not one of them")
+{
     for (const FailureKind kind : {FailureKind::AdbUnavailable, FailureKind::DeviceNotFound,
                                    FailureKind::DeviceUnauthorized, FailureKind::DeviceOffline,
-                                   FailureKind::UnsupportedAndroid, FailureKind::ConnectFailed,
-                                   FailureKind::HandshakeRejected, FailureKind::ProtocolError,
-                                   FailureKind::Timeout, FailureKind::ConnectionLost,
-                                   FailureKind::DisplaySizeUnknown, FailureKind::ShellUnreadable}) {
+                                   FailureKind::UnsupportedAndroid, FailureKind::ShellUnreadable}) {
         CAPTURE(static_cast<int>(kind));
         CHECK(Fixes::forFailure(failed(kind)).empty());
     }
+}
+
+TEST_CASE("R12: a phone ready to connect when the server component is missing says so and points at the download")
+{
+    const std::vector<FixAction> page = Fixes::releasePage();
+    REQUIRE(page.size() == 1);
+    CHECK(page.front().kind == FixKind::Download);
+    CHECK(page.front().id == QString::fromLatin1(gs::app::kFixReinstall));
+    CHECK(page.front().url == QString::fromLatin1(gs::app::kReinstallPage));
+    CHECK(page.front().title.contains(QStringLiteral("Download")));
+    CHECK(page.front().changes.empty());
 }
 
 TEST_CASE("R12: only the video codes that name a setting get a fix, and the fix changes that setting alone")

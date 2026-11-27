@@ -86,8 +86,15 @@ public:
     [[nodiscard]] std::filesystem::path folderOf(const QString& ref) const;
     [[nodiscard]] bool extends(const QString& ref, const QString& base) const;
     [[nodiscard]] const std::filesystem::path& mineDirectory() const noexcept { return m_mineDirectory; }
-    [[nodiscard]] static QString entryName() { return QStringLiteral("component.ts"); }
-    [[nodiscard]] static QString blueprintEntryName() { return QStringLiteral("component.gsbp"); }
+    [[nodiscard]] static QString entryName()
+    {
+        return QString::fromLatin1(kComponentEntry.data(), static_cast<qsizetype>(kComponentEntry.size()));
+    }
+    [[nodiscard]] static QString blueprintEntryName()
+    {
+        return QString::fromLatin1(kComponentBlueprintEntry.data(),
+                                   static_cast<qsizetype>(kComponentBlueprintEntry.size()));
+    }
     [[nodiscard]] static QString entryIn(const QString& folder);
 
     Q_INVOKABLE QVariantMap info(const QString& ref) const;
@@ -107,6 +114,7 @@ public:
 signals:
     void componentsChanged();
     void componentSaved(const QString& ref);
+    void componentRemoved(const QString& ref);
     void scanProblemChanged();
 
 private:

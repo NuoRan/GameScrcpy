@@ -42,6 +42,15 @@ enum class TaskbarEdge : std::uint8_t { Bottom, Top, Left, Right };
 
 [[nodiscard]] TaskbarEdge taskbarEdge(const QRect& screen, const QRect& work) noexcept;
 
+struct TrayScreen {
+    QRect geometry;
+    qreal ratio = 1;
+
+    friend bool operator==(const TrayScreen&, const TrayScreen&) = default;
+};
+
+[[nodiscard]] QPoint trayAnchorPoint(const QPoint& native, const std::vector<TrayScreen>& screens) noexcept;
+
 [[nodiscard]] QPoint trayMenuSpot(const QPoint& cursor, const QRect& screen, const QRect& work, const QSize& size) noexcept;
 
 struct TrayMenuPlace {
@@ -63,6 +72,17 @@ enum class QuitStage : std::uint8_t { Running, Closing, WaitingForWindows };
 [[nodiscard]] QuitStage quitStageWhenWindowShown(QuitStage stage) noexcept;
 
 [[nodiscard]] bool quitsWhenLastWindowCloses(QuitStage stage) noexcept;
+
+enum class QuitAnswer : std::uint8_t { LeaveEditing, KeepEditing };
+
+struct QuitAnswerOutcome {
+    QuitStage stage = QuitStage::Running;
+    bool closeWindow = false;
+
+    friend bool operator==(const QuitAnswerOutcome&, const QuitAnswerOutcome&) = default;
+};
+
+[[nodiscard]] QuitAnswerOutcome quitAnswerOutcome(QuitStage stage, QuitAnswer answer) noexcept;
 
 [[nodiscard]] QString closeChoiceName(settings::CloseMainWindow choice);
 

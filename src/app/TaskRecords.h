@@ -23,6 +23,8 @@ class QQmlEngine;
 
 namespace gs::app {
 
+class Trash;
+
 struct TaskRunStep {
     QString name;
     QString file;
@@ -63,6 +65,19 @@ struct TaskRetention {
     QString mode = QStringLiteral("days");
     int days = 30;
     int count = 100;
+};
+
+struct TaskRecordsClear {
+    struct Kept {
+        TaskRunRecord run;
+        QString trashId;
+    };
+
+    std::vector<Kept> runs;
+    QString problem;
+
+    [[nodiscard]] bool ok() const noexcept { return problem.isEmpty(); }
+    [[nodiscard]] bool empty() const noexcept { return runs.empty(); }
 };
 
 class TaskRunRecordsModel final : public QAbstractListModel
@@ -176,6 +191,8 @@ public:
     static TaskRecords* create(QQmlEngine* qmlEngine, QJSEngine* jsEngine);
     [[nodiscard]] static TaskRecords* instance() noexcept;
 
+    void setTrash(Trash* trash);
+
     [[nodiscard]] TaskRunRecordsModel* runs() { return &m_runsModel; }
     [[nodiscard]] TaskStepsModel* steps() { return &m_stepsModel; }
     [[nodiscard]] QString keepProblem() const { return m_keepProblem; }
@@ -202,7 +219,10 @@ public:
     Q_INVOKABLE void openRun(const QString& runId);
     Q_INVOKABLE QVariantMap summaryOf(const QString& runId) const;
 
-    void addLegacy(const QVariantList& history);
+    [[nodiscard]] TaskRecordsClear keepRuns(const QString& task);
+    [[nodiscard]] QString restoreRuns(const TaskRecordsClear& kept);
+
+    void migrateLegacy(const QVariantList& history);
 
 signals:
     void keepProblemChanged();
@@ -217,6 +237,7 @@ private:
     [[nodiscard]] std::filesystem::path runFolder(const QString& task, const QString& runId) const;
     [[nodiscard]] bool writeRun(const Summary& summary) const;
     [[nodiscard]] std::optional<Summary> readRun(const std::filesystem::path& folder) const;
+    [[nodiscard]] std::filesystem::path migrationMark() const;
     void reload();
     void publish();
     void setProblem(QString text);
@@ -229,6 +250,7 @@ private:
     std::vector<Summary> m_runs;
     std::set<QString> m_live;
     quint64 m_lastRun = 0;
+    Trash* m_trash = nullptr;
     TaskRunRecordsModel m_runsModel;
     TaskStepsModel m_stepsModel;
 };

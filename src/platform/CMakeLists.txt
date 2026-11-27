@@ -8,6 +8,7 @@ add_library(gs_platform STATIC
     include/gs/platform/Credentials.h
     include/gs/platform/Crypto.h
     include/gs/platform/Cursor.h
+    include/gs/platform/Diagnostics.h
     include/gs/platform/Foreground.h
     include/gs/platform/InputCapture.h
     include/gs/platform/KeyboardLayout.h
@@ -28,6 +29,7 @@ add_library(gs_platform STATIC
     src/Credentials.cpp
     src/Crypto.cpp
     src/Cursor.cpp
+    src/Diagnostics.cpp
     src/Foreground.cpp
     src/InputCapture.cpp
     src/KeyboardLayout.cpp

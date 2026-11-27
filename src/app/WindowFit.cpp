@@ -6,8 +6,31 @@ namespace gs::app {
 
 namespace {
 
-constexpr int kGripWidth = 120;
-constexpr int kGripHeight = 32;
+constexpr int kTitleHeight = 32;
+
+qint64 areaOf(const QRect& rect)
+{
+    return static_cast<qint64>(rect.width()) * static_cast<qint64>(rect.height());
+}
+
+const QRect& screenSavedOn(const settings::WindowPlacement& saved, QSize size, const QList<QRect>& screens)
+{
+    const QPoint corner(saved.x, saved.y);
+    const QRect window(corner, size);
+    const QRect* best = nullptr;
+    qint64 most = 0;
+    for (const QRect& screen : screens) {
+        if (screen.contains(corner)) {
+            return screen;
+        }
+        const qint64 overlap = areaOf(window.intersected(screen));
+        if (overlap > most) {
+            most = overlap;
+            best = &screen;
+        }
+    }
+    return best != nullptr ? *best : screens.front();
+}
 
 }
 
@@ -27,17 +50,18 @@ QRect fitWindow(const settings::WindowPlacement& saved, const QList<QRect>& scre
         return {QPoint(saved.x, saved.y), size.expandedTo(minimum)};
     }
     if (placed) {
-        const QRect grip(saved.x, saved.y, size.width(), kGripHeight);
+        const QRect window(saved.x, saved.y, size.width(), size.height());
+        const QRect title(saved.x, saved.y, size.width(), kTitleHeight);
         for (const QRect& screen : screens) {
-            const QRect reachable = grip.intersected(screen);
-            if (reachable.width() >= kGripWidth && reachable.height() >= kGripHeight) {
-                return {QPoint(saved.x, saved.y), size.boundedTo(screen.size()).expandedTo(minimum)};
+            if (!screen.contains(title) || areaOf(window.intersected(screen)) * 2 < areaOf(window)) {
+                continue;
             }
+            return {QPoint(saved.x, saved.y), size.boundedTo(screen.size()).expandedTo(minimum)};
         }
     }
-    const QRect& primary = screens.front();
-    size = size.boundedTo(primary.size()).expandedTo(minimum);
-    return {primary.x() + (primary.width() - size.width()) / 2, primary.y() + (primary.height() - size.height()) / 2,
+    const QRect& home = placed ? screenSavedOn(saved, size, screens) : screens.front();
+    size = size.boundedTo(home.size()).expandedTo(minimum);
+    return {home.x() + (home.width() - size.width()) / 2, home.y() + (home.height() - size.height()) / 2,
             size.width(), size.height()};
 }
 

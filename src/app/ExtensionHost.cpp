@@ -639,7 +639,7 @@ QVariantMap describe(const std::optional<ext::Manifest>& found, const QString& l
 {
     static const ext::Manifest blank{};
     const ext::Manifest& manifest = found ? *found : blank;
-    QStringList authors;
+    QVariantList authors;
     for (const std::string& author : manifest.authors) {
         authors.append(QString::fromStdString(author));
     }
@@ -3184,7 +3184,17 @@ void ExtensionHost::load(const Extension& extension)
     };
     for (std::size_t index = 0; index < manifest.contributes.components.size(); ++index) {
         const ext::ComponentContribution& contribution = manifest.contributes.components[index];
-        contribute("components", "component.ts", index, contribution.name, contribution.folder, m_componentSources);
+        const fs::path folder = extension.directory / pathOf(contribution.folder);
+        std::error_code error;
+        if (fs::is_regular_file(folder / pathOf(kComponentEntry), error) ||
+            fs::is_regular_file(folder / pathOf(kComponentBlueprintEntry), error)) {
+            m_componentSources.push_back({manifest.id, contribution.name, folder});
+            continue;
+        }
+        report(ext::Code::FileMissing,
+               memberPath(manifest.id) + ".contributes.components[" + std::to_string(index) + "].folder",
+               contribution.folder + "/" + std::string(kComponentEntry) + ", " + contribution.folder + "/" +
+                   std::string(kComponentBlueprintEntry));
     }
     for (std::size_t index = 0; index < manifest.contributes.tasks.size(); ++index) {
         const ext::TaskContribution& contribution = manifest.contributes.tasks[index];

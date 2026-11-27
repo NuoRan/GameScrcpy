@@ -59,6 +59,13 @@ struct TrashPut {
     [[nodiscard]] bool ok() const noexcept { return problem.isEmpty(); }
 };
 
+struct TrashRestore {
+    QString path;
+    QString problem;
+
+    [[nodiscard]] bool ok() const noexcept { return problem.isEmpty() && !path.isEmpty(); }
+};
+
 class Trash final : public QObject
 {
     Q_OBJECT
@@ -90,7 +97,9 @@ public:
 
     void setKeepDays(int days);
     TrashPut keep(const QString& path, const QString& kind, const QString& name, const QString& owner);
+    TrashPut keepQuiet(const QString& path, const QString& kind, const QString& name, const QString& owner);
     Q_INVOKABLE QString restore(const QString& id);
+    [[nodiscard]] TrashRestore putBack(const QString& id);
     Q_INVOKABLE QString empty();
     Q_INVOKABLE void reload();
     Q_INVOKABLE int purge();

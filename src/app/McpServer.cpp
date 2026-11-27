@@ -30,6 +30,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <optional>
 #include <string>
 #include <utility>
@@ -287,6 +288,11 @@ QVariantMap McpServer::confirmation() const
     shown.insert(QStringLiteral("id"), first.call);
     shown.insert(QStringLiteral("client"), first.client);
     shown.insert(QStringLiteral("kind"), first.shown.kind);
+    const Microseconds left = std::max(first.deadline - m_clock.now(), Microseconds{0});
+    shown.insert(QStringLiteral("deadlineMs"),
+                 static_cast<qint64>(std::chrono::ceil<std::chrono::milliseconds>(left).count()));
+    shown.insert(QStringLiteral("limitMs"),
+                 static_cast<qint64>(std::chrono::ceil<std::chrono::milliseconds>(kAnswerLimit).count()));
     return shown;
 }
 

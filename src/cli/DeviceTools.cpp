@@ -59,7 +59,7 @@ constexpr std::string_view kDeviceUsage =
     "       gs device logcat [--serial <serial>] [--json]\n"
     "       gs device battery [--serial <serial>] [--json]\n";
 
-constexpr std::size_t kMostScreenshotBytes = std::size_t{64} << 20U;
+constexpr std::size_t kMostCommandOutput = std::size_t{64} << 20U;
 constexpr std::uint32_t kVideoBitrate = 8'000'000;
 constexpr std::uint32_t kAudioBitrate = 128'000;
 
@@ -244,6 +244,7 @@ int reportUsage(bool json)
     if (json) {
         printJson(Json{{"ok", false}, {"error", {{"code", "usage"}, {"message", "the command line is not understood"}}},
                        {"usage", kDeviceUsage}});
+        return kUsage;
     }
     writeTo(Stream::Error, kDeviceUsage);
     return kUsage;
@@ -253,6 +254,7 @@ int reportFail(bool json, const Fail& fail)
 {
     if (json) {
         printJson(Json{{"ok", false}, {"error", {{"code", fail.code}, {"message", fail.message}}}});
+        return kProblems;
     }
     writeTo(Stream::Error, "gs device: " + fail.message + "\n");
     return kProblems;
@@ -587,7 +589,7 @@ int takeShot(const Options& options)
     std::string err;
     int exitCode = -1;
     if (const std::optional<Fail> problem =
-            streamShell(ready.adb, ready.serial, "screencap -p", kMostScreenshotBytes, shot, err, exitCode)) {
+            streamShell(ready.adb, ready.serial, "screencap -p", kMostCommandOutput, shot, err, exitCode)) {
         return reportFail(options.json, *problem);
     }
     if (exitCode != 0) {
@@ -630,7 +632,9 @@ int logcat(const Options& options)
     };
     g_interrupt.store(&interrupt);
     SetConsoleCtrlHandler(&onBreak, TRUE);
+    std::string kept;
     std::size_t lines = 0;
+    bool tooLong = false;
     bool ended = false;
     while (!stopped.load()) {
         const std::optional<adb::ShellPacket> packet = process->read();
@@ -639,8 +643,17 @@ int logcat(const Options& options)
             break;
         }
         if (static_cast<adb::ShellPacketId>(packet->id) == adb::ShellPacketId::Stdout) {
-            printText(std::string_view(reinterpret_cast<const char*>(packet->data.data()), packet->data.size()));
-            ++lines;
+            const std::string_view text(reinterpret_cast<const char*>(packet->data.data()), packet->data.size());
+            lines += static_cast<std::size_t>(std::ranges::count(text, '\n'));
+            if (options.json) {
+                if (kept.size() + text.size() > kMostCommandOutput) {
+                    tooLong = true;
+                    break;
+                }
+                kept.append(text);
+            } else {
+                printText(text);
+            }
         } else if (static_cast<adb::ShellPacketId>(packet->id) == adb::ShellPacketId::Exit) {
             ended = true;
             break;
@@ -651,10 +664,25 @@ int logcat(const Options& options)
     SetConsoleCtrlHandler(&onBreak, FALSE);
     process->interrupt();
     if (ended && !stopped.load()) {
-        return reportFail(options.json, {"logcat-ended", "logcat ended by itself"});
+        if (!options.json) {
+            return reportFail(false, {"logcat-ended", "logcat ended by itself"});
+        }
+        printJson(Json{{"ok", false},
+                       {"serial", ready.serial},
+                       {"error", {{"code", "logcat-ended"}, {"message", "logcat ended by itself"}}},
+                       {"lines", lines},
+                       {"log", std::move(kept)}});
+        return kProblems;
+    }
+    if (tooLong) {
+        return reportFail(options.json,
+                          {"logcat-too-long", std::format("logcat wrote more than {} MB, which is more than one JSON "
+                                                          "object can hold; pipe it through gs device shell with a "
+                                                          "filter instead",
+                                                          kMostCommandOutput >> 20U)});
     }
     if (options.json) {
-        printJson(Json{{"ok", true}, {"serial", ready.serial}, {"lines", lines}});
+        printJson(Json{{"ok", true}, {"serial", ready.serial}, {"lines", lines}, {"log", std::move(kept)}});
     }
     return kSuccess;
 }
@@ -664,26 +692,16 @@ struct SessionRun {
     fs::path file;
 };
 
-struct RecordingPlan {
-    fs::path folder;
-    fs::path file;
-};
-
-RecordingPlan planRecording(const fs::path& asked)
+fs::path recordingFolder(const fs::path& asked)
 {
     const std::wstring extension = asked.extension().wstring();
-    const std::wstring recording = pathOf(record::kRecordingExtension).wstring();
-    RecordingPlan plan;
-    if (extension == recording) {
-        plan.folder = asked;
-        plan.file = asked;
-        plan.file.replace_extension(L".mp4");
-        return plan;
+    if (extension == pathOf(record::kRecordingExtension).wstring()) {
+        return asked;
     }
-    plan.file = extension == L".mp4" ? asked : fs::path(asked.native() + L".mp4");
-    plan.folder = plan.file;
-    plan.folder.replace_extension(pathOf(record::kRecordingExtension));
-    return plan;
+    const fs::path video = extension == L".mp4" ? asked : fs::path(asked.native() + L".mp4");
+    fs::path folder = video;
+    folder.replace_extension(pathOf(record::kRecordingExtension));
+    return folder;
 }
 
 class RunListener final : public session::SessionListener
@@ -777,18 +795,17 @@ int runDeviceSession(const Options& options, const adb::AdbClient& adb, const st
     }
 
     std::shared_ptr<record::Recorder> recorder;
-    RecordingPlan plan;
+    fs::path plan;
     if (run.record) {
-        plan = planRecording(run.file);
-        if (fs::exists(plan.folder, error)) {
-            return reportFail(options.json,
-                              {"recording-exists", "the folder " + utf8(plan.folder) + " exists already"});
+        plan = recordingFolder(run.file);
+        if (fs::exists(plan, error)) {
+            return reportFail(options.json, {"recording-exists", "the folder " + utf8(plan) + " exists already"});
         }
         const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
                              std::chrono::system_clock::now().time_since_epoch())
                              .count();
         auto made = record::Recorder::start(record::RecorderOptions{
-            .folder = plan.folder, .device = script::DeviceInfo{.model = serial}, .startedAtMs = now});
+            .folder = plan, .device = script::DeviceInfo{.model = serial}, .startedAtMs = now});
         if (!made) {
             return reportFail(options.json, {"recording-failed", made.error().text});
         }
@@ -827,9 +844,6 @@ int runDeviceSession(const Options& options, const adb::AdbClient& adb, const st
     const bool stopped = live.waitStopped(std::chrono::seconds(5));
     SetConsoleCtrlHandler(&onBreak, FALSE);
     g_interrupt.store(nullptr);
-    if (!stopped) {
-        writeTo(Stream::Error, "gs device: the session did not stop within 5 seconds\n");
-    }
 
     const std::string failure = listener.failure();
     std::optional<record::RecorderSummary> summary;
@@ -837,67 +851,75 @@ int runDeviceSession(const Options& options, const adb::AdbClient& adb, const st
         summary = recorder->stop();
         recorder.reset();
     }
-    if (!failure.empty() && (!summary || summary->durationMs == 0)) {
-        return reportFail(options.json, {"session-failed", failure});
+    const bool keptSomething = summary && recordingKeepsSomething(*summary);
+    if (summary) {
+        removeEmptyRecording(plan, *summary);
     }
     std::vector<record::ExportedVideo> exported;
     std::string exportProblem;
-    if (summary) {
-        auto files = record::exportMp4(plan.folder);
+    if (keptSomething) {
+        auto files = record::exportMp4(plan);
         if (files) {
             exported = std::move(*files);
         } else {
             exportProblem = files.error();
         }
     }
-    if (!exportProblem.empty() && failure.empty()) {
-        return reportFail(options.json, {"export-failed", exportProblem});
-    }
     Json recording = Json::object();
-    if (summary) {
+    if (keptSomething) {
         Json parts = Json::array();
         for (const record::ExportedVideo& part : exported) {
             parts.push_back(utf8(part.file));
         }
-        recording = {{"folder", utf8(plan.folder)},
-                     {"file", utf8(plan.file)},
+        recording = {{"folder", utf8(plan)},
                      {"durationMs", summary->durationMs},
                      {"video", summary->video},
                      {"audio", summary->audio},
                      {"videos", std::move(parts)}};
-    }
-    std::string message = failure;
-    if (!exportProblem.empty()) {
-        if (!message.empty()) {
-            message += "; ";
+        if (!exported.empty()) {
+            recording["file"] = utf8(exported.front().file);
         }
-        message += "the part that was recorded could not be exported: " + exportProblem;
     }
-    const bool refused = listener.refused();
-    if (message.empty() && refused) {
-        message = "the phone refused something during the session";
-    }
-    const bool ok = message.empty();
+    SessionEnd outcome;
+    outcome.recordedSomething = keptSomething;
+    outcome.exportedVideo = !exported.empty();
+    outcome.exportProblem = exportProblem;
+    outcome.failure = failure;
+    outcome.refused = listener.refused();
+    outcome.stoppedInTime = stopped;
+    outcome.recordAsked = run.record;
+    const SessionReport result = reportOfSession(outcome);
+    const bool ok = result.ok();
     if (options.json) {
         Json report{{"ok", ok}, {"serial", serial}, {"streamed", listener.streamed()}};
         if (!ok) {
-            report["error"] = {{"code", failure.empty() ? "session-refused" : "session-failed"}, {"message", message}};
+            report["error"] = {{"code", result.code}, {"message", result.message}};
         }
-        if (summary) {
+        if (!result.warning.empty()) {
+            report["warning"] = result.warning;
+        }
+        if (result.keep) {
             report["recording"] = std::move(recording);
         }
         printJson(report);
     } else {
-        if (summary) {
-            printText("recorded " + utf8(plan.file) + "\n");
-            for (const record::ExportedVideo& part : exported) {
-                printText("wrote " + utf8(part.file) + "\n");
+        if (result.keep) {
+            if (result.wroteVideo) {
+                printText("recorded " + utf8(exported.front().file) + "\n");
+                for (std::size_t index = 1; index < exported.size(); ++index) {
+                    printText("wrote " + utf8(exported[index].file) + "\n");
+                }
+            } else {
+                printText("kept the recording in " + utf8(plan) + ", without making a video\n");
             }
-        } else {
+        } else if (!run.record) {
             printText("connected to " + serial + ", not mirroring\n");
         }
+        if (!result.warning.empty()) {
+            writeTo(Stream::Error, "gs device: " + result.warning + "\n");
+        }
         if (!ok) {
-            writeTo(Stream::Error, "gs device: " + message + "\n");
+            writeTo(Stream::Error, "gs device: " + result.message + "\n");
         }
     }
     return ok ? kSuccess : kProblems;
@@ -967,6 +989,55 @@ int dispatch(const Options& options)
     return reportUsage(options.json);
 }
 
+}
+
+bool recordingKeepsSomething(const record::RecorderSummary& recording) noexcept
+{
+    return recording.video || recording.audio || recording.events > 0 || recording.operations > 0;
+}
+
+void removeEmptyRecording(const std::filesystem::path& folder, const record::RecorderSummary& recording)
+{
+    if (recordingKeepsSomething(recording)) {
+        return;
+    }
+    std::error_code ignored;
+    std::filesystem::remove_all(folder, ignored);
+}
+
+SessionReport reportOfSession(const SessionEnd& end)
+{
+    SessionReport report;
+    report.keep = end.recordedSomething;
+    report.wroteVideo = end.exportedVideo;
+    const auto add = [&report](std::string_view text) {
+        if (!report.message.empty()) {
+            report.message += "; ";
+        }
+        report.message += text;
+    };
+    if (!end.failure.empty()) {
+        add(end.failure);
+        report.code = "session-failed";
+    }
+    if (!end.exportProblem.empty()) {
+        add("what was recorded could not be exported: " + end.exportProblem);
+        if (report.code.empty()) {
+            report.code = "export-failed";
+        }
+    }
+    if (report.message.empty() && end.refused) {
+        add("the phone refused something during the session");
+        report.code = "session-refused";
+    }
+    if (report.message.empty() && end.recordAsked && !end.recordedSomething) {
+        add("nothing was recorded, so the recording folder is removed");
+        report.code = "nothing-recorded";
+    }
+    if (!end.stoppedInTime) {
+        report.warning = "the session did not stop within 5 seconds";
+    }
+    return report;
 }
 
 int runDeviceCommand(const std::vector<std::wstring_view>& args)

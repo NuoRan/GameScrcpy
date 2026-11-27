@@ -1,5 +1,7 @@
 #pragma once
 
+#include "DraftUndo.h"
+
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -29,6 +31,7 @@ struct AiDraftSnapshot {
     QString afterProfile;
     std::map<QString, QString> before;
     std::vector<AiDraftFile> files;
+    DraftUndo undo;
 };
 
 class AiDraftStore : public QObject
@@ -44,6 +47,11 @@ public:
     [[nodiscard]] virtual std::vector<AiDraftFile> diff(const QString& target) const = 0;
     [[nodiscard]] virtual QString fileDiff(const QString& target, const QString& path) const = 0;
     virtual bool apply(const QString& target, QString& problem) = 0;
+    virtual bool apply(const QString& target, QString& problem, DraftUndo* undo)
+    {
+        static_cast<void>(undo);
+        return apply(target, problem);
+    }
     virtual void discard(const QString& target) = 0;
 
     [[nodiscard]] virtual std::optional<AiDraftSnapshot> snapshot(const QString& target) const
@@ -54,9 +62,14 @@ public:
 
     virtual bool restore(const AiDraftSnapshot& snapshot, QString& problem)
     {
-        static_cast<void>(snapshot);
-        problem.clear();
-        return false;
+        problem = draftRestore(snapshot.undo);
+        return problem.isEmpty();
+    }
+
+    [[nodiscard]] virtual std::optional<DraftUndo> appliedUndo(const QString& target)
+    {
+        static_cast<void>(target);
+        return std::nullopt;
     }
 
     [[nodiscard]] QVariantMap changePreview(const QString& target) const;

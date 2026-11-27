@@ -1,5 +1,8 @@
+#include "ProblemText.h"
 #include "TaskLibrary.h"
 #include "TaskRecords.h"
+#include "Trash.h"
+#include "UndoActions.h"
 
 #include <doctest/doctest.h>
 
@@ -7,6 +10,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -19,6 +23,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -27,6 +32,8 @@ using gs::app::TaskLibrary;
 using gs::app::TaskRecords;
 using gs::app::TaskRetention;
 using gs::app::TaskRunStep;
+using gs::app::Trash;
+using gs::app::UndoActions;
 
 namespace {
 
@@ -176,7 +183,8 @@ TEST_CASE("R12: keeping a number of runs drops the oldest of each task")
     CHECK(records.summariesOf(QStringLiteral("check-in")).size() == 1);
 }
 
-TEST_CASE("R12: the old run history file is still read, and clearing a task drops only its own records")
+TEST_CASE("R12: the old run history file is migrated into record folders once, and clearing a task drops only its "
+          "own records")
 {
     QTemporaryDir root;
     REQUIRE(root.isValid());
@@ -195,11 +203,21 @@ TEST_CASE("R12: the old run history file is still read, and clearing a task drop
     REQUIRE(history.size() == 2);
 
     TaskRecords records(pathOf(root));
-    records.addLegacy(history);
+    gs::app::Trash trash(pathOf(root) / "trash");
+    records.setTrash(&trash);
+    records.migrateLegacy(history);
     CHECK(records.summariesOf(QStringLiteral("farm")).size() == 1);
     CHECK(records.summariesOf(QStringLiteral("check-in")).size() == 1);
     CHECK(records.summariesOf(QStringLiteral("farm")).front().toMap().value(QStringLiteral("message")).toString()
               .isEmpty());
+    const QString migrated =
+        records.summariesOf(QStringLiteral("farm")).front().toMap().value(QStringLiteral("runId")).toString();
+    CHECK(migrated.startsWith(QStringLiteral("old-")));
+    CHECK(QFile::exists(QDir(records.folderOf(QStringLiteral("farm")))
+                            .filePath(migrated + QStringLiteral("/run.json"))));
+    records.migrateLegacy(history);
+    CHECK(records.summariesOf(QStringLiteral("farm")).size() == 1);
+    CHECK(records.summariesOf(QStringLiteral("check-in")).size() == 1);
 
     const QString run = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
                                       QStringLiteral("A"), now - 1'000);
@@ -262,4 +280,528 @@ TEST_CASE("R12: an example explains its steps, the pictures it needs and what ea
     REQUIRE(hints.size() == 1);
     CHECK(hints.front().toMap().value(QStringLiteral("name")).toString() == QStringLiteral("app"));
     CHECK(hints.front().toMap().value(QStringLiteral("hint")).toString() == QStringLiteral("The package to open."));
+}
+
+TEST_CASE("R12: clearing a task's records moves their folders to Recently deleted, and undo puts the folder, "
+          "run.json and the list back")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QDir base(root.path());
+    UndoActions undo;
+    Trash trash(pathOf(root) / "trash", Trash::kDefaultKeepDays, &undo);
+    TaskRecords records(pathOf(root));
+    records.setTrash(&trash);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const QString run = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                      QStringLiteral("A"), now - 1'000);
+    REQUIRE_FALSE(run.isEmpty());
+    TaskRunStep step;
+    step.name = QStringLiteral("Only step");
+    step.node = QStringLiteral("n1");
+    step.startedMs = now - 900;
+    REQUIRE(records.step(run, step, smallPicture()));
+    records.end(run, QStringLiteral("done"), {}, {}, {}, {});
+    const QString folder = base.filePath(QStringLiteral("task-records/farm/") + run);
+    REQUIRE(QFile::exists(folder + QStringLiteral("/run.json")));
+
+    CHECK(records.clearTask(QStringLiteral("farm")));
+    CHECK(records.summariesOf(QStringLiteral("farm")).isEmpty());
+    CHECK_FALSE(QFile::exists(folder));
+    REQUIRE(trash.count() == 1);
+    CHECK(trash.entries().front().kind == QStringLiteral("task-records"));
+
+    REQUIRE(undo.count() == 1);
+    CHECK(undo.latest().value(QStringLiteral("kind")).toString() == QStringLiteral("clear-task-history"));
+    CHECK(undo.undo(undo.latest().value(QStringLiteral("id")).toString()).isEmpty());
+    CHECK(QFile::exists(folder + QStringLiteral("/run.json")));
+    CHECK(records.summariesOf(QStringLiteral("farm")).size() == 1);
+    records.openRun(run);
+    REQUIRE(records.steps()->count() == 1);
+    CHECK(records.steps()->stepAt(0).value(QStringLiteral("name")).toString() == QStringLiteral("Only step"));
+}
+
+TEST_CASE("R12: clearing all records moves their folders to Recently deleted, and undo brings every run back")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QDir base(root.path());
+    UndoActions undo;
+    Trash trash(pathOf(root) / "trash", Trash::kDefaultKeepDays, &undo);
+    TaskRecords records(pathOf(root));
+    records.setTrash(&trash);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    QStringList runs;
+    for (const QString& task : {QStringLiteral("farm"), QStringLiteral("check-in")}) {
+        const QString run = records.begin(task, task, QStringLiteral("a"), QStringLiteral("A"), now - 1'000);
+        REQUIRE_FALSE(run.isEmpty());
+        records.end(run, QStringLiteral("done"), {}, {}, {}, {});
+        runs.append(run);
+    }
+    REQUIRE(records.runs()->count() == 2);
+
+    CHECK(records.clearAll());
+    CHECK(records.runs()->count() == 0);
+    REQUIRE(trash.count() == 2);
+
+    REQUIRE(undo.count() == 1);
+    CHECK(undo.undo(undo.latest().value(QStringLiteral("id")).toString()).isEmpty());
+    CHECK(records.runs()->count() == 2);
+    CHECK(QFile::exists(base.filePath(QStringLiteral("task-records/farm/") + runs.front() + QStringLiteral("/run.json"))));
+}
+
+TEST_CASE("R12: a record whose run is still going stays when the records are cleared, and its run.json is written "
+          "when it ends")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    Trash trash(pathOf(root) / "trash");
+    TaskRecords records(pathOf(root));
+    records.setTrash(&trash);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const QString running = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                          QStringLiteral("A"), now - 1'000);
+    REQUIRE_FALSE(running.isEmpty());
+    const QString finished = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                           QStringLiteral("A"), now - 2'000);
+    REQUIRE_FALSE(finished.isEmpty());
+    records.end(finished, QStringLiteral("done"), {}, {}, {}, {});
+
+    CHECK(records.clearTask(QStringLiteral("farm")));
+    const QVariantList left = records.summariesOf(QStringLiteral("farm"));
+    REQUIRE(left.size() == 1);
+    CHECK(left.front().toMap().value(QStringLiteral("runId")).toString() == running);
+    CHECK(trash.count() == 1);
+    records.end(running, QStringLiteral("stopped"), {}, {}, {}, {});
+    CHECK(QFile::exists(QDir(records.folderOf(QStringLiteral("farm"))).filePath(running + QStringLiteral("/run.json"))));
+}
+
+TEST_CASE("R12: a clear that has nowhere to keep the folders changes nothing and says why")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QDir base(root.path());
+    TaskRecords records(pathOf(root));
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const QString run = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                      QStringLiteral("A"), now - 1'000);
+    REQUIRE_FALSE(run.isEmpty());
+    records.end(run, QStringLiteral("done"), {}, {}, {}, {});
+    const QString folder = base.filePath(QStringLiteral("task-records/farm/") + run);
+    REQUIRE(QFile::exists(folder + QStringLiteral("/run.json")));
+
+    CHECK_FALSE(records.clearTask(QStringLiteral("farm")));
+    CHECK(records.summariesOf(QStringLiteral("farm")).size() == 1);
+    CHECK_FALSE(records.keepProblem().isEmpty());
+    CHECK(QFile::exists(folder + QStringLiteral("/run.json")));
+}
+
+TEST_CASE("R12: a cleared folder waits in Recently deleted until its keep days pass, then it goes for good")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QDir base(root.path());
+    Trash trash(pathOf(root) / "trash", 30);
+    TaskRecords records(pathOf(root));
+    records.setTrash(&trash);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const QString run = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                      QStringLiteral("A"), now - 1'000);
+    REQUIRE_FALSE(run.isEmpty());
+    records.end(run, QStringLiteral("done"), {}, {}, {}, {});
+    const QString folder = base.filePath(QStringLiteral("task-records/farm/") + run);
+
+    CHECK(records.clearTask(QStringLiteral("farm")));
+    REQUIRE(trash.count() == 1);
+    const QString kept = QDir(trash.root()).filePath(trash.entries().front().id);
+    CHECK(QFile::exists(kept + QStringLiteral("/item/run.json")));
+    CHECK_FALSE(QFile::exists(folder));
+
+    const QString note = QDir(kept).filePath(QStringLiteral("trash.json"));
+    QFile file(note);
+    REQUIRE(file.open(QIODevice::ReadOnly));
+    QJsonObject info = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    info.insert(QStringLiteral("deletedAt"),
+                QDateTime::currentDateTimeUtc().addDays(-40).toString(Qt::ISODateWithMs));
+    REQUIRE(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    REQUIRE(file.write(QJsonDocument(info).toJson()) > 0);
+    file.close();
+
+    CHECK(trash.purge() == 1);
+    CHECK(trash.count() == 0);
+    CHECK_FALSE(QFile::exists(kept));
+}
+
+TEST_CASE("R12: a run that is both a record and an old history line stays one row once the old history is migrated")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    TaskRecords records(pathOf(root));
+    const qint64 at = QDateTime::currentMSecsSinceEpoch();
+    const QString run = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                      QStringLiteral("A"), at);
+    REQUIRE_FALSE(run.isEmpty());
+    records.end(run, QStringLiteral("done"), {}, {}, {}, {});
+
+    records.migrateLegacy(QVariantList{QVariantMap{{QStringLiteral("task"), QStringLiteral("farm")},
+                                                   {QStringLiteral("name"), QStringLiteral("Farm")},
+                                                   {QStringLiteral("result"), QStringLiteral("done")},
+                                                   {QStringLiteral("whenMs"), at},
+                                                   {QStringLiteral("durationMs"), 0}}});
+    const QVariantList runs = records.summariesOf(QStringLiteral("farm"));
+    REQUIRE(runs.size() == 1);
+    CHECK(runs.front().toMap().value(QStringLiteral("runId")).toString() == run);
+}
+
+TEST_CASE("R12: an old history line becomes a record folder that a restart still reads, and handing it over again "
+          "adds nothing")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const qint64 at = QDateTime::currentMSecsSinceEpoch() - 60'000;
+    const QVariantList history{QVariantMap{{QStringLiteral("task"), QStringLiteral("farm")},
+                                           {QStringLiteral("name"), QStringLiteral("Farm")},
+                                           {QStringLiteral("phone"), QStringLiteral("Demo")},
+                                           {QStringLiteral("result"), QStringLiteral("done")},
+                                           {QStringLiteral("whenMs"), at},
+                                           {QStringLiteral("durationMs"), 4200}}};
+    {
+        TaskRecords records(pathOf(root));
+        records.migrateLegacy(history);
+        REQUIRE(records.summariesOf(QStringLiteral("farm")).size() == 1);
+        CHECK(records.summariesOf(QStringLiteral("farm")).front().toMap().value(QStringLiteral("runId")).toString()
+                  .startsWith(QStringLiteral("old-")));
+    }
+    TaskRecords again(pathOf(root));
+    REQUIRE(again.summariesOf(QStringLiteral("farm")).size() == 1);
+    const QVariantMap row = again.summariesOf(QStringLiteral("farm")).front().toMap();
+    CHECK(row.value(QStringLiteral("startedMs")).toLongLong() == at);
+    CHECK(row.value(QStringLiteral("durationMs")).toLongLong() == 4200);
+    CHECK(row.value(QStringLiteral("result")).toString() == QStringLiteral("done"));
+    again.migrateLegacy(history);
+    CHECK(again.summariesOf(QStringLiteral("farm")).size() == 1);
+    CHECK(QFile::exists(QDir(root.path()).filePath(QStringLiteral("task-records/legacy-migrated.json"))));
+}
+
+TEST_CASE("R12: a task whose records were cleared does not come back from the old history after a restart")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    UndoActions undo;
+    Trash trash(pathOf(root) / "trash", Trash::kDefaultKeepDays, &undo);
+    const qint64 at = QDateTime::currentMSecsSinceEpoch() - 60'000;
+    const QVariantList history{QVariantMap{{QStringLiteral("task"), QStringLiteral("farm")},
+                                           {QStringLiteral("name"), QStringLiteral("Farm")},
+                                           {QStringLiteral("result"), QStringLiteral("done")},
+                                           {QStringLiteral("whenMs"), at},
+                                           {QStringLiteral("durationMs"), 0}}};
+    {
+        TaskRecords records(pathOf(root));
+        records.setTrash(&trash);
+        records.migrateLegacy(history);
+        REQUIRE(records.summariesOf(QStringLiteral("farm")).size() == 1);
+        CHECK(records.clearTask(QStringLiteral("farm")));
+    }
+    TaskRecords again(pathOf(root));
+    CHECK(again.summariesOf(QStringLiteral("farm")).isEmpty());
+    again.migrateLegacy(history);
+    CHECK(again.summariesOf(QStringLiteral("farm")).isEmpty());
+}
+
+TEST_CASE("R12: two tasks with an old history line at the same millisecond get a record each and open their own "
+          "steps")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    TaskRecords records(pathOf(root));
+    const qint64 at = QDateTime::currentMSecsSinceEpoch() - 30'000;
+    records.migrateLegacy(QVariantList{QVariantMap{{QStringLiteral("task"), QStringLiteral("farm")},
+                                                  {QStringLiteral("name"), QStringLiteral("Farm")},
+                                                  {QStringLiteral("result"), QStringLiteral("done")},
+                                                  {QStringLiteral("whenMs"), at},
+                                                  {QStringLiteral("durationMs"), 0}},
+                               QVariantMap{{QStringLiteral("task"), QStringLiteral("check-in")},
+                                           {QStringLiteral("name"), QStringLiteral("Check-in")},
+                                           {QStringLiteral("result"), QStringLiteral("done")},
+                                           {QStringLiteral("whenMs"), at},
+                                           {QStringLiteral("durationMs"), 0}}});
+    REQUIRE(records.summariesOf(QStringLiteral("farm")).size() == 1);
+    REQUIRE(records.summariesOf(QStringLiteral("check-in")).size() == 1);
+    const QString farm = records.summariesOf(QStringLiteral("farm")).front()
+                             .toMap()
+                             .value(QStringLiteral("runId"))
+                             .toString();
+    const QString check = records.summariesOf(QStringLiteral("check-in")).front()
+                              .toMap()
+                              .value(QStringLiteral("runId"))
+                              .toString();
+    CHECK(farm != check);
+    CHECK(check == farm + QStringLiteral("-2"));
+    CHECK(records.summaryOf(farm).value(QStringLiteral("task")).toString() == QStringLiteral("farm"));
+    CHECK(records.summaryOf(check).value(QStringLiteral("task")).toString() == QStringLiteral("check-in"));
+    CHECK(QFile::exists(QDir(records.folderOf(QStringLiteral("farm")))
+                            .filePath(farm + QStringLiteral("/run.json"))));
+    CHECK(QFile::exists(QDir(records.folderOf(QStringLiteral("check-in")))
+                            .filePath(check + QStringLiteral("/run.json"))));
+}
+
+TEST_CASE("R12: clearing one task and undoing keeps the other task's old runs and brings the cleared ones back")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    UndoActions undo;
+    Trash trash(pathOf(root) / "trash", Trash::kDefaultKeepDays, &undo);
+    TaskRecords records(pathOf(root));
+    records.setTrash(&trash);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const QVariantList history{QVariantMap{{QStringLiteral("task"), QStringLiteral("farm")},
+                                           {QStringLiteral("name"), QStringLiteral("Farm")},
+                                           {QStringLiteral("result"), QStringLiteral("done")},
+                                           {QStringLiteral("whenMs"), now - 90'000},
+                                           {QStringLiteral("durationMs"), 0}},
+                               QVariantMap{{QStringLiteral("task"), QStringLiteral("check-in")},
+                                           {QStringLiteral("name"), QStringLiteral("Check-in")},
+                                           {QStringLiteral("result"), QStringLiteral("done")},
+                                           {QStringLiteral("whenMs"), now - 80'000},
+                                           {QStringLiteral("durationMs"), 0}}};
+    records.migrateLegacy(history);
+    const QString farmOld = records.summariesOf(QStringLiteral("farm")).front()
+                                .toMap()
+                                .value(QStringLiteral("runId"))
+                                .toString();
+    REQUIRE(farmOld.startsWith(QStringLiteral("old-")));
+    const QString farmNew = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                          QStringLiteral("A"), now - 70'000);
+    records.end(farmNew, QStringLiteral("done"), {}, {}, {}, {});
+    const QString checkOld = records.summariesOf(QStringLiteral("check-in")).front()
+                                 .toMap()
+                                 .value(QStringLiteral("runId"))
+                                 .toString();
+    const QString checkNew = records.begin(QStringLiteral("check-in"), QStringLiteral("Check-in"),
+                                           QStringLiteral("a"), QStringLiteral("A"), now - 60'000);
+    records.end(checkNew, QStringLiteral("done"), {}, {}, {}, {});
+    REQUIRE(records.summariesOf(QStringLiteral("farm")).size() == 2);
+    REQUIRE(records.summariesOf(QStringLiteral("check-in")).size() == 2);
+
+    CHECK(records.clearTask(QStringLiteral("farm")));
+    CHECK(records.summariesOf(QStringLiteral("farm")).isEmpty());
+    CHECK(records.summariesOf(QStringLiteral("check-in")).size() == 2);
+    REQUIRE(undo.count() == 1);
+    CHECK(undo.undo(undo.latest().value(QStringLiteral("id")).toString()).isEmpty());
+    CHECK(records.summariesOf(QStringLiteral("farm")).size() == 2);
+    CHECK_FALSE(records.summaryOf(farmOld).isEmpty());
+    CHECK_FALSE(records.summaryOf(farmNew).isEmpty());
+    CHECK_FALSE(records.summaryOf(checkOld).isEmpty());
+    CHECK_FALSE(records.summaryOf(checkNew).isEmpty());
+    CHECK(QFile::exists(QDir(records.folderOf(QStringLiteral("farm")))
+                            .filePath(farmOld + QStringLiteral("/run.json"))));
+}
+
+TEST_CASE("R12: an undo puts a record back where Recently deleted left it, and its steps still open")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QDir base(root.path());
+    UndoActions undo;
+    Trash trash(pathOf(root) / "trash", Trash::kDefaultKeepDays, &undo);
+    TaskRecords records(pathOf(root));
+    records.setTrash(&trash);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    records.migrateLegacy(QVariantList{QVariantMap{{QStringLiteral("task"), QStringLiteral("check-in")},
+                                                  {QStringLiteral("name"), QStringLiteral("Check-in")},
+                                                  {QStringLiteral("result"), QStringLiteral("done")},
+                                                  {QStringLiteral("whenMs"), now - 9'000},
+                                                  {QStringLiteral("durationMs"), 0}}});
+    REQUIRE(records.summariesOf(QStringLiteral("check-in")).size() == 1);
+    const QString run = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                      QStringLiteral("A"), now - 1'000);
+    REQUIRE_FALSE(run.isEmpty());
+    TaskRunStep step;
+    step.name = QStringLiteral("Only step");
+    step.node = QStringLiteral("n1");
+    step.startedMs = now - 900;
+    REQUIRE(records.step(run, step, smallPicture()));
+    records.end(run, QStringLiteral("done"), {}, {}, {}, {});
+    const QString folder = base.filePath(QStringLiteral("task-records/farm/") + run);
+    REQUIRE(QFile::exists(folder + QStringLiteral("/run.json")));
+
+    CHECK(records.clearTask(QStringLiteral("farm")));
+    CHECK_FALSE(QFile::exists(folder));
+    std::error_code made;
+    std::filesystem::create_directories(std::filesystem::path(folder.toStdWString()), made);
+    REQUIRE_FALSE(made);
+
+    REQUIRE(undo.count() == 1);
+    CHECK(undo.undo(undo.latest().value(QStringLiteral("id")).toString()).isEmpty());
+    const QString moved = folder + QStringLiteral(" (2)");
+    REQUIRE(QFile::exists(moved + QStringLiteral("/run.json")));
+    CHECK(records.summariesOf(QStringLiteral("check-in")).size() == 1);
+    records.openRun(run);
+    REQUIRE(records.steps()->count() == 1);
+    CHECK(records.steps()->stepAt(0).value(QStringLiteral("name")).toString() == QStringLiteral("Only step"));
+    {
+        TaskRecords fresh(pathOf(root));
+        fresh.openRun(run);
+        REQUIRE(fresh.steps()->count() == 1);
+        CHECK(fresh.steps()->stepAt(0).value(QStringLiteral("name")).toString() == QStringLiteral("Only step"));
+    }
+
+    CHECK(records.clearTask(QStringLiteral("farm")));
+    CHECK(trash.count() == 1);
+    CHECK_FALSE(QFile::exists(moved));
+    REQUIRE(trash.entries().size() == 1);
+    CHECK(QDir::cleanPath(QDir::fromNativeSeparators(trash.entries().front().originalPath))
+          == QDir::cleanPath(moved));
+}
+
+TEST_CASE("R12: clearing records when only a run still going is left counts as done and records no undo")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    UndoActions undo;
+    Trash trash(pathOf(root) / "trash", Trash::kDefaultKeepDays, &undo);
+    TaskRecords records(pathOf(root));
+    records.setTrash(&trash);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const QString running = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                          QStringLiteral("A"), now - 1'000);
+    REQUIRE_FALSE(running.isEmpty());
+
+    CHECK(records.clearTask(QStringLiteral("farm")));
+    CHECK(records.summariesOf(QStringLiteral("farm")).size() == 1);
+    CHECK(records.keepProblem().isEmpty());
+    CHECK(trash.count() == 0);
+    CHECK(undo.count() == 0);
+    CHECK(records.clearAll());
+    CHECK(undo.count() == 0);
+}
+
+TEST_CASE("R12: a run whose folder is gone no longer blocks clearing the records of its task")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QDir base(root.path());
+    Trash trash(pathOf(root) / "trash");
+    TaskRecords records(pathOf(root));
+    records.setTrash(&trash);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const QString run = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                      QStringLiteral("A"), now - 1'000);
+    REQUIRE_FALSE(run.isEmpty());
+    records.end(run, QStringLiteral("done"), {}, {}, {}, {});
+    const QString folder = base.filePath(QStringLiteral("task-records/farm/") + run);
+    REQUIRE(QFile::exists(folder + QStringLiteral("/run.json")));
+    std::error_code ignored;
+    std::filesystem::remove_all(std::filesystem::path(folder.toStdWString()), ignored);
+    REQUIRE_FALSE(QFile::exists(folder));
+
+    CHECK(records.clearTask(QStringLiteral("farm")));
+    CHECK(records.summariesOf(QStringLiteral("farm")).isEmpty());
+    CHECK(records.keepProblem().isEmpty());
+    CHECK(trash.count() == 0);
+}
+
+TEST_CASE("R12: old runs that cannot all be kept say so and leave no mark, and a later start keeps the rest without "
+          "doubling any")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QDir base(root.path());
+    const qint64 at = QDateTime::currentMSecsSinceEpoch() - 60'000;
+    const QVariantList history{QVariantMap{{QStringLiteral("task"), QStringLiteral("farm")},
+                                           {QStringLiteral("name"), QStringLiteral("Farm")},
+                                           {QStringLiteral("result"), QStringLiteral("done")},
+                                           {QStringLiteral("whenMs"), at},
+                                           {QStringLiteral("durationMs"), 0}},
+                               QVariantMap{{QStringLiteral("task"), QStringLiteral("check-in")},
+                                           {QStringLiteral("name"), QStringLiteral("Check-in")},
+                                           {QStringLiteral("result"), QStringLiteral("done")},
+                                           {QStringLiteral("whenMs"), at + 1'000},
+                                           {QStringLiteral("durationMs"), 0}}};
+    const QString mark = base.filePath(QStringLiteral("task-records/legacy-migrated.json"));
+    REQUIRE(base.mkpath(QStringLiteral("task-records")));
+    std::filesystem::path blocked;
+    {
+        TaskRecords records(pathOf(root));
+        blocked = std::filesystem::path(records.folderOf(QStringLiteral("check-in")).toStdWString());
+        {
+            std::ofstream blocker(blocked, std::ios::binary);
+            REQUIRE(blocker.good());
+        }
+        records.migrateLegacy(history);
+        CHECK(records.summariesOf(QStringLiteral("farm")).size() == 1);
+        CHECK(records.summariesOf(QStringLiteral("check-in")).isEmpty());
+        CHECK(records.keepProblem() == gs::app::ProblemText::of("task-records.migrate-failed").summary);
+        CHECK_FALSE(QFile::exists(mark));
+    }
+    std::error_code removed;
+    REQUIRE(std::filesystem::remove(blocked, removed));
+
+    TaskRecords again(pathOf(root));
+    REQUIRE(again.summariesOf(QStringLiteral("farm")).size() == 1);
+    again.migrateLegacy(history);
+    CHECK(again.summariesOf(QStringLiteral("farm")).size() == 1);
+    CHECK(again.summariesOf(QStringLiteral("check-in")).size() == 1);
+    CHECK(again.keepProblem().isEmpty());
+    CHECK(QFile::exists(mark));
+}
+
+TEST_CASE("R12: old runs whose mark cannot be written are kept, say so, and are not doubled by the next start")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QDir base(root.path());
+    const qint64 at = QDateTime::currentMSecsSinceEpoch() - 60'000;
+    const QVariantList history{QVariantMap{{QStringLiteral("task"), QStringLiteral("farm")},
+                                           {QStringLiteral("name"), QStringLiteral("Farm")},
+                                           {QStringLiteral("result"), QStringLiteral("done")},
+                                           {QStringLiteral("whenMs"), at},
+                                           {QStringLiteral("durationMs"), 0}}};
+    const QString mark = base.filePath(QStringLiteral("task-records/legacy-migrated.json"));
+    REQUIRE(base.mkpath(QStringLiteral("task-records/legacy-migrated.json")));
+    {
+        TaskRecords records(pathOf(root));
+        records.migrateLegacy(history);
+        REQUIRE(records.summariesOf(QStringLiteral("farm")).size() == 1);
+        const QString run = records.summariesOf(QStringLiteral("farm")).front()
+                                .toMap()
+                                .value(QStringLiteral("runId"))
+                                .toString();
+        CHECK(QFile::exists(QDir(records.folderOf(QStringLiteral("farm"))).filePath(run + QStringLiteral("/run.json"))));
+        CHECK(records.keepProblem() == gs::app::ProblemText::of("task-records.migrate-failed").summary);
+    }
+    REQUIRE(QDir(mark).removeRecursively());
+
+    TaskRecords again(pathOf(root));
+    again.migrateLegacy(history);
+    CHECK(again.summariesOf(QStringLiteral("farm")).size() == 1);
+    CHECK(again.keepProblem().isEmpty());
+    CHECK(QFileInfo(mark).isFile());
+}
+
+TEST_CASE("R12: a cleared record that is no longer in Recently deleted is not put back as a row, and the undo says why")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    UndoActions undo;
+    Trash trash(pathOf(root) / "trash", Trash::kDefaultKeepDays, &undo);
+    TaskRecords records(pathOf(root));
+    records.setTrash(&trash);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const QString run = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                      QStringLiteral("A"), now - 1'000);
+    REQUIRE_FALSE(run.isEmpty());
+    records.end(run, QStringLiteral("done"), {}, {}, {}, {});
+
+    REQUIRE(records.clearTask(QStringLiteral("farm")));
+    REQUIRE(trash.count() == 1);
+    const QString kept = QDir(trash.root()).filePath(trash.entries().front().id);
+    REQUIRE(QDir(kept + QStringLiteral("/item")).removeRecursively());
+
+    REQUIRE(undo.count() == 1);
+    CHECK(undo.undo(undo.latest().value(QStringLiteral("id")).toString())
+          == gs::app::ProblemText::of("trash.restore-gone").summary);
+    CHECK(records.summariesOf(QStringLiteral("farm")).isEmpty());
+    CHECK(records.summaryOf(run).isEmpty());
 }

@@ -111,6 +111,7 @@ private:
     QPointer<AppUpdates> m_updates;
     QVariantMap m_pendingUpdate;
     QString m_mcpClient;
+    bool m_unavailableLogged = false;
 };
 
 }

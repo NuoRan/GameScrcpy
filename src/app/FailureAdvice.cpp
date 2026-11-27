@@ -240,70 +240,84 @@ Advice FailureAdvice::forMissingPackage()
 Advice FailureAdvice::forWirelessConnect(const adb::AdbError& error)
 {
     if (error.kind != adb::AdbErrorKind::Rejected) {
-        return {tr("adb did not answer"), tr("Try again once adb is running.")};
+        return {tr("adb did not answer"), tr("Try again once adb is running."), {},
+                QStringLiteral("wireless.adb-unavailable")};
     }
     switch (error.reason) {
     case adb::AdbFailureReason::AuthenticationRequired:
         return {tr("The phone did not accept this computer"),
-                tr("Pair it first: on the phone, Wireless debugging > Pair device with pairing code.")};
+                tr("Pair it first: on the phone, Wireless debugging > Pair device with pairing code."), {},
+                QStringLiteral("wireless.needs-pairing")};
     case adb::AdbFailureReason::NameNotResolved:
         return {tr("No phone can be found at that address"),
                 tr("Enter the IP address and port that the phone's Wireless debugging screen shows, such as "
-                   "192.168.1.5:41234.")};
+                   "192.168.1.5:41234."),
+                {}, QStringLiteral("wireless.not-found")};
     case adb::AdbFailureReason::ConnectionRefused:
         return {tr("The phone refused the connection"),
                 tr("Make sure Wireless debugging is on, and use the IP address and port on its main screen, not "
-                   "those for pairing. Phones before Android 11 need “adb tcpip 5555” over USB first.")};
+                   "those for pairing. Phones before Android 11 need “adb tcpip 5555” over USB first."),
+                {}, QStringLiteral("wireless.refused")};
     case adb::AdbFailureReason::HostUnreachable:
     case adb::AdbFailureReason::ConnectionTimedOut:
         return {tr("No answer from that address"),
                 tr("Check that the phone and this computer are on the same network and that the IP address is "
-                   "current. Some routers keep their devices apart.")};
+                   "current. Some routers keep their devices apart."),
+                {}, QStringLiteral("wireless.no-answer")};
     case adb::AdbFailureReason::AddressNotUnderstood:
-        return {tr("Enter an address"), tr("Such as 192.168.1.5:5555.")};
+        return {tr("Enter an address"), tr("Such as 192.168.1.5:5555."), {}, QStringLiteral("wireless.bad-address")};
     case adb::AdbFailureReason::PairingCodeRejected:
     case adb::AdbFailureReason::PairingServiceUnreachable:
     case adb::AdbFailureReason::Unknown:
         break;
     }
-    return {tr("Could not connect"), tr("Check the address and that Wireless debugging is on, then try again.")};
+    return {tr("Could not connect"), tr("Check the address and that Wireless debugging is on, then try again."), {},
+            QStringLiteral("wireless.refused")};
 }
 
 Advice FailureAdvice::forPairing(const adb::AdbError& error, bool byQrCode)
 {
     if (error.kind != adb::AdbErrorKind::Rejected) {
-        return {tr("adb did not answer"), tr("Try again once adb is running.")};
+        return {tr("adb did not answer"), tr("Try again once adb is running."), {},
+                QStringLiteral("wireless.adb-unavailable")};
     }
     switch (error.reason) {
     case adb::AdbFailureReason::PairingServiceUnreachable:
         return {tr("Could not reach the phone's pairing dialog"),
                 tr("Keep the pairing dialog open on the phone, and make sure the phone and this computer are on "
-                   "the same network.")};
+                   "the same network."),
+                {}, QStringLiteral("pairing.no-dialog")};
     case adb::AdbFailureReason::PairingCodeRejected:
         if (byQrCode) {
-            return {tr("The phone did not accept the QR code"), tr("Scan the code shown here again with the phone.")};
+            return {tr("The phone did not accept the QR code"), tr("Scan the code shown here again with the phone."),
+                    {}, QStringLiteral("pairing.qr-rejected")};
         }
         return {tr("The pairing code was not accepted"),
                 tr("Type the six digits the phone shows now; it shows a new code each time the pairing dialog "
-                   "opens.")};
+                   "opens."),
+                {}, QStringLiteral("pairing.code-rejected")};
     case adb::AdbFailureReason::AddressNotUnderstood:
         return {tr("That address is not valid"),
-                tr("Enter the IP address and port that the pairing dialog shows, such as 192.168.1.5:37123.")};
+                tr("Enter the IP address and port that the pairing dialog shows, such as 192.168.1.5:37123."), {},
+                QStringLiteral("pairing.bad-address")};
     case adb::AdbFailureReason::NameNotResolved:
     case adb::AdbFailureReason::HostUnreachable:
     case adb::AdbFailureReason::ConnectionTimedOut:
         return {tr("No answer from that address"),
                 tr("Check that the phone and this computer are on the same network and that the address is "
-                   "current.")};
+                   "current."),
+                {}, QStringLiteral("pairing.no-answer")};
     case adb::AdbFailureReason::ConnectionRefused:
         return {tr("The phone refused the connection"),
                 tr("Open the pairing dialog on the phone again and use the port it shows, not the one on its main "
-                   "screen.")};
+                   "screen."),
+                {}, QStringLiteral("pairing.refused")};
     case adb::AdbFailureReason::AuthenticationRequired:
     case adb::AdbFailureReason::Unknown:
         break;
     }
-    return {tr("Could not pair"), tr("Open the pairing dialog on the phone again, then retry.")};
+    return {tr("Could not pair"), tr("Open the pairing dialog on the phone again, then retry."), {},
+            QStringLiteral("pairing.refused")};
 }
 
 bool isPartTopic(protocol::NoticeTopic topic) noexcept

@@ -240,6 +240,7 @@ private:
     void ranTool(int row, const AiToolCall& call, McpOutcome outcome);
     void execute(int row);
     void finishTurn();
+    void prunePictures();
     int append(Item item);
     void changed(int row, const QList<int>& roles);
     [[nodiscard]] std::pair<int, int> runAround(int row) const;

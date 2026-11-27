@@ -1,5 +1,7 @@
 #include "TrayMenu.h"
 
+#include <QtMath>
+
 #include <algorithm>
 
 namespace gs::app {
@@ -54,6 +56,21 @@ int fitted(int wanted, int start, int length, int size) noexcept
     return std::clamp(wanted, start, start + length - size);
 }
 
+}
+
+QPoint trayAnchorPoint(const QPoint& native, const std::vector<TrayScreen>& screens) noexcept
+{
+    for (const TrayScreen& each : screens) {
+        const qreal ratio = each.ratio > 0 ? each.ratio : 1;
+        const QSize nativeSize(qRound(each.geometry.width() * ratio), qRound(each.geometry.height() * ratio));
+        const QPoint origin = each.geometry.topLeft();
+        if (!QRect(origin, nativeSize).contains(native)) {
+            continue;
+        }
+        const QPoint local = native - origin;
+        return origin + QPoint(qRound(local.x() / ratio), qRound(local.y() / ratio));
+    }
+    return native;
 }
 
 QPoint trayMenuSpot(const QPoint& cursor, const QRect& screen, const QRect& work, const QSize& size) noexcept
@@ -115,6 +132,14 @@ QuitStage quitStageWhenWindowShown(QuitStage stage) noexcept
 bool quitsWhenLastWindowCloses(QuitStage stage) noexcept
 {
     return stage == QuitStage::WaitingForWindows;
+}
+
+QuitAnswerOutcome quitAnswerOutcome(QuitStage stage, QuitAnswer answer) noexcept
+{
+    if (answer == QuitAnswer::KeepEditing) {
+        return {.stage = quitStageWhenWindowShown(stage)};
+    }
+    return {.stage = stage, .closeWindow = stage != QuitStage::Running};
 }
 
 std::optional<settings::CloseMainWindow> closeChoiceFromName(std::string_view name) noexcept

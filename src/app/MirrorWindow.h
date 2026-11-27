@@ -87,7 +87,8 @@ public:
     void setVolume(double volume);
     void setPhoneStatus(const QVariantMap& state);
     void setScreenAsleep(bool asleep);
-    void showToast(const QString& text, const QString& icon, const QString& actionText = {},
+    [[nodiscard]] bool canShowToast() const noexcept;
+    bool showToast(const QString& text, const QString& icon, const QString& actionText = {},
                    const QString& secondActionText = {});
     void showPrompt(quint64 request, const QVariantMap& prompt);
     void withdrawPrompt(quint64 request);
@@ -132,6 +133,7 @@ public:
     [[nodiscard]] QSize pictureChrome() const noexcept;
     void setKeptOnClose(bool kept) noexcept { m_keptOnClose = kept; }
     void setClosingForQuit(bool closing) noexcept { m_closingForQuit = closing; }
+    void closeForQuit();
     void setTypingFollowsPhone(bool on);
     void setFollowWindowSize(bool on);
     void setCompanionQr(const QVariantMap& qr);

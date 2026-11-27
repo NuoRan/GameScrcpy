@@ -173,8 +173,8 @@ gs device battery
 - 全局选项：`--serial <序列号>` 在多台手机里选一台（只连一台时自动用它）；`--json` 时每条命令只输出一个 JSON 对象，出错时也是（`{"ok": false, "error": {"code": …, "message": …}}`），适合别的程序调用。
 - 退出码：0 成功，1 失败，2 命令写错了。
 - 用到的都是 `gs.exe` 旁边的 `adb/adb.exe`（没有就用 `ANDROID_HOME/platform-tools/adb.exe`，或已经在跑的 adb 服务），走 `ANDROID_ADB_SERVER_PORT` 指定的端口；不调用 `dumpsys`、`wm` 这一类要人读的输出。
-- `mirror --no-window` 连上手机但不显示画面：不开视频通道、不录像时手机不编码画面，按 Ctrl+C 结束；带 `--record <文件>` 时同时录像。`record` 带画面与声音，结束时导出 MP4，`--time-limit` 到时自动停。两者都要 `gs.exe` 旁边的 `gs-server.apk`（安装包里自带）。
-- `shot` 用 `screencap -p` 取一张 PNG；`install` 先复制到 `/data/local/tmp`，`pm install -r -t` 之后删掉那份副本；`battery` 读 `/sys/class/power_supply/battery/capacity`。
+- `mirror --no-window` 连上手机但不显示画面：不开视频通道、不录像时手机不编码画面，按 Ctrl+C 结束；带 `--record <文件>` 时同时录像。`record` 带画面与声音，结束时导出 MP4，`--time-limit` 到时自动停。两者都要 `gs.exe` 旁边的 `gs-server.apk`（安装包里自带）。录到了内容却导不出视频时，留下 `<文件>.gsrec` 并在输出里写明位置；什么都没录到时不留下 `.gsrec`，命令算失败（`{"code": "nothing-recorded"}`）。
+- `shot` 用 `screencap -p` 取一张 PNG；`install` 先复制到 `/data/local/tmp`，`pm install -r -t` 之后删掉那份副本；`battery` 读 `/sys/class/power_supply/battery/capacity`。`logcat` 一直打到 Ctrl+C，`--json` 时手机写的行放在那一个对象的 `log` 里。
 - `mirror` 不带 `--no-window` 会报错：`gs.exe` 没有界面，开不了投屏窗口，要画面请用 GameScrcpy。
 
 ## 在 GameScrcpy 里试

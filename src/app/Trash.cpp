@@ -44,6 +44,21 @@ QString makeId(const QString& kind, const QDateTime& at, int serial)
                                           QString::number(serial));
 }
 
+QDateTime readDeletedAt(const QString& text)
+{
+    QDateTime when = QDateTime::fromString(text, Qt::ISODateWithMs);
+    if (!when.isValid()) {
+        when = QDateTime::fromString(text, Qt::ISODate);
+    }
+    if (!when.isValid()) {
+        return when;
+    }
+    if (when.timeSpec() == Qt::LocalTime) {
+        when.setTimeZone(QTimeZone::UTC);
+    }
+    return when;
+}
+
 bool inside(const QString& path, const std::filesystem::path& folder)
 {
     const QString root = QDir::cleanPath(QDir::fromNativeSeparators(pathText(folder)));
@@ -216,6 +231,20 @@ void Trash::setKeepDays(int days)
 TrashPut Trash::keep(const QString& path, const QString& kind, const QString& name,
                      const QString& owner)
 {
+    TrashPut outcome = keepQuiet(path, kind, name, owner);
+    if (outcome.ok()) {
+        if (UndoActions* undo = undoService()) {
+            const QString kept = outcome.id;
+            undo->record(QStringLiteral("delete"), tr("Deleted “%1”").arg(name), [this, kept] {
+                return restore(kept);
+            });
+        }
+    }
+    return outcome;
+}
+
+TrashPut Trash::keepQuiet(const QString& path, const QString& kind, const QString& name, const QString& owner)
+{
     TrashPut outcome;
     const QString clean = QDir::cleanPath(QDir::fromNativeSeparators(path));
     if (clean.isEmpty() || !QFileInfo::exists(clean)) {
@@ -283,31 +312,34 @@ TrashPut Trash::keep(const QString& path, const QString& kind, const QString& na
     setLastProblem({});
     reload();
 
-    if (UndoActions* undo = undoService()) {
-        const QString kept = id;
-        undo->record(QStringLiteral("delete"), tr("Deleted “%1”").arg(name), [this, kept] {
-            return restore(kept);
-        });
-    }
     return outcome;
 }
 
 QString Trash::restore(const QString& id)
 {
+    return putBack(id).problem;
+}
+
+TrashRestore Trash::putBack(const QString& id)
+{
+    TrashRestore outcome;
     const TrashEntry* entry = find(id);
     if (entry == nullptr) {
-        return ProblemText::of("trash.restore-gone").summary;
+        outcome.problem = ProblemText::of("trash.restore-gone").summary;
+        return outcome;
     }
     const std::filesystem::path payload = folderOf(id) / toPath(QString::fromLatin1(kPayloadName));
     if (!std::filesystem::exists(payload) || entry->originalPath.isEmpty()) {
-        return ProblemText::of("trash.restore-gone").summary;
+        outcome.problem = ProblemText::of("trash.restore-gone").summary;
+        return outcome;
     }
     QString target = QDir::cleanPath(QDir::fromNativeSeparators(entry->originalPath));
     if (std::filesystem::exists(toPath(target))) {
         target = freeNeighbour(target);
     }
     if (target.isEmpty()) {
-        return ProblemText::of("trash.restore-failed", {entry->name}).summary;
+        outcome.problem = ProblemText::of("trash.restore-failed", {entry->name}).summary;
+        return outcome;
     }
     std::error_code error;
     std::filesystem::create_directories(toPath(target).parent_path(), error);
@@ -315,13 +347,15 @@ QString Trash::restore(const QString& id)
     if (!moveAcrossVolumes(payload, toPath(target), error)) {
         qWarning("could not put %s back: %s", qUtf8Printable(QDir::toNativeSeparators(target)),
                  error.message().c_str());
-        return ProblemText::of("trash.restore-failed", {entry->name}).summary;
+        outcome.problem = ProblemText::of("trash.restore-failed", {entry->name}).summary;
+        return outcome;
     }
     std::error_code ignored;
     std::filesystem::remove_all(folderOf(id), ignored);
     reload();
     emit restored(target);
-    return {};
+    outcome.path = target;
+    return outcome;
 }
 
 QString Trash::empty()
@@ -396,7 +430,7 @@ bool Trash::readEntry(const std::filesystem::path& folder, TrashEntry& entry) co
     entry.name = info.value(QStringLiteral("name")).toString();
     entry.owner = info.value(QStringLiteral("owner")).toString();
     entry.originalPath = info.value(QStringLiteral("path")).toString();
-    entry.deletedAt = QDateTime::fromString(info.value(QStringLiteral("deletedAt")).toString(), Qt::ISODate);
+    entry.deletedAt = readDeletedAt(info.value(QStringLiteral("deletedAt")).toString());
     if (!entry.deletedAt.isValid()) {
         std::error_code ignored;
         const auto written = std::filesystem::last_write_time(folder, ignored);

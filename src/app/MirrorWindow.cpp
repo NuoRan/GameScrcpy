@@ -1401,14 +1401,20 @@ void MirrorWindow::applyScreenAsleep()
     m_pointer->setScreenAsleep(m_screenAsleep && m_editor == nullptr && !m_noPicture);
 }
 
-void MirrorWindow::showToast(const QString& text, const QString& icon, const QString& actionText,
+bool MirrorWindow::canShowToast() const noexcept
+{
+    return m_overlay != nullptr && isVisible() && !windowStates().testFlag(Qt::WindowMinimized);
+}
+
+bool MirrorWindow::showToast(const QString& text, const QString& icon, const QString& actionText,
                              const QString& secondActionText)
 {
-    if (m_overlay != nullptr) {
-        QMetaObject::invokeMethod(m_overlay.data(), "toast", Q_ARG(QVariant, QVariant(text)),
-                                  Q_ARG(QVariant, QVariant(icon)), Q_ARG(QVariant, QVariant(actionText)),
-                                  Q_ARG(QVariant, QVariant(secondActionText)));
+    if (!canShowToast()) {
+        return false;
     }
+    return QMetaObject::invokeMethod(m_overlay.data(), "toast", Q_ARG(QVariant, QVariant(text)),
+                                     Q_ARG(QVariant, QVariant(icon)), Q_ARG(QVariant, QVariant(actionText)),
+                                     Q_ARG(QVariant, QVariant(secondActionText)));
 }
 
 void MirrorWindow::showPrompt(quint64 request, const QVariantMap& prompt)
@@ -1470,6 +1476,20 @@ void MirrorWindow::clearScriptProgress(const QString& source)
     if (m_overlay != nullptr) {
         QMetaObject::invokeMethod(m_overlay.data(), "clearProgress", Q_ARG(QVariant, QVariant(source)));
     }
+}
+
+void MirrorWindow::closeForQuit()
+{
+    if (!isVisible()) {
+        return;
+    }
+    const bool wasClosingForQuit = m_closingForQuit;
+    m_closingForQuit = true;
+    if (m_overlay != nullptr) {
+        m_overlay->setProperty("closeChosen", true);
+    }
+    close();
+    m_closingForQuit = wasClosingForQuit;
 }
 
 bool MirrorWindow::event(QEvent* event)

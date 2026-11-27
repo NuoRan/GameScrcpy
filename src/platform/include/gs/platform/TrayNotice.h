@@ -7,6 +7,14 @@
 
 namespace gs::platform {
 
+struct TrayMenuAnchor {
+    int x = 0;
+    int y = 0;
+    bool valid = false;
+
+    friend bool operator==(const TrayMenuAnchor&, const TrayMenuAnchor&) = default;
+};
+
 class TrayNotice
 {
 public:
@@ -19,7 +27,7 @@ public:
     bool showIcon();
     void setActivated(std::function<void()> activated);
     void setToolTip(std::wstring text);
-    void setMenuRequested(std::function<void()> requested);
+    void setMenuRequested(std::function<void(TrayMenuAnchor)> requested);
 
     static bool bringForward(std::uintptr_t window);
 

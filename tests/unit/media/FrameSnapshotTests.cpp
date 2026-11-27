@@ -426,6 +426,24 @@ TEST_CASE("R12: a repeated frame still makes a snapshot from the picture already
     CHECK(made == std::vector<std::uint64_t>{1, 2});
 }
 
+TEST_CASE("R12: forget drops the shown snapshot as well as the last frame, so a stopped stream keeps no picture")
+{
+    const FramePtr picture = pictureWithSquare(AV_PIX_FMT_YUV420P, 32, 18, 8, 8);
+    FrameSnapshots snapshots;
+    snapshots.request(true);
+    snapshots.offer(*picture, 10, 1);
+    const std::weak_ptr<const LumaSnapshot> held = snapshots.latest();
+    REQUIRE(!held.expired());
+
+    snapshots.forget();
+
+    CHECK(held.expired());
+    CHECK(snapshots.latest() == nullptr);
+    snapshots.request(true);
+    snapshots.offerUnchanged(30, 1);
+    CHECK(snapshots.latest() == nullptr);
+}
+
 TEST_CASE("R12: a repeated frame with nobody looking costs nothing, and the next request still gets the shown picture")
 {
     const FramePtr picture = pictureWithSquare(AV_PIX_FMT_YUV420P, 32, 18, 8, 8);

@@ -56,6 +56,7 @@ struct DeviceFacts {
     bool systemPanel = false;
     bool screenshot = false;
     bool reboot = false;
+    bool canForget = false;
 };
 
 class DeviceCommandHost
@@ -99,6 +100,7 @@ public:
     virtual void saveScreenshot(const QString&) {}
     virtual void copyScreenshot(const QString&) {}
     virtual void requestReboot(const QString&, int) {}
+    virtual void forgetPhone(const QString&) {}
     virtual void fitGrid() {}
     [[nodiscard]] virtual bool gridOpen() const { return false; }
 };

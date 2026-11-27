@@ -351,6 +351,7 @@ public:
     Q_INVOKABLE void discardDraftPreview(const QString& serial);
     Q_INVOKABLE void closeDraftPreview(const QString& serial);
     bool openDraftPreviewAt(const QString& target, const QString& serial, QString& problem);
+    void showDraftProblem(const QString& problem);
     Q_INVOKABLE void showAssistant(const QString& serial);
     Q_INVOKABLE void showAdbConsole(const QString& serial);
     Q_INVOKABLE bool saveEditingAs(const QString& serial, const QString& name);
@@ -372,6 +373,7 @@ public:
     Q_INVOKABLE QStringList noPictureLimits(const QString& serial = {}) const;
     Q_INVOKABLE bool watchOnly(const QString& serial = {}) const;
     Q_INVOKABLE QString watchOnlyReason(const QString& serial = {}) const;
+    Q_INVOKABLE QString screenshotWhy(const QString& serial = {}) const;
     Q_INVOKABLE QVariantMap phoneDetails(const QString& deviceId) const;
     Q_INVOKABLE QString videoProblem(const QString& deviceId) const;
     Q_INVOKABLE QString openVisionWorkbench(const QString& serial, const QString& profileId);
@@ -748,7 +750,9 @@ private:
     [[nodiscard]] static QString vendorOf(const Row& row);
     [[nodiscard]] static QString guideOf(const Row& row);
     [[nodiscard]] static std::optional<Advice> adviceOf(const Row& row);
+    [[nodiscard]] std::optional<Advice> shippedAdviceOf(const Row& row) const;
     [[nodiscard]] static bool hasCapability(const Row& row, std::uint32_t capability);
+    [[nodiscard]] static ScreenshotChannel screenshotChannelOf(const Row& row) noexcept;
     [[nodiscard]] DeviceFacts factsOf(const Row& row) const;
     [[nodiscard]] static bool screenOffOf(const Row& row);
     [[nodiscard]] static PanelReach panelReachOf(const Row& row);
@@ -756,10 +760,12 @@ private:
     [[nodiscard]] std::shared_ptr<const input::Profile> effectiveProfile(const Row& row) const;
     [[nodiscard]] bool keymapOf(const Row& row) const;
     [[nodiscard]] QString rememberedProfile(const Row& row) const;
+    [[nodiscard]] QString shownProfileOf(const Row& row) const;
     [[nodiscard]] QString profileName(const QString& id) const;
     void libraryProblem(const QString& title, const QString& text);
     [[nodiscard]] bool rowUsesExtension(const Row& row, const QString& extension) const;
     void restoreProfile(Row& row);
+    void restoreProfiles();
     void applyProfile(Row& row);
     [[nodiscard]] std::pair<QString, QString> profileInfoOf(const Row& row) const;
     void tellTasksProfile(const Row& row);
@@ -886,6 +892,7 @@ private:
     void rowChanged(int index);
     void publishCounts();
     [[nodiscard]] QString identityOf(const Row& row) const;
+    [[nodiscard]] std::optional<ForgottenPhone> forgottenRecordOf(const Row& row) const;
     [[nodiscard]] bool carded(const Row& row) const;
     [[nodiscard]] ConnectionStage connectionStageOf(const Row& row) const;
     [[nodiscard]] std::vector<FixAction> fixActionsOf(const Row& row) const;
@@ -990,6 +997,7 @@ private:
     void finishProbe(const QString& captureSerial, bool compare);
     void matcherSuggested(int matcherTicket, const QString& captureSerial, const QString& deviceId, double score);
     [[nodiscard]] static bool isBoxRow(const Row& row) noexcept;
+    [[nodiscard]] static bool listedByAdb(const Row& row) noexcept;
     [[nodiscard]] static bool noPictureOf(const Row& row) noexcept;
     void syncProvided();
     void syncSources();
@@ -1048,6 +1056,7 @@ private:
     bool m_keyHints = true;
     std::unique_ptr<platform::ForegroundWatcher> m_foreground;
     std::unique_ptr<platform::TrayNotice> m_tray;
+    platform::TrayMenuAnchor m_trayAnchor;
     platform::SystemStreamingPower m_streamSystem;
     platform::StreamingPower m_streamPower{m_streamSystem};
     TrayNotices m_notices;

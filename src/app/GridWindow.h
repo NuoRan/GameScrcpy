@@ -73,7 +73,8 @@ public:
     void setAimingControls(const QString& serial, const QList<bool>& aiming, quintptr profile);
     void setActionWheel(const QString& serial, const QVariantMap& wheel);
     void setCrop(const QString& serial, const QRectF& crop);
-    void showToast(const QString& text, const QString& icon);
+    [[nodiscard]] bool canShowToast() const noexcept;
+    bool showToast(const QString& text, const QString& icon);
     void retranslate() { updateTitle(); }
 
 signals:

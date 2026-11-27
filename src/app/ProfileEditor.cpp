@@ -2239,6 +2239,17 @@ bool ProfileEditor::setGamepadPassthrough(bool on)
     return true;
 }
 
+bool ProfileEditor::setPortrait(bool on)
+{
+    input::Profile next = profile();
+    next.meta.orientation = on ? input::Orientation::Portrait : input::Orientation::Landscape;
+    if (next == profile()) {
+        return false;
+    }
+    commit(std::move(next));
+    return true;
+}
+
 bool ProfileEditor::setWhen(const QString& id, const QString& when)
 {
     const auto at = indexOf(id);

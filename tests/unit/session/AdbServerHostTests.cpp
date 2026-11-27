@@ -273,7 +273,7 @@ TEST_CASE("R12: a version that is not a number is an unreadable shell answer, an
         FakeAdbServer adb(device("emulator-5556          device product:p model:m device:d transport_id:4", ""));
         const SessionFailure failure = runUntilFailed(adb::AdbClient(adb.port()));
         CHECK(failure.kind == FailureKind::ShellUnreadable);
-        CHECK(failure.detail.find("unreadable Android API level") != std::string::npos);
+        CHECK(failure.detail == "the phone did not report its Android API level");
     }
 }
 

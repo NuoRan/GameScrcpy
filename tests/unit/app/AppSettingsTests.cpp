@@ -820,6 +820,77 @@ TEST_CASE("ADR-0110: each guided tour is remembered once it is finished or skipp
     }
 }
 
+TEST_CASE("R12: a tour remembers chapter by chapter, and the old whole-tour key still counts as every chapter seen")
+{
+    const TemporaryDirectory directory;
+    {
+        AppSettings settings(directory.path());
+        CHECK_FALSE(settings.tourChapterSeen(QStringLiteral("welcome"), QStringLiteral("Getting started")));
+        CHECK_FALSE(settings.tourChapterSeen(QStringLiteral("welcome"), QStringLiteral("Keys")));
+
+        settings.markTourChapterSeen(QStringLiteral("welcome"), QStringLiteral("Getting started"));
+        CHECK(settings.tourChapterSeen(QStringLiteral("welcome"), QStringLiteral("Getting started")));
+        CHECK_FALSE(settings.tourChapterSeen(QStringLiteral("welcome"), QStringLiteral("Keys")));
+        CHECK_FALSE(settings.tourChapterSeen(QStringLiteral("welcome"), QStringLiteral("Logic")));
+        CHECK_FALSE(settings.tourSeen(QStringLiteral("welcome")));
+        CHECK(settings.toursSeen() == QStringList{QStringLiteral("welcome/Getting started")});
+
+        settings.markTourChapterSeen(QStringLiteral("welcome"), QStringLiteral("Keys"));
+        CHECK(settings.tourChapterSeen(QStringLiteral("welcome"), QStringLiteral("Keys")));
+        CHECK(settings.tourChapterSeen(QStringLiteral("welcome"), QStringLiteral("Getting started")));
+        CHECK_FALSE(settings.tourChapterSeen(QStringLiteral("welcome"), QStringLiteral("More")));
+        CHECK(settings.toursSeen()
+              == QStringList{QStringLiteral("welcome/Getting started"), QStringLiteral("welcome/Keys")});
+
+        settings.resetTourChapter(QStringLiteral("welcome"), QStringLiteral("Keys"));
+        CHECK_FALSE(settings.tourChapterSeen(QStringLiteral("welcome"), QStringLiteral("Keys")));
+        CHECK(settings.tourChapterSeen(QStringLiteral("welcome"), QStringLiteral("Getting started")));
+
+        settings.markTourChapterSeen(QStringLiteral("welcome"), QStringLiteral("Getting started"));
+        CHECK(settings.toursSeen() == QStringList{QStringLiteral("welcome/Getting started")});
+    }
+    {
+        AppSettings settings(directory.path());
+        CHECK(settings.tourChapterSeen(QStringLiteral("welcome"), QStringLiteral("Getting started")));
+        CHECK_FALSE(settings.tourChapterSeen(QStringLiteral("welcome"), QStringLiteral("Keys")));
+    }
+}
+
+TEST_CASE("R12: an old tour entry without a chapter counts as every chapter of that tour being seen")
+{
+    const TemporaryDirectory directory;
+    {
+        std::ofstream out(directory.path() / "settings.json", std::ios::binary | std::ios::trunc);
+        out << R"({"format": "gamescrcpy.settings", "version": 1,
+                   "hints": {"tours": ["welcome"]}})";
+    }
+    AppSettings settings(directory.path());
+    CHECK(settings.tourSeen(QStringLiteral("welcome")));
+    for (const QString& chapter :
+         {QStringLiteral("Getting started"), QStringLiteral("Keys"), QStringLiteral("Logic"),
+          QStringLiteral("More"), QStringLiteral("Done")}) {
+        CHECK(settings.tourChapterSeen(QStringLiteral("welcome"), chapter));
+    }
+    CHECK_FALSE(settings.tourChapterSeen(QStringLiteral("devices"), QStringLiteral("Getting started")));
+    CHECK_FALSE(settings.tourChapterSeen(QStringLiteral("welcome"), QString()));
+    CHECK_FALSE(settings.tourChapterSeen(QStringLiteral("welcome"), QStringLiteral("a/b")));
+    CHECK_FALSE(settings.tourChapterSeen(QString(), QStringLiteral("Keys")));
+}
+
+TEST_CASE("R12: a tour can be marked seen as a whole, and that clears the chapter entries of the same tour")
+{
+    const TemporaryDirectory directory;
+    AppSettings settings(directory.path());
+    settings.markTourChapterSeen(QStringLiteral("welcome"), QStringLiteral("Getting started"));
+    settings.markTourChapterSeen(QStringLiteral("welcome"), QStringLiteral("Keys"));
+    CHECK(settings.toursSeen().size() == 2);
+    settings.markTourChaptersSeen(QStringLiteral("welcome"));
+    CHECK(settings.tourSeen(QStringLiteral("welcome")));
+    CHECK(settings.tourChapterSeen(QStringLiteral("welcome"), QStringLiteral("More")));
+    settings.markTourChaptersSeen(QStringLiteral("welcome"));
+    CHECK(settings.toursSeen() == QStringList{QStringLiteral("welcome")});
+}
+
 TEST_CASE("R11: the whole-app tour comes back after two Later answers and stops asking after that")
 {
     const TemporaryDirectory directory;

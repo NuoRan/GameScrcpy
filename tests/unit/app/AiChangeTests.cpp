@@ -65,15 +65,9 @@ public:
         return u"--- a/"_s + path + u"\n+++ b/"_s + path + u'\n';
     }
 
-    bool apply(const QString&, QString& problem) override
+    bool apply(const QString& target, QString& problem) override
     {
-        if (refuse) {
-            problem = u"The disk is full"_s;
-            return false;
-        }
-        live = after;
-        ++applied;
-        return true;
+        return apply(target, problem, nullptr);
     }
 
     void discard(const QString&) override {}
@@ -85,6 +79,26 @@ public:
                                         .beforeProfile = live,
                                         .afterProfile = after,
                                         .files = diff(target)};
+    }
+
+    bool apply(const QString&, QString& problem, gs::app::DraftUndo* undo) override
+    {
+        if (refuse) {
+            problem = u"The disk is full"_s;
+            return false;
+        }
+        live = after;
+        ++applied;
+        if (undo != nullptr) {
+            *undo = gs::app::DraftUndo{.target = u"profile:shooter"_s,
+                                       .files = {gs::app::DraftUndoFile{.shown = u"profile.json"_s,
+                                                                        .live = {},
+                                                                        .before = kBefore.toUtf8(),
+                                                                        .afterHash = {},
+                                                                        .existedBefore = true,
+                                                                        .existsAfter = true}}};
+        }
+        return true;
     }
 
     bool restore(const gs::app::AiDraftSnapshot& snapshot, QString& problem) override
@@ -214,4 +228,20 @@ TEST_CASE("R12: a draft that could not be applied keeps nothing to undo")
     CHECK_FALSE(drafts.apply(u"profile:shooter"_s).isEmpty());
     CHECK(drafts.lastChange().isEmpty());
     CHECK_FALSE(drafts.canUndoLatestChange(u"profile:shooter"_s));
+}
+
+TEST_CASE("R12: a change whose undo kept nothing is undone once as nothing, not left on offer")
+{
+    gs::test::McpApplication application;
+    PreviewStore store;
+    const QVariantMap kept =
+        store.rememberChange(gs::app::AiDraftSnapshot{.target = u"profile:shooter"_s, .name = u"Shooter"_s});
+    const QString undo = kept.value(u"undo"_s).toString();
+    REQUIRE(!undo.isEmpty());
+    CHECK(store.canUndoChange(undo));
+    CHECK(store.undoChange(undo) == u"This change kept nothing to put back."_s);
+    CHECK(store.undone == 0);
+    CHECK_FALSE(store.canUndoChange(undo));
+    CHECK(store.lastChange().isEmpty());
+    CHECK_FALSE(store.undoChange(undo).isEmpty());
 }

@@ -566,6 +566,7 @@ int main(int argc, char* argv[])
     }
     gs::app::UiStallProbe uiStallProbe;
     uiStallProbe.start();
+    const auto stopStallProbe = qScopeGuard([&uiStallProbe] { uiStallProbe.stop(); });
     gs::base::Reaper reaper;
     gs::base::Reaper::installHost(&reaper);
     const auto drainReaper = qScopeGuard([] {
@@ -609,7 +610,11 @@ int main(int argc, char* argv[])
     gs::platform::Toast toast(L"GameScrcpy.GameScrcpy");
     gs::app::Notifications notifications(settings);
     {
-        const bool ready = toastIdentity && toast.availability() == gs::platform::ToastAvailability::Ready;
+        const gs::platform::ToastAvailability availability = toast.availability();
+        const bool ready = toastIdentity && availability == gs::platform::ToastAvailability::Ready;
+        if (!toastIdentity) {
+            gs::log::info("toast", "windows notifications are unavailable: the application identity is not set up");
+        }
         notifications.useSystem(ready, [&toast](const gs::app::Notice& notice,
                                                 std::function<void(const QString&)> chosen) {
             gs::platform::ToastContent content{.title = notice.title.toStdWString(),
@@ -645,6 +650,7 @@ int main(int argc, char* argv[])
     gs::app::TaskLibrary tasks(data / "tasks");
     tasks.setExamplesFolder((QCoreApplication::applicationDirPath() + u"/tasks"_s).toStdWString());
     gs::app::TaskRecords taskRecords(data);
+    taskRecords.setTrash(&trash);
     gs::app::InputReadGrants inputGrants(data / "input-read.json");
     inputGrants.follow(profiles, tasks);
     gs::app::ComponentLibrary components((QCoreApplication::applicationDirPath() + u"/components"_s).toStdWString(),
@@ -798,6 +804,7 @@ int main(int argc, char* argv[])
     tasks.setKeep([&trash](const QString& path, const QString& name, const QString& owner) {
         return trash.keep(path, QStringLiteral("task"), name, owner).problem;
     });
+    tasks.setProfileLibrary(&profiles);
     components.setKeep([&trash](const QString& path, const QString& name, const QString& owner) {
         return trash.keep(path, QStringLiteral("component"), name, owner).problem;
     });
@@ -910,7 +917,7 @@ int main(int argc, char* argv[])
          .desktop = [&devices](const QString& serial) { devices.openDesktop(serial); }});
     devices.setAppCatalog(&appCatalog);
     const auto detachCatalog = qScopeGuard([&devices] { devices.setAppCatalog(nullptr); });
-    gs::app::WirelessController wireless(adb, settings);
+    gs::app::WirelessController wireless(adb, settings, gs::app::makeNearbyBrowser);
     const auto followKnownPhones = [&devices, &wireless] {
         QStringList serials = devices.onlineSerials();
         for (const gs::app::DeviceFacts& facts : devices.facts()) {
@@ -1172,6 +1179,7 @@ int main(int argc, char* argv[])
     }
 
     int code = QGuiApplication::exec();
+    uiStallProbe.stop();
     if (smokeWatch && SmokeWatch::problems() > 0 && code == EXIT_SUCCESS) {
         code = EXIT_FAILURE;
     }

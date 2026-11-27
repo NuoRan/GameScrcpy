@@ -30,6 +30,7 @@ using gs::app::taskbarEdge;
 using gs::app::TrayCommand;
 using gs::app::TrayCommandKind;
 using gs::app::TrayMenuPlace;
+using gs::app::trayAnchorPoint;
 using gs::app::trayMenuPlace;
 using gs::app::trayMenuSpot;
 using gs::app::TrayPhone;
@@ -162,6 +163,40 @@ TEST_CASE("the tray menu finds the taskbar on the edge the work area gives up")
     CHECK(taskbarEdge(QRect(1920, -200, 2560, 1440), QRect(1920, -200, 2560, 1392)) == TaskbarEdge::Bottom);
 }
 
+TEST_CASE("R12: the tray menu opens at the icon the notification area reported, not at the pointer")
+{
+    const QRect screen(0, 0, 1920, 1080);
+    const QRect work(0, 0, 1920, 1032);
+    const QSize card(300, 400);
+    const int lane = 206;
+
+    const QPoint anchor = trayAnchorPoint(QPoint(1490, 1060), {{.geometry = screen, .ratio = 1}});
+    CHECK(anchor == QPoint(1490, 1060));
+    CHECK(trayMenuPlace(anchor, screen, work, card, lane).card == QPoint(1490, 632));
+
+    const QPoint pointer = QPoint(600, 500);
+    CHECK(pointer != anchor);
+    CHECK(trayMenuPlace(pointer, screen, work, card, lane).card == QPoint(600, 100));
+}
+
+TEST_CASE("R12: a notification area anchor reported in physical pixels lands where the icon is drawn")
+{
+    const QRect screen(0, 0, 1280, 720);
+    const std::vector<gs::app::TrayScreen> doubled{{.geometry = screen, .ratio = 2}};
+
+    CHECK(trayAnchorPoint(QPoint(2400, 1300), doubled) == QPoint(1200, 650));
+    CHECK(trayAnchorPoint(QPoint(0, 0), doubled) == QPoint(0, 0));
+    CHECK(trayAnchorPoint(QPoint(2600, 1300), doubled) == QPoint(2600, 1300));
+
+    const QRect laptop(0, 0, 1536, 864);
+    CHECK(trayAnchorPoint(QPoint(1000, 800), {{.geometry = laptop, .ratio = 1.25}}) == QPoint(800, 640));
+
+    const QRect wide(0, 0, 2560, 1440);
+    const QPoint onIcon = trayAnchorPoint(QPoint(2400, 1300), {{.geometry = wide, .ratio = 2}});
+    CHECK(onIcon == QPoint(1200, 650));
+    CHECK(trayMenuPlace(onIcon, wide, QRect(0, 0, 2560, 1392), QSize(300, 400), 206).card == QPoint(1200, 250));
+}
+
 TEST_CASE("the tray menu opens next to the pointer, away from the taskbar, and stays inside the work area")
 {
     const QRect screen(0, 0, 1920, 1080);
@@ -245,6 +280,39 @@ TEST_CASE("R11: quitting that a window holds back waits for the windows themselv
     CHECK(quitStageWhenWindowShown(QuitStage::WaitingForWindows) == QuitStage::Running);
     CHECK(quitStageWhenWindowShown(QuitStage::Closing) == QuitStage::Closing);
     CHECK(quitStageWhenWindowShown(QuitStage::Running) == QuitStage::Running);
+}
+
+TEST_CASE("R12: answering the window that asks about its changes settles the quit that waits for it")
+{
+    using gs::app::QuitAnswer;
+    using gs::app::QuitAnswerOutcome;
+    using gs::app::QuitStage;
+    using gs::app::quitAnswerOutcome;
+    using gs::app::quitStageAfter;
+    using gs::app::quitsWhenLastWindowCloses;
+
+    CHECK(quitAnswerOutcome(QuitStage::WaitingForWindows, QuitAnswer::LeaveEditing) ==
+          QuitAnswerOutcome{.stage = QuitStage::WaitingForWindows, .closeWindow = true});
+    CHECK(quitAnswerOutcome(QuitStage::WaitingForWindows, QuitAnswer::KeepEditing) ==
+          QuitAnswerOutcome{.stage = QuitStage::Running, .closeWindow = false});
+    CHECK(quitAnswerOutcome(QuitStage::Closing, QuitAnswer::LeaveEditing) ==
+          QuitAnswerOutcome{.stage = QuitStage::Closing, .closeWindow = true});
+    CHECK(quitAnswerOutcome(QuitStage::Running, QuitAnswer::LeaveEditing) ==
+          QuitAnswerOutcome{.stage = QuitStage::Running, .closeWindow = false});
+    CHECK(quitAnswerOutcome(QuitStage::Running, QuitAnswer::KeepEditing) ==
+          QuitAnswerOutcome{.stage = QuitStage::Running, .closeWindow = false});
+
+    const QuitStage waiting = quitStageAfter(QuitStage::Closing, true);
+    CHECK(waiting == QuitStage::WaitingForWindows);
+
+    const QuitAnswerOutcome leave = quitAnswerOutcome(waiting, QuitAnswer::LeaveEditing);
+    CHECK(leave.closeWindow);
+    CHECK(quitsWhenLastWindowCloses(leave.stage));
+    CHECK(quitStageAfter(leave.stage, false) == QuitStage::Running);
+
+    const QuitAnswerOutcome keep = quitAnswerOutcome(waiting, QuitAnswer::KeepEditing);
+    CHECK_FALSE(keep.closeWindow);
+    CHECK_FALSE(quitsWhenLastWindowCloses(keep.stage));
 }
 
 TEST_CASE("R10: the close choice the window asks for is spelled the way the setting stores it")

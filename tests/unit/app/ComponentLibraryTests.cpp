@@ -1,13 +1,17 @@
 #include "ComponentLibrary.h"
 #include "Declarations.h"
+#include "Trash.h"
+#include "UndoActions.h"
 
 #include <gs/bp/Context.h>
 #include <gs/script/ApiFiles.h>
 
 #include <doctest/doctest.h>
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QObject>
@@ -650,6 +654,101 @@ TEST_CASE("R10: a placed component's control information carries the settings of
     CHECK(context->controls[0].settings[1].kind == "toggle");
     CHECK(context->controls[0].settings[1].label == "loud");
     CHECK(context->controls[1].settings.empty());
+}
+
+TEST_CASE("R12: copying an example component writes the name and description it shows into the one file it reads from")
+{
+    QTemporaryDir mine;
+    REQUIRE(mine.isValid());
+    ComponentLibrary library(examplesFolder(), pathOf(mine));
+    const ComponentEntry* source = library.find(QStringLiteral("examples/toggle-hold"));
+    REQUIRE(source != nullptr);
+    REQUIRE(source->blueprint);
+    const QString sourceDescription = source->description;
+    const QString sourceClass = source->className;
+    REQUIRE_FALSE(sourceClass.isEmpty());
+
+    const QString copy = library.copyToMine(QStringLiteral("examples/toggle-hold"));
+    REQUIRE(copy == QStringLiteral("mine/toggle-hold-2"));
+    const ComponentEntry* made = library.find(copy);
+    REQUIRE(made != nullptr);
+    CHECK(made->name == QStringLiteral("Toggle hold 2"));
+    CHECK(made->description == sourceDescription);
+
+    QFile file(QDir(made->folder).filePath(QStringLiteral("component.gsbp")));
+    REQUIRE(file.open(QIODevice::ReadOnly));
+    const QJsonObject component =
+        QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("component")).toObject();
+    file.close();
+    CHECK(component.value(QStringLiteral("description")).toString() == made->description);
+    CHECK(component.value(QStringLiteral("name")).toString() == sourceClass);
+    CHECK(component.value(QStringLiteral("label")).toString() == made->name);
+    CHECK(made->className == sourceClass);
+
+    const ComponentLibrary reread(examplesFolder(), pathOf(mine));
+    const ComponentEntry* again = reread.find(copy);
+    REQUIRE(again != nullptr);
+    CHECK(again->name == made->name);
+    CHECK(again->description == made->description);
+}
+
+TEST_CASE("R12: changing a blueprint component's name and description writes them where the library reads them")
+{
+    QTemporaryDir mine;
+    REQUIRE(mine.isValid());
+    ComponentLibrary library(examplesFolder(), pathOf(mine));
+    const QString made = library.add(QStringLiteral("Sample"), {}, QStringLiteral("blueprint"));
+    REQUIRE_FALSE(made.isEmpty());
+    REQUIRE(library.setInfo(made, QStringLiteral("name"), QStringLiteral("Renamed")));
+    REQUIRE(library.setInfo(made, QStringLiteral("description"), QStringLiteral("Says so")));
+    CHECK(library.find(made)->name == QStringLiteral("Renamed"));
+    CHECK(library.find(made)->description == QStringLiteral("Says so"));
+
+    const ComponentLibrary reread(examplesFolder(), pathOf(mine));
+    const ComponentEntry* again = reread.find(made);
+    REQUIRE(again != nullptr);
+    CHECK(again->name == QStringLiteral("Renamed"));
+    CHECK(again->description == QStringLiteral("Says so"));
+}
+
+TEST_CASE("R12: a deleted component goes to the program's trash and comes back to the component library")
+{
+    std::unique_ptr<QCoreApplication> application;
+    if (QCoreApplication::instance() == nullptr) {
+        static int argc = 1;
+        static char name[] = "test";
+        static char* argv[] = {name, nullptr};
+        application = std::make_unique<QCoreApplication>(argc, argv);
+    }
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const std::filesystem::path mine = pathOf(root) / "mine";
+    ComponentLibrary library(examplesFolder(), mine);
+    const QString made = library.add(QStringLiteral("Remove me"), {}, QStringLiteral("blueprint"));
+    REQUIRE_FALSE(made.isEmpty());
+    const QString folder = library.find(made)->folder;
+
+    gs::app::UndoActions undo;
+    gs::app::Trash trash(pathOf(root) / "trash", gs::app::Trash::kDefaultKeepDays, &undo);
+    library.setKeep([&trash](const QString& path, const QString& name, const QString& owner) {
+        return trash.keep(path, QStringLiteral("component"), name, owner).problem;
+    });
+
+    QStringList removed;
+    QObject::connect(&library, &ComponentLibrary::componentRemoved,
+                     [&removed](const QString& ref) { removed.append(ref); });
+
+    CHECK(library.remove(made));
+    CHECK(removed == QStringList{made});
+    CHECK(library.find(made) == nullptr);
+    CHECK_FALSE(QFileInfo::exists(folder));
+    REQUIRE(trash.count() == 1);
+    CHECK(trash.entries().front().kind == QStringLiteral("component"));
+
+    CHECK(undo.undo(undo.latest().value(QStringLiteral("id")).toString()).isEmpty());
+    library.reload();
+    CHECK(library.find(made) != nullptr);
+    CHECK(QFileInfo::exists(folder));
 }
 
 TEST_CASE("R10: the component details map has every component and keeps pace with the library")

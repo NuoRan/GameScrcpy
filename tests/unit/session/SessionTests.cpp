@@ -1582,6 +1582,57 @@ TEST_CASE("R12: keys keep their last state when the control queue merges, and a 
     CHECK(std::ranges::all_of(keys, [](const protocol::Key& key) { return key.keycode == 29; }));
 }
 
+TEST_CASE("R12: a press merged into the queue while the phone already holds that key is not sent a second time")
+{
+    FakeDeviceServer server;
+    RecordingListener listener;
+    Gate gate;
+    SessionOptions options = fastOptions();
+    options.pingInterval = 60s;
+    options.controlQueueLimit = 8;
+    Session session(std::make_unique<GatedHost>(server, gate), options, listener);
+    session.start();
+    REQUIRE(listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(gate.waitForEntered(1));
+
+    protocol::Key down;
+    down.keycode = 29;
+    down.action = protocol::KeyAction::Down;
+    protocol::Key up;
+    up.keycode = 29;
+    up.action = protocol::KeyAction::Up;
+    CHECK(session.send(down));
+    gate.open();
+    REQUIRE(server.waitForReceived<protocol::Key>(1));
+    gate.close();
+
+    protocol::SetVideoBitrate stall;
+    stall.bitrate = 4'000'000;
+    const int entered = gate.entered();
+    CHECK(session.send(stall));
+    REQUIRE(gate.waitForEntered(entered + 1));
+
+    CHECK(session.send(up));
+    CHECK(session.send(down));
+    CHECK(session.mergedInputs() > 0);
+
+    gate.open();
+    protocol::SetVideoBitrate barrier;
+    barrier.bitrate = 3'000'000;
+    CHECK(session.send(barrier));
+    REQUIRE(server.waitForReceived<protocol::SetVideoBitrate>(2));
+
+    CHECK(session.send(up));
+    REQUIRE(server.waitForReceived<protocol::Key>(2));
+    session.stop();
+    REQUIRE(listener.waitForEnd());
+
+    const std::vector<protocol::Key> keys = server.received<protocol::Key>();
+    REQUIRE(keys.size() == 2);
+    CHECK(keys.front().action == protocol::KeyAction::Down);
+    CHECK(keys.back().action == protocol::KeyAction::Up);
+}
+
 TEST_CASE("R12: a stalled control queue merges input by kind and keeps every press lifted")
 {
     FakeDeviceServer server;
@@ -2181,6 +2232,7 @@ TEST_CASE("R12: a video notice that is not an encoder failure lowers nothing")
     rig.session->start();
     REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
     REQUIRE(rig.listener.waitForVideo(4));
+    REQUIRE(rig.server.waitForReceived<protocol::ConfigureVideo>(1));
 
     protocol::Notice missing;
     missing.level = protocol::NoticeLevel::Error;

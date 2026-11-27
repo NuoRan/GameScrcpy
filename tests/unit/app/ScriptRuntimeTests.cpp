@@ -1,6 +1,7 @@
 #include "ControlChannel.h"
 #include "InputHost.h"
 #include "ScriptRuntime.h"
+#include "TaskRecords.h"
 #include "VisionSearch.h"
 
 #include <gs/platform/AtomicFile.h>
@@ -17,10 +18,12 @@ extern "C" {
 #include <windows.h>
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QObject>
@@ -236,9 +239,10 @@ private:
 class FakeLane final : public LaneAccess
 {
 public:
-    FakeLane(Rig& rig, std::shared_ptr<ControlChannel> phone)
+    FakeLane(Rig& rig, std::shared_ptr<ControlChannel> phone, bool forwardHandOver = false)
         : m_rig(rig)
         , m_phone(std::move(phone))
+        , m_forwardHandOver(forwardHandOver)
     {
     }
 
@@ -256,6 +260,16 @@ public:
     }
 
     void post(std::function<void(InputHost& host, Microseconds now)> task) override { m_rig.post(std::move(task)); }
+
+    void handOver(std::vector<std::string> ids) override
+    {
+        if (!m_forwardHandOver) {
+            return;
+        }
+        m_rig.post([target = m_phone, ids = std::move(ids)](InputHost& host, Microseconds) mutable {
+            host.handOver(target.get(), std::move(ids));
+        });
+    }
 
     void watch(std::shared_ptr<const input::Profile> profile, std::shared_ptr<LaneObserver> observer) override
     {
@@ -281,6 +295,7 @@ public:
 private:
     Rig& m_rig;
     std::shared_ptr<ControlChannel> m_phone;
+    bool m_forwardHandOver = false;
 };
 
 class LogicFolder
@@ -356,7 +371,7 @@ private:
 struct Logic {
     Logic(Rig& rig, const Phone& phone, const LogicFolder& folder, std::shared_ptr<const input::Profile> profile,
           const QString& id, const Store& store, const QString& key = QStringLiteral("test-phone"),
-          std::shared_ptr<media::FrameSnapshots> snapshots = nullptr)
+          std::shared_ptr<media::FrameSnapshots> snapshots = nullptr, bool forwardHandOver = false)
         : runtime(LogicSource{.folder = folder.path(),
                               .entry = "logic.ts",
                               .profile = std::move(profile),
@@ -365,7 +380,7 @@ struct Logic {
                               .device = QStringLiteral("test phone"),
                               .deviceKey = key,
                               .snapshots = std::move(snapshots)},
-                  std::make_shared<FakeLane>(rig, phone.channel), store.folder())
+                  std::make_shared<FakeLane>(rig, phone.channel, forwardHandOver), store.folder())
     {
         QObject::connect(&runtime, &ScriptRuntime::loaded, [this] { ++loads; });
         QObject::connect(&runtime, &ScriptRuntime::failed,
@@ -573,6 +588,19 @@ constexpr std::string_view kCountLogic = R"(controls.jump.onPress(() => {
 });
 )";
 
+constexpr std::string_view kOwnActionProfile = R"({"format":"gamescrcpy.profile","version":3,
+    "meta":{"name":"Logic"},
+    "controls":[
+        {"id":"jump","type":"hold","anchor":"bottomRight","offset":[-0.2,-0.2],"inputs":{"press":"Space"},
+         "defaultFirst":true}],
+    "vars":[]})";
+
+constexpr std::string_view kLogicFirstProfile = R"({"format":"gamescrcpy.profile","version":3,
+    "meta":{"name":"Logic"},
+    "controls":[
+        {"id":"jump","type":"hold","anchor":"bottomRight","offset":[-0.2,-0.2],"inputs":{"press":"Space"}}],
+    "vars":[]})";
+
 constexpr std::string_view kCountingThrow = R"(controls.jump.onPress(() => {
     const count = Number(store.get("count") ?? 0) + 1;
     store.set("count", count);
@@ -697,7 +725,7 @@ constexpr std::string_view kClipboardLogic = R"(controls.jump.onPress(async () =
 )";
 
 struct Setup {
-    Setup() : profile(profileOf(kProfile))
+    explicit Setup(std::string_view json = kProfile) : profile(profileOf(json))
     {
         rig.host.setChannel(phone.channel, rig.now());
         rig.host.setProfile(profile, rig.now());
@@ -746,6 +774,46 @@ TEST_CASE("logic starts once the phone's states arrive, and its own presses neve
     REQUIRE(setup.rig.until([&] { return setup.lines.has(id, QStringLiteral("fire")); }));
     CHECK(setup.rig.until([&] { return store.number(id, QStringLiteral("fire")) == 1; }));
     CHECK(store.number(id, QStringLiteral("presses")) == 1);
+    CHECK(logic.failures.isEmpty());
+}
+
+TEST_CASE("R12: a key marked to run its own action first touches the screen and the logic still hears it")
+{
+    const Application app;
+    const Store store;
+    const LogicFolder folder(kCountLogic);
+    Setup setup(kOwnActionProfile);
+    Logic logic(setup.rig, setup.phone, folder, setup.profile, QStringLiteral("own"), store, QStringLiteral("test-phone"),
+                nullptr, true);
+    REQUIRE(setup.rig.until([&] { return logic.loads == 1; }));
+    setup.rig.settle(50ms);
+    CHECK(logic.runtime.handedOver().isEmpty());
+
+    setup.rig.press(kSpace);
+    REQUIRE(setup.rig.until([&] { return store.number(QStringLiteral("own"), QStringLiteral("presses")) == 1; }));
+    setup.rig.settle(50ms);
+    CHECK(downs(setup.phone.sink, false) == 1);
+    CHECK(pointsOf(setup.phone.sink, true).empty());
+    CHECK(logic.failures.isEmpty());
+}
+
+TEST_CASE("R12: a key without the mark still leaves its action to the logic")
+{
+    const Application app;
+    const Store store;
+    const LogicFolder folder(kCountLogic);
+    Setup setup(kLogicFirstProfile);
+    Logic logic(setup.rig, setup.phone, folder, setup.profile, QStringLiteral("taken"), store,
+                QStringLiteral("test-phone"), nullptr, true);
+    REQUIRE(setup.rig.until([&] { return logic.loads == 1; }));
+    REQUIRE(setup.rig.until(
+        [&] { return logic.runtime.handedOver() == QStringList{QStringLiteral("jump")}; }));
+    setup.rig.settle(50ms);
+
+    setup.rig.press(kSpace);
+    REQUIRE(setup.rig.until([&] { return store.number(QStringLiteral("taken"), QStringLiteral("presses")) == 1; }));
+    setup.rig.settle(50ms);
+    CHECK(downs(setup.phone.sink, false) == 0);
     CHECK(logic.failures.isEmpty());
 }
 
@@ -2111,4 +2179,212 @@ TEST_CASE("logic retunes a component on the phone's engine, offers the change to
     REQUIRE(rig.until([&] { return downs(setup.phone.sink, false) == 2; }));
     CHECK(around(lastDown().x, 0.91));
     CHECK(around(lastDown().y, 0.8));
+}
+
+TEST_CASE("R12: a task run that keeps a record answers the blueprint's step question and hands every step it reaches "
+          "to the record, so run.json counts them all")
+{
+    const Application app;
+    const Store store;
+    QTemporaryDir recordsRoot;
+    REQUIRE(recordsRoot.isValid());
+    TaskRecords records(std::filesystem::path(recordsRoot.path().toStdWString()));
+    const LogicFolder task("");
+    task.text(QStringLiteral("task.gsbp"), R"({
+        "format": "gamescrcpy.blueprint",
+        "version": 2,
+        "kind": "task",
+        "variables": [],
+        "structs": [],
+        "enums": [],
+        "dispatchers": [],
+        "graphs": [{
+            "id": "g1",
+            "kind": "event",
+            "name": "Started",
+            "nodes": [
+                {"id": "n1", "type": "event.task", "x": 40, "y": 60, "data": {}, "values": {}, "comment": ""},
+                {"id": "n2", "type": "task.progress", "x": 40, "y": 210, "data": {},
+                 "values": {"text": "first"}, "comment": ""},
+                {"id": "n3", "type": "task.progress", "x": 40, "y": 360, "data": {},
+                 "values": {"text": "second"}, "comment": ""}
+            ],
+            "wires": [
+                {"from": ["n1", "then"], "to": ["n2", "exec"]},
+                {"from": ["n2", "then"], "to": ["n3", "exec"]}
+            ],
+            "comments": []
+        }]
+    })");
+    Setup setup;
+    Rig& rig = setup.rig;
+    const QString id = QStringLiteral("stepping");
+    const QString run = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("gs-demo"),
+                                      QStringLiteral("Demo"), QDateTime::currentMSecsSinceEpoch());
+    REQUIRE_FALSE(run.isEmpty());
+    QStringList nodes;
+    ScriptRuntime running(LogicSource{.folder = task.path(),
+                                      .entry = "task.gsbp",
+                                      .profile = setup.profile,
+                                      .id = id,
+                                      .name = id,
+                                      .device = QStringLiteral("test phone"),
+                                      .deviceKey = QStringLiteral("test-phone"),
+                                      .task = true,
+                                      .recordSteps = true,
+                                      .gestureScope = 7},
+                          std::make_shared<TaskLane>(std::make_shared<FakeLane>(rig, setup.phone.channel)),
+                          store.folder());
+    QObject::connect(&running, &ScriptRuntime::stepped, [&records, &run, &nodes](const QVariantList& steps) {
+        for (const QVariant& each : steps) {
+            const QVariantMap step = each.toMap();
+            TaskRunStep made;
+            made.name = step.value(QStringLiteral("name")).toString();
+            made.node = step.value(QStringLiteral("node")).toString();
+            made.file = QStringLiteral("task.gsbp");
+            made.startedMs = QDateTime::currentMSecsSinceEpoch();
+            nodes.append(made.node);
+            static_cast<void>(records.step(run, std::move(made), {}));
+        }
+    });
+    QObject::connect(&running, &ScriptRuntime::ended, [&records, &run](const QString& result, const QString& message) {
+        records.end(run, result, message, {}, {}, {});
+    });
+    REQUIRE(rig.until([&records, &run] {
+        return records.summaryOf(run).value(QStringLiteral("result")).toString() != QStringLiteral("running");
+    }));
+    CHECK(records.summaryOf(run).value(QStringLiteral("result")).toString() == QStringLiteral("done"));
+    CHECK(nodes.contains(QStringLiteral("n2")));
+    CHECK(nodes.contains(QStringLiteral("n3")));
+    CHECK(nodes.indexOf(QStringLiteral("n2")) < nodes.indexOf(QStringLiteral("n3")));
+
+    QFile written(QDir(records.folderOf(QStringLiteral("farm"))).filePath(run + QStringLiteral("/run.json")));
+    REQUIRE(written.open(QIODevice::ReadOnly));
+    const QJsonObject object = QJsonDocument::fromJson(written.readAll()).object();
+    written.close();
+    const QJsonArray writtenSteps = object.value(QStringLiteral("steps")).toArray();
+    const int count = static_cast<int>(writtenSteps.size());
+    CHECK(count >= 2);
+    CHECK(object.value(QStringLiteral("stepCount")).toInt() == count);
+    CHECK(records.summaryOf(run).value(QStringLiteral("stepCount")).toInt() == count);
+    QStringList order;
+    for (const QJsonValue& each : writtenSteps) {
+        order.append(each.toObject().value(QStringLiteral("node")).toString());
+    }
+    CHECK(order.contains(QStringLiteral("n2")));
+    CHECK(order.contains(QStringLiteral("n3")));
+    CHECK(order.indexOf(QStringLiteral("n2")) < order.indexOf(QStringLiteral("n3")));
+}
+
+TEST_CASE("R12: a task run without step recording answers the blueprint's step question with false, so no step is "
+          "handed anywhere")
+{
+    const Application app;
+    const Store store;
+    const LogicFolder task("");
+    task.text(QStringLiteral("task.gsbp"), R"({
+        "format": "gamescrcpy.blueprint",
+        "version": 2,
+        "kind": "task",
+        "variables": [],
+        "structs": [],
+        "enums": [],
+        "dispatchers": [],
+        "graphs": [{
+            "id": "g1",
+            "kind": "event",
+            "name": "Started",
+            "nodes": [
+                {"id": "n1", "type": "event.task", "x": 40, "y": 60, "data": {}, "values": {}, "comment": ""},
+                {"id": "n2", "type": "task.progress", "x": 40, "y": 210, "data": {},
+                 "values": {"text": "only"}, "comment": ""}
+            ],
+            "wires": [{"from": ["n1", "then"], "to": ["n2", "exec"]}],
+            "comments": []
+        }]
+    })");
+    Setup setup;
+    Rig& rig = setup.rig;
+    const QString id = QStringLiteral("quiet");
+    ScriptRuntime running(LogicSource{.folder = task.path(),
+                                      .entry = "task.gsbp",
+                                      .profile = setup.profile,
+                                      .id = id,
+                                      .name = id,
+                                      .device = QStringLiteral("test phone"),
+                                      .deviceKey = QStringLiteral("test-phone"),
+                                      .task = true,
+                                      .gestureScope = 7},
+                          std::make_shared<TaskLane>(std::make_shared<FakeLane>(rig, setup.phone.channel)),
+                          store.folder());
+    QStringList nodes;
+    QObject::connect(&running, &ScriptRuntime::stepped,
+                     [&nodes](const QVariantList& steps) {
+                         for (const QVariant& each : steps) {
+                             nodes.append(each.toMap().value(QStringLiteral("node")).toString());
+                         }
+                     });
+    QVariantList progresses;
+    QObject::connect(&running, &ScriptRuntime::progressed,
+                     [&progresses](const QString& text) { progresses.append(text); });
+    REQUIRE(rig.until([&progresses] { return progresses.size() >= 1; }));
+    rig.settle(100ms);
+    CHECK(nodes.isEmpty());
+}
+
+TEST_CASE("R12: a code task that keeps a record reports the places it enters, so its record counts every one")
+{
+    const Application app;
+    const Store store;
+    QTemporaryDir recordsRoot;
+    REQUIRE(recordsRoot.isValid());
+    TaskRecords records(std::filesystem::path(recordsRoot.path().toStdWString()));
+    const LogicFolder task("");
+    task.text(QStringLiteral("task.ts"), R"(export default class Steps extends Task {
+    async run() {
+        log.info("first");
+        log.info("second");
+    }
+}
+)");
+    Setup setup;
+    Rig& rig = setup.rig;
+    const QString id = QStringLiteral("code-steps");
+    const QString run = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("gs-demo"),
+                                      QStringLiteral("Demo"), QDateTime::currentMSecsSinceEpoch());
+    REQUIRE_FALSE(run.isEmpty());
+    QStringList places;
+    ScriptRuntime running(LogicSource{.folder = task.path(),
+                                      .entry = "task.ts",
+                                      .profile = setup.profile,
+                                      .id = id,
+                                      .name = id,
+                                      .device = QStringLiteral("test phone"),
+                                      .deviceKey = QStringLiteral("test-phone"),
+                                      .task = true,
+                                      .recordSteps = true,
+                                      .gestureScope = 7},
+                          std::make_shared<TaskLane>(std::make_shared<FakeLane>(rig, setup.phone.channel)),
+                          store.folder());
+    QObject::connect(&running, &ScriptRuntime::codeStepped,
+                     [&records, &run, &places](const QString& file, int line, int, const QString& function) {
+                         TaskRunStep made;
+                         made.name = function.isEmpty() ? file : function;
+                         made.file = file;
+                         made.line = line;
+                         made.startedMs = QDateTime::currentMSecsSinceEpoch();
+                         places.append(file);
+                         static_cast<void>(records.step(run, std::move(made), {}));
+                     });
+    QObject::connect(&running, &ScriptRuntime::ended,
+                     [&records, &run](const QString& result, const QString& message) {
+                         records.end(run, result, message, {}, {}, {});
+                     });
+    REQUIRE(rig.until([&records, &run] {
+        return records.summaryOf(run).value(QStringLiteral("result")).toString() != QStringLiteral("running");
+    }));
+    CHECK(records.summaryOf(run).value(QStringLiteral("result")).toString() == QStringLiteral("done"));
+    REQUIRE_FALSE(places.isEmpty());
+    CHECK(places.front() == QStringLiteral("task.ts"));
+    CHECK(records.summaryOf(run).value(QStringLiteral("stepCount")).toInt() == static_cast<int>(places.size()));
 }

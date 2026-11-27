@@ -212,9 +212,9 @@ std::string refuseText(DWORD error, const std::wstring& pipe)
     }
     const std::string said = systemSaid(error);
     if (error == ERROR_FILE_NOT_FOUND) {
-        return std::format("no GameScrcpy AI connection at {} ({}). Either GameScrcpy is not running, or AI "
-                           "connection (MCP) is off; turn on Settings > AI connection (MCP) > Allow AI to connect "
-                           "through MCP, then start this server again from the same data directory.",
+        return std::format("no GameScrcpy AI connection at {} ({}). Either GameScrcpy is not running, or it does not let "
+                           "AI clients connect; turn on Settings > MCP connection > Allow AI to connect through "
+                           "MCP, then start this server again from the same data directory.",
                            name, said);
     }
     if (error == ERROR_ACCESS_DENIED) {
