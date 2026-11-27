@@ -385,14 +385,24 @@ Window {
 
         objectName: "logicLoading"
         anchors.centerIn: logicLoader
-        width: Theme.size.openingCard
-        height: openingColumn.implicitHeight
+        width: Theme.size.openingCard + 2 * Theme.space.lg
+        height: openingColumn.implicitHeight + 2 * Theme.space.lg
         visible: root.opening
+        Accessible.role: Accessible.ProgressBar
+        Accessible.name: openingTitle.text
+
+        GlassPanel {
+            objectName: "logicLoadingFace"
+            anchors.fill: parent
+            level: GlassPanel.Thick
+        }
 
         Column {
             id: openingColumn
 
-            width: parent.width
+            x: Theme.space.lg
+            y: Theme.space.lg
+            width: parent.width - 2 * Theme.space.lg
             spacing: Theme.space.md
 
             Item {
@@ -471,6 +481,9 @@ Window {
                             color: openingStep.done ? Theme.colors.successText
                                    : openingStep.now ? Theme.colors.textPrimary : Theme.colors.textDisabled
                             font: Theme.type.small.font
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: text
+                            Accessible.description: openingStep.done ? qsTr("Done") : openingStep.now ? qsTr("In progress") : ""
                         }
                     }
                 }

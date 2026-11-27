@@ -15,9 +15,20 @@ Dialog {
     signal confirmed(var urls)
 
     function ask(found: var) {
-        dialog.urls = found.map(item => item.url)
-        dialog.files = found.map(item => item.file)
-        dialog.logic = found.flatMap(item => item.logic ?? [])
+        const urls = []
+        const files = []
+        const logic = []
+        for (let at = 0; at < found.length; ++at) {
+            const item = found[at]
+            urls.push(item.url)
+            files.push(item.file)
+            const listed = item.logic ?? []
+            for (let file = 0; file < listed.length; ++file)
+                logic.push(String(listed[file]))
+        }
+        dialog.urls = urls
+        dialog.files = files
+        dialog.logic = logic
         dialog.open()
     }
 

@@ -32,7 +32,8 @@ Item {
         }
         return view.currentEditor !== null ? view.currentEditor.document.path : ""
     }
-    readonly property ScriptWorkbenchEditor currentEditor: editors.count > 0 && view.bench.current >= 0
+    property int editorsBuilt: 0
+    readonly property ScriptWorkbenchEditor currentEditor: view.editorsBuilt > 0 && view.bench.current >= 0
                                                            ? editors.itemAt(view.bench.current) as ScriptWorkbenchEditor
                                                            : null
     readonly property ScriptDocument blueprintDocument: {
@@ -1463,6 +1464,8 @@ Item {
                 }
 
                 onCountChanged: view.settleJump()
+                onItemAdded: view.editorsBuilt += 1
+                onItemRemoved: view.editorsBuilt -= 1
             }
 
             Column {

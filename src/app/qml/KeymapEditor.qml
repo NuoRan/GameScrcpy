@@ -1638,7 +1638,7 @@ Item {
                         required property var modelData
 
                         objectName: "applyAloneTo"
-                        anchors.verticalCenter: parent.verticalCenter
+                        y: (actionsRow.height - height) / 2
                         small: true
                         iconName: "play"
                         text: qsTr("Apply to %1").arg(modelData.name)
@@ -2388,6 +2388,23 @@ Item {
         font: Theme.type.capMedium.font
     }
 
+    Item {
+        objectName: "logicBackdrop"
+        x: logicLoader.x
+        y: logicLoader.y
+        width: logicLoader.width
+        height: logicLoader.height
+        visible: keymapEditor.logicShown
+        clip: true
+
+        AmbientBackdrop {
+            x: -parent.x
+            y: -parent.y
+            width: keymapEditor.width
+            height: keymapEditor.height
+        }
+    }
+
     Loader {
         id: logicLoader
 
@@ -2414,6 +2431,8 @@ Item {
         text: qsTr("Reading the logic…")
         color: Theme.colors.textTertiary
         font: Theme.type.body.font
+        Accessible.role: Accessible.StaticText
+        Accessible.name: text
     }
 
     Connections {
