@@ -841,7 +841,11 @@ bool AppSettings::setStartAtLogon(bool on)
         break;
     }
     if (!changed) {
-        log::warning("autostart", "the Windows startup entry was not changed");
+        if (on) {
+            log::warning("autostart", "Windows did not take the startup entry; the switch stays off");
+        } else {
+            log::warning("autostart", "Windows did not remove the startup entry; the switch stays on");
+        }
     }
     followAutostart();
     return changed;
