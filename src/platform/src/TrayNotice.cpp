@@ -1,8 +1,11 @@
 #include "gs/platform/TrayNotice.h"
 
+#include "gs/base/Log.h"
+
 #include <windows.h>
 
 #include <shellapi.h>
+#include <windowsx.h>
 
 #include <utility>
 
@@ -28,12 +31,54 @@ void call(const std::function<void()>& callback)
     }
 }
 
+bool carriesAnchor(UINT event)
+{
+    return event == WM_CONTEXTMENU || event == NIN_SELECT || event == NIN_KEYSELECT || event == NIN_POPUPOPEN;
+}
+
+TrayMenuAnchor iconRect(HWND window)
+{
+    TrayMenuAnchor where;
+    NOTIFYICONIDENTIFIER identifier{};
+    identifier.cbSize = sizeof(identifier);
+    identifier.hWnd = window;
+    identifier.uID = kIconId;
+    RECT icon{};
+    if (Shell_NotifyIconGetRect(&identifier, &icon) != S_OK) {
+        return where;
+    }
+    where.x = (icon.left + icon.right) / 2;
+    where.y = (icon.top + icon.bottom) / 2;
+    where.valid = true;
+    return where;
+}
+
+TrayMenuAnchor anchorFrom(HWND window, UINT event, WPARAM wParam)
+{
+    if (!carriesAnchor(event)) {
+        return {};
+    }
+    if (event == WM_CONTEXTMENU) {
+        return iconRect(window);
+    }
+    TrayMenuAnchor where;
+    const int x = GET_X_LPARAM(wParam);
+    const int y = GET_Y_LPARAM(wParam);
+    if (MonitorFromPoint(POINT{x, y}, MONITOR_DEFAULTTONULL) != nullptr) {
+        where.x = x;
+        where.y = y;
+        where.valid = true;
+        return where;
+    }
+    return iconRect(window);
+}
+
 }
 
 struct TrayNotice::Impl {
     std::function<void()> clicked;
     std::function<void()> activated;
-    std::function<void()> menuRequested;
+    std::function<void(TrayMenuAnchor)> menuRequested;
     std::wstring tip = L"GameScrcpy";
     HWND window = nullptr;
     bool added = false;
@@ -46,7 +91,7 @@ struct TrayNotice::Impl {
         }
         auto* impl = reinterpret_cast<Impl*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
         if (impl != nullptr && message == kCallback) {
-            impl->handle(LOWORD(lParam));
+            impl->handle(LOWORD(lParam), wParam);
             return 0;
         }
         if (const UINT created = taskbarCreated(); impl != nullptr && created != 0 && message == created && impl->added) {
@@ -57,14 +102,21 @@ struct TrayNotice::Impl {
         return DefWindowProcW(hwnd, message, wParam, lParam);
     }
 
-    void handle(UINT event)
+    void handle(UINT event, WPARAM wParam)
     {
         if (event == NIN_BALLOONUSERCLICK) {
             call(clicked);
         } else if (event == WM_LBUTTONUP || event == NIN_SELECT || event == NIN_KEYSELECT) {
             call(activated ? activated : clicked);
         } else if (event == WM_CONTEXTMENU) {
-            call(menuRequested);
+            if (!bringForward(reinterpret_cast<std::uintptr_t>(window))) {
+                log::warning("tray", "windows did not let the notification area window take the foreground");
+            }
+            if (menuRequested) {
+                const TrayMenuAnchor where = anchorFrom(window, event, wParam);
+                const std::function<void(TrayMenuAnchor)> kept = menuRequested;
+                kept(where);
+            }
         }
     }
 
@@ -164,7 +216,7 @@ void TrayNotice::setToolTip(std::wstring text)
     Shell_NotifyIconW(NIM_MODIFY, &data);
 }
 
-void TrayNotice::setMenuRequested(std::function<void()> requested)
+void TrayNotice::setMenuRequested(std::function<void(TrayMenuAnchor)> requested)
 {
     m_impl->menuRequested = std::move(requested);
 }

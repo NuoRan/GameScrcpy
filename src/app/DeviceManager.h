@@ -1048,6 +1048,7 @@ private:
     bool m_keyHints = true;
     std::unique_ptr<platform::ForegroundWatcher> m_foreground;
     std::unique_ptr<platform::TrayNotice> m_tray;
+    platform::TrayMenuAnchor m_trayAnchor;
     platform::SystemStreamingPower m_streamSystem;
     platform::StreamingPower m_streamPower{m_streamSystem};
     TrayNotices m_notices;

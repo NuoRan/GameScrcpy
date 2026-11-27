@@ -42,6 +42,15 @@ enum class TaskbarEdge : std::uint8_t { Bottom, Top, Left, Right };
 
 [[nodiscard]] TaskbarEdge taskbarEdge(const QRect& screen, const QRect& work) noexcept;
 
+struct TrayScreen {
+    QRect geometry;
+    qreal ratio = 1;
+
+    friend bool operator==(const TrayScreen&, const TrayScreen&) = default;
+};
+
+[[nodiscard]] QPoint trayAnchorPoint(const QPoint& native, const std::vector<TrayScreen>& screens) noexcept;
+
 [[nodiscard]] QPoint trayMenuSpot(const QPoint& cursor, const QRect& screen, const QRect& work, const QSize& size) noexcept;
 
 struct TrayMenuPlace {
