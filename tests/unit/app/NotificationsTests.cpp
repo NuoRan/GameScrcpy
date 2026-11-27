@@ -67,7 +67,8 @@ private:
 class ScopedSink
 {
 public:
-    explicit ScopedSink(gs::log::Sink& sink) : m_previous(gs::log::sink())
+    explicit ScopedSink(gs::log::Sink& sink)
+        : m_previous(gs::log::sink()), m_previousMinimum(gs::log::minimumLevel())
     {
         gs::log::setSink(&sink);
         gs::log::setMinimumLevel(gs::log::Level::Info);
@@ -76,7 +77,7 @@ public:
     ~ScopedSink()
     {
         gs::log::setSink(m_previous);
-        gs::log::setMinimumLevel(gs::log::Level::Info);
+        gs::log::setMinimumLevel(m_previousMinimum);
     }
 
     ScopedSink(const ScopedSink&) = delete;
@@ -84,6 +85,7 @@ public:
 
 private:
     gs::log::Sink* m_previous = nullptr;
+    gs::log::Level m_previousMinimum = gs::log::Level::Info;
 };
 
 class ApplicationScope
