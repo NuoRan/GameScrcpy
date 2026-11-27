@@ -804,6 +804,8 @@ private:
     LogicBusy releaseVisionFolder(const ProfileEditor* asking, const QString& folder, const QString& name);
     [[nodiscard]] VisionSetup visionSetup(const QString& serial, const QString& profileId, const QString& name,
                                           const QString& folder, bool draft);
+    [[nodiscard]] VisionWorkbench* newVisionWorkbench(const QString& serial, const QString& profileId,
+                                                      const QString& name, const QString& folder, bool draft);
     [[nodiscard]] VisionWorkbench* visionBenchOf(const QString& folder) const;
     void ensureVisionImages();
     [[nodiscard]] QString busyText() const;

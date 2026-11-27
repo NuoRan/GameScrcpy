@@ -20,6 +20,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 using gs::app::ProfileEditSession;
 using gs::app::ProfileEditor;
@@ -98,6 +99,9 @@ public:
     Q_INVOKABLE bool saveAll()
     {
         ++m_saves;
+        if (m_fails) {
+            return false;
+        }
         m_saved = true;
         m_unsaved = 0;
         emit dirtyChanged();
@@ -111,13 +115,27 @@ public:
         emit dirtyChanged();
     }
 
+    void failNext(bool fails)
+    {
+        m_fails = fails;
+    }
+
 signals:
     void dirtyChanged();
 
 private:
     bool m_saved = true;
+    bool m_fails = false;
     int m_saves = 0;
     int m_unsaved = 0;
+};
+
+class VisionWithoutSave final : public QObject
+{
+    Q_OBJECT
+
+signals:
+    void savedChanged();
 };
 
 constexpr std::string_view kProfile = R"({"format":"gamescrcpy.profile","version":3,
@@ -353,6 +371,67 @@ TEST_CASE("R12: a component's logic is not left behind unsaved when another one 
     CHECK(first->saved());
     CHECK(editor.componentLogicRef() == QStringLiteral("mine/b"));
     CHECK_FALSE(editor.componentLogicDirty());
+}
+
+TEST_CASE("R12: a component's logic that cannot be saved keeps its place instead of being replaced")
+{
+    const Application application;
+    ProfileEditor editor(loadedProfile(), kScreen);
+    auto* first = new FakeLogic;
+    auto second = std::make_unique<FakeLogic>();
+
+    REQUIRE(editor.showComponentLogic(first, QStringLiteral("mine/a"), QStringLiteral("A")));
+    first->change();
+    first->failNext(true);
+    CHECK_FALSE(editor.showComponentLogic(second.get(), QStringLiteral("mine/b"), QStringLiteral("B")));
+    CHECK(first->saves() == 1);
+    CHECK(editor.shownLogic() == first);
+    CHECK(editor.componentLogicRef() == QStringLiteral("mine/a"));
+    CHECK(editor.componentLogicDirty());
+    CHECK(second->parent() == nullptr);
+
+    first->failNext(false);
+    CHECK(editor.showComponentLogic(second.release(), QStringLiteral("mine/b"), QStringLiteral("B")));
+    CHECK(editor.componentLogicRef() == QStringLiteral("mine/b"));
+}
+
+TEST_CASE("R12: vision resources that cannot be asked to save say so instead of failing quietly")
+{
+    const Application application;
+    ProfileEditor editor(loadedProfile(), kScreen);
+    QStringList problems;
+    QObject::connect(&editor, &ProfileEditor::visionProblem, [&problems](const QString& text) { problems.append(text); });
+    editor.attachVision(new VisionWithoutSave);
+
+    CHECK_FALSE(editor.saveVision());
+    CHECK(problems == QStringList{QStringLiteral("The vision resources of Shooter could not be saved")});
+}
+
+TEST_CASE("R12: a component's logic opens in the editor already showing it, then one that places it, never in a draft preview")
+{
+    const Application application;
+    gs::input::LoadResult placed = gs::input::loadProfile(R"({"format":"gamescrcpy.profile","version":3,
+        "meta":{"name":"Racer","app":"com.example.racer","orientation":"landscape"},
+        "controls":[{"id":"volley","type":"component","component":"mine/drive"}]})");
+    REQUIRE(placed.ok());
+    ProfileEditor plain(loadedProfile(), kScreen);
+    ProfileEditor placing(placed.profile, kScreen);
+    ProfileEditor showing(loadedProfile(), kScreen);
+    ProfileEditor preview(placed.profile, kScreen);
+    preview.setPreview({.client = QStringLiteral("assistant"), .live = loadedProfile()});
+    REQUIRE(preview.preview());
+    const QString ref = QStringLiteral("mine/drive");
+
+    const std::vector<ProfileEditor*> editors{&plain, nullptr, &placing, &preview, &showing};
+    CHECK(gs::app::componentEditorOrder(editors, ref) == std::vector<std::size_t>{2, 0, 4});
+
+    REQUIRE(showing.showComponentLogic(new FakeLogic, ref, QStringLiteral("Drive")));
+    CHECK(gs::app::componentEditorOrder(editors, ref) == std::vector<std::size_t>{4, 2, 0});
+
+    REQUIRE(showing.showComponentLogic(new FakeLogic, QStringLiteral("mine/other"), QStringLiteral("Other")));
+    CHECK(gs::app::componentEditorOrder(editors, ref) == std::vector<std::size_t>{2, 0, 4});
+
+    CHECK(gs::app::componentEditorOrder({&preview, nullptr}, ref).empty());
 }
 
 #include "ProfileVisionTests.moc"

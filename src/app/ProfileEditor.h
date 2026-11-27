@@ -388,5 +388,7 @@ private:
 [[nodiscard]] std::shared_ptr<const input::Profile> profileInUse(const ProfileEditor* editor,
                                                                 std::shared_ptr<const input::Profile> saved);
 [[nodiscard]] QVariantList declaredParamMaps(const DeclaredModule& declared, const std::string& params);
+[[nodiscard]] std::vector<std::size_t> componentEditorOrder(const std::vector<ProfileEditor*>& editors,
+                                                            const QString& ref);
 
 }

@@ -2924,11 +2924,8 @@ bool ProfileEditor::saveVision()
     if (bench == nullptr) {
         return true;
     }
-    bool saved = true;
-    if (!QMetaObject::invokeMethod(bench, "save", Qt::DirectConnection, Q_RETURN_ARG(bool, saved))) {
-        return false;
-    }
-    if (!saved) {
+    bool saved = false;
+    if (!QMetaObject::invokeMethod(bench, "save", Qt::DirectConnection, Q_RETURN_ARG(bool, saved)) || !saved) {
         const QString problem = bench->property("problem").toString();
         emit visionProblem(problem.isEmpty() ? tr("The vision resources of %1 could not be saved").arg(profileName())
                                              : problem);
@@ -4429,6 +4426,35 @@ bool ProfileEditor::setModulePoint(const QString& id, const QString& name, doubl
     value[0] = std::clamp(fine(step.x), -2.0, 2.0);
     value[1] = std::clamp(fine(step.y), -2.0, 2.0);
     return setModuleParam(id, place, parts[2], QString::fromStdString(value.dump()));
+}
+
+std::vector<std::size_t> componentEditorOrder(const std::vector<ProfileEditor*>& editors, const QString& ref)
+{
+    const std::string wanted = ref.toStdString();
+    const auto places = [&wanted](const ProfileEditor& editor) {
+        return std::ranges::any_of(editor.profile().controls, [&wanted](const input::Control& control) {
+            return input::componentRef(control) == wanted;
+        });
+    };
+    std::vector<std::size_t> showing;
+    std::vector<std::size_t> placing;
+    std::vector<std::size_t> others;
+    for (std::size_t i = 0; i < editors.size(); ++i) {
+        const ProfileEditor* editor = editors[i];
+        if (editor == nullptr || editor->preview()) {
+            continue;
+        }
+        if (editor->componentLogicRef() == ref) {
+            showing.push_back(i);
+        } else if (places(*editor)) {
+            placing.push_back(i);
+        } else {
+            others.push_back(i);
+        }
+    }
+    showing.insert(showing.end(), placing.begin(), placing.end());
+    showing.insert(showing.end(), others.begin(), others.end());
+    return showing;
 }
 
 }

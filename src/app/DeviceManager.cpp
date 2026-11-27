@@ -1658,8 +1658,7 @@ ProfileEditSession* DeviceManager::editProfileAlone(const QString& id)
             return nullptr;
         }
         qInfo("vision view opened for %s without a phone", qUtf8Printable(folder));
-        ensureVisionImages();
-        return new VisionWorkbench(visionSetup(QString(), id, name, folder, false));
+        return newVisionWorkbench(QString(), id, name, folder, false);
     });
     m_editSessions.emplace(id, session);
     const QString package = entry->app;
@@ -5555,8 +5554,7 @@ QString DeviceManager::showVisionWorkbench(const QString& serial, const QString&
     }
     closeVisionWorkbench(false);
     QQmlEngine* engine = m_engine.data();
-    ensureVisionImages();
-    auto* bench = new VisionWorkbench(visionSetup(serial, profileId, name, folder, draft));
+    auto* bench = newVisionWorkbench(serial, profileId, name, folder, draft);
     QQmlEngine::setObjectOwnership(bench, QQmlEngine::CppOwnership);
     QQmlComponent component(engine, QStringLiteral("GameScrcpy.App"), QStringLiteral("VisionWorkbenchWindow"));
     QObject* created = component.beginCreate(engine->rootContext());
@@ -5577,7 +5575,6 @@ QString DeviceManager::showVisionWorkbench(const QString& serial, const QString&
     bench->setParent(window);
     m_vision = bench;
     m_visionWindow = window;
-    connect(this, &DeviceManager::mirrorsChanged, bench, &VisionWorkbench::refreshPhones);
     connect(window, &QWindow::visibleChanged, this, [this, window](bool visible) {
         if (!visible && m_visionWindow == window) {
             closeVisionWorkbench(false);
@@ -7411,11 +7408,19 @@ void DeviceManager::attachVision(const QString& serial, ProfileEditor& editor, c
         mirror->showToast(busy.text, busy.warning ? QStringLiteral("triangle-alert") : QStringLiteral("info"));
         return;
     }
-    auto* bench = new VisionWorkbench(visionSetup(serial, profileId, name, folder, false));
-    ensureVisionImages();
+    auto* bench = newVisionWorkbench(serial, profileId, name, folder, false);
     editor.attachVision(bench);
     qInfo("vision view opened for %s on %s", qUtf8Printable(folder),
           qUtf8Printable(m_rows[static_cast<std::size_t>(index)].name()));
+}
+
+VisionWorkbench* DeviceManager::newVisionWorkbench(const QString& serial, const QString& profileId,
+                                                   const QString& name, const QString& folder, bool draft)
+{
+    ensureVisionImages();
+    auto* bench = new VisionWorkbench(visionSetup(serial, profileId, name, folder, draft));
+    connect(this, &DeviceManager::mirrorsChanged, bench, &VisionWorkbench::refreshPhones);
+    return bench;
 }
 
 DeviceManager::LogicBusy DeviceManager::releaseVisionFolder(const ProfileEditor* asking, const QString& folder,
@@ -8471,14 +8476,21 @@ QString DeviceManager::openComponent(const QString& ref)
     const bool locked = entry->example;
     const QString folder = entry->folder;
     const QString name = entry->name;
+    QString refused;
     const auto openHere = [&](const std::pair<ProfileEditor*, QString>& target) {
+        if (const LogicBusy busy = releaseLogicFolder(target.first, folder, name); !busy.text.isEmpty()) {
+            refused = busy.text;
+            return false;
+        }
         auto* bench = new ScriptWorkbench(*this, folder, name);
         bench->setComponent(ref, locked);
         if (!target.second.isEmpty()) {
             bench->pinPhone(target.second);
         }
+        const QString shown = target.first->componentLogicName();
         if (!target.first->showComponentLogic(bench, ref, name)) {
             delete bench;
+            refused = tr("%1 was not opened: the logic of %2 could not be saved").arg(name, shown);
             return false;
         }
         bench->prepare();
@@ -8486,62 +8498,38 @@ QString DeviceManager::openComponent(const QString& ref)
               qUtf8Printable(folder));
         return true;
     };
-    const auto placing = [&ref](const ProfileEditor& editor) {
-        for (const input::Control& control : editor.profile().controls) {
-            if (const auto* placed = std::get_if<input::ComponentControl>(&control.kind);
-                placed != nullptr && QString::fromStdString(placed->component) == ref) {
-                return true;
-            }
+    std::vector<ProfileEditor*> editors;
+    std::vector<QString> serials;
+    for (const Row& row : m_rows) {
+        if (row.mirror != nullptr && row.mirror->editor() != nullptr) {
+            editors.push_back(row.mirror->editor());
+            serials.push_back(row.serial);
         }
-        return false;
-    };
-    const auto editors = [this] {
-        std::vector<std::pair<ProfileEditor*, QString>> list;
-        for (const Row& row : m_rows) {
-            if (row.mirror != nullptr && row.mirror->editor() != nullptr) {
-                list.emplace_back(row.mirror->editor(), row.serial);
-            }
+    }
+    for (const auto& [id, session] : m_editSessions) {
+        if (session != nullptr && session->editor() != nullptr) {
+            editors.push_back(session->editor());
+            serials.emplace_back();
         }
-        for (const auto& [id, session] : m_editSessions) {
-            if (session != nullptr && session->editor() != nullptr) {
-                list.emplace_back(session->editor(), QString());
-            }
-        }
-        return list;
-    }();
-    const auto focus = [this](const std::pair<ProfileEditor*, QString>& target) {
-        if (!target.second.isEmpty()) {
-            showWindow(target.second);
+    }
+    const auto focus = [this, &serials](std::size_t at) {
+        if (!serials[at].isEmpty()) {
+            showWindow(serials[at]);
         }
     };
-    for (const auto& candidate : editors) {
-        if (candidate.first->componentLogicRef() != ref) {
-            continue;
-        }
-        static_cast<void>(candidate.first->showLogic(true));
-        focus(candidate);
+    const std::vector<std::size_t> order = componentEditorOrder(editors, ref);
+    if (!order.empty() && editors[order.front()]->componentLogicRef() == ref) {
+        static_cast<void>(editors[order.front()]->showLogic(true));
+        focus(order.front());
         return {};
     }
-    if (const auto found = m_workbenches.find(folderKey(folder)); found != m_workbenches.end()) {
-        if (auto* window = qobject_cast<QQuickWindow*>(found->second.data())) {
-            window->setWindowStates(window->windowStates() & ~Qt::WindowMinimized);
-            window->show();
-            window->raise();
-            window->requestActivate();
+    for (const std::size_t at : order) {
+        if (openHere({editors[at], serials[at]})) {
+            focus(at);
             return {};
         }
-        m_workbenches.erase(found);
-    }
-    for (const auto& candidate : editors) {
-        if (placing(*candidate.first) && openHere(candidate)) {
-            focus(candidate);
-            return {};
-        }
-    }
-    for (const auto& candidate : editors) {
-        if (openHere(candidate)) {
-            focus(candidate);
-            return {};
+        if (!refused.isEmpty()) {
+            return refused;
         }
     }
     ScriptWorkbench* bench = openWorkbench(folder, name,
