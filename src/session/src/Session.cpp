@@ -473,7 +473,7 @@ public:
         if (merged == 0) {
             return false;
         }
-        if (!keep.keyDown && !downOnPhoneLocked(keep)) {
+        if (keep.keyDown == downOnPhoneLocked(keep)) {
             countMergedLocked(merged);
             return true;
         }
