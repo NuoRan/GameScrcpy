@@ -330,6 +330,32 @@ TEST_CASE("R12: a task whose profile is on this computer imports without a warni
     CHECK_FALSE(outcome.contains(QStringLiteral("warningCodes")));
 }
 
+TEST_CASE("R12: an import looks the profile up in the library it was given, not in the first one the program made")
+{
+    const Application application;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    ProfileLibrary first(pathOf(root) / "first-profiles");
+    REQUIRE(ProfileLibrary::instance() == &first);
+    REQUIRE(first.profile(QStringLiteral("shooter")) == nullptr);
+
+    const fs::path profilesFolder = pathOf(root) / "profiles" / "shooter";
+    REQUIRE(writeInto(profilesFolder, "profile.json", QByteArray(kProfile)));
+    const fs::path source = pathOf(root) / "elsewhere" / "given-library";
+    writeTaskJson(source, taskSettings(QStringLiteral("Given library"), QStringLiteral("shooter")));
+    REQUIRE(writeInto(source, "task.ts", QByteArray(kTaskCode)));
+
+    ProfileLibrary given(pathOf(root) / "profiles");
+    REQUIRE(given.profile(QStringLiteral("shooter")) != nullptr);
+    REQUIRE(ProfileLibrary::instance() == &first);
+    TaskLibrary library(pathOf(root) / "tasks");
+    library.setProfileLibrary(&given);
+    const QVariantMap outcome = library.importTask(textOf(source));
+    CAPTURE(outcome.value(QStringLiteral("problem")).toString());
+    REQUIRE(outcome.value(QStringLiteral("ok")).toBool());
+    CHECK_FALSE(outcome.contains(QStringLiteral("warningCodes")));
+}
+
 TEST_CASE("R12: a folder or a zip that holds two tasks is refused and leaves nothing behind")
 {
     const Application application;

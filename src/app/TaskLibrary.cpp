@@ -1032,7 +1032,7 @@ QString TaskLibrary::takeIn(const QString& id, const QString& title, const QJson
     }
     std::error_code kind;
     if (entryIn(pathText(folder)) == entryName() &&
-        !std::filesystem::is_regular_file(folder / "tsconfig.json", kind) && !kind &&
+        std::filesystem::status(folder / "tsconfig.json", kind).type() == std::filesystem::file_type::not_found &&
         platform::writeFileAtomically(folder / "tsconfig.json", script::profileTsconfig())) {
         discard();
         return {};
