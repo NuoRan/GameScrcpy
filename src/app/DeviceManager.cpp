@@ -1880,9 +1880,9 @@ void DeviceManager::showDraftProblem(const QString& problem)
     }
     const DraftNoticeState state{
         .mirror = free != nullptr,
-        .mirrorShows = free != nullptr && free->isVisible() && !free->mini() && free->canShowToast(),
+        .mirrorShows = free != nullptr && !free->mini() && free->canShowToast(),
         .inGrid = inGrid,
-        .gridShows = m_grid != nullptr && m_grid->isVisible() && m_grid->canShowToast()};
+        .gridShows = m_grid != nullptr && m_grid->canShowToast()};
     bool shown = false;
     switch (draftNoticeWhere(state)) {
     case DraftNoticeWhere::Mirror:
