@@ -155,7 +155,7 @@ public:
     Events keys;
 };
 
-std::shared_ptr<ControlChannel> streaming(RecordingSink& sink, std::uint16_t videoSession)
+std::shared_ptr<ControlChannel> streaming(ControlSink& sink, std::uint16_t videoSession)
 {
     auto channel = std::make_shared<ControlChannel>();
     channel->attach(sink);
@@ -2061,14 +2061,14 @@ TEST_CASE("R12: a key and a piece of text go to every follower that syncs keys, 
     protocol::Key back;
     back.action = protocol::KeyAction::Down;
     back.keycode = 4;
-    host.forwardKeyToFollowers(a.get(), back);
+    host.forwardKeyToFollowers(a, back);
     REQUIRE(sinkA.keys.size() == 1);
     CHECK(sinkA.keys[0] == back);
     REQUIRE(sinkB.keys.size() == 1);
     CHECK(sinkB.keys[0] == back);
     CHECK(sinkC.keys.empty());
 
-    host.forwardTextToFollowers(a.get(), "gg");
+    host.forwardTextToFollowers(a, "gg");
     REQUIRE(sinkA.texts.size() == 1);
     CHECK(sinkA.texts[0] == "gg");
     REQUIRE(sinkB.texts.size() == 1);
@@ -2077,8 +2077,8 @@ TEST_CASE("R12: a key and a piece of text go to every follower that syncs keys, 
 
     REQUIRE(host.setFollowers(a, {{.channel = b, .profile = profile, .actions = {.touches = true, .keys = false}}},
                               1000us) == 1);
-    host.forwardKeyToFollowers(a.get(), back);
-    host.forwardTextToFollowers(a.get(), "wp");
+    host.forwardKeyToFollowers(a, back);
+    host.forwardTextToFollowers(a, "wp");
     CHECK(sinkB.keys.size() == 1);
     CHECK(sinkB.texts.size() == 1);
     CHECK(sinkA.keys.size() == 2);
@@ -2111,23 +2111,50 @@ TEST_CASE("R12: a key or a piece of text that fails says where it came from, so 
     protocol::Key shift;
     shift.action = protocol::KeyAction::Down;
     shift.keycode = 59;
-    host.forwardKeyToFollowers(master.get(), shift);
+    host.forwardKeyToFollowers(master, shift);
     REQUIRE(origins.size() == 1);
     CHECK(origins[0] == InputOrigin::UserKey);
     CHECK(followerSink.keys.size() == 1);
 
     followerSink.refuseKey = true;
-    host.forwardKeyToFollowers(master.get(), shift);
-    REQUIRE(origins.size() == 2);
+    host.forwardKeyToFollowers(master, shift);
+    REQUIRE(origins.size() == 3);
     CHECK(origins[1] == InputOrigin::UserKey);
+    CHECK(origins[2] == InputOrigin::UserKey);
 
     masterSink.refuseKey = false;
     masterSink.refuseText = true;
-    host.forwardTextToFollowers(master.get(), "hi");
-    REQUIRE(origins.size() == 3);
-    CHECK(origins[2] == InputOrigin::UserText);
+    host.forwardTextToFollowers(master, "hi");
+    REQUIRE(origins.size() == 4);
+    CHECK(origins[3] == InputOrigin::UserText);
     CHECK(followerSink.texts.size() == 1);
+}
 
-    CHECK(InputOrigin::Script != InputOrigin::UserKey);
-    CHECK(InputOrigin::Script != InputOrigin::UserText);
+TEST_CASE("R12: a key or a piece of text for a phone with no input lane still reaches it, and a failure is told like any "
+          "other")
+{
+    RecordedKeys sink;
+    const auto channel = streaming(sink, 7);
+    std::vector<InputOrigin> origins;
+    InputHost host{{.pressedMouse = noButtons,
+                    .inputProblem = [&origins](const ControlChannel*, InputOrigin origin, std::string_view) {
+                        origins.push_back(origin);
+                    }}};
+    protocol::Key back;
+    back.action = protocol::KeyAction::Down;
+    back.keycode = 4;
+
+    host.forwardKeyToFollowers(channel, back);
+    host.forwardTextToFollowers(channel, "ok");
+    REQUIRE(sink.keys.size() == 1);
+    CHECK(sink.keys[0] == back);
+    REQUIRE(sink.texts.size() == 1);
+    CHECK(sink.texts[0] == "ok");
+    CHECK(origins.empty());
+
+    sink.refuseKey = true;
+    sink.refuseText = true;
+    host.forwardKeyToFollowers(channel, back);
+    host.forwardTextToFollowers(channel, "no");
+    CHECK(origins == std::vector<InputOrigin>{InputOrigin::UserKey, InputOrigin::UserText});
 }

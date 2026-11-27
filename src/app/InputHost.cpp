@@ -949,15 +949,15 @@ void InputHost::androidKey(const ControlChannel* channel, std::uint32_t keycode,
     }
 }
 
-void InputHost::forwardKeyToFollowers(const ControlChannel* channel, const protocol::Key& key)
+void InputHost::forwardKeyToFollowers(const std::shared_ptr<ControlChannel>& channel, const protocol::Key& key)
 {
     if (channel == nullptr) {
         return;
     }
-    Lane* lane = find(channel);
+    Lane* lane = find(channel.get());
     if (lane == nullptr) {
         if (!channel->send(key)) {
-            log::warning("input", "a key press did not reach the phone, which has no input lane");
+            tellProblem(channel.get(), "a key press did not reach the phone", InputOrigin::UserKey);
         }
         return;
     }
@@ -974,15 +974,15 @@ void InputHost::forwardKeyToFollowers(const ControlChannel* channel, const proto
     }
 }
 
-void InputHost::forwardTextToFollowers(const ControlChannel* channel, std::string_view text)
+void InputHost::forwardTextToFollowers(const std::shared_ptr<ControlChannel>& channel, std::string_view text)
 {
     if (channel == nullptr) {
         return;
     }
-    Lane* lane = find(channel);
+    Lane* lane = find(channel.get());
     if (lane == nullptr) {
         if (!channel->type(text)) {
-            log::warning("input", "typed text did not reach the phone, which has no input lane");
+            tellProblem(channel.get(), "typed text did not reach the phone", InputOrigin::UserText);
         }
         return;
     }
@@ -1630,9 +1630,14 @@ void InputHost::warnTouch(Lane& lane, Microseconds now, std::string_view text)
 
 void InputHost::tellProblem(Lane& lane, std::string_view text, InputOrigin origin)
 {
+    tellProblem(lane.channel.get(), text, origin);
+}
+
+void InputHost::tellProblem(const ControlChannel* channel, std::string_view text, InputOrigin origin)
+{
     log::warning("input", "{}", text);
     if (m_callbacks.inputProblem) {
-        m_callbacks.inputProblem(lane.channel.get(), origin, text);
+        m_callbacks.inputProblem(channel, origin, text);
     }
 }
 

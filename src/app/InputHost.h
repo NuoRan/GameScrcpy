@@ -133,8 +133,8 @@ public:
     void liftGesture(const ControlChannel* channel, GestureId gesture, Microseconds now);
     void liftAll(const ControlChannel* channel, Microseconds now);
     void androidKey(const ControlChannel* channel, std::uint32_t keycode, bool down);
-    void forwardKeyToFollowers(const ControlChannel* channel, const protocol::Key& key);
-    void forwardTextToFollowers(const ControlChannel* channel, std::string_view text);
+    void forwardKeyToFollowers(const std::shared_ptr<ControlChannel>& channel, const protocol::Key& key);
+    void forwardTextToFollowers(const std::shared_ptr<ControlChannel>& channel, std::string_view text);
     bool feed(const ControlChannel* channel, const input::DeviceEvent& event, Microseconds now);
     std::size_t setFollowers(const std::shared_ptr<ControlChannel>& master,
                              const std::vector<Follower>& followers, Microseconds now);
@@ -216,6 +216,7 @@ private:
     void retryLifts(Lane& lane, Microseconds now);
     void warnTouch(Lane& lane, Microseconds now, std::string_view text);
     void tellProblem(Lane& lane, std::string_view text, InputOrigin origin = InputOrigin::Script);
+    void tellProblem(const ControlChannel* channel, std::string_view text, InputOrigin origin);
     [[nodiscard]] std::optional<std::uint8_t> scriptPointer(Lane& lane, Microseconds now);
     void advanceTouches(Lane& lane, Microseconds now);
     void endTouches(Lane& lane, Microseconds now);

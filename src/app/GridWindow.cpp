@@ -1,6 +1,7 @@
 #include "GridWindow.h"
 
 #include "MirrorInputItem.h"
+#include "WindowFit.h"
 
 #include <gs/platform/Cursor.h>
 #include <gs/platform/Foreground.h>

@@ -66,7 +66,7 @@ QRect frameInPixels(QRect frame, qreal ratio, QPoint origin) noexcept
     };
     const QPoint left = point(frame.x(), frame.y());
     const QPoint right = point(frame.x() + frame.width(), frame.y() + frame.height());
-    return {left, right - left};
+    return {left, QSize(right.x() - left.x(), right.y() - left.y())};
 }
 
 QRect fitWindow(const settings::WindowPlacement& saved, const QList<QRect>& screens, QSize fallback, QSize minimum)

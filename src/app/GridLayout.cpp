@@ -10,7 +10,6 @@ namespace gs::app {
 namespace {
 
 constexpr double kTie = 1e-6;
-constexpr double kLeastPicture = 24.0;
 
 double usableAspect(double aspect)
 {
@@ -147,17 +146,14 @@ QSize gridWindowSize(QSize workArea, std::span<const GridItem> items, const Grid
     const double gapsAcross = frame.gap * (shape.columns - 1);
     const double gapsDown = frame.gap * (shape.rows - 1);
     double picture = (high - aroundHeight - gapsDown) / shape.rows - chrome.height();
-    const double roomyCell = (wide - aroundWidth - gapsAcross) / shape.columns;
-    if (!(picture > 0.0)) {
-        picture = std::max(kLeastPicture, (roomyCell - chrome.width()) / widest);
-    }
     double cellWidth = picture * widest + chrome.width();
+    const double roomyCell = (wide - aroundWidth - gapsAcross) / shape.columns;
     if (cellWidth > roomyCell) {
         cellWidth = roomyCell;
         picture = std::min(picture, (cellWidth - chrome.width()) / narrowest);
     }
     if (!(picture > 0.0)) {
-        return {};
+        return workArea;
     }
     const double windowWidth = shape.columns * cellWidth + gapsAcross + aroundWidth;
     const double windowHeight = shape.rows * (picture + chrome.height()) + gapsDown + aroundHeight;

@@ -488,7 +488,7 @@ void InputController::forwardKeyToFollowers(const std::shared_ptr<ControlChannel
     if (channel == nullptr) {
         return;
     }
-    m_capture.post([host = &m_host, channel, key] { host->forwardKeyToFollowers(channel.get(), key); });
+    m_capture.post([host = &m_host, channel, key] { host->forwardKeyToFollowers(channel, key); });
 }
 
 void InputController::forwardTextToFollowers(const std::shared_ptr<ControlChannel>& channel, const QString& text)
@@ -497,7 +497,7 @@ void InputController::forwardTextToFollowers(const std::shared_ptr<ControlChanne
         return;
     }
     m_capture.post([host = &m_host, channel, body = text.toStdString()] {
-        host->forwardTextToFollowers(channel.get(), body);
+        host->forwardTextToFollowers(channel, body);
     });
 }
 

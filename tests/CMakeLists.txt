@@ -1290,6 +1290,8 @@ if(GS_BUILD_APP)
         "${PROJECT_SOURCE_DIR}/src/app/MirrorInputItem.h"
         "${PROJECT_SOURCE_DIR}/src/app/PointerMerge.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/PointerMerge.h"
+        "${PROJECT_SOURCE_DIR}/src/app/WindowFit.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/WindowFit.h"
     )
     target_include_directories(gs_mirror_input_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/app"
                                                              "${PROJECT_SOURCE_DIR}/src/render/src")

@@ -4515,10 +4515,10 @@ void DeviceManager::tileMirrors()
         const QRect tile = frameInPixels(rects[i], screen->devicePixelRatio(), origin);
         if (!platform::placeWindowFrame(static_cast<std::uintptr_t>(window->winId()), tile.x(), tile.y(),
                                         tile.width(), tile.height())) {
-            const QMargins frame = window->frameMargins();
-            const QSize client(std::max(1, rects[i].width() - frame.left() - frame.right()),
-                               std::max(1, rects[i].height() - frame.top() - frame.bottom()));
-            window->setGeometry(QRect(rects[i].topLeft() + QPoint(frame.left(), frame.top()), client));
+            const QRect placed = window->frameGeometry();
+            qWarning("tiling: \"%s\" was not placed at %d,%d %dx%d physical pixels; its frame is at %d,%d %dx%d",
+                     qUtf8Printable(window->title()), tile.x(), tile.y(), tile.width(), tile.height(), placed.x(),
+                     placed.y(), placed.width(), placed.height());
         }
         window->raise();
     }

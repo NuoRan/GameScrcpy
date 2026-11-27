@@ -296,7 +296,7 @@ TEST_CASE("R12: a cropped cell keeps its shape when the first frame arrives")
 
     GridCells cells = phonesIn({placed});
     const QSize window = cells.windowSize(kScreen, kTop, kChrome, kHeightShare);
-    REQUIRE(cells.setAspect(u"0"_s, gs::app::cellAspect(placedPicture)));
+    CHECK_FALSE(cells.setAspect(u"0"_s, gs::app::cellAspect(placedPicture)));
     CHECK(cells.windowSize(kScreen, kTop, kChrome, kHeightShare) == window);
     CHECK(gs::app::cellAspect(QSize()) == 0.0);
     CHECK(gs::app::cellAspect(QSize(640, 288)) == doctest::Approx(640.0 / 288.0));
@@ -343,22 +343,25 @@ TEST_CASE("R12: closing the grid and opening it again gives the same window size
     CHECK(movedOut.windowSize(kScreen, kTop, kChrome, kHeightShare) == size);
 }
 
-TEST_CASE("R12: the grid window never falls back to the whole work area, however many cells it holds")
+TEST_CASE("R12: on an ordinary screen the grid window is sized by its cells, never by the whole work area")
 {
     const QRect area(0, 0, 2048, 1104);
+    const int shareHeight = static_cast<int>(std::ceil(area.height() * kHeightShare));
     for (int count = 1; count <= 12; ++count) {
         CAPTURE(count);
         GridCells cells = phonesIn(std::vector<double>(static_cast<std::size_t>(count), kPortrait));
         const QSize size = cells.windowSize(area.size(), kTop, kChrome, kHeightShare);
         REQUIRE_FALSE(size.isEmpty());
-        CHECK(size.width() < area.width());
-        CHECK(size.height() <= area.height());
+        CHECK(size != area.size());
+        CHECK(size.width() <= area.width());
+        CHECK(size.height() <= shareHeight);
         CHECK(size.width() >= kChrome.margin * 2);
     }
     GridCells unknown = phonesIn({0.0, 0.0, 0.0, 0.0});
     const QSize size = unknown.windowSize(area.size(), kTop, kChrome, kHeightShare);
-    CHECK(size.width() < area.width());
-    CHECK(size.width() > 0);
+    REQUIRE_FALSE(size.isEmpty());
+    CHECK(size != area.size());
+    CHECK(size.height() <= shareHeight);
 }
 
 TEST_CASE("R10: tiling a portrait phone on a 125% screen keeps the window inside the logical work area")

@@ -28,27 +28,6 @@ bool visibleBorder(const HWND hwnd, Border& border)
     return true;
 }
 
-bool clientBorder(const HWND hwnd, Border& border)
-{
-    RECT outer{};
-    RECT client{};
-    POINT origin{};
-    if (!GetWindowRect(hwnd, &outer) || !GetClientRect(hwnd, &client) || !ClientToScreen(hwnd, &origin)) {
-        return false;
-    }
-    border = {origin.x - outer.left, origin.y - outer.top, outer.right - (origin.x + client.right),
-              outer.bottom - (origin.y + client.bottom)};
-    return true;
-}
-
-bool borderOf(const HWND hwnd, Border& border)
-{
-    if (visibleBorder(hwnd, border)) {
-        return true;
-    }
-    return clientBorder(hwnd, border);
-}
-
 bool frameOf(const Border& border, int x, int y, int width, int height, RECT& frame)
 {
     frame.left = x - border.left;
@@ -75,7 +54,7 @@ bool placeWindowFrame(std::uintptr_t window, int x, int y, int width, int height
     }
     Border border{};
     RECT frame{};
-    if (!borderOf(hwnd, border) || !frameOf(border, x, y, width, height, frame)) {
+    if (!visibleBorder(hwnd, border) || !frameOf(border, x, y, width, height, frame)) {
         return false;
     }
     if (!SetWindowPos(hwnd, nullptr, frame.left, frame.top, frame.right - frame.left, frame.bottom - frame.top,
@@ -85,7 +64,7 @@ bool placeWindowFrame(std::uintptr_t window, int x, int y, int width, int height
     if (placedExactly(hwnd, frame)) {
         return true;
     }
-    if (!borderOf(hwnd, border) || !frameOf(border, x, y, width, height, frame)) {
+    if (!visibleBorder(hwnd, border) || !frameOf(border, x, y, width, height, frame)) {
         return false;
     }
     if (!SetWindowPos(hwnd, nullptr, frame.left, frame.top, frame.right - frame.left, frame.bottom - frame.top,
