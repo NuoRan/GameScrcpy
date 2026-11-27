@@ -1218,6 +1218,67 @@ TEST_CASE("R12: deleting without reconnecting keeps the wires of the blocks that
     CHECK_FALSE(current.blueprint.removeAndReconnect("g1", {"missing"}).asset != nullptr);
 }
 
+TEST_CASE("R12: every block the picker offers starts with values its own rules accept")
+{
+    const Asset empty = bp_test::parse(R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile",
+        "graphs":[{"id":"g1","kind":"event","name":"Events","nodes":[
+        {"id":"n1","type":"event.load","x":0,"y":0,"data":{},"values":{},"comment":""}],
+        "wires":[],"comments":[]}]})json");
+    Session current = session(empty);
+    const Graph* page = findGraph(*current.blueprint.asset(), "g1");
+    REQUIRE(page != nullptr);
+    const std::vector<CatalogEntry> entries = gs::bp::catalog(*current.blueprint.asset(), *page, *current.context, {},
+                                                              {}, {});
+    REQUIRE_FALSE(entries.empty());
+
+    int checked = 0;
+    for (const CatalogEntry& entry : entries) {
+        CAPTURE(entry.id);
+        if (entry.node.type.empty() || entry.node.type.starts_with("event.")) {
+            continue;
+        }
+        const Outcome added = current.blueprint.add("g1", entry.id, 200.0, 40.0, {}, {});
+        if (!added.ok()) {
+            continue;
+        }
+        ++checked;
+        const Asset& asset = *added.asset;
+        for (const bp::Diagnostic& diagnostic : bp::validate(asset, *current.context)) {
+            if (diagnostic.code != "bp.requiredPin") {
+                continue;
+            }
+            const Node* node = findNode(asset, added.key);
+            REQUIRE(node != nullptr);
+            const std::string text = node->type + " " + diagnostic.pin + ": " + diagnostic.text;
+            CAPTURE(text);
+            CHECK_MESSAGE(false, entry.id);
+        }
+    }
+    CHECK(checked > 20);
+}
+
+TEST_CASE("R12: a wait block added from the picker starts at a duration the runtime accepts")
+{
+    const Asset empty = bp_test::parse(R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile",
+        "graphs":[{"id":"g1","kind":"event","name":"Events","nodes":[
+        {"id":"n1","type":"event.load","x":0,"y":0,"data":{},"values":{},"comment":""}],
+        "wires":[],"comments":[]}]})json");
+    Session current = session(empty);
+    for (const char* id : {"flow.delay", "flow.retriggerableDelay"}) {
+        CAPTURE(id);
+        const Outcome added = current.blueprint.add("g1", id, 200.0, 40.0, {}, {});
+        REQUIRE_MESSAGE(added.ok(), added.reason);
+        const Node* node = findNode(*added.asset, added.key);
+        REQUIRE(node != nullptr);
+        REQUIRE(node->values.is_object());
+        const auto duration = node->values.find("duration");
+        REQUIRE(duration != node->values.end());
+        CHECK(duration->is_number());
+        CHECK(duration->get<double>() >= 1.0);
+        CHECK(duration->get<double>() <= 86'400'000.0);
+    }
+}
+
 TEST_CASE("R12: a block cannot be spliced between an event and its default action, and the wire after it still takes one")
 {
     Session current = session(bp_test::parse(R"json({"format":"gamescrcpy.blueprint","version":1,
