@@ -132,6 +132,7 @@ public:
     [[nodiscard]] QSize pictureChrome() const noexcept;
     void setKeptOnClose(bool kept) noexcept { m_keptOnClose = kept; }
     void setClosingForQuit(bool closing) noexcept { m_closingForQuit = closing; }
+    void closeForQuit();
     void setTypingFollowsPhone(bool on);
     void setFollowWindowSize(bool on);
     void setCompanionQr(const QVariantMap& qr);

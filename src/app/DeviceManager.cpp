@@ -1536,19 +1536,29 @@ void DeviceManager::finishEditing(const QString& serial, bool save)
     if (editor == nullptr) {
         return;
     }
+    const bool closeWindow = quitAnswerOutcome(m_quitStage, QuitAnswer::LeaveEditing).closeWindow;
     if (save && !saveEditing(serial)) {
+        if (closeWindow) {
+            cancelPendingQuit();
+        }
         return;
     }
     disconnect(editor, nullptr, this, nullptr);
     row.mirror->setEditor(nullptr);
     row.editingId.clear();
     editor->deleteLater();
+    const QPointer<MirrorWindow> mirror = row.mirror;
     applyProfile(row);
     syncInputProfile();
-    syncGrid();
+    if (!closeWindow) {
+        syncGrid();
+    }
     foregroundChanged();
     rowChanged(index);
     emit mirrorsChanged();
+    if (closeWindow && mirror != nullptr) {
+        QMetaObject::invokeMethod(mirror.data(), &MirrorWindow::closeForQuit, Qt::QueuedConnection);
+    }
 }
 
 bool DeviceManager::editProfile(const QString& serial, const QString& id)

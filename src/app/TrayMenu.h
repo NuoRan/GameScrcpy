@@ -64,6 +64,17 @@ enum class QuitStage : std::uint8_t { Running, Closing, WaitingForWindows };
 
 [[nodiscard]] bool quitsWhenLastWindowCloses(QuitStage stage) noexcept;
 
+enum class QuitAnswer : std::uint8_t { LeaveEditing, KeepEditing };
+
+struct QuitAnswerOutcome {
+    QuitStage stage = QuitStage::Running;
+    bool closeWindow = false;
+
+    friend bool operator==(const QuitAnswerOutcome&, const QuitAnswerOutcome&) = default;
+};
+
+[[nodiscard]] QuitAnswerOutcome quitAnswerOutcome(QuitStage stage, QuitAnswer answer) noexcept;
+
 [[nodiscard]] QString closeChoiceName(settings::CloseMainWindow choice);
 
 [[nodiscard]] std::optional<settings::CloseMainWindow> closeChoiceFromName(std::string_view name) noexcept;
