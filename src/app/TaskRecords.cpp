@@ -893,7 +893,9 @@ void TaskRecords::migrateLegacy(const QVariantList& history)
                 break;
             }
             std::error_code looked;
-            const bool taken = std::filesystem::exists(folder / "run.json", looked);
+            const bool taken =
+                std::ranges::any_of(m_runs, [&id](const Summary& each) { return each.run.id == id; }) ||
+                std::filesystem::exists(folder / "run.json", looked);
             if (looked) {
                 qWarning("the record folder %s cannot be looked at: %s",
                          qUtf8Printable(QDir::toNativeSeparators(pathText(folder))), looked.message().c_str());

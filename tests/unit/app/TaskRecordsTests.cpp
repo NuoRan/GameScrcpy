@@ -598,6 +598,9 @@ TEST_CASE("R12: an undo puts a record back where Recently deleted left it, and i
     const QString moved = folder + QStringLiteral(" (2)");
     REQUIRE(QFile::exists(moved + QStringLiteral("/run.json")));
     CHECK(records.summariesOf(QStringLiteral("check-in")).size() == 1);
+    records.openRun(run);
+    REQUIRE(records.steps()->count() == 1);
+    CHECK(records.steps()->stepAt(0).value(QStringLiteral("name")).toString() == QStringLiteral("Only step"));
     {
         TaskRecords fresh(pathOf(root));
         fresh.openRun(run);
