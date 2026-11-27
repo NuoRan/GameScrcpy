@@ -637,6 +637,8 @@ private:
         session::TransportChoice transport = session::TransportChoice::AdbTunnel;
         QString deviceId;
         QString androidRelease;
+        int androidSdk = 0;
+        SoundCapture soundCapture = SoundCapture::Unknown;
         QString marketName;
         bool identifying = false;
         QString identifyProblem;

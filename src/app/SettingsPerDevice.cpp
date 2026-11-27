@@ -71,6 +71,93 @@ bool toolbarPinsItself(settings::ToolbarMode mode) noexcept
     return mode == settings::ToolbarMode::Pinned;
 }
 
+int androidVersionOf(int sdkInt) noexcept
+{
+    switch (sdkInt) {
+    case 0:
+        return 0;
+    case 28:
+        return 9;
+    case 29:
+        return 10;
+    case 30:
+        return 11;
+    case 31:
+    case 32:
+        return 12;
+    case 33:
+        return 13;
+    case 34:
+        return 14;
+    case 35:
+        return 15;
+    default:
+        break;
+    }
+    return sdkInt > 35 ? sdkInt - 20 : 0;
+}
+
+std::string_view soundCaptureName(SoundCapture capture) noexcept
+{
+    switch (capture) {
+    case SoundCapture::Available:
+        return "available";
+    case SoundCapture::UnsupportedAndroid:
+        return "unsupportedAndroid";
+    case SoundCapture::Failed:
+        return "failed";
+    case SoundCapture::Unknown:
+        break;
+    }
+    return "unknown";
+}
+
+std::vector<SoundPlace> soundPlaces(int androidVersion, SoundCapture capture)
+{
+    constexpr int kComputerNeeds = 11;
+    constexpr int kBothNeeds = 13;
+    const auto versionReason = [androidVersion](int needs) {
+        if (androidVersion <= 0 || androidVersion >= needs) {
+            return QString{};
+        }
+        return QCoreApplication::translate("Settings", "Android %1 or later is needed").arg(needs);
+    };
+    const QString refused = capture == SoundCapture::Failed
+                                ? QCoreApplication::translate("Settings", "This phone cannot send its sound")
+                                : QString{};
+    const bool unsupported = capture == SoundCapture::UnsupportedAndroid;
+    const bool failed = capture == SoundCapture::Failed;
+    const auto available = [&](int needs) {
+        return !unsupported && !failed && (androidVersion <= 0 || androidVersion >= needs);
+    };
+    const auto reasonFor = [&](int needs) {
+        return !refused.isEmpty() ? refused : versionReason(needs);
+    };
+    const bool computer = available(kComputerNeeds);
+    const bool both = available(kBothNeeds);
+    return {{QStringLiteral("computer"), computer, computer ? QString{} : reasonFor(kComputerNeeds)},
+            {QStringLiteral("both"), both, both ? QString{} : reasonFor(kBothNeeds)},
+            {QStringLiteral("phone"), true, {}}};
+}
+
+QVariantList soundPlaceList(int androidVersion, SoundCapture capture)
+{
+    QVariantList list;
+    for (const SoundPlace& place : soundPlaces(androidVersion, capture)) {
+        list.append(QVariantMap{{QStringLiteral("id"), place.id},
+                                {QStringLiteral("enabled"), place.available},
+                                {QStringLiteral("reason"), place.reason}});
+    }
+    return list;
+}
+
+QVariantMap soundPlaceFacts(int androidVersion, SoundCapture capture)
+{
+    return {{QStringLiteral("android"), androidVersion},
+            {QStringLiteral("capture"), toQString(soundCaptureName(capture))},
+                          {QStringLiteral("places"), soundPlaceList(androidVersion, capture)}};
+}
+
 QVariantMap overrideIndex(const settings::DeviceMap& devices,
                           const std::function<QString(const std::string&)>& nameOfDevice)
 {

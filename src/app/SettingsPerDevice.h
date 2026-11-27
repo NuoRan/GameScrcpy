@@ -28,6 +28,22 @@ inline constexpr int kVideoSizeAlignment = 8;
 [[nodiscard]] QSize mirrorVideoSize(QSize shownScreen, int rotation, const settings::Video& video);
 [[nodiscard]] bool toolbarShowsOnHover(settings::ToolbarMode mode) noexcept;
 [[nodiscard]] bool toolbarPinsItself(settings::ToolbarMode mode) noexcept;
+
+struct SoundPlace {
+    QString id;
+    bool available = true;
+    QString reason;
+
+    friend bool operator==(const SoundPlace&, const SoundPlace&) = default;
+};
+
+enum class SoundCapture : std::uint8_t { Unknown, Available, UnsupportedAndroid, Failed };
+
+[[nodiscard]] std::vector<SoundPlace> soundPlaces(int androidVersion, SoundCapture capture);
+[[nodiscard]] QVariantList soundPlaceList(int androidVersion, SoundCapture capture);
+[[nodiscard]] QVariantMap soundPlaceFacts(int androidVersion, SoundCapture capture);
+[[nodiscard]] std::string_view soundCaptureName(SoundCapture capture) noexcept;
+[[nodiscard]] int androidVersionOf(int sdkInt) noexcept;
 [[nodiscard]] QVariantMap overrideIndex(const settings::DeviceMap& devices,
                                         const std::function<QString(const std::string&)>& nameOfDevice);
 

@@ -12,10 +12,12 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include <algorithm>
 #include <cstddef>
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <vector>
 
 using gs::app::AppSettings;
 using gs::app::DeviceSettingFacts;
@@ -299,6 +301,66 @@ TEST_CASE("R12: a phone that is connected but has no picture gives no live facts
     CHECK(facts.factFor(QStringLiteral("video.maxSize")).isEmpty());
     CHECK(facts.factFor(QStringLiteral("video.maxFps")) == QStringLiteral("Now 60 Hz"));
     CHECK(facts.factFor(QStringLiteral("video.codec")).isEmpty());
+}
+
+TEST_CASE("R12: the sound places a phone offers follow its Android version and whether it can send sound")
+{
+    const auto placeOf = [](const std::vector<gs::app::SoundPlace>& places, const QString& id) {
+        const auto found = std::ranges::find(places, id, &gs::app::SoundPlace::id);
+        return found == places.end() ? gs::app::SoundPlace{} : *found;
+    };
+
+    const std::vector<gs::app::SoundPlace> old = gs::app::soundPlaces(10, gs::app::SoundCapture::Available);
+    CHECK_FALSE(placeOf(old, QStringLiteral("computer")).available);
+    CHECK_FALSE(placeOf(old, QStringLiteral("both")).available);
+    CHECK(placeOf(old, QStringLiteral("phone")).available);
+    CHECK(placeOf(old, QStringLiteral("both")).reason.contains(QStringLiteral("13")));
+
+    const std::vector<gs::app::SoundPlace> eleven = gs::app::soundPlaces(11, gs::app::SoundCapture::Available);
+    CHECK(placeOf(eleven, QStringLiteral("computer")).available);
+    CHECK_FALSE(placeOf(eleven, QStringLiteral("both")).available);
+    CHECK(placeOf(eleven, QStringLiteral("both")).reason.contains(QStringLiteral("13")));
+
+    const std::vector<gs::app::SoundPlace> thirteen = gs::app::soundPlaces(13, gs::app::SoundCapture::Available);
+    CHECK(placeOf(thirteen, QStringLiteral("computer")).available);
+    CHECK(placeOf(thirteen, QStringLiteral("both")).available);
+    CHECK(placeOf(thirteen, QStringLiteral("both")).reason.isEmpty());
+
+    const std::vector<gs::app::SoundPlace> unknown = gs::app::soundPlaces(0, gs::app::SoundCapture::Unknown);
+    CHECK(placeOf(unknown, QStringLiteral("computer")).available);
+    CHECK(placeOf(unknown, QStringLiteral("both")).available);
+    CHECK(placeOf(unknown, QStringLiteral("both")).reason.isEmpty());
+
+    const std::vector<gs::app::SoundPlace> refused =
+        gs::app::soundPlaces(14, gs::app::SoundCapture::UnsupportedAndroid);
+    CHECK_FALSE(placeOf(refused, QStringLiteral("computer")).available);
+    CHECK_FALSE(placeOf(refused, QStringLiteral("both")).available);
+    CHECK_FALSE(placeOf(refused, QStringLiteral("both")).reason.isEmpty());
+    CHECK(placeOf(refused, QStringLiteral("phone")).available);
+
+    const QVariantList listed = gs::app::soundPlaceList(12, gs::app::SoundCapture::Available);
+    REQUIRE(listed.size() == 3);
+    CHECK(listed.at(0).toMap().value(QStringLiteral("enabled")).toBool());
+    CHECK_FALSE(listed.at(1).toMap().value(QStringLiteral("enabled")).toBool());
+    CHECK(listed.at(2).toMap().value(QStringLiteral("enabled")).toBool());
+
+    const QVariantMap facts = gs::app::soundPlaceFacts(13, gs::app::SoundCapture::Available);
+    CHECK(facts.value(QStringLiteral("android")).toInt() == 13);
+    CHECK(facts.value(QStringLiteral("capture")).toString() == QStringLiteral("available"));
+    CHECK(facts.value(QStringLiteral("places")).toList().size() == 3);
+}
+
+TEST_CASE("R12: a phone's Android SDK level names its Android version")
+{
+    CHECK(gs::app::androidVersionOf(0) == 0);
+    CHECK(gs::app::androidVersionOf(28) == 9);
+    CHECK(gs::app::androidVersionOf(30) == 11);
+    CHECK(gs::app::androidVersionOf(31) == 12);
+    CHECK(gs::app::androidVersionOf(32) == 12);
+    CHECK(gs::app::androidVersionOf(33) == 13);
+    CHECK(gs::app::androidVersionOf(34) == 14);
+    CHECK(gs::app::androidVersionOf(35) == 15);
+    CHECK(gs::app::androidVersionOf(36) == 16);
 }
 
 TEST_CASE("R12: the screenshot location and copying afterwards are saved, and the defaults stay out of the file")

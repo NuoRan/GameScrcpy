@@ -2371,15 +2371,24 @@ void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
             emit dataChanged(changed, changed, {ThumbnailRole});
         });
         connect(row.controller, &SessionController::welcomed, this,
-                [this, serial](const QString& manufacturer, const QString& model) {
+                [this, serial](const QString& manufacturer, const QString& model, int sdkInt,
+                               protocol::AudioStatus audio) {
                     const int at = indexOf(serial);
-                    if (at >= 0) {
-                        m_rows[static_cast<std::size_t>(at)].manufacturer = manufacturer;
-                        if (m_rows[static_cast<std::size_t>(at)].model.isEmpty()) {
-                            m_rows[static_cast<std::size_t>(at)].model = model;
-                        }
-                        rowChanged(at);
+                    if (at < 0) {
+                        return;
                     }
+                    Row& welcomed = m_rows[static_cast<std::size_t>(at)];
+                    welcomed.manufacturer = manufacturer;
+                    if (sdkInt > 0) {
+                        welcomed.androidSdk = sdkInt;
+                    }
+                    if (audio == protocol::AudioStatus::Available && !welcomed.silenceStatus) {
+                        welcomed.soundCapture = SoundCapture::Available;
+                    }
+                    if (welcomed.model.isEmpty()) {
+                        welcomed.model = model;
+                    }
+                    rowChanged(at);
                 });
         connect(row.controller, &SessionController::screenDescribed, this,
                 [this, serial](const QSize& size, double refreshHz, int rotation) {
@@ -2485,6 +2494,10 @@ void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
                     Row& silent = m_rows[static_cast<std::size_t>(at)];
                     silent.silent = true;
                     silent.silenceStatus = status;
+                    silent.soundCapture = status == protocol::AudioStatus::UnsupportedAndroid
+                                              ? SoundCapture::UnsupportedAndroid
+                                              : status == protocol::AudioStatus::CaptureFailed ? SoundCapture::Failed
+                                                                                               : SoundCapture::Unknown;
                     silent.refusals.show(*advice);
                     rowChanged(at);
                 });
@@ -2507,6 +2520,7 @@ void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
             sounding.soundChannelProblem.reset();
             if (!sounding.silenceStatus) {
                 sounding.silent = false;
+                sounding.soundCapture = SoundCapture::Available;
             }
             rowChanged(at);
         });
@@ -2606,6 +2620,7 @@ void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
     row.soundChannelProblem.reset();
     row.bulkChannelProblem.reset();
     row.silent = false;
+    row.soundCapture = SoundCapture::Unknown;
     row.link.reset();
     row.headless = connectHeadless;
     qInfo("connecting to %s (%s)%s", qUtf8Printable(row.name()), qUtf8Printable(serial),
@@ -5266,20 +5281,32 @@ QVariantMap DeviceManager::phoneDetails(const QString& deviceId) const
     }
     for (const Row& row : m_rows) {
         if (identityOf(row) != deviceId ||
-            (row.screen.isEmpty() && row.codecs.isEmpty() && row.androidRelease.isEmpty() && row.displays.isEmpty())) {
+            (row.screen.isEmpty() && row.codecs.isEmpty() && row.androidRelease.isEmpty() && row.displays.isEmpty() &&
+             row.androidSdk <= 0 && row.silenceStatus == std::nullopt)) {
             continue;
         }
         QVariantMap details{{QStringLiteral("codecs"), row.codecs},
                             {QStringLiteral("encoders"), row.encoders},
                             {QStringLiteral("displays"), row.displays}};
+        int android = 0;
         if (!row.androidRelease.isEmpty()) {
             const QString release = row.androidRelease.section(u'.', 0, 0);
             bool whole = false;
-            const int android = release.toInt(&whole);
+            const int parsed = release.toInt(&whole);
             if (whole) {
+                android = parsed;
                 details.insert(QStringLiteral("android"), android);
             }
         }
+        if (android <= 0 && row.androidSdk > 0) {
+            android = androidVersionOf(row.androidSdk);
+            if (android > 0) {
+                details.insert(QStringLiteral("android"), android);
+            }
+        }
+        const QVariantMap sound = soundPlaceFacts(android, row.soundCapture);
+        details.insert(QStringLiteral("soundCapture"), sound.value(QStringLiteral("capture")));
+        details.insert(QStringLiteral("soundPlaces"), sound.value(QStringLiteral("places")));
         if (!row.screen.isEmpty()) {
             details.insert(QStringLiteral("longSide"), std::max(row.screen.width(), row.screen.height()));
             details.insert(QStringLiteral("shortSide"), std::min(row.screen.width(), row.screen.height()));
