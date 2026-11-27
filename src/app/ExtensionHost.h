@@ -16,6 +16,7 @@
 #include <gs/render/VideoFilter.h>
 
 #include <QImage>
+#include <QJsonObject>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -287,6 +288,9 @@ private:
     void forget(const std::string& id);
     void forgetContainer(std::string_view id);
     [[nodiscard]] bool installed(std::string_view id) const;
+    [[nodiscard]] QString uninstallIntoTrash(const std::string& id, const ext::Version& version);
+    [[nodiscard]] QString restoreFromTrash(const QString& trashId);
+    void recordRemoveUndo(const QString& trashId, const QString& name);
     void storeBisect();
     void applyBisect();
     [[nodiscard]] QString nameOf(std::string_view id) const;

@@ -41,6 +41,8 @@ class InputController;
 
 [[nodiscard]] QString problemTextOf(const script::Report& report, bool sandboxed, bool localized = false);
 [[nodiscard]] QString problemIdentityOf(const script::Report& report);
+[[nodiscard]] std::filesystem::path extensionStoreFolder(const std::filesystem::path& storeFolder,
+                                                         const QString& extensionId);
 
 class LaneAccess
 {

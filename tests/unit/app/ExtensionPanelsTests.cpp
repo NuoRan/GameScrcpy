@@ -1,4 +1,5 @@
 #include "ExtensionPanels.h"
+#include "FileAccess.h"
 #include "LogicServices.h"
 #include "ScriptRuntime.h"
 
@@ -18,6 +19,7 @@
 #include <QString>
 #include <QStringList>
 #include <QTemporaryDir>
+#include <QUrl>
 #include <QVariant>
 #include <QVariantList>
 #include <QVariantMap>
@@ -61,15 +63,6 @@ private:
     std::unique_ptr<QCoreApplication> m_app;
 };
 
-class IdleLane final : public LaneAccess
-{
-public:
-    void attach(std::shared_ptr<const gs::input::Profile>, std::shared_ptr<LaneObserver>) override {}
-    void detach(std::shared_ptr<LaneObserver>) override {}
-    void post(std::function<void(InputHost& host, gs::Microseconds now)>) override {}
-    [[nodiscard]] const ControlChannel* channel() const noexcept override { return nullptr; }
-};
-
 class Folder
 {
 public:
@@ -108,7 +101,7 @@ struct Logic {
                               .device = phone,
                               .serial = phone,
                               .extension = extension},
-                  std::make_shared<IdleLane>(), std::filesystem::path())
+                  std::make_shared<NoPhoneLane>(), std::filesystem::path())
     {
     }
 
@@ -607,6 +600,68 @@ TEST_CASE("ADR-0105: renders quicker than 30 a second are merged, and the last t
     REQUIRE(settle([&] { return shown() == "step 19"; }));
     CHECK(changes <= spent / kUiRenderGap + 2);
     CHECK(changes < 20);
+}
+
+TEST_CASE("R12: an extension's panel button reaches its script, its folder request reaches the file service, and the "
+          "panel draws again once the folder is chosen")
+{
+    Application application;
+    Folder folder;
+    folder.folder(QStringLiteral("notes"));
+    folder.text(QStringLiteral("logic.js"), R"js(
+const page = ui.panel("notes");
+let chosen = "";
+let clicks = 0;
+function draw() {
+    page.render({ type: "column", children: [
+        { type: "text", text: "clicks " + clicks + " folder " + chosen },
+        { type: "button", id: "choose", title: "Choose the folder" }] });
+}
+page.on("click", async ({ id }) => {
+    if (id !== "choose") {
+        return;
+    }
+    ++clicks;
+    try {
+        const made = await files.folder("notes");
+        chosen = made.name;
+    } catch (error) {
+        chosen = "refused";
+    }
+    draw();
+}, { again: "queue" });
+draw();
+)js");
+    ExtensionPanels panels(nullptr);
+    panels.setDeclarations({declared("notes", PanelPlace::Page, "app", folder.path())});
+    FileAccess files(folder.path() / "logic-folders.json");
+    files.setPermitted({}, {{kExtension,
+                             {DeclaredFolder{.name = QStringLiteral("notes"),
+                                             .purpose = QStringLiteral("Where the notes go")}}}});
+    files.offerServices();
+    Logic logic(kExtension, QStringLiteral("app"), QString(), folder.path());
+    const QString key =
+        entryOf(panels.panels(), QStringLiteral("page"), QString()).value(QStringLiteral("key")).toString();
+    REQUIRE_FALSE(key.isEmpty());
+    const auto said = [&panels, &key] {
+        return panels.tree(key).toMap().value(QStringLiteral("children")).toList().value(0).toMap()
+            .value(QStringLiteral("text"))
+            .toString();
+    };
+    REQUIRE(settle([&] { return said() == "clicks 0 folder "; }, 30s));
+
+    REQUIRE(panels.send(logic.runtime.caller().logic, QStringLiteral("notes"), QStringLiteral("click"),
+                        QStringLiteral("choose"), QVariant()));
+    REQUIRE(settle([&] { return files.prompt().value(QStringLiteral("open")).toBool(); }, 30s));
+    const QVariantMap asked = files.prompt();
+    CHECK(asked.value(QStringLiteral("kind")).toString() == "folder");
+    CHECK(asked.value(QStringLiteral("folder")).toString() == "notes");
+    CHECK(asked.value(QStringLiteral("purpose")).toString() == "Where the notes go");
+    CHECK_FALSE(asked.value(QStringLiteral("own")).toBool());
+
+    files.choose(asked.value(QStringLiteral("ticket")).toString(),
+                 QUrl::fromLocalFile(QString::fromStdWString((folder.path() / L"notes").wstring())).toString());
+    REQUIRE(settle([&] { return said() == "clicks 1 folder notes"; }, 30s));
 }
 
 TEST_CASE("ADR-0105: QML hands out the panels the program made at start instead of making its own")

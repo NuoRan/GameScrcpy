@@ -767,8 +767,8 @@ TaskRecordsClear TaskRecords::keepRuns(const QString& task)
             kept.problem = ProblemText::of("trash.move-failed", {each.run.name}).summary;
             break;
         }
-        const TrashPut put = m_trash->keepQuiet(pathText(each.folder), QStringLiteral("task-records"),
-                                                each.run.name, each.run.phone);
+        const TrashPut put = m_trash->keep(pathText(each.folder), QStringLiteral("task-records"), each.run.name,
+                                           each.run.phone, {}, false);
         if (!put.ok()) {
             kept.problem = put.problem;
             break;
@@ -780,7 +780,7 @@ TaskRecordsClear TaskRecords::keepRuns(const QString& task)
         setProblem(kept.problem);
         if (m_trash != nullptr) {
             for (std::size_t j = 0; j < moved.size(); ++j) {
-                const TrashRestore returned = m_trash->putBack(moved[j].trashId);
+                const TrashRestore returned = m_trash->restoreTraced(moved[j].trashId);
                 if (!returned.ok()) {
                     qWarning("a run folder put in Recently deleted could not be put back: %s",
                              qUtf8Printable(returned.problem));
@@ -819,7 +819,7 @@ QString TaskRecords::restoreRuns(const TaskRecordsClear& kept)
     }
     QString problem;
     for (const TaskRecordsClear::Kept& each : kept.runs) {
-        const TrashRestore back = m_trash->putBack(each.trashId);
+        const TrashRestore back = m_trash->restoreTraced(each.trashId);
         if (!back.ok()) {
             if (problem.isEmpty()) {
                 problem = back.problem;

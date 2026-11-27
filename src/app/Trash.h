@@ -2,11 +2,16 @@
 
 #include <QAbstractListModel>
 #include <QDateTime>
+#include <QJsonObject>
 #include <QObject>
 #include <QString>
+#include <QStringList>
+#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
 #include <filesystem>
+#include <functional>
+#include <system_error>
 #include <vector>
 
 class QJSEngine;
@@ -23,6 +28,7 @@ struct TrashEntry {
     QString owner;
     QString originalPath;
     QDateTime deletedAt;
+    QJsonObject extra;
 };
 
 class TrashModel final : public QAbstractListModel
@@ -60,10 +66,11 @@ struct TrashPut {
 };
 
 struct TrashRestore {
-    QString path;
     QString problem;
+    QStringList left;
+    QString path;
 
-    [[nodiscard]] bool ok() const noexcept { return problem.isEmpty() && !path.isEmpty(); }
+    [[nodiscard]] bool ok() const noexcept { return problem.isEmpty(); }
 };
 
 class Trash final : public QObject
@@ -78,6 +85,9 @@ class Trash final : public QObject
 
 public:
     static constexpr int kDefaultKeepDays = 30;
+
+    using Mover = std::function<bool(const std::filesystem::path& from, const std::filesystem::path& to,
+                                     std::error_code& error)>;
 
     explicit Trash(std::filesystem::path root, int keepDays = kDefaultKeepDays, UndoActions* undo = nullptr,
                    QObject* parent = nullptr);
@@ -96,10 +106,13 @@ public:
     [[nodiscard]] const std::vector<TrashEntry>& entries() const noexcept { return m_model.all(); }
 
     void setKeepDays(int days);
+    void setMover(Mover mover);
     TrashPut keep(const QString& path, const QString& kind, const QString& name, const QString& owner);
-    TrashPut keepQuiet(const QString& path, const QString& kind, const QString& name, const QString& owner);
+    TrashPut keep(const QString& path, const QString& kind, const QString& name, const QString& owner,
+                  const QJsonObject& extra, bool withUndo, const QVariantMap& alsoMove = {});
     Q_INVOKABLE QString restore(const QString& id);
-    [[nodiscard]] TrashRestore putBack(const QString& id);
+    [[nodiscard]] TrashRestore restoreTraced(const QString& id);
+    Q_INVOKABLE QVariantMap extraOf(const QString& id) const;
     Q_INVOKABLE QString empty();
     Q_INVOKABLE void reload();
     Q_INVOKABLE int purge();
@@ -113,6 +126,8 @@ signals:
 private:
     [[nodiscard]] const TrashEntry* find(const QString& id) const;
     [[nodiscard]] std::filesystem::path folderOf(const QString& id) const;
+    [[nodiscard]] bool move(const std::filesystem::path& from, const std::filesystem::path& to,
+                            std::error_code& error) const;
     [[nodiscard]] bool readEntry(const std::filesystem::path& folder, TrashEntry& entry) const;
     [[nodiscard]] UndoActions* undoService() const;
     void setLastProblem(QString text);
@@ -124,6 +139,7 @@ private:
     int m_lastSerial = 0;
     QString m_lastProblem;
     UndoActions* m_undo = nullptr;
+    Mover m_mover;
     TrashModel m_model;
 };
 

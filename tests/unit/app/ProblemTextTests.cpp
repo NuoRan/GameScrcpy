@@ -1,5 +1,6 @@
 #include "DemoFeed.h"
 #include "ProblemText.h"
+#include "ProblemTextExtensions.h"
 
 #include <gs/script/ApiFiles.h>
 
@@ -96,6 +97,9 @@ TEST_CASE("R10: every problem code has one template and its arguments match the 
     for (const ProblemText::Template& entry : gs::app::deviceProblemTemplates()) {
         entries.push_back(entry);
     }
+    for (const ProblemText::Template& entry : gs::app::extensionProblemTemplates()) {
+        entries.push_back(entry);
+    }
     REQUIRE(entries.size() > 0);
     for (const ProblemText::Template& entry : entries) {
         CAPTURE(std::string(entry.code));
@@ -123,6 +127,9 @@ TEST_CASE("R10: no two problem codes share a template")
         entries.push_back(entry);
     }
     for (const ProblemText::Template& entry : gs::app::deviceProblemTemplates()) {
+        entries.push_back(entry);
+    }
+    for (const ProblemText::Template& entry : gs::app::extensionProblemTemplates()) {
         entries.push_back(entry);
     }
     for (std::size_t left = 0; left < entries.size(); ++left) {
@@ -406,6 +413,25 @@ TEST_CASE("R12: the capture card's sound and scan failures say a summary and kee
     CHECK(provider.summary.contains(QStringLiteral("Tiny AI")));
     CHECK_FALSE(provider.summary.contains(QStringLiteral("the provider said no")));
     CHECK(provider.detail.contains(QStringLiteral("the provider said no")));
+}
+
+TEST_CASE("R12: every code an extension package can be refused with has a summary of its own")
+{
+    const Application application;
+    const auto entries = gs::app::extensionProblemTemplates();
+    REQUIRE(entries.size() >= 114);
+    for (const ProblemText::Template& entry : entries) {
+        CAPTURE(std::string(entry.code));
+        const ProblemText::Message message = ProblemText::of(entry.code);
+        CHECK(message.code == QString::fromUtf8(entry.code.data(), static_cast<qsizetype>(entry.code.size())));
+        CHECK_FALSE(message.summary.isEmpty());
+        CHECK(message.summary != ProblemText::unknownSummary());
+    }
+    for (const char* code : {"id-reserved", "file-missing", "manifest-missing", "host-api-outdated",
+                             "builtin-version", "not-local-file", "install-busy", "more-problems", "step-late"}) {
+        CAPTURE(code);
+        CHECK(ProblemText::of(code).summary != ProblemText::unknownSummary());
+    }
 }
 
 TEST_CASE("R12: every profile problem the library words has a code of its own and a summary")

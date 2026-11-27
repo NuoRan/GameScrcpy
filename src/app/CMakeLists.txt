@@ -484,7 +484,9 @@ qt_add_qml_module(GameScrcpy
         ProfileStats.h
         ProblemText.cpp
         ProblemText.h
+        ProblemTextExtensions.h
         ProblemTextDevices.cpp
+        ProblemTextExtensions.cpp
         ProblemTextScript.cpp
         QrPicture.cpp
         QrPicture.h

@@ -569,6 +569,40 @@ TEST_CASE("R10: a Bluetooth scan that cannot start says why in the picker instea
     fixture.access->cancelPicker();
 }
 
+TEST_CASE("R12: an extension's device request tells the interface to show the picker with the devices it may tick")
+{
+    Fixture fixture;
+    int attention = 0;
+    int changed = 0;
+    QObject::connect(fixture.access.get(), &HardwareAccess::attentionWanted, [&attention] { ++attention; });
+    QObject::connect(fixture.access.get(), &HardwareAccess::pickerChanged, [&changed] { ++changed; });
+
+    fixture.access->request(kDeck, "hardware.request", 70, text(R"({"kind":"serial"})"));
+    CHECK(changed >= 1);
+    CHECK(attention == 1);
+    const QVariantMap picker = fixture.access->picker();
+    CHECK(picker.value(QStringLiteral("open")).toBool());
+    CHECK(picker.value(QStringLiteral("requester")).toString() == QStringLiteral("com.example.deck"));
+    CHECK_FALSE(picker.value(QStringLiteral("own")).toBool());
+    CHECK(picker.value(QStringLiteral("kind")).toString() == QStringLiteral("serial"));
+    const QVariantList offered = picker.value(QStringLiteral("devices")).toList();
+    REQUIRE(offered.size() == 1);
+    CHECK(offered[0].toMap().value(QStringLiteral("id")).toString() == QStringLiteral("serial:board"));
+    fixture.access->cancelPicker();
+    CHECK(fixture.access->picker().isEmpty());
+
+    fixture.backend->remove("serial:board");
+    Fixture::settle();
+    fixture.access->request(kDeck, "hardware.request", 71, text(R"({"kind":"serial"})"));
+    CHECK(changed >= 2);
+    CHECK(attention == 2);
+    const QVariantMap empty = fixture.access->picker();
+    CHECK(empty.value(QStringLiteral("open")).toBool());
+    CHECK(empty.value(QStringLiteral("kind")).toString() == QStringLiteral("serial"));
+    CHECK(empty.value(QStringLiteral("devices")).toList().isEmpty());
+    fixture.access->cancelPicker();
+}
+
 TEST_CASE("ADR-0112: a device a logic opens is claimed until it closes, and one that someone else holds does not open")
 {
     gs::app::HardwareClaims claims;
