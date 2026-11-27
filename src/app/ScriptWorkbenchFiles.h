@@ -142,10 +142,12 @@ struct PendingKeyFile {
 [[nodiscard]] std::vector<PendingKeyFile> pendingKeyFiles(const QString& folder, const input::Profile& profile);
 void markKeyFiles(ScriptTree& tree, const QString& folder, const input::Profile& profile, const QSet<QString>& collapsed);
 
-[[nodiscard]] QString keyControlFor(const gs::bp::Context& environment, const QString& documentControl);
+[[nodiscard]] QString keyControlIn(const QString& folder, const QString& path, const QString& documentControl,
+                                   const input::Profile& profile, const gs::bp::Context& environment);
 [[nodiscard]] bool replaceKeyDefault(BlueprintText& document, const QString& text);
 [[nodiscard]] std::function<bool(const QString& text)>
-defaultLogicTest(const QString& path, const input::Profile& profile, const gs::bp::Context& environment);
+defaultLogicTest(const QString& folder, const QString& path, const input::Profile& profile,
+                 const gs::bp::Context& environment);
 
 struct NewFileEntry {
     QString id;

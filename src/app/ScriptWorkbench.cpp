@@ -1599,7 +1599,11 @@ bool ScriptWorkbench::restoreKeyDefault(const QString& path)
     if (environment == nullptr) {
         return false;
     }
-    const QString control = keyControlFor(*environment, document->keyControl());
+    const input::LoadResult loaded = input::loadProfile(profileBytesNow().toStdString());
+    if (!loaded.ok()) {
+        return false;
+    }
+    const QString control = keyControlIn(m_folder, path, document->keyControl(), loaded.profile, *environment);
     if (control.isEmpty()) {
         return false;
     }
@@ -1692,7 +1696,7 @@ int ScriptWorkbench::adopt(ScriptDocument* document, const QString& clean)
         const input::LoadResult loaded = input::loadProfile(profileBytesNow().toStdString());
         const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(m_folder, clean);
         if (environment != nullptr) {
-            document->whenDefault(defaultLogicTest(clean, loaded.profile, *environment));
+            document->whenDefault(defaultLogicTest(m_folder, clean, loaded.profile, *environment));
         }
     }
     document->setProblems(problemsFor(clean));

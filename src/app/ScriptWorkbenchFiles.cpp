@@ -735,12 +735,19 @@ std::shared_ptr<const gs::bp::Context> blueprintContext(const QString& folder, c
     return context;
 }
 
-QString keyControlFor(const gs::bp::Context& environment, const QString& documentControl)
+QString keyControlIn(const QString& folder, const QString& path, const QString& documentControl,
+                     const input::Profile& profile, const gs::bp::Context& environment)
 {
     if (!environment.ownControl.empty()) {
         return toQString(environment.ownControl);
     }
-    return documentControl;
+    if (!documentControl.isEmpty()) {
+        return documentControl;
+    }
+    if (const QString control = controlByFileName(path, profile); !control.isEmpty()) {
+        return control;
+    }
+    return toQString(gs::bp::controlOfKeyFile(toPath(folder), path.toStdString()));
 }
 
 bool replaceKeyDefault(BlueprintText& document, const QString& text)
@@ -759,19 +766,16 @@ bool replaceKeyDefault(BlueprintText& document, const QString& text)
     return document.edit(std::span<const TextChange>(&change, 1));
 }
 
-std::function<bool(const QString& text)> defaultLogicTest(const QString& path, const input::Profile& profile,
+std::function<bool(const QString& text)> defaultLogicTest(const QString& folder, const QString& path,
+                                                          const input::Profile& profile,
                                                           const gs::bp::Context& environment)
 {
     if (gs::bp::roleOfFile(path.toStdString()) != gs::bp::FileRole::Key) {
         return {};
     }
-    QString control = toQString(environment.ownControl);
-    if (control.isEmpty()) {
-        control = controlByFileName(path, profile);
-    }
     auto held = std::make_shared<gs::bp::Context>(environment);
     if (held->ownControl.empty()) {
-        held->ownControl = control.toStdString();
+        held->ownControl = keyControlIn(folder, path, QString(), profile, environment).toStdString();
     }
     const std::shared_ptr<const gs::bp::Context> ready = held;
     return [ready](const QString& text) {

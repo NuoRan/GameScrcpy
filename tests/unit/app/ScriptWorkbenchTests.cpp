@@ -1448,14 +1448,35 @@ TEST_CASE("R12: a key file that cannot be read says so instead of counting as ch
     CHECK(pendingKeyFiles(dir.path(), loaded.profile).empty());
 }
 
-TEST_CASE("R12: the control a key default belongs to comes from the file first, then from the open document")
+TEST_CASE("R12: the control a key default belongs to comes from the open document first, then from the file name, then from the disk")
 {
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    put(dir.filePath(QStringLiteral("profile.json")), QByteArrayLiteral(
+        R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"Demo"},"controls":[
+            {"id":"fire","name":"Fire","type":"hold","inputs":{"press":"KeyF"}},
+            {"id":"jump","name":"Jump","type":"tap","inputs":{"press":"KeySpace"}}]})"));
+    const gs::input::LoadResult loaded =
+        gs::input::loadProfile(contentsOf(dir.filePath(QStringLiteral("profile.json"))).toStdString());
+    REQUIRE(loaded.ok());
+    const QString path = QStringLiteral("按键/F Fire.gsbp");
     gs::bp::Context environment;
     environment.ownControl = "fire";
-    CHECK(keyControlFor(environment, QStringLiteral("other")) == QStringLiteral("fire"));
+    CHECK(keyControlIn(dir.path(), path, QStringLiteral("jump"), loaded.profile, environment) ==
+          QStringLiteral("fire"));
+
     environment.ownControl.clear();
-    CHECK(keyControlFor(environment, QStringLiteral("other")) == QStringLiteral("other"));
-    CHECK(keyControlFor(environment, QString()).isEmpty());
+    CHECK(keyControlIn(dir.path(), path, QStringLiteral("jump"), loaded.profile, environment) ==
+          QStringLiteral("jump"));
+    CHECK(keyControlIn(dir.path(), path, QString(), loaded.profile, environment) == QStringLiteral("fire"));
+    CHECK(keyControlIn(dir.path(), QStringLiteral("按键/A B.gsbp"), QString(), loaded.profile, environment).isEmpty());
+
+    gs::bp::Asset asset;
+    asset.kind = gs::bp::AssetKind::Control;
+    asset.control = "jump";
+    put(dir.filePath(QStringLiteral("按键/A B.gsbp")), QByteArray::fromStdString(gs::bp::writeAsset(asset)));
+    CHECK(keyControlIn(dir.path(), QStringLiteral("按键/A B.gsbp"), QString(), loaded.profile, environment) ==
+          QStringLiteral("jump"));
 }
 
 TEST_CASE("R12: restoring a key default writes the component's own default and undo brings the old text back")
@@ -1504,7 +1525,7 @@ TEST_CASE("R12: a key file the profile already has is known as its default when 
     const QString path = writeKeyDefault(dir.path(), loaded.profile, QStringLiteral("fire"));
     const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(dir.path(), path);
     REQUIRE(environment != nullptr);
-    const std::function<bool(const QString&)> test = defaultLogicTest(path, loaded.profile, *environment);
+    const std::function<bool(const QString&)> test = defaultLogicTest(dir.path(), path, loaded.profile, *environment);
     REQUIRE(test);
     CHECK(test(QString::fromUtf8(contentsOf(dir.filePath(path)))));
 
@@ -1514,8 +1535,8 @@ TEST_CASE("R12: a key file the profile already has is known as its default when 
     edited.graphs.front().comments.front().title = "Mine";
     CHECK_FALSE(test(QString::fromStdString(gs::bp::writeAsset(edited))));
 
-    CHECK_FALSE(defaultLogicTest(QStringLiteral("controls/fire.gsbp"), loaded.profile, *environment));
-    CHECK_FALSE(defaultLogicTest(QStringLiteral("logic.gsbp"), loaded.profile, *environment));
+    CHECK_FALSE(defaultLogicTest(dir.path(), QStringLiteral("controls/fire.gsbp"), loaded.profile, *environment));
+    CHECK_FALSE(defaultLogicTest(dir.path(), QStringLiteral("logic.gsbp"), loaded.profile, *environment));
 }
 
 TEST_CASE("R10: a typed name keeps the extension it has; only a bare name becomes a code file")
