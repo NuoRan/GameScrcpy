@@ -2324,3 +2324,49 @@ TEST_CASE("R12: nudging a selected key with the arrow keys makes the profile dir
     editor.redo();
     CHECK_FALSE(editor.dirty());
 }
+
+TEST_CASE("R12: the picture orientation of a profile is changed in its settings, dirties it and walks the undo history")
+{
+    constexpr const char* kOneControl = R"({"format":"gamescrcpy.profile","version":3,
+        "meta":{"name":"Shooter"},"controls":[{"id":"fire","type":"tap","inputs":{"press":"KeyQ"}}]})";
+    ProfileEditor editor(loaded(kOneControl), kScreen);
+    CHECK_FALSE(editor.portrait());
+    CHECK(editor.profile().meta.orientation == Orientation::Landscape);
+    editor.markSaved();
+    REQUIRE_FALSE(editor.dirty());
+    int announced = 0;
+    QObject::connect(&editor, &ProfileEditor::changed, [&announced] { ++announced; });
+
+    CHECK(editor.setPortrait(true));
+    CHECK(editor.portrait());
+    CHECK(editor.profile().meta.orientation == Orientation::Portrait);
+    CHECK(editor.dirty());
+    CHECK(editor.canUndo());
+    CHECK(announced > 0);
+    const LoadResult stored = loadProfile(saveProfile(editor.profile()));
+    REQUIRE(stored.ok());
+    CHECK(stored.profile.meta.orientation == Orientation::Portrait);
+    CHECK(stored.profile.controls.size() == 1);
+
+    const int quiet = announced;
+    CHECK_FALSE(editor.setPortrait(true));
+    CHECK(announced == quiet);
+    CHECK(editor.dirty());
+
+    editor.undo();
+    CHECK_FALSE(editor.portrait());
+    CHECK(editor.profile().meta.orientation == Orientation::Landscape);
+    CHECK_FALSE(editor.dirty());
+    editor.redo();
+    CHECK(editor.portrait());
+    CHECK(editor.dirty());
+
+    CHECK(editor.setPortrait(false));
+    CHECK_FALSE(editor.portrait());
+    CHECK_FALSE(editor.dirty());
+    editor.undo();
+    CHECK(editor.portrait());
+    CHECK(editor.dirty());
+    CHECK_FALSE(editor.setPortrait(true));
+    CHECK(editor.portrait());
+}
