@@ -5,7 +5,10 @@
 #include <dbghelp.h>
 
 #include <array>
+#include <cstddef>
+#include <cstring>
 #include <mutex>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -14,23 +17,36 @@ namespace gs::platform {
 namespace {
 
 constexpr std::size_t kMaxFrames = 64;
+constexpr std::size_t kStackCopyLimit = 512 * 1024;
+constexpr ULONG kThreadBasicInformation = 0;
 
-std::string utf8Of(std::wstring_view text)
-{
-    if (text.empty()) {
-        return {};
-    }
-    const int size =
-        ::WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0, nullptr, nullptr);
-    if (size <= 0) {
-        return {};
-    }
-    std::string text8(static_cast<std::size_t>(size), '\0');
-    ::WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), text8.data(), size, nullptr, nullptr);
-    return text8;
-}
+struct ThreadBasicInformation {
+    LONG exitStatus;
+    PVOID tebBase;
+    HANDLE uniqueProcess;
+    HANDLE uniqueThread;
+    ULONG_PTR affinityMask;
+    LONG priority;
+    LONG basePriority;
+};
 
-std::mutex& symbolMutex()
+using QueryThreadInformation = LONG(NTAPI*)(HANDLE, ULONG, PVOID, ULONG, PULONG);
+
+struct StackCopy {
+    const std::byte* bytes = nullptr;
+    std::uint64_t base = 0;
+    std::size_t size = 0;
+};
+
+struct SuspendedStack {
+    CONTEXT context{};
+    std::size_t copied = 0;
+};
+
+std::vector<std::byte> g_stackCopy;
+StackCopy g_copy;
+
+std::mutex& walkMutex()
 {
     static std::mutex mutex;
     return mutex;
@@ -47,6 +63,148 @@ bool symbolsReady()
     return ready;
 }
 
+void reserveStackCopy() noexcept
+{
+    try {
+        if (g_stackCopy.size() < kStackCopyLimit) {
+            g_stackCopy.assign(kStackCopyLimit, std::byte{});
+        }
+    } catch (...) {
+    }
+}
+
+std::string utf8Of(std::wstring_view text)
+{
+    if (text.empty()) {
+        return {};
+    }
+    const int size =
+        ::WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0, nullptr, nullptr);
+    if (size <= 0) {
+        return {};
+    }
+    std::string text8(static_cast<std::size_t>(size), '\0');
+    ::WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), text8.data(), size, nullptr,
+                          nullptr);
+    return text8;
+}
+
+QueryThreadInformation queryThreadInformation() noexcept
+{
+    static const QueryThreadInformation entry = [] {
+        const HMODULE ntdll = ::GetModuleHandleW(L"ntdll.dll");
+        if (ntdll == nullptr) {
+            return static_cast<QueryThreadInformation>(nullptr);
+        }
+        return reinterpret_cast<QueryThreadInformation>(
+            reinterpret_cast<void*>(::GetProcAddress(ntdll, "NtQueryInformationThread")));
+    }();
+    return entry;
+}
+
+std::uint64_t stackBaseOf(HANDLE thread) noexcept
+{
+    const QueryThreadInformation query = queryThreadInformation();
+    if (query == nullptr) {
+        return 0;
+    }
+    ThreadBasicInformation basic{};
+    if (query(thread, kThreadBasicInformation, &basic, sizeof(basic), nullptr) < 0 || basic.tebBase == nullptr) {
+        return 0;
+    }
+    PVOID stackBase = nullptr;
+    SIZE_T read = 0;
+    const auto address = static_cast<const std::byte*>(basic.tebBase) + offsetof(NT_TIB, StackBase);
+    if (::ReadProcessMemory(::GetCurrentProcess(), address, &stackBase, sizeof(stackBase), &read) == FALSE ||
+        read != sizeof(stackBase)) {
+        return 0;
+    }
+    return static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(stackBase));
+}
+
+std::uint64_t stackPointerOf(const CONTEXT& context) noexcept
+{
+#if defined(_M_ARM64)
+    return context.Sp;
+#else
+    return context.Rsp;
+#endif
+}
+
+std::size_t copyStack(std::uint64_t stackPointer, std::uint64_t stackBase) noexcept
+{
+    g_copy = StackCopy{};
+    if (stackPointer == 0 || g_stackCopy.empty()) {
+        return 0;
+    }
+    const std::uint64_t top = stackBase > stackPointer ? stackBase : stackPointer + kStackCopyLimit;
+    const auto span = static_cast<std::size_t>(top - stackPointer);
+    const std::size_t size = span < g_stackCopy.size() ? span : g_stackCopy.size();
+    SIZE_T read = 0;
+    if (::ReadProcessMemory(::GetCurrentProcess(), reinterpret_cast<LPCVOID>(stackPointer), g_stackCopy.data(), size,
+                            &read) == FALSE ||
+        read == 0) {
+        return 0;
+    }
+    g_copy = StackCopy{g_stackCopy.data(), stackPointer, read};
+    return read;
+}
+
+SuspendedStack suspendAndCopy(HANDLE thread, std::uint64_t stackBase) noexcept
+{
+    SuspendedStack stack;
+    if (::SuspendThread(thread) == static_cast<DWORD>(-1)) {
+        return stack;
+    }
+    stack.context.ContextFlags = CONTEXT_FULL;
+    if (::GetThreadContext(thread, &stack.context) != FALSE) {
+        stack.copied = copyStack(stackPointerOf(stack.context), stackBase);
+    }
+    ::ResumeThread(thread);
+    return stack;
+}
+
+BOOL WINAPI readMemory(HANDLE process, DWORD64 address, PVOID buffer, DWORD size, LPDWORD read) noexcept
+{
+    if (read != nullptr) {
+        *read = 0;
+    }
+    if (g_copy.bytes != nullptr && address >= g_copy.base && address - g_copy.base + size <= g_copy.size) {
+        std::memcpy(buffer, g_copy.bytes + (address - g_copy.base), size);
+        if (read != nullptr) {
+            *read = size;
+        }
+        return TRUE;
+    }
+    SIZE_T got = 0;
+    if (::ReadProcessMemory(process, reinterpret_cast<LPCVOID>(address), buffer, size, &got) == FALSE) {
+        return FALSE;
+    }
+    if (read != nullptr) {
+        *read = static_cast<DWORD>(got);
+    }
+    return TRUE;
+}
+
+std::wstring modulePath(HMODULE module)
+{
+    std::wstring path(64, L'\0');
+    for (;;) {
+        const DWORD length = ::GetModuleFileNameW(module, path.data(), static_cast<DWORD>(path.size()));
+        if (length == 0) {
+            return {};
+        }
+        if (static_cast<std::size_t>(length) < path.size()) {
+            path.resize(length);
+            return path;
+        }
+        if (path.size() >= 32'768) {
+            return {};
+        }
+        path.resize(path.size() * 2);
+    }
+}
+
 std::string moduleAt(std::uintptr_t address, std::uint64_t& offset)
 {
     offset = 0;
@@ -55,13 +213,12 @@ std::string moduleAt(std::uintptr_t address, std::uint64_t& offset)
                              reinterpret_cast<LPCWSTR>(address), &module) == FALSE) {
         return {};
     }
-    std::array<wchar_t, MAX_PATH> path{};
-    const DWORD length = ::GetModuleFileNameW(module, path.data(), static_cast<DWORD>(path.size()));
-    if (length == 0 || static_cast<std::size_t>(length) >= path.size()) {
+    const std::wstring path = modulePath(module);
+    if (path.empty()) {
         return {};
     }
     offset = address - reinterpret_cast<std::uintptr_t>(module);
-    const std::wstring_view full(path.data(), length);
+    const std::wstring_view full(path.data(), path.size());
     return utf8Of(full.substr(full.find_last_of(L"\\/") + 1));
 }
 
@@ -99,13 +256,10 @@ private:
     HANDLE m_handle;
 };
 
-std::size_t walkStack(HANDLE thread, std::array<std::uint64_t, kMaxFrames>& addresses) noexcept
+std::size_t walkStack(HANDLE thread, const CONTEXT& context,
+                      std::array<std::uint64_t, kMaxFrames>& addresses) noexcept
 {
-    CONTEXT context{};
-    context.ContextFlags = CONTEXT_FULL;
-    if (::GetThreadContext(thread, &context) == FALSE) {
-        return 0;
-    }
+    CONTEXT copy = context;
     STACKFRAME64 frame{};
     frame.AddrPC.Mode = AddrModeFlat;
     frame.AddrFrame.Mode = AddrModeFlat;
@@ -123,8 +277,8 @@ std::size_t walkStack(HANDLE thread, std::array<std::uint64_t, kMaxFrames>& addr
 #endif
     std::size_t count = 0;
     while (count < addresses.size()) {
-        if (::StackWalk64(kMachine, ::GetCurrentProcess(), thread, &frame, &context, nullptr, SymFunctionTableAccess64,
-                          SymGetModuleBase64, nullptr) == FALSE) {
+        if (::StackWalk64(kMachine, ::GetCurrentProcess(), thread, &frame, &copy, &readMemory,
+                          SymFunctionTableAccess64, SymGetModuleBase64, nullptr) == FALSE) {
             break;
         }
         if (frame.AddrPC.Offset == 0) {
@@ -144,7 +298,8 @@ std::uint32_t currentThreadId() noexcept
 
 void prepareStackWalk() noexcept
 {
-    const std::lock_guard lock(symbolMutex());
+    const std::lock_guard lock(walkMutex());
+    reserveStackCopy();
     if (symbolsReady()) {
         static_cast<void>(::SymRefreshModuleList(::GetCurrentProcess()));
     }
@@ -156,36 +311,31 @@ std::vector<StackFrame> stackOfThread(std::uint32_t threadId, std::size_t limit)
     if (limit == 0) {
         return frames;
     }
-    {
-        const std::lock_guard lock(symbolMutex());
-        if (!symbolsReady()) {
-            return frames;
-        }
+    const std::lock_guard lock(walkMutex());
+    if (!symbolsReady()) {
+        return frames;
     }
-    std::array<std::uint64_t, kMaxFrames> addresses{};
-    std::size_t count = 0;
-    {
-        const ThreadHandle thread(
-            ::OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, threadId));
-        if (thread.get() == nullptr) {
-            return frames;
-        }
-        if (::SuspendThread(thread.get()) == static_cast<DWORD>(-1)) {
-            return frames;
-        }
-        count = walkStack(thread.get(), addresses);
-        ::ResumeThread(thread.get());
+    reserveStackCopy();
+    if (g_stackCopy.size() < kStackCopyLimit) {
+        return frames;
     }
+    const ThreadHandle thread(
+        ::OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, threadId));
+    if (thread.get() == nullptr) {
+        return frames;
+    }
+    const std::uint64_t stackBase = stackBaseOf(thread.get());
+    const SuspendedStack suspended = suspendAndCopy(thread.get(), stackBase);
 
-    const std::lock_guard lock(symbolMutex());
+    std::array<std::uint64_t, kMaxFrames> addresses{};
+    const std::size_t count = suspended.copied != 0 ? walkStack(thread.get(), suspended.context, addresses) : 0;
+    g_copy = StackCopy{};
     frames.reserve(count < limit ? count : limit);
     for (std::size_t i = 0; i < count && frames.size() < limit; ++i) {
         StackFrame entry;
         entry.address = addresses[i];
         entry.module = moduleAt(static_cast<std::uintptr_t>(addresses[i]), entry.moduleOffset);
-        if (symbolsReady()) {
-            entry.symbol = symbolAt(addresses[i], entry.symbolOffset);
-        }
+        entry.symbol = symbolAt(addresses[i], entry.symbolOffset);
         frames.push_back(std::move(entry));
     }
     return frames;
