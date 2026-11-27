@@ -161,9 +161,16 @@ void checkRange(const Graph& graph, const Node& node, const PinSpec& pin, std::v
     if (!below && !above) {
         return;
     }
-    const std::string least = pin.min.has_value() ? limitText(*pin.min) : std::string();
-    const std::string most = pin.max.has_value() ? limitText(*pin.max) : std::string();
-    add(out, Severity::Error, "bp.valueRange", graph.id, node.id, pin.id, {least, most});
+    if (pin.min.has_value() && pin.max.has_value()) {
+        add(out, Severity::Error, "bp.valueRange", graph.id, node.id, pin.id,
+            {limitText(*pin.min), limitText(*pin.max)});
+        return;
+    }
+    if (pin.min.has_value()) {
+        add(out, Severity::Error, "bp.valueAtLeast", graph.id, node.id, pin.id, {limitText(*pin.min)});
+        return;
+    }
+    add(out, Severity::Error, "bp.valueAtMost", graph.id, node.id, pin.id, {limitText(*pin.max)});
 }
 
 [[nodiscard]] bool isImpure(const NodeSpec& spec, const Node& node)

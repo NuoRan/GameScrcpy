@@ -118,6 +118,8 @@ constexpr Entry kEntries[] = {
     {"bp.selfHere", GS_TRANSLATE_NOOP("BlueprintRules", "Self only exists inside a component or control blueprint"), 0},
     {"bp.startIndexRange", GS_TRANSLATE_NOOP("BlueprintRules", "The start index must be from {0} to {1}"), 2},
     {"bp.valueRange", GS_TRANSLATE_NOOP("BlueprintRules", "This value must be from {0} to {1}"), 2},
+    {"bp.valueAtLeast", GS_TRANSLATE_NOOP("BlueprintRules", "This value must be {0} or more"), 1},
+    {"bp.valueAtMost", GS_TRANSLATE_NOOP("BlueprintRules", "This value must be {0} or less"), 1},
     {"bp.superNoDefault", GS_TRANSLATE_NOOP("BlueprintRules", "“{0}” has no default implementation to call"), 1},
     {"bp.superOutsideOverride",
      GS_TRANSLATE_NOOP("BlueprintRules", "Call Parent works only inside an override of “{0}”"), 1},

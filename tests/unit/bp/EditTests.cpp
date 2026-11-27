@@ -1384,6 +1384,32 @@ TEST_CASE("R12: a constant a wire covers is not reported for its range, since th
     CHECK(std::ranges::find(alone, std::string("bp.valueRange"), &Diagnostic::code) != alone.end());
 }
 
+TEST_CASE("R12: a pin the rules only bound on one side says which side, not a range with an empty end")
+{
+    const std::vector<std::tuple<std::string, std::string, std::string, double>> wanted{
+        {"flow.waitUntil", "interval", "bp.valueAtLeast", 0.0},
+        {"text.print", "duration", "bp.valueAtMost", 10'000'000.0}};
+    for (const auto& [type, pin, code, value] : wanted) {
+        CAPTURE(type);
+        nlohmann::json file = nlohmann::json::parse(R"json({"format":"gamescrcpy.blueprint","version":1,
+            "kind":"profile","graphs":[{"id":"g1","kind":"event","name":"Events","nodes":[
+            {"id":"n1","type":"event.load","x":0,"y":0,"data":{},"values":{},"comment":""},
+            {"id":"n2","type":"flow.waitUntil","x":200,"y":40,"data":{},"values":{},"comment":""}],
+            "wires":[{"from":["n1","then"],"to":["n2","exec"]}],"comments":[]}]})json");
+        file["graphs"][0]["nodes"][1]["type"] = type;
+        file["graphs"][0]["nodes"][1]["values"][pin] = value;
+        const std::vector<Diagnostic> found = validate(bp_test::parse(file.dump()), *bp_test::context());
+        const auto reported = std::ranges::find(found, code, &Diagnostic::code);
+        REQUIRE(reported != found.end());
+        CHECK(reported->pin == pin);
+        CHECK(reported->args.size() == std::size_t{1});
+        CAPTURE(reported->text);
+        CHECK(reported->text.find("This value must be") == 0);
+        CHECK(reported->text.find(" to ") == std::string::npos);
+        CHECK(std::ranges::find(found, std::string("bp.valueRange"), &Diagnostic::code) == found.end());
+    }
+}
+
 TEST_CASE("R12: a block cannot be spliced between an event and its default action, and the wire after it still takes one")
 {
     Session current = session(bp_test::parse(R"json({"format":"gamescrcpy.blueprint","version":1,
