@@ -737,14 +737,15 @@ void AppSettings::useAutostart(AutostartAccess access)
 
 void AppSettings::startAutostart()
 {
-    if (!m_autostart.read || !m_autostart.program) {
+    const std::string& recorded = m_file.document().tray.autostartCommand;
+    if (recorded.empty() || !m_autostart.read || !m_autostart.program) {
+        followAutostart();
         return;
     }
     const std::wstring program = m_autostart.program().toStdWString();
     const std::wstring current = platform::autostartCommandLine(program);
     std::wstring stored;
     const platform::AutostartValue value = m_autostart.read(stored);
-    const std::string& recorded = m_file.document().tray.autostartCommand;
     const platform::AutostartStep step =
         platform::autostartStep(QString::fromStdString(recorded).toStdWString(), value, stored, current);
     if (step == platform::AutostartStep::Rewrite && m_autostart.write) {
