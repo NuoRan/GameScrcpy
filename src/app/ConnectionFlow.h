@@ -5,6 +5,7 @@
 
 #include <gs/adb/DeviceList.h>
 #include <gs/protocol/Enums.h>
+#include <gs/session/AdbServerHost.h>
 #include <gs/session/SessionState.h>
 #include <gs/session/Transport.h>
 
