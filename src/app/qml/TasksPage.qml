@@ -104,6 +104,17 @@ Item {
         page.chosen = id
     }
 
+    function showRuns(task: var) {
+        page.chosen = task.id
+        runsDialog.show(task.id, task.name)
+    }
+
+    function startExample(previewFirst: bool) {
+        exampleDialog.start()
+        if (previewFirst && exampleDialog.examples.length > 0)
+            exampleDialog.preview(exampleDialog.examples[0])
+    }
+
     function resultText(entry: var): string {
         switch (entry.result) {
         case "done":

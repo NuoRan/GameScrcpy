@@ -29,6 +29,9 @@ Window {
     property bool wasMaximized: false
     property bool searchOpen: false
     property bool guideAfterDisclaimer: false
+    property string screenId: ""
+    property bool screenStaged: false
+    property bool screenDeferred: false
     property bool extensionsNoticeWanted: false
     property AiWindow assistantWindow: null
     readonly property bool narrow: root.width < Theme.size.narrowWindow
@@ -163,6 +166,330 @@ Window {
         root.searchOpen = true
         searchField.text = text
         searchField.begin()
+    }
+
+    function screenProfile(words: string, mirror: var): var {
+        const profiles = ProfileLibrary.entries.filter(entry => (entry.error ?? "") === "")
+        return profiles.find(entry => words !== "" && entry.name === words)
+               ?? (mirror !== null ? profiles.find(entry => entry.id === mirror.profileId) : undefined)
+               ?? profiles.find(entry => entry.logic === true) ?? profiles[0] ?? null
+    }
+
+    function screenReady(id: string): bool {
+        if (!DeviceManager.adbReady)
+            return false
+        if (/^M2\./.test(id))
+            return DeviceManager.mirrors.length >= 4
+        const inMirror = /^(M1|E1\.[1-7]$|L1\.([1-9]|1[0-2])$)/.test(id)
+                         || ["D1.7", "D1.10", "DL1.2", "DL1.3", "DL1.12"].includes(id)
+        if (inMirror && DeviceManager.mirrors.length === 0)
+            return false
+        if (id === "DL1.9" || id === "DL1.14")
+            return devicesPage.firstCapture() !== ""
+        return true
+    }
+
+    function settleScreen() {
+        if (!root.screenStaged || root.screenDeferred || MirrorRequests.screenAnnounced)
+            return
+        const id = MirrorRequests.screen
+        if (id === "AI1.8" && McpServer.approval === "")
+            return
+        if (id === "DL1.11" && McpServer.confirmation.id === undefined) {
+            if (McpServer.approval !== "")
+                McpServer.approveForRun(McpServer.approval)
+            return
+        }
+        if (id === "DL1.17") {
+            if (ExtensionHost.versionBlocked.length === 0)
+                return
+            root.reviewExtensions()
+        }
+        MirrorRequests.announceScreen(root.contentItem, id)
+    }
+
+    function stageScreen() {
+        const split = root.screenId.indexOf(":")
+        const id = split >= 0 ? root.screenId.slice(0, split) : root.screenId
+        const words = split >= 0 ? root.screenId.slice(split + 1) : ""
+        if (id === "" || root.screenStaged || !root.screenReady(id))
+            return
+        root.screenStaged = true
+        MirrorRequests.words = words
+        MirrorRequests.screen = id
+        const mirror = DeviceManager.mirrors.length > 0 ? DeviceManager.mirrors[0] : null
+        const serial = mirror !== null ? mirror.serial : ""
+        const profile = root.screenProfile(words, mirror)
+        const settingsPages = { "A1.6": "video", "S1.1": "video", "S1.2": "window", "S1.3": "audio", "S1.4": "input",
+                                "S1.5": "shortcuts", "S1.6": "phone", "S1.7": "recording", "S1.8": "ai", "S1.9": "mcp",
+                                "S1.10": "appearance", "S1.11": "startup", "S1.12": "extensions", "S1.13": "about",
+                                "S1.15": "video" }
+        const helpTopics = { "H1.1": "", "H1.2": "connecting", "H1.3": "faq", "H1.4": "api", "TR1.8": "tours" }
+        if (settingsPages[id] !== undefined) {
+            root.showSettings(settingsPages[id])
+            root.settleScreen()
+            return
+        }
+        if (helpTopics[id] !== undefined) {
+            root.showHelp(helpTopics[id])
+            root.settleScreen()
+            return
+        }
+        const onProfiles = callback => {
+            rail.currentIndex = 1
+            profilesPage.whenReady(item => callback(item as ProfilesPage))
+        }
+        const onTasks = callback => {
+            rail.currentIndex = 2
+            tasksPage.whenReady(item => callback(item as TasksPage))
+        }
+        const onExtensions = callback => {
+            rail.currentIndex = 3
+            extensionsPage.whenReady(item => callback(item as ExtensionsPage))
+        }
+        switch (id) {
+        case "A1.5":
+            root.searchFor(words)
+            break
+        case "D1.5":
+            for (const each of DeviceManager.mirrors)
+                DeviceManager.batch.setSelected(each.serial, true)
+            break
+        case "D1.6":
+            Commands.trigger("wireless.pair", "")
+            break
+        case "D1.7":
+            Commands.trigger("device.settings", serial)
+            break
+        case "D1.8":
+            Commands.trigger("device.apps", serial)
+            break
+        case "D1.9":
+            Commands.trigger("device.files", serial)
+            break
+        case "D1.10":
+            devicesPage.showSync(serial)
+            break
+        case "D1.12":
+            devicesPage.showUnavailable()
+            break
+        case "DL1.9":
+            devicesPage.openCaptureSheet(devicesPage.firstCapture())
+            break
+        case "DL1.14":
+            devicesPage.showCaptureAssign(devicesPage.firstCapture())
+            break
+        case "P1.1":
+        case "P1.7":
+            onProfiles(page => page.chosen = profile !== null ? profile.id : "")
+            break
+        case "P1.2":
+            onProfiles(page => page.filter = "deleted")
+            break
+        case "P1.3":
+            onProfiles(page => page.startNewProfile())
+            break
+        case "P1.4":
+        case "P1.5":
+            onProfiles(page => page.startNewProfileFrom(id === "P1.4" ? "ai" : "community"))
+            break
+        case "P1.6":
+            onProfiles(page => page.chosen = "")
+            break
+        case "DL1.6":
+            onProfiles(page => page.startRename(profile))
+            break
+        case "DL1.7":
+            onProfiles(page => page.startExport(profile))
+            break
+        case "DL1.15":
+            onProfiles(page => page.copyProfile(profile.id, profile.name, false))
+            break
+        case "DL1.16":
+            onProfiles(page => page.showImport({ failed: [], imported: [],
+                                                 logic: [{ url: ProfileLibrary.folder + "/" + profile.id,
+                                                           file: profile.name + ".gsprofile",
+                                                           logic: ["logic.gsbp", "controls/fire.gsbp", "helper.ts"] }] }))
+            break
+        case "DL1.21":
+            onProfiles(page => page.confirmRemoval(profile))
+            break
+        case "E1.8":
+            onProfiles(page => page.edit(profile, null))
+            break
+        case "T1.1":
+            onTasks(page => page.chosen = (page.tasks[0] ?? {}).id ?? "")
+            break
+        case "T1.2":
+            onTasks(page => {
+                const task = page.tasks[0] ?? null
+                if (task !== null)
+                    page.showRuns(task)
+            })
+            break
+        case "T1.3":
+        case "DL1.18":
+            onTasks(page => page.startExample(id === "DL1.18"))
+            break
+        case "T1.4":
+            onTasks(page => {
+                const task = page.tasks.find(entry => entry.readOnly !== true) ?? null
+                if (task !== null)
+                    TaskLibrary.remove(task.id)
+            })
+            break
+        case "L1.13":
+            onTasks(page => DeviceManager.openTaskLogic((page.tasks[0] ?? {}).id ?? ""))
+            break
+        case "X1.1":
+            onExtensions(page => page.tab = 0)
+            break
+        case "X1.2":
+            onExtensions(page => {
+                const entry = page.extensions.find(each => (each.settings ?? []).length > 0) ?? page.extensions[0]
+                if (entry !== undefined)
+                    page.openSettings(entry)
+            })
+            break
+        case "X1.3":
+            onExtensions(() => ExtensionHost.startBisect())
+            break
+        case "X1.4":
+            onExtensions(page => page.tab = 1)
+            break
+        case "X1.5":
+            onExtensions(page => page.tab = 2)
+            break
+        case "X1.6":
+            onExtensions(page => {
+                if (page.extensions.length > 0)
+                    page.showDetails(page.extensions[0])
+            })
+            break
+        case "S1.14":
+            root.showSettings("video")
+            settingsPage.whenReady(item => (item as SettingsPage).searchFor(words))
+            break
+        case "DL1.20":
+            root.showSettings("video")
+            settingsPage.whenReady(item => (item as SettingsPage).openCropDialog())
+            break
+        case "H1.5":
+            root.showHelp("")
+            HelpLibrary.query = words
+            break
+        case "TR1.1":
+            setupGuide.show(0, "", "")
+            break
+        case "TR1.2":
+            disclaimerDialog.open()
+            break
+        case "TR1.3":
+            setupGuide.show(1, "", "")
+            break
+        case "TR1.4":
+            setupGuide.show(2, "", "")
+            break
+        case "TR1.5":
+            welcomeTour.startAt(0)
+            break
+        case "TR1.6":
+            welcomeTour.startAt(0)
+            welcomeTour.contentsOpen = true
+            break
+        case "TR1.7":
+            root.replayTour("tasks")
+            break
+        case "DL1.1":
+            closeWindowDialog.open()
+            break
+        case "DL1.4":
+            root.confirmInstall(words)
+            break
+        case "DL1.5":
+            sponsorDialog.ask(10)
+            break
+        case "DL1.13":
+            updateDialog.open()
+            break
+        case "N1.1":
+            trayMenu.popup()
+            break
+        case "AI1.2":
+        case "AI1.4":
+            hubAi.show()
+            break
+        case "AI1.3":
+        case "DL1.19":
+            root.screenDeferred = true
+            hubAi.show()
+            break
+        case "AI1.5":
+            AiChats.openWindow()
+            break
+        case "AI1.6":
+            root.screenDeferred = true
+            AiChats.openWindow()
+            break
+        case "AI1.7": {
+            const draft = McpServer.pendingDrafts[0] ?? null
+            if (draft !== null)
+                mcpPrompts.showDraft(draft.client, draft.target, true)
+            break
+        }
+        case "M1.5":
+            Commands.trigger("device.fullscreen", serial)
+            break
+        case "M1.6":
+            Commands.trigger("device.mini", serial)
+            break
+        case "M2.1":
+            Commands.trigger("devices.grid", "")
+            break
+        case "M2.2":
+            Commands.trigger("devices.grid", "")
+            DeviceManager.setSyncFollowers(serial, DeviceManager.mirrors.slice(1).map(each => each.serial))
+            break
+        case "E1.1":
+            Commands.trigger("device.editKeymap", serial)
+            break
+        case "E1.2":
+        case "E1.3":
+        case "E1.4":
+        case "E1.5":
+        case "E1.6":
+        case "E1.7":
+        case "L1.2":
+        case "L1.3":
+        case "L1.4":
+        case "L1.5":
+        case "L1.6":
+        case "L1.7":
+        case "L1.8":
+        case "L1.9":
+        case "L1.10":
+        case "L1.11":
+        case "L1.12":
+        case "DL1.12":
+            root.screenDeferred = true
+            Commands.trigger("device.editKeymap", serial)
+            break
+        case "L1.1":
+            if (profile !== null)
+                DeviceManager.openLogic(profile.id)
+            break
+        case "V1.1":
+            if (profile !== null)
+                DeviceManager.openVisionWorkbench("", profile.id)
+            break
+        default:
+            if (mirror !== null && /^(M1|DL1\.[23]$)/.test(id)) {
+                root.screenDeferred = true
+                MirrorRequests.showScreen(serial, id)
+            }
+            break
+        }
+        root.settleScreen()
     }
 
     function showSettings(section: string) {
@@ -1422,6 +1749,8 @@ Window {
     }
 
     McpPrompts {
+        id: mcpPrompts
+
         onAttentionWanted: question => root.attend(qsTr("An AI connection is waiting for you"), question)
     }
 
@@ -1541,6 +1870,8 @@ Window {
     }
 
     AiCorner {
+        id: hubAi
+
         objectName: "hubAiCorner"
         window: "main"
         context: ({
@@ -1617,5 +1948,46 @@ Window {
         if (CrashReport.pending)
             crashToast.open()
         Qt.callLater(root.playWaitingTour)
+        if (root.screenId !== "")
+            Qt.callLater(root.stageScreen)
+    }
+
+    Connections {
+        target: DeviceManager
+        enabled: root.screenId !== "" && !MirrorRequests.screenAnnounced
+
+        function onMirrorsChanged() {
+            Qt.callLater(root.stageScreen)
+        }
+
+        function onSetupChanged() {
+            Qt.callLater(root.stageScreen)
+        }
+
+        function onCountsChanged() {
+            Qt.callLater(root.stageScreen)
+        }
+    }
+
+    Connections {
+        target: McpServer
+        enabled: root.screenStaged && !MirrorRequests.screenAnnounced
+
+        function onApprovalChanged() {
+            Qt.callLater(root.settleScreen)
+        }
+
+        function onConfirmationChanged() {
+            Qt.callLater(root.settleScreen)
+        }
+    }
+
+    Connections {
+        target: ExtensionHost
+        enabled: root.screenStaged && !MirrorRequests.screenAnnounced
+
+        function onExtensionsChanged() {
+            Qt.callLater(root.settleScreen)
+        }
     }
 }

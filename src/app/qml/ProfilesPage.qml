@@ -266,6 +266,11 @@ Item {
         newProfileDialog.start(page.running.length > 0 ? page.running[0] : "")
     }
 
+    function startNewProfileFrom(source: string) {
+        page.startNewProfile()
+        newProfileDialog.source = source
+    }
+
     function showProfile(id: string) {
         page.filter = "all"
         search.clear()

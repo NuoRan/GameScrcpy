@@ -117,6 +117,15 @@ Item {
         search.forceActiveFocus(Qt.ShortcutFocusReason)
     }
 
+    function searchFor(text: string) {
+        page.searchOpen = true
+        search.text = text
+    }
+
+    function openCropDialog() {
+        cropDialog.open()
+    }
+
     function startTour() {
         tour.restart()
     }

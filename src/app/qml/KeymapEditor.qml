@@ -333,6 +333,72 @@ Item {
             keymapEditor.focusCanvas()
     }
 
+    property bool screenStaged: false
+    readonly property bool screenWanted: !keymapEditor.screenStaged && keymapEditor.editor !== null
+                                         && /^(E1\.[2-7]|L1\.([2-9]|1[0-2]))$/.test(MirrorRequests.screen)
+
+    function stageScreen() {
+        if (keymapEditor.screenStaged || MirrorRequests.screenAnnounced || keymapEditor.editor === null)
+            return
+        keymapEditor.screenStaged = true
+        const screen = MirrorRequests.screen
+        const editor = keymapEditor.editor
+        const rows = keymapEditor.keyRows
+        const bound = rows.filter(row => row.keys !== "")
+        if (screen.startsWith("L1.")) {
+            if (screen === "L1.12") {
+                const own = keymapEditor.customLibrary[0] ?? null
+                if (own !== null)
+                    keymapEditor.openComponent(own.ref)
+                MirrorRequests.announceScreen(keymapEditor, screen)
+                return
+            }
+            keymapEditor.showView(true)
+            if (screen === "L1.2" && keymapEditor.logicBench !== null && bound.length > 0) {
+                const index = keymapEditor.logicBench.openKeyFile(bound[0].id)
+                if (index >= 0)
+                    keymapEditor.logicBench.current = index
+            }
+            return
+        }
+        switch (screen) {
+        case "E1.2":
+            if (bound.length > 0)
+                editor.select([bound[0].id])
+            break
+        case "E1.3":
+            if (editor.conflictCount > 0)
+                editor.selectConflicts()
+            else
+                editor.select(rows.slice(0, 3).map(row => row.id))
+            break
+        case "E1.4": {
+            const made = editor.addControl("tap", 0.62, 0.42)
+            if (made !== "")
+                editor.select([made])
+            break
+        }
+        case "E1.5":
+            editor.setTrying(true)
+            break
+        case "E1.7":
+            keymapEditor.browsePage = 1
+            moreMenu.open()
+            break
+        }
+        MirrorRequests.announceScreen(keymapEditor, screen)
+    }
+
+    onScreenWantedChanged: {
+        if (keymapEditor.screenWanted)
+            Qt.callLater(keymapEditor.stageScreen)
+    }
+
+    Component.onCompleted: {
+        if (keymapEditor.screenWanted)
+            Qt.callLater(keymapEditor.stageScreen)
+    }
+
     function pasteKeys() {
         if (keymapEditor.editor === null || !keymapEditor.editor.canPaste())
             return

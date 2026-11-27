@@ -507,6 +507,61 @@ Item {
         }
     }
 
+    property bool screenStaged: false
+    readonly property bool screenWanted: !overlay.screenStaged && overlay.serial !== ""
+                                         && MirrorRequests.screenSerial === overlay.serial
+                                         && (overlay.pictureRect.width > 0 || overlay.noPicture)
+
+    onScreenWantedChanged: {
+        if (overlay.screenWanted)
+            Qt.callLater(overlay.stageScreen)
+    }
+
+    function stageScreen() {
+        if (overlay.screenStaged || MirrorRequests.screenAnnounced)
+            return
+        overlay.screenStaged = true
+        const screen = MirrorRequests.screen
+        floatingToolbar.reveal()
+        if (screen === "M1.2") {
+            widgetLibrary.open()
+        } else if (screen === "M1.7") {
+            volumePanel.open()
+        } else if (screen === "M1.8") {
+            hintsCommand.trigger()
+            recordCommand.trigger()
+            latencyCommand.trigger()
+            if (MirrorRequests.words !== "")
+                scriptPrompt.open("0", { kind: "confirm", question: MirrorRequests.words })
+        } else if (screen === "M1.9") {
+            keymapMenu.open()
+        } else if (screen === "M1.10") {
+            DeviceManager.useProfile(overlay.serial, "")
+            overlay.openStart()
+        } else if (screen === "DL1.2") {
+            recordingDialog.show(Recordings.describe(Recordings.location + "/" + MirrorRequests.words,
+                                                     overlay.serial))
+        } else if (screen === "DL1.3") {
+            recordingsDialog.show(overlay.serial)
+        }
+        MirrorRequests.announceScreen(overlay, screen)
+    }
+
+    readonly property bool unsavedWanted: MirrorRequests.screen === "DL1.12" && overlay.keymapItem !== null
+                                          && !MirrorRequests.screenAnnounced
+
+    onUnsavedWantedChanged: {
+        if (!overlay.unsavedWanted)
+            return
+        const rows = overlay.editor.keys
+        if (rows.length > 0) {
+            overlay.editor.select([rows[0].id])
+            overlay.editor.moveSelection(0.03, 0)
+        }
+        overlay.confirmClose()
+        MirrorRequests.announceScreen(overlay, "DL1.12")
+    }
+
     function revealToolbar() {
         if (!editing)
             floatingToolbar.reveal()
@@ -600,6 +655,8 @@ Item {
         overlay.arrangeWidgets()
         if (toolbarPinned)
             floatingToolbar.reveal()
+        if (overlay.screenWanted)
+            Qt.callLater(overlay.stageScreen)
     }
 
     Item {

@@ -64,6 +64,37 @@ Item {
         toolDialog.showFiles(serial)
     }
 
+    function showSync(serial: string) {
+        page.syncSerial = serial
+        syncDialog.show()
+    }
+
+    function showUnavailable(): bool {
+        for (let at = 0; at < cards.count; ++at) {
+            const card = cards.itemAt(at) as DeviceCard
+            if (card !== null && card.showUnavailable())
+                return true
+        }
+        return false
+    }
+
+    function firstCapture(): string {
+        for (let at = 0; at < cards.count; ++at) {
+            const card = cards.itemAt(at) as DeviceCard
+            if (card !== null && card.isCapture)
+                return card.serial
+        }
+        return ""
+    }
+
+    function showCaptureAssign(serial: string): bool {
+        if (!captureSheet.show(serial))
+            return false
+        captureSheet.close()
+        assignDialog.show(serial, captureSheet.capture)
+        return true
+    }
+
     function startPairing() {
         toolDialog.close()
         page.pairingWanted = true

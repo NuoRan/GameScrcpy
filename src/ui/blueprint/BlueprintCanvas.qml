@@ -93,6 +93,10 @@ FocusScope {
     signal bookmarkSetRequested(int number)
     signal bookmarkJumpRequested(int number)
 
+    function showPicker(fractionX: real, fractionY: real) {
+        internal.openPicker(Qt.point(viewport.width * fractionX, viewport.height * fractionY), "", "", "")
+    }
+
     function pulse(node: string, wire: string) {
         const item = internal.itemOf(node)
         if (item)

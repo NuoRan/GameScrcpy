@@ -503,6 +503,11 @@ int main(int argc, char* argv[])
                                            u"Open the component gallery on the given mockup screen, such as SY2.1."_s,
                                            u"screen"_s);
     parser.addOption(galleryScreen);
+    const QCommandLineOption mockupScreen(u"screen"_s,
+                                          u"Open the main window on the given mockup screen, such as P1.1, for "
+                                          u"comparing with the mockups."_s,
+                                          u"screen"_s);
+    parser.addOption(mockupScreen);
     const QCommandLineOption dumpItems(u"dump-items"_s,
                                        u"Write the item tree of a window to a JSON file in the given folder when "
                                        u"Ctrl+Shift+F12 is pressed in it."_s,
@@ -1055,6 +1060,8 @@ int main(int argc, char* argv[])
     }
     if (parser.isSet(gallery)) {
         engine.setInitialProperties({{u"screenId"_s, parser.value(galleryScreen)}});
+    } else if (parser.isSet(mockupScreen)) {
+        engine.setInitialProperties({{u"screenId"_s, parser.value(mockupScreen)}});
     }
     if (parser.isSet(dumpItems)) {
         app.installEventFilter(new gs::app::ItemDump(parser.value(dumpItems), &app));

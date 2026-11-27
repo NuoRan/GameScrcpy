@@ -73,6 +73,11 @@ T.AbstractButton {
         picker.conversation.choice = next
     }
 
+    function showChoices() {
+        if (!choices.visible)
+            choices.open()
+    }
+
     implicitWidth: implicitContentWidth + leftPadding + rightPadding
     implicitHeight: Theme.size.buttonSmall
     horizontalPadding: Theme.space.sm

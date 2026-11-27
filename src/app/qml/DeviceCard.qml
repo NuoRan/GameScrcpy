@@ -191,6 +191,13 @@ Card {
         clipboard.deselect()
     }
 
+    function showUnavailable(): bool {
+        if (card.unavailableFeatures.length === 0)
+            return false
+        summaryLine.showUnavailable()
+        return true
+    }
+
     property var fpsTrend: []
     property var delayTrend: []
     property var bitrateTrend: []
@@ -403,6 +410,11 @@ Card {
         id: line
 
         property bool tertiary: false
+
+        function showUnavailable() {
+            if (!info.shown)
+                info.toggle()
+        }
 
         objectName: "deviceSummary"
         spacing: Theme.space.xs
@@ -911,6 +923,8 @@ Card {
             }
 
             SummaryLine {
+                id: summaryLine
+
                 Layout.fillWidth: true
             }
 

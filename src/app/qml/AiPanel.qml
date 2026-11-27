@@ -65,6 +65,48 @@ Item {
         Qt.callLater(() => messages.positionViewAtEnd())
     }
 
+    property bool screenStaged: false
+    property bool screenAwaiting: false
+    readonly property bool screenWanted: !panel.screenStaged && (panel.shown || panel.roomy) && panel.visible
+                                         && AiAssistant.ready
+                                         && ["AI1.3", "AI1.6", "DL1.19"].includes(MirrorRequests.screen)
+    readonly property bool screenAnswered: panel.screenAwaiting && !panel.conversation.busy
+                                           && ((drafts.lastChange ?? {}).applied ?? false) === true
+
+    function stageScreen() {
+        if (panel.screenStaged || MirrorRequests.screenAnnounced)
+            return
+        panel.screenStaged = true
+        const screen = MirrorRequests.screen
+        if (screen === "AI1.6") {
+            panel.screenAwaiting = true
+            panel.deliver(MirrorRequests.words)
+            return
+        }
+        if (screen === "AI1.3") {
+            modelPicker.showChoices()
+        } else if (screen === "DL1.19") {
+            prompt.text = MirrorRequests.words
+            panel.submit()
+        }
+        MirrorRequests.announceScreen(panel, screen)
+    }
+
+    onScreenWantedChanged: {
+        if (panel.screenWanted)
+            Qt.callLater(panel.stageScreen)
+    }
+
+    onScreenAnsweredChanged: {
+        if (panel.screenAnswered)
+            MirrorRequests.announceScreen(panel, MirrorRequests.screen)
+    }
+
+    Component.onCompleted: {
+        if (panel.screenWanted)
+            Qt.callLater(panel.stageScreen)
+    }
+
     function titleOf(draft: var): string {
         if (draft.kind === "profile") {
             if (draft.id === panel.profile)
@@ -1060,6 +1102,17 @@ Item {
                 row: entry.index
                 tool: entry.title
                 input: entry.input
+
+                readonly property bool screenAllowed: visible && panel.screenAwaiting
+
+                onScreenAllowedChanged: {
+                    if (screenAllowed)
+                        Qt.callLater(() => panel.conversation.allow(entry.index, false))
+                }
+                Component.onCompleted: {
+                    if (screenAllowed)
+                        Qt.callLater(() => panel.conversation.allow(entry.index, false))
+                }
             }
         }
 
@@ -1511,11 +1564,25 @@ Item {
                                 }
 
                                 Button {
+                                    id: draftApply
+
                                     objectName: "aiDraftApply"
                                     tiny: true
                                     tone: "primary"
                                     text: qsTr("Apply")
                                     enabled: !draftCard.blocked
+
+                                    readonly property bool screenApplied: panel.screenAwaiting
+                                                                          && !panel.conversation.busy && enabled
+
+                                    onScreenAppliedChanged: {
+                                        if (screenApplied)
+                                            Qt.callLater(() => draftApply.clicked())
+                                    }
+                                    Component.onCompleted: {
+                                        if (screenApplied)
+                                            Qt.callLater(() => draftApply.clicked())
+                                    }
                                     onClicked: {
                                         const title = panel.titleOf(draftCard.modelData)
                                         const problem = drafts.apply(draftCard.modelData.target)
