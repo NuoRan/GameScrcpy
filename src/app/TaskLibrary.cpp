@@ -288,6 +288,14 @@ bool tooLargeListing(const ext::ArchiveListing& listing)
     });
 }
 
+const ext::Diagnostic* firstNamedFile(const std::vector<ext::Diagnostic>& problems)
+{
+    const auto named = std::ranges::find_if(problems, [](const ext::Diagnostic& problem) {
+        return !problem.path.empty() && problem.path != "$";
+    });
+    return named != problems.end() ? &*named : nullptr;
+}
+
 const char* taskJsonProblem(const QByteArray& bytes, QJsonObject& settings)
 {
     QJsonParseError parse{};
@@ -296,12 +304,11 @@ const char* taskJsonProblem(const QByteArray& bytes, QJsonObject& settings)
         return "task.import-json";
     }
     if (!document.isObject()) {
-        return "task.import-not-a-task";
+        return "task.import-not-task-json";
     }
     settings = document.object();
-    const QString format = settings.value(QStringLiteral("format")).toString();
-    if (!format.isEmpty() && format != u"gamescrcpy.task") {
-        return "task.import-not-a-task";
+    if (settings.value(QStringLiteral("format")).toString() != u"gamescrcpy.task") {
+        return "task.import-not-task-json";
     }
     const QJsonValue version = settings.value(QStringLiteral("version"));
     if (version.isDouble() && version.toInt() > 1) {
@@ -893,6 +900,11 @@ void TaskLibrary::setExtensionTasks(std::vector<ExtensionTask> tasks)
     reload();
 }
 
+void TaskLibrary::setProfileLibrary(ProfileLibrary* library)
+{
+    m_profiles = library;
+}
+
 QString TaskLibrary::copyToMine(const QString& id)
 {
     const TaskEntry* source = find(id);
@@ -941,9 +953,9 @@ bool TaskLibrary::exportPackage(const QString& id, const QString& fileOrUrl) con
     return exportTaskPackage(task, *target);
 }
 
-QVariantMap TaskLibrary::failedImport(const char* code) const
+QVariantMap TaskLibrary::failedImport(const char* code, const QStringList& arguments) const
 {
-    const ProblemText::Message message = ProblemText::of(code);
+    const ProblemText::Message message = ProblemText::of(code, arguments);
     return {{QStringLiteral("ok"), false},
             {QStringLiteral("problem"), message.summary},
             {QStringLiteral("code"), message.code}};
@@ -1030,16 +1042,28 @@ QString TaskLibrary::takeIn(const QString& id, const QString& title, const QJson
     return id;
 }
 
-QString TaskLibrary::importFrom(const QString& source, const QJsonObject& settings, const QString& title)
+TaskLibrary::ImportAttempt TaskLibrary::importFrom(const QString& source, const QJsonObject& settings,
+                                                   const QString& title)
 {
     const std::filesystem::path from = toPath(source);
     const ext::ArchiveListing listing = ext::inspectDirectory(from, {}, notCopied());
     if (!listing.ok()) {
-        return {};
+        if (tooLargeListing(listing)) {
+            return ImportAttempt{.id = {}, .problem = "task.import-too-large"};
+        }
+        const ext::Diagnostic* named = firstNamedFile(listing.problems);
+        QString detail = named != nullptr ? QString::fromStdString(named->path) : QString();
+        if (detail.isEmpty() && !listing.problems.empty()) {
+            detail = QString::fromStdString(listing.problems.front().detail);
+        }
+        if (detail.isEmpty()) {
+            detail = QString::fromStdWString(from.filename().wstring());
+        }
+        return ImportAttempt{.id = {}, .problem = "task.import-unreadable-files", .detail = detail};
     }
     const QString id = freeIdIn(idFor(title));
     if (id.isEmpty()) {
-        return {};
+        return ImportAttempt{.id = {}, .problem = "task.import-failed"};
     }
     const std::filesystem::path staging = m_directory / toPath(QStringLiteral(".import-") + id);
     std::error_code error;
@@ -1053,23 +1077,32 @@ QString TaskLibrary::importFrom(const QString& source, const QJsonObject& settin
         if (error) {
             std::error_code ignored;
             std::filesystem::remove_all(staging, ignored);
-            return {};
+            return ImportAttempt{.id = {},
+                                 .problem = "task.import-unreadable-files",
+                                 .detail = QString::fromStdString(file.path)};
         }
     }
     const QString made = takeIn(id, title, settings, staging);
     if (made.isEmpty()) {
         std::error_code ignored;
         std::filesystem::remove_all(staging, ignored);
+        return ImportAttempt{.id = {}, .problem = "task.import-failed"};
     }
-    return made;
+    return ImportAttempt{.id = made};
 }
 
 QVariantMap TaskLibrary::importTask(const QString& fileOrUrl)
 {
+    if (fileOrUrl.isEmpty() || fileOrUrl.contains(QChar::Null)) {
+        return failedImport("task.import-unreadable");
+    }
     const QUrl url(fileOrUrl);
     const QString local = url.isLocalFile() ? url.toLocalFile() : fileOrUrl;
+    if (local.isEmpty() || local.contains(QChar::Null)) {
+        return failedImport("task.import-unreadable");
+    }
     const QFileInfo info(local);
-    if (local.isEmpty() || !info.exists()) {
+    if (!info.exists()) {
         return failedImport("task.import-unreadable");
     }
     const QString stem = info.isDir() ? info.fileName() : info.completeBaseName();
@@ -1102,17 +1135,34 @@ QVariantMap TaskLibrary::importTask(const QString& fileOrUrl)
         return failedImport("task.import-no-logic");
     }
     const QString title = freeName(settings.value(QStringLiteral("name")).toString(stem));
-    const QString id = importFrom(pathText(source), settings, title);
-    if (id.isEmpty()) {
-        return failedImport("task.import-failed");
+    const ImportAttempt attempt = importFrom(pathText(source), settings, title);
+    if (attempt.id.isEmpty()) {
+        return failedImport(attempt.problem, attempt.detail.isEmpty() ? QStringList{} : QStringList{attempt.detail});
     }
-    QVariantMap result{{QStringLiteral("ok"), true}, {QStringLiteral("id"), id}, {QStringLiteral("name"), title}};
+    QVariantMap result{{QStringLiteral("ok"), true},
+                       {QStringLiteral("id"), attempt.id},
+                       {QStringLiteral("name"), title}};
+    QStringList warnings;
+    QStringList warningCodes;
+    const TaskEntry* imported = find(attempt.id);
+    if (imported != nullptr && imported->entryClash) {
+        const ProblemText::Message message = ProblemText::of("GS-CHECK-010");
+        warnings.append(message.summary);
+        warningCodes.append(message.code);
+    }
     const QString profile = settings.value(QStringLiteral("profile")).toString();
-    const ProfileLibrary* profiles = ProfileLibrary::instance();
-    if (!profile.isEmpty() && profiles != nullptr && profiles->profile(profile) == nullptr) {
-        const ProblemText::Message message = ProblemText::of("task.import-profile-missing", {profile});
-        result.insert(QStringLiteral("warning"), message.summary);
-        result.insert(QStringLiteral("warningCode"), message.code);
+    if (!profile.isEmpty()) {
+        Q_ASSERT(m_profiles != nullptr);
+        if (m_profiles == nullptr || m_profiles->profile(profile) == nullptr) {
+            const ProblemText::Message message = ProblemText::of("task.import-profile-missing", {profile});
+            warnings.append(message.summary);
+            warningCodes.append(message.code);
+        }
+    }
+    if (!warnings.isEmpty()) {
+        result.insert(QStringLiteral("warning"), warnings.join(u'\n'));
+        result.insert(QStringLiteral("warningCode"), warningCodes.front());
+        result.insert(QStringLiteral("warningCodes"), warningCodes);
     }
     return result;
 }

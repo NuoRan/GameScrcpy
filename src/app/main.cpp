@@ -780,6 +780,7 @@ int main(int argc, char* argv[])
     tasks.setKeep([&trash](const QString& path, const QString& name, const QString& owner) {
         return trash.keep(path, QStringLiteral("task"), name, owner).problem;
     });
+    tasks.setProfileLibrary(&profiles);
     components.setKeep([&trash](const QString& path, const QString& name, const QString& owner) {
         return trash.keep(path, QStringLiteral("component"), name, owner).problem;
     });
