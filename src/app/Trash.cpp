@@ -492,9 +492,9 @@ TrashRestore Trash::restoreTraced(const QString& id)
         return {ProblemText::of("trash.restore-failed", {name}).summary, names};
     }
     if (payloadBack) {
-        return {ProblemText::of("trash.restore-blocked", {name, names.join(u", ")}).summary, names};
+        return {ProblemText::of("trash.restore-blocked", {name, names.join(QStringLiteral(", "))}).summary, names};
     }
-    return {ProblemText::of("trash.restore-partly", {name, names.join(u", ")}).summary, names};
+    return {ProblemText::of("trash.restore-partly", {name, names.join(QStringLiteral(", "))}).summary, names};
 }
 
 QString Trash::empty()

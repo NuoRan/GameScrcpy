@@ -3006,7 +3006,7 @@ QString ExtensionHost::restoreFromTrash(const QString& trashId)
     }
     QStringList lost;
     for (const QString& key : outcome.left) {
-        lost.append(key == u"store" ? tr("its script data") : key);
+        lost.append(key == QStringLiteral("store") ? tr("its script data") : key);
     }
     if (const QString settingsText = extra.value(QStringLiteral("settings")).toString(); !settingsText.isEmpty()) {
         const settings::Loaded<settings::Settings> loaded =
@@ -3044,7 +3044,7 @@ QString ExtensionHost::restoreFromTrash(const QString& trashId)
     emit filtersChanged();
     emit extensionsChanged();
     if (!lost.isEmpty()) {
-        return ProblemText::of("trash.restore-partly", {removedName, lost.join(u", ")}).summary;
+        return ProblemText::of("trash.restore-partly", {removedName, lost.join(QStringLiteral(", "))}).summary;
     }
     return {};
 }
