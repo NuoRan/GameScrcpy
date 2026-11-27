@@ -2,6 +2,8 @@
 
 #include "Settings.h"
 
+#include <gs/session/Transport.h>
+
 #include <QAbstractListModel>
 #include <QByteArray>
 #include <QHash>
@@ -28,6 +30,17 @@ inline constexpr int kVideoSizeAlignment = 8;
 [[nodiscard]] QSize mirrorVideoSize(QSize shownScreen, int rotation, const settings::Video& video);
 [[nodiscard]] bool toolbarShowsOnHover(settings::ToolbarMode mode) noexcept;
 [[nodiscard]] bool toolbarPinsItself(settings::ToolbarMode mode) noexcept;
+
+struct TransportRoute {
+    QString id;
+    QString label;
+    bool active = false;
+
+    friend bool operator==(const TransportRoute&, const TransportRoute&) = default;
+};
+
+[[nodiscard]] std::optional<TransportRoute> currentTransportRoute(std::optional<session::TransportKind> used,
+                                                                 bool online, bool wirelessAdb);
 
 struct SoundPlace {
     QString id;

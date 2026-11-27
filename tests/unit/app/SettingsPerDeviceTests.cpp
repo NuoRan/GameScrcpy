@@ -363,6 +363,34 @@ TEST_CASE("R12: a phone's Android SDK level names its Android version")
     CHECK(gs::app::androidVersionOf(36) == 16);
 }
 
+TEST_CASE("R12: the route a phone is using now is named, and an offline phone has none")
+{
+    using gs::app::currentTransportRoute;
+    using gs::app::session::TransportKind;
+
+    const auto direct = currentTransportRoute(TransportKind::WifiDirect, true, false);
+    REQUIRE(direct.has_value());
+    CHECK(direct->id == QStringLiteral("wifi-direct"));
+
+    const auto tunnel = currentTransportRoute(TransportKind::AdbTunnel, true, true);
+    REQUIRE(tunnel.has_value());
+    CHECK(tunnel->id == QStringLiteral("adb-tunnel"));
+
+    const auto extension = currentTransportRoute(TransportKind::Extension, true, false);
+    REQUIRE(extension.has_value());
+    CHECK(extension->id == QStringLiteral("extension"));
+
+    const auto usb = currentTransportRoute(std::nullopt, true, false);
+    REQUIRE(usb.has_value());
+    CHECK(usb->id == QStringLiteral("usb"));
+
+    const auto wireless = currentTransportRoute(std::nullopt, true, true);
+    REQUIRE(wireless.has_value());
+    CHECK(wireless->id == QStringLiteral("wireless-adb"));
+
+    CHECK_FALSE(currentTransportRoute(std::nullopt, false, false).has_value());
+}
+
 TEST_CASE("R12: the screenshot location and copying afterwards are saved, and the defaults stay out of the file")
 {
     const std::string defaults = gs::app::settings::save(gs::app::settings::Settings{});

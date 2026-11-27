@@ -2331,7 +2331,12 @@ void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
         connect(row.controller, &SessionController::transportUsed, this, [this, serial](session::TransportKind kind) {
             const int at = indexOf(serial);
             if (at >= 0) {
-                m_rows[static_cast<std::size_t>(at)].link = kind;
+                Row& used = m_rows[static_cast<std::size_t>(at)];
+                used.link = kind;
+                qInfo("%s reached the phone over the %s", qUtf8Printable(used.name()),
+                      kind == session::TransportKind::WifiDirect
+                          ? "WiFi direct connection"
+                          : kind == session::TransportKind::Extension ? "extension's connection" : "adb tunnel");
                 rowChanged(at);
             }
         });
@@ -2977,6 +2982,7 @@ void DeviceManager::setTransport(const QString& serial, int transport)
         return;
     }
     Row& row = m_rows[static_cast<std::size_t>(index)];
+    const bool changed = static_cast<int>(row.transport) != transport;
     row.transport = static_cast<session::TransportChoice>(transport);
     if (row.demo != nullptr) {
         qInfo("demo device: transport %d, not saved", transport);
@@ -2990,6 +2996,13 @@ void DeviceManager::setTransport(const QString& serial, int transport)
         row.transportChosen = true;
     }
     rowChanged(index);
+    if (changed) {
+        qInfo("%s now asks for the %s connection%s", qUtf8Printable(row.name()),
+              transport == static_cast<int>(session::TransportChoice::AdbTunnel)
+                  ? "adb tunnel"
+                  : transport == static_cast<int>(session::TransportChoice::WifiDirect) ? "WiFi direct" : "automatic",
+              row.demo != nullptr ? " (the demo device keeps it for this run only)" : "");
+    }
 }
 
 void DeviceManager::switchTransport(const QString& serial, int transport)
@@ -5282,7 +5295,7 @@ QVariantMap DeviceManager::phoneDetails(const QString& deviceId) const
     for (const Row& row : m_rows) {
         if (identityOf(row) != deviceId ||
             (row.screen.isEmpty() && row.codecs.isEmpty() && row.androidRelease.isEmpty() && row.displays.isEmpty() &&
-             row.androidSdk <= 0 && row.silenceStatus == std::nullopt)) {
+             row.androidSdk <= 0 && row.silenceStatus == std::nullopt && row.reach != DeviceReach::Online)) {
             continue;
         }
         QVariantMap details{{QStringLiteral("codecs"), row.codecs},
@@ -5307,6 +5320,14 @@ QVariantMap DeviceManager::phoneDetails(const QString& deviceId) const
         const QVariantMap sound = soundPlaceFacts(android, row.soundCapture);
         details.insert(QStringLiteral("soundCapture"), sound.value(QStringLiteral("capture")));
         details.insert(QStringLiteral("soundPlaces"), sound.value(QStringLiteral("places")));
+        details.insert(QStringLiteral("transportChoice"), static_cast<int>(row.transport));
+        const std::optional<TransportRoute> route =
+            currentTransportRoute(row.link, row.reach == DeviceReach::Online,
+                                  row.source == RowSource::Adb && wirelessRow(row.source, row.serial));
+        if (route) {
+            details.insert(QStringLiteral("route"), route->id);
+            details.insert(QStringLiteral("routeLabel"), route->label);
+        }
         if (!row.screen.isEmpty()) {
             details.insert(QStringLiteral("longSide"), std::max(row.screen.width(), row.screen.height()));
             details.insert(QStringLiteral("shortSide"), std::min(row.screen.width(), row.screen.height()));
@@ -11426,7 +11447,12 @@ void DeviceManager::openAppDisplay(const Row& phone, const QString& package, con
     connect(controller, &SessionController::transportUsed, this, [this, key](session::TransportKind kind) {
         const int index = indexOf(key);
         if (index >= 0) {
-            m_rows[static_cast<std::size_t>(index)].link = kind;
+            Row& used = m_rows[static_cast<std::size_t>(index)];
+            used.link = kind;
+            qInfo("%s reached the phone over the %s", qUtf8Printable(used.name()),
+                  kind == session::TransportKind::WifiDirect
+                      ? "WiFi direct connection"
+                      : kind == session::TransportKind::Extension ? "extension's connection" : "adb tunnel");
             rowChanged(index);
         }
     });
