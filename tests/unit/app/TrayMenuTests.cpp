@@ -247,6 +247,39 @@ TEST_CASE("R11: quitting that a window holds back waits for the windows themselv
     CHECK(quitStageWhenWindowShown(QuitStage::Running) == QuitStage::Running);
 }
 
+TEST_CASE("R12: answering the window that asks about its changes settles the quit that waits for it")
+{
+    using gs::app::QuitAnswer;
+    using gs::app::QuitAnswerOutcome;
+    using gs::app::QuitStage;
+    using gs::app::quitAnswerOutcome;
+    using gs::app::quitStageAfter;
+    using gs::app::quitsWhenLastWindowCloses;
+
+    CHECK(quitAnswerOutcome(QuitStage::WaitingForWindows, QuitAnswer::LeaveEditing) ==
+          QuitAnswerOutcome{.stage = QuitStage::WaitingForWindows, .closeWindow = true});
+    CHECK(quitAnswerOutcome(QuitStage::WaitingForWindows, QuitAnswer::KeepEditing) ==
+          QuitAnswerOutcome{.stage = QuitStage::Running, .closeWindow = false});
+    CHECK(quitAnswerOutcome(QuitStage::Closing, QuitAnswer::LeaveEditing) ==
+          QuitAnswerOutcome{.stage = QuitStage::Closing, .closeWindow = true});
+    CHECK(quitAnswerOutcome(QuitStage::Running, QuitAnswer::LeaveEditing) ==
+          QuitAnswerOutcome{.stage = QuitStage::Running, .closeWindow = false});
+    CHECK(quitAnswerOutcome(QuitStage::Running, QuitAnswer::KeepEditing) ==
+          QuitAnswerOutcome{.stage = QuitStage::Running, .closeWindow = false});
+
+    const QuitStage waiting = quitStageAfter(QuitStage::Closing, true);
+    CHECK(waiting == QuitStage::WaitingForWindows);
+
+    const QuitAnswerOutcome leave = quitAnswerOutcome(waiting, QuitAnswer::LeaveEditing);
+    CHECK(leave.closeWindow);
+    CHECK(quitsWhenLastWindowCloses(leave.stage));
+    CHECK(quitStageAfter(leave.stage, false) == QuitStage::Running);
+
+    const QuitAnswerOutcome keep = quitAnswerOutcome(waiting, QuitAnswer::KeepEditing);
+    CHECK_FALSE(keep.closeWindow);
+    CHECK_FALSE(quitsWhenLastWindowCloses(keep.stage));
+}
+
 TEST_CASE("R10: the close choice the window asks for is spelled the way the setting stores it")
 {
     CHECK(closeChoiceName(CloseMainWindow::Ask) == u"ask"_s);

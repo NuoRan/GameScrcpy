@@ -51,6 +51,7 @@ class ProfileEditor : public QObject
     Q_PROPERTY(bool logicShown READ logicShown NOTIFY logicShownChanged FINAL)
     Q_PROPERTY(QObject* logic READ logic NOTIFY logicShownChanged FINAL)
     Q_PROPERTY(bool gamepadPassthrough READ gamepadPassthrough NOTIFY changed FINAL)
+    Q_PROPERTY(bool portrait READ portrait NOTIFY changed FINAL)
     Q_PROPERTY(QStringList handedOver READ handedOver NOTIFY handedOverChanged FINAL)
     Q_PROPERTY(QUrl gamePicture READ gamePicture NOTIFY gamePictureChanged FINAL)
     Q_PROPERTY(QString gamePictureNote READ gamePictureNote NOTIFY gamePictureChanged FINAL)
@@ -167,6 +168,11 @@ public:
         return profile().gamepad == input::GamepadMode::Passthrough;
     }
     Q_INVOKABLE bool setGamepadPassthrough(bool on);
+    [[nodiscard]] bool portrait() const noexcept
+    {
+        return profile().meta.orientation == input::Orientation::Portrait;
+    }
+    Q_INVOKABLE bool setPortrait(bool on);
 
 signals:
     void changed();

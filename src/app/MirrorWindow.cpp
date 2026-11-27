@@ -1472,6 +1472,20 @@ void MirrorWindow::clearScriptProgress(const QString& source)
     }
 }
 
+void MirrorWindow::closeForQuit()
+{
+    if (!isVisible()) {
+        return;
+    }
+    const bool wasClosingForQuit = m_closingForQuit;
+    m_closingForQuit = true;
+    if (m_overlay != nullptr) {
+        m_overlay->setProperty("closeChosen", true);
+    }
+    close();
+    m_closingForQuit = wasClosingForQuit;
+}
+
 bool MirrorWindow::event(QEvent* event)
 {
     const QEvent::Type type = event->type();

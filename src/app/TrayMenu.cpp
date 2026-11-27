@@ -117,6 +117,14 @@ bool quitsWhenLastWindowCloses(QuitStage stage) noexcept
     return stage == QuitStage::WaitingForWindows;
 }
 
+QuitAnswerOutcome quitAnswerOutcome(QuitStage stage, QuitAnswer answer) noexcept
+{
+    if (answer == QuitAnswer::KeepEditing) {
+        return {.stage = quitStageWhenWindowShown(stage)};
+    }
+    return {.stage = stage, .closeWindow = stage != QuitStage::Running};
+}
+
 std::optional<settings::CloseMainWindow> closeChoiceFromName(std::string_view name) noexcept
 {
     for (std::size_t index = 0; index < settings::kCloseMainWindowNames.size(); ++index) {

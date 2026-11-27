@@ -526,6 +526,64 @@ TEST_CASE("R9: a profile is renamed in its own file and keeps its id and file na
     CHECK(discarded.isEmpty());
 }
 
+TEST_CASE("R12: renaming a profile onto the name of another profile is refused and says why")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    write(dir.filePath(QStringLiteral("shooter.json")), kShooter);
+    write(dir.filePath(QStringLiteral("driving.json")), kDriving);
+    QStringList discarded;
+    ProfileLibrary library(dir.path().toStdWString(), deleting(discarded));
+
+    CHECK_FALSE(library.rename(QStringLiteral("shooter"), QStringLiteral("Driving")));
+    CHECK_FALSE(library.lastRenameProblem().isEmpty());
+    REQUIRE(library.find(QStringLiteral("shooter")) != nullptr);
+    CHECK(library.find(QStringLiteral("shooter"))->name == QStringLiteral("Shooter"));
+    REQUIRE(library.profile(QStringLiteral("shooter")) != nullptr);
+    CHECK(library.profile(QStringLiteral("shooter"))->meta.name == "Shooter");
+    CHECK(library.find(QStringLiteral("driving"))->name == QStringLiteral("Driving"));
+
+    QFile file(dir.filePath(QStringLiteral("shooter.json")));
+    REQUIRE(file.open(QIODevice::ReadOnly));
+    CHECK(file.readAll() == QByteArray(kShooter));
+    file.close();
+
+    CHECK_FALSE(library.rename(QStringLiteral("shooter"), QStringLiteral("  Driving  ")));
+    CHECK_FALSE(library.lastRenameProblem().isEmpty());
+    CHECK(library.find(QStringLiteral("shooter"))->name == QStringLiteral("Shooter"));
+
+    CHECK(library.rename(QStringLiteral("driving"), QStringLiteral("Driving")));
+    CHECK(library.lastRenameProblem().isEmpty());
+    CHECK(library.find(QStringLiteral("driving"))->name == QStringLiteral("Driving"));
+
+    CHECK(library.rename(QStringLiteral("shooter"), QStringLiteral("Shooter")));
+    CHECK(library.lastRenameProblem().isEmpty());
+    CHECK(library.find(QStringLiteral("shooter"))->name == QStringLiteral("Shooter"));
+
+    CHECK(library.rename(QStringLiteral("shooter"), QStringLiteral("driving")));
+    CHECK(library.lastRenameProblem().isEmpty());
+    REQUIRE(library.find(QStringLiteral("shooter")) != nullptr);
+    CHECK(library.find(QStringLiteral("shooter"))->name == QStringLiteral("driving"));
+    CHECK(discarded.isEmpty());
+}
+
+TEST_CASE("R12: renaming a profile that cannot be read says what is wrong with it")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    write(dir.filePath(QStringLiteral("broken.json")), kBroken);
+    QStringList discarded;
+    ProfileLibrary library(dir.path().toStdWString(), deleting(discarded));
+
+    REQUIRE(library.find(QStringLiteral("broken")) != nullptr);
+    const QString why = library.find(QStringLiteral("broken"))->error;
+    REQUIRE_FALSE(why.isEmpty());
+    CHECK_FALSE(library.rename(QStringLiteral("broken"), QStringLiteral("Fixed")));
+    CHECK(library.lastRenameProblem() == why);
+}
+
 TEST_CASE("profiles from extensions come after your own, stay read-only and are copied as they are (PRF-006)")
 {
     const Application app;

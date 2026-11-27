@@ -2271,3 +2271,102 @@ TEST_CASE("R12: the unsaved summary of an editor counts the keys it changed and 
     CHECK_FALSE(editor.unsavedSummary().value(QStringLiteral("dirty")).toBool());
     CHECK(editor.unsavedSummary().value(QStringLiteral("keys")).toInt() == 0);
 }
+
+TEST_CASE("R12: nudging a selected key with the arrow keys makes the profile dirty and saves the new place")
+{
+    constexpr const char* kOneControl = R"({"format":"gamescrcpy.profile","version":3,
+        "meta":{"name":"Shooter"},"controls":[{"id":"fire","type":"tap","inputs":{"press":"KeyQ"}}]})";
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    writeAll(dir.path(), QStringLiteral("shooter.json"), QByteArray(kOneControl));
+
+    ProfileEditor editor(loaded(kOneControl), kScreen);
+    editor.markSaved();
+    REQUIRE_FALSE(editor.dirty());
+    editor.select({QStringLiteral("fire")});
+    REQUIRE(editor.selection() == QStringList{QStringLiteral("fire")});
+    const Vec2 start = centerOf(editor, 0);
+    const int revision = editor.revision();
+
+    editor.moveSelection(1.0 / kScreen.width, 0.0);
+    CHECK(editor.revision() > revision);
+    CHECK(editor.dirty());
+    CHECK(editor.canUndo());
+    const Vec2 nudged = centerOf(editor, 0);
+    CHECK(nudged.x > start.x);
+
+    writeAll(dir.path(), QStringLiteral("shooter.json"), QByteArray::fromStdString(saveProfile(editor.profile())));
+    editor.markSaved();
+    CHECK_FALSE(editor.dirty());
+
+    QFile saved(dir.filePath(QStringLiteral("shooter.json")));
+    REQUIRE(saved.open(QIODevice::ReadOnly));
+    const QByteArray bytes = saved.readAll();
+    saved.close();
+    const std::string text(bytes.constData(), static_cast<std::size_t>(bytes.size()));
+    const LoadResult stored = loadProfile(text);
+    REQUIRE(stored.ok());
+    REQUIRE(stored.profile.controls.size() == 1);
+    const Vec2 storedCenter = CoordinateMapper(kScreen, ScaleMode::ShortSide, SafeArea::Ignore)
+                                  .position(stored.profile.controls[0].anchor, stored.profile.controls[0].offset);
+    CHECK(storedCenter.x == doctest::Approx(nudged.x));
+    CHECK(storedCenter.y == doctest::Approx(nudged.y));
+    CHECK(storedCenter.x > start.x);
+
+    editor.moveSelection(-1.0 / kScreen.width, 0.0);
+    CHECK(editor.dirty());
+    editor.undo();
+    CHECK(centerOf(editor, 0).x == doctest::Approx(nudged.x));
+    CHECK_FALSE(editor.dirty());
+    editor.undo();
+    CHECK(centerOf(editor, 0).x == doctest::Approx(start.x));
+    CHECK(editor.dirty());
+    editor.redo();
+    CHECK_FALSE(editor.dirty());
+}
+
+TEST_CASE("R12: the picture orientation of a profile is changed in its settings, dirties it and walks the undo history")
+{
+    constexpr const char* kOneControl = R"({"format":"gamescrcpy.profile","version":3,
+        "meta":{"name":"Shooter"},"controls":[{"id":"fire","type":"tap","inputs":{"press":"KeyQ"}}]})";
+    ProfileEditor editor(loaded(kOneControl), kScreen);
+    CHECK_FALSE(editor.portrait());
+    CHECK(editor.profile().meta.orientation == Orientation::Landscape);
+    editor.markSaved();
+    REQUIRE_FALSE(editor.dirty());
+    int announced = 0;
+    QObject::connect(&editor, &ProfileEditor::changed, [&announced] { ++announced; });
+
+    CHECK(editor.setPortrait(true));
+    CHECK(editor.portrait());
+    CHECK(editor.profile().meta.orientation == Orientation::Portrait);
+    CHECK(editor.dirty());
+    CHECK(editor.canUndo());
+    CHECK(announced > 0);
+    const LoadResult stored = loadProfile(saveProfile(editor.profile()));
+    REQUIRE(stored.ok());
+    CHECK(stored.profile.meta.orientation == Orientation::Portrait);
+    CHECK(stored.profile.controls.size() == 1);
+
+    const int quiet = announced;
+    CHECK_FALSE(editor.setPortrait(true));
+    CHECK(announced == quiet);
+    CHECK(editor.dirty());
+
+    editor.undo();
+    CHECK_FALSE(editor.portrait());
+    CHECK(editor.profile().meta.orientation == Orientation::Landscape);
+    CHECK_FALSE(editor.dirty());
+    editor.redo();
+    CHECK(editor.portrait());
+    CHECK(editor.dirty());
+
+    CHECK(editor.setPortrait(false));
+    CHECK_FALSE(editor.portrait());
+    CHECK_FALSE(editor.dirty());
+    editor.undo();
+    CHECK(editor.portrait());
+    CHECK(editor.dirty());
+    CHECK_FALSE(editor.setPortrait(true));
+    CHECK(editor.portrait());
+}

@@ -125,6 +125,7 @@ public:
     Q_INVOKABLE void reveal(const QString& id) const;
     Q_INVOKABLE void openFolder() const;
     Q_INVOKABLE bool lastWriteBusy() const { return m_busy; }
+    Q_INVOKABLE QString lastRenameProblem() const { return m_renameProblem; }
     Q_INVOKABLE QVariantMap migrationState(const QString& id) const;
     Q_INVOKABLE QVariantMap migrate(const QString& id);
     Q_INVOKABLE QVariantMap undoMigration(const QString& id);
@@ -160,6 +161,7 @@ private:
     bool write(const std::filesystem::path& path, std::string_view contents) const;
     [[nodiscard]] QString freeId(const QString& base, const QStringList& reserved = {}) const;
     [[nodiscard]] QString uniqueName(const QString& name, const QStringList& reserved = {}) const;
+    [[nodiscard]] bool nameTakenBy(const QString& name, const QString& exceptId) const;
     [[nodiscard]] QString problemText(const input::LoadResult& loaded) const;
     void setScanProblem(QString text);
     void assignDisplayNames(std::vector<ProfileEntry>& entries) const;
@@ -184,6 +186,7 @@ private:
     bool m_statsBusy = false;
     bool m_statsPending = false;
     mutable bool m_busy = false;
+    QString m_renameProblem;
     QString m_scanProblem;
 };
 
