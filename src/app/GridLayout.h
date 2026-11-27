@@ -49,5 +49,6 @@ struct GridFit {
 [[nodiscard]] QSize gridWindowSize(QSize workArea, std::span<const GridItem> items, const GridFrame& frame,
                                    double heightShare);
 [[nodiscard]] GridFit gridFitOf(std::span<const GridItem> items, const GridFrame& frame);
+[[nodiscard]] double cellAspect(QSize picture) noexcept;
 
 }

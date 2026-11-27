@@ -618,8 +618,8 @@ void GridWindow::followFrame(const QString& serial)
         return;
     }
     const render::VideoItem* video = pane->second.video;
-    const QSize frame = video->fullFrameSize();
-    if (!frame.isEmpty() && m_cells.setAspect(serial, static_cast<double>(frame.width()) / frame.height())) {
+    const QSize frame = video->frameSize();
+    if (!frame.isEmpty() && m_cells.setAspect(serial, cellAspect(frame))) {
         relayout();
         return;
     }

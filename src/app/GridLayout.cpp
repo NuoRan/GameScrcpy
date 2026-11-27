@@ -183,4 +183,9 @@ GridFit gridFitOf(std::span<const GridItem> items, const GridFrame& frame)
     return fit;
 }
 
+double cellAspect(QSize picture) noexcept
+{
+    return picture.isEmpty() ? 0.0 : static_cast<double>(picture.width()) / picture.height();
+}
+
 }

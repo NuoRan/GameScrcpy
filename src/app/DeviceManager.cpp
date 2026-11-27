@@ -4443,8 +4443,7 @@ bool DeviceManager::placeInGrid(Row& row)
         return false;
     }
     const QSize picture = row.mirror->pictureSize();
-    m_grid->addCell(row.serial, row.name(),
-                    picture.isEmpty() ? 0.0 : static_cast<double>(picture.width()) / picture.height());
+    m_grid->addCell(row.serial, row.name(), cellAspect(picture));
     cropGridCell(row);
     row.mirror->setKeptOnClose(true);
     row.mirror->hide();

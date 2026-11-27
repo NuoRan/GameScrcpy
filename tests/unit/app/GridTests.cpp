@@ -15,6 +15,7 @@
 #include <QString>
 #include <QStringList>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -230,6 +231,23 @@ TEST_CASE("tiling puts every mirror window on the work area without overlap and 
         checkTiles(QRect(0, 0, 1280, 1400), mixed(count));
     }
     CHECK(gs::app::tileWindows(screen, {}, 8).empty());
+}
+
+TEST_CASE("R12: a cropped cell keeps its shape when the first frame arrives")
+{
+    const QSize raw(1920, 1080);
+    const QRectF crop(0.125, 0.0, 0.75, 1.0);
+    const QSize placedPicture(std::max(1, static_cast<int>(std::lround(raw.width() * crop.width()))),
+                              std::max(1, static_cast<int>(std::lround(raw.height() * crop.height()))));
+    const double placed = gs::app::cellAspect(placedPicture);
+    CHECK(placed == doctest::Approx(1440.0 / 1080.0));
+
+    GridCells cells = phonesIn({placed});
+    const QSize window = cells.windowSize(kScreen, kTop, kChrome, kHeightShare);
+    REQUIRE(cells.setAspect(u"0"_s, gs::app::cellAspect(placedPicture)));
+    CHECK(cells.windowSize(kScreen, kTop, kChrome, kHeightShare) == window);
+    CHECK(gs::app::cellAspect(QSize()) == 0.0);
+    CHECK(gs::app::cellAspect(QSize(640, 288)) == doctest::Approx(640.0 / 288.0));
 }
 
 TEST_CASE("R12: the grid window size depends on the pictures the cells hold, not on the frame that came last")
