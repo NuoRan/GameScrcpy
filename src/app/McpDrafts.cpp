@@ -50,11 +50,6 @@ fs::path toPath(const QString& text)
     return {text.toStdWString()};
 }
 
-QByteArray hashOf(const QByteArray& bytes)
-{
-    return QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex();
-}
-
 QString shortHash(const QByteArray& bytes, qsizetype length)
 {
     return QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex().left(length));
@@ -705,7 +700,7 @@ std::vector<McpDraftFile> McpDrafts::diff(const QString& client, const QString& 
                 file.added = static_cast<int>(change.added);
                 file.removed = static_cast<int>(change.removed);
             }
-            file.conflict = copied == meta->copied.end() || copied->second != hashOf(*theirs);
+            file.conflict = copied == meta->copied.end() || copied->second != draftDigest(*theirs);
             files.push_back(std::move(file));
         } else if (!drafted.empty()) {
             files.push_back(McpDraftFile{.path = path,
@@ -717,7 +712,7 @@ std::vector<McpDraftFile> McpDrafts::diff(const QString& client, const QString& 
             files.push_back(McpDraftFile{.path = path,
                                          .state = QStringLiteral("removed"),
                                          .removed = lineCount(theirs),
-                                         .conflict = !theirs || copied->second != hashOf(*theirs)});
+                                         .conflict = !theirs || copied->second != draftDigest(*theirs)});
         }
     }
     return files;
@@ -860,7 +855,7 @@ std::filesystem::path McpDrafts::open(const QString& client, const QString& targ
         if (!bytes || platform::writeFileAtomically(folder / "profile.json", bytes->toStdString())) {
             return fail(QStringLiteral("%1 cannot be copied into a draft").arg(found->name));
         }
-        meta.copied.emplace(QStringLiteral("profile.json"), hashOf(*bytes));
+        meta.copied.emplace(QStringLiteral("profile.json"), draftDigest(*bytes));
     } else if (!found->fresh) {
         int count = 0;
         std::uintmax_t total = 0;
@@ -885,7 +880,7 @@ std::filesystem::path McpDrafts::open(const QString& client, const QString& targ
             if (error || platform::writeFileAtomically(to, bytes->toStdString())) {
                 return fail(QStringLiteral("%1 of %2 cannot be copied into a draft").arg(relative, found->name));
             }
-            meta.copied.emplace(relative, hashOf(*bytes));
+            meta.copied.emplace(relative, draftDigest(*bytes));
         }
     }
     if (!writeMeta(meta)) {
@@ -1155,7 +1150,7 @@ McpDraftResult McpDrafts::apply(const QString& client, const QString& target, Dr
             record.before = *previous;
         }
         if (bytes) {
-            record.afterHash = hashOf(*bytes);
+            record.afterHash = draftDigest(*bytes);
         }
         kept.files.push_back(std::move(record));
         wanted.push_back(bytes.value_or(QByteArray()));

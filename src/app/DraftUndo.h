@@ -31,6 +31,7 @@ struct DraftUndo {
     }
 };
 
+[[nodiscard]] QByteArray draftDigest(const QByteArray& bytes);
 [[nodiscard]] QString draftRestore(const DraftUndo& undo);
 [[nodiscard]] QString draftProblemText(const QString& problem);
 

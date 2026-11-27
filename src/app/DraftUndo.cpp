@@ -57,6 +57,11 @@ QString draftProblemText(const QString& problem)
                : problem;
 }
 
+QByteArray draftDigest(const QByteArray& bytes)
+{
+    return QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex();
+}
+
 QString draftRestore(const DraftUndo& undo)
 {
     if (undo.empty()) {
@@ -81,7 +86,7 @@ QString draftRestore(const DraftUndo& undo)
         if (!now) {
             return putBackProblem(file.shown, error);
         }
-        if (QCryptographicHash::hash(*now, QCryptographicHash::Sha256) != file.afterHash) {
+        if (draftDigest(*now) != file.afterHash) {
             return changedSince(file.shown);
         }
     }

@@ -116,7 +116,6 @@ TEST_CASE("R12: undoing an applied draft says nothing went back when a file chan
 {
     Setup setup;
     const fs::path made = setup.make("shooter");
-    const std::map<std::string, std::string> before = snapshotOf(made);
 
     REQUIRE(setup.write(QStringLiteral("profile:shooter"),
                         {{QStringLiteral("profile.json"),
@@ -126,8 +125,10 @@ TEST_CASE("R12: undoing an applied draft says nothing went back when a file chan
     REQUIRE(setup.drafts.apply(kClient, QStringLiteral("profile:shooter"), &undo).ok());
 
     writeBytes(made / "profile.json", "someone else wrote this\n");
+    const std::map<std::string, std::string> after = snapshotOf(made);
     const QString problem = gs::app::draftRestore(undo);
-    CHECK_FALSE(problem.isEmpty());
+    CHECK(problem.contains(u"profile.json"_s));
+    CHECK(snapshotOf(made) == after);
     CHECK(readBytes(made / "profile.json") == "someone else wrote this\n");
 }
 
