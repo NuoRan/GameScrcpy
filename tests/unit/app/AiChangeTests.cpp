@@ -243,4 +243,5 @@ TEST_CASE("R12: a change whose undo kept nothing is undone once as nothing, not 
     CHECK(store.undone == 0);
     CHECK_FALSE(store.canUndoChange(undo));
     CHECK(store.lastChange().isEmpty());
+    CHECK_FALSE(store.undoChange(undo).isEmpty());
 }

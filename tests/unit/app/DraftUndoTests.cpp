@@ -12,7 +12,9 @@
 
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <map>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -221,16 +223,21 @@ TEST_CASE("R12: a profile that was one file before the draft became a folder goe
 
 TEST_CASE("R12: an undo kept for later gives way to newer ones when the count or the bytes run out")
 {
-    using gs::app::draftUndoDropped;
-    REQUIRE(draftUndoDropped({}, 10, 4, 100) == 0);
-    REQUIRE(draftUndoDropped({10, 10, 10}, 10, 4, 100) == 0);
-    REQUIRE(draftUndoDropped({10, 10, 10, 10}, 10, 4, 1000) == 1);
-    REQUIRE(draftUndoDropped({10, 10, 10, 10}, 10, 16, 40) == 1);
-    REQUIRE(draftUndoDropped({60, 60}, 60, 16, 100) == 2);
-    REQUIRE(draftUndoDropped({10, 20}, 1, 16, 31) == 0);
-    REQUIRE(draftUndoDropped({10, 20}, 10, 16, 30) == 1);
-    REQUIRE(draftUndoDropped({10, 20}, 10, 16, 29) == 2);
-    CHECK_FALSE(draftUndoDropped({10}, 100, 16, 50).has_value());
+    const auto drops = [](std::initializer_list<std::size_t> kept, std::size_t wanted, std::size_t mostCount,
+                          std::size_t mostBytes) {
+        const std::optional<std::size_t> got =
+            gs::app::draftUndoDropped(std::vector<std::size_t>(kept), wanted, mostCount, mostBytes);
+        return got ? static_cast<long long>(*got) : -1LL;
+    };
+    REQUIRE(drops({}, 10, 4, 100) == 0);
+    REQUIRE(drops({10, 10, 10}, 10, 4, 100) == 0);
+    REQUIRE(drops({10, 10, 10, 10}, 10, 4, 1000) == 1);
+    REQUIRE(drops({10, 10, 10, 10}, 10, 16, 40) == 1);
+    REQUIRE(drops({60, 60}, 60, 16, 100) == 2);
+    REQUIRE(drops({10, 20}, 1, 16, 31) == 0);
+    REQUIRE(drops({10, 20}, 10, 16, 30) == 1);
+    REQUIRE(drops({10, 20}, 10, 16, 29) == 2);
+    CHECK(drops({10}, 100, 16, 50) == -1);
 }
 
 TEST_CASE("R12: the oldest kept undo is forgotten once too many changes are applied, and it says it kept nothing")
