@@ -152,7 +152,7 @@ void checkRange(const Graph& graph, const Node& node, const PinSpec& pin, std::v
     if (found == node.values.end() || !found->is_number()) {
         return;
     }
-    if (wireTo(graph, node.id, pin.id) != nullptr) {
+    if (detail::wireTo(graph, node.id, pin.id) != nullptr) {
         return;
     }
     const double value = found->get<double>();
