@@ -1243,21 +1243,29 @@ void McpDrafts::keepForUndo(const QString& target, const QString& alsoTarget, st
     if (alsoTarget != target) {
         forget(alsoTarget);
     }
-    const std::size_t wanted = draftUndoBytes(*undo);
-    std::vector<std::size_t> held;
-    held.reserve(m_order.size());
-    std::vector<const DraftUndo*> counted;
-    for (const QString& name : m_order) {
-        const auto found = m_applied.find(name);
-        const DraftUndo* each = found != m_applied.end() ? found->second.get() : nullptr;
-        if (each == nullptr || std::ranges::find(counted, each) != counted.end()) {
-            held.push_back(0);
+    std::vector<const DraftUndo*> groups;
+    std::vector<std::vector<QString>> names;
+    for (const QString& key : m_order) {
+        const auto found = m_applied.find(key);
+        if (found == m_applied.end() || found->second == nullptr) {
             continue;
         }
-        counted.push_back(each);
+        const DraftUndo* each = found->second.get();
+        const auto at = std::ranges::find(groups, each);
+        if (at == groups.end()) {
+            groups.push_back(each);
+            names.push_back({key});
+        } else {
+            names[static_cast<std::size_t>(at - groups.begin())].push_back(key);
+        }
+    }
+    std::vector<std::size_t> held;
+    held.reserve(groups.size());
+    for (const DraftUndo* each : groups) {
         held.push_back(draftUndoBytes(*each));
     }
-    const std::optional<std::size_t> dropped = draftUndoDropped(held, wanted, kMostKeptUndos, kMostKeptUndoBytes);
+    const std::optional<std::size_t> dropped =
+        draftUndoDropped(held, draftUndoBytes(*undo), kMostKeptUndos, kMostKeptUndoBytes);
     if (!dropped) {
         markDropped(target);
         if (alsoTarget != target) {
@@ -1266,10 +1274,10 @@ void McpDrafts::keepForUndo(const QString& target, const QString& alsoTarget, st
         return;
     }
     for (std::size_t at = 0; at < *dropped; ++at) {
-        const QString name = m_order.front();
-        m_applied.erase(name);
-        m_order.erase(m_order.begin());
-        markDropped(name);
+        for (const QString& key : names[at]) {
+            forget(key);
+            markDropped(key);
+        }
     }
     m_order.push_back(target);
     m_applied.emplace(target, undo);
