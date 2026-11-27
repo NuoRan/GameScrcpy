@@ -391,19 +391,21 @@ QString localizedCheckMessage(const ScriptProblem& problem)
 
 QString replayNoteOf(int operations, bool ok, const QString& name, const QString& ended)
 {
+    if (!ok) {
+        return QCoreApplication::translate("gs::app::ScriptWorkbench", "The logic failed on %1; the console shows why")
+            .arg(name);
+    }
     if (operations == 0) {
-        return QCoreApplication::translate("ScriptWorkbench",
+        return QCoreApplication::translate("gs::app::ScriptWorkbench",
                                            "%1 has no operations, so there was nothing for the logic to react to")
             .arg(name);
     }
-    return ok ? QCoreApplication::translate("ScriptWorkbench", "Ran on %1 up to %2 ms").arg(name, ended)
-              : QCoreApplication::translate("ScriptWorkbench", "The logic failed on %1; the console shows why")
-                    .arg(name);
+    return QCoreApplication::translate("gs::app::ScriptWorkbench", "Ran on %1 up to %2 ms").arg(name, ended);
 }
 
 QString consoleSummaryOf(const gs::script::Report& report)
 {
-    const auto console = [](const char* text) { return QCoreApplication::translate("ScriptRuntime", text); };
+    const auto console = [](const char* text) { return QCoreApplication::translate("gs::app::ScriptRuntime", text); };
     const QString module = QString::fromStdString(report.location.module);
     const qint64 ran = static_cast<qint64>(report.duration.count() / 1000);
     const qint64 limit = static_cast<qint64>(report.limit.count() / 1000);

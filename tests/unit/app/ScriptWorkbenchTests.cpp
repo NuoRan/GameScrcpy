@@ -930,7 +930,8 @@ TEST_CASE("R12: a recording with no operations says so rather than reporting a p
     CHECK_FALSE(empty.contains(QStringLiteral("0 ms")));
 
     const QString emptyFailed = gs::app::replayNoteOf(0, false, QStringLiteral("aa"), QStringLiteral("0"));
-    CHECK(emptyFailed.contains(QStringLiteral("no operations")));
+    CHECK(emptyFailed == QStringLiteral("The logic failed on aa; the console shows why"));
+    CHECK_FALSE(emptyFailed.contains(QStringLiteral("no operations")));
 
     const QString ran = gs::app::replayNoteOf(12, true, QStringLiteral("aa"), QStringLiteral("1500"));
     CHECK(ran == QStringLiteral("Ran on aa up to 1500 ms"));

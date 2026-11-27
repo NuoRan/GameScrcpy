@@ -2584,7 +2584,7 @@ void ScriptWorkbench::replayFinished()
     const QString ended = QString::number(result.value(QStringLiteral("ended")).toDouble());
     const int operations = result.value(QStringLiteral("operations")).toInt(-1);
     m_replayNote = replayNoteOf(operations, ok, m_replayName, ended);
-    addConsoleLine(m_replayNote, ok || operations == 0 ? log::Level::Info : log::Level::Error);
+    addConsoleLine(m_replayNote, ok ? log::Level::Info : log::Level::Error);
     emit replayChanged();
 }
 
