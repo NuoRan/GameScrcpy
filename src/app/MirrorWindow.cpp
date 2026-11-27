@@ -1403,13 +1403,13 @@ void MirrorWindow::applyScreenAsleep()
 
 bool MirrorWindow::canShowToast() const noexcept
 {
-    return m_overlay != nullptr;
+    return m_overlay != nullptr && isVisible() && !windowStates().testFlag(Qt::WindowMinimized);
 }
 
 bool MirrorWindow::showToast(const QString& text, const QString& icon, const QString& actionText,
                              const QString& secondActionText)
 {
-    if (!canShowToast() || !isVisible()) {
+    if (!canShowToast()) {
         return false;
     }
     return QMetaObject::invokeMethod(m_overlay.data(), "toast", Q_ARG(QVariant, QVariant(text)),

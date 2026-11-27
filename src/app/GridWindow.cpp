@@ -222,7 +222,7 @@ bool GridWindow::separate(const QString& serial) const
 
 bool GridWindow::canShowToast() const noexcept
 {
-    return m_overlay != nullptr;
+    return m_overlay != nullptr && isVisible() && !windowStates().testFlag(Qt::WindowMinimized);
 }
 
 void GridWindow::setTarget(const QString& serial)
@@ -381,7 +381,7 @@ void GridWindow::setCrop(const QString& serial, const QRectF& crop)
 
 bool GridWindow::showToast(const QString& text, const QString& icon)
 {
-    if (!canShowToast() || !isVisible()) {
+    if (!canShowToast()) {
         return false;
     }
     return QMetaObject::invokeMethod(m_overlay.data(), "toast", Q_ARG(QVariant, QVariant(text)),
