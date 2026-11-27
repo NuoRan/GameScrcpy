@@ -488,6 +488,7 @@ private:
     ProfileNames m_names;
     QStringList m_controlIds;
     QByteArray m_profileBytes;
+    QString m_profileProblem;
     QByteArray m_libraryBytes;
     QByteArray m_componentBytes;
     std::vector<ScriptFile> m_files;

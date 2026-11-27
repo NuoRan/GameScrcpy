@@ -51,6 +51,7 @@
 #include <QTextDocument>
 #include <QThreadPool>
 #include <QUrl>
+#include <QtLogging>
 
 #include <algorithm>
 #include <filesystem>
@@ -1598,29 +1599,12 @@ bool ScriptWorkbench::restoreKeyDefault(const QString& path)
     if (environment == nullptr) {
         return false;
     }
-    std::string control = environment->ownControl;
-    if (control.empty()) {
-        control = document->keyControl().toStdString();
-    }
-    if (control.empty()) {
+    const QString control = keyControlFor(*environment, document->keyControl());
+    if (control.isEmpty()) {
         return false;
     }
-    const QString text = toQString(gs::bp::writeAsset(gs::bp::controlStarter(*environment, control)));
-    QTextDocument* editor = document->editor();
-    if (editor != nullptr) {
-        QTextCursor cursor(editor);
-        cursor.beginEditBlock();
-        cursor.select(QTextCursor::Document);
-        cursor.insertText(text);
-        cursor.endEditBlock();
-    } else {
-        const QString current = document->text();
-        const TextChange change{0, static_cast<int>(current.size()), text};
-        if (!document->edit(std::span<const TextChange>(&change, 1))) {
-            return false;
-        }
-    }
-    return true;
+    const QString text = toQString(gs::bp::writeAsset(gs::bp::controlStarter(*environment, control.toStdString())));
+    return replaceKeyDefault(*document, text);
 }
 
 void ScriptWorkbench::locateKeyInKeymap()
@@ -1686,22 +1670,6 @@ int ScriptWorkbench::openFresh(const QString& path, const QString& initial, Scri
     }
     auto* document = new ScriptDocument(*this, m_folder, path, kind, this);
     document->markFresh(initial);
-    if (kind == ScriptFileKind::Blueprint) {
-        const QString folder = m_folder;
-        const QString module = path;
-        document->whenDefault([folder, module](const QString& text) {
-            const std::shared_ptr<const gs::bp::Context> context = blueprintContext(folder, module);
-            if (context == nullptr) {
-                return false;
-            }
-            const gs::bp::ReadResult read = gs::bp::readAsset(text.toStdString());
-            if (!read.asset) {
-                return false;
-            }
-            const gs::bp::Blueprint blueprint(std::make_shared<const gs::bp::Asset>(*read.asset), context);
-            return blueprint.isDefault();
-        });
-    }
     const int index = adopt(document, path);
     return index;
 }
@@ -1719,6 +1687,13 @@ int ScriptWorkbench::adopt(ScriptDocument* document, const QString& clean)
         delete document;
         emit notify(problem, QStringLiteral("warn"));
         return -1;
+    }
+    if (document->blueprint() && gs::bp::roleOfFile(clean.toStdString()) == gs::bp::FileRole::Key) {
+        const input::LoadResult loaded = input::loadProfile(profileBytesNow().toStdString());
+        const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(m_folder, clean);
+        if (environment != nullptr) {
+            document->whenDefault(defaultLogicTest(m_folder, clean, loaded.profile, *environment));
+        }
     }
     document->setProblems(problemsFor(clean));
     connect(document, &ScriptDocument::dirtyChanged, this, &ScriptWorkbench::dirtyChanged);
@@ -2617,6 +2592,18 @@ void ScriptWorkbench::rescan()
     ScriptTree tree = scriptTree(m_folder, m_collapsed);
     const QByteArray profileBytes = profileBytesNow();
     const input::LoadResult loaded = input::loadProfile(profileBytes.toStdString());
+    QString problem;
+    if (!loaded.ok()) {
+        problem = loaded.diagnostics.empty() ? QStringLiteral("the file cannot be read")
+                                            : toQString(loaded.diagnostics.front().detail);
+    }
+    if (problem != m_profileProblem) {
+        m_profileProblem = problem;
+        if (!problem.isEmpty()) {
+            qWarning("the profile %s cannot be read: %s",
+                     qUtf8Printable(QDir(m_folder).filePath(QStringLiteral("profile.json"))), qUtf8Printable(problem));
+        }
+    }
     if (loaded.ok()) {
         markKeyFiles(tree, m_folder, loaded.profile, m_collapsed);
     }
@@ -2631,8 +2618,9 @@ void ScriptWorkbench::rescan()
                                 {QStringLiteral("kind"), kindName(file)},
                                 {QStringLiteral("keyFile"), file.keyFile},
                                 {QStringLiteral("control"), file.control},
-                                {QStringLiteral("modified"), file.keyFile && !file.keyDefault},
+                                {QStringLiteral("modified"), file.keyFile && !file.keyDefault && !file.unreadable},
                                 {QStringLiteral("default"), file.keyFile && file.keyDefault},
+                                {QStringLiteral("unreadable"), file.keyFile && file.unreadable},
                                 {QStringLiteral("onDisk"), file.onDisk},
                                 {QStringLiteral("extraBlocks"), file.blocks - file.defaultBlocks}});
     }
