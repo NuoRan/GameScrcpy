@@ -2488,7 +2488,9 @@ void ScriptWorkbench::sawRecordingDone(const QVariantMap& info)
     m_lastRecording = QUrl::fromLocalFile(QDir::fromNativeSeparators(folder));
     m_lastRecordingNote = tr("Recorded %1 · %2").arg(info.value(QStringLiteral("duration")).toString(),
                                                      info.value(QStringLiteral("size")).toString());
-    addConsoleLine(tr("Recorded %1; run the logic on it with Run on a recording").arg(m_lastRecordingNote),
+    addConsoleLine(tr("Recorded %1 · %2; run the logic on it with Run on a recording")
+                       .arg(info.value(QStringLiteral("duration")).toString(),
+                            info.value(QStringLiteral("size")).toString()),
                    log::Level::Info);
     emit recordingChanged();
     followRecording();

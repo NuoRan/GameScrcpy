@@ -401,6 +401,51 @@ QString replayNoteOf(int operations, bool ok, const QString& name, const QString
                     .arg(name);
 }
 
+QString consoleSummaryOf(const gs::script::Report& report)
+{
+    const auto console = [](const char* text) { return QCoreApplication::translate("ScriptRuntime", text); };
+    const QString module = QString::fromStdString(report.location.module);
+    const qint64 ran = static_cast<qint64>(report.duration.count() / 1000);
+    const qint64 limit = static_cast<qint64>(report.limit.count() / 1000);
+    switch (report.kind) {
+    case gs::script::ReportKind::Log:
+        return {};
+    case gs::script::ReportKind::ScriptLoaded:
+        return console("Loaded %1").arg(module);
+    case gs::script::ReportKind::ScriptFailed:
+        if (report.limit.count() > 0) {
+            return console("The script ran %1 ms without yielding and was stopped (limit %2 ms)").arg(ran).arg(limit);
+        }
+        return {};
+    case gs::script::ReportKind::TaskInterrupted:
+        return console("A task ran %1 ms without yielding and was stopped (limit %2 ms)").arg(ran).arg(limit);
+    case gs::script::ReportKind::SliceSpike:
+        return console("A task ran %1 ms without yielding (a warning above %2 ms)").arg(ran).arg(limit);
+    case gs::script::ReportKind::SustainedLoad:
+        return console("Scripts were busy %1 ms of the last %2 ms (a warning above %3 ms)")
+            .arg(ran)
+            .arg(static_cast<qint64>(report.window.count() / 1000))
+            .arg(limit);
+    case gs::script::ReportKind::MemoryWarning:
+        return console("Scripts use %1 MiB of memory (a warning above %2 MiB)")
+            .arg(QString::number(static_cast<double>(report.bytes) / (1024.0 * 1024.0), 'f', 1),
+                 QString::number(static_cast<double>(report.byteLimit) / (1024.0 * 1024.0), 'f', 1));
+    case gs::script::ReportKind::MemoryLimit:
+        return console("Scripts reached the %1 MiB memory limit and were stopped")
+            .arg(QString::number(static_cast<double>(report.byteLimit) / (1024.0 * 1024.0), 'f', 1));
+    case gs::script::ReportKind::TaskFailed:
+    case gs::script::ReportKind::UnhandledRejection:
+    case gs::script::ReportKind::TaskFinished:
+    case gs::script::ReportKind::TaskCancelled:
+    case gs::script::ReportKind::DebugHits:
+    case gs::script::ReportKind::DebugPaused:
+    case gs::script::ReportKind::DebugResumed:
+    case gs::script::ReportKind::DebugUnavailable:
+        break;
+    }
+    return {};
+}
+
 void localizeProblem(ScriptProblem& problem)
 {
     const QString english = problem.message;

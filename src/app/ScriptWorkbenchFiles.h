@@ -3,6 +3,7 @@
 #include "ScriptWorkbenchApi.h"
 
 #include <gs/bp/Asset.h>
+#include <gs/script/Report.h>
 
 #include <QByteArray>
 #include <QSet>
@@ -115,6 +116,7 @@ struct LogicSnippet {
 [[nodiscard]] QString localizedCheckMessage(const ScriptProblem& problem);
 void localizeProblem(ScriptProblem& problem);
 [[nodiscard]] QString replayNoteOf(int operations, bool ok, const QString& name, const QString& ended);
+[[nodiscard]] QString consoleSummaryOf(const gs::script::Report& report);
 
 enum class OpeningStep : std::uint8_t { None, Reading, Compiling, Connecting };
 

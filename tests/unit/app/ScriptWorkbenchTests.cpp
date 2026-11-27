@@ -7,6 +7,7 @@
 #include <doctest/doctest.h>
 
 #include <gs/bp/Context.h>
+#include <gs/script/Report.h>
 
 #include <QByteArray>
 #include <QCoreApplication>
@@ -25,6 +26,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -934,6 +936,59 @@ TEST_CASE("R12: a recording with no operations says so rather than reporting a p
 
     const QString unknown = gs::app::replayNoteOf(-1, true, QStringLiteral("aa"), QStringLiteral("250"));
     CHECK(unknown == QStringLiteral("Ran on aa up to 250 ms"));
+}
+
+TEST_CASE("R12: runtime lines the console shows come from templates, and the compiler's own English stays in the log")
+{
+    gs::script::Report loaded;
+    loaded.kind = gs::script::ReportKind::ScriptLoaded;
+    loaded.location.module = "logic.gsbp";
+    CHECK(gs::app::consoleSummaryOf(loaded) == QStringLiteral("Loaded logic.gsbp"));
+
+    gs::script::Report spike;
+    spike.kind = gs::script::ReportKind::SliceSpike;
+    spike.duration = std::chrono::milliseconds{24};
+    spike.limit = std::chrono::milliseconds{8};
+    CHECK(gs::app::consoleSummaryOf(spike) ==
+          QStringLiteral("A task ran 24 ms without yielding (a warning above 8 ms)"));
+
+    gs::script::Report stopped;
+    stopped.kind = gs::script::ReportKind::TaskInterrupted;
+    stopped.duration = std::chrono::milliseconds{700};
+    stopped.limit = std::chrono::milliseconds{400};
+    CHECK(gs::app::consoleSummaryOf(stopped) ==
+          QStringLiteral("A task ran 700 ms without yielding and was stopped (limit 400 ms)"));
+
+    gs::script::Report busy;
+    busy.kind = gs::script::ReportKind::SustainedLoad;
+    busy.duration = std::chrono::milliseconds{900};
+    busy.window = std::chrono::milliseconds{2000};
+    busy.limit = std::chrono::milliseconds{500};
+    CHECK(gs::app::consoleSummaryOf(busy) ==
+          QStringLiteral("Scripts were busy 900 ms of the last 2000 ms (a warning above 500 ms)"));
+
+    gs::script::Report heavy;
+    heavy.kind = gs::script::ReportKind::MemoryWarning;
+    heavy.bytes = static_cast<std::size_t>(1536) * 1024 * 1024;
+    heavy.byteLimit = static_cast<std::size_t>(1024) * 1024 * 1024;
+    CHECK(gs::app::consoleSummaryOf(heavy) ==
+          QStringLiteral("Scripts use 1536.0 MiB of memory (a warning above 1024.0 MiB)"));
+
+    gs::script::Report reached;
+    reached.kind = gs::script::ReportKind::MemoryLimit;
+    reached.byteLimit = static_cast<std::size_t>(2048) * 1024 * 1024;
+    CHECK(gs::app::consoleSummaryOf(reached) ==
+          QStringLiteral("Scripts reached the 2048.0 MiB memory limit and were stopped"));
+
+    gs::script::Report log;
+    log.kind = gs::script::ReportKind::Log;
+    log.message = "hello";
+    CHECK(gs::app::consoleSummaryOf(log).isEmpty());
+
+    gs::script::Report failed;
+    failed.kind = gs::script::ReportKind::TaskFailed;
+    failed.message = "boom";
+    CHECK(gs::app::consoleSummaryOf(failed).isEmpty());
 }
 
 TEST_CASE("R11: a check message is chosen by its code and arguments, so other words for it change nothing")

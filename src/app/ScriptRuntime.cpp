@@ -6,6 +6,7 @@
 #include "InputController.h"
 #include "NativeExtensions.h"
 #include "ProblemText.h"
+#include "ScriptWorkbenchFiles.h"
 #include "VisionSearch.h"
 
 #include <gs/bp/Asset.h>
@@ -3512,6 +3513,9 @@ void ScriptRuntime::announce(const script::Report& report)
         if (!scriptProblem.summary.isEmpty()) {
             shown = scriptProblem.summary;
         }
+    }
+    if (shown.isEmpty()) {
+        shown = consoleSummaryOf(report);
     }
     emit reported(LogicReport{.kind = report.kind,
                               .level = failure ? log::Level::Error : report.level,
