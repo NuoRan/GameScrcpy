@@ -85,3 +85,25 @@ TEST_CASE("R10: an interface thread blocked for 1.5 s is reported by the stall p
     qInstallMessageHandler(previous);
     CHECK(warnedAbout(QStringLiteral("has not answered")));
 }
+
+TEST_CASE("R12: a probe stopped when the event loop ends says nothing while the rest of main shuts down")
+{
+    const Application application;
+    {
+        const std::lock_guard lock(g_messagesMutex);
+        g_messages.clear();
+    }
+    const QtMessageHandler previous = qInstallMessageHandler(&collectWarnings);
+    {
+        UiStallProbe probe;
+        probe.start();
+        spinUntil([] { return false; }, 500ms);
+        probe.stop();
+        probe.stop();
+        std::this_thread::sleep_for(1500ms);
+        spinUntil([] { return false; }, 300ms);
+    }
+    qInstallMessageHandler(previous);
+    CHECK_FALSE(warnedAbout(QStringLiteral("has not answered")));
+    CHECK_FALSE(warnedAbout(QStringLiteral("still stalled")));
+}

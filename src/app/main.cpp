@@ -1128,6 +1128,7 @@ int main(int argc, char* argv[])
     }
 
     int code = QGuiApplication::exec();
+    uiStallProbe.stop();
     if (smokeWatch && SmokeWatch::problems() > 0 && code == EXIT_SUCCESS) {
         code = EXIT_FAILURE;
     }
