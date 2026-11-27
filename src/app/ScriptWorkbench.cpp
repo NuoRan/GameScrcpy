@@ -2594,8 +2594,12 @@ void ScriptWorkbench::rescan()
     const input::LoadResult loaded = input::loadProfile(profileBytes.toStdString());
     QString problem;
     if (!loaded.ok()) {
-        problem = loaded.diagnostics.empty() ? QStringLiteral("the file cannot be read")
-                                            : toQString(loaded.diagnostics.front().detail);
+        const auto failed = std::ranges::find_if(loaded.diagnostics, [](const input::Diagnostic& each) {
+            return each.severity == input::Severity::Error;
+        });
+        problem = failed == loaded.diagnostics.end() || failed->detail.empty()
+                      ? QStringLiteral("the file cannot be read")
+                      : toQString(failed->detail);
     }
     if (problem != m_profileProblem) {
         m_profileProblem = problem;
