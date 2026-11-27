@@ -644,7 +644,7 @@ void markKeyFiles(ScriptTree& tree, const QString& folder, const input::Profile&
 
 namespace {
 
-   490|std::shared_ptr<const gs::bp::Api> plainApi()
+std::shared_ptr<const gs::bp::Api> plainApi()
 {
     static const std::shared_ptr<const gs::bp::Api> api = [] {
         std::string report;
