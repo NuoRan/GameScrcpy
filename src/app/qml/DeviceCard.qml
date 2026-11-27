@@ -386,6 +386,8 @@ Card {
         lineHeightMode: Text.FixedHeight
         lineHeight: nameText.look.lineHeight
         elide: Text.ElideRight
+        Accessible.role: Accessible.Heading
+        Accessible.name: card.name
 
         HoverHandler {
             id: nameHover
@@ -673,6 +675,7 @@ Card {
             objectName: "deviceMore"
             iconName: "dots"
             toolTip: qsTr("More")
+            Accessible.name: qsTr("More for %1").arg(card.name)
             onClicked: more.popup(moreButton, moreButton.width - more.width, moreButton.height + Theme.space.xs)
         }
     }

@@ -455,9 +455,7 @@ Item {
     })
 
     function arrangeWidgets() {
-        const row = keymapButton.parent
-        if (row === null)
-            return
+        const row = floatingToolbar.pieceRow
         const order = [syncCapsule, syncSeparator]
         let previous = -1
         let used = 0
@@ -491,6 +489,23 @@ Item {
     }
 
     onWidgetsChanged: Qt.callLater(overlay.arrangeWidgets)
+
+    Connections {
+        target: MirrorRequests
+
+        function onWidgetLibraryWanted(serial: string) {
+            if (serial !== overlay.serial || overlay.Window.window === null)
+                return
+            if (overlay.Window.window.visibility === Window.Minimized)
+                overlay.Window.window.showNormal()
+            overlay.Window.window.raise()
+            overlay.Window.window.requestActivate()
+            if (overlay.editing || overlay.mini)
+                return
+            floatingToolbar.reveal()
+            widgetLibrary.open()
+        }
+    }
 
     function revealToolbar() {
         if (!editing)
@@ -1101,8 +1116,9 @@ Item {
         anchors.right: parent.right
         anchors.top: parent.top
         serial: overlay.serial
-        shown: !overlay.mini && (overlay.editing || overlay.toolbarPinned
-                                 || ((floatingToolbar.shown || overlay.titleFixed) && !overlay.fullScreen))
+        shown: !overlay.mini && (overlay.editing || (!overlay.fullScreen && (overlay.toolbarPinned
+                                                                             || floatingToolbar.shown
+                                                                             || overlay.titleFixed)))
         fullScreen: overlay.fullScreen
         menuShown: !overlay.editing && !overlay.captureCard
         iconName: overlay.captureCard ? "monplay" : "phone"

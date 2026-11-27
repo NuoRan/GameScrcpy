@@ -75,8 +75,6 @@ Item {
             return
         page.pairingWanted = false
         addPanel.open()
-        if (addPanel.wireless !== null)
-            addPanel.wireless.focusPairing()
     }
 
     function showNetwork() {
@@ -769,6 +767,8 @@ Item {
             contentHeight: panelColumn.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
             clip: true
+            Accessible.role: Accessible.Dialog
+            Accessible.name: qsTr("Add a phone")
 
             T.ScrollBar.vertical: ScrollBar {}
 

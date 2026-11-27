@@ -101,6 +101,7 @@ Item {
     }
 
     readonly property var pieces: row.children
+    readonly property Item pieceRow: row
 
     function widthOf(mode: string): real {
         const level = mode === "tight" ? 2 : mode === "compact" ? 1 : 0

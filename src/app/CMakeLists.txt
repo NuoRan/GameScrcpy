@@ -7,6 +7,7 @@ configure_file(GameScrcpy.rc.in "${CMAKE_CURRENT_BINARY_DIR}/GameScrcpy.rc" @ONL
 target_sources(GameScrcpy PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/GameScrcpy.rc")
 set_source_files_properties(qml/DialogFolders.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 set_source_files_properties(qml/PhoneSettings.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/MirrorRequests.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 set_source_files_properties(qml/TabOrder.js PROPERTIES QT_QML_SKIP_QMLDIR_ENTRY TRUE)
 set_source_files_properties(qml/BentoLayout.js PROPERTIES QT_QML_SKIP_QMLDIR_ENTRY TRUE)
 
@@ -23,6 +24,7 @@ qt_add_qml_module(GameScrcpy
     QML_FILES
         qml/AboutPage.qml
         qml/AccentSetting.qml
+        qml/AdbConsoleWindow.qml
         qml/ActionWheelView.qml
         qml/AiCorner.qml
         qml/AiDisclosureDialog.qml
@@ -113,6 +115,7 @@ qt_add_qml_module(GameScrcpy
         qml/McpPrompts.qml
         qml/McpSettings.qml
         qml/MirrorOverlay.qml
+        qml/MirrorRequests.qml
         qml/MirrorTitleBar.qml
         qml/NewComponentDialog.qml
         qml/NewProfileDialog.qml

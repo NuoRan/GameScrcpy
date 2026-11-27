@@ -11,7 +11,6 @@ Column {
     id: section
 
     property int mode: 0
-    property bool typedPairing: false
     property bool focusWanted: false
     property bool collapsible: false
     property string chosenTarget
@@ -22,7 +21,7 @@ Column {
     readonly property var nearby: WirelessController.nearby
     readonly property string typedAddress: pairingAddress.text.trim()
     readonly property bool typedAddressValid: WirelessController.looksLikeAddress(typedAddress)
-    readonly property string pairTarget: section.typedPairing
+    readonly property string pairTarget: section.typedAddress !== ""
                                          ? (section.typedAddressValid ? section.typedAddress : "")
                                          : section.chosenTarget !== "" ? section.chosenTarget
                                          : nearby.length > 0 ? nearby[0].address : ""
@@ -36,8 +35,6 @@ Column {
         section.choose(1)
         if (code.enabled)
             code.forceActiveFocus(Qt.OtherFocusReason)
-        else if (section.typedPairing)
-            pairingAddress.forceActiveFocus(Qt.OtherFocusReason)
         else
             section.focusWanted = true
     }
@@ -51,7 +48,7 @@ Column {
     }
 
     function pairWith(address: string) {
-        section.typedPairing = false
+        pairingAddress.text = ""
         section.chosenTarget = address
         section.focusPairing()
     }
@@ -80,14 +77,21 @@ Column {
         wrapMode: Text.Wrap
         color: Theme.colors.textTertiary
         font: Theme.type.cap.font
+        Accessible.role: Accessible.StaticText
+        Accessible.name: text
+    }
+
+    Item {
+        width: 1
+        height: Theme.space.md
     }
 
     SegmentedControl {
         objectName: "addDeviceMode"
-        topPadding: Theme.space.md
         model: [{ text: qsTr("Scan"), icon: "qr" }, { text: qsTr("Pairing code"), icon: "keyboard" },
                 { text: qsTr("Address"), icon: "link" }]
         currentIndex: section.mode
+        Accessible.name: qsTr("How to add the phone")
         onActivated: index => section.choose(index)
     }
 
@@ -135,6 +139,8 @@ Column {
                 color: Theme.colors.textPrimary
                 font: Theme.type.label.font
                 wrapMode: Text.Wrap
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
 
             Text {
@@ -146,6 +152,8 @@ Column {
                 lineHeightMode: Text.FixedHeight
                 lineHeight: Theme.type.small.lineHeight
                 wrapMode: Text.Wrap
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
 
             Text {
@@ -196,8 +204,8 @@ Column {
             spacing: Theme.space.sm
 
             Text {
+                objectName: "pairTargetNote"
                 Layout.fillWidth: true
-                visible: !section.typedPairing
                 textFormat: Text.PlainText
                 text: section.pairTarget === ""
                       ? qsTr("Looking for a phone that shows its pairing dialog…")
@@ -205,32 +213,8 @@ Column {
                 color: section.pairTarget === "" ? Theme.colors.textTertiary : Theme.colors.textSecondary
                 font: Theme.type.cap.font
                 elide: Text.ElideRight
-            }
-
-            TextField {
-                id: pairingAddress
-
-                Layout.fillWidth: true
-                visible: section.typedPairing
-                dense: true
-                mono: true
-                placeholderText: qsTr("IP address and port of the pairing dialog")
-                onAccepted: {
-                    if (section.typedAddressValid)
-                        code.forceActiveFocus(Qt.OtherFocusReason)
-                }
-                onTextChanged: WirelessController.clearPairProblem()
-            }
-
-            Button {
-                tiny: true
-                tone: "ghost"
-                text: section.typedPairing ? qsTr("Find it nearby") : qsTr("Type the address")
-                onClicked: {
-                    if (!section.typedPairing)
-                        WirelessController.clearProblem()
-                    section.typedPairing = !section.typedPairing
-                }
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
 
             InfoButton {
@@ -240,12 +224,23 @@ Column {
             }
         }
 
-        Status {
-            objectName: "pairAddressError"
+        TextField {
+            id: pairingAddress
+
+            objectName: "pairingAddress"
             Layout.fillWidth: true
-            visible: section.typedPairing && section.typedAddress !== "" && !section.typedAddressValid
-            text: qsTr("Enter the address as 192.168.1.5:37123.")
-            color: Theme.colors.dangerText
+            dense: true
+            mono: true
+            placeholderText: qsTr("IP address and port of the pairing dialog")
+            errorText: section.typedAddress !== "" && !section.typedAddressValid
+                       ? qsTr("Enter the address as 192.168.1.5:37123.") : ""
+            Accessible.name: placeholderText
+            onTextEdited: section.focusWanted = false
+            onAccepted: {
+                if (section.typedAddressValid && code.enabled)
+                    code.forceActiveFocus(Qt.OtherFocusReason)
+            }
+            onTextChanged: WirelessController.clearPairProblem()
         }
 
         RowLayout {
@@ -255,6 +250,7 @@ Column {
             CodeField {
                 id: code
 
+                objectName: "pairingCode"
                 description: qsTr("Pairing code")
                 enabled: section.pairTarget !== "" && WirelessController.pairingAddress === ""
                 onCompleted: digits => WirelessController.pair(section.pairTarget, digits)
@@ -303,10 +299,14 @@ Column {
             TextField {
                 id: addressField
 
+                objectName: "connectAddress"
                 Layout.fillWidth: true
                 mono: true
                 enabled: WirelessController.pendingAddress === ""
                 placeholderText: qsTr("IP address and port, such as 192.168.1.5:5555")
+                errorText: addressField.text.trim() !== "" && !WirelessController.looksLikeAddress(addressField.text)
+                           ? qsTr("Enter the address as 192.168.1.5:5555.") : ""
+                Accessible.name: placeholderText
                 onAccepted: section.connectTyped()
                 onTextChanged: WirelessController.clearProblem()
             }
