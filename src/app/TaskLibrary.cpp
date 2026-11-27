@@ -987,6 +987,8 @@ QString TaskLibrary::takeIn(const QString& id, const QString& title, const QJson
     std::error_code error;
     std::filesystem::rename(staged, folder, error);
     if (error) {
+        std::error_code ignored;
+        std::filesystem::remove_all(staged, ignored);
         return {};
     }
     const auto discard = [&folder] {
@@ -1002,6 +1004,15 @@ QString TaskLibrary::takeIn(const QString& id, const QString& title, const QJson
     written.remove(QStringLiteral("phones"));
     written.remove(QStringLiteral("lastScheduled"));
     written.remove(QStringLiteral("example"));
+    const QStringList present = entriesIn(pathText(folder));
+    const QString named = written.value(QStringLiteral("entry")).toString();
+    if (present.contains(named)) {
+        written.insert(QStringLiteral("entry"), named);
+    } else if (present.size() == 1) {
+        written.insert(QStringLiteral("entry"), present.front());
+    } else {
+        written.remove(QStringLiteral("entry"));
+    }
     if (platform::writeFileAtomically(folder / "task.json",
                                       QJsonDocument(written).toJson(QJsonDocument::Indented).toStdString())) {
         discard();
