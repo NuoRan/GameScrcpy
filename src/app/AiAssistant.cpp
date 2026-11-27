@@ -737,6 +737,20 @@ void AiAssistant::makeDefault(const QVariantMap& choice)
     static_cast<void>(m_settings.setValue(prefix + u"longContext"_s, wanted.longContext));
 }
 
+bool AiAssistant::useModel(const QString& model)
+{
+    const QString chosen = model.trimmed();
+    if (chosen.isEmpty() || chosen.size() > static_cast<qsizetype>(settings::AiEndpoint::kMaxModelLength)) {
+        return false;
+    }
+    const QString prefix = u"assistant."_s + service() + u'.';
+    if (!m_settings.setValue(prefix + u"model"_s, chosen)) {
+        return false;
+    }
+    qInfo("ai: the %s model is %s", qUtf8Printable(service()), qUtf8Printable(chosen));
+    return true;
+}
+
 AiChoice AiAssistant::defaults() const
 {
     const settings::Assistant current = setup();

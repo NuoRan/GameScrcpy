@@ -111,6 +111,7 @@ public:
     Q_INVOKABLE QVariantMap traits(const QString& model) const;
     Q_INVOKABLE QVariantMap options(const QString& model) const;
     Q_INVOKABLE void makeDefault(const QVariantMap& choice);
+    Q_INVOKABLE bool useModel(const QString& model);
     Q_INVOKABLE bool chooseProvider(const QString& id);
 
     [[nodiscard]] AiChoice defaults() const;

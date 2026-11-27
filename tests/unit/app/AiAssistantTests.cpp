@@ -1,5 +1,6 @@
 #include "AiAssistant.h"
 #include "AiChats.h"
+#include "AiService.h"
 #include "AppSettings.h"
 #include "McpTestSupport.h"
 
@@ -10,6 +11,8 @@
 
 #include <QByteArray>
 #include <QHostAddress>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QObject>
 #include <QString>
 #include <QTcpServer>
@@ -21,6 +24,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -86,6 +90,7 @@ public:
 
     bool listening = false;
     std::vector<QByteArray> heads;
+    std::vector<QByteArray> bodies;
 
 private:
     void read(QTcpSocket& socket)
@@ -96,7 +101,20 @@ private:
         if (end < 0) {
             return;
         }
-        heads.push_back(buffer.left(end));
+        const QByteArray header = buffer.left(end);
+        qsizetype length = 0;
+        for (const QByteArray& line : header.split('\n')) {
+            const QByteArray field = line.trimmed();
+            if (field.toLower().startsWith("content-length:")) {
+                length = field.mid(15).trimmed().toLongLong();
+            }
+        }
+        if (buffer.size() < end + 4 + length) {
+            m_buffers[&socket] = buffer;
+            return;
+        }
+        heads.push_back(header);
+        bodies.push_back(buffer.mid(end + 4, length));
         m_buffers.erase(&socket);
         socket.write(m_reply);
         socket.flush();
@@ -298,7 +316,55 @@ TEST_CASE("R12: a conversation's model becomes the settings' default, and the co
     CHECK(chats.conversation()->choice().isEmpty());
 }
 
-TEST_CASE("testing the connection without a model says what is missing, and the settings can be asked for")
+TEST_CASE("R12: a model name typed by hand that the service never listed is used as it is")
+{
+    Setup setup;
+    AiAssistant assistant(setup.settings, setup.prefix);
+    CHECK_FALSE(assistant.ready());
+
+    REQUIRE(assistant.useModel(u"docker.io/library/qwen3:8b"_s));
+    CHECK(assistant.ready());
+    CHECK(assistant.missing().isEmpty());
+    const auto target = assistant.connection();
+    REQUIRE(target.has_value());
+    CHECK(target->model == u"docker.io/library/qwen3:8b");
+    CHECK(assistant.models().isEmpty());
+    CHECK(assistant.chatConnection({})->model == u"docker.io/library/qwen3:8b");
+    CHECK(assistant.defaults().model == u"docker.io/library/qwen3:8b");
+
+    CHECK_FALSE(assistant.useModel(u"   "_s));
+    CHECK(assistant.defaults().model == u"docker.io/library/qwen3:8b");
+}
+
+TEST_CASE("R12: a hand-typed model name is the one the service is asked for, though it never listed it")
+{
+    Setup setup;
+    const QByteArray answer = R"({"id":"x","choices":[{"index":0,"message":{"role":"assistant","content":"ok"},
+"finish_reason":"stop"}]})";
+    ModelList service("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " +
+                      QByteArray::number(answer.size()) + "\r\nConnection: close\r\n\r\n" + answer);
+    REQUIRE(service.listening);
+    REQUIRE(setup.settings.setValue(u"assistant.openai.address"_s, service.address()));
+    AiAssistant assistant(setup.settings, setup.prefix);
+    REQUIRE(assistant.useModel(u"my-own-model"_s));
+    REQUIRE(assistant.ready());
+
+    const std::unique_ptr<gs::app::AiProvider> provider = assistant.provider();
+    REQUIRE(provider != nullptr);
+    std::optional<gs::app::AiReply> reply;
+    gs::app::AiRequest request;
+    request.stream = false;
+    request.turns.push_back(gs::app::AiTurn{.role = gs::app::AiTurn::Role::User, .text = u"Hi"_s});
+    provider->send(request, gs::app::AiProvider::Handlers{.text = {}, .done = [&reply](gs::app::AiReply done) {
+                                                              reply = std::move(done);
+                                                          }});
+    REQUIRE(gs::test::waitUntil([&reply] { return reply.has_value(); }));
+    REQUIRE(service.bodies.size() == 1);
+    const QJsonObject sent = QJsonDocument::fromJson(service.bodies.front()).object();
+    CHECK(sent.value(u"model"_s).toString() == u"my-own-model");
+}
+
+TEST_CASE("R12: testing the connection without a model says what is missing, and the settings can be asked for")
 {
     Setup setup;
     AiAssistant assistant(setup.settings, setup.prefix);
