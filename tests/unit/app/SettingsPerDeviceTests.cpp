@@ -348,6 +348,8 @@ TEST_CASE("R12: the sound places a phone offers follow its Android version and w
         gs::app::soundPlaces(14, gs::app::SoundCapture::UnsupportedAndroid, phone);
     CHECK_FALSE(placeOf(refused, QStringLiteral("computer")).available);
     CHECK_FALSE(placeOf(refused, QStringLiteral("both")).available);
+    CHECK(placeOf(refused, QStringLiteral("computer")).reason ==
+          QCoreApplication::translate("FailureAdvice", "No sound from this phone"));
     CHECK(placeOf(refused, QStringLiteral("both")).reason ==
           QCoreApplication::translate("FailureAdvice", "No sound from this phone"));
     CHECK(placeOf(refused, QStringLiteral("phone")).available);
@@ -357,6 +359,12 @@ TEST_CASE("R12: the sound places a phone offers follow its Android version and w
     CHECK_FALSE(placeOf(failed, QStringLiteral("both")).available);
     CHECK(placeOf(failed, QStringLiteral("both")).reason ==
           QCoreApplication::translate("FailureAdvice", "The phone's sound cannot be captured"));
+
+    const std::vector<gs::app::SoundPlace> refusedEleven =
+        gs::app::soundPlaces(11, gs::app::SoundCapture::UnsupportedAndroid, phone);
+    CHECK_FALSE(placeOf(refusedEleven, QStringLiteral("both")).available);
+    CHECK(placeOf(refusedEleven, QStringLiteral("both")).reason.startsWith(phone));
+    CHECK(placeOf(refusedEleven, QStringLiteral("both")).reason.contains(QStringLiteral("13")));
 
     const QVariantList listed = gs::app::soundPlaceList(12, gs::app::SoundCapture::Available, phone);
     REQUIRE(listed.size() == 3);

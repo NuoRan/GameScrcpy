@@ -1,6 +1,7 @@
 #include "SettingsPerDevice.h"
 
 #include "AppSettings.h"
+#include "FailureAdvice.h"
 #include "QtConversions.h"
 #include "SettingVariant.h"
 
@@ -27,6 +28,12 @@ constexpr std::array<std::string_view, 4> kKindNames{"choice", "integer", "boole
 QString translated(std::string_view text)
 {
     return text.empty() ? QString() : QCoreApplication::translate("Settings", std::string(text).c_str());
+}
+
+QString adviceProblem(protocol::AudioStatus status)
+{
+    const std::optional<Advice> advice = FailureAdvice::forAudioStatus(status);
+    return advice ? advice->problem : QString{};
 }
 
 }
@@ -170,25 +177,28 @@ std::vector<SoundPlace> soundPlaces(int androidVersion, SoundCapture capture, co
     const bool unsupported = capture == SoundCapture::UnsupportedAndroid;
     const bool failed = capture == SoundCapture::Failed;
     const bool known = androidVersion > 0 || capture == SoundCapture::Available;
-    const auto reasonFor = [androidVersion, capture, known, phoneName](int needs) {
-        if (capture == SoundCapture::UnsupportedAndroid) {
-            return QCoreApplication::translate("FailureAdvice", "No sound from this phone");
+    const QString failedReason = adviceProblem(protocol::AudioStatus::CaptureFailed);
+    const QString refusedReason = adviceProblem(protocol::AudioStatus::UnsupportedAndroid);
+    const auto reasonFor = [androidVersion, known, phoneName, unsupported, failed, failedReason,
+                            refusedReason](int needs) {
+        if (failed) {
+            return failedReason;
         }
-        if (capture == SoundCapture::Failed) {
-            return QCoreApplication::translate("FailureAdvice", "The phone's sound cannot be captured");
+        if (androidVersion > 0 && androidVersion < needs) {
+            return phoneName.isEmpty()
+                       ? QCoreApplication::translate("SoundPlaceSetting", "Needs Android %1 or later").arg(needs)
+                       : QCoreApplication::translate("SoundPlaceSetting", "%1: needs Android %2 or later")
+                             .arg(phoneName)
+                             .arg(needs);
         }
-        if (androidVersion <= 0) {
-            return known ? QString{}
-                         : QCoreApplication::translate("Settings", "Connect this phone to see whether it can");
+        if (unsupported) {
+            return refusedReason;
         }
-        if (androidVersion >= needs) {
+        if (androidVersion > 0) {
             return QString{};
         }
-        return phoneName.isEmpty()
-                   ? QCoreApplication::translate("SoundPlaceSetting", "Needs Android %1 or later").arg(needs)
-                   : QCoreApplication::translate("SoundPlaceSetting", "%1: needs Android %2 or later")
-                         .arg(phoneName)
-                         .arg(needs);
+        return known ? QString{}
+                     : QCoreApplication::translate("Settings", "Connect this phone to see whether it can");
     };
     const auto available = [&](int needs) {
         if (unsupported || failed) {
