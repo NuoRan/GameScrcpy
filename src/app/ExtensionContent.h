@@ -4,9 +4,13 @@
 
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace gs::app {
+
+inline constexpr std::string_view kComponentEntry = "component.ts";
+inline constexpr std::string_view kComponentBlueprintEntry = "component.gsbp";
 
 struct ExtensionComponent {
     QString ref;

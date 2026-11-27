@@ -197,6 +197,79 @@ TEST_CASE("a component of mine exported as an extension package validates, insta
     CHECK(library.find(copied) != nullptr);
 }
 
+TEST_CASE("R12: a blueprint component exported as an extension package comes back into the component library")
+{
+    const ApplicationScope application;
+    const Scratch scratch;
+    const fs::path archive = scratch / "hold.gsext";
+    {
+        ComponentLibrary components(scratch / "sender/examples", scratch / "sender/components");
+        const QString ref = components.add(QStringLiteral("Hold blueprint"), {}, QStringLiteral("blueprint"));
+        REQUIRE(ref == QStringLiteral("mine/hold-blueprint"));
+        REQUIRE(components.find(ref)->blueprint);
+        REQUIRE(components.setInfo(ref, QStringLiteral("description"), QStringLiteral("Holds while pressed")));
+        REQUIRE(components.exportPackage(ref, textOf(archive)));
+    }
+    const gs::ext::Manifest manifest = validated(archive);
+    CHECK(manifest.id == "my.hold-blueprint");
+    CHECK(manifest.contributes.components == std::vector<gs::ext::ComponentContribution>{
+                                                 {.name = "hold-blueprint", .folder = "components/hold-blueprint"}});
+    CHECK(archived(archive) == std::vector<std::string>{"components/hold-blueprint/component.gsbp",
+                                                        "components/hold-blueprint/component.json", "manifest.json"});
+
+    AppSettings settings(scratch / "data");
+    ExtensionHost host(settings, {scratch / "user", {}});
+    host.start(false);
+    const gs::ext::InstalledExtension installed = host.install(archive);
+    INFO(listed(installed.diagnostics));
+    REQUIRE(installed.ok());
+    REQUIRE(host.enable(QStringLiteral("my.hold-blueprint"), true));
+    REQUIRE(host.components().size() == 1);
+    const gs::app::ExtensionComponent contributed = host.components().front();
+    CHECK(contributed.ref == QStringLiteral("examples/my.hold-blueprint~hold-blueprint"));
+    CHECK(fs::exists(contributed.folder / "component.gsbp"));
+    CHECK_FALSE(fs::exists(contributed.folder / "component.ts"));
+
+    ComponentLibrary library(scratch / "receiver/examples", scratch / "receiver/components");
+    library.setExtensionComponents(host.components());
+    const ComponentEntry* entry = library.find(contributed.ref);
+    REQUIRE(entry != nullptr);
+    CHECK(entry->example);
+    CHECK(entry->blueprint);
+    CHECK(entry->name == QStringLiteral("Hold blueprint"));
+    CHECK(entry->description == QStringLiteral("Holds while pressed"));
+    CHECK(entry->extensionName == QStringLiteral("Hold blueprint"));
+}
+
+TEST_CASE("R12: a contributed component folder with neither component file is reported missing with both names")
+{
+    const Scratch scratch;
+    const fs::path folder = scratch / "user/alice.bits/1.0.0";
+    writeFile(folder / "manifest.json",
+              R"({"schemaVersion": 1, "id": "alice.bits", "version": "1.0.0", "name": "Bits", "license": "MIT",
+                  "requires": {"component": "^1.1"},
+                  "contributes": {"components": [{"name": "ghost", "folder": "components/ghost"}]}})");
+    AppSettings settings(scratch / "data");
+    ExtensionHost host(settings, {scratch / "user", {}});
+    host.start(false);
+    REQUIRE(host.enable(QStringLiteral("alice.bits"), true));
+    CHECK(host.components().empty());
+
+    const QVariantList problems = host.entries().first().toMap().value(QStringLiteral("problems")).toList();
+    QVariantMap missing;
+    for (const QVariant& problem : problems) {
+        if (problem.toMap().value(QStringLiteral("code")).toString() == QStringLiteral("file-missing")) {
+            missing = problem.toMap();
+            break;
+        }
+    }
+    REQUIRE_FALSE(missing.isEmpty());
+    CHECK(missing.value(QStringLiteral("path")).toString() ==
+          QStringLiteral("$[\"alice.bits\"].contributes.components[0].folder"));
+    CHECK(missing.value(QStringLiteral("detail")).toString() ==
+          QStringLiteral("components/ghost/component.ts, components/ghost/component.gsbp"));
+}
+
 TEST_CASE("a component built on another of mine takes its base along, and both copy back still linked")
 {
     const Scratch scratch;

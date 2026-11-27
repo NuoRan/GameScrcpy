@@ -554,10 +554,10 @@ const ComponentEntry* ComponentLibrary::find(const QString& ref) const
 
 QString ComponentLibrary::entryIn(const QString& folder)
 {
-    if (QFileInfo(QDir(folder).filePath(blueprintEntryName())).isFile()) {
-        return blueprintEntryName();
+    if (QFileInfo(QDir(folder).filePath(entryName())).isFile()) {
+        return entryName();
     }
-    return entryName();
+    return blueprintEntryName();
 }
 
 std::filesystem::path ComponentLibrary::folderOf(const QString& ref) const
@@ -823,7 +823,8 @@ void ComponentLibrary::reveal(const QString& ref) const
 
 QString ComponentLibrary::install(const std::filesystem::path& source)
 {
-    if (readText(source / toPath(entryName())).isEmpty()) {
+    if (readText(source / toPath(entryName())).isEmpty() &&
+        readText(source / toPath(blueprintEntryName())).isEmpty()) {
         return {};
     }
     const QJsonObject info = QJsonDocument::fromJson(readText(source / kInfoFile).toUtf8()).object();
