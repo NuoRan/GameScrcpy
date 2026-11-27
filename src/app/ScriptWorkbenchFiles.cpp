@@ -489,6 +489,16 @@ struct KeyFileAsset {
     gs::bp::Asset asset;
 };
 
+struct KeyFileState {
+    QString path;
+    QString control;
+    bool keyDefault = false;
+    bool unreadable = false;
+    bool onDisk = true;
+    int blocks = 0;
+    int defaultBlocks = 0;
+};
+
 KeyFileAsset readKeyFile(const QString& folder, const QString& path)
 {
     KeyFileAsset made;

@@ -134,16 +134,6 @@ enum class FileNameMode : std::uint8_t { Code, Any };
 [[nodiscard]] QString renamedFilePath(QStringView path, const QString& typed, QString& problem);
 [[nodiscard]] QString keyControlOfFile(const QString& folder, QStringView path);
 
-struct KeyFileState {
-    QString path;
-    QString control;
-    bool keyDefault = false;
-    bool unreadable = false;
-    bool onDisk = true;
-    int blocks = 0;
-    int defaultBlocks = 0;
-};
-
 struct PendingKeyFile {
     QString path;
     QString control;
