@@ -8,6 +8,7 @@
 #include <doctest/doctest.h>
 
 #include <gs/bp/Context.h>
+#include <gs/bp/Folder.h>
 #include <gs/bp/Starter.h>
 #include <gs/input/Profile.h>
 
@@ -32,6 +33,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <filesystem>
 #include <functional>
 #include <iterator>
 #include <memory>
@@ -199,6 +201,18 @@ const ScriptFile& fileAt(const std::vector<ScriptFile>& files, const QString& pa
     const auto found = std::ranges::find(files, path, &ScriptFile::path);
     REQUIRE(found != files.end());
     return *found;
+}
+
+QString writeKeyDefault(const QString& folder, const gs::input::Profile& profile, const QString& control)
+{
+    const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(folder, QString());
+    REQUIRE(environment != nullptr);
+    const gs::bp::FolderPlan plan = gs::bp::planKeyFile(std::filesystem::path(folder.toStdWString()), profile,
+                                                        *environment, control.toStdString());
+    REQUIRE(plan.problem.empty());
+    REQUIRE(plan.write);
+    put(QDir(folder).filePath(toQString(plan.file)), QByteArray::fromStdString(plan.contents));
+    return toQString(plan.file);
 }
 
 QString rawTextOf(const QTextDocument& document)
@@ -1291,18 +1305,17 @@ TEST_CASE("R12: a changed key file in the tree says so and counts the blocks it 
         gs::input::loadProfile(contentsOf(dir.filePath(QStringLiteral("profile.json"))).toStdString());
     REQUIRE(loaded.ok());
 
-    put(dir.filePath(QStringLiteral("按键/R Fire.gsbp")),
-        blueprintStarter(gs::bp::AssetKind::Control, dir.path(), QStringLiteral("按键/R Fire.gsbp")).toUtf8());
+    const QString path = writeKeyDefault(dir.path(), loaded.profile, QStringLiteral("fire"));
+    CHECK(path == QStringLiteral("按键/F Fire.gsbp"));
     ScriptTree tree = scriptTree(dir.path(), {});
     markKeyFiles(tree, dir.path(), loaded.profile, {});
-    const ScriptFile& untouched = fileAt(tree.files, QStringLiteral("按键/R Fire.gsbp"));
+    const ScriptFile& untouched = fileAt(tree.files, path);
     CHECK(untouched.keyFile);
     CHECK(untouched.control == QStringLiteral("fire"));
     CHECK(untouched.keyDefault);
     CHECK(untouched.blocks == untouched.defaultBlocks);
 
-    gs::bp::ReadResult read =
-        gs::bp::readAsset(contentsOf(dir.filePath(QStringLiteral("按键/R Fire.gsbp"))).toStdString());
+    gs::bp::ReadResult read = gs::bp::readAsset(contentsOf(dir.filePath(path)).toStdString());
     REQUIRE(read.asset.has_value());
     gs::bp::Asset changed = *read.asset;
     gs::bp::Node extra;
@@ -1314,11 +1327,11 @@ TEST_CASE("R12: a changed key file in the tree says so and counts the blocks it 
     extra.values = nlohmann::json::object();
     extra.extra = nlohmann::json::object();
     changed.graphs.front().nodes.push_back(extra);
-    put(dir.filePath(QStringLiteral("按键/R Fire.gsbp")), QByteArray::fromStdString(gs::bp::writeAsset(changed)));
+    put(dir.filePath(path), QByteArray::fromStdString(gs::bp::writeAsset(changed)));
 
     tree = scriptTree(dir.path(), {});
     markKeyFiles(tree, dir.path(), loaded.profile, {});
-    const ScriptFile& edited = fileAt(tree.files, QStringLiteral("按键/R Fire.gsbp"));
+    const ScriptFile& edited = fileAt(tree.files, path);
     CHECK_FALSE(edited.keyDefault);
     CHECK(edited.blocks == edited.defaultBlocks + 1);
 }
@@ -1333,17 +1346,15 @@ TEST_CASE("R12: a key file put back to its default is gone from the disk yet sta
     const gs::input::LoadResult loaded =
         gs::input::loadProfile(contentsOf(dir.filePath(QStringLiteral("profile.json"))).toStdString());
     REQUIRE(loaded.ok());
-    const std::string keyPath = "按键/F Fire.gsbp";
-    put(dir.filePath(QString::fromStdString(keyPath)),
-        blueprintStarter(gs::bp::AssetKind::Control, dir.path(), QString::fromStdString(keyPath)).toUtf8());
-    REQUIRE(QFileInfo::exists(dir.filePath(QString::fromStdString(keyPath))));
+    const QString keyPath = writeKeyDefault(dir.path(), loaded.profile, QStringLiteral("fire"));
+    REQUIRE(QFileInfo::exists(dir.filePath(keyPath)));
 
-    CHECK(QFile::remove(dir.filePath(QString::fromStdString(keyPath))));
-    CHECK_FALSE(QFileInfo::exists(dir.filePath(QString::fromStdString(keyPath))));
+    CHECK(QFile::remove(dir.filePath(keyPath)));
+    CHECK_FALSE(QFileInfo::exists(dir.filePath(keyPath)));
 
     ScriptTree tree = scriptTree(dir.path(), {});
     markKeyFiles(tree, dir.path(), loaded.profile, {});
-    const ScriptFile& kept = fileAt(tree.files, QString::fromStdString(keyPath));
+    const ScriptFile& kept = fileAt(tree.files, keyPath);
     CHECK_FALSE(kept.onDisk);
     CHECK(kept.keyDefault);
     CHECK(kept.control == QStringLiteral("fire"));
@@ -1357,11 +1368,11 @@ TEST_CASE("R12: a component without a key file still shows its key in the tree, 
         R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"Demo"},"controls":[
             {"id":"view","name":"Look","type":"camera","inputs":{"turnLeft":"MouseMove"}},
             {"id":"fire","name":"Fire","type":"hold","inputs":{"press":"KeyF"}}]})"));
-    put(dir.filePath(QStringLiteral("按键/F Fire.gsbp")),
-        blueprintStarter(gs::bp::AssetKind::Control, dir.path(), QStringLiteral("按键/F Fire.gsbp")).toUtf8());
     const gs::input::LoadResult loaded =
         gs::input::loadProfile(contentsOf(dir.filePath(QStringLiteral("profile.json"))).toStdString());
     REQUIRE(loaded.ok());
+    const QString onDisk = writeKeyDefault(dir.path(), loaded.profile, QStringLiteral("fire"));
+    CHECK(QFileInfo::exists(dir.filePath(onDisk)));
 
     ScriptTree tree = scriptTree(dir.path(), {});
     markKeyFiles(tree, dir.path(), loaded.profile, {});
@@ -1372,7 +1383,7 @@ TEST_CASE("R12: a component without a key file still shows its key in the tree, 
     CHECK_FALSE(missing.onDisk);
     CHECK(missing.keyDefault);
     CHECK(missing.control == QStringLiteral("view"));
-    CHECK_FALSE(fileAt(tree.files, QStringLiteral("按键/F Fire.gsbp")).onDisk);
+    CHECK(fileAt(tree.files, onDisk).onDisk);
 
     const ScriptFile& folder = fileAt(tree.files, QStringLiteral("按键"));
     CHECK(folder.folder);
@@ -1394,9 +1405,8 @@ TEST_CASE("R12: a key file written before the control field existed still counts
     const gs::input::LoadResult loaded =
         gs::input::loadProfile(contentsOf(dir.filePath(QStringLiteral("profile.json"))).toStdString());
     REQUIRE(loaded.ok());
-    const QString path = QStringLiteral("按键/F Fire.gsbp");
-    gs::bp::ReadResult read =
-        gs::bp::readAsset(blueprintStarter(gs::bp::AssetKind::Control, dir.path(), path).toStdString());
+    const QString path = writeKeyDefault(dir.path(), loaded.profile, QStringLiteral("fire"));
+    gs::bp::ReadResult read = gs::bp::readAsset(contentsOf(dir.filePath(path)).toStdString());
     REQUIRE(read.asset.has_value());
     gs::bp::Asset old = *read.asset;
     old.control.clear();
@@ -1455,19 +1465,21 @@ TEST_CASE("R12: restoring a key default writes the component's own default and u
     put(dir.filePath(QStringLiteral("profile.json")), QByteArrayLiteral(
         R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"Demo"},"controls":[
             {"id":"fire","name":"Fire","type":"hold","inputs":{"press":"KeyF"}}]})"));
+    const gs::input::LoadResult loaded =
+        gs::input::loadProfile(contentsOf(dir.filePath(QStringLiteral("profile.json"))).toStdString());
+    REQUIRE(loaded.ok());
     const QString path = QStringLiteral("按键/F Fire.gsbp");
     const QString edited = QStringLiteral(
         R"({"format":"gamescrcpy.blueprint","version":2,"kind":"control","control":"fire","graphs":[]})");
-    put(dir.filePath(path), edited.toUtf8());
-    const QString fresh = blueprintStarter(gs::bp::AssetKind::Control, dir.path(), path);
-    REQUIRE_FALSE(fresh.isEmpty());
+    REQUIRE(writeKeyDefault(dir.path(), loaded.profile, QStringLiteral("fire")) == path);
     const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(dir.path(), path);
     REQUIRE(environment != nullptr);
     REQUIRE(environment->ownControl == "fire");
 
+    const QString freshText = QString::fromUtf8(contentsOf(dir.filePath(path)));
     EditedText withEditor(edited);
-    REQUIRE(replaceKeyDefault(withEditor, fresh));
-    CHECK(withEditor.text() == fresh);
+    REQUIRE(replaceKeyDefault(withEditor, freshText));
+    CHECK(withEditor.text() == freshText);
     const gs::bp::ReadResult read = gs::bp::readAsset(withEditor.text().toStdString());
     REQUIRE(read.asset.has_value());
     CHECK(gs::bp::isControlStarter(*read.asset, *environment));
@@ -1475,8 +1487,8 @@ TEST_CASE("R12: restoring a key default writes the component's own default and u
     CHECK(withEditor.text() == edited);
 
     PlainText withoutEditor(edited);
-    REQUIRE(replaceKeyDefault(withoutEditor, fresh));
-    CHECK(withoutEditor.text() == fresh);
+    REQUIRE(replaceKeyDefault(withoutEditor, freshText));
+    CHECK(withoutEditor.text() == freshText);
 }
 
 TEST_CASE("R12: a key file the profile already has is known as its default when opened from the disk")
@@ -1489,8 +1501,7 @@ TEST_CASE("R12: a key file the profile already has is known as its default when 
     const gs::input::LoadResult loaded =
         gs::input::loadProfile(contentsOf(dir.filePath(QStringLiteral("profile.json"))).toStdString());
     REQUIRE(loaded.ok());
-    const QString path = QStringLiteral("按键/R Fire.gsbp");
-    put(dir.filePath(path), blueprintStarter(gs::bp::AssetKind::Control, dir.path(), path).toUtf8());
+    const QString path = writeKeyDefault(dir.path(), loaded.profile, QStringLiteral("fire"));
     const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(dir.path(), path);
     REQUIRE(environment != nullptr);
     const std::function<bool(const QString&)> test = defaultLogicTest(path, loaded.profile, *environment);
