@@ -11,6 +11,7 @@
 #include <QStringView>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -20,6 +21,8 @@ struct Context;
 }
 
 namespace gs::app {
+
+class BlueprintText;
 
 enum class ScriptFileKind : std::uint8_t { Code, Blueprint, Text, Image, Profile, Other };
 
@@ -33,6 +36,7 @@ struct ScriptFile {
     bool keyFile = false;
     QString control;
     bool keyDefault = false;
+    bool unreadable = false;
     bool onDisk = true;
     int blocks = 0;
     int defaultBlocks = 0;
@@ -134,6 +138,7 @@ struct KeyFileState {
     QString path;
     QString control;
     bool keyDefault = false;
+    bool unreadable = false;
     bool onDisk = true;
     int blocks = 0;
     int defaultBlocks = 0;
@@ -144,9 +149,14 @@ struct PendingKeyFile {
     QString control;
 };
 
-[[nodiscard]] bool keyFileStateOf(const QString& folder, const QString& path, KeyFileState& state);
 [[nodiscard]] std::vector<PendingKeyFile> pendingKeyFiles(const QString& folder, const input::Profile& profile);
 void markKeyFiles(ScriptTree& tree, const QString& folder, const input::Profile& profile, const QSet<QString>& collapsed);
+
+[[nodiscard]] QString keyControlFor(const gs::bp::Context& environment, const QString& documentControl);
+[[nodiscard]] bool replaceKeyDefault(BlueprintText& document, const QString& text);
+[[nodiscard]] std::function<bool(const QString& text)>
+defaultLogicTest(const QString& folder, const QString& path, const input::Profile& profile,
+                 const gs::bp::Context& environment);
 
 struct NewFileEntry {
     QString id;
