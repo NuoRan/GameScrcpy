@@ -89,6 +89,19 @@ struct Fixture {
         return id;
     }
 
+    ScriptId loadAsExtension(std::string_view main, std::vector<std::string> permissions)
+    {
+        folder.write("main.js", main);
+        gs::script::ScriptSource source = folder.source();
+        source.permissions = std::move(permissions);
+        ScriptId id = 0;
+        const auto report = loadScript(*host, recorder, source, &id);
+        REQUIRE(report.has_value());
+        INFO(gs::script::describe(*report));
+        REQUIRE(report->kind == ReportKind::ScriptLoaded);
+        return id;
+    }
+
     Report run(ScriptId script, const std::string& handler)
     {
         const TaskId task = host->start(script, handler);
@@ -203,6 +216,36 @@ export function quiet() {
     CHECK(fixture.recorder.count(logged("click go null")) == 1);
     CHECK(fixture.recorder.count(logged("select again null")) == 0);
     CHECK(fixture.services->calls().empty());
+}
+
+TEST_CASE("R12: an extension's script hears the click on its panel and draws again after it asked for a folder")
+{
+    Fixture fixture;
+    static_cast<void>(fixture.loadAsExtension(R"js(
+const page = ui.panel("notes");
+let clicks = 0;
+function draw() {
+    page.render({ type: "column", children: [
+        { type: "text", text: "clicks " + clicks },
+        { type: "button", id: "choose", title: "Choose the folder" }] });
+}
+page.on("click", ({ id }) => {
+    if (id !== "choose") {
+        return;
+    }
+    ++clicks;
+    draw();
+    log.info("drawn after click");
+}, { again: "queue" });
+draw();
+)js", {});
+    fixture.host->event("ui", "notes", R"({"type":"click","id":"choose","value":null})");
+    REQUIRE(fixture.recorder.waitFor(logged("drawn after click")).has_value());
+    CHECK(fixture.services->calls()
+          == std::vector<std::string>{
+              R"(ui.render {"panel":"notes","tree":{"type":"column","children":[{"type":"text","text":"clicks 0"},{"type":"button","id":"choose","title":"Choose the folder"}]}})",
+              R"(ui.render {"panel":"notes","tree":{"type":"column","children":[{"type":"text","text":"clicks 1"},{"type":"button","id":"choose","title":"Choose the folder"}]}})",
+          });
 }
 
 TEST_CASE("ADR-0112: ui.toolbar, ui.contextMenu and ui.tray reach the ui services, a card menu hears on which card, "
