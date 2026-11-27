@@ -8,20 +8,53 @@ namespace gs::platform {
 
 namespace {
 
-bool frameBorder(const HWND hwnd, RECT& bounds, RECT& outer)
+struct Border {
+    LONG left = 0;
+    LONG top = 0;
+    LONG right = 0;
+    LONG bottom = 0;
+};
+
+bool visibleBorder(const HWND hwnd, Border& border)
 {
-    return SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &bounds, sizeof(bounds))) &&
-           GetWindowRect(hwnd, &outer);
+    RECT bounds{};
+    RECT outer{};
+    if (FAILED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &bounds, sizeof(bounds))) ||
+        !GetWindowRect(hwnd, &outer)) {
+        return false;
+    }
+    border = {bounds.left - outer.left, bounds.top - outer.top, outer.right - bounds.right,
+              outer.bottom - bounds.bottom};
+    return true;
 }
 
-bool frameOf(const RECT& bounds, const RECT& outer, int x, int y, int width, int height, RECT& frame)
+bool clientBorder(const HWND hwnd, Border& border)
 {
-    const LONG left = bounds.left - outer.left;
-    const LONG top = bounds.top - outer.top;
-    frame.left = x - left;
-    frame.top = y - top;
-    frame.right = frame.left + width + left + (outer.right - bounds.right);
-    frame.bottom = frame.top + height + top + (outer.bottom - bounds.bottom);
+    RECT outer{};
+    RECT client{};
+    POINT origin{};
+    if (!GetWindowRect(hwnd, &outer) || !GetClientRect(hwnd, &client) || !ClientToScreen(hwnd, &origin)) {
+        return false;
+    }
+    border = {origin.x - outer.left, origin.y - outer.top, outer.right - (origin.x + client.right),
+              outer.bottom - (origin.y + client.bottom)};
+    return true;
+}
+
+bool borderOf(const HWND hwnd, Border& border)
+{
+    if (visibleBorder(hwnd, border)) {
+        return true;
+    }
+    return clientBorder(hwnd, border);
+}
+
+bool frameOf(const Border& border, int x, int y, int width, int height, RECT& frame)
+{
+    frame.left = x - border.left;
+    frame.top = y - border.top;
+    frame.right = frame.left + width + border.left + border.right;
+    frame.bottom = frame.top + height + border.top + border.bottom;
     return frame.right > frame.left && frame.bottom > frame.top;
 }
 
@@ -40,10 +73,9 @@ bool placeWindowFrame(std::uintptr_t window, int x, int y, int width, int height
     if (hwnd == nullptr || width <= 0 || height <= 0) {
         return false;
     }
-    RECT bounds{};
-    RECT outer{};
+    Border border{};
     RECT frame{};
-    if (!frameBorder(hwnd, bounds, outer) || !frameOf(bounds, outer, x, y, width, height, frame)) {
+    if (!borderOf(hwnd, border) || !frameOf(border, x, y, width, height, frame)) {
         return false;
     }
     if (!SetWindowPos(hwnd, nullptr, frame.left, frame.top, frame.right - frame.left, frame.bottom - frame.top,
@@ -53,7 +85,7 @@ bool placeWindowFrame(std::uintptr_t window, int x, int y, int width, int height
     if (placedExactly(hwnd, frame)) {
         return true;
     }
-    if (!frameBorder(hwnd, bounds, outer) || !frameOf(bounds, outer, x, y, width, height, frame)) {
+    if (!borderOf(hwnd, border) || !frameOf(border, x, y, width, height, frame)) {
         return false;
     }
     if (!SetWindowPos(hwnd, nullptr, frame.left, frame.top, frame.right - frame.left, frame.bottom - frame.top,
