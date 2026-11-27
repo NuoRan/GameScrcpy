@@ -1692,7 +1692,7 @@ int ScriptWorkbench::adopt(ScriptDocument* document, const QString& clean)
         const input::LoadResult loaded = input::loadProfile(profileBytesNow().toStdString());
         const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(m_folder, clean);
         if (environment != nullptr) {
-            document->whenDefault(defaultLogicTest(m_folder, clean, loaded.profile, *environment));
+            document->whenDefault(defaultLogicTest(clean, loaded.profile, *environment));
         }
     }
     document->setProblems(problemsFor(clean));

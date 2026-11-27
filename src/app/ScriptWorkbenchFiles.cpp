@@ -748,17 +748,13 @@ bool replaceKeyDefault(BlueprintText& document, const QString& text)
     return document.edit(std::span<const TextChange>(&change, 1));
 }
 
-std::function<bool(const QString& text)> defaultLogicTest(const QString& folder, const QString& path,
-                                                          const input::Profile& profile,
+std::function<bool(const QString& text)> defaultLogicTest(const QString& path, const input::Profile& profile,
                                                           const gs::bp::Context& environment)
 {
     if (gs::bp::roleOfFile(path.toStdString()) != gs::bp::FileRole::Key) {
         return {};
     }
     QString control = toQString(environment.ownControl);
-    if (control.isEmpty()) {
-        control = toQString(gs::bp::controlOfKeyFile(toPath(folder), path.toStdString()));
-    }
     if (control.isEmpty()) {
         control = controlByFileName(path, profile);
     }

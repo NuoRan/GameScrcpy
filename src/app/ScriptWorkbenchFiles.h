@@ -155,8 +155,7 @@ void markKeyFiles(ScriptTree& tree, const QString& folder, const input::Profile&
 [[nodiscard]] QString keyControlFor(const gs::bp::Context& environment, const QString& documentControl);
 [[nodiscard]] bool replaceKeyDefault(BlueprintText& document, const QString& text);
 [[nodiscard]] std::function<bool(const QString& text)>
-defaultLogicTest(const QString& folder, const QString& path, const input::Profile& profile,
-                 const gs::bp::Context& environment);
+defaultLogicTest(const QString& path, const input::Profile& profile, const gs::bp::Context& environment);
 
 struct NewFileEntry {
     QString id;

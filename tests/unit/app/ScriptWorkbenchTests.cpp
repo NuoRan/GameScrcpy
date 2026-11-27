@@ -1488,7 +1488,7 @@ TEST_CASE("R12: a key file the profile already has is known as its default when 
     put(dir.filePath(path), blueprintStarter(gs::bp::AssetKind::Control, dir.path(), path).toUtf8());
     const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(dir.path(), path);
     REQUIRE(environment != nullptr);
-    const std::function<bool(const QString&)> test = defaultLogicTest(dir.path(), path, loaded.profile, *environment);
+    const std::function<bool(const QString&)> test = defaultLogicTest(path, loaded.profile, *environment);
     REQUIRE(test);
     CHECK(test(QString::fromUtf8(contentsOf(dir.filePath(path)))));
 
@@ -1498,8 +1498,8 @@ TEST_CASE("R12: a key file the profile already has is known as its default when 
     edited.graphs.front().comments.front().title = "Mine";
     CHECK_FALSE(test(QString::fromStdString(gs::bp::writeAsset(edited))));
 
-    CHECK_FALSE(defaultLogicTest(dir.path(), QStringLiteral("controls/fire.gsbp"), loaded.profile, *environment));
-    CHECK_FALSE(defaultLogicTest(dir.path(), QStringLiteral("logic.gsbp"), loaded.profile, *environment));
+    CHECK_FALSE(defaultLogicTest(QStringLiteral("controls/fire.gsbp"), loaded.profile, *environment));
+    CHECK_FALSE(defaultLogicTest(QStringLiteral("logic.gsbp"), loaded.profile, *environment));
 }
 
 TEST_CASE("R10: a typed name keeps the extension it has; only a bare name becomes a code file")
