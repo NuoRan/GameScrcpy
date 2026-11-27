@@ -365,6 +365,30 @@ TEST_CASE("R12: clearing a failed wireless connect clears its code too, and a wo
     CHECK(wireless.connectedAddress() == QStringLiteral("192.168.1.20:41555"));
 }
 
+TEST_CASE("R12: connecting again after a failure leaves neither the old problem nor its code behind")
+{
+    const WirelessApplication application;
+    const TemporaryDirectory directory;
+    AdbAnswers answers;
+    FakeAdbServer adb([&answers](FakeConnection& connection) { answers.serve(connection); });
+    AppSettings settings(directory.path());
+    WirelessController wireless(AdbClient(adb.port()), settings);
+
+    wireless.connectTo(QStringLiteral("192.168.1.21:5555"));
+    REQUIRE(waitUntil([&] { return wireless.pendingAddress().isEmpty(); }));
+    REQUIRE(wireless.problemCode() == QStringLiteral("wireless.refused"));
+    REQUIRE_FALSE(wireless.problem().isEmpty());
+
+    wireless.connectTo(QStringLiteral("192.168.1.20:41555"));
+    CHECK(wireless.problem().isEmpty());
+    CHECK(wireless.problemCode().isEmpty());
+    CHECK(wireless.action().isEmpty());
+    CHECK(wireless.detail().isEmpty());
+    REQUIRE(waitUntil([&] { return wireless.pendingAddress().isEmpty(); }));
+    CHECK(wireless.connectedAddress() == QStringLiteral("192.168.1.20:41555"));
+    CHECK(wireless.problemCode().isEmpty());
+}
+
 TEST_CASE("R12: opening the QR code a second time replaces the first pairing instead of leaving it listening")
 {
     const WirelessApplication application;

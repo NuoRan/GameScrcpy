@@ -103,6 +103,7 @@ void WirelessController::connectTo(const QString& address)
     m_pending = target;
     m_connectError.reset();
     m_problem.clear();
+    m_problemCode.clear();
     m_action.clear();
     m_detail.clear();
     m_connected.clear();
@@ -212,7 +213,8 @@ bool WirelessController::looksLikeAddress(const QString& address) const
 
 void WirelessController::clearProblem()
 {
-    if (m_problem.isEmpty() && m_action.isEmpty() && m_detail.isEmpty() && !m_connectError.has_value()) {
+    if (m_problem.isEmpty() && m_problemCode.isEmpty() && m_action.isEmpty() && m_detail.isEmpty()
+        && !m_connectError.has_value()) {
         return;
     }
     m_connectError.reset();
@@ -225,7 +227,8 @@ void WirelessController::clearProblem()
 
 void WirelessController::clearPairProblem()
 {
-    if (m_pairProblem.isEmpty() && m_pairAction.isEmpty() && m_pairDetail.isEmpty() && !m_pairError.has_value()) {
+    if (m_pairProblem.isEmpty() && m_pairProblemCode.isEmpty() && m_pairAction.isEmpty() && m_pairDetail.isEmpty()
+        && !m_pairError.has_value()) {
         return;
     }
     m_pairError.reset();
