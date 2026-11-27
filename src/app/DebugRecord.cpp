@@ -537,10 +537,16 @@ QVariantMap DebugRecord::timeline() const
     const double start = first();
     const double end = last();
     const double grain = std::max(kStepTailMs, (end - start) / kTimelineCells);
+    const bool folderThere = m_folder.isEmpty() || QFileInfo::exists(m_folder);
     QVariantList frames;
-    for (const Frame& frame : m_frames) {
-        frames.push_back(QVariantMap{{QStringLiteral("at"), frame.at},
-                                     {QStringLiteral("source"), QUrl::fromLocalFile(frame.file).toString()}});
+    if (folderThere) {
+        for (const Frame& frame : m_frames) {
+            if (!QFileInfo::exists(frame.file)) {
+                continue;
+            }
+            frames.push_back(QVariantMap{{QStringLiteral("at"), frame.at},
+                                         {QStringLiteral("source"), QUrl::fromLocalFile(frame.file).toString()}});
+        }
     }
     std::vector<Block> code;
     const Step* previous = nullptr;
@@ -595,14 +601,22 @@ QVariantMap DebugRecord::moment() const
     const double at = m_live ? last() : m_playhead;
     QVariantMap moment{{QStringLiteral("title"), tr("Moment · %1").arg(clockText(at - first()))}};
     QString frameUrl;
-    for (auto it = m_frames.rbegin(); it != m_frames.rend(); ++it) {
-        if (it->at <= at) {
-            frameUrl = QUrl::fromLocalFile(it->file).toString();
-            break;
+    if (m_folder.isEmpty() || QFileInfo::exists(m_folder)) {
+        for (auto it = m_frames.rbegin(); it != m_frames.rend(); ++it) {
+            if (it->at <= at && QFileInfo::exists(it->file)) {
+                frameUrl = QUrl::fromLocalFile(it->file).toString();
+                break;
+            }
         }
-    }
-    if (frameUrl.isEmpty() && !m_frames.empty()) {
-        frameUrl = QUrl::fromLocalFile(m_frames.front().file).toString();
+        if (frameUrl.isEmpty()) {
+            for (const Frame& frame : m_frames) {
+                if (!QFileInfo::exists(frame.file)) {
+                    continue;
+                }
+                frameUrl = QUrl::fromLocalFile(frame.file).toString();
+                break;
+            }
+        }
     }
     QVariantList boxes;
     QString result;

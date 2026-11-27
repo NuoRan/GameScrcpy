@@ -189,6 +189,27 @@ TEST_CASE("R12: a frame whose file is gone is left out of the timeline and the m
     record.stop();
 }
 
+TEST_CASE("R12: a frame in a folder another process cleared is left out of the timeline and the moment")
+{
+    const Application app;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    double clock = 20'000'000.0;
+    DebugRecord record;
+    record.setClock([&clock] { return clock; });
+    const QString live = QDir(root.path()).filePath(QStringLiteral(".live-cleared"));
+
+    record.start(live);
+    record.addHits({tapHit(clock - 500.0, 0.5, 0.25)});
+    record.addFrame(picture(Qt::red));
+    REQUIRE(record.timeline().value(QStringLiteral("frames")).toList().size() == 1);
+    REQUIRE(QDir(live).removeRecursively());
+
+    CHECK(record.timeline().value(QStringLiteral("frames")).toList().isEmpty());
+    CHECK(record.moment().value(QStringLiteral("frame")).toUrl().isEmpty());
+    record.stop();
+}
+
 TEST_CASE("R12: the saved debug records are listed with their name, time, length, steps, actions and a picture")
 {
     const Application app;

@@ -1,6 +1,7 @@
 #include "Fixture.h"
 
 #include <gs/bp/Blueprint.h>
+#include <gs/bp/Compile.h>
 #include <gs/bp/Nodes.h>
 #include <gs/bp/Rules.h>
 #include <gs/bp/Starter.h>
@@ -1284,28 +1285,6 @@ TEST_CASE("R12: every block the picker offers starts with values its own rules a
     CHECK(checked > 20);
 }
 
-TEST_CASE("R12: a wait block added from the picker starts at a duration the runtime accepts")
-{
-    const Asset empty = bp_test::parse(R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile",
-        "graphs":[{"id":"g1","kind":"event","name":"Events","nodes":[
-        {"id":"n1","type":"event.load","x":0,"y":0,"data":{},"values":{},"comment":""}],
-        "wires":[],"comments":[]}]})json");
-    Session current = session(empty);
-    for (const char* id : {"flow.delay", "flow.retriggerableDelay"}) {
-        CAPTURE(id);
-        const Outcome added = current.blueprint.add("g1", id, 200.0, 40.0, {}, {});
-        REQUIRE_MESSAGE(added.ok(), added.reason);
-        const Node* node = findNode(*added.asset, added.key);
-        REQUIRE(node != nullptr);
-        REQUIRE(node->values.is_object());
-        const auto duration = node->values.find("duration");
-        REQUIRE(duration != node->values.end());
-        CHECK(duration->is_number());
-        CHECK(duration->get<double>() >= 1.0);
-        CHECK(duration->get<double>() <= 86'400'000.0);
-    }
-}
-
 TEST_CASE("R12: an event waiting block added from the picker waits an interval the runtime accepts")
 {
     const Asset empty = bp_test::parse(R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile",
@@ -1313,19 +1292,34 @@ TEST_CASE("R12: an event waiting block added from the picker waits an interval t
         {"id":"n1","type":"event.load","x":0,"y":0,"data":{},"values":{},"comment":""}],
         "wires":[],"comments":[]}]})json");
     Session current = session(empty);
-    for (const auto& [id, pin] :
-         {std::pair{"event.api:after", "delayMs"}, std::pair{"event.api:every", "intervalMs"}}) {
+    for (const auto& [id, member, pin] :
+         {std::tuple{"event.api:after", "after", "delayMs"}, std::tuple{"event.api:every", "every", "intervalMs"}}) {
         CAPTURE(id);
         const Outcome added = current.blueprint.add("g1", id, 200.0, 40.0, {}, {});
         REQUIRE_MESSAGE(added.ok(), added.reason);
-        const Node* node = findNode(*added.asset, added.key);
+        const Asset& asset = *added.asset;
+        const Node* node = findNode(asset, added.key);
         REQUIRE(node != nullptr);
-        REQUIRE(node->values.is_object());
-        const auto value = node->values.find(pin);
-        REQUIRE(value != node->values.end());
-        REQUIRE(value->is_number());
-        CHECK(value->get<double>() >= 1.0);
-        CHECK(value->get<double>() <= 86'400'000.0);
+        const Graph* graph = findGraph(asset, "g1");
+        REQUIRE(graph != nullptr);
+        const NodeSpec spec = specOf(asset, *graph, *node, *current.context);
+        const PinSpec* declared = inputPin(spec, pin);
+        REQUIRE(declared != nullptr);
+        REQUIRE(declared->defaultValue.is_number());
+        CHECK(declared->min.has_value());
+        CHECK(declared->max.has_value());
+        if (declared->min.has_value() && declared->max.has_value()) {
+            CHECK(declared->defaultValue.get<double>() >= *declared->min);
+            CHECK(declared->defaultValue.get<double>() <= *declared->max);
+            CHECK(declared->defaultValue.get<double>() >= 1.0);
+        }
+
+        const gs::bp::CompileResult compiled =
+            gs::bp::compile(asset, *current.context, {.module = std::string("logic.gsbp")});
+        INFO(compiled.diagnostics.empty() ? std::string() : compiled.diagnostics.front().text);
+        REQUIRE(compiled.ok);
+        CHECK(compiled.javascript.find("globalThis." + std::string(member) + "(0,") == std::string::npos);
+        CHECK(compiled.javascript.find("globalThis." + std::string(member) + "(undefined,") == std::string::npos);
     }
 }
 
@@ -1365,6 +1359,29 @@ TEST_CASE("R12: a waiting block whose constant is 0 is reported before the logic
         CHECK_FALSE(refused.ok());
         CHECK_FALSE(refused.reason.empty());
     }
+}
+
+TEST_CASE("R12: a constant a wire covers is not reported for its range, since the wire supplies the value")
+{
+    const Asset asset = bp_test::parse(R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile",
+        "variables":[{"id":"v1","name":"wait","type":"int","default":250}],
+        "graphs":[{"id":"g1","kind":"event","name":"Events","nodes":[
+        {"id":"n1","type":"event.load","x":0,"y":0,"data":{},"values":{},"comment":""},
+        {"id":"n2","type":"event.api","x":200,"y":40,"data":{"member":"after"},"values":{"delayMs":0},"comment":""},
+        {"id":"n3","type":"var.get","x":40,"y":160,"data":{"variable":"v1"},"values":{},"comment":""}],
+        "wires":[{"from":["n1","then"],"to":["n2","exec"]},{"from":["n3","value"],"to":["n2","delayMs"]}],
+        "comments":[]}]})json");
+
+    const std::vector<Diagnostic> covered = validate(asset, *bp_test::context());
+    CHECK(std::ranges::find(covered, std::string("bp.valueRange"), &Diagnostic::code) == covered.end());
+
+    nlohmann::json bare = nlohmann::json::parse(R"json({"format":"gamescrcpy.blueprint","version":1,
+        "kind":"profile","graphs":[{"id":"g1","kind":"event","name":"Events","nodes":[
+        {"id":"n1","type":"event.load","x":0,"y":0,"data":{},"values":{},"comment":""},
+        {"id":"n2","type":"event.api","x":200,"y":40,"data":{"member":"after"},"values":{"delayMs":0},"comment":""}],
+        "wires":[{"from":["n1","then"],"to":["n2","exec"]}],"comments":[]}]})json");
+    const std::vector<Diagnostic> alone = validate(bp_test::parse(bare.dump()), *bp_test::context());
+    CHECK(std::ranges::find(alone, std::string("bp.valueRange"), &Diagnostic::code) != alone.end());
 }
 
 TEST_CASE("R12: a block cannot be spliced between an event and its default action, and the wire after it still takes one")

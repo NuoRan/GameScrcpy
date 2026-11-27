@@ -1,6 +1,7 @@
 #include "gs/bp/Rules.h"
 
 #include "CodeTypes.h"
+#include "CompileShared.h"
 #include "Families.h"
 #include "MacroShared.h"
 #include "TimelineShared.h"
@@ -139,7 +140,7 @@ std::string limitText(double value)
 void add(std::vector<Diagnostic>& list, Severity severity, std::string_view code, std::string_view graph,
          std::string_view node, std::string_view pin, std::vector<std::string> args);
 
-void checkRange(const Node& node, const PinSpec& pin, std::string_view graphId, std::vector<Diagnostic>& out)
+void checkRange(const Graph& graph, const Node& node, const PinSpec& pin, std::vector<Diagnostic>& out)
 {
     if (!pin.min.has_value() && !pin.max.has_value()) {
         return;
@@ -151,6 +152,9 @@ void checkRange(const Node& node, const PinSpec& pin, std::string_view graphId, 
     if (found == node.values.end() || !found->is_number()) {
         return;
     }
+    if (wireTo(graph, node.id, pin.id) != nullptr) {
+        return;
+    }
     const double value = found->get<double>();
     const bool below = pin.min.has_value() && value < *pin.min;
     const bool above = pin.max.has_value() && value > *pin.max;
@@ -159,7 +163,7 @@ void checkRange(const Node& node, const PinSpec& pin, std::string_view graphId, 
     }
     const std::string least = pin.min.has_value() ? limitText(*pin.min) : std::string();
     const std::string most = pin.max.has_value() ? limitText(*pin.max) : std::string();
-    add(out, Severity::Error, "bp.valueRange", graphId, node.id, pin.id, {least, most});
+    add(out, Severity::Error, "bp.valueRange", graph.id, node.id, pin.id, {least, most});
 }
 
 [[nodiscard]] bool isImpure(const NodeSpec& spec, const Node& node)
@@ -1171,7 +1175,7 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context,
             if (pin.exec || asset.kind == AssetKind::Interface) {
                 continue;
             }
-            checkRange(node, pin, graph.id, out);
+            checkRange(graph, node, pin, out);
             if (pin.optional) {
                 continue;
             }
