@@ -12,6 +12,7 @@
 #include "QtConversions.h"
 #include "RecordingList.h"
 #include "Recordings.h"
+#include "ScriptWorkbenchFiles.h"
 #include "Trash.h"
 
 #include <gs/bp/Blueprint.h>
@@ -380,25 +381,20 @@ bool ScriptDocument::save(bool& busy)
         emit saved();
         return true;
     }
-    QString text = m_text;
-    if (m_crlf) {
-        text.replace(u'\n', QStringLiteral("\r\n"));
-    }
-    QByteArray bytes = text.toUtf8();
-    if (m_bom) {
-        bytes.prepend(kBom.data(), static_cast<qsizetype>(kBom.size()));
-    }
     if (m_fresh && !QDir().mkpath(QFileInfo(absolutePath()).absolutePath())) {
         return false;
     }
-    if (const std::error_code error = platform::writeFileAtomically(
-            toPath(absolutePath()), std::string_view(bytes.constData(), static_cast<std::size_t>(bytes.size())));
-        error) {
-        busy = platform::fileBusy(error);
+    switch (writeTextFile(absolutePath(), m_text, m_crlf, m_bom)) {
+    case TextWrite::Written:
+        break;
+    case TextWrite::Busy:
+        busy = true;
+        return false;
+    case TextWrite::Failed:
         return false;
     }
     const bool wasDirty = dirty();
-    m_disk = bytes;
+    m_disk = encodedText(m_text, m_crlf, m_bom);
     m_saved = m_text;
     m_fresh = false;
     setChangedOnDisk(false);
@@ -407,6 +403,31 @@ bool ScriptDocument::save(bool& busy)
     }
     emit saved();
     return true;
+}
+
+bool ScriptDocument::saveInto(const QString& folder, bool& busy) const
+{
+    busy = false;
+    if (image() || readOnly()) {
+        return false;
+    }
+    if (m_isDefault && m_isDefault(m_text)) {
+        return true;
+    }
+    const QString file = QDir(folder).filePath(m_path);
+    if (!QDir().mkpath(QFileInfo(file).absolutePath())) {
+        return false;
+    }
+    switch (writeTextFile(file, m_text, m_crlf, m_bom)) {
+    case TextWrite::Written:
+        return true;
+    case TextWrite::Busy:
+        busy = true;
+        return false;
+    case TextWrite::Failed:
+        break;
+    }
+    return false;
 }
 
 void ScriptDocument::whenDefault(std::function<bool(const QString& text)> isDefault)
@@ -2878,6 +2899,31 @@ QStringList ScriptWorkbench::unsavedFiles() const
         }
     }
     return files;
+}
+
+QVariantMap ScriptWorkbench::saveUnsavedInto(const QString& folder) const
+{
+    QStringList written;
+    QString firstProblem;
+    bool busy = false;
+    for (const ScriptDocument* document : m_documents.all()) {
+        if (!document->dirty() || document->recorded() || document->readOnly()) {
+            continue;
+        }
+        bool busyHere = false;
+        if (!document->saveInto(folder, busyHere)) {
+            busy = busyHere;
+            if (firstProblem.isEmpty()) {
+                firstProblem = document->name();
+            }
+            continue;
+        }
+        written.append(document->path());
+    }
+    return {{QStringLiteral("ok"), firstProblem.isEmpty()},
+            {QStringLiteral("busy"), busy},
+            {QStringLiteral("written"), written},
+            {QStringLiteral("failed"), firstProblem}};
 }
 
 QVariantMap ScriptWorkbench::openScriptTexts() const

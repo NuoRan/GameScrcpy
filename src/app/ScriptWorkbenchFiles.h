@@ -116,7 +116,11 @@ struct LogicSnippet {
 
 enum class LogicWrite : std::uint8_t { Written, Exists, Busy, Failed };
 enum class NewFileWrite : std::uint8_t { Written, Exists, Busy, Failed };
+enum class TextWrite : std::uint8_t { Written, Busy, Failed };
 enum class FileNameMode : std::uint8_t { Code, Any };
+
+[[nodiscard]] QByteArray encodedText(const QString& text, bool crlf, bool bom);
+[[nodiscard]] TextWrite writeTextFile(const QString& file, const QString& text, bool crlf, bool bom);
 
 [[nodiscard]] LogicWrite writeStarterLogic(const QString& folder, const QStringList& controlIds);
 [[nodiscard]] QString checkedFileName(const QString& typed, QString& problem,

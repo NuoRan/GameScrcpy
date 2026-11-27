@@ -886,24 +886,54 @@ QString ProfileLibrary::duplicate(const QString& id)
     if (entry == nullptr || entry->profile == nullptr) {
         return {};
     }
-    const QString name = uniqueName(copyName(entry->name));
     input::Profile copy = *entry->profile;
-    copy.meta.name = name.toStdString();
     const QString stem = entry->readOnly() ? entry->id.section(u'/', -1) : entry->id;
-    const QString target = freeId(stem + QStringLiteral("-copy"));
+    const bool asFolder = !entry->folder.empty() || !entry->extensionFolder.empty();
+    return writeCopy(*entry, copy, copyName(entry->name), stem + QStringLiteral("-copy"), {}, asFolder);
+}
+
+QString ProfileLibrary::writeCopy(const ProfileEntry& source, const input::Profile& profile, const QString& name,
+                                  const QString& stem, const Fill& fill, bool asFolder)
+{
+    m_busy = false;
+    if (name.trimmed().isEmpty()) {
+        return {};
+    }
+    const QString shownName = uniqueName(name);
+    input::Profile copy = profile;
+    copy.meta.name = shownName.toStdString();
     const std::string saved = input::saveProfile(copy);
-    const std::filesystem::path& source = entry->folder.empty() ? entry->extensionFolder : entry->folder;
-    if (!source.empty()) {
+    if (!input::loadProfile(saved).ok()) {
+        return {};
+    }
+    const QString target = freeId(stem.isEmpty() ? fileStem(shownName) : stem);
+    const std::filesystem::path& origin = source.folder.empty() ? source.extensionFolder : source.folder;
+    if (asFolder) {
         const std::filesystem::path destination = m_directory / toPath(target);
-        const ext::ArchiveListing listing = ext::inspectDirectory(source, {}, unpacked());
-        if (!listing.ok() || !copyListed(listing, source, destination) ||
-            !write(destination / profileFile(), saved)) {
+        bool filled = true;
+        bool busy = false;
+        if (!origin.empty()) {
+            const ext::ArchiveListing listing = ext::inspectDirectory(origin, {}, unpacked());
+            filled = listing.ok() && copyListed(listing, origin, destination);
+        } else {
+            std::error_code made;
+            std::filesystem::create_directories(destination, made);
+            std::error_code kind;
+            filled = !made && std::filesystem::is_directory(destination, kind) && !kind;
+        }
+        if (filled && fill) {
+            filled = fill(destination, busy);
+        }
+        if (!filled || !write(destination / profileFile(), saved)) {
             std::error_code ignored;
             std::filesystem::remove_all(destination, ignored);
+            if (!filled) {
+                m_busy = busy;
+            }
             return {};
         }
-        if (!entry->readOnly()) {
-            emit profileDuplicated(entry->id, target);
+        if (!source.readOnly()) {
+            emit profileDuplicated(source.id, target);
         } else if (carriesLogic(pathText(destination), true)) {
             emit logicConfirmed({target});
         }
