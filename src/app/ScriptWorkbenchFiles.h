@@ -13,6 +13,7 @@
 #include <QStringView>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -23,6 +24,8 @@ struct Context;
 
 namespace gs::app {
 
+class BlueprintText;
+
 enum class ScriptFileKind : std::uint8_t { Code, Blueprint, Text, Image, Profile, Other };
 
 struct ScriptFile {
@@ -32,6 +35,13 @@ struct ScriptFile {
     bool folder = false;
     bool open = true;
     ScriptFileKind kind = ScriptFileKind::Other;
+    bool keyFile = false;
+    QString control;
+    bool keyDefault = false;
+    bool unreadable = false;
+    bool onDisk = true;
+    int blocks = 0;
+    int defaultBlocks = 0;
 };
 
 struct ScriptTree {
@@ -173,6 +183,21 @@ enum class FileNameMode : std::uint8_t { Code, Any };
 [[nodiscard]] QString renamedFilePath(QStringView path, const QString& typed, QString& problem);
 [[nodiscard]] QString keyControlOfFile(const QString& folder, QStringView path);
 
+struct PendingKeyFile {
+    QString path;
+    QString control;
+};
+
+[[nodiscard]] std::vector<PendingKeyFile> pendingKeyFiles(const QString& folder, const input::Profile& profile);
+void markKeyFiles(ScriptTree& tree, const QString& folder, const input::Profile& profile, const QSet<QString>& collapsed);
+
+[[nodiscard]] QString keyControlIn(const QString& folder, const QString& path, const QString& documentControl,
+                                   const input::Profile& profile, const gs::bp::Context& environment);
+[[nodiscard]] bool replaceKeyDefault(BlueprintText& document, const QString& text);
+[[nodiscard]] std::function<bool(const QString& text)>
+defaultLogicTest(const QString& folder, const QString& path, const input::Profile& profile,
+                 const gs::bp::Context& environment);
+
 struct NewFileEntry {
     QString id;
     QString kind;
@@ -181,6 +206,7 @@ struct NewFileEntry {
     QString title;
     QString detail;
     QString icon;
+    bool existing = false;
 };
 
 [[nodiscard]] std::vector<NewFileEntry> newFileEntries(const QString& folder,

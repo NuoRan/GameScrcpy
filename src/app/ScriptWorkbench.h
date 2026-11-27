@@ -460,6 +460,8 @@ private:
     void watch();
     void settled();
     void readProfile();
+    [[nodiscard]] QByteArray profileBytesNow() const;
+    int openPendingKeyFile(const QString& path);
     void scheduleCheck();
     void startCheck();
     void checkFinished();
@@ -490,6 +492,7 @@ private:
     ProfileNames m_names;
     QStringList m_controlIds;
     QByteArray m_profileBytes;
+    QString m_profileProblem;
     QByteArray m_libraryBytes;
     QByteArray m_componentBytes;
     std::vector<ScriptFile> m_files;
