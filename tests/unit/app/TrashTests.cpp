@@ -235,6 +235,38 @@ TEST_CASE("R12: emptying the trash removes every item and no undo brings them ba
     CHECK_FALSE(QFileInfo::exists(second));
 }
 
+TEST_CASE("R12: a part of an item whose name the trash cannot keep is refused before anything moves")
+{
+    const Application application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    const QDir root(directory.path());
+    const QString folder = makeFolder(root, QStringLiteral("Task"));
+    const QString store = QDir(root.filePath(QStringLiteral("store"))).absolutePath();
+    REQUIRE(QDir().mkpath(store));
+    QFile kept(QDir(store).filePath(QStringLiteral("data.json")));
+    REQUIRE(kept.open(QIODevice::WriteOnly));
+    kept.write("{}");
+    kept.close();
+
+    Trash trash(pathOf(root.filePath(QStringLiteral("trash"))));
+    int moved = 0;
+    trash.setMover([&moved](const fs::path& from, const fs::path& to, std::error_code& error) {
+        ++moved;
+        return moveReal(from, to, error);
+    });
+    const auto put = trash.keep(folder, QStringLiteral("task"), QStringLiteral("Task"), QString(), QJsonObject{},
+                                false, {{QStringLiteral("Store"), store}});
+    CHECK_FALSE(put.ok());
+    CHECK(put.problem == gs::app::ProblemText::of("trash.bad-name").summary);
+    CHECK(trash.lastProblem() == put.problem);
+    CHECK(moved == 0);
+    CHECK(trash.count() == 0);
+    CHECK(QFileInfo::exists(QDir(folder).filePath(QStringLiteral("profile.json"))));
+    CHECK(QFileInfo::exists(QDir(store).filePath(QStringLiteral("data.json"))));
+    CHECK_FALSE(QFileInfo::exists(QDir(store).filePath(QStringLiteral("also-Store"))));
+}
+
 TEST_CASE("R12: the newest undo goes first and only the newest few are kept")
 {
     const Application application;

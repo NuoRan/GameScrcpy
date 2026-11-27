@@ -11,6 +11,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <system_error>
 #include <vector>
 
 class QJSEngine;

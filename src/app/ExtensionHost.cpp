@@ -2989,9 +2989,11 @@ QString ExtensionHost::restoreFromTrash(const QString& trashId)
     }
     const QVariantMap extra = trash->extraOf(trashId);
     QString removedName;
+    QString removedOwner;
     for (const TrashEntry& entry : trash->entries()) {
         if (entry.id == trashId) {
             removedName = entry.name;
+            removedOwner = entry.owner;
             break;
         }
     }
@@ -3016,7 +3018,8 @@ QString ExtensionHost::restoreFromTrash(const QString& trashId)
             }
             m_settings.setExtensions(states);
         } else {
-            log::warning("ext", "{}: the settings of {} cannot be read back from the trash", "extensions", trashId);
+            log::warning("ext", "{}: its settings cannot be read back from {}", removedOwner.toStdString(),
+                         trashId.toStdString());
             lost.append(tr("its settings"));
         }
     }
@@ -3032,8 +3035,8 @@ QString ExtensionHost::restoreFromTrash(const QString& trashId)
                 m_settings.setDevice(device, deviceSettings);
             }
         } else {
-            log::warning("ext", "{}: the per-device settings of {} cannot be read back from the trash", "extensions",
-                         trashId);
+            log::warning("ext", "{}: its per-device settings cannot be read back from {}",
+                         removedOwner.toStdString(), trashId.toStdString());
             lost.append(tr("its per-device settings"));
         }
     }
