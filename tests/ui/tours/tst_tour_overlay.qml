@@ -159,6 +159,23 @@ Item {
             tryVerify(() => overlay.hole.width === 160 && overlay.hole.height === 48)
         }
 
+        function test_R12_theCutOutCoversOnlyTheVisiblePartOfATallTarget() {
+            const view = createTemporaryQmlObject('import QtQuick\nFlickable { x: 20; y: 30; width: 248; height: 300; '
+                                                  + 'clip: true; contentHeight: 20000; Item { objectName: "column"; '
+                                                  + 'width: 248; height: 20000 } }', page)
+            const column = findChild(view, "column")
+            verify(column !== null)
+            overlay.steps = [{ target: column, text: "The components" }]
+            overlay.start()
+            verify(overlay.running)
+            compare(overlay.hole.x, 20)
+            compare(overlay.hole.y, 30)
+            compare(overlay.hole.width, 248)
+            compare(overlay.hole.height, 300)
+            overlay.cancel()
+            view.destroy()
+        }
+
         function test_clicksOutsideTheCutOutDoNothing() {
             overlay.start()
             mouseClick(other, 10, 10, Qt.LeftButton, Qt.NoModifier)

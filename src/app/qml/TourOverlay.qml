@@ -68,7 +68,21 @@ Item {
         if (item === null)
             return Qt.rect(0, 0, 0, 0)
         const spot = item.parent !== null ? item.parent.mapToItem(tour, item.x, item.y) : item.mapToItem(tour, 0, 0)
-        return Qt.rect(Math.round(spot.x), Math.round(spot.y), Math.round(item.width), Math.round(item.height))
+        let left = Math.max(0, spot.x)
+        let top = Math.max(0, spot.y)
+        let right = Math.min(tour.width, spot.x + item.width)
+        let bottom = Math.min(tour.height, spot.y + item.height)
+        for (let above = item.parent; above !== null; above = above.parent) {
+            if (!above.clip)
+                continue
+            const box = above.mapToItem(tour, 0, 0)
+            left = Math.max(left, box.x)
+            top = Math.max(top, box.y)
+            right = Math.min(right, box.x + above.width)
+            bottom = Math.min(bottom, box.y + above.height)
+        }
+        return Qt.rect(Math.round(left), Math.round(top), Math.round(Math.max(0, right - left)),
+                       Math.round(Math.max(0, bottom - top)))
     }
     readonly property real bubbleWidth: Math.min(Theme.size.tourCard, tour.width - 2 * Theme.space.lg)
     readonly property real cardHeight: bubble.height
