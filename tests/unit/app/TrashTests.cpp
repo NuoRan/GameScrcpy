@@ -20,6 +20,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <system_error>
 #include <vector>
 
 namespace {
@@ -61,6 +62,31 @@ QString makeFolder(const QDir& root, const QString& name)
 fs::path pathOf(const QString& text)
 {
     return {text.toStdWString()};
+}
+
+bool moveReal(const fs::path& from, const fs::path& to, std::error_code& error)
+{
+    fs::rename(from, to, error);
+    if (!error) {
+        return true;
+    }
+    if (error != std::errc::cross_device_link) {
+        return false;
+    }
+    error.clear();
+    fs::copy(from, to, fs::copy_options::recursive | fs::copy_options::copy_symlinks, error);
+    if (error) {
+        std::error_code cleanup;
+        fs::remove_all(to, cleanup);
+        return false;
+    }
+    std::error_code removed;
+    fs::remove_all(from, removed);
+    if (removed) {
+        error = removed;
+        return false;
+    }
+    return true;
 }
 
 }
@@ -352,14 +378,15 @@ TEST_CASE("R12: an item whose part cannot be moved in is put back whole, and the
             error = std::make_error_code(std::errc::permission_denied);
             return false;
         }
-        return gs::app::moveIntoPlace(from, to, error);
+        return moveReal(from, to, error);
     });
     const auto put = trash.keep(folder, QStringLiteral("extension"), QStringLiteral("Extension"),
                                 QStringLiteral("alice.extension"), QJsonObject{}, false,
                                 {{QStringLiteral("store"), store}});
     CHECK(blocked);
     CHECK_FALSE(put.ok());
-    CHECK(put.problem == gs::app::ProblemText::of("trash.move-failed", {QStringLiteral("Extension")}).summary);
+    CHECK(put.problem ==
+          gs::app::ProblemText::of("trash.move-failed", {QStringLiteral("Extension")}).summary);
     CHECK(trash.lastProblem() == put.problem);
     CHECK(trash.count() == 0);
     CHECK(QFileInfo::exists(QDir(folder).filePath(QStringLiteral("profile.json"))));
@@ -391,7 +418,7 @@ TEST_CASE("R12: an item that cannot be moved in nor put back stays in the trash 
             error = std::make_error_code(std::errc::permission_denied);
             return false;
         }
-        return gs::app::moveIntoPlace(from, to, error);
+        return moveReal(from, to, error);
     });
     const auto put = trash.keep(folder, QStringLiteral("extension"), QStringLiteral("Extension"),
                                 QStringLiteral("alice.extension"), QJsonObject{}, false,
@@ -433,7 +460,7 @@ TEST_CASE("R12: an item whose part cannot be put back goes back into the trash w
             error = std::make_error_code(std::errc::permission_denied);
             return false;
         }
-        return gs::app::moveIntoPlace(from, to, error);
+        return moveReal(from, to, error);
     });
     const gs::app::TrashRestore outcome = trash.restoreTraced(put.id);
     CHECK_FALSE(outcome.ok());

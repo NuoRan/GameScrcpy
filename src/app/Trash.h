@@ -142,7 +142,5 @@ private:
 };
 
 [[nodiscard]] QString freeNeighbour(const QString& path);
-[[nodiscard]] bool moveIntoPlace(const std::filesystem::path& from, const std::filesystem::path& to,
-                                 std::error_code& error);
 
 }

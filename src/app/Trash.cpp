@@ -135,11 +135,6 @@ QString freeNeighbour(const QString& path)
     return {};
 }
 
-bool moveIntoPlace(const std::filesystem::path& from, const std::filesystem::path& to, std::error_code& error)
-{
-    return moveAcrossVolumes(from, to, error);
-}
-
 void TrashModel::reset(std::vector<TrashEntry> entries)
 {
     beginResetModel();
