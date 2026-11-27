@@ -980,13 +980,35 @@ bool ProfileLibrary::setApp(const QString& id, const QString& package)
 bool ProfileLibrary::rename(const QString& id, const QString& name)
 {
     m_busy = false;
+    m_renameProblem.clear();
     const ProfileEntry* entry = find(id);
     const QString title = name.trimmed();
-    if (entry == nullptr || entry->readOnly() || entry->profile == nullptr || title.isEmpty() || !fitsName(title)) {
+    if (entry == nullptr) {
+        m_renameProblem = tr("The profile is no longer there");
+        return false;
+    }
+    if (entry->readOnly()) {
+        m_renameProblem = tr("A profile from an extension cannot be renamed");
+        return false;
+    }
+    if (entry->profile == nullptr) {
+        m_renameProblem = tr("The profile could not be read");
+        return false;
+    }
+    if (title.isEmpty()) {
+        m_renameProblem = tr("The name cannot be empty");
+        return false;
+    }
+    if (!fitsName(title)) {
+        m_renameProblem = tr("The name must be 64 characters or fewer, on one line");
         return false;
     }
     if (toQString(entry->profile->meta.name) == title) {
         return true;
+    }
+    if (nameTakenBy(title, id)) {
+        m_renameProblem = tr("Another profile is called %1").arg(title);
+        return false;
     }
     input::Profile renamed = *entry->profile;
     renamed.meta.name = title.toStdString();
@@ -995,10 +1017,19 @@ bool ProfileLibrary::rename(const QString& id, const QString& name)
                                   ? input::saveProfile(renamed, bytesOf(current->second))
                                   : input::saveProfile(renamed);
     if (!write(entry->path, saved)) {
+        if (m_busy) {
+            m_renameProblem = tr("Another program is using the file");
+        }
         return false;
     }
     reload();
     return true;
+}
+
+bool ProfileLibrary::nameTakenBy(const QString& name, const QString& exceptId) const
+{
+    return std::ranges::any_of(
+        m_entries, [&](const ProfileEntry& entry) { return entry.id != exceptId && entry.name == name; });
 }
 
 bool ProfileLibrary::save(const QString& id, const input::Profile& profile)
