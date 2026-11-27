@@ -117,3 +117,84 @@ TEST_CASE("R12: the usage index answers a structure key of the file it is define
     const QModelIndex row = usage.rows()->index(0, 0);
     CHECK(usage.rows()->data(row, gs::app::UsageRowsModel::TitleRole).toString() == QStringLiteral("target"));
 }
+
+TEST_CASE("R12: a region two blocks capture is counted twice, and a region nothing uses is counted zero")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    write(dir.filePath(QStringLiteral("res/resources.json")), R"json({
+  "format": "gamescrcpy.resources",
+  "version": 1,
+  "regions": [ { "name": "bag", "x": 0, "y": 0, "width": 1, "height": 1 },
+               { "name": "map", "x": 0, "y": 0, "width": 1, "height": 1 } ]
+})json");
+    write(dir.filePath(QStringLiteral("logic.gsbp")), R"json({
+  "format": "gamescrcpy.blueprint",
+  "version": 2,
+  "kind": "profile",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "call.api", "x": 40, "y": 40, "data": { "member": "vision.capture" },
+          "values": { "region": "bag" } },
+        { "id": "n2", "type": "call.api", "x": 240, "y": 40, "data": { "member": "vision.capture" },
+          "values": { "region": "bag" } }
+    ], "wires": [] }
+  ]
+})json");
+
+    gs::app::LogicUsage usage(dir.path());
+    usage.refresh();
+    REQUIRE(spinUntil([&usage] { return usage.ready(); }));
+
+    const QString bag = usage.resourceKey(QStringLiteral("region"), QStringLiteral("bag"));
+    usage.find(bag);
+    CHECK(usage.key() == bag);
+    CHECK(usage.count() == 2);
+    CHECK(usage.fileCount() == 1);
+    CHECK(usage.rows()->rowCount() == 2);
+
+    usage.find(usage.resourceKey(QStringLiteral("region"), QStringLiteral("map")));
+    CHECK(usage.count() == 0);
+    CHECK(usage.fileCount() == 0);
+    CHECK(usage.rows()->rowCount() == 0);
+}
+
+TEST_CASE("R12: a resource used only after the first scan is found without asking for another one")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    write(dir.filePath(QStringLiteral("res/resources.json")), R"json({
+  "format": "gamescrcpy.resources",
+  "version": 1,
+  "regions": [ { "name": "bag", "x": 0, "y": 0, "width": 1, "height": 1 } ]
+})json");
+    write(dir.filePath(QStringLiteral("logic.gsbp")), R"json({
+  "format": "gamescrcpy.blueprint",
+  "version": 2,
+  "kind": "profile",
+  "graphs": [ { "id": "g1", "kind": "event", "name": "", "nodes": [], "wires": [] } ]
+})json");
+
+    gs::app::LogicUsage usage(dir.path());
+    usage.refresh();
+    REQUIRE(spinUntil([&usage] { return usage.ready(); }));
+    const QString bag = usage.resourceKey(QStringLiteral("region"), QStringLiteral("bag"));
+    usage.find(bag);
+    CHECK(usage.count() == 0);
+
+    write(dir.filePath(QStringLiteral("logic.gsbp")), R"json({
+  "format": "gamescrcpy.blueprint",
+  "version": 2,
+  "kind": "profile",
+  "graphs": [ { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "call.api", "x": 40, "y": 40, "data": { "member": "vision.capture" },
+          "values": { "region": "bag" } }
+  ], "wires": [] } ]
+})json");
+    usage.refresh();
+    REQUIRE(spinUntil([&usage] { return usage.count() == 1; }));
+    CHECK(usage.key() == bag);
+    CHECK(usage.fileCount() == 1);
+}

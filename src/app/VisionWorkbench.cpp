@@ -728,7 +728,7 @@ void VisionWorkbench::publishUses()
 {
     int count = 0;
     int files = 0;
-    if (!m_kind.isEmpty() && !m_name.isEmpty() && m_usage.ready()) {
+    if (!m_kind.isEmpty() && !m_name.isEmpty()) {
         const QString key = m_usage.resourceKey(m_kind, m_name);
         m_usage.find(key);
         count = m_usage.count();

@@ -239,9 +239,7 @@ void LogicUsage::startScan()
     m_watch.setFuture(QtConcurrent::run([worker, folder, open = std::move(open)] {
         ScanResult made;
         made.scan = worker->scan(folder, open);
-        if (made.scan.rebuilt > 0 || made.scan.removed > 0) {
-            made.index = worker->snapshot();
-        }
+        made.index = worker->snapshot();
         return made;
     }));
 }
@@ -250,13 +248,9 @@ void LogicUsage::scanDone()
 {
     const ScanResult made = m_watch.result();
     m_scanning = false;
-    if (made.index != nullptr) {
-        m_index = made.index;
-        emit changed();
-        if (!m_key.isEmpty()) {
-            find(m_key);
-        }
-    }
+    m_index = made.index;
+    emit changed();
+    find(m_key);
     if (m_wanted) {
         startScan();
     }
