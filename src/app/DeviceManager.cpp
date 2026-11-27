@@ -1602,10 +1602,6 @@ ProfileEditSession* DeviceManager::editProfileAlone(const QString& id)
     session->setStill(QUrl(), QString());
     m_editWindows.adopt(id, *session);
     connect(session, &ProfileEditSession::applied, this, [this, session](const QString& serial) {
-        if (QObject* window = m_editWindows.window(*session); window != nullptr) {
-            window->deleteLater();
-            return;
-        }
         m_editWindows.forget(*session);
         session->deleteLater();
         showWindow(serial);
@@ -1651,24 +1647,12 @@ QObject* DeviceManager::createEditWindow(ProfileEditSession& session)
         return nullptr;
     }
     QQmlComponent component(engine, QStringLiteral("GameScrcpy.App"), QStringLiteral("ProfileEditWindow"));
-    QObject* created = component.beginCreate(engine->rootContext());
+    QObject* created = component.createObject(nullptr, {{QStringLiteral("session"), QVariant::fromValue(&session)}});
     auto* window = qobject_cast<QQuickWindow*>(created);
     if (window == nullptr) {
         qWarning("the editor of %s did not open: %s", qUtf8Printable(session.profileId()),
                  qUtf8Printable(component.errorString()));
-        if (created != nullptr) {
-            component.completeCreate();
-        }
         delete created;
-        return nullptr;
-    }
-    QJSEngine::setObjectOwnership(window, QJSEngine::JavaScriptOwnership);
-    component.setInitialProperties(window, {{QStringLiteral("session"), QVariant::fromValue(&session)}});
-    component.completeCreate();
-    if (component.isError()) {
-        qWarning("the editor of %s did not open: %s", qUtf8Printable(session.profileId()),
-                 qUtf8Printable(component.errorString()));
-        delete window;
         return nullptr;
     }
     m_editWindows.attach(session, *window);
