@@ -50,6 +50,14 @@ class ProfileEditor : public QObject
     Q_PROPERTY(QString logicBlocked READ logicBlocked NOTIFY logicChanged FINAL)
     Q_PROPERTY(bool logicShown READ logicShown NOTIFY logicShownChanged FINAL)
     Q_PROPERTY(QObject* logic READ logic NOTIFY logicShownChanged FINAL)
+    Q_PROPERTY(QString visionBlocked READ visionBlocked NOTIFY visionChanged FINAL)
+    Q_PROPERTY(bool visionShown READ visionShown NOTIFY visionShownChanged FINAL)
+    Q_PROPERTY(QObject* vision READ vision NOTIFY visionShownChanged FINAL)
+    Q_PROPERTY(bool visionDirty READ visionDirty NOTIFY visionDirtyChanged FINAL)
+    Q_PROPERTY(bool componentLogic READ componentLogic NOTIFY logicScopeChanged FINAL)
+    Q_PROPERTY(QString componentLogicRef READ componentLogicRef NOTIFY logicScopeChanged FINAL)
+    Q_PROPERTY(QString componentLogicName READ componentLogicName NOTIFY logicScopeChanged FINAL)
+    Q_PROPERTY(QObject* shownLogic READ shownLogic NOTIFY logicScopeChanged FINAL)
     Q_PROPERTY(bool gamepadPassthrough READ gamepadPassthrough NOTIFY changed FINAL)
     Q_PROPERTY(bool portrait READ portrait NOTIFY changed FINAL)
     Q_PROPERTY(QStringList handedOver READ handedOver NOTIFY handedOverChanged FINAL)
@@ -82,10 +90,32 @@ public:
     [[nodiscard]] QString logicBlocked() const { return m_logicBlocked; }
     [[nodiscard]] QVariantMap unsavedSummary() const;
     [[nodiscard]] QVariantMap saveUnsavedLogicInto(const QString& folder) const;
+    [[nodiscard]] QVariantMap saveUnsavedVisionInto(const QString& folder) const;
+    [[nodiscard]] bool profileLogicDirty() const { return !unsavedLogicFiles().isEmpty(); }
     Q_INVOKABLE QVariantMap unsavedChanges() const { return unsavedSummary(); }
     [[nodiscard]] bool logicShown() const noexcept { return m_logicShown; }
     [[nodiscard]] QObject* logic() const noexcept { return m_logic.data(); }
     void attachLogic(QObject* logic);
+    void setVision(QString blocked);
+    [[nodiscard]] QString visionBlocked() const { return m_visionBlocked; }
+    [[nodiscard]] bool visionShown() const noexcept { return m_visionShown; }
+    [[nodiscard]] QObject* vision() const noexcept { return m_vision.data(); }
+    [[nodiscard]] bool visionDirty() const;
+    void attachVision(QObject* vision);
+    [[nodiscard]] bool saveVision();
+    void discardVision();
+    [[nodiscard]] bool componentLogic() const noexcept { return m_componentLogic != nullptr; }
+    [[nodiscard]] QString componentLogicRef() const { return m_componentRef; }
+    [[nodiscard]] QString componentLogicName() const { return m_componentName; }
+    [[nodiscard]] bool showComponentLogic(QObject* bench, const QString& ref, const QString& name);
+    Q_INVOKABLE bool backToProfileLogic();
+    [[nodiscard]] QObject* shownLogic() const noexcept
+    {
+        return m_componentLogic != nullptr ? m_componentLogic.data() : m_logic.data();
+    }
+    [[nodiscard]] bool componentLogicDirty() const;
+    [[nodiscard]] bool saveComponentLogic();
+    void discardComponentLogic();
     [[nodiscard]] QStringList handedOver() const { return m_handedOver; }
     void setHandedOver(const QStringList& controls);
     [[nodiscard]] QUrl gamePicture() const { return m_gamePicture; }
@@ -146,6 +176,7 @@ public:
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
     Q_INVOKABLE bool showLogic(bool on);
+    Q_INVOKABLE bool showVision(bool on);
     Q_PROPERTY(bool preview READ preview NOTIFY previewChanged FINAL)
     Q_PROPERTY(QString previewClient READ previewClient NOTIFY previewChanged FINAL)
     Q_PROPERTY(QString previewTarget READ previewTarget NOTIFY previewChanged FINAL)
@@ -187,6 +218,13 @@ signals:
     void logicWanted(const QString& folder);
     void logicProblem(const QString& text);
     void logicActionWanted(const QString& action);
+    void visionChanged();
+    void visionShownChanged();
+    void visionDirtyChanged();
+    void visionWanted(const QString& folder);
+    void visionProblem(const QString& text);
+    void visionActionWanted(const QString& action);
+    void logicScopeChanged();
     void handedOverChanged();
     void gamePictureChanged();
     void previewChanged();
@@ -244,6 +282,7 @@ private:
     [[nodiscard]] QStringList idsToRemove() const;
     [[nodiscard]] OpenTexts openLogicTexts() const;
     [[nodiscard]] QStringList unsavedLogicFiles() const;
+    [[nodiscard]] QStringList componentUnsavedFiles() const;
     void rememberGone(const QString& id, const QString& name);
 
     void commit(input::Profile next, std::optional<QStringList> selection = std::nullopt,
@@ -255,6 +294,7 @@ private:
     [[nodiscard]] QVariant areaValue(double width, double height) const;
     [[nodiscard]] QVariant pointValue(double x, double y) const;
     [[nodiscard]] QString logicFolder(QString& problem);
+    [[nodiscard]] QString visionFolderOf(QString& problem);
 
     std::vector<Step> m_history;
     std::size_t m_at = 0;
@@ -277,6 +317,12 @@ private:
     LogicFolder m_ensureLogic;
     QPointer<QObject> m_logic;
     bool m_logicShown = false;
+    QPointer<QObject> m_componentLogic;
+    QString m_componentRef;
+    QString m_componentName;
+    QString m_visionBlocked;
+    QPointer<QObject> m_vision;
+    bool m_visionShown = false;
     std::optional<Preview> m_preview;
     QHash<QString, QString> m_previewMarks;
 
@@ -351,5 +397,7 @@ private:
 [[nodiscard]] std::shared_ptr<const input::Profile> profileInUse(const ProfileEditor* editor,
                                                                 std::shared_ptr<const input::Profile> saved);
 [[nodiscard]] QVariantList declaredParamMaps(const DeclaredModule& declared, const std::string& params);
+[[nodiscard]] std::vector<std::size_t> componentEditorOrder(const std::vector<ProfileEditor*>& editors,
+                                                            const QString& ref);
 
 }

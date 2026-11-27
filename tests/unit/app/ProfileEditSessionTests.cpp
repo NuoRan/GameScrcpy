@@ -468,7 +468,7 @@ TEST_CASE("R12: saving a copy brings the profile's logic and pictures with it an
 
     auto* editor = editorFor(*entry);
     ProfileEditSession session(library, editor, profileId, entry->app, noApply);
-    session.bindLogic();
+    session.bindProfile();
     REQUIRE(editor->addControl(QStringLiteral("tap"), 0.5, 0.5) != QString());
 
     const QVariantMap outcome = session.saveAs(QStringLiteral("Shooter in the dark"));
@@ -505,7 +505,7 @@ TEST_CASE("R12: after saving a copy the editor's logic belongs to the copy and t
 
     auto* editor = editorFor(*entry);
     ProfileEditSession session(library, editor, entry->id, entry->app, noApply);
-    session.bindLogic();
+    session.bindProfile();
     QStringList wanted;
     QObject::connect(editor, &ProfileEditor::logicWanted, [&wanted](const QString& folder) { wanted.append(folder); });
     CHECK(editor->addControl(QStringLiteral("tap"), 0.5, 0.5) != QString());
@@ -519,7 +519,7 @@ TEST_CASE("R12: after saving a copy the editor's logic belongs to the copy and t
 
     editor->showLogic(true);
     REQUIRE_FALSE(wanted.isEmpty());
-    const QString copyFolder = profiles / copyId.toStdString();
+    const std::filesystem::path copyFolder = profiles / copyId.toStdString();
     CHECK(wanted.back() == QString::fromStdWString(copyFolder.wstring()));
     CHECK(std::filesystem::is_directory(copyFolder));
     CHECK(std::filesystem::is_regular_file(profiles / "shooter.json"));
@@ -554,7 +554,7 @@ TEST_CASE("R12: a copy of a profile from an extension can have logic of its own"
 
     auto* editor = editorFor(*extension);
     ProfileEditSession session(library, editor, offered, extension->app, noApply);
-    session.bindLogic();
+    session.bindProfile();
     CHECK_FALSE(editor->logicBlocked().isEmpty());
     CHECK_FALSE(editor->showLogic(true));
 

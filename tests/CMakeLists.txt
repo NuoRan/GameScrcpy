@@ -632,6 +632,7 @@ if(GS_BUILD_APP)
             unit/app/ProfileEditSessionTests.cpp
             unit/app/ProfileFormTests.cpp
             unit/app/ProfileLibraryTests.cpp
+            unit/app/ProfileVisionTests.cpp
             unit/app/ProfileTemplatesTests.cpp
             unit/app/QrPictureTests.cpp
             unit/app/RecordingConvertTests.cpp

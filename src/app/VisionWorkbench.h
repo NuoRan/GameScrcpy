@@ -88,7 +88,7 @@ public:
     QImage requestImage(const QString& id, QSize* size, const QSize& requestedSize) override;
 
     static void publish(const QString& key, const QImage& image);
-    static void clear();
+    static void release(const QString& key);
 };
 
 class VisionWorkbench final : public QObject
@@ -98,6 +98,7 @@ class VisionWorkbench final : public QObject
     QML_UNCREATABLE("The vision workbench is opened from a profile or a mirror window")
     Q_PROPERTY(QString profileId READ profileId CONSTANT FINAL)
     Q_PROPERTY(QString profileName READ profileName CONSTANT FINAL)
+    Q_PROPERTY(QString folder READ folder CONSTANT FINAL)
     Q_PROPERTY(bool saved READ saved NOTIFY savedChanged FINAL)
     Q_PROPERTY(bool closeWanted READ closeWanted NOTIFY closeWantedChanged FINAL)
     Q_PROPERTY(QString problem READ problem NOTIFY problemChanged FINAL)
@@ -146,6 +147,7 @@ public:
 
     [[nodiscard]] QString profileId() const { return m_setup.profileId; }
     [[nodiscard]] QString profileName() const { return m_setup.profileName; }
+    [[nodiscard]] QString folder() const { return QString::fromStdWString(m_setup.folder.wstring()); }
     [[nodiscard]] bool saved() const noexcept { return m_saved; }
     [[nodiscard]] bool dirty() const noexcept { return !m_saved; }
     [[nodiscard]] QString problem() const { return m_problem; }
@@ -196,6 +198,7 @@ public:
     Q_INVOKABLE void refreshPhones();
     Q_INVOKABLE void setFrozen(bool frozen);
     Q_INVOKABLE bool save();
+    Q_INVOKABLE QVariantMap saveUnsavedInto(const QString& folder) const;
     Q_INVOKABLE QString addTemplate(double x, double y, double width, double height);
     Q_INVOKABLE QString addRegion(double x, double y, double width, double height);
     Q_INVOKABLE QString addPoint(double x, double y);
@@ -334,6 +337,7 @@ private:
     std::function<void(const QString&)> m_picked;
     int m_revision = 0;
     std::set<QString> m_published;
+    QString m_prefix;
     mutable std::map<QString, QSize> m_sizes;
     int m_uses = 0;
     int m_usedIn = 0;

@@ -219,6 +219,21 @@ ProfileEditSession::ProfileEditSession(ProfileLibrary& library, ProfileEditor* e
             }
             m_editor->attachLogic(logic);
         });
+        connect(m_editor, &ProfileEditor::visionProblem, this, &ProfileEditSession::problem);
+        connect(m_editor, &ProfileEditor::visionWanted, this, [this](const QString& folder) {
+            if (!m_openVision || m_editor == nullptr) {
+                return;
+            }
+            QString why;
+            QObject* vision = m_openVision(folder, why);
+            if (vision == nullptr) {
+                if (!why.isEmpty()) {
+                    emit problem(why);
+                }
+                return;
+            }
+            m_editor->attachVision(vision);
+        });
     }
 }
 
@@ -229,7 +244,7 @@ void ProfileEditSession::setLogicOpener(OpenLogic open)
     m_openLogic = std::move(open);
 }
 
-void ProfileEditSession::bindLogic()
+void ProfileEditSession::bindProfile()
 {
     if (m_editor == nullptr) {
         return;
@@ -260,6 +275,17 @@ void ProfileEditSession::bindLogic()
         }
         return made;
     });
+    m_editor->setVision(entry->readOnly()
+                            ? QCoreApplication::translate("gs::app::DeviceManager",
+                                                          "%1 comes with an extension and cannot have its own vision "
+                                                          "resources. Copy it to your profiles first")
+                                  .arg(shown)
+                            : QString());
+}
+
+void ProfileEditSession::setVisionOpener(OpenVision open)
+{
+    m_openVision = std::move(open);
 }
 
 QString ProfileEditSession::profileName() const
@@ -319,6 +345,13 @@ bool ProfileEditSession::save()
         emit problem(tr("These changes cannot be kept on %1. Copy it to your profiles first").arg(profileName()));
         return false;
     }
+    if (m_editor->visionDirty() && !m_editor->saveVision()) {
+        return false;
+    }
+    if (m_editor->componentLogicDirty() && !m_editor->saveComponentLogic()) {
+        emit problem(tr("The logic of %1 could not be saved").arg(profileName()));
+        return false;
+    }
     if (!m_editor->dirty()) {
         return true;
     }
@@ -353,16 +386,22 @@ QVariantMap ProfileEditSession::saveAs(const QString& name)
     }
     const ProfileEntry source = *found;
     const bool asFolder = !source.folder.empty() || !source.extensionFolder.empty() ||
-                          m_editor->unsavedSummary().value(QStringLiteral("logicFiles")).toInt() > 0;
+                          m_editor->profileLogicDirty() || m_editor->visionDirty();
     const QString id = m_library.writeCopy(
         source, m_editor->profile(), title, QString(),
         [this](const std::filesystem::path& folder, bool& busy) {
             if (m_editor == nullptr) {
                 return false;
             }
-            const QVariantMap moved = m_editor->saveUnsavedLogicInto(QString::fromStdWString(folder.wstring()));
-            busy = moved.value(QStringLiteral("busy")).toBool();
-            return moved.value(QStringLiteral("ok")).toBool();
+            const QString target = QString::fromStdWString(folder.wstring());
+            const QVariantMap logic = m_editor->saveUnsavedLogicInto(target);
+            if (!logic.value(QStringLiteral("ok")).toBool()) {
+                busy = logic.value(QStringLiteral("busy")).toBool();
+                return false;
+            }
+            const QVariantMap vision = m_editor->saveUnsavedVisionInto(target);
+            busy = vision.value(QStringLiteral("busy")).toBool();
+            return vision.value(QStringLiteral("ok")).toBool();
         },
         asFolder);
     if (id.isEmpty()) {
@@ -374,16 +413,24 @@ QVariantMap ProfileEditSession::saveAs(const QString& name)
     const ProfileEntry* entry = m_library.find(id);
     const QString shown = entry != nullptr ? entry->name : title;
     const bool logicWasShown = m_editor->logicShown();
+    const bool visionWasShown = m_editor->visionShown();
     if (QObject* old = m_editor->logic(); old != nullptr) {
         m_editor->attachLogic(nullptr);
+        delete old;
+    }
+    if (QObject* old = m_editor->vision(); old != nullptr) {
+        m_editor->attachVision(nullptr);
         delete old;
     }
     m_editor->markSavedAs(shown);
     const QString previous = m_profileId;
     m_profileId = id;
-    bindLogic();
+    bindProfile();
     if (logicWasShown) {
         m_editor->showLogic(true);
+    }
+    if (visionWasShown) {
+        m_editor->showVision(true);
     }
     emit profileIdChanged();
     emit savedAs(shown);
@@ -418,6 +465,8 @@ void ProfileEditSession::discard()
     const ProfileEntry* entry = m_library.find(m_profileId);
     if (m_editor != nullptr && entry != nullptr && entry->profile != nullptr) {
         m_editor->replaceSaved(*entry->profile);
+        m_editor->discardVision();
+        m_editor->discardComponentLogic();
     }
 }
 
