@@ -422,12 +422,8 @@ bool GridWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
 {
     if (eventType == "windows_generic_MSG" && message != nullptr) {
         const auto* msg = static_cast<const MSG*>(message);
-        if (msg->message == WM_ENTERSIZEMOVE) {
-            m_userSizing = true;
-        } else if (msg->message == WM_EXITSIZEMOVE) {
-            m_userSizing = false;
-        } else if (msg->message == WM_ACTIVATEAPP || msg->message == WM_ACTIVATE || msg->message == WM_SETFOCUS ||
-                   msg->message == WM_KILLFOCUS) {
+        if (msg->message == WM_ACTIVATEAPP || msg->message == WM_ACTIVATE || msg->message == WM_SETFOCUS ||
+            msg->message == WM_KILLFOCUS) {
             restoreClip();
         }
     }
@@ -527,7 +523,8 @@ void GridWindow::resizeEvent(QResizeEvent* event)
     if (m_hints != nullptr) {
         m_hints->setSize(size());
     }
-    if (m_userSizing && event->oldSize().isValid() && event->oldSize() != event->size()) {
+    if (event->oldSize().isValid() && event->oldSize() != event->size() &&
+        sizeChosenElsewhere(event->size(), m_fittedSize)) {
         m_userSized = true;
     }
     relayout();

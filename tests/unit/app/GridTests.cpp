@@ -342,16 +342,39 @@ TEST_CASE("R12: tiling the same windows twice gives the same rectangles, inside 
     }
 }
 
-TEST_CASE("R12: tiling does not depend on the size the windows have now, only on what they hold")
+TEST_CASE("R12: tiling depends on the pictures the windows hold, not on the sizes they have now")
 {
     const QRect area(0, 0, 2048, 1104);
-    const std::vector<GridItem> four = phones(4, 288.0 / 640.0, QSizeF(0.0, 44.0));
-    const std::vector<QRect> tiles = gs::app::tileWindows(area, four, kGap);
-    REQUIRE(tiles.size() == 4);
-    for (const QRect& tile : tiles) {
-        CHECK(tile.width() - 44.0 <= tile.height());
-        CHECK(tile.width() <= area.width());
+    const QSize chrome(0, 44);
+    const QSize portrait(288, 640);
+    const std::vector<QSize> pictures(4, portrait);
+    const std::vector<QSize> narrow(4, QSize(400, 900));
+    const std::vector<QSize> wide(4, QSize(1600, 700));
+
+    const auto itemsOf = [&chrome](const std::vector<QSize>& pictures, const std::vector<QSize>& windows) {
+        std::vector<GridItem> items;
+        for (std::size_t i = 0; i < pictures.size(); ++i) {
+            items.push_back({.aspect = gs::app::tileAspect(pictures[i], windows[i], chrome),
+                             .chrome = QSizeF(chrome)});
+        }
+        return items;
+    };
+
+    const std::vector<QRect> held = gs::app::tileWindows(area, itemsOf(pictures, narrow), kGap);
+    CHECK(held == gs::app::tileWindows(area, itemsOf(pictures, wide), kGap));
+    CHECK(held == gs::app::tileWindows(area, itemsOf(pictures, pictures), kGap));
+    REQUIRE(held.size() == 4);
+    for (const QRect& tile : held) {
+        CHECK(area.contains(tile));
+        CHECK(tile.width() - chrome.width() <= tile.height());
     }
+
+    const std::vector<GridItem> unknown = itemsOf(std::vector<QSize>(4, QSize()), narrow);
+    for (const GridItem& item : unknown) {
+        CHECK(item.aspect == doctest::Approx(400.0 / (900.0 - chrome.height())));
+    }
+    CHECK(gs::app::tileAspect(QSize(), QSize(100, 40), chrome) == 0.0);
+    CHECK(gs::app::tileAspect(portrait, QSize(1600, 700), chrome) == doctest::Approx(288.0 / 640.0));
 }
 
 TEST_CASE("cells come and go with the phones, and the input target goes away with its cell (ADR-0096)")

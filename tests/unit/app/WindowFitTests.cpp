@@ -103,6 +103,39 @@ TEST_CASE("R12: a window whose size something else picked does not resize itself
     CHECK(gs::app::pictureOwnsWindowSize(WindowSizing{.resizable = true, .callerSized = false}));
     CHECK_FALSE(gs::app::pictureOwnsWindowSize(WindowSizing{.resizable = false, .callerSized = false}));
     CHECK_FALSE(gs::app::pictureOwnsWindowSize(WindowSizing{.resizable = true, .callerSized = true}));
+    CHECK_FALSE(gs::app::pictureOwnsWindowSize(gs::app::advance(WindowSizing{.resizable = true},
+                                                                gs::app::SizingEvent::Pin)));
+}
+
+TEST_CASE("R12: the size of a mirror window belongs to the picture until tiling or the user takes it over")
+{
+    using gs::app::advance;
+    using gs::app::pictureOwnsWindowSize;
+    using gs::app::SizingEvent;
+    using gs::app::WindowSizing;
+
+    WindowSizing sizing{.resizable = true};
+    CHECK(pictureOwnsWindowSize(sizing));
+
+    sizing = advance(sizing, SizingEvent::Pin);
+    CHECK_FALSE(pictureOwnsWindowSize(sizing));
+    sizing = advance(sizing, SizingEvent::Pin);
+    CHECK_FALSE(pictureOwnsWindowSize(sizing));
+    sizing = advance(sizing, SizingEvent::Unpin);
+    CHECK(pictureOwnsWindowSize(sizing));
+
+    CHECK_FALSE(pictureOwnsWindowSize(WindowSizing{.resizable = false}));
+    CHECK_FALSE(advance(WindowSizing{.resizable = false}, SizingEvent::Unpin).callerSized);
+}
+
+TEST_CASE("R12: a size the grid window did not fit itself counts as the user's, however it was chosen")
+{
+    using gs::app::sizeChosenElsewhere;
+    CHECK(sizeChosenElsewhere(QSize(900, 700), QSize(1200, 800)));
+    CHECK_FALSE(sizeChosenElsewhere(QSize(1200, 800), QSize(1200, 800)));
+    CHECK_FALSE(sizeChosenElsewhere(QSize(1200, 800), QSize()));
+    CHECK_FALSE(sizeChosenElsewhere(QSize(), QSize(1200, 800)));
+    CHECK(sizeChosenElsewhere(QSize(1200, 800), QSize(1201, 800)));
 }
 
 TEST_CASE("R12: a work area in logical pixels becomes whole native pixels without losing a row")

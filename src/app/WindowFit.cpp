@@ -24,6 +24,17 @@ bool pictureOwnsWindowSize(const WindowSizing& sizing) noexcept
     return sizing.resizable && !sizing.callerSized;
 }
 
+WindowSizing advance(WindowSizing sizing, SizingEvent event) noexcept
+{
+    sizing.callerSized = event == SizingEvent::Pin;
+    return sizing;
+}
+
+bool sizeChosenElsewhere(QSize became, QSize fitted) noexcept
+{
+    return became.isValid() && fitted.isValid() && became != fitted;
+}
+
 QRect frameInPixels(QRect frame, qreal ratio) noexcept
 {
     const qreal factor = ratio > 0 ? ratio : 1;

@@ -188,4 +188,15 @@ double cellAspect(QSize picture) noexcept
     return picture.isEmpty() ? 0.0 : static_cast<double>(picture.width()) / picture.height();
 }
 
+double tileAspect(QSize picture, QSize window, QSize chrome) noexcept
+{
+    if (!picture.isEmpty()) {
+        return cellAspect(picture);
+    }
+    if (window.width() <= chrome.width() || window.height() <= chrome.height()) {
+        return 0.0;
+    }
+    return static_cast<double>(window.width() - chrome.width()) / (window.height() - chrome.height());
+}
+
 }

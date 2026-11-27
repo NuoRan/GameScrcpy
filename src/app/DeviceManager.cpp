@@ -4398,13 +4398,7 @@ void DeviceManager::tileMirrors()
         const QSize picture = window->pictureSize();
         const QSize chrome = window->pictureChrome();
         const QMargins frame = window->frameMargins();
-        double aspect = 0.0;
-        if (!picture.isEmpty()) {
-            aspect = static_cast<double>(picture.width()) / picture.height();
-        } else if (window->width() > chrome.width() && window->height() > chrome.height()) {
-            aspect = static_cast<double>(window->width() - chrome.width()) / (window->height() - chrome.height());
-        }
-        items.push_back({.aspect = aspect,
+        items.push_back({.aspect = tileAspect(picture, window->size(), chrome),
                          .chrome = QSizeF(chrome.width() + frame.left() + frame.right(),
                                           chrome.height() + frame.top() + frame.bottom())});
     }

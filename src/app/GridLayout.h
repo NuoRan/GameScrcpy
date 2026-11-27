@@ -50,5 +50,6 @@ struct GridFit {
                                    double heightShare);
 [[nodiscard]] GridFit gridFitOf(std::span<const GridItem> items, const GridFrame& frame);
 [[nodiscard]] double cellAspect(QSize picture) noexcept;
+[[nodiscard]] double tileAspect(QSize picture, QSize window, QSize chrome) noexcept;
 
 }

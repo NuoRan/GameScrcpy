@@ -167,7 +167,7 @@ bool MirrorWindow::nativeEvent(const QByteArray& eventType, void* message, qintp
             m_lastProposal = QRect();
             if (msg->message == WM_ENTERSIZEMOVE) {
                 m_sizing = true;
-                m_sizePinned = false;
+                m_sizeOwner = advance(m_sizeOwner, SizingEvent::Unpin);
             } else {
                 m_sizing = false;
                 windowSizeSettled();
@@ -1611,7 +1611,7 @@ void MirrorWindow::fitToPicture()
         }
         return;
     }
-    if (!pictureOwnsWindowSize({.resizable = true, .callerSized = m_followWindow || m_sizePinned}) || m_logicShown) {
+    if (!pictureOwnsWindowSize(m_sizeOwner) || m_followWindow || m_logicShown) {
         return;
     }
     const qreal aspect = content.width() / content.height();
@@ -1658,14 +1658,14 @@ void MirrorWindow::showAtActualSize()
 
 void MirrorWindow::pinSize()
 {
-    m_sizePinned = true;
+    m_sizeOwner = advance(m_sizeOwner, SizingEvent::Pin);
 }
 
 void MirrorWindow::applyActualSize()
 {
     const QSize target = actualPixelWindowSize();
     if (!target.isEmpty()) {
-        m_sizePinned = false;
+        m_sizeOwner = advance(m_sizeOwner, SizingEvent::Unpin);
         resize(target);
     }
 }

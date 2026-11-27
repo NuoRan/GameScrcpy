@@ -140,7 +140,6 @@ private:
     QVariantMap m_wheel;
     GridCells::Metrics m_metrics;
     int m_top = 40;
-    bool m_userSizing = false;
     GridFit m_fitted;
     QSize m_fittedSize;
     bool m_userSized = false;

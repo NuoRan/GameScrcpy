@@ -3,6 +3,7 @@
 #include "MirrorInputItem.h"
 #include "ProfileEditor.h"
 #include "Settings.h"
+#include "WindowFit.h"
 
 #include <gs/input/Profile.h>
 #include <gs/protocol/Messages.h>
@@ -235,7 +236,7 @@ private:
     Qt::WindowStates m_miniStates;
     QRect m_miniRestore;
     std::optional<QPoint> m_miniPosition;
-    bool m_sizePinned = false;
+    WindowSizing m_sizeOwner{.resizable = true};
     QPointer<ProfileEditor> m_editor;
     int m_editTop = 0;
     int m_editLeft = 0;
