@@ -4,6 +4,7 @@
 add_library(gs_platform STATIC
     include/gs/platform/Accessibility.h
     include/gs/platform/AtomicFile.h
+    include/gs/platform/Autostart.h
     include/gs/platform/CrashHandler.h
     include/gs/platform/Credentials.h
     include/gs/platform/Crypto.h
@@ -26,6 +27,7 @@ add_library(gs_platform STATIC
     include/gs/platform/WindowFrame.h
     src/Accessibility.cpp
     src/AtomicFile.cpp
+    src/Autostart.cpp
     src/CrashHandler.cpp
     src/Credentials.cpp
     src/Crypto.cpp

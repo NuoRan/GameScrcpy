@@ -326,6 +326,69 @@ TEST_CASE("R12: the way a session went is the way the record keeps, and the reco
     CHECK(device.lastAddress.empty());
 }
 
+TEST_CASE("R12: the connection method setting decides the way a phone without one of its own is reached")
+{
+    using gs::app::settings::ConnectionMethod;
+    using gs::session::TransportChoice;
+
+    CHECK(gs::app::connectionMethodFor(ConnectionMethod::AdbTunnel, false) == TransportChoice::AdbTunnel);
+    CHECK(gs::app::connectionMethodFor(ConnectionMethod::AdbTunnel, true) == TransportChoice::AdbTunnel);
+    CHECK(gs::app::connectionMethodFor(ConnectionMethod::WifiDirect, false) == TransportChoice::WifiDirect);
+    CHECK(gs::app::connectionMethodFor(ConnectionMethod::WifiDirect, true) == TransportChoice::WifiDirect);
+    CHECK(gs::app::connectionMethodFor(ConnectionMethod::Auto, false) == TransportChoice::AdbTunnel);
+    CHECK(gs::app::connectionMethodFor(ConnectionMethod::Auto, true) == TransportChoice::WifiDirect);
+}
+
+TEST_CASE("R12: the way one phone is reached comes from its own record, then the setting, and waits while it runs")
+{
+    using gs::app::RowTransport;
+    using gs::app::settings::ConnectionMethod;
+    using gs::app::settings::Transport;
+    using gs::session::TransportChoice;
+
+    RowTransport row;
+    row.wireless = false;
+    CHECK(gs::app::rowTransportFor(row) == TransportChoice::AdbTunnel);
+
+    row.wireless = true;
+    CHECK(gs::app::rowTransportFor(row) == TransportChoice::WifiDirect);
+
+    row.method = ConnectionMethod::AdbTunnel;
+    CHECK(gs::app::rowTransportFor(row) == TransportChoice::AdbTunnel);
+
+    row.own = Transport::WifiDirect;
+    CHECK(gs::app::rowTransportFor(row) == TransportChoice::WifiDirect);
+
+    row.own = Transport::AdbTunnel;
+    row.method = ConnectionMethod::Auto;
+    CHECK(gs::app::rowTransportFor(row) == TransportChoice::AdbTunnel);
+
+    row.own = Transport::Auto;
+    row.wireless = false;
+    CHECK(gs::app::rowTransportFor(row) == TransportChoice::Auto);
+
+    row.chosenBeforeIdentity = true;
+    row.current = TransportChoice::WifiDirect;
+    CHECK(gs::app::rowTransportFor(row) == TransportChoice::WifiDirect);
+
+    row.chosenBeforeIdentity = false;
+    row.running = true;
+    row.current = TransportChoice::AdbTunnel;
+    CHECK(gs::app::rowTransportFor(row) == TransportChoice::AdbTunnel);
+
+    row.running = false;
+    row.special = true;
+    row.current = TransportChoice::WifiDirect;
+    CHECK(gs::app::rowTransportFor(row) == TransportChoice::WifiDirect);
+
+    row.current = TransportChoice::AdbTunnel;
+    row.special = false;
+    row.own = Transport::Default;
+    row.wireless = true;
+    row.method = ConnectionMethod::Auto;
+    CHECK(gs::app::rowTransportFor(row) == TransportChoice::WifiDirect);
+}
+
 TEST_CASE("R12: the record of the last connection is written and read again from the device file")
 {
     using gs::app::settings::DeviceSettings;

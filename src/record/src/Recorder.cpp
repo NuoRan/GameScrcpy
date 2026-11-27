@@ -510,7 +510,7 @@ void Recorder::operation(script::SessionAction action)
 {
     State& state = *m_state;
     const std::scoped_lock lock(state.mutex);
-    if (state.stopping) {
+    if (state.stopping || !state.options.operations) {
         return;
     }
     if (state.overTime()) {

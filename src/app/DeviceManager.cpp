@@ -13,6 +13,7 @@
 #include "CaptureMatch.h"
 #include "CaptureRow.h"
 #include "ComponentLibrary.h"
+#include "ConnectionFlow.h"
 #include "ControlChannel.h"
 #include "DemoFeed.h"
 #include "DeviceIdentifier.h"
@@ -203,11 +204,6 @@ bool isWireless(const QString& serial)
 bool wirelessRow(RowSource source, const QString& serial)
 {
     return source == RowSource::Adb && isWireless(serial);
-}
-
-session::TransportChoice defaultTransportFor(const QString& serial)
-{
-    return isWireless(serial) ? session::TransportChoice::WifiDirect : session::TransportChoice::AdbTunnel;
 }
 
 bool offersTunnel(session::SessionPhase phase, const std::optional<session::SessionFailure>& failure)
@@ -3667,6 +3663,7 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
             row.listed = false;
         }
     }
+    const settings::ConnectionMethod globalMethod = m_settings.effective({}).connections.method;
     for (const adb::DeviceEntry& entry : update.devices) {
         const QString serial = QString::fromStdString(entry.serial);
         QString model = QString::fromStdString(entry.model).replace(u'_', u' ');
@@ -3692,7 +3689,7 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
         row.model = std::move(model);
         row.state = entry.state;
         row.reach = entry.state == adb::DeviceState::Device ? DeviceReach::Online : DeviceReach::Offline;
-        row.transport = defaultTransportFor(serial);
+        row.transport = transportOf(row, globalMethod);
         if (const auto known = m_knownNames.find(serial); known != m_knownNames.end()) {
             row.marketName = known->second[0];
             row.manufacturer = known->second[1];
@@ -3938,8 +3935,8 @@ void DeviceManager::identified(const QString& serial, const std::optional<adb::D
             device.transport = static_cast<settings::Transport>(row.transport);
             row.transportChosen = false;
             m_settings.setDevice(key, device);
-        } else if (device.transport != settings::Transport::Default) {
-            row.transport = static_cast<session::TransportChoice>(device.transport);
+        } else {
+            row.transport = transportOf(row, m_settings.effective({}).connections.method);
         }
         if (!row.closedStarts.isEmpty()) {
             bool stored = false;
@@ -4868,6 +4865,7 @@ ProblemText::Message DeviceManager::startRecording(Row& row)
     const settings::Settings wanted = m_settings.effective(row.deviceId.toStdString());
     start.container = wanted.capture.container == settings::RecordingContainer::Mkv ? record::Container::Mkv
                                                                                    : record::Container::Mp4;
+    start.operations = wanted.capture.operations;
     if (const std::int32_t minutes = settings::recordingLimitMinutes(wanted.capture); minutes > 0) {
         start.limit = std::chrono::minutes{minutes};
     }
@@ -6848,6 +6846,19 @@ bool DeviceManager::keepRunningInTray()
         }
     }
     qInfo("main window hidden to the tray");
+    return true;
+}
+
+bool DeviceManager::startHiddenInTray()
+{
+    if (!tray().showIcon()) {
+        qWarning("the notification area did not take the GameScrcpy icon: the main window opens instead");
+        return false;
+    }
+    QGuiApplication::setQuitOnLastWindowClosed(false);
+    refreshTrayTip();
+    m_startsInTray = true;
+    qInfo("started from the login entry: the main window stays in the notification area");
     return true;
 }
 
@@ -10511,6 +10522,7 @@ void DeviceManager::applyLiveSettings()
 void DeviceManager::applyLiveSettingsNow()
 {
     m_keyHints = m_settings.effective({}).keymap.hints;
+    const settings::ConnectionMethod globalMethod = m_settings.effective({}).connections.method;
     for (std::size_t i = 0; i < m_rows.size(); ++i) {
         Row& row = m_rows[i];
         const settings::Settings effective = m_settings.effective(row.deviceId.toStdString());
@@ -10519,6 +10531,10 @@ void DeviceManager::applyLiveSettingsNow()
             row.controller->setVideoPriority(effective.video.priority);
             row.controller->setShowTouches(effective.display.showTouches);
             row.controller->setAudioDelay(std::chrono::milliseconds(effective.audio.delayMs));
+        }
+        const session::TransportChoice wanted = transportOf(row, globalMethod);
+        if (wanted != row.transport) {
+            row.transport = wanted;
         }
         if (CaptureFeed* feed = pictureFeedOf(row); feed != nullptr) {
             feed->setDelay(std::chrono::milliseconds(effective.audio.delayMs));
@@ -13625,6 +13641,25 @@ bool DeviceManager::listedByAdb(const Row& row) noexcept
                                            .capture = row.capture != nullptr,
                                            .provided = isBoxRow(row),
                                            .transported = row.transported.has_value()});
+}
+
+bool DeviceManager::ownsTransport(const Row& row) noexcept
+{
+    return row.demo == nullptr && row.capture == nullptr && !row.aoaOnly && !isBoxRow(row) && !row.transported;
+}
+
+session::TransportChoice DeviceManager::transportOf(const Row& row, settings::ConnectionMethod method) const
+{
+    return rowTransportFor(RowTransport{
+        .chosenBeforeIdentity = row.transportChosen,
+        .own = row.deviceId.isEmpty() ? settings::Transport::Default
+                                      : m_settings.device(row.deviceId.toStdString()).transport,
+        .method = method,
+        .wireless = wirelessRow(row.source, row.serial),
+        .special = !ownsTransport(row),
+        .running = active(row.session().phase),
+        .current = row.transport,
+    });
 }
 
 bool DeviceManager::noPictureOf(const Row& row) noexcept
