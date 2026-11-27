@@ -2067,6 +2067,9 @@ public:
         std::vector<std::string> handed;
         {
             const std::scoped_lock lock(m_mutex);
+            if (on && runsItsOwnAction(id)) {
+                return;
+            }
             const auto found = std::ranges::find(m_handed, id);
             if (on == (found != m_handed.end())) {
                 return;
@@ -2089,6 +2092,15 @@ public:
             controls.append(QString::fromStdString(each));
         }
         return controls;
+    }
+
+    [[nodiscard]] bool runsItsOwnAction(std::string_view id) const
+    {
+        if (m_profile == nullptr) {
+            return false;
+        }
+        const auto found = std::ranges::find(m_profile->controls, id, &input::Control::id);
+        return found != m_profile->controls.end() && found->defaultFirst;
     }
 
     void tellHanded() const
