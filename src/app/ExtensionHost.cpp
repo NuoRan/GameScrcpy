@@ -9,6 +9,7 @@
 #include "ExtensionIcons.h"
 #include "NativeExtensions.h"
 #include "ProfileEditor.h"
+#include "ProblemText.h"
 #include "QtConversions.h"
 #include "ThemeTokens.h"
 
@@ -365,6 +366,7 @@ QVariantMap hostProblem(ext::Severity severity, const QString& code, const QStri
             {QStringLiteral("code"), code},
             {QStringLiteral("path"), QString()},
             {QStringLiteral("detail"), detail},
+            {QStringLiteral("summary"), ProblemText::of(code.toStdString(), {}, detail).summary},
             {QStringLiteral("hint"), hint}};
 }
 
@@ -432,6 +434,7 @@ QVariantList problemList(const std::vector<ext::Diagnostic>& diagnostics)
                                     {QStringLiteral("path"), QString()},
                                     {QStringLiteral("detail"),
                                      QStringLiteral("%1 more").arg(diagnostics.size() - kMostListed)},
+                                    {QStringLiteral("summary"), ProblemText::of("more-problems").summary},
                                     {QStringLiteral("hint"), QString()}});
             break;
         }
@@ -439,6 +442,9 @@ QVariantList problemList(const std::vector<ext::Diagnostic>& diagnostics)
                                 {QStringLiteral("code"), toQString(ext::codeName(diagnostic.code))},
                                 {QStringLiteral("path"), QString::fromStdString(diagnostic.path)},
                                 {QStringLiteral("detail"), QString::fromStdString(diagnostic.detail)},
+                                {QStringLiteral("summary"),
+                                 ProblemText::of(ext::codeName(diagnostic.code), {}, QString::fromStdString(diagnostic.detail))
+                                     .summary},
                                 {QStringLiteral("hint"), hintOf(diagnostic.code)}});
     }
     return list;

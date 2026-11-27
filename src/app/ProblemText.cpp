@@ -1,5 +1,7 @@
 #include "ProblemText.h"
 
+#include "ProblemTextExtensions.h"
+
 #include <gs/record/Recorder.h>
 
 #include <QCoreApplication>
@@ -121,6 +123,8 @@ const std::span<const Template> allTemplates() noexcept
         std::vector<Template> made(std::begin(kTemplates), std::end(kTemplates));
         const std::span<const Template> devices = deviceProblemTemplates();
         made.insert(made.end(), devices.begin(), devices.end());
+        const std::span<const Template> extensions = extensionProblemTemplates();
+        made.insert(made.end(), extensions.begin(), extensions.end());
         const std::span<const Template> script = ProblemText::scriptTemplates();
         made.insert(made.end(), script.begin(), script.end());
         return made;

@@ -1,5 +1,6 @@
 #include "AppSettings.h"
 #include "ExtensionHost.h"
+#include "ProblemText.h"
 
 #include "unit/ext/TestFiles.h"
 
@@ -300,6 +301,38 @@ TEST_CASE("an installed update that needs more than was allowed says that it wai
     const QVariantMap plain = watch.results().at(1);
     CHECK(plain.value(QStringLiteral("ok")).toBool());
     CHECK_FALSE(plain.value(QStringLiteral("consentRequired")).toBool());
+}
+
+TEST_CASE("R12: an install preview names every reason it cannot be installed, with a sentence for each code")
+{
+    ApplicationScope application;
+    const Fixture fixture;
+    {
+        AppSettings settings(fixture.data);
+        ExtensionHost host(settings, {fixture.user, {}});
+        host.start(false);
+        const std::string reserved = manifest("gamescrcpy.crt", "1.0.0", "CRT");
+        const fs::path folder = fixture.scratch / "package-reserved";
+        writeExtension(folder, reserved);
+        const fs::path archive = fixture.scratch / "reserved.gsext";
+        REQUIRE(gs::ext::packDirectory(folder, archive).empty());
+
+        const QVariantMap info = host.inspect(textOf(archive));
+        CHECK_FALSE(info.value(QStringLiteral("ok")).toBool());
+        const QVariantList problems = info.value(QStringLiteral("problems")).toList();
+        const auto found = std::ranges::find_if(problems, [](const QVariant& each) {
+            return each.toMap().value(QStringLiteral("code")).toString() == QStringLiteral("id-reserved");
+        });
+        REQUIRE(found != problems.end());
+        const QVariantMap problem = found->toMap();
+        CHECK(problem.value(QStringLiteral("severity")).toString() == "error");
+        CHECK(problem.value(QStringLiteral("path")).toString() == "$.id");
+        CHECK(problem.value(QStringLiteral("detail")).toString() == "gamescrcpy.crt");
+        CHECK_FALSE(problem.value(QStringLiteral("summary")).toString().isEmpty());
+        CHECK(problem.value(QStringLiteral("summary")).toString() !=
+              gs::app::ProblemText::unknownSummary());
+        CHECK_FALSE(problem.value(QStringLiteral("hint")).toString().isEmpty());
+    }
 }
 
 TEST_CASE("installing a package from a path runs in the background and reports the installed extension when it finishes")
