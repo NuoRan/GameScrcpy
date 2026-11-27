@@ -47,6 +47,17 @@ QtObject {
         return clearProblem
     }
 
+    function clearAllWithUndo() {
+        calls = calls.concat([{ call: "clearAllWithUndo" }])
+        problem = clearProblem
+        return clearProblem === "" ? ({ undo: "chats-1", count: recent.length, ids: [] }) : ({})
+    }
+
+    function undoClearAll(undoId) {
+        calls = calls.concat([{ call: "undoClearAll", undo: undoId }])
+        return ""
+    }
+
     function send(text, context) {
         calls = calls.concat([{ call: "send", text: text }])
         lastContext = context

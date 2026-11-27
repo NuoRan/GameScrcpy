@@ -18,6 +18,12 @@ QtObject {
     property var pageOverrides: ({})
     property var invalidOverrides: ({})
     property int hitCount: 0
+    property var restored: []
+
+    function restoreDefaults(paths, title) {
+        restored = restored.concat([{ paths: paths, title: title }])
+        return true
+    }
 
     function enterGlobal() {
         if (!scopedState)

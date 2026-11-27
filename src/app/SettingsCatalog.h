@@ -78,6 +78,7 @@ public:
     Q_INVOKABLE void enterGlobal();
     Q_INVOKABLE void enterDevice(const QString& id, const QString& name);
     Q_INVOKABLE bool restoreGroupDefaults(const QString& group, const QString& title);
+    Q_INVOKABLE bool restoreDefaults(const QStringList& paths, const QString& title);
     void retranslate();
     [[nodiscard]] const std::vector<SettingSearchEntry>& searchable() const noexcept { return m_searchable; }
 

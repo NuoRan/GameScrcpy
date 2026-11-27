@@ -518,6 +518,63 @@ bool SettingsCatalog::restoreGroupDefaults(const QString& group, const QString& 
     return true;
 }
 
+bool SettingsCatalog::restoreDefaults(const QStringList& paths, const QString& title)
+{
+    AppSettings* settings = AppSettings::instance();
+    if (settings == nullptr || paths.isEmpty()) {
+        return false;
+    }
+    QVariantMap before;
+    const QString device = m_scoped ? m_scopeDevice : QString();
+    if (!device.isEmpty()) {
+        const QVariantMap own = settings->overrides().value(device).toMap();
+        for (const QString& path : paths) {
+            if (own.contains(path)) {
+                before.insert(path, own.value(path));
+            }
+        }
+        if (before.isEmpty()) {
+            return false;
+        }
+        for (auto each = before.constBegin(); each != before.constEnd(); ++each) {
+            settings->resetDeviceValue(device, each.key());
+        }
+        if (UndoActions* undo = UndoActions::instance()) {
+            undo->record(QStringLiteral("restore-defaults"), tr("Restored the defaults of %1").arg(title),
+                         [settings, device, before] {
+                             settings->setDeviceValues(device, before);
+                             return QString{};
+                         });
+        }
+        return true;
+    }
+    QVariantMap defaults;
+    const QVariantMap values = settings->values();
+    for (const QString& path : paths) {
+        const QVariantMap info = m_entries.value(path).toMap();
+        if (info.isEmpty()) {
+            continue;
+        }
+        const QVariant now = values.value(path);
+        const QVariant fallback = info.value(QStringLiteral("defaultValue"));
+        if (now != fallback) {
+            before.insert(path, now);
+            defaults.insert(path, fallback);
+        }
+    }
+    if (before.isEmpty() || !settings->setValues(defaults)) {
+        return false;
+    }
+    if (UndoActions* undo = UndoActions::instance()) {
+        undo->record(QStringLiteral("restore-defaults"), tr("Restored the defaults of %1").arg(title),
+                     [settings, before] {
+                         settings->setValues(before);
+                         return QString{};
+                     });
+    }
+    return true;
+}
+
 void SettingsCatalog::refilter()
 {
     m_hits.clear();

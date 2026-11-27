@@ -395,11 +395,32 @@ Item {
                 iconName: "trash"
                 text: qsTr("Delete all conversations")
                 onTriggered: {
-                    const problem = AiChats.clearAll()
-                    if (problem !== "")
-                        notice.show(problem, "bad")
+                    const cleared = AiChats.clearAllWithUndo()
+                    if ((cleared.undo ?? "") === "") {
+                        if (AiChats.problem !== "")
+                            notice.show(AiChats.problem, "bad")
+                        return
+                    }
+                    undoNotice.undoId = cleared.undo
+                    undoNotice.text = qsTr("Deleted %n conversation(s)", "", cleared.count)
+                    undoNotice.open()
                 }
             }
+        }
+    }
+
+    Toast {
+        id: undoNotice
+
+        property string undoId
+
+        objectName: "aiClearedNotice"
+        iconName: "trash"
+        actionText: qsTr("Undo")
+        onActionTriggered: {
+            const problem = AiChats.undoClearAll(undoNotice.undoId)
+            if (problem !== "")
+                notice.show(problem, "bad")
         }
     }
 

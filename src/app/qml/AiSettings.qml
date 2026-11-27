@@ -182,21 +182,52 @@ Column {
                   : AiAssistant.modelsProblem !== "" ? AiAssistant.modelsProblem
                   : AiAssistant.models.length > 0 ? qsTr("%n model(s) available", "", AiAssistant.models.length) : ""
 
-            Select {
-                id: modelSelect
+            TextField {
+                id: modelField
 
-                readonly property var names: {
-                    const listed = Array.from(AiAssistant.models)
-                    return ai.modelName === "" || listed.indexOf(ai.modelName) >= 0 ? listed : [ai.modelName].concat(listed)
-                }
-
-                objectName: "aiModelSelect"
-                width: Theme.size.aiKeyField
-                model: modelSelect.names.map(name => AiAssistant.modelNames[name] ?? name)
-                currentIndex: modelSelect.names.indexOf(ai.modelName)
-                shownText: modelSelect.currentIndex < 0 ? qsTr("Choose a model") : ""
+                objectName: "aiModelField"
+                width: Theme.size.aiKeyField - modelChoices.width - Theme.space.xs
+                value: ai.modelName
+                placeholderText: qsTr("Type or choose a model")
                 Accessible.name: modelRow.title
-                onActivated: index => modelRow.commit(modelSelect.names[index])
+                onEdited: text => modelRow.commit(text.trim())
+            }
+
+            Button {
+                id: modelChoices
+
+                objectName: "aiModelChoices"
+                small: true
+                tone: "ghost"
+                iconName: "cd"
+                description: qsTr("Choose from the models the service offers")
+                toolTip: description
+                enabled: AiAssistant.models.length > 0
+                onClicked: modelsMenu.popup(modelField, 0, modelField.height + Theme.space.xs)
+
+                Menu {
+                    id: modelsMenu
+
+                    objectName: "aiModelMenu"
+
+                    Instantiator {
+                        model: AiAssistant.models
+
+                        delegate: MenuItem {
+                            id: modelItem
+
+                            required property string modelData
+
+                            text: AiAssistant.modelNames[modelItem.modelData] ?? modelItem.modelData
+                            checkable: true
+                            checked: modelItem.modelData === ai.modelName
+                            onTriggered: modelRow.commit(modelItem.modelData)
+                        }
+
+                        onObjectAdded: (index, object) => modelsMenu.insertItem(index, object as Item)
+                        onObjectRemoved: (index, object) => modelsMenu.removeItem(object as Item)
+                    }
+                }
             }
 
             Button {
@@ -411,11 +442,32 @@ Column {
                 text: qsTr("Delete all")
                 enabled: AiChats.recent.length > 0
                 onClicked: {
-                    const problem = AiChats.clearAll()
-                    if (problem !== "")
-                        notice.show(problem, "bad")
+                    const cleared = AiChats.clearAllWithUndo()
+                    if ((cleared.undo ?? "") === "") {
+                        if (AiChats.problem !== "")
+                            notice.show(AiChats.problem, "bad")
+                        return
+                    }
+                    undoNotice.undoId = cleared.undo
+                    undoNotice.text = qsTr("Deleted %n conversation(s)", "", cleared.count)
+                    undoNotice.open()
                 }
             }
+        }
+    }
+
+    Toast {
+        id: undoNotice
+
+        property string undoId
+
+        objectName: "aiClearedNotice"
+        iconName: "trash"
+        actionText: qsTr("Undo")
+        onActionTriggered: {
+            const problem = AiChats.undoClearAll(undoNotice.undoId)
+            if (problem !== "")
+                notice.show(problem, "bad")
         }
     }
 

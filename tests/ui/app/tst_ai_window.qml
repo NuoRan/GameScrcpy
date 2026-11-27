@@ -307,15 +307,16 @@ Item {
             verify(clear !== null)
             verify(clear.enabled)
             clear.clicked()
-            compare(AiChats.calls.filter(call => call.call === "clearAll").length, 1)
+            compare(AiChats.calls.filter(call => call.call === "clearAllWithUndo").length, 1)
             const notice = findChild(settings, "aiHistoryNotice")
             verify(notice !== null)
             tryVerify(() => notice.opened)
             compare(findChild(notice.contentItem, "message").text,
                     "The archive of the conversation could not be deleted")
+            AiChats.clearProblem = ""
         }
 
-        function test_R12_deletingAllThatWorksInTheSettingsCardShowsNothing() {
+        function test_R12_deletingAllThatWorksInTheSettingsCardOffersUndo() {
             AiChats.recent = [{ id: "a", title: "Kept", updated: new Date(), today: true }]
             const settings = settingsMaker.createObject(root)
             verify(settings !== null)
@@ -325,10 +326,17 @@ Item {
             verify(clear !== null)
             verify(clear.enabled)
             clear.clicked()
-            compare(AiChats.calls.filter(call => call.call === "clearAll").length, 1)
+            compare(AiChats.calls.filter(call => call.call === "clearAllWithUndo").length, 1)
             const notice = findChild(settings, "aiHistoryNotice")
             verify(notice !== null)
             verify(!notice.opened)
+            const undo = findChild(settings, "aiClearedNotice")
+            verify(undo !== null)
+            tryVerify(() => undo.opened)
+            compare(undo.actionDuration, Theme.motion.undoStay)
+            undo.actionTriggered()
+            compare(AiChats.calls.filter(call => call.call === "undoClearAll")[0].undo, "chats-1")
+            undo.close()
         }
     }
 }

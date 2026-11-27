@@ -103,3 +103,50 @@ TEST_CASE("R12: restoring a group with nothing changed does nothing and leaves n
     CHECK_FALSE(catalog.restoreGroupDefaults(QStringLiteral("video"), QStringLiteral("Mirroring & quality")));
     CHECK(undo.count() == 0);
 }
+
+TEST_CASE("R12: restoring the rows of one card leaves the other rows of its page alone and can be undone")
+{
+    const Application application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    UndoActions undo;
+    AppSettings settings({directory.path().toStdWString()});
+    SettingsCatalog catalog;
+
+    CHECK(settings.setValue(QStringLiteral("display.sharpness"), 40));
+    CHECK(settings.setValue(QStringLiteral("video.maxFps"), 30));
+    CHECK(catalog.restoreDefaults({QStringLiteral("display.sharpness")}, QStringLiteral("Picture")));
+    CHECK(settings.values().value(QStringLiteral("display.sharpness")).toInt() != 40);
+    CHECK(settings.values().value(QStringLiteral("video.maxFps")).toInt() == 30);
+
+    REQUIRE(undo.count() == 1);
+    const QVariantMap latest = undo.latest();
+    CHECK(latest.value(QStringLiteral("kind")).toString() == QStringLiteral("restore-defaults"));
+    CHECK(latest.value(QStringLiteral("text")).toString().contains(QStringLiteral("Picture")));
+    CHECK(undo.undo(latest.value(QStringLiteral("id")).toString()).isEmpty());
+    CHECK(settings.values().value(QStringLiteral("display.sharpness")).toInt() == 40);
+}
+
+TEST_CASE("R12: restoring the rows of one card of a phone forgets only those rows of the phone")
+{
+    const Application application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    UndoActions undo;
+    AppSettings settings({directory.path().toStdWString()});
+    SettingsCatalog catalog;
+
+    REQUIRE(settings.setDeviceValues(QStringLiteral("aid:1"),
+                                     {{QStringLiteral("display.sharpness"), 30},
+                                      {QStringLiteral("video.maxFps"), 30}}));
+    catalog.enterDevice(QStringLiteral("aid:1"), QStringLiteral("Pixel 8 Pro"));
+    CHECK(catalog.restoreDefaults({QStringLiteral("video.maxFps")}, QStringLiteral("Picture")));
+    const QVariantMap own = settings.overrides().value(QStringLiteral("aid:1")).toMap();
+    CHECK(own.contains(QStringLiteral("display.sharpness")));
+    CHECK_FALSE(own.contains(QStringLiteral("video.maxFps")));
+    CHECK_FALSE(catalog.restoreDefaults({QStringLiteral("video.maxFps")}, QStringLiteral("Picture")));
+
+    REQUIRE(undo.count() == 1);
+    CHECK(undo.undo(undo.latest().value(QStringLiteral("id")).toString()).isEmpty());
+    CHECK(settings.overrides().value(QStringLiteral("aid:1")).toMap().value(QStringLiteral("video.maxFps")).toInt() == 30);
+}

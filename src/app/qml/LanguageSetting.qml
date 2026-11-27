@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.App
 
@@ -16,7 +17,6 @@ SettingRow {
         const list = builtIn.concat(packs.map(pack => pack.locale))
         return current === "" || list.indexOf(current) >= 0 ? list : list.concat([current])
     }
-    readonly property bool listed: options.length > builtIn.length
 
     function titleOf(option: string): string {
         const pack = packs.find(item => item.locale === option)
@@ -36,23 +36,11 @@ SettingRow {
             : qsTr("The extension that added %1 is no longer installed, so the interface follows Windows.")
                   .arg(missing.name)
 
-    SegmentedControl {
-        id: segments
-
-        objectName: "languageSegments"
-        visible: !row.listed
-        model: row.builtIn.map(option => row.titleOf(option))
-        currentIndex: row.builtIn.indexOf(row.current)
-        Accessible.name: segments.currentIndex >= 0 ? segments.model[segments.currentIndex] : row.title
-        Accessible.description: row.title
-        onActivated: index => row.commit(row.builtIn[index])
-    }
-
     Select {
         id: select
 
         objectName: "languageSelect"
-        visible: row.listed
+        width: Theme.size.fieldWidth
         model: row.options.map(option => row.titleOf(option))
         currentIndex: row.options.indexOf(row.current)
         Accessible.name: select.displayText !== "" ? select.displayText : row.title

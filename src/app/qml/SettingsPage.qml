@@ -16,6 +16,9 @@ Item {
     property string current: "video"
     property var phone: ({})
     property string videoProblem
+    property bool searchOpen: false
+    readonly property bool narrow: page.Window.window !== null && page.Window.window.width < Theme.size.narrowWindow
+    readonly property string currentText: (page.navGroups.find(entry => entry.name === page.current) ?? {}).text ?? ""
     readonly property real titleReserve: scopeRow.visible ? scopeRow.width + Theme.space.lg : 0
     readonly property int nativeSide: phone.longSide ?? 0
     readonly property int phoneAndroid: phone.android ?? 0
@@ -72,6 +75,7 @@ Item {
 
     signal diagnosticsRequested()
     signal extensionWanted(string id)
+    signal globalSearchWanted(string text)
 
     function open(name: string) {
         search.clear()
@@ -350,30 +354,37 @@ Item {
     Item {
         id: nav
 
-        width: Theme.size.settingsNav
+        visible: !page.narrow
+        width: page.narrow ? 0 : Theme.size.settingsNav
         anchors.top: parent.top
         anchors.bottom: parent.bottom
 
         SearchField {
             id: search
 
-            x: Theme.space.md
-            y: Theme.space.lg + Theme.space.xxs
-            width: parent.width - 2 * Theme.space.md
+            parent: page.narrow ? narrowBar : nav
+            x: page.narrow ? narrowBar.width - width : Theme.space.md
+            y: page.narrow ? (narrowBar.height - height) / 2 : Theme.space.lg + Theme.space.xxs
+            width: page.narrow ? Math.min(Theme.size.fieldWidth, narrowBar.width - categoryButton.width - Theme.space.sm)
+                               : nav.width - 2 * Theme.space.md
+            visible: !page.narrow || page.searchOpen || text !== ""
             dense: true
             placeholderText: qsTr("Search settings")
             shortcut: searchCommand.shortcut
             Keys.onEscapePressed: clear()
             onTextChanged: SettingsCatalog.query = text
+            onActiveFocusChanged: {
+                if (!activeFocus && text === "")
+                    page.searchOpen = false
+            }
         }
 
         Column {
             id: groupColumn
 
-            anchors.top: search.bottom
-            anchors.topMargin: Theme.space.sm + Theme.space.xxs
-            x: search.x
-            width: search.width
+            x: Theme.space.md
+            y: Theme.space.lg + Theme.space.xxs + search.height + Theme.space.sm + Theme.space.xxs
+            width: nav.width - 2 * Theme.space.md
 
             Repeater {
                 id: groupList
@@ -431,6 +442,68 @@ Item {
     }
 
     Item {
+        id: narrowBar
+
+        objectName: "settingsNarrowBar"
+        visible: page.narrow
+        x: Theme.space.xl
+        y: Theme.space.md
+        width: page.width - 2 * Theme.space.xl
+        height: Theme.size.buttonSmall
+
+        Button {
+            id: categoryButton
+
+            objectName: "settingsCategory"
+            small: true
+            chevron: true
+            iconName: (page.navGroups.find(entry => entry.name === page.current) ?? {}).icon ?? ""
+            text: SettingsCatalog.searching ? qsTr("Search results") : page.currentText
+            Accessible.description: qsTr("Choose a settings group")
+            onClicked: categoryMenu.popup(categoryButton, 0, categoryButton.height + Theme.space.xs)
+
+            Menu {
+                id: categoryMenu
+
+                objectName: "settingsCategoryMenu"
+
+                Instantiator {
+                    model: page.navGroups.filter(entry => entry.label === undefined)
+
+                    delegate: MenuItem {
+                        id: categoryItem
+
+                        required property var modelData
+
+                        iconName: categoryItem.modelData.icon ?? ""
+                        text: categoryItem.modelData.text ?? ""
+                        checkable: true
+                        checked: page.current === categoryItem.modelData.name
+                        onTriggered: page.open(categoryItem.modelData.name)
+                    }
+
+                    onObjectAdded: (index, object) => categoryMenu.insertItem(index, object as Item)
+                    onObjectRemoved: (index, object) => categoryMenu.removeItem(object as Item)
+                }
+            }
+        }
+
+        Button {
+            objectName: "settingsSearchToggle"
+            anchors.right: parent.right
+            visible: !search.visible
+            small: true
+            tone: "ghost"
+            iconName: "search"
+            description: qsTr("Search settings")
+            onClicked: {
+                page.searchOpen = true
+                search.forceActiveFocus(Qt.MouseFocusReason)
+            }
+        }
+    }
+
+    Item {
         id: fadeMask
 
         anchors.fill: content
@@ -466,6 +539,7 @@ Item {
         anchors.left: nav.right
         anchors.right: parent.right
         anchors.top: parent.top
+        anchors.topMargin: page.narrow ? narrowBar.y + narrowBar.height : 0
         anchors.bottom: parent.bottom
         contentWidth: width
         contentHeight: sections.y + sections.implicitHeight + Theme.size.settingsBottom
@@ -521,9 +595,10 @@ Item {
         Column {
             id: sections
 
-            x: Theme.space.sm
-            y: Theme.size.settingsTop
-            width: Math.min(content.width - Theme.space.sm - Theme.size.settingsRight, Theme.size.settingsContent)
+            x: page.narrow ? Theme.space.xl : Theme.space.sm
+            y: page.narrow ? Theme.space.lg : Theme.size.settingsTop
+            width: page.narrow ? content.width - 2 * Theme.space.xl
+                               : Math.min(content.width - Theme.space.sm - Theme.size.settingsRight, Theme.size.settingsContent)
             spacing: Theme.space.md
 
             Column {
@@ -641,28 +716,107 @@ Item {
                         path: "video.displayId"
                         displays: page.phone.displays ?? []
                     }
-                    NumberSetting {
-                        objectName: "videoCropX"
-                        path: "video.cropX"
-                        unit: "px"
-                    }
-                    NumberSetting {
-                        objectName: "videoCropY"
-                        path: "video.cropY"
-                        unit: "px"
-                    }
-                    NumberSetting {
-                        objectName: "videoCropWidth"
-                        path: "video.cropWidth"
-                        unit: "px"
-                    }
-                    NumberSetting {
-                        objectName: "videoCropHeight"
-                        path: "video.cropHeight"
-                        unit: "px"
+                    SettingsRow {
+                        id: cropRow
+
+                        readonly property bool cropped: (cropWidth.value ?? 0) > 0 && (cropHeight.value ?? 0) > 0
+
+                        objectName: "videoCropRow"
+                        width: parent ? parent.width : implicitWidth
+                        visible: (!SettingsCatalog.searching
+                                  || ["video.cropX", "video.cropY", "video.cropWidth", "video.cropHeight"]
+                                         .some(path => SettingsCatalog.hits[path] === true))
+                                 && (SettingsCatalog.device === "" || (cropX.entry?.perDevice ?? false))
+                        title: qsTr("Only part of the screen")
+                        description: qsTr("Sends only the area you choose, such as the middle of a tablet screen.")
+                        note: cropRow.cropped
+                              ? qsTr("%1 × %2 from %3, %4").arg(cropWidth.value).arg(cropHeight.value)
+                                                          .arg(cropX.value ?? 0).arg(cropY.value ?? 0)
+                              : ""
+                        overridden: cropX.ownValue || cropY.ownValue || cropWidth.ownValue || cropHeight.ownValue
                         below: ProblemLine {
                             objectName: "cropProblem"
                             text: page.cropProblem
+                        }
+
+                        Button {
+                            objectName: "videoCropAdjust"
+                            tiny: true
+                            tone: "ghost"
+                            text: qsTr("Adjust the area…")
+                            onClicked: cropDialog.open()
+                        }
+
+                        Switch {
+                            objectName: "videoCropSwitch"
+                            checked: cropRow.cropped
+                            Accessible.name: cropRow.title
+                            onToggled: on => {
+                                if (on) {
+                                    cropDialog.open()
+                                    return
+                                }
+                                for (const row of [cropX, cropY, cropWidth, cropHeight])
+                                    row.commit(0)
+                            }
+                        }
+                    }
+                }
+
+                Dialog {
+                    id: cropDialog
+
+                    objectName: "videoCropDialog"
+                    iconName: "crop"
+                    tone: "teal"
+                    title: qsTr("Only part of the screen")
+                    subtitle: qsTr("In pixels of the phone screen; 0 sends the whole screen")
+                    acceptText: qsTr("Done")
+                    rejectText: ""
+                    alternativeText: cropRow.cropped ? qsTr("Whole screen") : ""
+                    onAlternativeChosen: {
+                        for (const row of [cropX, cropY, cropWidth, cropHeight])
+                            row.commit(0)
+                    }
+
+                    Column {
+                        width: parent.width
+
+                        NumberSetting {
+                            id: cropX
+
+                            objectName: "videoCropX"
+                            path: "video.cropX"
+                            unit: "px"
+                            searched: false
+                        }
+                        NumberSetting {
+                            id: cropY
+
+                            objectName: "videoCropY"
+                            path: "video.cropY"
+                            unit: "px"
+                            searched: false
+                        }
+                        NumberSetting {
+                            id: cropWidth
+
+                            objectName: "videoCropWidth"
+                            path: "video.cropWidth"
+                            unit: "px"
+                            searched: false
+                        }
+                        NumberSetting {
+                            id: cropHeight
+
+                            objectName: "videoCropHeight"
+                            path: "video.cropHeight"
+                            unit: "px"
+                            searched: false
+                            below: ProblemLine {
+                                objectName: "cropDialogProblem"
+                                text: page.cropProblem
+                            }
                         }
                     }
                 }
@@ -733,12 +887,34 @@ Item {
                     }
                     SegmentsSetting {
                         path: "display.toolbar"
+                        presets: ["pinned", "dwell", "shortcut"]
                         labels: ({ pinned: qsTr("Fixed"), dwell: qsTr("When the pointer rests at the top"),
                                    shortcut: qsTr("Shortcut only") })
                     }
                     SegmentsSetting {
                         path: "display.statusCapsule"
                         labels: ({ auto: qsTr("Automatic"), always: qsTr("Always shown"), hidden: qsTr("Hidden") })
+                    }
+                    SettingsRow {
+                        id: widgetsRow
+
+                        objectName: "capsuleWidgetsRow"
+                        readonly property var mirrors: DeviceManager.mirrors
+                        width: parent ? parent.width : implicitWidth
+                        visible: !SettingsCatalog.searching && SettingsCatalog.device === ""
+                        title: qsTr("Widgets on the capsule")
+                        note: widgetsRow.mirrors.length === 0
+                              ? qsTr("Open a mirror window, then choose More at the end of its toolbar.") : ""
+
+                        Button {
+                            objectName: "capsuleWidgetsEdit"
+                            tiny: true
+                            tone: "ghost"
+                            iconName: "ext"
+                            text: qsTr("Edit in the mirror window…")
+                            enabled: widgetsRow.mirrors.length > 0
+                            onClicked: MirrorRequests.openWidgetLibrary(widgetsRow.mirrors[0].serial)
+                        }
                     }
                     SelectSetting {
                         objectName: "closeWhileEditing"
@@ -833,6 +1009,14 @@ Item {
                         android: page.phoneAndroid
                         phoneName: SettingsCatalog.device !== "" ? SettingsCatalog.scopeDeviceName : ""
                     }
+                    SliderSetting {
+                        objectName: "audioDelay"
+                        path: "audio.delayMs"
+                        unit: "ms"
+                        step: 10
+                        marks: [0, 100, 200, 300, 400, 500]
+                        enabled: sound.value === true
+                    }
                     SelectSetting {
                         id: soundSource
 
@@ -847,14 +1031,6 @@ Item {
                         marks: [32, 64, 128, 256, 512]
                         enabled: sound.value === true
                     }
-                    SliderSetting {
-                        objectName: "audioDelay"
-                        path: "audio.delayMs"
-                        unit: "ms"
-                        step: 10
-                        marks: [0, 100, 200, 300, 400, 500]
-                        enabled: sound.value === true
-                    }
                 }
 
                 SpeechSettings {
@@ -867,47 +1043,6 @@ Item {
                 title: qsTr("Keys and controls")
                 titleReserve: page.titleReserve
                 shown: page.shows(name, true)
-
-                SettingCard {
-                    title: qsTr("Profiles")
-                    iconName: "layers"
-                    tone: "amber"
-
-                    SwitchSetting {
-                        path: "keymap.autoProfile"
-                    }
-                }
-
-                SettingCard {
-                    objectName: "phoneCursorCard"
-                    title: qsTr("GameScrcpy Companion on the phone")
-                    iconName: "mouse"
-                    tone: "lime"
-
-                    SwitchSetting {
-                        objectName: "phoneImeSwitch"
-                        path: "companion.ime"
-                    }
-                    SwitchSetting {
-                        objectName: "phoneHintsSwitch"
-                        path: "companion.hints"
-                    }
-                    SliderSetting {
-                        objectName: "phoneHintOpacity"
-                        path: "companion.hintOpacity"
-                        unit: "%"
-                        step: 5
-                        nested: true
-                    }
-                    SwitchSetting {
-                        objectName: "phoneCursorSwitch"
-                        path: "companion.cursor"
-                    }
-                    SwitchSetting {
-                        objectName: "phoneAutoConnectSwitch"
-                        path: "companion.autoConnect"
-                    }
-                }
 
                 SettingCard {
                     objectName: "pictureCard"
@@ -1090,6 +1225,47 @@ Item {
                         })
                     }
                 }
+
+                SettingCard {
+                    objectName: "phoneCursorCard"
+                    title: qsTr("Controls")
+                    iconName: "mouse"
+                    tone: "lime"
+
+                    SwitchSetting {
+                        objectName: "phoneCursorSwitch"
+                        path: "companion.cursor"
+                    }
+                    SwitchSetting {
+                        objectName: "phoneImeSwitch"
+                        path: "companion.ime"
+                    }
+                    SwitchSetting {
+                        objectName: "phoneHintsSwitch"
+                        path: "companion.hints"
+                    }
+                    SliderSetting {
+                        objectName: "phoneHintOpacity"
+                        path: "companion.hintOpacity"
+                        unit: "%"
+                        step: 5
+                        nested: true
+                    }
+                    SwitchSetting {
+                        objectName: "phoneAutoConnectSwitch"
+                        path: "companion.autoConnect"
+                    }
+                }
+
+                SettingCard {
+                    title: qsTr("Profiles")
+                    iconName: "layers"
+                    tone: "amber"
+
+                    SwitchSetting {
+                        path: "keymap.autoProfile"
+                    }
+                }
             }
 
             Section {
@@ -1116,17 +1292,17 @@ Item {
                 }
 
                 ShortcutCard {
-                    title: qsTr("Mirror window")
-                    iconName: "monplay"
-                    tone: "orange"
-                    device: true
-                }
-
-                ShortcutCard {
                     title: qsTr("Any window")
                     iconName: "globe"
                     tone: "azure"
                     device: false
+                }
+
+                ShortcutCard {
+                    title: qsTr("Mirror window")
+                    iconName: "monplay"
+                    tone: "orange"
+                    device: true
                 }
             }
 
@@ -1353,6 +1529,7 @@ Item {
 
                     ThemeSetting {
                         path: "appearance.theme"
+                        order: ["system", "dark", "light"]
                         labels: ({
                             dark: qsTr("Dark"),
                             light: qsTr("Light"),
@@ -1730,7 +1907,7 @@ Item {
                         tone: "ghost"
                         iconName: "search"
                         text: qsTr("Find it in the global search")
-                        onClicked: Commands.trigger("app.commandPalette")
+                        onClicked: page.globalSearchWanted(SettingsCatalog.query.trim())
                     }
 
                     Button {

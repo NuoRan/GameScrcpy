@@ -114,10 +114,13 @@ Column {
             title: qsTr("Author")
 
             Text {
+                objectName: "authorName"
                 textFormat: Text.PlainText
                 text: "NuoRan"
                 color: Theme.colors.textSecondary
                 font: Theme.type.text13.font
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
         }
 
@@ -125,7 +128,6 @@ Column {
             objectName: "licensesRow"
             width: parent ? parent.width : implicitWidth
             title: qsTr("Open-source licenses")
-            note: qsTr("%n component(s)", "", about.licenses.length)
 
             Button {
                 objectName: "licensesToggle"

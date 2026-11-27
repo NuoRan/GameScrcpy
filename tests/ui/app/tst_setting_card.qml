@@ -29,6 +29,23 @@ Item {
         }
     }
 
+    Component {
+        id: cardWithTwoRows
+
+        Source.SettingCard {
+            width: root.width
+            title: "Picture"
+
+            Source.SettingRow {
+                path: "test.row"
+            }
+
+            Source.SettingRow {
+                path: "test.other"
+            }
+        }
+    }
+
     TestCase {
         name: "SettingCard"
         when: windowShown
@@ -78,6 +95,30 @@ Item {
             SettingsCatalog.hits = ({ "test.row": true })
             tryVerify(() => card.visible)
             card.destroy()
+        }
+
+        function test_R12_restoringACardRestoresItsChangedRowsAsOneStepThatCanBeUndone() {
+            SettingsCatalog.restored = []
+            SettingsCatalog.entries = ({
+                "test.row": { title: "Row", description: "", defaultValue: 1 },
+                "test.other": { title: "Other", description: "", defaultValue: 5 }
+            })
+            AppSettings.values = ({ "test.row": 2, "test.other": 5 })
+            const card = cardWithTwoRows.createObject(root)
+            wait(0)
+            verify(card.restorable)
+            const restore = findChild(card, "restoreGroup")
+            verify(restore !== null)
+            tryVerify(() => restore.visible)
+            waitForItemPolished(restore)
+            mouseClick(restore)
+            compare(SettingsCatalog.restored.length, 1)
+            compare(SettingsCatalog.restored[0].paths, ["test.row"])
+            compare(SettingsCatalog.restored[0].title, "Picture")
+            compare(AppSettings.values["test.row"], 2)
+            card.destroy()
+            SettingsCatalog.entries = ({})
+            AppSettings.values = ({})
         }
     }
 }
