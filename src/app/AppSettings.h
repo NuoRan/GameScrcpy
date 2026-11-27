@@ -135,6 +135,10 @@ public:
     Q_INVOKABLE void markDisclaimerShown();
     [[nodiscard]] QStringList toursSeen() const;
     Q_INVOKABLE bool tourSeen(const QString& key) const;
+    Q_INVOKABLE bool tourChapterSeen(const QString& tour, const QString& chapter) const;
+    Q_INVOKABLE void markTourChapterSeen(const QString& tour, const QString& chapter);
+    Q_INVOKABLE void markTourChaptersSeen(const QString& tour);
+    Q_INVOKABLE void resetTourChapter(const QString& tour, const QString& chapter);
     Q_INVOKABLE void markTourSeen(const QString& key);
     Q_INVOKABLE void resetTour(const QString& key);
     Q_INVOKABLE void resetTours();
