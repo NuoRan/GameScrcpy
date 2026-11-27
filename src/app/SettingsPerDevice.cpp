@@ -141,20 +141,31 @@ std::vector<SoundPlace> soundPlaces(int androidVersion, SoundCapture capture)
     constexpr int kBothNeeds = 13;
     const bool unsupported = capture == SoundCapture::UnsupportedAndroid;
     const bool failed = capture == SoundCapture::Failed;
-    const auto reasonFor = [androidVersion, unsupported, failed](int needs) {
-        if (androidVersion > 0 && androidVersion < needs) {
-            return QCoreApplication::translate("Settings", "Android %1 or later is needed").arg(needs);
-        }
+    const bool known = androidVersion > 0 || capture == SoundCapture::Available;
+    const auto reasonFor = [androidVersion, unsupported, failed, known](int needs) {
         if (unsupported) {
             return QCoreApplication::translate("Settings", "Android 11 or later is needed");
         }
         if (failed) {
             return QCoreApplication::translate("Settings", "This phone cannot send its sound");
         }
+        if (androidVersion <= 0) {
+            if (!known) {
+                return QCoreApplication::translate("Settings", "Connect this phone to see whether it can");
+            }
+        } else if (androidVersion < needs) {
+            return QCoreApplication::translate("Settings", "Android %1 or later is needed").arg(needs);
+        }
         return QString{};
     };
     const auto available = [&](int needs) {
-        return !unsupported && !failed && (androidVersion <= 0 || androidVersion >= needs);
+        if (unsupported || failed) {
+            return false;
+        }
+        if (androidVersion <= 0) {
+            return known;
+        }
+        return androidVersion >= needs;
     };
     const bool computer = available(kComputerNeeds);
     const bool both = available(kBothNeeds);

@@ -327,9 +327,15 @@ TEST_CASE("R12: the sound places a phone offers follow its Android version and w
     CHECK(placeOf(thirteen, QStringLiteral("both")).reason.isEmpty());
 
     const std::vector<gs::app::SoundPlace> unknown = gs::app::soundPlaces(0, gs::app::SoundCapture::Unknown);
-    CHECK(placeOf(unknown, QStringLiteral("computer")).available);
-    CHECK(placeOf(unknown, QStringLiteral("both")).available);
-    CHECK(placeOf(unknown, QStringLiteral("both")).reason.isEmpty());
+    CHECK_FALSE(placeOf(unknown, QStringLiteral("computer")).available);
+    CHECK_FALSE(placeOf(unknown, QStringLiteral("both")).available);
+    CHECK_FALSE(placeOf(unknown, QStringLiteral("both")).reason.isEmpty());
+    CHECK(placeOf(unknown, QStringLiteral("phone")).available);
+
+    const std::vector<gs::app::SoundPlace> unscoped =
+        gs::app::soundPlaces(0, gs::app::SoundCapture::Available);
+    CHECK(placeOf(unscoped, QStringLiteral("computer")).available);
+    CHECK(placeOf(unscoped, QStringLiteral("both")).available);
 
     const std::vector<gs::app::SoundPlace> refused =
         gs::app::soundPlaces(14, gs::app::SoundCapture::UnsupportedAndroid);
