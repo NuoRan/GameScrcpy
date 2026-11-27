@@ -113,6 +113,7 @@ struct LogicSnippet {
 
 [[nodiscard]] LogicSnippet referenceSnippet(const QString& id);
 [[nodiscard]] QString localizedCheckMessage(const ScriptProblem& problem);
+void localizeProblem(ScriptProblem& problem);
 
 enum class OpeningStep : std::uint8_t { None, Reading, Compiling, Connecting };
 

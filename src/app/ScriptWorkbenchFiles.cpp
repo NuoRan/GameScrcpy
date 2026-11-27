@@ -361,11 +361,21 @@ LogicSnippet referenceSnippet(const QString& id)
     return {.text = head + QStringLiteral("\n});\n"), .caret = static_cast<int>(head.size())};
 }
 
+QString syntaxDetail(const QString& english)
+{
+    constexpr auto kPrefix = std::string_view{"syntax error: "};
+    const std::string text = english.toStdString();
+    if (!text.starts_with(kPrefix)) {
+        return english;
+    }
+    return QString::fromStdString(text.substr(kPrefix.size()));
+}
+
 QString localizedCheckMessage(const ScriptProblem& problem)
 {
     const QString& code = problem.code;
     if (code == QStringLiteral("GS0100")) {
-        return QCoreApplication::translate("ScriptCheck", "Syntax error: %1").arg(problem.message);
+        return QCoreApplication::translate("ScriptCheck", "Syntax error: %1").arg(syntaxDetail(problem.message));
     }
     if (!code.startsWith(u"GS")) {
         return problem.message;
@@ -377,6 +387,15 @@ QString localizedCheckMessage(const ScriptProblem& problem)
         return problem.message;
     }
     return ProblemText::of(text, problem.arguments).summary;
+}
+
+void localizeProblem(ScriptProblem& problem)
+{
+    const QString english = problem.message;
+    problem.message = localizedCheckMessage(problem);
+    if (problem.detail.isEmpty() && problem.message != english) {
+        problem.detail = english;
+    }
 }
 
 OpeningState openingStateOf(bool hasLogic, bool readDone, bool compiling, bool linked, const QString& phoneName,

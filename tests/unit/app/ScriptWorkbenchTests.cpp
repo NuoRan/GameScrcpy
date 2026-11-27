@@ -838,6 +838,85 @@ TEST_CASE("R12: the opening card ends when no phone is mirroring, and waits whil
     CHECK_FALSE(task.noPhone);
 }
 
+TEST_CASE("R12: a syntax problem says its English words only in the details, and the sentence is the translated one")
+{
+    ScriptProblem syntax;
+    syntax.code = QStringLiteral("GS0100");
+    syntax.message = QStringLiteral("syntax error: expected ','");
+    CHECK(gs::app::localizedCheckMessage(syntax) == QStringLiteral("Syntax error: expected ','"));
+
+    ScriptProblem plain;
+    plain.code = QStringLiteral("GS0100");
+    plain.message = QStringLiteral("expected ')'");
+    CHECK(gs::app::localizedCheckMessage(plain) == QStringLiteral("Syntax error: expected ')'"));
+
+    ScriptProblem colon;
+    colon.code = QStringLiteral("GS0100");
+    colon.message = QStringLiteral("syntax error: expected ':'");
+    CHECK(gs::app::localizedCheckMessage(colon) == QStringLiteral("Syntax error: expected ':'"));
+}
+
+TEST_CASE("R12: a compiler's own English words land in the details, not in the sentence shown")
+{
+    ScriptProblem syntax;
+    syntax.code = QStringLiteral("GS0100");
+    syntax.message = QStringLiteral("syntax error: expected ','");
+    const QString sentence = gs::app::localizedCheckMessage(syntax);
+    CHECK(sentence == QStringLiteral("Syntax error: expected ','"));
+    CHECK_FALSE(sentence.startsWith(QStringLiteral("syntax error")));
+
+    ScriptProblem compiler;
+    compiler.code = QStringLiteral("GS-CHECK-012");
+    compiler.arguments = {QStringLiteral("2"), QStringLiteral("tsc: unknown option")};
+    compiler.message = QStringLiteral("the TypeScript compiler failed (exit code 2): tsc: unknown option");
+    CHECK(gs::app::localizedCheckMessage(compiler).startsWith(
+        QStringLiteral("The TypeScript compiler failed (exit code 2)")));
+}
+
+TEST_CASE("R12: a rule problem is worded from its template and keeps the compiler's own words as the detail")
+{
+    ScriptProblem rule;
+    rule.code = QStringLiteral("bp.defaultActionNotFirst");
+    rule.message = QStringLiteral("Default Action must come right after its event");
+    rule.source = QStringLiteral("blueprint");
+    rule.graph = QStringLiteral("g1");
+    rule.node = QStringLiteral("n2");
+    gs::app::localizeProblem(rule);
+    CHECK(rule.message == QStringLiteral("Default Action must come right after its event"));
+    CHECK(rule.detail.isEmpty());
+    CHECK(rule.graph == QStringLiteral("g1"));
+    CHECK(rule.node == QStringLiteral("n2"));
+
+    ScriptProblem syntax;
+    syntax.code = QStringLiteral("GS0100");
+    syntax.message = QStringLiteral("syntax error: expected ','");
+    gs::app::localizeProblem(syntax);
+    CHECK(syntax.message == QStringLiteral("Syntax error: expected ','"));
+    CHECK(syntax.detail == QStringLiteral("syntax error: expected ','"));
+
+    ScriptProblem known;
+    known.code = QStringLiteral("GS-CHECK-004");
+    known.arguments = {QStringLiteral("library.ts")};
+    known.message = QStringLiteral("the file cannot be read");
+    gs::app::localizeProblem(known);
+    CHECK(known.message == QStringLiteral("library.ts cannot be read"));
+    CHECK(known.detail == QStringLiteral("the file cannot be read"));
+
+    ScriptProblem untouched;
+    untouched.code = QStringLiteral("TS2322");
+    untouched.message = QStringLiteral("Type 'string' is not assignable to type 'number'.");
+    gs::app::localizeProblem(untouched);
+    CHECK(untouched.message == QStringLiteral("Type 'string' is not assignable to type 'number'."));
+    CHECK(untouched.detail.isEmpty());
+
+    ScriptProblem kept;
+    kept.code = QStringLiteral("GS0100");
+    kept.message = QStringLiteral("syntax error: expected '}'");
+    kept.detail = QStringLiteral("already here");
+    gs::app::localizeProblem(kept);
+    CHECK(kept.detail == QStringLiteral("already here"));
+}
+
 TEST_CASE("R11: a check message is chosen by its code and arguments, so other words for it change nothing")
 {
     ScriptProblem file;

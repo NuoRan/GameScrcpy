@@ -77,6 +77,7 @@ public:
     {
         return labels().earlierNames(name);
     }
+    [[nodiscard]] std::string rule(std::string_view code) const override { return labels().rule(code); }
 
 private:
     [[nodiscard]] static const BlueprintLabels& labels()
