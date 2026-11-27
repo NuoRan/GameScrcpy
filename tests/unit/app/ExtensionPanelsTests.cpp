@@ -63,15 +63,6 @@ private:
     std::unique_ptr<QCoreApplication> m_app;
 };
 
-class IdleLane final : public LaneAccess
-{
-public:
-    void attach(std::shared_ptr<const gs::input::Profile>, std::shared_ptr<LaneObserver>) override {}
-    void detach(std::shared_ptr<LaneObserver>) override {}
-    void post(std::function<void(InputHost& host, gs::Microseconds now)>) override {}
-    [[nodiscard]] const ControlChannel* channel() const noexcept override { return nullptr; }
-};
-
 class Folder
 {
 public:
@@ -110,7 +101,7 @@ struct Logic {
                               .device = phone,
                               .serial = phone,
                               .extension = extension},
-                  std::make_shared<IdleLane>(), std::filesystem::path())
+                  std::make_shared<NoPhoneLane>(), std::filesystem::path())
     {
     }
 
