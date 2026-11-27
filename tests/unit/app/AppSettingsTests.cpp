@@ -1045,15 +1045,18 @@ TEST_CASE("R12: start at logon and the connection method are read back and saved
     CHECK(settings.values().value(QStringLiteral("connections.method")).toString() == QStringLiteral("wifiDirect"));
 }
 
-TEST_CASE("R12: a settings file that cannot be read leaves start at logon alone instead of turning it off")
+TEST_CASE("R12: a settings file from a newer GameScrcpy leaves start at logon alone instead of turning it off")
 {
     const TemporaryDirectory directory;
     writeFile(directory.path() / "settings.json", R"({"format": "gamescrcpy.settings", "version": 2})");
-    AppSettings settings(directory.path());
-    CHECK_FALSE(settings.settingsReadable());
-    CHECK_FALSE(settings.startAtLogon());
-
+    {
+        AppSettings settings(directory.path());
+        CHECK_FALSE(settings.settingsReadable());
+        CHECK_FALSE(settings.startAtLogon());
+    }
     const TemporaryDirectory fresh;
-    const AppSettings readable(fresh.path());
-    CHECK(readable.settingsReadable());
+    {
+        const AppSettings readable(fresh.path());
+        CHECK(readable.settingsReadable());
+    }
 }
