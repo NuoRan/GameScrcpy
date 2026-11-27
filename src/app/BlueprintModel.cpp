@@ -2013,6 +2013,7 @@ void BlueprintModel::afterHistoryStep()
     m_parsedText.clear();
     m_parseQueued = false;
     parse();
+    emit historyChanged();
 }
 
 QVariantList BlueprintModel::find(const QString& query)
