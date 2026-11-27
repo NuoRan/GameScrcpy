@@ -75,7 +75,7 @@ std::optional<TransportRoute> currentTransportRoute(std::optional<session::Trans
                                                     bool wirelessAdb)
 {
     const auto route = [](QString id, QString label) {
-        return std::optional<TransportRoute>(TransportRoute{std::move(id), std::move(label), true});
+        return std::optional<TransportRoute>(TransportRoute{std::move(id), std::move(label)});
     };
     if (used == session::TransportKind::WifiDirect) {
         return route(QStringLiteral("wifi-direct"), QCoreApplication::translate("Settings", "WiFi direct"));
@@ -139,22 +139,22 @@ std::vector<SoundPlace> soundPlaces(int androidVersion, SoundCapture capture)
 {
     constexpr int kComputerNeeds = 11;
     constexpr int kBothNeeds = 13;
-    const auto versionReason = [androidVersion](int needs) {
-        if (androidVersion <= 0 || androidVersion >= needs) {
-            return QString{};
-        }
-        return QCoreApplication::translate("Settings", "Android %1 or later is needed").arg(needs);
-    };
-    const QString refused = capture == SoundCapture::Failed
-                                ? QCoreApplication::translate("Settings", "This phone cannot send its sound")
-                                : QString{};
     const bool unsupported = capture == SoundCapture::UnsupportedAndroid;
     const bool failed = capture == SoundCapture::Failed;
+    const auto reasonFor = [androidVersion, unsupported, failed](int needs) {
+        if (androidVersion > 0 && androidVersion < needs) {
+            return QCoreApplication::translate("Settings", "Android %1 or later is needed").arg(needs);
+        }
+        if (unsupported) {
+            return QCoreApplication::translate("Settings", "Android 11 or later is needed");
+        }
+        if (failed) {
+            return QCoreApplication::translate("Settings", "This phone cannot send its sound");
+        }
+        return QString{};
+    };
     const auto available = [&](int needs) {
         return !unsupported && !failed && (androidVersion <= 0 || androidVersion >= needs);
-    };
-    const auto reasonFor = [&](int needs) {
-        return !refused.isEmpty() ? refused : versionReason(needs);
     };
     const bool computer = available(kComputerNeeds);
     const bool both = available(kBothNeeds);
@@ -178,7 +178,7 @@ QVariantMap soundPlaceFacts(int androidVersion, SoundCapture capture)
 {
     return {{QStringLiteral("android"), androidVersion},
             {QStringLiteral("capture"), toQString(soundCaptureName(capture))},
-                          {QStringLiteral("places"), soundPlaceList(androidVersion, capture)}};
+            {QStringLiteral("places"), soundPlaceList(androidVersion, capture)}};
 }
 
 QVariantMap overrideIndex(const settings::DeviceMap& devices,

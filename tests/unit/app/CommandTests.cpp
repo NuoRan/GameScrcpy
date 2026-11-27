@@ -688,6 +688,21 @@ TEST_CASE("R12: restoring a group with no changes does nothing and leaves no und
     CHECK_FALSE(commands.groupCustomized(true));
 }
 
+TEST_CASE("R12: restoring every default shortcut returns the entry the notice shows")
+{
+    FakeHost host;
+    Commands commands(host);
+    gs::app::UndoActions undo;
+    REQUIRE(commands.setShortcut(QStringLiteral("settings.search"), QStringLiteral("F11")).isEmpty());
+
+    const QVariantMap entry = commands.resetAllShortcuts();
+    CHECK(entry.value(QStringLiteral("text")).toString().contains(QStringLiteral("shortcuts")));
+    CHECK(entry.value(QStringLiteral("id")).toString() == undo.latest().value(QStringLiteral("id")).toString());
+    CHECK(undo.latest().value(QStringLiteral("kind")).toString() == QStringLiteral("reset-all-shortcuts"));
+
+    CHECK(commands.resetAllShortcuts().isEmpty());
+}
+
 TEST_CASE("R11: taking a shortcut from another command tells which commands lost theirs")
 {
     FakeHost host;

@@ -94,7 +94,7 @@ public:
     Q_INVOKABLE void resetShortcut(const QString& id);
     Q_INVOKABLE QVariantMap resetAllShortcuts();
     Q_INVOKABLE QVariantMap resetShortcutGroup(bool device, const QString& title);
-    [[nodiscard]] bool groupCustomized(bool device) const;
+    Q_INVOKABLE bool groupCustomized(bool device) const;
 
 public slots:
     void refresh();

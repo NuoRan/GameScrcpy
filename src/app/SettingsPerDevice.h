@@ -34,7 +34,6 @@ inline constexpr int kVideoSizeAlignment = 8;
 struct TransportRoute {
     QString id;
     QString label;
-    bool active = false;
 
     friend bool operator==(const TransportRoute&, const TransportRoute&) = default;
 };

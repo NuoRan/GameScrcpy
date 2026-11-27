@@ -460,62 +460,31 @@ bool SettingsCatalog::restoreGroupDefaults(const QString& group, const QString& 
     if (settings == nullptr || group.isEmpty()) {
         return false;
     }
+    QStringList paths;
     const QString device = m_scoped ? m_scopeDevice : QString();
     if (!device.isEmpty()) {
-        QVariantMap before;
-        QVariantMap own = settings->overrides().value(device).toMap();
+        const QVariantMap own = settings->overrides().value(device).toMap();
         for (auto each = own.constBegin(); each != own.constEnd(); ++each) {
             const QVariantMap entry = m_entries.value(each.key()).toMap();
             if (entry.value(QStringLiteral("page")).toString() == group) {
-                before.insert(each.key(), each.value());
+                paths.append(each.key());
             }
         }
-        if (before.isEmpty()) {
-            return false;
-        }
-        for (auto each = before.constBegin(); each != before.constEnd(); ++each) {
-            settings->resetDeviceValue(device, each.key());
-        }
-        if (UndoActions* undo = UndoActions::instance()) {
-            undo->record(QStringLiteral("restore-defaults"), tr("Restored the defaults of %1").arg(title),
-                         [settings, device, before] {
-                             settings->setDeviceValues(device, before);
-                             return QString{};
-                         });
-        }
-        return true;
-    }
-    QVariantMap before;
-    const QVariantMap values = settings->values();
-    for (const settings::Entry& shown : settings::catalog()) {
-        const QString path = toQString(shown.path);
-        const QVariantMap info = m_entries.value(path).toMap();
-        if (info.value(QStringLiteral("page")).toString() != group) {
-            continue;
-        }
-        const QVariant now = values.value(path);
-        if (now != info.value(QStringLiteral("defaultValue"))) {
-            before.insert(path, now);
+    } else {
+        const QVariantMap values = settings->values();
+        for (const settings::Entry& shown : settings::catalog()) {
+            const QString path = toQString(shown.path);
+            const QVariantMap info = m_entries.value(path).toMap();
+            if (info.value(QStringLiteral("page")).toString() != group) {
+                continue;
+            }
+            const QVariant now = values.value(path);
+            if (now != info.value(QStringLiteral("defaultValue"))) {
+                paths.append(path);
+            }
         }
     }
-    if (before.isEmpty()) {
-        return false;
-    }
-    QVariantMap defaults;
-    for (auto each = before.constBegin(); each != before.constEnd(); ++each) {
-        defaults.insert(each.key(), m_entries.value(each.key()).toMap().value(QStringLiteral("defaultValue")));
-    }
-    if (!settings->setValues(defaults)) {
-        return false;
-    }
-    if (UndoActions* undo = UndoActions::instance()) {
-        undo->record(QStringLiteral("restore-defaults"), tr("Restored the defaults of %1").arg(title),
-                     [settings, before] {
-                         settings->setValues(before);
-                         return QString{};
-                     });
-    }
-    return true;
+    return !restoreDefaults(paths, title).isEmpty();
 }
 
 QVariantMap SettingsCatalog::restoreDefaults(const QStringList& paths, const QString& title)
@@ -569,34 +538,40 @@ QVariantMap SettingsCatalog::restoreDefaults(const QStringList& paths, const QSt
     if (before.isEmpty()) {
         return {};
     }
-    for (auto each = before.constBegin(); each != before.constEnd(); ++each) {
-        const bool extension = each.key().startsWith(prefix);
-        const QVariant fallback = m_entries.value(each.key()).toMap().value(QStringLiteral("defaultValue"));
-        if (device.isEmpty()) {
-            if (extension) {
-                extensions->resetValue(each.key());
-            } else {
-                static_cast<void>(settings->setValue(each.key(), fallback));
-            }
-        } else if (extension) {
-            extensions->resetDeviceValue(device, each.key());
-        } else {
-            settings->resetDeviceValue(device, each.key());
-        }
-    }
     UndoActions* undo = UndoActions::instance();
     if (undo == nullptr) {
         return {};
     }
+    QVariantMap changed;
+    for (auto each = before.constBegin(); each != before.constEnd(); ++each) {
+        const QString path = each.key();
+        const bool extension = path.startsWith(prefix);
+        const QVariant fallback = m_entries.value(path).toMap().value(QStringLiteral("defaultValue"));
+        if (device.isEmpty()) {
+            if (extension) {
+                extensions->resetValue(path);
+            } else if (!settings->setValue(path, fallback)) {
+                continue;
+            }
+        } else if (extension) {
+            extensions->resetDeviceValue(device, path);
+        } else {
+            settings->resetDeviceValue(device, path);
+        }
+        changed.insert(path, each.value());
+    }
+    if (changed.isEmpty()) {
+        return {};
+    }
     const QString text = tr("Restored the defaults of %1").arg(title);
     const QString id = undo->record(
-        QStringLiteral("restore-defaults"), text, [before, device] {
+        QStringLiteral("restore-defaults"), text, [changed, device] {
             AppSettings* target = AppSettings::instance();
             ExtensionHost* host = ExtensionHost::instance();
             if (target == nullptr) {
                 return QString{};
             }
-            for (auto each = before.constBegin(); each != before.constEnd(); ++each) {
+            for (auto each = changed.constBegin(); each != changed.constEnd(); ++each) {
                 const QString path = each.key();
                 const bool extension = path.startsWith(QStringLiteral("ext:"));
                 if (extension) {
@@ -617,7 +592,7 @@ QVariantMap SettingsCatalog::restoreDefaults(const QStringList& paths, const QSt
             return QString{};
         });
     return {{QStringLiteral("id"), id}, {QStringLiteral("text"), text},
-            {QStringLiteral("count"), static_cast<int>(before.size())}};
+            {QStringLiteral("count"), static_cast<int>(changed.size())}};
 }
 
 void SettingsCatalog::refilter()
