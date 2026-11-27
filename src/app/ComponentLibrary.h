@@ -114,6 +114,7 @@ public:
 signals:
     void componentsChanged();
     void componentSaved(const QString& ref);
+    void componentRemoved(const QString& ref);
     void scanProblemChanged();
 
 private:

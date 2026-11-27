@@ -807,6 +807,7 @@ bool ComponentLibrary::remove(const QString& ref)
     } else if (!QFile::moveToTrash(folder)) {
         return false;
     }
+    emit componentRemoved(ref);
     reload();
     return true;
 }

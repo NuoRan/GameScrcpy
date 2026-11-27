@@ -1,13 +1,17 @@
 #include "ComponentLibrary.h"
 #include "Declarations.h"
+#include "Trash.h"
+#include "UndoActions.h"
 
 #include <gs/bp/Context.h>
 #include <gs/script/ApiFiles.h>
 
 #include <doctest/doctest.h>
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QObject>
@@ -701,6 +705,46 @@ TEST_CASE("R12: changing a blueprint component's name and description writes the
     REQUIRE(again != nullptr);
     CHECK(again->name == QStringLiteral("Renamed"));
     CHECK(again->description == QStringLiteral("Says so"));
+}
+
+TEST_CASE("R12: a deleted component goes to the program's trash and comes back to the component library")
+{
+    std::unique_ptr<QCoreApplication> application;
+    if (QCoreApplication::instance() == nullptr) {
+        static int argc = 1;
+        static char name[] = "test";
+        static char* argv[] = {name, nullptr};
+        application = std::make_unique<QCoreApplication>(argc, argv);
+    }
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const std::filesystem::path mine = pathOf(root) / "mine";
+    ComponentLibrary library(examplesFolder(), mine);
+    const QString made = library.add(QStringLiteral("Remove me"), {}, QStringLiteral("blueprint"));
+    REQUIRE_FALSE(made.isEmpty());
+    const QString folder = library.find(made)->folder;
+
+    gs::app::UndoActions undo;
+    gs::app::Trash trash(pathOf(root) / "trash", gs::app::Trash::kDefaultKeepDays, &undo);
+    library.setKeep([&trash](const QString& path, const QString& name, const QString& owner) {
+        return trash.keep(path, QStringLiteral("component"), name, owner).problem;
+    });
+
+    QStringList removed;
+    QObject::connect(&library, &ComponentLibrary::componentRemoved,
+                     [&removed](const QString& ref) { removed.append(ref); });
+
+    CHECK(library.remove(made));
+    CHECK(removed == QStringList{made});
+    CHECK(library.find(made) == nullptr);
+    CHECK_FALSE(QFileInfo::exists(folder));
+    REQUIRE(trash.count() == 1);
+    CHECK(trash.entries().front().kind == QStringLiteral("component"));
+
+    CHECK(undo.undo(undo.latest().value(QStringLiteral("id")).toString()).isEmpty());
+    library.reload();
+    CHECK(library.find(made) != nullptr);
+    CHECK(QFileInfo::exists(folder));
 }
 
 TEST_CASE("R10: the component details map has every component and keeps pace with the library")
