@@ -1,10 +1,195 @@
 #include "ProfileEditSession.h"
 
+#include "ProblemText.h"
 #include "ProfileLibrary.h"
 
+#include <QCoreApplication>
+
+#include <filesystem>
+#include <iterator>
 #include <utility>
 
 namespace gs::app {
+
+namespace {
+
+QVariantMap problemOf(const ProblemText::Message& message)
+{
+    QVariantMap outcome{{QStringLiteral("ok"), false},
+                        {QStringLiteral("code"), message.code},
+                        {QStringLiteral("problem"), message.summary}};
+    if (message.hasDetail()) {
+        outcome.insert(QStringLiteral("detail"), message.detail);
+    }
+    return outcome;
+}
+
+}
+
+ProfileEditSession* ProfileEditBook::session(const QString& id) const
+{
+    const auto found = m_entries.find(id);
+    if (found == m_entries.end() || found->second.session == nullptr) {
+        return nullptr;
+    }
+    return found->second.session.data();
+}
+
+QObject* ProfileEditBook::window(const ProfileEditSession& open) const
+{
+    for (const auto& entry : m_entries) {
+        if (entry.second.session == &open) {
+            return entry.second.window.data();
+        }
+    }
+    return nullptr;
+}
+
+ProfileEditSession* ProfileEditBook::open(const QString& id, const MakeSession& makeSession,
+                                          const MakeWindow& makeWindow, const Raise& bring)
+{
+    prune();
+    ProfileEditSession* editing = nullptr;
+    if (const auto found = m_entries.find(id); found != m_entries.end()) {
+        editing = found->second.session.data();
+    }
+    if (editing == nullptr) {
+        editing = makeSession ? makeSession() : nullptr;
+        if (editing == nullptr) {
+            return nullptr;
+        }
+        adopt(id, *editing);
+    }
+    const auto entry = m_entries.find(id);
+    if (entry == m_entries.end()) {
+        return editing;
+    }
+    QObject* shown = entry->second.window.data();
+    if (shown == nullptr && makeWindow) {
+        if (QObject* made = makeWindow(*editing); made != nullptr) {
+            attach(*editing, *made);
+            shown = made;
+        }
+    }
+    if (shown != nullptr && bring) {
+        bring(*shown);
+    }
+    return editing;
+}
+
+bool ProfileEditBook::close(const QString& id)
+{
+    const auto found = m_entries.find(id);
+    if (found == m_entries.end()) {
+        return false;
+    }
+    QObject* shown = found->second.window.data();
+    QPointer<ProfileEditSession> editing = found->second.session;
+    m_entries.erase(found);
+    if (shown != nullptr) {
+        shown->deleteLater();
+    }
+    if (editing != nullptr) {
+        editing->deleteLater();
+    }
+    return true;
+}
+
+void ProfileEditBook::adopt(const QString& id, ProfileEditSession& session)
+{
+    prune();
+    m_entries[id].session = &session;
+}
+
+void ProfileEditBook::attach(ProfileEditSession& session, QObject& window)
+{
+    for (auto& entry : m_entries) {
+        if (entry.second.session != &session) {
+            continue;
+        }
+        entry.second.window = &window;
+        QPointer<ProfileEditSession> open = &session;
+        QPointer<QObject> shown = &window;
+        connect(&window, &QObject::destroyed, this, [this, open] {
+            if (open == nullptr) {
+                return;
+            }
+            forget(*open);
+            open->deleteLater();
+        });
+        connect(&session, &QObject::destroyed, &window, [shown] {
+            if (shown != nullptr) {
+                shown->deleteLater();
+            }
+        });
+        return;
+    }
+}
+
+bool ProfileEditBook::rebind(ProfileEditSession& session, const QString& to)
+{
+    for (auto entry = m_entries.begin(); entry != m_entries.end(); ++entry) {
+        if (entry->second.session != &session) {
+            continue;
+        }
+        if (entry->first == to) {
+            return true;
+        }
+        const auto taken = m_entries.find(to);
+        if (taken != m_entries.end() && taken->second.session != nullptr) {
+            return false;
+        }
+        if (taken != m_entries.end()) {
+            m_entries.erase(taken);
+        }
+        ProfileEditSession* moved = entry->second.session;
+        QObject* window = entry->second.window.data();
+        m_entries.erase(entry);
+        m_entries[to] = Entry{.session = moved, .window = window};
+        return true;
+    }
+    return false;
+}
+
+void ProfileEditBook::forget(const ProfileEditSession& session)
+{
+    for (auto entry = m_entries.begin(); entry != m_entries.end(); ++entry) {
+        if (entry->second.session == &session) {
+            m_entries.erase(entry);
+            return;
+        }
+    }
+}
+
+std::vector<ProfileEditSession*> ProfileEditBook::sessions() const
+{
+    std::vector<ProfileEditSession*> open;
+    open.reserve(m_entries.size());
+    for (const auto& entry : m_entries) {
+        if (entry.second.session != nullptr) {
+            open.push_back(entry.second.session.data());
+        }
+    }
+    return open;
+}
+
+std::size_t ProfileEditBook::size() const
+{
+    std::size_t live = 0;
+    for (const auto& entry : m_entries) {
+        if (entry.second.session != nullptr) {
+            ++live;
+        }
+    }
+    return live;
+}
+
+void ProfileEditBook::prune()
+{
+    for (auto entry = m_entries.begin(); entry != m_entries.end();) {
+        entry = entry->second.session == nullptr ? m_entries.erase(entry) : std::next(entry);
+    }
+}
 
 ProfileEditSession::ProfileEditSession(ProfileLibrary& library, ProfileEditor* editor, QString profileId,
                                        QString gamePackage, Apply apply, QObject* parent)
@@ -42,6 +227,39 @@ ProfileEditSession::~ProfileEditSession() = default;
 void ProfileEditSession::setLogicOpener(OpenLogic open)
 {
     m_openLogic = std::move(open);
+}
+
+void ProfileEditSession::bindLogic()
+{
+    if (m_editor == nullptr) {
+        return;
+    }
+    const ProfileEntry* entry = m_library.find(m_profileId);
+    if (entry == nullptr) {
+        return;
+    }
+    const QString shown = entry->name;
+    const QString folder = entry->folder.empty() ? QString() : QString::fromStdWString(entry->folder.wstring());
+    const QString blocked =
+        entry->readOnly()
+            ? QCoreApplication::translate("gs::app::DeviceManager",
+                                          "%1 comes with an extension and cannot have its own logic. Copy it to your "
+                                          "profiles first")
+                  .arg(shown)
+            : QString();
+    ProfileLibrary* library = &m_library;
+    const QString id = m_profileId;
+    m_editor->setLogic(folder, blocked, [library, id, shown](QString& problem) -> QString {
+        const QString made = library->ensureFolder(id);
+        if (made.isEmpty()) {
+            problem = library->lastWriteBusy()
+                          ? QCoreApplication::translate("gs::app::DeviceManager",
+                                                        "Not saved: another program is using the file")
+                          : QCoreApplication::translate("gs::app::DeviceManager", "The logic of %1 cannot be opened")
+                                .arg(shown);
+        }
+        return made;
+    });
 }
 
 QString ProfileEditSession::profileName() const
@@ -112,6 +330,68 @@ bool ProfileEditSession::save()
     emit saved();
     emit changed();
     return true;
+}
+
+QVariantMap ProfileEditSession::saveAs(const QString& name)
+{
+    if (m_editor == nullptr) {
+        const QVariantMap outcome = problemOf(ProblemText::of("profile.save-as-failed"));
+        emit problem(outcome.value(QStringLiteral("problem")).toString());
+        return outcome;
+    }
+    const QString title = name.trimmed();
+    if (title.isEmpty()) {
+        const QVariantMap outcome = problemOf(ProblemText::of("profile.save-as-unnamed"));
+        emit problem(outcome.value(QStringLiteral("problem")).toString());
+        return outcome;
+    }
+    const ProfileEntry* found = m_library.find(m_profileId);
+    if (found == nullptr) {
+        const QVariantMap outcome = problemOf(ProblemText::of("profile.save-as-failed"));
+        emit problem(outcome.value(QStringLiteral("problem")).toString());
+        return outcome;
+    }
+    const ProfileEntry source = *found;
+    const bool asFolder = !source.folder.empty() || !source.extensionFolder.empty() ||
+                          m_editor->unsavedSummary().value(QStringLiteral("logicFiles")).toInt() > 0;
+    const QString id = m_library.writeCopy(
+        source, m_editor->profile(), title, QString(),
+        [this](const std::filesystem::path& folder, bool& busy) {
+            if (m_editor == nullptr) {
+                return false;
+            }
+            const QVariantMap moved = m_editor->saveUnsavedLogicInto(QString::fromStdWString(folder.wstring()));
+            busy = moved.value(QStringLiteral("busy")).toBool();
+            return moved.value(QStringLiteral("ok")).toBool();
+        },
+        asFolder);
+    if (id.isEmpty()) {
+        const QVariantMap outcome =
+            problemOf(ProblemText::of(m_library.lastWriteBusy() ? "profile.save-as-busy" : "profile.save-as-failed"));
+        emit problem(outcome.value(QStringLiteral("problem")).toString());
+        return outcome;
+    }
+    const ProfileEntry* entry = m_library.find(id);
+    const QString shown = entry != nullptr ? entry->name : title;
+    const bool logicWasShown = m_editor->logicShown();
+    if (QObject* old = m_editor->logic(); old != nullptr) {
+        m_editor->attachLogic(nullptr);
+        delete old;
+    }
+    m_editor->markSavedAs(shown);
+    const QString previous = m_profileId;
+    m_profileId = id;
+    bindLogic();
+    if (logicWasShown) {
+        m_editor->showLogic(true);
+    }
+    emit profileIdChanged();
+    emit savedAs(shown);
+    emit changed();
+    return {{QStringLiteral("ok"), true},
+            {QStringLiteral("id"), id},
+            {QStringLiteral("name"), shown},
+            {QStringLiteral("previousId"), previous}};
 }
 
 bool ProfileEditSession::applyTo(const QString& serial)

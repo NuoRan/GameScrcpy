@@ -24,6 +24,7 @@
 #include "PictureTouch.h"
 #include "ProblemText.h"
 #include "ProfileApply.h"
+#include "ProfileEditSession.h"
 #include "ProvidedDevice.h"
 #include "ScriptWorkbenchConsole.h"
 #include "ScreenshotWaits.h"
@@ -147,7 +148,6 @@ class TouchBoxSession;
 class KeymapBackgrounds;
 class GameStills;
 class RecordingListModel;
-class ProfileEditSession;
 struct StoredBackground;
 struct DevicePresentation;
 struct MediaSourceDevice;
@@ -347,6 +347,7 @@ public:
     Q_INVOKABLE void finishEditing(const QString& serial, bool save);
     Q_INVOKABLE bool editProfile(const QString& serial, const QString& id);
     Q_INVOKABLE gs::app::ProfileEditSession* editProfileAlone(const QString& id);
+    Q_INVOKABLE bool openProfileEditor(const QString& id);
     bool editProfileIn(const QString& serial, const QString& id, QString* problem);
     Q_INVOKABLE bool openDraftPreview(const QString& target);
     Q_INVOKABLE void applyDraftPreview(const QString& serial);
@@ -797,6 +798,9 @@ private:
     void writeClipboardFor(const QString& serial, ScriptRuntime& runtime, quint64 request, const QString& text);
     void phoneClipboardRead(SessionController* controller, bool ok, const QString& text);
     [[nodiscard]] QString logicFolderOf(const Row& row) const;
+    [[nodiscard]] ProfileEditSession* makeEditSession(const QString& id);
+    void raiseEditWindow(QObject& window);
+    QObject* createEditWindow(gs::app::ProfileEditSession& session);
     ScriptWorkbench* openWorkbench(const QString& folder, const QString& name,
                                    const std::function<void(ScriptWorkbench&)>& prepare = {});
     bool showLogicIn(const QString& serial, const QString& id, QString* problem = nullptr);
@@ -1137,7 +1141,7 @@ private:
     std::unique_ptr<KeymapBackgrounds> m_backgrounds;
     std::unique_ptr<GameStills> m_stills;
     std::map<QString, RecordingListModel*> m_recordingLists;
-    std::map<QString, ProfileEditSession*> m_editSessions;
+    gs::app::ProfileEditBook m_editWindows;
     int m_publishedDevices = -1;
     int m_publishedMirroring = -1;
     QStringList m_publishedOnline;

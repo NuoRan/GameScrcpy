@@ -53,6 +53,7 @@ constexpr std::size_t kMostTaskJsonBytes = std::size_t{1} << 16;
 constexpr qint64 kMostKeyFileBytes = qint64{1} << 22;
 constexpr int kMostTreeDepth = 12;
 constexpr qsizetype kMostWatchedFolders = 256;
+constexpr std::string_view kBom = "\xEF\xBB\xBF";
 
 constexpr auto kCodeSuffixes = std::to_array<std::u16string_view>({u"ts", u"mts", u"cts", u"js", u"mjs", u"cjs"});
 constexpr auto kImageSuffixes = std::to_array<std::u16string_view>({u"png", u"jpg", u"jpeg", u"bmp", u"gif", u"webp"});
@@ -1091,10 +1092,40 @@ NewFileWrite writeNewFile(const QString& folder, const QString& path, const QStr
     if (!QDir().mkpath(QFileInfo(file).absolutePath())) {
         return NewFileWrite::Failed;
     }
-    if (const std::error_code error = platform::writeFileAtomically(toPath(file), contents.toStdString()); error) {
-        return platform::fileBusy(error) ? NewFileWrite::Busy : NewFileWrite::Failed;
+    switch (writeTextFile(file, contents, false, false)) {
+    case TextWrite::Written:
+        return NewFileWrite::Written;
+    case TextWrite::Busy:
+        return NewFileWrite::Busy;
+    case TextWrite::Failed:
+        break;
     }
-    return NewFileWrite::Written;
+    return NewFileWrite::Failed;
+}
+
+QByteArray encodedText(const QString& text, bool crlf, bool bom)
+{
+    QString written = text;
+    if (crlf) {
+        written.replace(u'\n', QStringLiteral("\r\n"));
+    }
+    QByteArray bytes = written.toUtf8();
+    if (bom) {
+        bytes.prepend(QByteArray(kBom.data(), static_cast<qsizetype>(kBom.size())));
+    }
+    return bytes;
+}
+
+TextWrite writeTextFile(const QString& file, const QString& text, bool crlf, bool bom)
+{
+    const QByteArray bytes = encodedText(text, crlf, bom);
+    if (const std::error_code error =
+            platform::writeFileAtomically(toPath(file), std::string_view(bytes.constData(),
+                                                                       static_cast<std::size_t>(bytes.size())));
+        error) {
+        return platform::fileBusy(error) ? TextWrite::Busy : TextWrite::Failed;
+    }
+    return TextWrite::Written;
 }
 
 }

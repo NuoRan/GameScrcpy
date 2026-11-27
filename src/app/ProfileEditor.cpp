@@ -1524,6 +1524,20 @@ QStringList ProfileEditor::unsavedLogicFiles() const
     return files;
 }
 
+QVariantMap ProfileEditor::saveUnsavedLogicInto(const QString& folder) const
+{
+    QVariantMap moved{{QStringLiteral("ok"), true}, {QStringLiteral("busy"), false}};
+    QObject* bench = m_logic.data();
+    if (bench == nullptr || unsavedLogicFiles().isEmpty()) {
+        return moved;
+    }
+    if (!QMetaObject::invokeMethod(bench, "saveUnsavedInto", Qt::DirectConnection, Q_RETURN_ARG(QVariantMap, moved),
+                                   Q_ARG(QString, folder))) {
+        moved = {{QStringLiteral("ok"), false}, {QStringLiteral("busy"), false}};
+    }
+    return moved;
+}
+
 void ProfileEditor::rememberGone(const QString& id, const QString& name)
 {
     QObject* bench = m_logic.data();

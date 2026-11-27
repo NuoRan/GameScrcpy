@@ -114,6 +114,7 @@ public:
 
     [[nodiscard]] bool load(QString& problem);
     [[nodiscard]] bool save(bool& busy);
+    [[nodiscard]] bool saveInto(const QString& folder, bool& busy) const;
     void whenDefault(std::function<bool(const QString& text)> isDefault);
     bool checkDisk();
     void setProblems(std::vector<ScriptProblem> problems);
@@ -303,6 +304,7 @@ public:
     [[nodiscard]] QString checkNotice() const { return m_checkNotice; }
     [[nodiscard]] QVariantMap references() const { return m_references; }
     [[nodiscard]] Q_INVOKABLE QStringList unsavedFiles() const;
+    [[nodiscard]] Q_INVOKABLE QVariantMap saveUnsavedInto(const QString& folder) const;
     [[nodiscard]] Q_INVOKABLE QVariantMap openScriptTexts() const;
     void showReferences(const QString& name);
     [[nodiscard]] QVariantList phones() const { return m_phoneList; }
