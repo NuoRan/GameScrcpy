@@ -7554,6 +7554,7 @@ QString DeviceManager::launchTask(const QString& id, const QString& serial, int 
     if (m_records != nullptr) {
         run->record = m_records->begin(id, entry->name, serial, row.name(), run->started.toMSecsSinceEpoch());
     }
+    source.recordSteps = !run->record.isEmpty();
     run->runtime = std::make_unique<ScriptRuntime>(
         std::move(source),
         std::make_shared<TaskLane>(std::make_shared<ControllerLane>(*m_input, row.serial, channel)), m_scriptStore);
@@ -7564,7 +7565,6 @@ QString DeviceManager::launchTask(const QString& id, const QString& serial, int 
     run->runtime->setFocused(row.focused);
     const auto [profileId, profileShown] = profileInfoOf(row);
     run->runtime->setProfileFact(profileId, profileShown);
-    run->runtime->setRecordSteps(m_records != nullptr && !run->record.isEmpty());
     wireTask(*run);
     qInfo("task %s on %s: started", qUtf8Printable(run->name), qUtf8Printable(run->phone));
     m_taskRuns.push_back(std::move(run));
@@ -7870,24 +7870,34 @@ void DeviceManager::clearTaskHistory()
     if (m_taskHistory.isEmpty() && (m_records == nullptr || m_records->runs()->count() == 0)) {
         return;
     }
+    std::optional<TaskRecordsClear> kept;
+    if (m_records != nullptr) {
+        kept = m_records->keepRuns({});
+        if (!kept->ok()) {
+            qWarning("the task run records cannot be cleared: %s", qUtf8Printable(kept->problem));
+            notifyMain(tr("The run records could not be cleared"), kept->problem);
+            return;
+        }
+    }
     const QVariantList before = m_taskHistory;
     m_taskHistory.clear();
     if (m_tasks != nullptr) {
         m_tasks->saveHistory(m_taskHistory);
     }
-    if (m_records != nullptr) {
-        static_cast<void>(m_records->clearAll());
-    }
     emit taskRunsChanged();
     if (UndoActions* undo = UndoActions::instance()) {
-        undo->record(QStringLiteral("clear-task-history"), tr("Cleared the recent runs"), [this, before] {
-            m_taskHistory = before;
-            if (m_tasks != nullptr) {
-                m_tasks->saveHistory(m_taskHistory);
-            }
-            emit taskRunsChanged();
-            return QString{};
-        });
+        undo->record(QStringLiteral("clear-task-history"), tr("Cleared the recent runs"),
+                     [this, before, kept = std::move(kept)] {
+                         m_taskHistory = before;
+                         if (m_tasks != nullptr) {
+                             m_tasks->saveHistory(m_taskHistory);
+                         }
+                         emit taskRunsChanged();
+                         if (!kept.has_value() || m_records == nullptr) {
+                             return QString{};
+                         }
+                         return m_records->restoreRuns(*kept);
+                     });
     }
 }
 

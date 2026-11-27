@@ -23,6 +23,8 @@ class QQmlEngine;
 
 namespace gs::app {
 
+class Trash;
+
 struct TaskRunStep {
     QString name;
     QString file;
@@ -63,6 +65,15 @@ struct TaskRetention {
     QString mode = QStringLiteral("days");
     int days = 30;
     int count = 100;
+};
+
+struct TaskRecordsClear {
+    QStringList trashIds;
+    std::vector<TaskRunRecord> legacy;
+    QString problem;
+
+    [[nodiscard]] bool ok() const noexcept { return problem.isEmpty(); }
+    [[nodiscard]] bool empty() const noexcept { return trashIds.isEmpty() && legacy.empty(); }
 };
 
 class TaskRunRecordsModel final : public QAbstractListModel
@@ -176,6 +187,8 @@ public:
     static TaskRecords* create(QQmlEngine* qmlEngine, QJSEngine* jsEngine);
     [[nodiscard]] static TaskRecords* instance() noexcept;
 
+    void setTrash(Trash* trash);
+
     [[nodiscard]] TaskRunRecordsModel* runs() { return &m_runsModel; }
     [[nodiscard]] TaskStepsModel* steps() { return &m_stepsModel; }
     [[nodiscard]] QString keepProblem() const { return m_keepProblem; }
@@ -201,6 +214,9 @@ public:
     Q_INVOKABLE bool clearAll();
     Q_INVOKABLE void openRun(const QString& runId);
     Q_INVOKABLE QVariantMap summaryOf(const QString& runId) const;
+
+    [[nodiscard]] TaskRecordsClear keepRuns(const QString& task);
+    [[nodiscard]] QString restoreRuns(const TaskRecordsClear& kept);
 
     void addLegacy(const QVariantList& history);
 
@@ -229,6 +245,7 @@ private:
     std::vector<Summary> m_runs;
     std::set<QString> m_live;
     quint64 m_lastRun = 0;
+    Trash* m_trash = nullptr;
     TaskRunRecordsModel m_runsModel;
     TaskStepsModel m_stepsModel;
 };

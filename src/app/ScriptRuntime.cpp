@@ -1224,7 +1224,7 @@ public:
         , m_deviceKey(source.deviceKey.isEmpty() ? source.device : source.deviceKey)
         , m_task(source.task)
         , m_taskParams(source.task ? source.taskParams : std::string("null"))
-        , m_recordSteps(source.task && runtime.m_recordSteps)
+        , m_recordSteps(source.task && source.recordSteps)
         , m_gestureScope(source.gestureScope)
         , m_profile(source.profile)
         , m_caller(runtime.m_caller)
@@ -3134,15 +3134,6 @@ void ScriptRuntime::setDebugging(bool on)
     reload();
 }
 
-void ScriptRuntime::setRecordSteps(bool on)
-{
-    if (on == m_recordSteps) {
-        return;
-    }
-    m_recordSteps = on;
-    reload();
-}
-
 void ScriptRuntime::setBreakpoints(const QStringList& places)
 {
     m_breakpoints = places;
@@ -3223,9 +3214,9 @@ void ScriptRuntime::load()
         source.permissions = m_source.permissions;
         source.phone = m_lane->channel() != nullptr;
     }
-    if (m_debugging || m_recordSteps) {
-        source.transform = [named = m_recordSteps](const std::string& module, const std::string& code,
-                                                   std::string& problem) {
+    if (m_debugging || m_source.recordSteps) {
+        source.transform = [named = m_source.recordSteps](const std::string& module, const std::string& code,
+                                                          std::string& problem) {
             return instrumentModule(module, code, problem, named);
         };
     }

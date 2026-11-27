@@ -94,6 +94,7 @@ struct LogicSource {
     QString serial;
     std::shared_ptr<media::FrameSnapshots> snapshots;
     bool task = false;
+    bool recordSteps = false;
     std::string taskParams = "null";
     std::string taskHandler = "default";
     std::uint64_t gestureScope = 0;
@@ -170,7 +171,6 @@ public:
     void reload();
     void setDebugging(bool on);
     [[nodiscard]] bool debugging() const noexcept { return m_debugging; }
-    void setRecordSteps(bool on);
     void setBreakpoints(const QStringList& places);
     void resumeDebug(quint64 pause, int mode);
     void answer(quint64 request, const QString& json);
@@ -250,7 +250,6 @@ private:
     QString m_lastError;
     QString m_shownError;
     bool m_sandboxed = false;
-    bool m_recordSteps = false;
 };
 
 }
