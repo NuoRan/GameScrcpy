@@ -425,6 +425,7 @@ public:
     Q_INVOKABLE QString mainWindowCloseAction();
     Q_INVOKABLE bool keepRunningInTray();
     Q_INVOKABLE void quitFromMainWindow();
+    Q_INVOKABLE void startHiddenInTray();
     Q_INVOKABLE bool rememberCloseChoice(const QString& choice);
     Q_INVOKABLE QVariantList trayEntries();
     Q_INVOKABLE void chooseTrayEntry(const QVariantMap& entry);
@@ -598,6 +599,7 @@ private:
     platform::TrayNotice& tray();
     void refreshTrayTip();
     void prepareTray();
+    void applyAutostart();
 
     struct PushedSync {
         std::shared_ptr<ControlChannel> channel;
@@ -1103,6 +1105,7 @@ private:
     std::vector<ScheduledStart> m_scheduledStarts;
     QTimer m_scheduleClock;
     bool m_trayNoticeShown = false;
+    bool m_autostartOn = false;
     bool m_quitting = false;
     QuitStage m_quitStage = QuitStage::Running;
     std::unique_ptr<UsbPhoneWatcher> m_usb;

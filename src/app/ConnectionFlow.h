@@ -88,6 +88,7 @@ struct LastConnection {
 };
 
 [[nodiscard]] settings::LinkWay linkWayOf(std::optional<session::TransportKind> kind, bool wirelessSerial);
+[[nodiscard]] session::TransportChoice connectionMethodFor(settings::ConnectionMethod method, bool wireless) noexcept;
 [[nodiscard]] bool rememberConnected(settings::DeviceSettings& device, settings::LinkWay way, const QString& address,
                                      std::int64_t at);
 

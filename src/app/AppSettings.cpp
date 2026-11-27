@@ -711,6 +711,11 @@ bool AppSettings::autoConnectLast() const
     return m_file.document().connections.autoConnectLast;
 }
 
+bool AppSettings::startAtLogon() const
+{
+    return m_file.document().tray.startAtLogon;
+}
+
 QString AppSettings::lastPhone() const
 {
     return QString::fromStdString(m_file.document().connections.lastPhone);

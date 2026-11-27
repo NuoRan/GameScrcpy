@@ -498,6 +498,10 @@ int main(int argc, char* argv[])
     parser.addOption(dumpItems);
     const QCommandLineOption safeMode(u"safe-mode"_s, u"Start without loading any extension."_s);
     parser.addOption(safeMode);
+    const QCommandLineOption startHidden(
+        u"start-hidden"_s,
+        u"Start in the notification area, with no main window; the login entry uses this."_s);
+    parser.addOption(startHidden);
     const QCommandLineOption demoDevice(u"demo-device"_s,
                                         u"Add a demo device that plays the given recording in a loop; give it again "
                                         u"for each further demo device."_s,
@@ -1052,6 +1056,13 @@ int main(int argc, char* argv[])
     }
     if (auto* hub = engine.rootObjects().isEmpty() ? nullptr
                                                    : qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst())) {
+        if (parser.isSet(startHidden)) {
+            devices.startHiddenInTray();
+            hub->setProperty("visible", false);
+            if (hub->isVisible()) {
+                qWarning("the main window stays open: it could not be hidden for the login entry");
+            }
+        }
         if (parser.isSet(smokeTest)) {
             QObject::connect(hub, &QQuickWindow::frameSwapped, &app,
                              [] { QCoreApplication::exit(SmokeWatch::problems() == 0 ? EXIT_SUCCESS : EXIT_FAILURE); },

@@ -265,6 +265,19 @@ TEST_CASE("R12: the way a session went is the way the record keeps, and the reco
     CHECK(device.lastAddress.empty());
 }
 
+TEST_CASE("R12: the connection method setting decides the way a phone without one of its own is reached")
+{
+    using gs::app::settings::ConnectionMethod;
+    using gs::session::TransportChoice;
+
+    CHECK(gs::app::connectionMethodFor(ConnectionMethod::AdbTunnel, false) == TransportChoice::AdbTunnel);
+    CHECK(gs::app::connectionMethodFor(ConnectionMethod::AdbTunnel, true) == TransportChoice::AdbTunnel);
+    CHECK(gs::app::connectionMethodFor(ConnectionMethod::WifiDirect, false) == TransportChoice::WifiDirect);
+    CHECK(gs::app::connectionMethodFor(ConnectionMethod::WifiDirect, true) == TransportChoice::WifiDirect);
+    CHECK(gs::app::connectionMethodFor(ConnectionMethod::Auto, false) == TransportChoice::AdbTunnel);
+    CHECK(gs::app::connectionMethodFor(ConnectionMethod::Auto, true) == TransportChoice::WifiDirect);
+}
+
 TEST_CASE("R12: the record of the last connection is written and read again from the device file")
 {
     using gs::app::settings::DeviceSettings;

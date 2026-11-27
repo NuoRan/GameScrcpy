@@ -659,6 +659,36 @@ TEST_CASE("recording: operations keep touches, keys and wheel turns, and only th
     CHECK(session->events[1].kind == script::SessionEventKind::Answer);
 }
 
+TEST_CASE("R12: a recording with touches and keys turned off keeps neither, and the picture still records")
+{
+    const Folder root;
+    const auto clock = std::make_shared<ManualClock>();
+    auto started = record::Recorder::start(record::RecorderOptions{.folder = root.path() / "bare.gsrec",
+                                                                   .operations = false,
+                                                                   .clock = clock});
+    REQUIRE(started);
+    const std::shared_ptr<record::Recorder> recorder = *started;
+    clock->advance(Microseconds{100'000});
+    gs::protocol::TouchFrame frame;
+    frame.videoSession = 1;
+    frame.points.push_back(gs::protocol::TouchPoint{.action = gs::protocol::TouchAction::Down, .pointerId = 1,
+                                                    .x = 100, .y = 200});
+    recorder->operation(record::touchOf(frame));
+    recorder->operation(record::textOf("typed"));
+    CHECK(recorder->operationCount() == 0);
+    recorder->event(script::SessionEventKind::Press, "fire");
+    const record::RecorderSummary summary = recorder->stop();
+    CHECK(summary.problem.empty());
+    CHECK(summary.operations == 0);
+    CHECK(summary.omittedOperations == 0);
+    CHECK(summary.events == 1);
+
+    const auto opened = record::openRecording(root.path() / "bare.gsrec");
+    REQUIRE(opened);
+    CHECK(opened->session.operations.empty());
+    CHECK(opened->session.events.size() == 1);
+}
+
 TEST_CASE("R12: a recording that reaches the most events one session file holds stops there, says why, and reads back "
           "whole")
 {

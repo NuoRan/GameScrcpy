@@ -92,6 +92,61 @@ TEST_CASE("R12: an independent display set to follow its window survives a save 
     CHECK(loaded.document == settings);
 }
 
+TEST_CASE("R12: the connection method, recording operations and start at logon keep their defaults and survive a save and "
+          "a load")
+{
+    Settings fresh;
+    CHECK(fresh.connections.method == ConnectionMethod::Auto);
+    CHECK(fresh.capture.operations);
+    CHECK_FALSE(fresh.tray.startAtLogon);
+    CHECK(save(fresh).find("method") == std::string::npos);
+    CHECK(save(fresh).find("operations") == std::string::npos);
+    CHECK(save(fresh).find("startAtLogon") == std::string::npos);
+
+    Settings settings;
+    settings.connections.method = ConnectionMethod::WifiDirect;
+    settings.capture.operations = false;
+    settings.tray.startAtLogon = true;
+    const std::string json = save(settings);
+    CHECK(json.find("\"method\": \"wifiDirect\"") != std::string::npos);
+    CHECK(json.find("\"operations\": false") != std::string::npos);
+    CHECK(json.find("\"startAtLogon\": true") != std::string::npos);
+    const Loaded<Settings> loaded = load<Settings>(json);
+    CHECK(loaded.usable);
+    CHECK(loaded.diagnostics.empty());
+    CHECK(loaded.document == settings);
+    CHECK(loaded.document.connections.method == ConnectionMethod::WifiDirect);
+    CHECK_FALSE(loaded.document.capture.operations);
+    CHECK(loaded.document.tray.startAtLogon);
+}
+
+TEST_CASE("R12: the connection method has three names, so a phone record keeps its fourth of its own")
+{
+    CHECK(kConnectionMethodNames.size() == 3);
+    CHECK(kConnectionMethodNames[static_cast<std::size_t>(ConnectionMethod::AdbTunnel)] == "adbTunnel");
+    CHECK(kConnectionMethodNames[static_cast<std::size_t>(ConnectionMethod::WifiDirect)] == "wifiDirect");
+    CHECK(kConnectionMethodNames[static_cast<std::size_t>(ConnectionMethod::Auto)] == "auto");
+    CHECK(kTransportNames.size() == 4);
+    CHECK(kTransportNames[static_cast<std::size_t>(Transport::Default)] == "default");
+    const Entry* method = findSetting("connections.method");
+    REQUIRE(method != nullptr);
+    CHECK(method->kind == Kind::Choice);
+    CHECK(method->page == Page::General);
+    CHECK(method->facets.scope == Scope::Global);
+    CHECK(method->choices == std::vector<std::string_view>{"adbTunnel", "wifiDirect", "auto"});
+    CHECK(method->defaultValue == Value(std::string("auto")));
+    const Entry* operations = findSetting("capture.operations");
+    REQUIRE(operations != nullptr);
+    CHECK(operations->kind == Kind::Boolean);
+    CHECK(operations->facets.scope == Scope::Global);
+    CHECK(operations->defaultValue == Value(true));
+    const Entry* logon = findSetting("tray.startAtLogon");
+    REQUIRE(logon != nullptr);
+    CHECK(logon->kind == Kind::Boolean);
+    CHECK(logon->page == Page::General);
+    CHECK(logon->defaultValue == Value(false));
+}
+
 TEST_CASE("a wrong value resets that setting alone and says where")
 {
     const Loaded<Settings> loaded = load<Settings>(R"({"format": "gamescrcpy.settings", "version": 1,

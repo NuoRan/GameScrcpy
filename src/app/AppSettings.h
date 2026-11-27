@@ -96,6 +96,7 @@ public:
     [[nodiscard]] settings::Settings effective(const std::string& id) const;
     [[nodiscard]] bool autoMirrorOnUsb() const;
     [[nodiscard]] bool autoConnectLast() const;
+    [[nodiscard]] bool startAtLogon() const;
     [[nodiscard]] QString lastPhone() const;
     void setLastPhone(const QString& identity);
 

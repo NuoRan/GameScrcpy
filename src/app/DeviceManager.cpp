@@ -13,6 +13,7 @@
 #include "CaptureMatch.h"
 #include "CaptureRow.h"
 #include "ComponentLibrary.h"
+#include "ConnectionFlow.h"
 #include "ControlChannel.h"
 #include "DemoFeed.h"
 #include "DeviceIdentifier.h"
@@ -71,6 +72,7 @@
 #include <gs/input/MappingEngine.h>
 #include <gs/input/Profile.h>
 #include <gs/media/FrameSnapshot.h>
+#include <gs/platform/Autostart.h>
 #include <gs/platform/Foreground.h>
 #include <gs/platform/Thread.h>
 #include <gs/platform/TrayNotice.h>
@@ -200,9 +202,9 @@ bool wirelessRow(RowSource source, const QString& serial)
     return source == RowSource::Adb && isWireless(serial);
 }
 
-session::TransportChoice defaultTransportFor(const QString& serial)
+session::TransportChoice defaultTransportFor(const QString& serial, settings::ConnectionMethod method)
 {
-    return isWireless(serial) ? session::TransportChoice::WifiDirect : session::TransportChoice::AdbTunnel;
+    return connectionMethodFor(method, isWireless(serial));
 }
 
 bool offersTunnel(session::SessionPhase phase, const std::optional<session::SessionFailure>& failure)
@@ -645,6 +647,8 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
     connect(this, &DeviceManager::detailsChanged, this, &DeviceManager::publishDeviceOverrides);
     publishDeviceOverrides();
     prepareTray();
+    applyAutostart();
+    connect(&m_settings, &AppSettings::valuesChanged, this, &DeviceManager::applyAutostart);
 }
 
 DeviceManager::~DeviceManager()
@@ -3591,7 +3595,7 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
         row.model = std::move(model);
         row.state = entry.state;
         row.reach = entry.state == adb::DeviceState::Device ? DeviceReach::Online : DeviceReach::Offline;
-        row.transport = defaultTransportFor(serial);
+        row.transport = defaultTransportFor(serial, m_settings.effective({}).connections.method);
         if (const auto known = m_knownNames.find(serial); known != m_knownNames.end()) {
             row.marketName = known->second[0];
             row.manufacturer = known->second[1];
@@ -3839,6 +3843,8 @@ void DeviceManager::identified(const QString& serial, const std::optional<adb::D
             m_settings.setDevice(key, device);
         } else if (device.transport != settings::Transport::Default) {
             row.transport = static_cast<session::TransportChoice>(device.transport);
+        } else {
+            row.transport = defaultTransportFor(row.serial, m_settings.effective({}).connections.method);
         }
         if (!row.closedStarts.isEmpty()) {
             bool stored = false;
@@ -4767,6 +4773,7 @@ ProblemText::Message DeviceManager::startRecording(Row& row)
     const settings::Settings wanted = m_settings.effective(row.deviceId.toStdString());
     start.container = wanted.capture.container == settings::RecordingContainer::Mkv ? record::Container::Mkv
                                                                                    : record::Container::Mp4;
+    start.operations = wanted.capture.operations;
     if (const std::int32_t minutes = settings::recordingLimitMinutes(wanted.capture); minutes > 0) {
         start.limit = std::chrono::minutes{minutes};
     }
@@ -6651,6 +6658,21 @@ void DeviceManager::prepareTray()
     connect(this, &QAbstractItemModel::rowsRemoved, this, &DeviceManager::refreshTrayTip);
 }
 
+void DeviceManager::applyAutostart()
+{
+    const bool wanted = m_settings.startAtLogon();
+    const std::wstring command =
+        platform::autostartCommandLine(QCoreApplication::applicationFilePath().toStdWString());
+    const bool applied = platform::applyAutostart(wanted, command);
+    if (wanted && !applied) {
+        qWarning("starting with Windows is turned on in the settings, but the entry cannot be written");
+    }
+    if (wanted != m_autostartOn) {
+        m_autostartOn = wanted;
+        qInfo("starting with Windows is %s", wanted ? "on" : "off");
+    }
+}
+
 QString DeviceManager::mainWindowCloseAction()
 {
     const bool trayReady = tray().showIcon();
@@ -6677,6 +6699,18 @@ bool DeviceManager::keepRunningInTray()
     }
     qInfo("main window hidden to the tray");
     return true;
+}
+
+void DeviceManager::startHiddenInTray()
+{
+    if (!tray().showIcon()) {
+        qWarning("the notification area did not take the GameScrcpy icon: the main window opens instead");
+        emit mainWindowWanted();
+        return;
+    }
+    QGuiApplication::setQuitOnLastWindowClosed(false);
+    refreshTrayTip();
+    qInfo("started from the login entry: the main window stays in the notification area");
 }
 
 void DeviceManager::quitFromMainWindow()
@@ -10296,6 +10330,7 @@ void DeviceManager::applyLiveSettings()
 void DeviceManager::applyLiveSettingsNow()
 {
     m_keyHints = m_settings.effective({}).keymap.hints;
+    const settings::ConnectionMethod globalMethod = m_settings.effective({}).connections.method;
     for (std::size_t i = 0; i < m_rows.size(); ++i) {
         Row& row = m_rows[i];
         const settings::Settings effective = m_settings.effective(row.deviceId.toStdString());
@@ -10304,6 +10339,18 @@ void DeviceManager::applyLiveSettingsNow()
             row.controller->setVideoPriority(effective.video.priority);
             row.controller->setShowTouches(effective.display.showTouches);
             row.controller->setAudioDelay(std::chrono::milliseconds(effective.audio.delayMs));
+        }
+        if (row.demo == nullptr && row.capture == nullptr && !isBoxRow(row) && !row.provided && !row.transported &&
+            !row.transportChosen && !active(row.session().phase)) {
+            const settings::Transport own =
+                row.deviceId.isEmpty() ? settings::Transport::Default
+                                       : m_settings.device(row.deviceId.toStdString()).transport;
+            const session::TransportChoice wanted =
+                own == settings::Transport::Default ? defaultTransportFor(row.serial, globalMethod)
+                                                    : static_cast<session::TransportChoice>(own);
+            if (wanted != row.transport) {
+                row.transport = wanted;
+            }
         }
         if (CaptureFeed* feed = pictureFeedOf(row); feed != nullptr) {
             feed->setDelay(std::chrono::milliseconds(effective.audio.delayMs));

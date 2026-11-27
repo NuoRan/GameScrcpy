@@ -1022,3 +1022,25 @@ TEST_CASE("R12: the phone connected last is remembered by its Android identity, 
     settings.flush();
     CHECK(savedSettings(directory).connections.autoConnectLast);
 }
+
+TEST_CASE("R12: start at logon and the connection method are read back and saved like every other setting")
+{
+    const TemporaryDirectory directory;
+    AppSettings settings(directory.path());
+    CHECK_FALSE(settings.startAtLogon());
+    CHECK(settings.values().value(QStringLiteral("connections.method")).toString() == QStringLiteral("auto"));
+    CHECK(settings.values().value(QStringLiteral("capture.operations")).toBool());
+
+    CHECK(settings.setValue(QStringLiteral("tray.startAtLogon"), true));
+    CHECK(settings.startAtLogon());
+    CHECK(settings.setValue(QStringLiteral("connections.method"), QStringLiteral("wifiDirect")));
+    CHECK(settings.setValue(QStringLiteral("capture.operations"), false));
+    settings.flush();
+    const Settings written = savedSettings(directory);
+    CHECK(written.tray.startAtLogon);
+    CHECK(written.connections.method == ConnectionMethod::WifiDirect);
+    CHECK_FALSE(written.capture.operations);
+
+    CHECK_FALSE(settings.setValue(QStringLiteral("connections.method"), QStringLiteral("default")));
+    CHECK(settings.values().value(QStringLiteral("connections.method")).toString() == QStringLiteral("wifiDirect"));
+}
