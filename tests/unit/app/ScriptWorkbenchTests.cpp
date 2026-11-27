@@ -839,10 +839,6 @@ TEST_CASE("R12: the opening card ends when no phone is mirroring, and waits whil
     const OpeningState task = openingStateOf(true, true, false, false, {}, false, false);
     CHECK(task.done);
     CHECK_FALSE(task.noPhone);
-
-    const OpeningState component = openingStateOf(true, true, false, false, {}, false, false);
-    CHECK(component.done);
-    CHECK_FALSE(component.noPhone);
 }
 
 TEST_CASE("R12: a task or component window never waits for a phone, and a profile window waits only for one that can start")
@@ -881,8 +877,9 @@ TEST_CASE("R12: a task or component window never waits for a phone, and a profil
     CHECK(openingLinkedPhone(started, QStringLiteral("D:/profiles/bb"), false) == QStringLiteral("Pixel 8"));
     CHECK(openingLinkedPhone({}, QStringLiteral("D:/profiles/aa"), false).isEmpty());
 
-    const OpeningState task = openingStateOf(true, true, false, openingLinkedPhone(started, QStringLiteral("D:/profiles/aa"), false),
-                                            QStringLiteral("Pixel 8"), openingExpectsPhone(true, false), false);
+    const OpeningState task = openingStateOf(true, true, false,
+                                             !openingLinkedPhone(started, QStringLiteral("D:/profiles/aa"), false).isEmpty(),
+                                             QStringLiteral("Pixel 8"), openingExpectsPhone(true, false), false);
     CHECK(task.done);
     CHECK_FALSE(task.noPhone);
 }

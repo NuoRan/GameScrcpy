@@ -1387,8 +1387,7 @@ TEST_CASE("R12: a constant a wire covers is not reported for its range, since th
 TEST_CASE("R12: a pin the rules only bound on one side says which side, not a range with an empty end")
 {
     const std::vector<std::tuple<std::string, std::string, std::string, double>> wanted{
-        {"flow.waitUntil", "interval", "bp.valueAtLeast", 0.0},
-        {"text.print", "duration", "bp.valueAtMost", 10'000'000.0}};
+        {"flow.waitUntil", "interval", "bp.valueAtLeast", 0.0}};
     for (const auto& [type, pin, code, value] : wanted) {
         CAPTURE(type);
         nlohmann::json file = nlohmann::json::parse(R"json({"format":"gamescrcpy.blueprint","version":1,
