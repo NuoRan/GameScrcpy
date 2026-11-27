@@ -695,7 +695,7 @@ TEST_CASE("ADR-0107: on a small work area the grid window stays inside it and ke
     CHECK(gs::app::gridWindowSize(QSize(), phones(2, kPortrait), {.top = kTop}, kHeightShare).isEmpty());
 }
 
-TEST_CASE("ADR-0107: a grid cell keeps whole frames per second, its sync role, and counts the pictures of known shape")
+TEST_CASE("ADR-0107: a grid cell keeps whole frames per second and its sync role")
 {
     GridCells cells;
     REQUIRE(cells.add(u"A"_s, u"Phone A"_s, kPortrait, false));
