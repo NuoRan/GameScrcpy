@@ -8,12 +8,14 @@
 #include <gs/bp/Blueprint.h>
 #include <gs/bp/Context.h>
 #include <gs/bp/Folder.h>
+#include <gs/bp/Starter.h>
 #include <gs/platform/AtomicFile.h>
 #include <gs/script/ApiFiles.h>
 
 #include <QByteArray>
 #include <QCoreApplication>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QFileInfoList>
 #include <QJsonArray>
@@ -27,6 +29,8 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <iterator>
+#include <set>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -38,6 +42,7 @@ namespace {
 
 constexpr std::size_t kMostTreeEntries = 2000;
 constexpr std::size_t kMostTaskJsonBytes = std::size_t{1} << 16;
+constexpr qint64 kMostKeyFileBytes = qint64{1} << 22;
 constexpr int kMostTreeDepth = 12;
 constexpr qsizetype kMostWatchedFolders = 256;
 
@@ -487,7 +492,159 @@ QString keyControlOfFile(const QString& folder, QStringView path)
 
 namespace {
 
-std::shared_ptr<const gs::bp::Api> plainApi()
+bool readKeyFile(const QString& folder, const QString& path, gs::bp::Asset& asset)
+{
+    QFile file(QDir(folder).filePath(path));
+    if (!file.open(QIODevice::ReadOnly)) {
+        return false;
+    }
+    const QByteArray bytes = file.read(kMostKeyFileBytes);
+    const std::string text(bytes.constData(), static_cast<std::size_t>(bytes.size()));
+    const gs::bp::ReadResult read = gs::bp::readAsset(text);
+    if (!read.asset || read.asset->kind != gs::bp::AssetKind::Control) {
+        return false;
+    }
+    asset = *read.asset;
+    return true;
+}
+
+int blocksOf(const gs::bp::Asset& asset)
+{
+    int blocks = 0;
+    for (const gs::bp::Graph& graph : asset.graphs) {
+        blocks += static_cast<int>(std::ranges::count_if(graph.nodes, [](const gs::bp::Node& node) {
+            return !gs::bp::isGhost(node);
+        }));
+    }
+    return blocks;
+}
+
+KeyFileState stateOf(const QString& folder, const QString& path, const gs::bp::Context& environment)
+{
+    KeyFileState state{.path = path,
+                       .control = toQString(gs::bp::controlOfKeyFile(toPath(folder), path.toStdString())),
+                       .keyDefault = false,
+                       .onDisk = true,
+                       .blocks = 0,
+                       .defaultBlocks = 0};
+    if (state.control.isEmpty()) {
+        return state;
+    }
+    gs::bp::Asset asset;
+    if (readKeyFile(folder, path, asset)) {
+        state.keyDefault = gs::bp::isControlStarter(asset, environment);
+        state.blocks = blocksOf(asset);
+    }
+    state.defaultBlocks = blocksOf(gs::bp::controlStarter(environment, state.control.toStdString()));
+    return state;
+}
+
+}
+
+bool keyFileStateOf(const QString& folder, const QString& path, KeyFileState& state)
+{
+    if (gs::bp::roleOfFile(path.toStdString()) != gs::bp::FileRole::Key) {
+        return false;
+    }
+    const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(folder, QString());
+    if (environment == nullptr) {
+        return false;
+    }
+    state = stateOf(folder, path, *environment);
+    return true;
+}
+
+std::vector<PendingKeyFile> pendingKeyFiles(const QString& folder, const input::Profile& profile)
+{
+    std::vector<PendingKeyFile> pending;
+    const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(folder, QString());
+    if (environment == nullptr) {
+        return pending;
+    }
+    const gs::bp::FolderState state = gs::bp::readFolder(toPath(folder), &profile);
+    std::vector<std::string> taken;
+    std::set<std::string, std::less<>> have;
+    for (const gs::bp::FolderFile& file : state.files) {
+        if (file.role != gs::bp::FileRole::Key) {
+            continue;
+        }
+        taken.push_back(gs::bp::baseNameOf(file.file));
+        if (!file.control.empty()) {
+            have.insert(file.control);
+        }
+    }
+    for (const gs::bp::ControlInfo& control : environment->controls) {
+        if (have.contains(control.id)) {
+            continue;
+        }
+        const std::string name = gs::bp::fileNameFor(gs::bp::keyFileStem(profile, control.id), taken);
+        taken.push_back(name);
+        pending.push_back(PendingKeyFile{.path = toQString(std::string(gs::bp::kKeyFolder) + "/" + name),
+                                         .control = toQString(control.id)});
+    }
+    return pending;
+}
+
+void markKeyFiles(ScriptTree& tree, const QString& folder, const input::Profile& profile, const QSet<QString>& collapsed)
+{
+    const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(folder, QString());
+    if (environment == nullptr) {
+        return;
+    }
+    for (ScriptFile& file : tree.files) {
+        if (file.folder || gs::bp::roleOfFile(file.path.toStdString()) != gs::bp::FileRole::Key) {
+            continue;
+        }
+        const KeyFileState state = stateOf(folder, file.path, *environment);
+        file.keyFile = true;
+        file.control = state.control;
+        file.keyDefault = state.keyDefault;
+        file.blocks = state.blocks;
+        file.defaultBlocks = state.defaultBlocks;
+    }
+    std::vector<PendingKeyFile> pending = pendingKeyFiles(folder, profile);
+    if (pending.empty()) {
+        return;
+    }
+    const QString keyFolder = toQString(gs::bp::kKeyFolder);
+    auto at = std::ranges::find_if(tree.files, [&keyFolder](const ScriptFile& file) {
+        return file.folder && file.path == keyFolder;
+    });
+    if (at == tree.files.end()) {
+        tree.files.push_back(ScriptFile{.path = keyFolder,
+                                        .name = keyFolder,
+                                        .depth = 0,
+                                        .folder = true,
+                                        .open = !collapsed.contains(keyFolder),
+                                        .kind = ScriptFileKind::Other});
+        at = std::prev(tree.files.end());
+    }
+    if (!at->open) {
+        return;
+    }
+    const int depth = at->depth + 1;
+    std::vector<ScriptFile> added;
+    for (const PendingKeyFile& entry : pending) {
+        const int defaultBlocks = blocksOf(gs::bp::controlStarter(*environment, entry.control.toStdString()));
+        added.push_back(ScriptFile{.path = entry.path,
+                                   .name = QFileInfo(entry.path).fileName(),
+                                   .depth = depth,
+                                   .folder = false,
+                                   .open = true,
+                                   .kind = ScriptFileKind::Blueprint,
+                                   .keyFile = true,
+                                   .control = entry.control,
+                                   .keyDefault = true,
+                                   .onDisk = false,
+                                   .blocks = 0,
+                                   .defaultBlocks = defaultBlocks});
+    }
+    tree.files.insert(std::next(at), added.begin(), added.end());
+}
+
+namespace {
+
+   490|std::shared_ptr<const gs::bp::Api> plainApi()
 {
     static const std::shared_ptr<const gs::bp::Api> api = [] {
         std::string report;

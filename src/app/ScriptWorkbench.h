@@ -456,6 +456,7 @@ private:
     void watch();
     void settled();
     void readProfile();
+    [[nodiscard]] QByteArray profileBytesNow() const;
     void scheduleCheck();
     void startCheck();
     void checkFinished();

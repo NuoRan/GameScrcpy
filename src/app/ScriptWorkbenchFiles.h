@@ -30,6 +30,12 @@ struct ScriptFile {
     bool folder = false;
     bool open = true;
     ScriptFileKind kind = ScriptFileKind::Other;
+    bool keyFile = false;
+    QString control;
+    bool keyDefault = false;
+    bool onDisk = true;
+    int blocks = 0;
+    int defaultBlocks = 0;
 };
 
 struct ScriptTree {
@@ -123,6 +129,24 @@ enum class FileNameMode : std::uint8_t { Code, Any };
                                       FileNameMode mode = FileNameMode::Code);
 [[nodiscard]] QString renamedFilePath(QStringView path, const QString& typed, QString& problem);
 [[nodiscard]] QString keyControlOfFile(const QString& folder, QStringView path);
+
+struct KeyFileState {
+    QString path;
+    QString control;
+    bool keyDefault = false;
+    bool onDisk = true;
+    int blocks = 0;
+    int defaultBlocks = 0;
+};
+
+struct PendingKeyFile {
+    QString path;
+    QString control;
+};
+
+[[nodiscard]] bool keyFileStateOf(const QString& folder, const QString& path, KeyFileState& state);
+[[nodiscard]] std::vector<PendingKeyFile> pendingKeyFiles(const QString& folder, const input::Profile& profile);
+void markKeyFiles(ScriptTree& tree, const QString& folder, const input::Profile& profile, const QSet<QString>& collapsed);
 
 struct NewFileEntry {
     QString id;

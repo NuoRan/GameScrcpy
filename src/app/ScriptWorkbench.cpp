@@ -1417,7 +1417,7 @@ int ScriptWorkbench::openControlBlueprint(const QString& id)
 
 int ScriptWorkbench::openKeyFile(const QString& control)
 {
-    const input::LoadResult loaded = input::loadProfile(m_profileBytes.toStdString());
+    const input::LoadResult loaded = input::loadProfile(profileBytesNow().toStdString());
     if (!loaded.ok()) {
         return -1;
     }
@@ -1578,11 +1578,17 @@ bool ScriptWorkbench::restoreKeyDefault(const QString& path)
         return false;
     }
     const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(m_folder, path);
-    if (environment == nullptr || environment->ownControl.empty()) {
+    if (environment == nullptr) {
         return false;
     }
-    const QString text = toQString(gs::bp::writeAsset(gs::bp::Blueprint::starter(gs::bp::AssetKind::Control,
-                                                                                *environment)));
+    std::string control = environment->ownControl;
+    if (control.empty()) {
+        control = document->keyControl().toStdString();
+    }
+    if (control.empty()) {
+        return false;
+    }
+    const QString text = toQString(gs::bp::writeAsset(gs::bp::controlStarter(*environment, control)));
     QTextDocument* editor = document->editor();
     if (editor != nullptr) {
         QTextCursor cursor(editor);
@@ -1680,9 +1686,6 @@ int ScriptWorkbench::openFresh(const QString& path, const QString& initial, Scri
         });
     }
     const int index = adopt(document, path);
-    if (index >= 0) {
-        connect(document, &ScriptDocument::saved, this, &ScriptWorkbench::rescan, Qt::SingleShotConnection);
-    }
     return index;
 }
 
@@ -1747,6 +1750,7 @@ bool ScriptWorkbench::save(int index)
     }
     if (wrote) {
         scheduleCheck();
+        rescan();
         if (document->blueprint()) {
             startTypes();
         }
@@ -1772,6 +1776,7 @@ bool ScriptWorkbench::saveAll()
     }
     if (wrote) {
         scheduleCheck();
+        rescan();
         if (blueprint) {
             startTypes();
         }
@@ -2592,7 +2597,12 @@ void ScriptWorkbench::setColors(const QVariantMap& colors)
 
 void ScriptWorkbench::rescan()
 {
-    const ScriptTree tree = scriptTree(m_folder, m_collapsed);
+    ScriptTree tree = scriptTree(m_folder, m_collapsed);
+    const QByteArray profileBytes = profileBytesNow();
+    const input::LoadResult loaded = input::loadProfile(profileBytes.toStdString());
+    if (loaded.ok()) {
+        markKeyFiles(tree, m_folder, loaded.profile, m_collapsed);
+    }
     m_files = tree.files;
     QVariantList list;
     for (const ScriptFile& file : m_files) {
@@ -2601,7 +2611,13 @@ void ScriptWorkbench::rescan()
                                 {QStringLiteral("depth"), file.depth},
                                 {QStringLiteral("folder"), file.folder},
                                 {QStringLiteral("open"), file.open},
-                                {QStringLiteral("kind"), kindName(file)}});
+                                {QStringLiteral("kind"), kindName(file)},
+                                {QStringLiteral("keyFile"), file.keyFile},
+                                {QStringLiteral("control"), file.control},
+                                {QStringLiteral("modified"), file.keyFile && !file.keyDefault},
+                                {QStringLiteral("default"), file.keyFile && file.keyDefault},
+                                {QStringLiteral("onDisk"), file.onDisk},
+                                {QStringLiteral("extraBlocks"), file.blocks - file.defaultBlocks}});
     }
     const bool hadLogic = m_hasLogic;
     m_hasLogic = !logicEntryIn(m_folder).isEmpty() || controlBlueprintsIn(m_folder);
@@ -2691,20 +2707,25 @@ void ScriptWorkbench::settled()
     }
 }
 
-void ScriptWorkbench::readProfile()
+QByteArray ScriptWorkbench::profileBytesNow() const
 {
     std::string contents;
     if (platform::readFile(toPath(QDir(m_folder).filePath(QStringLiteral("profile.json"))), kMostProfileBytes, contents,
                            platform::WhenBusy::GiveUp)) {
-        return;
+        return m_profileBytes;
     }
-    const QByteArray bytes(contents.data(), static_cast<qsizetype>(contents.size()));
+    return QByteArray(contents.data(), static_cast<qsizetype>(contents.size()));
+}
+
+void ScriptWorkbench::readProfile()
+{
+    const QByteArray bytes = profileBytesNow();
     if (bytes == m_profileBytes) {
         return;
     }
     const bool first = m_profileBytes.isEmpty();
     m_profileBytes = bytes;
-    const input::LoadResult loaded = input::loadProfile(contents);
+    const input::LoadResult loaded = input::loadProfile(bytes.toStdString());
     if (!loaded.ok()) {
         return;
     }
