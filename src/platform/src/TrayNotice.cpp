@@ -31,11 +31,6 @@ void call(const std::function<void()>& callback)
     }
 }
 
-bool carriesAnchor(UINT event)
-{
-    return event == WM_CONTEXTMENU || event == NIN_SELECT || event == NIN_KEYSELECT || event == NIN_POPUPOPEN;
-}
-
 TrayMenuAnchor iconRect(HWND window)
 {
     TrayMenuAnchor where;
@@ -53,13 +48,11 @@ TrayMenuAnchor iconRect(HWND window)
     return where;
 }
 
-TrayMenuAnchor anchorFrom(HWND window, UINT event, WPARAM wParam)
+TrayMenuAnchor anchorFrom(HWND window, WPARAM wParam)
 {
-    if (!carriesAnchor(event)) {
-        return {};
-    }
-    if (event == WM_CONTEXTMENU) {
-        return iconRect(window);
+    const TrayMenuAnchor icon = iconRect(window);
+    if (icon.valid) {
+        return icon;
     }
     TrayMenuAnchor where;
     const int x = GET_X_LPARAM(wParam);
@@ -68,9 +61,8 @@ TrayMenuAnchor anchorFrom(HWND window, UINT event, WPARAM wParam)
         where.x = x;
         where.y = y;
         where.valid = true;
-        return where;
     }
-    return iconRect(window);
+    return where;
 }
 
 }
@@ -113,7 +105,7 @@ struct TrayNotice::Impl {
                 log::warning("tray", "windows did not let the notification area window take the foreground");
             }
             if (menuRequested) {
-                const TrayMenuAnchor where = anchorFrom(window, event, wParam);
+                const TrayMenuAnchor where = anchorFrom(window, wParam);
                 const std::function<void(TrayMenuAnchor)> kept = menuRequested;
                 kept(where);
             }
