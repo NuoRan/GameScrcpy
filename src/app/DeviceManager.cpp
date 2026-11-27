@@ -4413,7 +4413,8 @@ void DeviceManager::tileMirrors()
             window->showNormal();
         }
         window->pinSize();
-        const QRect tile = frameInPixels(rects[i], window->devicePixelRatio());
+        const QPoint origin = screen->geometry().topLeft();
+        const QRect tile = frameInPixels(rects[i], screen->devicePixelRatio(), origin);
         if (!platform::placeWindowFrame(static_cast<std::uintptr_t>(window->winId()), tile.x(), tile.y(),
                                         tile.width(), tile.height())) {
             const QMargins frame = window->frameMargins();

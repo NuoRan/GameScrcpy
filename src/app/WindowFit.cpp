@@ -35,14 +35,15 @@ bool sizeChosenElsewhere(QSize became, QSize fitted) noexcept
     return became.isValid() && fitted.isValid() && became != fitted;
 }
 
-QRect frameInPixels(QRect frame, qreal ratio) noexcept
+QRect frameInPixels(QRect frame, qreal ratio, QPoint origin) noexcept
 {
     const qreal factor = ratio > 0 ? ratio : 1;
-    const int left = qRound(frame.x() * factor);
-    const int top = qRound(frame.y() * factor);
-    const int right = qRound((frame.x() + frame.width()) * factor);
-    const int bottom = qRound((frame.y() + frame.height()) * factor);
-    return {left, top, right - left, bottom - top};
+    const auto point = [factor, origin](int x, int y) {
+        return QPoint(qRound((x - origin.x()) * factor) + origin.x(), qRound((y - origin.y()) * factor) + origin.y());
+    };
+    const QPoint left = point(frame.x(), frame.y());
+    const QPoint right = point(frame.x() + frame.width(), frame.y() + frame.height());
+    return {left, right - left};
 }
 
 QRect fitWindow(const settings::WindowPlacement& saved, const QList<QRect>& screens, QSize fallback, QSize minimum)
