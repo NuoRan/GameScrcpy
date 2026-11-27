@@ -562,8 +562,7 @@ TEST_CASE("R12: a part the note lists that never made it into the trash does not
 
     Trash trash(pathOf(root.filePath(QStringLiteral("trash"))));
     const auto put = trash.keep(folder, QStringLiteral("extension"), QStringLiteral("Extension"),
-                                QStringLiteral("alice.extension"), QJsonObject{}, false,
-                                {{QStringLiteral("store"), store}});
+                                QStringLiteral("alice.extension"), QJsonObject{}, false);
     REQUIRE(put.ok());
     const fs::path notePath = pathOf(trash.root()) / put.id.toStdWString() / L"trash.json";
     REQUIRE(fs::exists(notePath));
@@ -577,11 +576,7 @@ TEST_CASE("R12: a part the note lists that never made it into the trash does not
     REQUIRE(note.open(QIODevice::WriteOnly | QIODevice::Truncate));
     note.write(QJsonDocument(info).toJson());
     note.close();
-    const fs::path held = pathOf(trash.root()) / put.id.toStdWString() / L"also-store";
-    REQUIRE(fs::exists(held));
-    std::error_code gone;
-    fs::remove_all(held, gone);
-    REQUIRE_FALSE(gone);
+    REQUIRE_FALSE(fs::exists(pathOf(trash.root()) / put.id.toStdWString() / L"also-store"));
     trash.reload();
 
     CHECK(trash.restore(put.id).isEmpty());
@@ -589,6 +584,8 @@ TEST_CASE("R12: a part the note lists that never made it into the trash does not
     CHECK(QFileInfo::exists(QDir(store).filePath(QStringLiteral("data.json"))));
     CHECK(trash.count() == 0);
 }
+
+TEST_CASE("R12: a restore whose part stays behind keeps the item in the trash and says which part stayed")
 {
     const Application application;
     QTemporaryDir directory;
