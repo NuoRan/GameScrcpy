@@ -263,6 +263,28 @@ TEST_CASE("R12: the grid fit tells cells apart whose shapes add up to the same s
     CHECK(fit.aspects[1] == 2222);
 }
 
+TEST_CASE("R12: the grid fit alone decides the window size, whatever the number of known pictures")
+{
+    const std::vector<double> aspects{kPortrait, 0.0, kPortrait};
+    const std::vector<double> filled{kPortrait, kPortrait, kPortrait};
+    GridCells withUnknown = phonesIn(aspects);
+    GridCells allKnown = phonesIn(filled);
+    REQUIRE(withUnknown.fit(kTop, kChrome).cells == allKnown.fit(kTop, kChrome).cells);
+    CHECK(withUnknown.fit(kTop, kChrome) != allKnown.fit(kTop, kChrome));
+
+    REQUIRE(withUnknown.setAspect(u"1"_s, kPortrait));
+    CHECK(withUnknown.fit(kTop, kChrome) == allKnown.fit(kTop, kChrome));
+    CHECK(withUnknown.windowSize(kScreen, kTop, kChrome, kHeightShare) ==
+          allKnown.windowSize(kScreen, kTop, kChrome, kHeightShare));
+
+    GridCells turned = phonesIn(filled);
+    REQUIRE(turned.setAspect(u"2"_s, kLandscape));
+    CHECK(turned.fit(kTop, kChrome).cells == allKnown.fit(kTop, kChrome).cells);
+    CHECK(turned.fit(kTop, kChrome) != allKnown.fit(kTop, kChrome));
+    CHECK(turned.windowSize(kScreen, kTop, kChrome, kHeightShare) !=
+          allKnown.windowSize(kScreen, kTop, kChrome, kHeightShare));
+}
+
 TEST_CASE("R12: a cropped cell keeps its shape when the first frame arrives")
 {
     const QSize raw(1920, 1080);
