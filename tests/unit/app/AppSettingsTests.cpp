@@ -1141,6 +1141,10 @@ TEST_CASE("R12: another copy's startup entry is left alone both at startup and w
     CHECK(startup.writes == 0);
     CHECK(startup.removals == 0);
     CHECK(settings.autostartState().value(QStringLiteral("entry")).toString() == QStringLiteral("unreadable"));
+    CHECK_FALSE(settings.setStartAtLogon(false));
+    CHECK_FALSE(settings.setStartAtLogon(true));
+    CHECK(startup.removals == 0);
+    CHECK(startup.writes == 0);
 }
 
 TEST_CASE("R12: the startup entry follows this program to its new folder, and only then")
