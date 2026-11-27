@@ -296,7 +296,7 @@ QString resultText(const AiToolResult& result, PictureBudget& pictures, QJsonArr
             }
         }
     }
-    QString text = clipped(parts.join(u'\n'), AiRequest::kMostToolChars);
+    QString text = aiToolTextForRequest(parts.join(u'\n'));
     if (text.trimmed().isEmpty()) {
         text = u"(no output)"_s;
     }
@@ -425,7 +425,7 @@ QJsonArray anthropicResult(const AiToolResult& result, PictureBudget& pictures)
     for (const QJsonValue& value : result.content) {
         const QJsonObject item = value.toObject();
         if (item.value(u"type"_s).toString() == u"text") {
-            const QString text = clipped(item.value(u"text"_s).toString(), AiRequest::kMostToolChars);
+            const QString text = aiToolTextForRequest(item.value(u"text"_s).toString());
             if (!text.trimmed().isEmpty()) {
                 inner.append(textBlock(text));
             }
@@ -982,7 +982,7 @@ QJsonArray providerContent(const QJsonArray& content, PictureBudget& pictures)
     for (const QJsonValue& value : content) {
         const QJsonObject item = value.toObject();
         if (item.value(u"type"_s).toString() == u"text") {
-            items.append(textBlock(clipped(item.value(u"text"_s).toString(), AiRequest::kMostToolChars)));
+            items.append(textBlock(aiToolTextForRequest(item.value(u"text"_s).toString())));
         } else if (isPicture(item)) {
             items.append(pictures.take() ? providerPicture(item) : textBlock(pictures.leftOut()));
         }
@@ -1310,6 +1310,15 @@ QJsonObject aiRequestJson(AiKind kind, const AiRequest& request)
 int aiPictureCount(const AiRequest& request)
 {
     return request.pictures ? std::min(picturesIn(request), AiRequest::kMostPictures) : 0;
+}
+
+QString aiToolTextForRequest(const QString& text)
+{
+    if (text.size() <= AiRequest::kMostToolChars) {
+        return text;
+    }
+    return text.left(AiRequest::kMostToolChars)
+           + u"\n[%1 more characters left out]"_s.arg(text.size() - AiRequest::kMostToolChars);
 }
 
 AiReply aiReplyOf(AiKind kind, const QByteArray& body)

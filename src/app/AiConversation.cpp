@@ -66,9 +66,8 @@ QJsonArray keptResultContent(const QJsonArray& content)
             kept.append(item);
             continue;
         }
-        kept.append(
-            QJsonObject{{u"type"_s, u"text"_s}, {u"text"_s, shortened(item.value(u"text"_s).toString(),
-                                                                     AiRequest::kMostToolChars)}});
+        kept.append(QJsonObject{{u"type"_s, u"text"_s},
+                                {u"text"_s, aiToolTextForRequest(item.value(u"text"_s).toString())}});
     }
     return kept;
 }

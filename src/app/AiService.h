@@ -191,6 +191,7 @@ struct AiListedModel {
 [[nodiscard]] QString aiUnreadable();
 [[nodiscard]] QString aiContentText(const QJsonArray& content);
 [[nodiscard]] QVariantList aiBlocks(const QString& text);
+[[nodiscard]] QString aiToolTextForRequest(const QString& text);
 
 struct AiSseEvent {
     QByteArray name;

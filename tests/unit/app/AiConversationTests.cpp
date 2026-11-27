@@ -114,8 +114,9 @@ public:
             return 0;
         }
         if (name == u"read_logs") {
-            reply(McpOutcome{.content = text(logText.isEmpty() ? u"2026-11-24 10:00:00.000 [session] connected to Pixel"_s
-                                                               : logText)});
+            const QString said =
+                logText.isEmpty() ? u"2026-11-24 10:00:00.000 [session] connected to Pixel"_s : logText;
+            reply(McpOutcome{.content = text(said)});
             return 0;
         }
         reply(McpOutcome{.content = text(u"done: "_s + name)});
@@ -729,8 +730,9 @@ TEST_CASE("R12: a tool result longer than what a request carries is kept cut, so
     REQUIRE(tools.results.size() == 1);
     const QString kept = gs::app::aiContentText(tools.results.front().content);
     CHECK(kept.size() < 120'000);
-    CHECK(kept.size() <= gs::app::AiRequest::kMostToolChars + 8);
+    CHECK(kept.size() <= gs::app::AiRequest::kMostToolChars + 40);
     CHECK(kept.startsWith(QString(1000, u'l')));
+    CHECK(gs::app::aiToolTextForRequest(QString(120'000, u'l')) == kept);
 }
 
 TEST_CASE("ADR-0099 2026-11-10: the model chosen in a conversation reaches the provider and is saved with it")
