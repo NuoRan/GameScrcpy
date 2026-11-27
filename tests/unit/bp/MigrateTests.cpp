@@ -191,6 +191,42 @@ TEST_CASE("R11: a profile with an old logic file is migrated once, into one file
     }
 }
 
+TEST_CASE("R12: an old profile offers the migration before it runs, and the offer lists the files it would write")
+{
+    bp_test::Scratch scratch;
+    const std::filesystem::path folder = scratch.path() / "old";
+    writeFile(folder / "profile.json", oldProfileJson());
+    writeFile(folder / "logic.gsbp", oldLogicJson());
+
+    const gs::bp::MigrationOfferView offer = gs::bp::migrationPlan(folder);
+    CHECK(offer.needed);
+    CHECK(offer.problem.empty());
+    CHECK(offer.removed == std::vector<std::string>{"logic.gsbp"});
+    REQUIRE(offer.written.size() == 3);
+    CHECK(std::ranges::find(offer.written, "全局/方案启动.gsbp") != offer.written.end());
+    CHECK(std::ranges::find(offer.written, "按键/F 开火.gsbp") != offer.written.end());
+    CHECK(std::ranges::find(offer.written, "按键/Space Jump.gsbp") != offer.written.end());
+    CHECK(std::filesystem::exists(folder / "logic.gsbp"));
+    CHECK_FALSE(std::filesystem::exists(under(folder, "全局/方案启动.gsbp")));
+
+    const gs::bp::MigrationState after = gs::bp::migrateProfile(folder);
+    INFO(after.problem);
+    REQUIRE(after.done);
+    CHECK(after.written == offer.written);
+    CHECK_FALSE(gs::bp::migrationPlan(folder).needed);
+    for (const std::string& file : offer.written) {
+        CHECK(std::filesystem::exists(under(folder, file)));
+    }
+
+    bp_test::Scratch idle;
+    const std::filesystem::path plain = idle.path() / "new";
+    writeFile(plain / "profile.json", oldProfileJson());
+    writeFile(under(plain, "全局/方案启动.gsbp"), R"({"format":"gamescrcpy.blueprint","version":2,"kind":"profile","scope":"global","graphs":[]})");
+    const gs::bp::MigrationOfferView none = gs::bp::migrationPlan(plain);
+    CHECK_FALSE(none.needed);
+    CHECK(none.written.empty());
+}
+
 TEST_CASE("R11: undoing a migration puts back only what it moved, and keeps later keymap changes")
 {
     bp_test::Scratch scratch;

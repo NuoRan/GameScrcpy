@@ -1514,6 +1514,22 @@ QVariantMap ScriptWorkbench::migrationState() const
     const gs::bp::MigrationState state = gs::bp::migrationState(toPath(m_folder));
     QVariantMap made = migrationResultOf(state);
     made.insert(QStringLiteral("notice"), state.done && !state.noticeSeen);
+    const gs::bp::MigrationOfferView offer = gs::bp::migrationPlan(toPath(m_folder));
+    made.insert(QStringLiteral("canMigrate"), offer.needed);
+    QStringList written;
+    for (const std::string& file : offer.written) {
+        written.append(toQString(file));
+    }
+    QStringList removed;
+    for (const std::string& file : offer.removed) {
+        removed.append(toQString(file));
+    }
+    made.insert(QStringLiteral("offerWritten"), written);
+    made.insert(QStringLiteral("offerRemoved"), removed);
+    if (!offer.problem.empty()) {
+        made.insert(QStringLiteral("offerProblem"),
+                    ProblemText::of("blueprint.migrate-failed", {}, toQString(offer.problem)).summary);
+    }
     if (!state.problem.empty()) {
         const ProblemText::Message message = ProblemText::of("blueprint.migrate-failed", {}, toQString(state.problem));
         made.insert(QStringLiteral("problem"), message.summary);

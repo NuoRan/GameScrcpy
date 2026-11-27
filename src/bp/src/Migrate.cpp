@@ -894,30 +894,28 @@ MigrationState migrationState(const std::filesystem::path& folder)
     return state;
 }
 
-MigrationState migrateProfile(const std::filesystem::path& folder)
+bool planMigration(const std::filesystem::path& folder, MigrationState& state, Plan& plan)
 {
-    MigrationState state = migrationState(folder);
     if (!state.problem.empty() || state.done || !state.needed) {
-        return state;
+        return false;
     }
     input::Profile profile;
     if (!loadProfile(folder, profile)) {
         state.problem = "profile.json cannot be read; nothing was moved";
-        return state;
+        return false;
     }
-    Plan plan;
     if (!readSources(folder, plan, state)) {
-        return state;
+        return false;
     }
     const Names removed(plan.removed.begin(), plan.removed.end());
     if (const std::string user = userOfOldFiles(folder, removed); !user.empty()) {
         state.problem = user + " uses logic.gsbp or a blueprint in controls, and would stop working; nothing was moved";
-        return state;
+        return false;
     }
     const std::string start = startFile();
     if (plan.main && pathExists(folder / pathOf(start))) {
         state.problem = start + " already exists; nothing was moved";
-        return state;
+        return false;
     }
     std::vector<std::string> taken = namesIn(folder / pathOf(kKeyFolder));
     FileMap moved;
@@ -942,7 +940,7 @@ MigrationState migrateProfile(const std::filesystem::path& folder)
                 state.problem = "the page “" + titleOf(graph)
                               + "” listens for keys that no component uses, so no key file can hold it; nothing was "
                                 "moved";
-                return state;
+                return false;
             }
             auto at = std::ranges::find(keyFiles, control, &std::pair<std::string, std::string>::first);
             if (at == keyFiles.end()) {
@@ -967,7 +965,7 @@ MigrationState migrateProfile(const std::filesystem::path& folder)
         }
         MainRewrite rewrite(*plan.main, graphFile, moved, state);
         if (!rewrite.run()) {
-            return state;
+            return false;
         }
         Asset global = *plan.main;
         global.kind = AssetKind::Profile;
@@ -996,8 +994,38 @@ MigrationState migrateProfile(const std::filesystem::path& folder)
         }
         plan.outputs.push_back(Output{.file = old.target, .asset = std::move(old.asset)});
     }
+    return true;
+}
+
+MigrationState migrateProfile(const std::filesystem::path& folder)
+{
+    MigrationState state = migrationState(folder);
+    Plan plan;
+    if (!planMigration(folder, state, plan)) {
+        return state;
+    }
     commit(folder, plan, state);
     return state;
+}
+
+MigrationOfferView migrationPlan(const std::filesystem::path& folder)
+{
+    MigrationOfferView made;
+    MigrationState state = migrationState(folder);
+    Plan plan;
+    if (!planMigration(folder, state, plan)) {
+        made.needed = false;
+        made.problem = state.problem;
+        made.skipped = state.skipped;
+        return made;
+    }
+    made.needed = true;
+    for (const Output& output : plan.outputs) {
+        made.written.push_back(output.file);
+    }
+    made.removed = plan.removed;
+    made.skipped = state.skipped;
+    return made;
 }
 
 bool restoreMigration(const std::filesystem::path& folder, std::string& problem)
