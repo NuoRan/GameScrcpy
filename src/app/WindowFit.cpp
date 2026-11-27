@@ -21,7 +21,7 @@ std::optional<QSize> windowSizeToSend(bool sizing, QSize pixels, QSize sent)
 
 bool pictureOwnsWindowSize(const WindowSizing& sizing) noexcept
 {
-    return sizing.resizable && !sizing.callerSized && !sizing.mini && !sizing.logicShown;
+    return sizing.resizable && !sizing.callerSized;
 }
 
 QRect fitWindow(const settings::WindowPlacement& saved, const QList<QRect>& screens, QSize fallback, QSize minimum)

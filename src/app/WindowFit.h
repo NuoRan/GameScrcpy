@@ -20,8 +20,6 @@ namespace gs::app {
 struct WindowSizing {
     bool resizable = false;
     bool callerSized = false;
-    bool mini = false;
-    bool logicShown = false;
 };
 
 [[nodiscard]] bool pictureOwnsWindowSize(const WindowSizing& sizing) noexcept;

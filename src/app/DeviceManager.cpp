@@ -4648,11 +4648,7 @@ void DeviceManager::sendKey(const QString& serial, int keycode, int metaState, b
         key.keycode = static_cast<std::uint32_t>(keycode);
         key.metaState = static_cast<std::uint32_t>(metaState);
         key.repeat = static_cast<std::uint16_t>(std::clamp(repeat, 0, 0xFFFF));
-        if (channel->send(key)) {
-            m_input->forwardKeyToFollowers(channel, key);
-        } else {
-            warnInputDropped(serial, tr("A key press did not reach the phone"));
-        }
+        m_input->forwardKeyToFollowers(channel, key);
     }
 }
 
@@ -4661,11 +4657,7 @@ void DeviceManager::sendText(const QString& serial, const QString& text)
     const int at = indexOf(serial);
     const std::shared_ptr<ControlChannel> channel = at >= 0 ? channelOf(m_rows[static_cast<std::size_t>(at)]) : nullptr;
     if (channel != nullptr && channel->inputAllowed()) {
-        if (channel->type(text.toStdString())) {
-            m_input->forwardTextToFollowers(channel, text);
-        } else {
-            warnInputDropped(serial, tr("Typed text did not reach the phone"));
-        }
+        m_input->forwardTextToFollowers(channel, text);
     }
 }
 

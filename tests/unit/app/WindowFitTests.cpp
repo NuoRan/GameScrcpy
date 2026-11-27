@@ -100,14 +100,7 @@ TEST_CASE("R12: a window size is sent once the drag has ended, never during it, 
 TEST_CASE("R12: a window whose size something else picked does not resize itself to the picture")
 {
     using gs::app::WindowSizing;
-    CHECK(gs::app::pictureOwnsWindowSize(
-        WindowSizing{.resizable = true, .callerSized = false, .mini = false, .logicShown = false}));
-    CHECK_FALSE(gs::app::pictureOwnsWindowSize(
-        WindowSizing{.resizable = false, .callerSized = false, .mini = false, .logicShown = false}));
-    CHECK_FALSE(gs::app::pictureOwnsWindowSize(
-        WindowSizing{.resizable = true, .callerSized = true, .mini = false, .logicShown = false}));
-    CHECK_FALSE(gs::app::pictureOwnsWindowSize(
-        WindowSizing{.resizable = true, .callerSized = false, .mini = true, .logicShown = false}));
-    CHECK_FALSE(gs::app::pictureOwnsWindowSize(
-        WindowSizing{.resizable = true, .callerSized = false, .mini = false, .logicShown = true}));
+    CHECK(gs::app::pictureOwnsWindowSize(WindowSizing{.resizable = true, .callerSized = false}));
+    CHECK_FALSE(gs::app::pictureOwnsWindowSize(WindowSizing{.resizable = false, .callerSized = false}));
+    CHECK_FALSE(gs::app::pictureOwnsWindowSize(WindowSizing{.resizable = true, .callerSized = true}));
 }

@@ -951,6 +951,14 @@ void InputHost::androidKey(const ControlChannel* channel, std::uint32_t keycode,
 
 void InputHost::forwardKeyToFollowers(const ControlChannel* channel, const protocol::Key& key)
 {
+    if (channel == nullptr) {
+        return;
+    }
+    if (!channel->send(key)) {
+        if (const Lane* lane = find(channel); lane != nullptr) {
+            tellProblem(*lane, "a key press did not reach the phone");
+        }
+    }
     const Lane* leader = find(channel);
     if (leader == nullptr) {
         return;
@@ -967,6 +975,14 @@ void InputHost::forwardKeyToFollowers(const ControlChannel* channel, const proto
 
 void InputHost::forwardTextToFollowers(const ControlChannel* channel, std::string_view text)
 {
+    if (channel == nullptr) {
+        return;
+    }
+    if (!channel->type(text)) {
+        if (const Lane* lane = find(channel); lane != nullptr) {
+            tellProblem(*lane, "typed text did not reach the phone");
+        }
+    }
     const Lane* leader = find(channel);
     if (leader == nullptr) {
         return;

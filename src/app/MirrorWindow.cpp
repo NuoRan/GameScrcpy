@@ -1611,10 +1611,7 @@ void MirrorWindow::fitToPicture()
         }
         return;
     }
-    if (!pictureOwnsWindowSize({.resizable = true,
-                                .callerSized = m_followWindow || m_sizePinned,
-                                .mini = false,
-                                .logicShown = m_logicShown})) {
+    if (!pictureOwnsWindowSize({.resizable = true, .callerSized = m_followWindow || m_sizePinned}) || m_logicShown) {
         return;
     }
     const qreal aspect = content.width() / content.height();

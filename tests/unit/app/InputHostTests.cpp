@@ -2031,12 +2031,15 @@ TEST_CASE("R12: a key and a piece of text go to every follower that syncs keys, 
     back.action = protocol::KeyAction::Down;
     back.keycode = 4;
     host.forwardKeyToFollowers(a.get(), back);
+    REQUIRE(sinkA.keys.size() == 1);
+    CHECK(sinkA.keys[0] == back);
     REQUIRE(sinkB.keys.size() == 1);
     CHECK(sinkB.keys[0] == back);
     CHECK(sinkC.keys.empty());
-    CHECK(sinkA.keys.empty());
 
     host.forwardTextToFollowers(a.get(), "gg");
+    REQUIRE(sinkA.texts.size() == 1);
+    CHECK(sinkA.texts[0] == "gg");
     REQUIRE(sinkB.texts.size() == 1);
     CHECK(sinkB.texts[0] == "gg");
     CHECK(sinkC.texts.empty());
@@ -2047,8 +2050,10 @@ TEST_CASE("R12: a key and a piece of text go to every follower that syncs keys, 
     host.forwardTextToFollowers(a.get(), "wp");
     CHECK(sinkB.keys.size() == 1);
     CHECK(sinkB.texts.size() == 1);
+    CHECK(sinkA.keys.size() == 2);
+    CHECK(sinkA.texts.size() == 2);
 
     host.forwardKeyToFollowers(nullptr, back);
     host.forwardTextToFollowers(nullptr, "wp");
-    CHECK(sinkB.keys.size() == 1);
+    CHECK(sinkA.keys.size() == 2);
 }
