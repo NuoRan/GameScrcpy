@@ -888,7 +888,7 @@ TEST_CASE("R12: a tour can be marked seen as a whole, and that clears the chapte
     CHECK(settings.tourSeen(QStringLiteral("welcome")));
     CHECK(settings.tourChapterSeen(QStringLiteral("welcome"), QStringLiteral("More")));
     settings.markTourChaptersSeen(QStringLiteral("welcome"));
-    CHECK(settings.toursSeen().size() == 3);
+    CHECK(settings.toursSeen() == QStringList{QStringLiteral("welcome")});
 }
 
 TEST_CASE("R11: the whole-app tour comes back after two Later answers and stops asking after that")
