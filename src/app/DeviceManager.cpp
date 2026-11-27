@@ -919,7 +919,8 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
                        ? tr("%1 / %2").arg(attachment, row.serial)
                        : tr("Android %1 / %2 / %3").arg(row.androidRelease, attachment, row.serial);
         }
-        const QString profile = profileName(row.profileId.isEmpty() ? rememberedProfile(row) : row.profileId);
+        const QString shown = shownProfileOf(row);
+        const QString profile = shown.isEmpty() ? QString() : profileName(shown);
         return profile.isEmpty() ? meta : tr("%1 / Profile %2").arg(meta, profile);
     }
     case StatsRole:
@@ -981,9 +982,9 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
                : row.capture != nullptr ? QString::fromStdString(row.capture->sourceExtension)
                                         : QString();
     case ProfileIdRole:
-        return profileShown(row.profileId, rememberedProfile(row), row.mirror != nullptr);
+        return shownProfileOf(row);
     case ProfileNameRole: {
-        const QString id = profileShown(row.profileId, rememberedProfile(row), row.mirror != nullptr);
+        const QString id = shownProfileOf(row);
         return id.isEmpty() ? QString() : profileName(id);
     }
     case ConnectionStageRole: {
@@ -6045,6 +6046,11 @@ QString DeviceManager::rememberedProfile(const Row& row) const
         return {};
     }
     return QString::fromStdString(m_settings.device(row.deviceId.toStdString()).profile);
+}
+
+QString DeviceManager::shownProfileOf(const Row& row) const
+{
+    return profileShown(row.profileId, rememberedProfile(row), row.mirror != nullptr);
 }
 
 QString DeviceManager::profileName(const QString& id) const
@@ -12397,7 +12403,7 @@ QVariantMap DeviceManager::captureState(const Row& row) const
     }
     const QSize live = state.feed != nullptr && streaming(row) ? state.feed->frameSize() : QSize();
     const QSize resolution = live.width() > 0 && live.height() > 0 ? live : captureResolution(state.formats, wanted.format);
-    const QString profile = row.profileId.isEmpty() ? rememberedProfile(row) : row.profileId;
+    const QString profile = shownProfileOf(row);
     const CaptureAssignment assignment = captureListing(wanted.phone, false).assignment;
     const QString phone =
         assignment == CaptureAssignment::Assigned ? QString::fromStdString(wanted.phone) : QString();

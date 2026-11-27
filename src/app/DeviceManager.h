@@ -759,6 +759,7 @@ private:
     [[nodiscard]] std::shared_ptr<const input::Profile> effectiveProfile(const Row& row) const;
     [[nodiscard]] bool keymapOf(const Row& row) const;
     [[nodiscard]] QString rememberedProfile(const Row& row) const;
+    [[nodiscard]] QString shownProfileOf(const Row& row) const;
     [[nodiscard]] QString profileName(const QString& id) const;
     void libraryProblem(const QString& title, const QString& text);
     [[nodiscard]] bool rowUsesExtension(const Row& row, const QString& extension) const;

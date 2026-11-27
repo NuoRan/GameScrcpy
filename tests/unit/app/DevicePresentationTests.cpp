@@ -79,7 +79,7 @@ TEST_CASE("without a session, adb's state decides")
     CHECK(gone.stage == -1);
 }
 
-TEST_CASE("a phone adb lists but cannot use shows adb's state instead of not detected")
+TEST_CASE("R12: a phone adb lists but cannot use shows adb's state instead of not detected")
 {
     CHECK(gs::app::shownReach(DeviceReach::Offline, true) == DeviceReach::Online);
     CHECK(gs::app::shownReach(DeviceReach::Offline, false) == DeviceReach::Offline);

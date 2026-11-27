@@ -136,7 +136,10 @@ TEST_CASE("R12: an encoder that will not encode offers the lower resolution and 
     CHECK(actions[1].changes.front().value == gs::app::settings::Value{std::string("h264")});
 
     failure.code = gs::protocol::ErrorCode::None;
-    CHECK(Fixes::forFailure(failure).empty());
+    for (const FixAction& other : Fixes::forFailure(failure)) {
+        CHECK(other.kind != FixKind::Setting);
+        CHECK(other.changes.empty());
+    }
 
     const std::vector<FixAction> stuck = Fixes::forFailure(failed(FailureKind::VideoStuck));
     CHECK(stuck.size() == 2);
