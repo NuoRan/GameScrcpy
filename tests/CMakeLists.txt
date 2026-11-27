@@ -656,6 +656,8 @@ if(GS_BUILD_APP)
             unit/app/AppUpdatesTests.cpp
             unit/app/NotificationsTests.cpp
             unit/app/TaskRecordsTests.cpp
+            unit/app/TaskRecordsClearTests.cpp
+            unit/app/TaskStepRecordingTests.cpp
             unit/app/ThreadLifetimeTests.cpp
             unit/app/TouchBoxSessionTests.cpp
             unit/app/TouchSinkContractTests.cpp
