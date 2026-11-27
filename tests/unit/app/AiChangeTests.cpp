@@ -65,15 +65,9 @@ public:
         return u"--- a/"_s + path + u"\n+++ b/"_s + path + u'\n';
     }
 
-    bool apply(const QString&, QString& problem) override
+    bool apply(const QString& target, QString& problem) override
     {
-        if (refuse) {
-            problem = u"The disk is full"_s;
-            return false;
-        }
-        live = after;
-        ++applied;
-        return true;
+        return apply(target, problem, nullptr);
     }
 
     void discard(const QString&) override {}
@@ -85,6 +79,20 @@ public:
                                         .beforeProfile = live,
                                         .afterProfile = after,
                                         .files = diff(target)};
+    }
+
+    bool apply(const QString&, QString& problem, gs::app::DraftUndo* undo) override
+    {
+        if (refuse) {
+            problem = u"The disk is full"_s;
+            return false;
+        }
+        live = after;
+        ++applied;
+        if (undo != nullptr) {
+            *undo = gs::app::DraftUndo{.target = u"profile:shooter"_s};
+        }
+        return true;
     }
 
     bool restore(const gs::app::AiDraftSnapshot& snapshot, QString& problem) override

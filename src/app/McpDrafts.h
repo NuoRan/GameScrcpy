@@ -1,5 +1,7 @@
 #pragma once
 
+#include "DraftUndo.h"
+
 #include <QByteArray>
 #include <QObject>
 #include <QString>
@@ -10,6 +12,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -106,6 +109,10 @@ public:
     [[nodiscard]] std::vector<McpDraftFile> diff(const QString& client, const QString& target) const;
     [[nodiscard]] QString fileDiff(const QString& client, const QString& target, const QString& path) const;
     bool apply(const QString& client, const QString& target, QString& problem);
+    bool apply(const QString& client, const QString& target, QString& problem, DraftUndo* undo);
+    [[nodiscard]] McpDraftResult apply(const QString& client, const QString& target, DraftUndo* undo);
+    [[nodiscard]] QString restoreDraft(const DraftUndo& undo) const;
+    [[nodiscard]] std::optional<DraftUndo> takeUndo(const QString& target);
     void discard(const QString& client, const QString& target);
 
     [[nodiscard]] bool has(const QString& client, const QString& target) const;
@@ -150,6 +157,7 @@ private:
     void reloadLibrary(const QString& target) const;
 
     McpDraftSetup m_setup;
+    std::map<QString, std::shared_ptr<const DraftUndo>> m_applied;
 };
 
 }

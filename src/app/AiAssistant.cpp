@@ -3,12 +3,11 @@
 #include "AiNetwork.h"
 #include "AiOptions.h"
 #include "AppSettings.h"
+#include "DraftUndo.h"
 #include "McpDrafts.h"
 #include "McpServer.h"
-#include "ProfileLibrary.h"
 #include "QtConversions.h"
 
-#include <gs/input/Profile.h>
 #include <gs/platform/Credentials.h>
 
 #include <QCoreApplication>
@@ -140,11 +139,16 @@ public:
 
     bool apply(const QString& target, QString& problem) override
     {
+        return apply(target, problem, nullptr);
+    }
+
+    bool apply(const QString& target, QString& problem, DraftUndo* undo) override
+    {
         if (m_drafts == nullptr) {
             problem.clear();
             return false;
         }
-        return m_drafts->apply(QString(kAiClient), target, problem);
+        return m_drafts->apply(QString(kAiClient), target, problem, undo);
     }
 
     void discard(const QString& target) override
@@ -178,35 +182,22 @@ public:
     bool restore(const AiDraftSnapshot& snapshot, QString& problem) override
     {
         problem.clear();
-        if (snapshot.target.section(u':', 0, 0) != u"profile" || snapshot.beforeProfile.isEmpty() ||
-            snapshot.afterProfile.isEmpty()) {
+        if (snapshot.undo.empty()) {
             problem = QCoreApplication::translate("AiAssistant",
-                                                  "This change kept no copy of the profile, so it cannot be undone.");
+                                                  "This change kept no copy of the files, so it cannot be undone.");
             return false;
         }
-        const QString id = snapshot.target.section(u':', 1);
-        ProfileLibrary* profiles = ProfileLibrary::instance();
-        const ProfileEntry* entry = profiles != nullptr ? profiles->find(id) : nullptr;
-        if (entry == nullptr || entry->readOnly() || entry->profile == nullptr) {
-            problem = QCoreApplication::translate("AiAssistant", "The profile is not open for changes.");
-            return false;
+        if (m_drafts != nullptr) {
+            problem = m_drafts->restoreDraft(snapshot.undo);
+        } else {
+            problem = draftRestore(snapshot.undo);
         }
-        const input::LoadResult live = input::loadProfile(snapshot.afterProfile.toStdString());
-        if (!live.ok() || live.profile != *entry->profile) {
-            problem = QCoreApplication::translate(
-                "AiAssistant", "The profile changed after this change was applied, so it is left as it is.");
-            return false;
-        }
-        const input::LoadResult before = input::loadProfile(snapshot.beforeProfile.toStdString());
-        if (!before.ok()) {
-            problem = QCoreApplication::translate("AiAssistant", "The copy of the profile kept for undo cannot be read.");
-            return false;
-        }
-        if (!profiles->save(id, before.profile)) {
-            problem = QCoreApplication::translate("AiAssistant", "The profile could not be written back.");
-            return false;
-        }
-        return true;
+        return problem.isEmpty();
+    }
+
+    [[nodiscard]] std::optional<DraftUndo> appliedUndo(const QString& target) override
+    {
+        return m_drafts != nullptr ? m_drafts->takeUndo(target) : std::nullopt;
     }
 
 private:

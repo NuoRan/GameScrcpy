@@ -138,12 +138,14 @@ QString AiDrafts::apply(const QString& target)
     if (m_store == nullptr) {
         return failed;
     }
-    const std::optional<AiDraftSnapshot> before = m_store->snapshot(target);
+    std::optional<AiDraftSnapshot> before = m_store->snapshot(target);
     QString problem;
-    const bool applied = m_store->apply(target, problem);
+    DraftUndo undo;
+    const bool applied = m_store->apply(target, problem, &undo);
     refresh();
     if (applied) {
         if (before) {
+            before->undo = std::move(undo);
             static_cast<void>(m_store->rememberChange(*before));
         }
         qInfo("ai draft %s: applied by the user", qUtf8Printable(target));

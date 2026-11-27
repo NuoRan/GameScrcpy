@@ -1019,7 +1019,19 @@ bool McpDrafts::apply(const QString& client, const QString& target, QString& pro
     return result.ok();
 }
 
+bool McpDrafts::apply(const QString& client, const QString& target, QString& problem, DraftUndo* undo)
+{
+    const McpDraftResult result = apply(client, target, undo);
+    problem = result.ok() ? QString() : QString(result.code + u' ' + result.problem);
+    return result.ok();
+}
+
 McpDraftResult McpDrafts::apply(const QString& client, const QString& target)
+{
+    return apply(client, target, nullptr);
+}
+
+McpDraftResult McpDrafts::apply(const QString& client, const QString& target, DraftUndo* undo)
 {
     McpDraftResult result = problems(client, target);
     if (!result.ok()) {
@@ -1042,6 +1054,20 @@ McpDraftResult McpDrafts::apply(const QString& client, const QString& target)
     const QString kind = target.section(u':', 0, 0);
     const QString id = target.section(u':', 1);
     fs::path folder = found->folder;
+    DraftUndo kept;
+    kept.target = target;
+    if (!found->file.empty()) {
+        const std::optional<QByteArray> original = readAll(found->file, kMostCopiedFileBytes);
+        if (!original) {
+            result.code = QStringLiteral("GS-MCP-010");
+            result.problem = QStringLiteral("%1 could not be read before the draft was applied, so nothing was changed")
+                                 .arg(found->name);
+            return result;
+        }
+        kept.putBackFile = found->file;
+        kept.putBackBytes = *original;
+    }
+    const bool folderWasThere = !found->fresh && !folder.empty();
     if (found->fresh && kind == u"component") {
         const QString ref = m_setup.components != nullptr ? m_setup.components->add(id.mid(5)) : QString();
         if (ref.isEmpty()) {
@@ -1051,6 +1077,7 @@ McpDraftResult McpDrafts::apply(const QString& client, const QString& target)
         }
         folder = m_setup.components->folderOf(ref);
         result.target = QStringLiteral("component:") + ref;
+        kept.target = result.target;
     } else if (found->fresh) {
         const QString made = m_setup.tasks != nullptr ? m_setup.tasks->add(id) : QString();
         const TaskEntry* entry = made.isEmpty() ? nullptr : m_setup.tasks->find(made);
@@ -1061,6 +1088,7 @@ McpDraftResult McpDrafts::apply(const QString& client, const QString& target)
         }
         folder = toPath(entry->folder);
         result.target = QStringLiteral("task:") + made;
+        kept.target = result.target;
     } else if (!found->file.empty() &&
                std::ranges::any_of(files, [](const McpDraftFile& file) { return file.path != u"profile.json"; })) {
         const QString made = m_setup.profiles != nullptr ? m_setup.profiles->ensureFolder(id) : QString();
@@ -1074,8 +1102,67 @@ McpDraftResult McpDrafts::apply(const QString& client, const QString& target)
         }
         folder = toPath(made);
     }
-    const fs::path draft = folderOf(client, target);
+    if (!folder.empty() && !folderWasThere) {
+        kept.removeFolder = folder;
+        kept.files.clear();
+        if (!found->file.empty()) {
+            kept.putBackFile = found->file;
+        } else {
+            kept.putBackFile.clear();
+            kept.putBackBytes.clear();
+        }
+    } else if (folder.empty()) {
+        kept.putBackFile.clear();
+        kept.putBackBytes.clear();
+    }
+    std::vector<QByteArray> wanted;
+    wanted.reserve(files.size());
     for (const McpDraftFile& file : files) {
+        const fs::path destination = folder.empty() ? found->file : folder / toPath(file.path);
+        std::optional<QByteArray> bytes;
+        if (file.state != u"removed") {
+            bytes = readAll(folderOf(client, target) / toPath(file.path), kMostCopiedFileBytes);
+            if (!bytes) {
+                result.code = QStringLiteral("GS-MCP-010");
+                result.problem =
+                    QStringLiteral("%1 of the draft could not be read, so nothing was changed").arg(file.path);
+                reloadLibrary(result.target);
+                return result;
+            }
+        }
+        DraftUndoFile record{.shown = file.path,
+                             .live = destination,
+                             .existsAfter = bytes.has_value()};
+        std::error_code looked;
+        const bool present = fs::is_regular_file(destination, looked);
+        if (looked) {
+            result.code = QStringLiteral("GS-MCP-010");
+            result.problem = QStringLiteral("%1 could not be looked at before it was saved (error %2)")
+                                 .arg(file.path)
+                                 .arg(looked.value());
+            reloadLibrary(result.target);
+            return result;
+        }
+        record.existedBefore = present;
+        if (present && record.existsAfter) {
+            const std::optional<QByteArray> previous = readAll(destination, kMostCopiedFileBytes);
+            if (!previous) {
+                result.code = QStringLiteral("GS-MCP-010");
+                result.problem =
+                    QStringLiteral("%1 could not be read before it was saved, so nothing was changed").arg(file.path);
+                reloadLibrary(result.target);
+                return result;
+            }
+            record.before = *previous;
+        }
+        if (bytes) {
+            record.afterHash = hashOf(*bytes);
+        }
+        kept.files.push_back(std::move(record));
+        wanted.push_back(bytes.value_or(QByteArray()));
+    }
+    for (std::size_t at = 0; at < files.size(); ++at) {
+        const McpDraftFile& file = files[at];
         const fs::path destination = folder.empty() ? found->file : folder / toPath(file.path);
         std::error_code error;
         if (file.state == u"removed") {
@@ -1084,14 +1171,9 @@ McpDraftResult McpDrafts::apply(const QString& client, const QString& target)
                 error.clear();
             }
         } else {
-            const std::optional<QByteArray> bytes = readAll(draft / toPath(file.path), kMostCopiedFileBytes);
-            if (!bytes) {
-                error = std::make_error_code(std::errc::io_error);
-            } else {
-                fs::create_directories(destination.parent_path(), error);
-                if (!error) {
-                    error = platform::writeFileAtomically(destination, bytes->toStdString());
-                }
+            fs::create_directories(destination.parent_path(), error);
+            if (!error) {
+                error = platform::writeFileAtomically(destination, wanted[at].toStdString());
             }
         }
         if (error) {
@@ -1110,14 +1192,45 @@ McpDraftResult McpDrafts::apply(const QString& client, const QString& target)
             result.conflicts.append(file.path);
         }
     }
+    if (undo != nullptr) {
+        *undo = std::move(kept);
+    }
+    if (!kept.empty()) {
+        const auto keptUndo = std::make_shared<const DraftUndo>(kept);
+        m_applied.insert_or_assign(target, keptUndo);
+        if (result.target != target) {
+            m_applied.insert_or_assign(result.target, keptUndo);
+        }
+    }
     std::error_code ignored;
-    fs::remove_all(draft, ignored);
+    fs::remove_all(folderOf(client, target), ignored);
     fs::remove(metaFile(client, target), ignored);
     reloadLibrary(result.target);
     qInfo("mcp %s: applied the draft of %s: %s", qUtf8Printable(client), qUtf8Printable(result.target),
           qUtf8Printable(result.written.join(QStringLiteral(", "))));
     emit draftsChanged(client);
     return result;
+}
+
+QString McpDrafts::restoreDraft(const DraftUndo& undo) const
+{
+    const QString problem = draftRestore(undo);
+    if (problem.isEmpty()) {
+        reloadLibrary(undo.target);
+    }
+    return problem;
+}
+
+std::optional<DraftUndo> McpDrafts::takeUndo(const QString& target)
+{
+    const auto found = m_applied.find(target);
+    if (found == m_applied.end()) {
+        return std::nullopt;
+    }
+    const std::optional<DraftUndo> held =
+        found->second != nullptr ? std::optional<DraftUndo>(*found->second) : std::nullopt;
+    m_applied.erase(found);
+    return held;
 }
 
 void McpDrafts::discard(const QString& client, const QString& target)

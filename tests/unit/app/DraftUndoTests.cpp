@@ -1,0 +1,159 @@
+#include "DraftUndo.h"
+#include "McpDrafts.h"
+#include "McpTestSupport.h"
+#include "ProfileLibrary.h"
+
+#include <gs/platform/AtomicFile.h>
+
+#include <doctest/doctest.h>
+
+#include <QByteArray>
+#include <QString>
+
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <string>
+#include <system_error>
+#include <vector>
+
+using gs::app::DraftUndo;
+using gs::app::McpDraftResult;
+using gs::app::McpDrafts;
+using gs::app::ProfileLibrary;
+using namespace Qt::StringLiterals;
+
+namespace {
+
+namespace fs = std::filesystem;
+
+const QString kClient = QStringLiteral("Test client");
+
+constexpr const char* kProfile = R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"Shooter"},
+"controls":[{"id":"fire","name":"Fire","type":"hold","anchor":"center","offset":[0.2,0.0],
+"inputs":{"press":"Mouse.Left"}}],"vars":[]})";
+
+void writeBytes(const fs::path& file, const std::string& bytes)
+{
+    std::error_code error;
+    fs::create_directories(file.parent_path(), error);
+    std::ofstream out(file, std::ios::binary | std::ios::trunc);
+    out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+}
+
+std::string readBytes(const fs::path& file)
+{
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+std::map<std::string, std::string> snapshotOf(const fs::path& folder)
+{
+    std::map<std::string, std::string> files;
+    std::error_code error;
+    for (fs::recursive_directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
+        if (it->is_regular_file()) {
+            files.emplace(fs::relative(it->path(), folder).generic_string(), readBytes(it->path()));
+        }
+    }
+    return files;
+}
+
+struct Setup {
+    gs::test::McpApplication application;
+    gs::test::McpFolder folder;
+    ProfileLibrary library{folder.path() / "profiles"};
+    McpDrafts drafts{{.root = folder.path() / "drafts", .profiles = &library}};
+
+    fs::path make(const std::string& id)
+    {
+        const fs::path made = folder.path() / "profiles" / id;
+        writeBytes(made / "profile.json", kProfile);
+        writeBytes(made / "logic.ts", "controls.fire.onPress(() => {\n    log.info(\"fire\");\n});\n");
+        library.reload();
+        return made;
+    }
+
+    McpDraftResult write(const QString& target, const std::map<QString, QString>& files)
+    {
+        std::vector<gs::app::McpDraftWrite> written;
+        for (const auto& [path, text] : files) {
+            written.push_back({.path = path, .text = text});
+        }
+        return drafts.write(kClient, target, written);
+    }
+};
+
+}
+
+TEST_CASE("R12: undoing an applied draft puts a changed file back byte for byte and takes away the new one")
+{
+    Setup setup;
+    const fs::path made = setup.make("shooter");
+    const std::map<std::string, std::string> before = snapshotOf(made);
+
+    const QString profile = QString::fromUtf8(kProfile).replace(QStringLiteral("\"vars\":[]"),
+                                                                QStringLiteral("\"vars\":[],\n  \"meta\":{\"name\":"
+                                                                               "\"Shooter\",\"app\":\"x\"}"));
+    REQUIRE(setup.write(QStringLiteral("profile:shooter"),
+                        {{QStringLiteral("profile.json"), profile},
+                         {QStringLiteral("helper.ts"), QStringLiteral("export const two = 2;\n")}})
+                .ok());
+
+    DraftUndo undo;
+    const McpDraftResult applied = setup.drafts.apply(kClient, QStringLiteral("profile:shooter"), &undo);
+    CAPTURE(applied.problem.toStdString());
+    REQUIRE(applied.ok());
+    CHECK(setup.drafts.has(kClient, QStringLiteral("profile:shooter")) == false);
+    CHECK(fs::is_regular_file(made / "helper.ts"));
+    CHECK(readBytes(made / "profile.json") != before.at("profile.json"));
+
+    CHECK(gs::app::draftRestore(undo).isEmpty());
+    CHECK(snapshotOf(made) == before);
+    CHECK_FALSE(fs::exists(made / "helper.ts"));
+}
+
+TEST_CASE("R12: undoing an applied draft says nothing went back when a file changed after the change")
+{
+    Setup setup;
+    const fs::path made = setup.make("shooter");
+    const std::map<std::string, std::string> before = snapshotOf(made);
+
+    REQUIRE(setup.write(QStringLiteral("profile:shooter"),
+                        {{QStringLiteral("profile.json"),
+                          QString::fromUtf8(kProfile).replace(QStringLiteral("Logic"), QStringLiteral("Shooter"))}})
+                .ok());
+    DraftUndo undo;
+    REQUIRE(setup.drafts.apply(kClient, QStringLiteral("profile:shooter"), &undo).ok());
+
+    writeBytes(made / "profile.json", "someone else wrote this\n");
+    const QString problem = gs::app::draftRestore(undo);
+    CHECK_FALSE(problem.isEmpty());
+    CHECK(readBytes(made / "profile.json") == "someone else wrote this\n");
+}
+
+TEST_CASE("R12: the AI draft store keeps the undo of what it applied, and gives it back once")
+{
+    Setup setup;
+    const fs::path made = setup.make("shooter");
+    const std::map<std::string, std::string> before = snapshotOf(made);
+
+    REQUIRE(setup.write(QStringLiteral("profile:shooter"),
+                        {{QStringLiteral("notes.md"), QStringLiteral("plan\n")}})
+                .ok());
+    DraftUndo undo;
+    REQUIRE(setup.drafts.apply(kClient, QStringLiteral("profile:shooter"), &undo).ok());
+    CHECK_FALSE(undo.empty());
+
+    const std::optional<DraftUndo> again = setup.drafts.takeUndo(QStringLiteral("profile:shooter"));
+    CHECK_FALSE(again.has_value());
+    CHECK(gs::app::draftRestore(undo).isEmpty());
+    CHECK(snapshotOf(made) == before);
+}
+
+TEST_CASE("R12: an undo that is empty says so instead of claiming the change went back")
+{
+    Setup setup;
+    const DraftUndo undo;
+    CHECK_FALSE(gs::app::draftRestore(undo).isEmpty());
+}

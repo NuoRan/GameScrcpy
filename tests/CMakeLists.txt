@@ -568,6 +568,7 @@ if(GS_BUILD_APP)
             unit/app/DevicePresentationTests.cpp
             unit/app/DiagnosticsBundleTests.cpp
             unit/app/DraftDiffTests.cpp
+            unit/app/DraftUndoTests.cpp
             unit/app/EnvironmentTests.cpp
             unit/app/ExtensionAdditionsTests.cpp
             unit/app/ExtensionBisectTests.cpp
@@ -695,6 +696,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/AiOptions.h"
             "${PROJECT_SOURCE_DIR}/src/app/AiProfileDraft.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/AiProfileDraft.h"
+            "${PROJECT_SOURCE_DIR}/src/app/DraftUndo.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/DraftUndo.h"
             "${PROJECT_SOURCE_DIR}/src/app/AiProviders.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/AiProviders.h"
             "${PROJECT_SOURCE_DIR}/src/app/AiScripts.cpp"
