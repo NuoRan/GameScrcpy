@@ -721,7 +721,9 @@ void BlueprintModel::applyEnvironment(const EnvironmentRead& read)
     m_context = std::move(context);
     m_environmentMs = read.ms;
     if (read.deferred) {
-        if (m_bp != nullptr) {
+        if (m_parseQueued || (text() != nullptr && text()->text() != m_parsedText)) {
+            parse();
+        } else if (m_bp != nullptr) {
             rebuild(m_bp->shared());
         } else if (text() != nullptr) {
             parse();
@@ -1986,7 +1988,10 @@ bool BlueprintModel::undo()
     if (m_editor == nullptr || !m_editor->isUndoAvailable()) {
         return false;
     }
+    m_applying = true;
     m_editor->undo();
+    m_applying = false;
+    afterHistoryStep();
     return true;
 }
 
@@ -1996,8 +2001,18 @@ bool BlueprintModel::redo()
     if (m_editor == nullptr || !m_editor->isRedoAvailable()) {
         return false;
     }
+    m_applying = true;
     m_editor->redo();
+    m_applying = false;
+    afterHistoryStep();
     return true;
+}
+
+void BlueprintModel::afterHistoryStep()
+{
+    m_parsedText.clear();
+    m_parseQueued = false;
+    parse();
 }
 
 QVariantList BlueprintModel::find(const QString& query)

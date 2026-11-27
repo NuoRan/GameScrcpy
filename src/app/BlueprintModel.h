@@ -383,6 +383,7 @@ private:
     void rebuild(std::shared_ptr<const gs::bp::Asset> asset);
     [[nodiscard]] QString apply(const gs::bp::Outcome& outcome);
     void publish();
+    void afterHistoryStep();
     void publishDiff(const std::string& page);
     void publishDetails();
     void syncEditor();
