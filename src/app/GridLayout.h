@@ -28,16 +28,14 @@ struct GridFrame {
     double top = 0;
     double margin = 0;
     double gap = 0;
-
-    friend bool operator==(const GridFrame&, const GridFrame&) = default;
 };
 
 struct GridFit {
     std::size_t cells = 0;
-    std::size_t known = 0;
-    double aspectSum = 0.0;
-    double aspectSquares = 0.0;
-    GridFrame frame;
+    std::uint64_t aspectSum = 0;
+    int top = 0;
+    int margin = 0;
+    int gap = 0;
 
     friend bool operator==(const GridFit&, const GridFit&) = default;
 };

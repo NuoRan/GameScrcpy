@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 
 namespace gs::app {
 
@@ -166,14 +167,18 @@ QSize gridWindowSize(QSize workArea, std::span<const GridItem> items, const Grid
 
 GridFit gridFitOf(std::span<const GridItem> items, const GridFrame& frame)
 {
-    GridFit fit{.cells = items.size(), .frame = frame};
+    const auto thousandths = [](double value) {
+        return static_cast<std::uint64_t>(std::llround(value * 1000.0));
+    };
+    GridFit fit{.cells = items.size(),
+                .top = static_cast<int>(std::lround(frame.top)),
+                .margin = static_cast<int>(std::lround(frame.margin)),
+                .gap = static_cast<int>(std::lround(frame.gap))};
     for (const GridItem& item : items) {
         if (!std::isfinite(item.aspect) || item.aspect <= 0.0) {
             continue;
         }
-        ++fit.known;
-        fit.aspectSum += item.aspect;
-        fit.aspectSquares += item.aspect * item.aspect;
+        fit.aspectSum += thousandths(item.aspect);
     }
     return fit;
 }
