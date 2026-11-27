@@ -2157,6 +2157,7 @@ TEST_CASE("R12: a task run that keeps a record answers the blueprint's step ques
     const QString run = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("gs-demo"),
                                       QStringLiteral("Demo"), QDateTime::currentMSecsSinceEpoch());
     REQUIRE_FALSE(run.isEmpty());
+    QStringList nodes;
     ScriptRuntime running(LogicSource{.folder = task.path(),
                                       .entry = "task.gsbp",
                                       .profile = setup.profile,
@@ -2169,7 +2170,6 @@ TEST_CASE("R12: a task run that keeps a record answers the blueprint's step ques
                                       .gestureScope = 7},
                           std::make_shared<TaskLane>(std::make_shared<FakeLane>(rig, setup.phone.channel)),
                           store.folder());
-    QStringList nodes;
     QObject::connect(&running, &ScriptRuntime::stepped, [&records, &run, &nodes](const QVariantList& steps) {
         for (const QVariant& each : steps) {
             const QVariantMap step = each.toMap();
@@ -2198,9 +2198,17 @@ TEST_CASE("R12: a task run that keeps a record answers the blueprint's step ques
     const QJsonObject object = QJsonDocument::fromJson(written.readAll()).object();
     written.close();
     const QJsonArray writtenSteps = object.value(QStringLiteral("steps")).toArray();
-    CHECK(writtenSteps.size() >= 2);
-    CHECK(object.value(QStringLiteral("stepCount")).toInt() == writtenSteps.size());
-    CHECK(records.summaryOf(run).value(QStringLiteral("stepCount")).toInt() == writtenSteps.size());
+    const int count = static_cast<int>(writtenSteps.size());
+    CHECK(count >= 2);
+    CHECK(object.value(QStringLiteral("stepCount")).toInt() == count);
+    CHECK(records.summaryOf(run).value(QStringLiteral("stepCount")).toInt() == count);
+    QStringList order;
+    for (const QJsonValue& each : writtenSteps) {
+        order.append(each.toObject().value(QStringLiteral("node")).toString());
+    }
+    CHECK(order.contains(QStringLiteral("n2")));
+    CHECK(order.contains(QStringLiteral("n3")));
+    CHECK(order.indexOf(QStringLiteral("n2")) < order.indexOf(QStringLiteral("n3")));
 }
 
 TEST_CASE("R12: a task run without step recording answers the blueprint's step question with false, so no step is "
