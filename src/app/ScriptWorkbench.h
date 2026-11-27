@@ -457,6 +457,7 @@ private:
     void settled();
     void readProfile();
     [[nodiscard]] QByteArray profileBytesNow() const;
+    int openPendingKeyFile(const QString& path);
     void scheduleCheck();
     void startCheck();
     void checkFinished();

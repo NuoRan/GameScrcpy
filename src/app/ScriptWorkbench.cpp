@@ -1246,11 +1246,28 @@ int ScriptWorkbench::open(const QString& path)
         return index;
     }
     if (!QFileInfo(QDir(m_folder).filePath(clean)).isFile()) {
-        return -1;
+        return openPendingKeyFile(clean);
     }
     ScriptDocument* document = new ScriptDocument(*this, m_folder, clean, fileKindOf(clean), this);
     document->setKeyControl(keyControlOfFile(m_folder, clean));
     return adopt(document, clean);
+}
+
+int ScriptWorkbench::openPendingKeyFile(const QString& path)
+{
+    if (gs::bp::roleOfFile(path.toStdString()) != gs::bp::FileRole::Key) {
+        return -1;
+    }
+    const input::LoadResult loaded = input::loadProfile(profileBytesNow().toStdString());
+    if (!loaded.ok()) {
+        return -1;
+    }
+    for (const PendingKeyFile& pending : pendingKeyFiles(m_folder, loaded.profile)) {
+        if (samePath(pending.path, path)) {
+            return openKeyFile(pending.control);
+        }
+    }
+    return -1;
 }
 
 int ScriptWorkbench::openControl(const QString& id)
