@@ -44,6 +44,21 @@ QString makeId(const QString& kind, const QDateTime& at, int serial)
                                           QString::number(serial));
 }
 
+QDateTime readDeletedAt(const QString& text)
+{
+    QDateTime when = QDateTime::fromString(text, Qt::ISODateWithMs);
+    if (!when.isValid()) {
+        when = QDateTime::fromString(text, Qt::ISODate);
+    }
+    if (!when.isValid()) {
+        return when;
+    }
+    if (when.timeSpec() == Qt::LocalTime) {
+        when.setTimeZone(QTimeZone::UTC);
+    }
+    return when;
+}
+
 bool inside(const QString& path, const std::filesystem::path& folder)
 {
     const QString root = QDir::cleanPath(QDir::fromNativeSeparators(pathText(folder)));
@@ -396,7 +411,7 @@ bool Trash::readEntry(const std::filesystem::path& folder, TrashEntry& entry) co
     entry.name = info.value(QStringLiteral("name")).toString();
     entry.owner = info.value(QStringLiteral("owner")).toString();
     entry.originalPath = info.value(QStringLiteral("path")).toString();
-    entry.deletedAt = QDateTime::fromString(info.value(QStringLiteral("deletedAt")).toString(), Qt::ISODate);
+    entry.deletedAt = readDeletedAt(info.value(QStringLiteral("deletedAt")).toString());
     if (!entry.deletedAt.isValid()) {
         std::error_code ignored;
         const auto written = std::filesystem::last_write_time(folder, ignored);
