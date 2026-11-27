@@ -2067,14 +2067,12 @@ public:
         std::vector<std::string> handed;
         {
             const std::scoped_lock lock(m_mutex);
-            if (on && runsItsOwnActionLocked(id)) {
-                return;
-            }
             const auto found = std::ranges::find(m_handed, id);
-            if (on == (found != m_handed.end())) {
+            const bool keep = on && !runsItsOwnActionLocked(id);
+            if (keep == (found != m_handed.end())) {
                 return;
             }
-            if (on) {
+            if (keep) {
                 m_handed.emplace_back(id);
             } else {
                 m_handed.erase(found);
