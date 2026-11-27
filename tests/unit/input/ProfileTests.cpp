@@ -722,6 +722,33 @@ TEST_CASE("a control's code name stays its own once set by hand, and is written 
     CHECK(has(bad, DiagnosticCode::WrongType, "$.controls[0].idFixed"));
 }
 
+TEST_CASE("R12: a key can run its own action before the logic, and the flag is written only when on")
+{
+    const LoadResult loaded = loadWithControls(R"([
+        {"id": "jump", "type": "tap", "inputs": {"press": "Space"}},
+        {"id": "fire", "type": "hold", "defaultFirst": true, "inputs": {"press": "KeyF"}}])");
+    INFO(dump(loaded));
+    REQUIRE(loaded.ok());
+    CHECK_FALSE(loaded.profile.controls[0].defaultFirst);
+    CHECK(loaded.profile.controls[1].defaultFirst);
+
+    const std::string saved = saveProfile(loaded.profile);
+    CHECK(saved.find(R"("defaultFirst": true)") != std::string::npos);
+    std::size_t written = 0;
+    for (std::size_t at = saved.find("\"defaultFirst\""); at != std::string::npos;
+         at = saved.find("\"defaultFirst\"", at + 1)) {
+        ++written;
+    }
+    CHECK(written == 1);
+    const LoadResult again = loadProfile(saved);
+    REQUIRE(again.ok());
+    CHECK(again.profile == loaded.profile);
+
+    const LoadResult bad = loadWithControls(R"([{"id": "a", "type": "tap", "defaultFirst": "yes"}])");
+    CHECK_FALSE(bad.ok());
+    CHECK(has(bad, DiagnosticCode::WrongType, "$.controls[0].defaultFirst"));
+}
+
 TEST_CASE("a variable starts as a switch, a number or a text, and anything else is an error")
 {
     const LoadResult loaded = loadProfile(R"({"format":"gamescrcpy.profile","version":3,

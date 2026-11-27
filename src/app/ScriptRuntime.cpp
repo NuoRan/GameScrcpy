@@ -2068,10 +2068,11 @@ public:
         {
             const std::scoped_lock lock(m_mutex);
             const auto found = std::ranges::find(m_handed, id);
-            if (on == (found != m_handed.end())) {
+            const bool keep = on && !runsItsOwnActionLocked(id);
+            if (keep == (found != m_handed.end())) {
                 return;
             }
-            if (on) {
+            if (keep) {
                 m_handed.emplace_back(id);
             } else {
                 m_handed.erase(found);
@@ -2089,6 +2090,15 @@ public:
             controls.append(QString::fromStdString(each));
         }
         return controls;
+    }
+
+    [[nodiscard]] bool runsItsOwnActionLocked(std::string_view id) const
+    {
+        if (m_profile == nullptr) {
+            return false;
+        }
+        const auto found = std::ranges::find(m_profile->controls, id, &input::Control::id);
+        return found != m_profile->controls.end() && found->defaultFirst;
     }
 
     void tellHanded() const

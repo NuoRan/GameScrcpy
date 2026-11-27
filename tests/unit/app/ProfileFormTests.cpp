@@ -202,6 +202,33 @@ TEST_CASE("profile form: the camera's crosshair is a switch")
     CHECK_FALSE(editor.value(look, QStringLiteral("crosshair")).isValid());
 }
 
+TEST_CASE("R12: profile form: a key that can run its own action first shows a switch, and changing it is one undo step")
+{
+    ProfileEditor editor(loaded(R"({"format":"gamescrcpy.profile","version":3,
+        "controls": [
+            {"id": "jump", "type": "tap", "inputs": {"press": "Space"}},
+            {"id": "look", "type": "camera", "inputs": {"look": "Mouse.Move"}}]})"),
+                         kScreen);
+    const QString jump = QStringLiteral("jump");
+    const QVariantMap toggle = fieldOf(editor.form(jump), QStringLiteral("defaultFirst"));
+    CHECK(toggle.value(QStringLiteral("widget")).toString() == QStringLiteral("switch"));
+    CHECK(toggle.value(QStringLiteral("title")).toString() == QStringLiteral("Run the default action first"));
+    CHECK_FALSE(toggle.value(QStringLiteral("info")).toString().isEmpty());
+    CHECK_FALSE(toggle.value(QStringLiteral("value")).toBool());
+    CHECK(fieldOf(editor.form(QStringLiteral("look")), QStringLiteral("defaultFirst")).isEmpty());
+
+    CHECK_FALSE(editor.dirty());
+    CHECK(editor.setField(jump, QStringLiteral("defaultFirst"), true));
+    CHECK(editor.profile().controls.at(0).defaultFirst);
+    CHECK(editor.dirty());
+    CHECK(fieldOf(editor.form(jump), QStringLiteral("defaultFirst")).value(QStringLiteral("value")).toBool());
+
+    editor.undo();
+    CHECK_FALSE(editor.profile().controls.at(0).defaultFirst);
+    CHECK_FALSE(editor.dirty());
+    CHECK_FALSE(editor.value(jump, QStringLiteral("defaultFirst")).isValid());
+}
+
 TEST_CASE("profile form: each kind of button shows its own timing, and the rate and hold time are set in place")
 {
     ProfileEditor editor(Profile{}, kScreen);

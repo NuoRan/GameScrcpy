@@ -175,6 +175,17 @@ constexpr Field kIdleRecenter{.key = "idleRecenterMs",
                               .special = GS_TRANSLATE_NOOP("ProfileForm", "Never"),
                               .group = 2};
 
+constexpr Field kDefaultFirst{.key = "defaultFirst",
+                              .path = "defaultFirst",
+                              .widget = Widget::Switch,
+                              .measure = Measure::Flag,
+                              .title = GS_TRANSLATE_NOOP("ProfileForm", "Run the default action first"),
+                              .info = GS_TRANSLATE_NOOP("ProfileForm",
+                                                        "While the logic listens to this key, the key still does its "
+                                                        "own action first and runs the logic after it. Without this, the "
+                                                        "logic takes the key and presses the screen itself."),
+                              .group = 2};
+
 constexpr Field heroField(std::string_view key, int component, Measure measure, const char* prefix, Shown shown)
 {
     return Field{.key = key,
@@ -213,6 +224,7 @@ constexpr std::array kTapFields{
     kY,
     kAnchor,
     kTapTime,
+    kDefaultFirst,
 };
 
 constexpr std::array kComponentFields{
@@ -227,6 +239,7 @@ constexpr std::array kHoldFields{
     kX,
     kY,
     kAnchor,
+    kDefaultFirst,
 };
 
 constexpr std::array kLongPressFields{
@@ -244,6 +257,7 @@ constexpr std::array kLongPressFields{
           .sliderTo = 5000,
           .step = 50,
           .group = 2},
+    kDefaultFirst,
 };
 
 constexpr std::array kTurboFields{
@@ -261,6 +275,7 @@ constexpr std::array kTurboFields{
           .sliderTo = 30,
           .group = 2},
     kTapTime,
+    kDefaultFirst,
 };
 
 constexpr std::array kWasdFields{
@@ -435,6 +450,7 @@ constexpr std::array kSwipeFields{
           .sliderTo = 2000,
           .step = 10,
           .group = 2},
+    kDefaultFirst,
 };
 
 constexpr std::array kPinchFields{
@@ -499,6 +515,7 @@ constexpr std::array kMultiPressFields{
           .step = 1,
           .group = 2,
           .half = true},
+    kDefaultFirst,
 };
 
 constexpr std::array kTempCursorFields{
@@ -1096,6 +1113,9 @@ std::vector<Excluded> excludedOf(const input::ControlKind& kind)
         kind);
     if (!std::holds_alternative<input::ComponentControl>(kind)) {
         out.push_back({.path = "component", .reason = Reason::Identity});
+    }
+    if (!input::isHandable(kind)) {
+        out.push_back({.path = "defaultFirst", .reason = Reason::Inapplicable});
     }
     return out;
 }

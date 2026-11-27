@@ -239,9 +239,10 @@ private:
 class FakeLane final : public LaneAccess
 {
 public:
-    FakeLane(Rig& rig, std::shared_ptr<ControlChannel> phone)
+    FakeLane(Rig& rig, std::shared_ptr<ControlChannel> phone, bool forwardHandOver = false)
         : m_rig(rig)
         , m_phone(std::move(phone))
+        , m_forwardHandOver(forwardHandOver)
     {
     }
 
@@ -259,6 +260,16 @@ public:
     }
 
     void post(std::function<void(InputHost& host, Microseconds now)> task) override { m_rig.post(std::move(task)); }
+
+    void handOver(std::vector<std::string> ids) override
+    {
+        if (!m_forwardHandOver) {
+            return;
+        }
+        m_rig.post([target = m_phone, ids = std::move(ids)](InputHost& host, Microseconds) mutable {
+            host.handOver(target.get(), std::move(ids));
+        });
+    }
 
     void watch(std::shared_ptr<const input::Profile> profile, std::shared_ptr<LaneObserver> observer) override
     {
@@ -284,6 +295,7 @@ public:
 private:
     Rig& m_rig;
     std::shared_ptr<ControlChannel> m_phone;
+    bool m_forwardHandOver = false;
 };
 
 class LogicFolder
@@ -359,7 +371,7 @@ private:
 struct Logic {
     Logic(Rig& rig, const Phone& phone, const LogicFolder& folder, std::shared_ptr<const input::Profile> profile,
           const QString& id, const Store& store, const QString& key = QStringLiteral("test-phone"),
-          std::shared_ptr<media::FrameSnapshots> snapshots = nullptr)
+          std::shared_ptr<media::FrameSnapshots> snapshots = nullptr, bool forwardHandOver = false)
         : runtime(LogicSource{.folder = folder.path(),
                               .entry = "logic.ts",
                               .profile = std::move(profile),
@@ -368,7 +380,7 @@ struct Logic {
                               .device = QStringLiteral("test phone"),
                               .deviceKey = key,
                               .snapshots = std::move(snapshots)},
-                  std::make_shared<FakeLane>(rig, phone.channel), store.folder())
+                  std::make_shared<FakeLane>(rig, phone.channel, forwardHandOver), store.folder())
     {
         QObject::connect(&runtime, &ScriptRuntime::loaded, [this] { ++loads; });
         QObject::connect(&runtime, &ScriptRuntime::failed,
@@ -576,6 +588,19 @@ constexpr std::string_view kCountLogic = R"(controls.jump.onPress(() => {
 });
 )";
 
+constexpr std::string_view kOwnActionProfile = R"({"format":"gamescrcpy.profile","version":3,
+    "meta":{"name":"Logic"},
+    "controls":[
+        {"id":"jump","type":"hold","anchor":"bottomRight","offset":[-0.2,-0.2],"inputs":{"press":"Space"},
+         "defaultFirst":true}],
+    "vars":[]})";
+
+constexpr std::string_view kLogicFirstProfile = R"({"format":"gamescrcpy.profile","version":3,
+    "meta":{"name":"Logic"},
+    "controls":[
+        {"id":"jump","type":"hold","anchor":"bottomRight","offset":[-0.2,-0.2],"inputs":{"press":"Space"}}],
+    "vars":[]})";
+
 constexpr std::string_view kCountingThrow = R"(controls.jump.onPress(() => {
     const count = Number(store.get("count") ?? 0) + 1;
     store.set("count", count);
@@ -700,7 +725,7 @@ constexpr std::string_view kClipboardLogic = R"(controls.jump.onPress(async () =
 )";
 
 struct Setup {
-    Setup() : profile(profileOf(kProfile))
+    explicit Setup(std::string_view json = kProfile) : profile(profileOf(json))
     {
         rig.host.setChannel(phone.channel, rig.now());
         rig.host.setProfile(profile, rig.now());
@@ -749,6 +774,46 @@ TEST_CASE("logic starts once the phone's states arrive, and its own presses neve
     REQUIRE(setup.rig.until([&] { return setup.lines.has(id, QStringLiteral("fire")); }));
     CHECK(setup.rig.until([&] { return store.number(id, QStringLiteral("fire")) == 1; }));
     CHECK(store.number(id, QStringLiteral("presses")) == 1);
+    CHECK(logic.failures.isEmpty());
+}
+
+TEST_CASE("R12: a key marked to run its own action first touches the screen and the logic still hears it")
+{
+    const Application app;
+    const Store store;
+    const LogicFolder folder(kCountLogic);
+    Setup setup(kOwnActionProfile);
+    Logic logic(setup.rig, setup.phone, folder, setup.profile, QStringLiteral("own"), store, QStringLiteral("test-phone"),
+                nullptr, true);
+    REQUIRE(setup.rig.until([&] { return logic.loads == 1; }));
+    setup.rig.settle(50ms);
+    CHECK(logic.runtime.handedOver().isEmpty());
+
+    setup.rig.press(kSpace);
+    REQUIRE(setup.rig.until([&] { return store.number(QStringLiteral("own"), QStringLiteral("presses")) == 1; }));
+    setup.rig.settle(50ms);
+    CHECK(downs(setup.phone.sink, false) == 1);
+    CHECK(pointsOf(setup.phone.sink, true).empty());
+    CHECK(logic.failures.isEmpty());
+}
+
+TEST_CASE("R12: a key without the mark still leaves its action to the logic")
+{
+    const Application app;
+    const Store store;
+    const LogicFolder folder(kCountLogic);
+    Setup setup(kLogicFirstProfile);
+    Logic logic(setup.rig, setup.phone, folder, setup.profile, QStringLiteral("taken"), store,
+                QStringLiteral("test-phone"), nullptr, true);
+    REQUIRE(setup.rig.until([&] { return logic.loads == 1; }));
+    REQUIRE(setup.rig.until(
+        [&] { return logic.runtime.handedOver() == QStringList{QStringLiteral("jump")}; }));
+    setup.rig.settle(50ms);
+
+    setup.rig.press(kSpace);
+    REQUIRE(setup.rig.until([&] { return store.number(QStringLiteral("taken"), QStringLiteral("presses")) == 1; }));
+    setup.rig.settle(50ms);
+    CHECK(downs(setup.phone.sink, false) == 0);
     CHECK(logic.failures.isEmpty());
 }
 
