@@ -807,11 +807,11 @@ bool DebugRecord::open(const QString& folder)
     }
     for (const QJsonValue& value : root.value(QStringLiteral("frames")).toArray()) {
         const QJsonObject frame = value.toObject();
-        const QString file = QDir(folder).filePath(frame.value(QStringLiteral("file")).toString());
-        if (!QFileInfo::exists(file)) {
+        const QString picture = QDir(folder).filePath(frame.value(QStringLiteral("file")).toString());
+        if (!QFileInfo::exists(picture)) {
             continue;
         }
-        m_frames.push_back(Frame{.at = frame.value(QStringLiteral("at")).toDouble(), .file = file});
+        m_frames.push_back(Frame{.at = frame.value(QStringLiteral("at")).toDouble(), .file = picture});
     }
     m_name = root.value(QStringLiteral("name")).toString();
     m_code = QDir(folder).filePath(QStringLiteral("code"));
@@ -830,72 +830,81 @@ bool DebugRecord::open(const QString& folder)
 
 std::vector<DebugRecord::Kept> DebugRecord::keptIn(const QString& root)
 {
-    struct CacheEntry {
-        QString stamp;
-        std::vector<Kept> kept;
+    struct Parsed {
+        QDateTime written;
+        qint64 size = 0;
+        Kept kept;
+        QStringList pictures;
     };
-    static std::map<QString, CacheEntry> cache;
-    const auto stampOf = [](const QString& folder) {
-        const QFileInfoList entries =
-            QDir(folder).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
-        QString stamp = QString::number(entries.size());
-        qint64 newest = 0;
-        for (const QFileInfo& entry : entries) {
-            newest = std::max(newest, entry.lastModified().toMSecsSinceEpoch());
-        }
-        return stamp + QStringLiteral(":") + QString::number(newest);
-    };
-    const QString stamp = stampOf(root);
-    if (const auto found = cache.find(root); found != cache.end() && found->second.stamp == stamp) {
-        return found->second.kept;
-    }
+    static std::map<QString, Parsed> cache;
     std::vector<Kept> kept;
+    QSet<QString> seen;
     for (const QFileInfo& entry : QDir(root).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
-        QFile file(QDir(entry.absoluteFilePath()).filePath(QStringLiteral("record.json")));
-        if (!file.open(QIODevice::ReadOnly)) {
+        const QString folder = entry.absoluteFilePath();
+        const QFileInfo recordFile(QDir(folder).filePath(QStringLiteral("record.json")));
+        if (!recordFile.isFile()) {
             continue;
         }
-        const QJsonObject record = QJsonDocument::fromJson(file.readAll()).object();
-        if (record.value(QStringLiteral("format")).toString() != QStringLiteral("gamescrcpy.debug-record")) {
-            continue;
-        }
-        Kept keptOne;
-        keptOne.folder = entry.absoluteFilePath();
-        keptOne.name = record.value(QStringLiteral("name")).toString();
-        if (keptOne.name.isEmpty()) {
-            keptOne.name = entry.fileName();
-        }
-        keptOne.madeAt = entry.lastModified();
-        keptOne.steps = static_cast<int>(record.value(QStringLiteral("steps")).toArray().size());
-        keptOne.events = static_cast<int>(record.value(QStringLiteral("events")).toArray().size());
-        const QJsonArray frames = record.value(QStringLiteral("frames")).toArray();
-        keptOne.frames = static_cast<int>(frames.size());
-        double earliest = 0.0;
-        double latest = 0.0;
-        bool any = false;
-        const auto take = [&earliest, &latest, &any](double at) {
-            if (!any) {
-                earliest = at;
-                latest = at;
-                any = true;
-                return;
+        seen.insert(folder);
+        auto found = cache.find(folder);
+        if (found == cache.end() || found->second.written != recordFile.lastModified() ||
+            found->second.size != recordFile.size()) {
+            QFile file(recordFile.absoluteFilePath());
+            if (!file.open(QIODevice::ReadOnly)) {
+                cache.erase(folder);
+                continue;
             }
-            earliest = std::min(earliest, at);
-            latest = std::max(latest, at);
-        };
-        for (const QJsonValue& value : record.value(QStringLiteral("steps")).toArray()) {
-            take(value.toObject().value(QStringLiteral("at")).toDouble());
+            Parsed parsed{.written = recordFile.lastModified(), .size = recordFile.size(), .kept = {}, .pictures = {}};
+            const QJsonObject record = QJsonDocument::fromJson(file.readAll()).object();
+            if (record.value(QStringLiteral("format")).toString() != QStringLiteral("gamescrcpy.debug-record")) {
+                cache.insert_or_assign(folder, std::move(parsed));
+                continue;
+            }
+            Kept& keptOne = parsed.kept;
+            keptOne.folder = folder;
+            keptOne.name = record.value(QStringLiteral("name")).toString();
+            if (keptOne.name.isEmpty()) {
+                keptOne.name = entry.fileName();
+            }
+            keptOne.steps = static_cast<int>(record.value(QStringLiteral("steps")).toArray().size());
+            keptOne.events = static_cast<int>(record.value(QStringLiteral("events")).toArray().size());
+            const QJsonArray frames = record.value(QStringLiteral("frames")).toArray();
+            keptOne.frames = static_cast<int>(frames.size());
+            double earliest = 0.0;
+            double latest = 0.0;
+            bool any = false;
+            const auto take = [&earliest, &latest, &any](double at) {
+                if (!any) {
+                    earliest = at;
+                    latest = at;
+                    any = true;
+                    return;
+                }
+                earliest = std::min(earliest, at);
+                latest = std::max(latest, at);
+            };
+            for (const QJsonValue& value : record.value(QStringLiteral("steps")).toArray()) {
+                take(value.toObject().value(QStringLiteral("at")).toDouble());
+            }
+            for (const QJsonValue& value : record.value(QStringLiteral("events")).toArray()) {
+                take(value.toObject().value(QStringLiteral("at")).toDouble());
+            }
+            for (const QJsonValue& value : frames) {
+                take(value.toObject().value(QStringLiteral("at")).toDouble());
+            }
+            keptOne.lengthMs = any ? static_cast<qint64>(latest - earliest) : 0;
+            for (qsizetype at = frames.size() - 1; at >= 0; --at) {
+                parsed.pictures.append(
+                    QDir(folder).filePath(frames.at(at).toObject().value(QStringLiteral("file")).toString()));
+            }
+            found = cache.insert_or_assign(folder, std::move(parsed)).first;
         }
-        for (const QJsonValue& value : record.value(QStringLiteral("events")).toArray()) {
-            take(value.toObject().value(QStringLiteral("at")).toDouble());
+        if (found->second.kept.folder.isEmpty()) {
+            continue;
         }
-        for (const QJsonValue& value : frames) {
-            take(value.toObject().value(QStringLiteral("at")).toDouble());
-        }
-        keptOne.lengthMs = any ? static_cast<qint64>(latest - earliest) : 0;
-        for (auto frame = frames.crbegin(); frame != frames.crend(); ++frame) {
-            const QString picture =
-                QDir(keptOne.folder).filePath(frame->toObject().value(QStringLiteral("file")).toString());
+        Kept keptOne = found->second.kept;
+        keptOne.madeAt = entry.lastModified();
+        for (const QString& picture : found->second.pictures) {
             if (QFileInfo::exists(picture)) {
                 keptOne.picture = QUrl::fromLocalFile(picture).toString();
                 break;
@@ -903,8 +912,11 @@ std::vector<DebugRecord::Kept> DebugRecord::keptIn(const QString& root)
         }
         kept.push_back(std::move(keptOne));
     }
+    const QString prefix = QDir(root).absolutePath() + u'/';
+    std::erase_if(cache, [&prefix, &seen](const auto& item) {
+        return item.first.startsWith(prefix) && !seen.contains(item.first);
+    });
     std::ranges::sort(kept, [](const Kept& left, const Kept& right) { return left.madeAt > right.madeAt; });
-    cache[root] = CacheEntry{.stamp = stamp, .kept = kept};
     return kept;
 }
 
