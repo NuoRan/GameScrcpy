@@ -22,15 +22,20 @@ constexpr ULONG kThreadBasicInformation = 0;
 
 struct ThreadBasicInformation {
     LONG exitStatus;
-    PVOID tebBase;
-    HANDLE uniqueProcess;
-    HANDLE uniqueThread;
+    void* tebBase;
+    void* uniqueProcess;
+    void* uniqueThread;
     ULONG_PTR affinityMask;
     LONG priority;
     LONG basePriority;
 };
 
-using QueryThreadInformation = LONG(NTAPI*)(HANDLE, ULONG, PVOID, ULONG, PULONG);
+struct ThreadInformationBlock {
+    void* exceptionList;
+    void* stackBase;
+};
+
+using QueryThreadInformation = LONG(NTAPI*)(HANDLE, ULONG, void*, ULONG, ULONG*);
 
 struct StackCopy {
     const std::byte* bytes = nullptr;
@@ -112,14 +117,13 @@ std::uint64_t stackBaseOf(HANDLE thread) noexcept
     if (query(thread, kThreadBasicInformation, &basic, sizeof(basic), nullptr) < 0 || basic.tebBase == nullptr) {
         return 0;
     }
-    PVOID stackBase = nullptr;
+    ThreadInformationBlock tib{};
     SIZE_T read = 0;
-    const auto address = static_cast<const std::byte*>(basic.tebBase) + offsetof(NT_TIB, StackBase);
-    if (::ReadProcessMemory(::GetCurrentProcess(), address, &stackBase, sizeof(stackBase), &read) == FALSE ||
-        read != sizeof(stackBase)) {
+    if (::ReadProcessMemory(::GetCurrentProcess(), basic.tebBase, &tib, sizeof(tib), &read) == FALSE ||
+        read != sizeof(tib)) {
         return 0;
     }
-    return static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(stackBase));
+    return static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(tib.stackBase));
 }
 
 std::uint64_t stackPointerOf(const CONTEXT& context) noexcept
@@ -138,8 +142,10 @@ std::size_t copyStack(std::uint64_t stackPointer, std::uint64_t stackBase) noexc
         return 0;
     }
     const std::uint64_t top = stackBase > stackPointer ? stackBase : stackPointer + kStackCopyLimit;
-    const auto span = static_cast<std::size_t>(top - stackPointer);
-    const std::size_t size = span < g_stackCopy.size() ? span : g_stackCopy.size();
+    std::size_t size = static_cast<std::size_t>(top - stackPointer);
+    if (size > g_stackCopy.size()) {
+        size = g_stackCopy.size();
+    }
     SIZE_T read = 0;
     if (::ReadProcessMemory(::GetCurrentProcess(), reinterpret_cast<LPCVOID>(stackPointer), g_stackCopy.data(), size,
                             &read) == FALSE ||
