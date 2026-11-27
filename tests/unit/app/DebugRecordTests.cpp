@@ -229,6 +229,38 @@ TEST_CASE("R12: the saved debug records are listed with their name, time, length
     CHECK(DebugRecord::keptIn(bare.path()).empty());
 }
 
+TEST_CASE("R12: a saved record still shows a picture when its last frame file is gone")
+{
+    const Application app;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    double clock = 20'000'000.0;
+    DebugRecord record;
+    record.setClock([&clock] { return clock; });
+    const QString live = QDir(root.path()).filePath(QStringLiteral(".live-gone"));
+
+    record.start(live);
+    record.addFrame(picture(Qt::red));
+    clock += 1000.0;
+    record.addFrame(picture(Qt::blue));
+    const QString saved = record.save(root.path(), QString(), QStringLiteral("bb"));
+    REQUIRE_FALSE(saved.isEmpty());
+    record.stop();
+
+    const QString root_ = QDir(root.path()).filePath(QStringLiteral("debug-records"));
+    const std::vector<DebugRecord::Kept> before = DebugRecord::keptIn(root_);
+    REQUIRE(before.size() == 1);
+    REQUIRE_FALSE(before[0].picture.isEmpty());
+    const QString last = QUrl(before[0].picture).toLocalFile();
+    REQUIRE(QFile::remove(last));
+
+    const std::vector<DebugRecord::Kept> after = DebugRecord::keptIn(root_);
+    REQUIRE(after.size() == 1);
+    CHECK_FALSE(after[0].picture.isEmpty());
+    CHECK(after[0].picture != before[0].picture);
+    CHECK(QFileInfo::exists(QUrl(after[0].picture).toLocalFile()));
+}
+
 TEST_CASE("looking back shows that moment's picture, what was found and the values (SCR-016)")
 {
     const Application app;

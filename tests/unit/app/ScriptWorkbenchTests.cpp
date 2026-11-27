@@ -11,6 +11,7 @@
 
 #include <QByteArray>
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -844,6 +845,48 @@ TEST_CASE("R12: the opening card ends when no phone is mirroring, and waits whil
     CHECK_FALSE(component.noPhone);
 }
 
+TEST_CASE("R12: a task or component window never waits for a phone, and a profile window waits only for one that can start")
+{
+    CHECK_FALSE(openingExpectsPhone(true, false));
+    CHECK_FALSE(openingExpectsPhone(false, true));
+    CHECK_FALSE(openingExpectsPhone(true, true));
+    CHECK(openingExpectsPhone(false, false));
+
+    const std::vector<OpeningPhone> phones{
+        {.name = QStringLiteral("Pixel 8"), .folder = QStringLiteral("D:/profiles/aa"), .started = false,
+         .running = false, .halted = false, .error = false},
+        {.name = QStringLiteral("Phone 2"), .folder = QStringLiteral("D:/profiles/bb"), .started = false,
+         .running = true, .halted = true, .error = false},
+    };
+    CHECK(openingPhoneCanStart(phones.at(0)));
+    CHECK_FALSE(openingPhoneCanStart(phones.at(1)));
+
+    CHECK(openingWaitsForPhone(phones, QStringLiteral("D:/profiles/aa")));
+    CHECK_FALSE(openingWaitsForPhone(phones, QStringLiteral("D:/profiles/bb")));
+    CHECK_FALSE(openingWaitsForPhone(phones, QStringLiteral("D:/profiles/cc")));
+
+    std::vector<OpeningPhone> gone = phones;
+    gone.at(0).error = true;
+    CHECK_FALSE(openingWaitsForPhone(gone, QStringLiteral("D:/profiles/aa")));
+    CHECK_FALSE(openingWaitsForPhone({}, QStringLiteral("D:/profiles/aa")));
+
+    const std::vector<OpeningPhone> started{
+        {.name = QStringLiteral("Pixel 8"), .folder = QStringLiteral("D:/profiles/aa"), .started = true,
+         .running = true, .halted = false, .error = false},
+        {.name = QStringLiteral("Phone 2"), .folder = QStringLiteral("D:/profiles/bb"), .started = false,
+         .running = false, .halted = false, .error = false},
+    };
+    CHECK(openingLinkedPhone(started, QStringLiteral("D:/profiles/aa"), true) == QStringLiteral("Pixel 8"));
+    CHECK(openingLinkedPhone(started, QStringLiteral("D:/profiles/bb"), true).isEmpty());
+    CHECK(openingLinkedPhone(started, QStringLiteral("D:/profiles/bb"), false) == QStringLiteral("Pixel 8"));
+    CHECK(openingLinkedPhone({}, QStringLiteral("D:/profiles/aa"), false).isEmpty());
+
+    const OpeningState task = openingStateOf(true, true, false, openingLinkedPhone(started, QStringLiteral("D:/profiles/aa"), false),
+                                            QStringLiteral("Pixel 8"), openingExpectsPhone(true, false), false);
+    CHECK(task.done);
+    CHECK_FALSE(task.noPhone);
+}
+
 TEST_CASE("R12: a syntax problem says its English words only in the details, and the sentence is the translated one")
 {
     ScriptProblem syntax;
@@ -921,6 +964,67 @@ TEST_CASE("R12: a rule problem is worded from its template and keeps the compile
     kept.detail = QStringLiteral("already here");
     gs::app::localizeProblem(kept);
     CHECK(kept.detail == QStringLiteral("already here"));
+}
+
+TEST_CASE("R12: the migration offer is worked out only for a profile that still has old logic")
+{
+    gs::bp::MigrationState state;
+    state.needed = false;
+    gs::bp::MigrationOfferView offer;
+    offer.needed = true;
+    offer.written = {"logic.gsbp"};
+    const MigrationOffer ignored = migrationOfferOf(state, offer);
+    CHECK_FALSE(ignored.canMigrate);
+    CHECK(ignored.written.isEmpty());
+    CHECK(ignored.removed.isEmpty());
+    CHECK(ignored.problem.isEmpty());
+
+    gs::bp::MigrationState broken;
+    broken.needed = true;
+    broken.problem = "two files claim the same control";
+    offer.written = {"logic.gsbp"};
+    offer.removed = {"logic.ts"};
+    const MigrationOffer refused = migrationOfferOf(broken, offer);
+    CHECK_FALSE(refused.canMigrate);
+    CHECK(refused.written.isEmpty());
+    CHECK(refused.removed.isEmpty());
+
+    gs::bp::MigrationState wanted;
+    wanted.needed = true;
+    const MigrationOffer shown = migrationOfferOf(wanted, offer);
+    CHECK(shown.canMigrate);
+    CHECK(shown.written == QStringList{QStringLiteral("logic.gsbp")});
+    CHECK(shown.removed == QStringList{QStringLiteral("logic.ts")});
+    CHECK(shown.problem.isEmpty());
+
+    gs::bp::MigrationOfferView stuck;
+    stuck.needed = true;
+    stuck.problem = "a file cannot be written";
+    const MigrationOffer why = migrationOfferOf(wanted, stuck);
+    CHECK(why.canMigrate);
+    CHECK_FALSE(why.problem.isEmpty());
+}
+
+TEST_CASE("R12: the stamp of a folder changes when a file in it changes")
+{
+    QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    const QString before = folderStamp(folder.path());
+    REQUIRE_FALSE(before.isEmpty());
+    CHECK(folderStamp(folder.path()) == before);
+
+    const QString path = QDir(folder.path()).filePath(QStringLiteral("logic.gsbp"));
+    QFile file(path);
+    REQUIRE(file.open(QIODevice::WriteOnly));
+    file.write("{}\n");
+    file.close();
+    const QString added = folderStamp(folder.path());
+    CHECK(added != before);
+    CHECK(folderStamp(folder.path()) == added);
+
+    const QDateTime later = QDateTime::currentDateTime().addSecs(5);
+    REQUIRE(QFile::setFileTime(path, later, QFileDevice::FileModificationTime));
+    CHECK(folderStamp(folder.path()) != added);
 }
 
 TEST_CASE("R12: a recording with no operations says so rather than reporting a plain run to 0 ms")

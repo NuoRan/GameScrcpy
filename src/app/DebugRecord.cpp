@@ -539,9 +539,6 @@ QVariantMap DebugRecord::timeline() const
     const double grain = std::max(kStepTailMs, (end - start) / kTimelineCells);
     QVariantList frames;
     for (const Frame& frame : m_frames) {
-        if (!QFileInfo::exists(frame.file)) {
-            continue;
-        }
         frames.push_back(QVariantMap{{QStringLiteral("at"), frame.at},
                                      {QStringLiteral("source"), QUrl::fromLocalFile(frame.file).toString()}});
     }
@@ -599,19 +596,13 @@ QVariantMap DebugRecord::moment() const
     QVariantMap moment{{QStringLiteral("title"), tr("Moment · %1").arg(clockText(at - first()))}};
     QString frameUrl;
     for (auto it = m_frames.rbegin(); it != m_frames.rend(); ++it) {
-        if (it->at <= at && QFileInfo::exists(it->file)) {
+        if (it->at <= at) {
             frameUrl = QUrl::fromLocalFile(it->file).toString();
             break;
         }
     }
     if (frameUrl.isEmpty() && !m_frames.empty()) {
-        for (const Frame& frame : m_frames) {
-            if (!QFileInfo::exists(frame.file)) {
-                continue;
-            }
-            frameUrl = QUrl::fromLocalFile(frame.file).toString();
-            break;
-        }
+        frameUrl = QUrl::fromLocalFile(m_frames.front().file).toString();
     }
     QVariantList boxes;
     QString result;
@@ -802,8 +793,11 @@ bool DebugRecord::open(const QString& folder)
     }
     for (const QJsonValue& value : root.value(QStringLiteral("frames")).toArray()) {
         const QJsonObject frame = value.toObject();
-        m_frames.push_back(Frame{.at = frame.value(QStringLiteral("at")).toDouble(),
-                                 .file = QDir(folder).filePath(frame.value(QStringLiteral("file")).toString())});
+        const QString file = QDir(folder).filePath(frame.value(QStringLiteral("file")).toString());
+        if (!QFileInfo::exists(file)) {
+            continue;
+        }
+        m_frames.push_back(Frame{.at = frame.value(QStringLiteral("at")).toDouble(), .file = file});
     }
     m_name = root.value(QStringLiteral("name")).toString();
     m_code = QDir(folder).filePath(QStringLiteral("code"));
@@ -822,6 +816,25 @@ bool DebugRecord::open(const QString& folder)
 
 std::vector<DebugRecord::Kept> DebugRecord::keptIn(const QString& root)
 {
+    struct CacheEntry {
+        QString stamp;
+        std::vector<Kept> kept;
+    };
+    static std::map<QString, CacheEntry> cache;
+    const auto stampOf = [](const QString& folder) {
+        const QFileInfoList entries =
+            QDir(folder).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+        QString stamp = QString::number(entries.size());
+        qint64 newest = 0;
+        for (const QFileInfo& entry : entries) {
+            newest = std::max(newest, entry.lastModified().toMSecsSinceEpoch());
+        }
+        return stamp + QStringLiteral(":") + QString::number(newest);
+    };
+    const QString stamp = stampOf(root);
+    if (const auto found = cache.find(root); found != cache.end() && found->second.stamp == stamp) {
+        return found->second.kept;
+    }
     std::vector<Kept> kept;
     for (const QFileInfo& entry : QDir(root).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
         QFile file(QDir(entry.absoluteFilePath()).filePath(QStringLiteral("record.json")));
@@ -866,16 +879,18 @@ std::vector<DebugRecord::Kept> DebugRecord::keptIn(const QString& root)
             take(value.toObject().value(QStringLiteral("at")).toDouble());
         }
         keptOne.lengthMs = any ? static_cast<qint64>(latest - earliest) : 0;
-        if (!frames.isEmpty()) {
-            const QString file = frames.last().toObject().value(QStringLiteral("file")).toString();
-            const QString picture = QDir(keptOne.folder).filePath(file);
+        for (auto frame = frames.crbegin(); frame != frames.crend(); ++frame) {
+            const QString picture =
+                QDir(keptOne.folder).filePath(frame->toObject().value(QStringLiteral("file")).toString());
             if (QFileInfo::exists(picture)) {
                 keptOne.picture = QUrl::fromLocalFile(picture).toString();
+                break;
             }
         }
         kept.push_back(std::move(keptOne));
     }
     std::ranges::sort(kept, [](const Kept& left, const Kept& right) { return left.madeAt > right.madeAt; });
+    cache[root] = CacheEntry{.stamp = stamp, .kept = kept};
     return kept;
 }
 

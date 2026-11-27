@@ -3,6 +3,7 @@
 #include "ComponentLibrary.h"
 #include "ProblemText.h"
 #include "QtConversions.h"
+#include "ScriptWorkbenchConsole.h"
 
 #include <gs/bp/Api.h>
 #include <gs/bp/Blueprint.h>
@@ -13,6 +14,7 @@
 
 #include <QByteArray>
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
 #include <QFileInfoList>
@@ -457,6 +459,31 @@ void localizeProblem(ScriptProblem& problem)
     }
 }
 
+bool openingExpectsPhone(bool task, bool component)
+{
+    return !task && !component;
+}
+
+bool openingPhoneCanStart(const OpeningPhone& phone)
+{
+    return !phone.halted && !phone.error;
+}
+
+bool openingWaitsForPhone(const std::vector<OpeningPhone>& phones, const QString& folder)
+{
+    return std::ranges::any_of(phones, [&folder](const OpeningPhone& phone) {
+        return sameFolder(phone.folder, folder) && openingPhoneCanStart(phone);
+    });
+}
+
+QString openingLinkedPhone(const std::vector<OpeningPhone>& phones, const QString& folder, bool sameFolderOnly)
+{
+    const auto found = std::ranges::find_if(phones, [&folder, sameFolderOnly](const OpeningPhone& phone) {
+        return phone.started && (!sameFolderOnly || sameFolder(phone.folder, folder));
+    });
+    return found == phones.end() ? QString() : found->name;
+}
+
 OpeningState openingStateOf(bool hasLogic, bool readDone, bool compiling, bool linked, const QString& phoneName,
                             bool expectsPhone, bool waitForPhone)
 {
@@ -476,6 +503,38 @@ OpeningState openingStateOf(bool hasLogic, bool readDone, bool compiling, bool l
         return {.step = OpeningStep::Connecting, .phone = {}, .done = false, .noPhone = false};
     }
     return {.step = OpeningStep::None, .phone = {}, .done = true, .noPhone = expectsPhone};
+}
+
+MigrationOffer migrationOfferOf(const gs::bp::MigrationState& state, const gs::bp::MigrationOfferView& offer)
+{
+    MigrationOffer made;
+    if (!state.needed || !state.problem.empty()) {
+        return made;
+    }
+    made.canMigrate = offer.needed;
+    for (const std::string& file : offer.written) {
+        made.written.append(toQString(file));
+    }
+    for (const std::string& file : offer.removed) {
+        made.removed.append(toQString(file));
+    }
+    if (!offer.problem.empty()) {
+        made.problem = ProblemText::of("blueprint.migrate-offer-problem", {toQString(offer.problem)}).summary;
+    }
+    return made;
+}
+
+QString folderStamp(const QString& folder)
+{
+    const QDir dir(folder);
+    const QFileInfoList files =
+        dir.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+    QString stamp = QString::number(files.size());
+    qint64 newest = 0;
+    for (const QFileInfo& file : files) {
+        newest = std::max(newest, file.lastModified().toMSecsSinceEpoch());
+    }
+    return stamp + QStringLiteral(":") + QString::number(newest);
 }
 
 QString openingStepName(OpeningStep step)

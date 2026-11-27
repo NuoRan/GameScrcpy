@@ -37,6 +37,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocale>
 #include <QPointer>
 #include <QQmlComponent>
 #include <QQmlEngine>
@@ -998,17 +999,22 @@ void ScriptWorkbench::noteOpening()
         return;
     }
     const bool compiling = checking() || m_types.state() != QProcess::NotRunning;
-    const auto running = std::ranges::find_if(m_phoneStates, [this](const LogicPhone& phone) {
-        return phone.started && (m_task.isEmpty() ? sameFolder(phone.folder, m_folder) : true);
-    });
-    const bool linked = running != m_phoneStates.end();
-    const bool expectsPhone = m_task.isEmpty() && m_component.isEmpty();
-    const bool waitForPhone =
-        expectsPhone && std::ranges::any_of(m_phoneStates, [this](const LogicPhone& phone) {
-            return sameFolder(phone.folder, m_folder);
-        });
-    const OpeningState state = openingStateOf(m_hasLogic, m_readDone, compiling, linked,
-                                              linked ? running->name : QString(), expectsPhone, waitForPhone);
+    std::vector<OpeningPhone> phones;
+    phones.reserve(m_phoneStates.size());
+    for (const LogicPhone& phone : m_phoneStates) {
+        phones.push_back({.name = phone.name,
+                          .folder = phone.folder,
+                          .started = phone.started,
+                          .running = phone.running,
+                          .halted = phone.halted,
+                          .error = !phone.error.isEmpty()});
+    }
+    const bool expectsPhone = openingExpectsPhone(!m_task.isEmpty(), !m_component.isEmpty());
+    const QString linkedPhone = openingLinkedPhone(phones, m_folder, expectsPhone);
+    const bool linked = !linkedPhone.isEmpty();
+    const bool waitForPhone = expectsPhone && openingWaitsForPhone(phones, m_folder);
+    const OpeningState state = openingStateOf(m_hasLogic, m_readDone, compiling, linked, linkedPhone, expectsPhone,
+                                              waitForPhone);
     const QString step = openingStepName(state.step);
     const QString phone = state.phone;
     const bool done = state.done;
@@ -1514,28 +1520,24 @@ QVariantMap ScriptWorkbench::migrationState() const
     const gs::bp::MigrationState state = gs::bp::migrationState(toPath(m_folder));
     QVariantMap made = migrationResultOf(state);
     made.insert(QStringLiteral("notice"), state.done && !state.noticeSeen);
-    QStringList written;
-    QStringList removed;
-    bool canMigrate = false;
-    QString offerProblem;
+    gs::bp::MigrationOfferView offer;
     if (state.needed && state.problem.empty()) {
-        const gs::bp::MigrationOfferView offer = gs::bp::migrationPlan(toPath(m_folder));
-        canMigrate = offer.needed;
-        for (const std::string& file : offer.written) {
-            written.append(toQString(file));
+        const QString stamp = folderStamp(m_folder);
+        if (m_offerCache.has_value() && m_offerCache->folder == m_folder && m_offerCache->stamp == stamp) {
+            offer = m_offerCache->offer;
+        } else {
+            offer = gs::bp::migrationPlan(toPath(m_folder));
+            m_offerCache = MigrationOfferCache{.folder = m_folder, .stamp = stamp, .offer = offer};
         }
-        for (const std::string& file : offer.removed) {
-            removed.append(toQString(file));
-        }
-        if (!offer.problem.empty()) {
-            offerProblem = ProblemText::of("blueprint.migrate-offer-problem", {toQString(offer.problem)}).summary;
-        }
+    } else {
+        m_offerCache.reset();
     }
-    made.insert(QStringLiteral("canMigrate"), canMigrate);
-    made.insert(QStringLiteral("offerWritten"), written);
-    made.insert(QStringLiteral("offerRemoved"), removed);
-    if (!offerProblem.isEmpty()) {
-        made.insert(QStringLiteral("offerProblem"), offerProblem);
+    const MigrationOffer shown = migrationOfferOf(state, offer);
+    made.insert(QStringLiteral("canMigrate"), shown.canMigrate);
+    made.insert(QStringLiteral("offerWritten"), shown.written);
+    made.insert(QStringLiteral("offerRemoved"), shown.removed);
+    if (!shown.problem.isEmpty()) {
+        made.insert(QStringLiteral("offerProblem"), shown.problem);
     }
     if (!state.problem.empty()) {
         const ProblemText::Message message = ProblemText::of("blueprint.migrate-failed", {}, toQString(state.problem));
@@ -2206,13 +2208,13 @@ QUrl ScriptWorkbench::debugRecordsFolder() const
 
 QVariantList ScriptWorkbench::debugRecordList() const
 {
+    const QLocale locale;
     QVariantList list;
     for (const DebugRecord::Kept& record : DebugRecord::keptIn(debugRecordsRoot())) {
         list.append(QVariantMap{{QStringLiteral("folder"), record.folder},
                                 {QStringLiteral("name"), record.name},
                                 {QStringLiteral("when"), record.madeAt.toString(Qt::ISODate)},
-                                {QStringLiteral("whenText"),
-                                 record.madeAt.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"))},
+                                {QStringLiteral("whenText"), locale.toString(record.madeAt, QLocale::ShortFormat)},
                                 {QStringLiteral("lengthMs"), record.lengthMs},
                                 {QStringLiteral("steps"), record.steps},
                                 {QStringLiteral("events"), record.events},
@@ -2235,7 +2237,7 @@ QString ScriptWorkbench::saveDebugRecord()
         return {};
     }
     emit notify(tr("Saved the last 5 minutes to %1").arg(QDir::toNativeSeparators(folder)), QStringLiteral("info"));
-    emit debugChanged();
+    emit debugRecordsChanged();
     return folder;
 }
 
