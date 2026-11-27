@@ -2121,13 +2121,24 @@ void DeviceManager::setQmlEngine(QQmlEngine* engine)
 
 void DeviceManager::setCompanionPackage(const std::filesystem::path& apk, const std::filesystem::path& metadata)
 {
-    m_companionApk = CompanionApk::load(apk, metadata);
-    if (m_companionApk == nullptr) {
-        qInfo("companion app: %s is missing; the cursor on the phone works only where the app is installed already",
+    CompanionApkProblem problem = CompanionApkProblem::None;
+    m_companionApk = CompanionApk::load(apk, metadata, &problem);
+    switch (problem) {
+    case CompanionApkProblem::ApkUnreadable:
+        qInfo("companion app: %s is missing or empty; the cursor on the phone works only where the app is installed "
+              "already",
               qUtf8Printable(QString::fromStdWString(apk.wstring())));
-    } else if (!m_companionApk->versionCode) {
+        break;
+    case CompanionApkProblem::MetadataMissing:
+        qInfo("companion app: %s is missing; an installed app is not updated",
+              qUtf8Printable(QString::fromStdWString(metadata.wstring())));
+        break;
+    case CompanionApkProblem::MetadataWithoutVersion:
         qInfo("companion app: %s gives no version; an installed app is not updated",
               qUtf8Printable(QString::fromStdWString(metadata.wstring())));
+        break;
+    case CompanionApkProblem::None:
+        break;
     }
 }
 

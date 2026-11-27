@@ -703,6 +703,50 @@ TEST_CASE("companion link: the bundled package is read whole, and an empty or mi
     CHECK(CompanionApk::load(folder / "missing.apk", folder / "none.json") == nullptr);
 }
 
+TEST_CASE("R12: the bundled package load names which file is missing and whether the version was readable")
+{
+    const QTemporaryDir temp;
+    REQUIRE(temp.isValid());
+    const std::filesystem::path folder(temp.path().toStdWString());
+    {
+        std::ofstream out(folder / "whole.apk", std::ios::binary | std::ios::trunc);
+        out << "apk";
+        std::ofstream empty(folder / "empty.apk", std::ios::binary | std::ios::trunc);
+        std::ofstream versioned(folder / "versioned.json", std::ios::binary | std::ios::trunc);
+        versioned << R"({"elements": [{"versionCode": 7}]})";
+        std::ofstream unversioned(folder / "unversioned.json", std::ios::binary | std::ios::trunc);
+        unversioned << R"({"elements": [{"versionName": "2.0.0"}]})";
+        std::ofstream broken(folder / "broken.json", std::ios::binary | std::ios::trunc);
+        broken << "{";
+    }
+    gs::app::CompanionApkProblem problem = gs::app::CompanionApkProblem::None;
+    CHECK(CompanionApk::load(folder / "missing.apk", folder / "versioned.json", &problem) == nullptr);
+    CHECK(problem == gs::app::CompanionApkProblem::ApkUnreadable);
+    CHECK(CompanionApk::load(folder / "empty.apk", folder / "versioned.json", &problem) == nullptr);
+    CHECK(problem == gs::app::CompanionApkProblem::ApkUnreadable);
+
+    const std::shared_ptr<const CompanionApk> noMetadata =
+        CompanionApk::load(folder / "whole.apk", folder / "none.json", &problem);
+    REQUIRE(noMetadata != nullptr);
+    CHECK(problem == gs::app::CompanionApkProblem::MetadataMissing);
+    CHECK_FALSE(noMetadata->versionCode.has_value());
+
+    const std::shared_ptr<const CompanionApk> noVersion =
+        CompanionApk::load(folder / "whole.apk", folder / "unversioned.json", &problem);
+    REQUIRE(noVersion != nullptr);
+    CHECK(problem == gs::app::CompanionApkProblem::MetadataWithoutVersion);
+    CHECK_FALSE(noVersion->versionCode.has_value());
+    REQUIRE(CompanionApk::load(folder / "whole.apk", folder / "broken.json", &problem) != nullptr);
+    CHECK(problem == gs::app::CompanionApkProblem::MetadataWithoutVersion);
+
+    const std::shared_ptr<const CompanionApk> complete =
+        CompanionApk::load(folder / "whole.apk", folder / "versioned.json", &problem);
+    REQUIRE(complete != nullptr);
+    CHECK(problem == gs::app::CompanionApkProblem::None);
+    CHECK(complete->versionCode == 7);
+    CHECK(CompanionApk::load(folder / "whole.apk", folder / "versioned.json") != nullptr);
+}
+
 TEST_CASE("companion link: the installed and the bundled version, the overlay check and the ready reply are read exactly")
 {
     using gs::app::broadcastResult;

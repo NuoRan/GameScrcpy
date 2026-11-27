@@ -31,12 +31,20 @@ namespace gs::app {
 inline constexpr std::string_view kCompanionPackage = "com.gamescrcpy.companion";
 inline constexpr std::string_view kCompanionIme = "com.gamescrcpy.companion/.CompanionIme";
 
+enum class CompanionApkProblem : std::uint8_t {
+    None,
+    ApkUnreadable,
+    MetadataMissing,
+    MetadataWithoutVersion,
+};
+
 struct CompanionApk {
     std::vector<std::uint8_t> bytes;
     std::optional<std::int64_t> versionCode;
 
     [[nodiscard]] static std::shared_ptr<const CompanionApk> load(const std::filesystem::path& apk,
-                                                                   const std::filesystem::path& metadata);
+                                                                   const std::filesystem::path& metadata,
+                                                                   CompanionApkProblem* problem = nullptr);
 };
 
 [[nodiscard]] std::optional<std::int64_t> bundledVersionCode(std::string_view metadata);
