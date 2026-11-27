@@ -50,6 +50,10 @@ class ProfileEditor : public QObject
     Q_PROPERTY(QString logicBlocked READ logicBlocked NOTIFY logicChanged FINAL)
     Q_PROPERTY(bool logicShown READ logicShown NOTIFY logicShownChanged FINAL)
     Q_PROPERTY(QObject* logic READ logic NOTIFY logicShownChanged FINAL)
+    Q_PROPERTY(QString visionBlocked READ visionBlocked NOTIFY visionChanged FINAL)
+    Q_PROPERTY(bool visionShown READ visionShown NOTIFY visionShownChanged FINAL)
+    Q_PROPERTY(QObject* vision READ vision NOTIFY visionShownChanged FINAL)
+    Q_PROPERTY(bool visionDirty READ visionDirty NOTIFY visionDirtyChanged FINAL)
     Q_PROPERTY(bool gamepadPassthrough READ gamepadPassthrough NOTIFY changed FINAL)
     Q_PROPERTY(QStringList handedOver READ handedOver NOTIFY handedOverChanged FINAL)
     Q_PROPERTY(QUrl gamePicture READ gamePicture NOTIFY gamePictureChanged FINAL)
@@ -84,6 +88,14 @@ public:
     [[nodiscard]] bool logicShown() const noexcept { return m_logicShown; }
     [[nodiscard]] QObject* logic() const noexcept { return m_logic.data(); }
     void attachLogic(QObject* logic);
+    void setVision(QString blocked);
+    [[nodiscard]] QString visionBlocked() const { return m_visionBlocked; }
+    [[nodiscard]] bool visionShown() const noexcept { return m_visionShown; }
+    [[nodiscard]] QObject* vision() const noexcept { return m_vision.data(); }
+    [[nodiscard]] bool visionDirty() const;
+    void attachVision(QObject* vision);
+    [[nodiscard]] bool saveVision();
+    void discardVision();
     [[nodiscard]] QStringList handedOver() const { return m_handedOver; }
     void setHandedOver(const QStringList& controls);
     [[nodiscard]] QUrl gamePicture() const { return m_gamePicture; }
@@ -144,6 +156,7 @@ public:
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
     Q_INVOKABLE bool showLogic(bool on);
+    Q_INVOKABLE bool showVision(bool on);
     Q_PROPERTY(bool preview READ preview NOTIFY previewChanged FINAL)
     Q_PROPERTY(QString previewClient READ previewClient NOTIFY previewChanged FINAL)
     Q_PROPERTY(QString previewTarget READ previewTarget NOTIFY previewChanged FINAL)
@@ -180,6 +193,12 @@ signals:
     void logicWanted(const QString& folder);
     void logicProblem(const QString& text);
     void logicActionWanted(const QString& action);
+    void visionChanged();
+    void visionShownChanged();
+    void visionDirtyChanged();
+    void visionWanted(const QString& folder);
+    void visionProblem(const QString& text);
+    void visionActionWanted(const QString& action);
     void handedOverChanged();
     void gamePictureChanged();
     void previewChanged();
@@ -248,6 +267,7 @@ private:
     [[nodiscard]] QVariant areaValue(double width, double height) const;
     [[nodiscard]] QVariant pointValue(double x, double y) const;
     [[nodiscard]] QString logicFolder(QString& problem);
+    [[nodiscard]] QString visionFolderOf(QString& problem);
 
     std::vector<Step> m_history;
     std::size_t m_at = 0;
@@ -270,6 +290,9 @@ private:
     LogicFolder m_ensureLogic;
     QPointer<QObject> m_logic;
     bool m_logicShown = false;
+    QString m_visionBlocked;
+    QPointer<QObject> m_vision;
+    bool m_visionShown = false;
     std::optional<Preview> m_preview;
     QHash<QString, QString> m_previewMarks;
 

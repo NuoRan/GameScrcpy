@@ -135,6 +135,7 @@ class SystemPanelService;
 enum class PanelReach : std::uint8_t;
 class UsbPhoneWatcher;
 class VisionWorkbench;
+struct VisionSetup;
 class CaptureCardWatcher;
 class CaptureFeed;
 class CaptureMatcher;
@@ -506,6 +507,7 @@ signals:
     void mainWindowWanted();
     void trayMenuWanted();
     void tasksPageWanted(const QString& task);
+    void editorWanted(const QString& profileId, const QString& mode);
     void assistantWanted(const QString& serial);
     void usbDriverReady(const QString& name);
     void recordingFinished(const QVariantMap& info);
@@ -792,11 +794,18 @@ private:
                                    const std::function<void(ScriptWorkbench&)>& prepare = {});
     bool showLogicIn(const QString& serial, const QString& id, QString* problem = nullptr);
     void attachLogic(const QString& serial, ProfileEditor& editor, const QString& folder, const QString& name);
+    void attachVision(const QString& serial, ProfileEditor& editor, const QString& profileId, const QString& name,
+                      const QString& folder);
     struct LogicBusy {
         QString text;
         bool warning = false;
     };
     LogicBusy releaseLogicFolder(const ProfileEditor* asking, const QString& folder, const QString& name);
+    LogicBusy releaseVisionFolder(const ProfileEditor* asking, const QString& folder, const QString& name);
+    [[nodiscard]] VisionSetup visionSetup(const QString& serial, const QString& profileId, const QString& name,
+                                          const QString& folder, bool draft);
+    [[nodiscard]] VisionWorkbench* visionBenchOf(const QString& folder) const;
+    void ensureVisionImages();
     [[nodiscard]] QString busyText() const;
     void refreshRows(const QStringList& changed, bool everything);
     void forgetProfile(const QString& id);
@@ -916,6 +925,7 @@ private:
     void closeVisionWorkbench(bool now);
     [[nodiscard]] QString showVisionWorkbench(const QString& serial, const QString& profileId, const QString& name,
                                               const QString& folder, bool draft);
+    [[nodiscard]] QString showVisionInEditor(const QString& serial, const QString& profileId);
     [[nodiscard]] QString visionPictureProblem(const QString& serial) const;
     void releaseMemoryAfter(QWindow& window);
     void releaseWindowMemory();

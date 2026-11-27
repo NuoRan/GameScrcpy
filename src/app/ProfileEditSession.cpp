@@ -34,6 +34,21 @@ ProfileEditSession::ProfileEditSession(ProfileLibrary& library, ProfileEditor* e
             }
             m_editor->attachLogic(logic);
         });
+        connect(m_editor, &ProfileEditor::visionProblem, this, &ProfileEditSession::problem);
+        connect(m_editor, &ProfileEditor::visionWanted, this, [this](const QString& folder) {
+            if (!m_openVision || m_editor == nullptr) {
+                return;
+            }
+            QString why;
+            QObject* vision = m_openVision(folder, why);
+            if (vision == nullptr) {
+                if (!why.isEmpty()) {
+                    emit problem(why);
+                }
+                return;
+            }
+            m_editor->attachVision(vision);
+        });
     }
 }
 
@@ -42,6 +57,11 @@ ProfileEditSession::~ProfileEditSession() = default;
 void ProfileEditSession::setLogicOpener(OpenLogic open)
 {
     m_openLogic = std::move(open);
+}
+
+void ProfileEditSession::setVisionOpener(OpenVision open)
+{
+    m_openVision = std::move(open);
 }
 
 QString ProfileEditSession::profileName() const
@@ -101,6 +121,9 @@ bool ProfileEditSession::save()
         emit problem(tr("These changes cannot be kept on %1. Copy it to your profiles first").arg(profileName()));
         return false;
     }
+    if (m_editor->visionDirty() && !m_editor->saveVision()) {
+        return false;
+    }
     if (!m_editor->dirty()) {
         return true;
     }
@@ -138,6 +161,7 @@ void ProfileEditSession::discard()
     const ProfileEntry* entry = m_library.find(m_profileId);
     if (m_editor != nullptr && entry != nullptr && entry->profile != nullptr) {
         m_editor->replaceSaved(*entry->profile);
+        m_editor->discardVision();
     }
 }
 

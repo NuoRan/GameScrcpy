@@ -1437,12 +1437,27 @@ void DeviceManager::setEditing(const QString& serial, bool on)
                          return folder;
                      });
     editor->setHandedOver(row.logic != nullptr ? row.logic->handedOver() : QStringList());
+    editor->setVision(entry->readOnly() ? tr("%1 comes with an extension and cannot have its own vision resources. "
+                                            "Copy it to your profiles first")
+                                              .arg(profileName)
+                                        : QString());
     editor->setGamePicture(m_stills != nullptr ? m_stills->urlOf(row.foregroundApp) : QUrl(),
                            m_stills != nullptr ? m_stills->noteOf(row.foregroundApp) : QString());
     connect(editor, &ProfileEditor::logicWanted, this, [this, serial, profileName, editor](const QString& folder) {
         attachLogic(serial, *editor, folder, profileName);
     });
+    connect(editor, &ProfileEditor::visionWanted, this,
+            [this, serial, profileId, profileName, editor](const QString& folder) {
+                attachVision(serial, *editor, profileId, profileName, folder);
+            });
+    connect(editor, &ProfileEditor::visionProblem, row.mirror,
+            [mirror = row.mirror](const QString& text) { mirror->showToast(text, QStringLiteral("triangle-alert")); });
     connect(editor, &ProfileEditor::logicShownChanged, this, [this, serial] {
+        if (const int at = indexOf(serial); at >= 0) {
+            rowChanged(at);
+        }
+    });
+    connect(editor, &ProfileEditor::visionShownChanged, this, [this, serial] {
         if (const int at = indexOf(serial); at >= 0) {
             rowChanged(at);
         }
@@ -1472,6 +1487,10 @@ void DeviceManager::editorAction(const QString& serial, const QString& action)
     }
     if ((action == u"undo" || action == u"redo") && editor->logicShown()) {
         emit editor->logicActionWanted(action);
+        return;
+    }
+    if ((action == u"undo" || action == u"redo") && editor->visionShown()) {
+        emit editor->visionActionWanted(action);
         return;
     }
     if (action == u"undo") {
@@ -1507,6 +1526,9 @@ bool DeviceManager::saveEditing(const QString& serial)
     }
     if (auto* bench = qobject_cast<ScriptWorkbench*>(editor->logic());
         bench != nullptr && bench->dirtyCount() > 0 && !bench->saveAll()) {
+        return false;
+    }
+    if (editor->visionDirty() && !editor->saveVision()) {
         return false;
     }
     if (!editor->dirty()) {
@@ -1587,6 +1609,10 @@ ProfileEditSession* DeviceManager::editProfileAlone(const QString& id)
                          }
                          return folder;
                      });
+    editor->setVision(entry->readOnly() ? tr("%1 comes with an extension and cannot have its own vision resources. "
+                                            "Copy it to your profiles first")
+                                              .arg(entry->name)
+                                        : QString());
     auto* session = new ProfileEditSession(
         *m_library, editor, id, entry->app,
         [this](const QString& serial, const QString& profileId, QString& problem) {
@@ -1616,6 +1642,17 @@ ProfileEditSession* DeviceManager::editProfileAlone(const QString& id)
         }
         qInfo("logic view opened for %s without a phone", qUtf8Printable(folder));
         return new ScriptWorkbench(*this, folder, name);
+    });
+    session->setVisionOpener([this, editor, name = entry->name, id](const QString& folder,
+                                                                    QString& problem) -> QObject* {
+        const LogicBusy busy = releaseVisionFolder(editor, folder, name);
+        if (!busy.text.isEmpty()) {
+            problem = busy.text;
+            return nullptr;
+        }
+        qInfo("vision view opened for %s without a phone", qUtf8Printable(folder));
+        ensureVisionImages();
+        return new VisionWorkbench(visionSetup(QString(), id, name, folder, false));
     });
     m_editSessions.emplace(id, session);
     const QString package = entry->app;
@@ -5336,43 +5373,80 @@ QString DeviceManager::openVisionWorkbench(const QString& serial, const QString&
     if (entry->readOnly()) {
         return tr("Profiles from extensions cannot hold vision resources. Duplicate it to make one of your own");
     }
-    const QString name = entry->name;
-    const QString folder = m_library->ensureFolder(profileId);
-    if (folder.isEmpty()) {
-        return m_library->lastWriteBusy() ? busyText() : tr("The profile could not be turned into a folder");
-    }
-    return showVisionWorkbench(serial, profileId, name, folder, false);
+    return showVisionInEditor(serial, profileId);
 }
 
-QString DeviceManager::showVisionWorkbench(const QString& serial, const QString& profileId, const QString& name,
-                                           const QString& folder, bool draft)
+void DeviceManager::ensureVisionImages()
 {
-    if (m_vision != nullptr && m_visionWindow != nullptr && m_vision->profileId() == profileId
-        && m_vision->draft() == draft) {
-        if (!serial.isEmpty()) {
-            m_vision->setPhone(serial);
+    if (m_engine.isNull()) {
+        return;
+    }
+    if (m_engine->imageProvider(QStringLiteral("vision")) == nullptr) {
+        m_engine->addImageProvider(QStringLiteral("vision"), new VisionImageProvider);
+    }
+}
+
+QString DeviceManager::showVisionInEditor(const QString& serial, const QString& profileId)
+{
+    QString chosen = serial;
+    if (chosen.isEmpty()) {
+        for (const Row& row : m_rows) {
+            if (row.mirror != nullptr && row.profileId == profileId) {
+                chosen = row.serial;
+                break;
+            }
         }
-        if (m_visionWindow->visibility() == QWindow::Minimized) {
-            m_visionWindow->showNormal();
+    }
+    if (!chosen.isEmpty()) {
+        QString reason;
+        if (!editProfileIn(chosen, profileId, &reason)) {
+            return reason.isEmpty() ? tr("The editor of %1 could not be opened").arg(profileName(profileId)) : reason;
         }
-        m_visionWindow->raise();
-        m_visionWindow->requestActivate();
+        const int index = indexOf(chosen);
+        MirrorWindow* mirror = index >= 0 ? m_rows[static_cast<std::size_t>(index)].mirror : nullptr;
+        ProfileEditor* editor = mirror != nullptr ? mirror->editor() : nullptr;
+        if (editor == nullptr || !editor->showVision(true)) {
+            return tr("The vision resources of %1 cannot be opened").arg(profileName(profileId));
+        }
         return {};
     }
-    if (m_vision != nullptr && m_visionWindow != nullptr && !m_vision->requestClose()) {
-        if (m_visionWindow->visibility() == QWindow::Minimized) {
-            m_visionWindow->showNormal();
+    ProfileEditSession* session = editProfileAlone(profileId);
+    if (session == nullptr || session->editor() == nullptr) {
+        return tr("The vision resources of %1 cannot be opened").arg(profileName(profileId));
+    }
+    if (!session->editor()->showVision(true)) {
+        return tr("The vision resources of %1 cannot be opened").arg(profileName(profileId));
+    }
+    emit editorWanted(profileId, QStringLiteral("vision"));
+    return {};
+}
+
+VisionWorkbench* DeviceManager::visionBenchOf(const QString& folder) const
+{
+    for (const Row& row : m_rows) {
+        if (row.mirror == nullptr || row.mirror->editor() == nullptr) {
+            continue;
         }
-        m_visionWindow->raise();
-        m_visionWindow->requestActivate();
-        return tr("The changes to %1 are not saved yet, so it stays open until they are saved or left out")
-            .arg(m_vision->profileName());
+        if (auto* bench = qobject_cast<VisionWorkbench*>(row.mirror->editor()->vision());
+            bench != nullptr && sameFolder(bench->folder(), folder)) {
+            return bench;
+        }
     }
-    closeVisionWorkbench(false);
-    QQmlEngine* engine = m_engine.data();
-    if (engine->imageProvider(QStringLiteral("vision")) == nullptr) {
-        engine->addImageProvider(QStringLiteral("vision"), new VisionImageProvider);
+    for (const auto& [id, session] : m_editSessions) {
+        if (session == nullptr || session->editor() == nullptr) {
+            continue;
+        }
+        if (auto* bench = qobject_cast<VisionWorkbench*>(session->editor()->vision());
+            bench != nullptr && sameFolder(bench->folder(), folder)) {
+            return bench;
+        }
     }
+    return nullptr;
+}
+
+VisionSetup DeviceManager::visionSetup(const QString& serial, const QString& profileId, const QString& name,
+                                       const QString& folder, bool draft)
+{
     QString phone = serial;
     for (const Row& row : m_rows) {
         if (phone.isEmpty() && row.mirror != nullptr && row.profileId == profileId) {
@@ -5445,7 +5519,39 @@ QString DeviceManager::showVisionWorkbench(const QString& serial, const QString&
         }
         return files;
     };
-    auto* bench = new VisionWorkbench(std::move(setup));
+    return setup;
+}
+
+QString DeviceManager::showVisionWorkbench(const QString& serial, const QString& profileId, const QString& name,
+                                           const QString& folder, bool draft)
+{
+    if (m_vision != nullptr && m_visionWindow != nullptr && m_vision->profileId() == profileId
+        && m_vision->draft() == draft) {
+        if (!serial.isEmpty()) {
+            m_vision->setPhone(serial);
+        }
+        if (m_visionWindow->visibility() == QWindow::Minimized) {
+            m_visionWindow->showNormal();
+        }
+        m_visionWindow->raise();
+        m_visionWindow->requestActivate();
+        return {};
+    }
+    if (m_vision != nullptr && m_visionWindow != nullptr && !m_vision->requestClose()) {
+        if (m_visionWindow->visibility() == QWindow::Minimized) {
+            m_visionWindow->showNormal();
+        }
+        m_visionWindow->raise();
+        m_visionWindow->requestActivate();
+        return tr("The changes to %1 are not saved yet, so it stays open until they are saved or left out")
+            .arg(m_vision->profileName());
+    }
+    closeVisionWorkbench(false);
+    QQmlEngine* engine = m_engine.data();
+    if (engine->imageProvider(QStringLiteral("vision")) == nullptr) {
+        engine->addImageProvider(QStringLiteral("vision"), new VisionImageProvider);
+    }
+    auto* bench = new VisionWorkbench(visionSetup(serial, profileId, name, folder, draft));
     QQmlEngine::setObjectOwnership(bench, QQmlEngine::CppOwnership);
     QQmlComponent component(engine, QStringLiteral("GameScrcpy.App"), QStringLiteral("VisionWorkbenchWindow"));
     QObject* created = component.beginCreate(engine->rootContext());
@@ -5495,10 +5601,14 @@ QString DeviceManager::pickOnPicture(const QString& serial, const QString& folde
     if (const QString problem = openVisionWorkbench(serial, profileId); !problem.isEmpty()) {
         return problem;
     }
-    if (m_vision == nullptr) {
+    VisionWorkbench* bench = visionBenchOf(folder);
+    if (bench == nullptr) {
+        bench = m_vision.data();
+    }
+    if (bench == nullptr) {
         return tr("The vision workbench could not open");
     }
-    m_vision->startPick(kind, prompt, std::move(done));
+    bench->startPick(kind, prompt, std::move(done));
     return {};
 }
 
@@ -7281,6 +7391,63 @@ void DeviceManager::attachLogic(const QString& serial, ProfileEditor& editor, co
     editor.attachLogic(bench);
     qInfo("logic view opened for %s on %s", qUtf8Printable(folder),
           qUtf8Printable(m_rows[static_cast<std::size_t>(index)].name()));
+}
+
+void DeviceManager::attachVision(const QString& serial, ProfileEditor& editor, const QString& profileId,
+                                 const QString& name, const QString& folder)
+{
+    const int index = indexOf(serial);
+    MirrorWindow* mirror = index >= 0 ? m_rows[static_cast<std::size_t>(index)].mirror : nullptr;
+    if (mirror == nullptr) {
+        return;
+    }
+    const LogicBusy busy = releaseVisionFolder(&editor, folder, name);
+    if (!busy.text.isEmpty()) {
+        mirror->showToast(busy.text, busy.warning ? QStringLiteral("triangle-alert") : QStringLiteral("info"));
+        return;
+    }
+    auto* bench = new VisionWorkbench(visionSetup(serial, profileId, name, folder, false));
+    ensureVisionImages();
+    editor.attachVision(bench);
+    qInfo("vision view opened for %s on %s", qUtf8Printable(folder),
+          qUtf8Printable(m_rows[static_cast<std::size_t>(index)].name()));
+}
+
+DeviceManager::LogicBusy DeviceManager::releaseVisionFolder(const ProfileEditor* asking, const QString& folder,
+                                                            const QString& name)
+{
+    for (const Row& other : m_rows) {
+        if (other.mirror == nullptr || other.mirror->editor() == nullptr || other.mirror->editor() == asking) {
+            continue;
+        }
+        if (const auto* bench = qobject_cast<VisionWorkbench*>(other.mirror->editor()->vision());
+            bench != nullptr && sameFolder(bench->folder(), folder)) {
+            return {.text = tr("The vision resources of %1 are open in the editor of %2").arg(name, other.name())};
+        }
+    }
+    for (const auto& [id, session] : m_editSessions) {
+        if (session == nullptr || session->editor() == nullptr || session->editor() == asking) {
+            continue;
+        }
+        if (const auto* bench = qobject_cast<VisionWorkbench*>(session->editor()->vision());
+            bench != nullptr && sameFolder(bench->folder(), folder)) {
+            return {.text = tr("The vision resources of %1 are open in its own editor window").arg(name)};
+        }
+    }
+    if (m_vision != nullptr && m_visionWindow != nullptr && sameFolder(m_vision->folder(), folder)) {
+        if (!m_vision->saved()) {
+            m_visionWindow->setWindowStates(m_visionWindow->windowStates() & ~Qt::WindowMinimized);
+            m_visionWindow->show();
+            m_visionWindow->raise();
+            m_visionWindow->requestActivate();
+            return {.text = tr("The vision resources of %1 have changes that are not saved in another window. Save or "
+                               "close them there first")
+                                .arg(name),
+                    .warning = true};
+        }
+        closeVisionWorkbench(false);
+    }
+    return {};
 }
 
 DeviceManager::LogicBusy DeviceManager::releaseLogicFolder(const ProfileEditor* asking, const QString& folder,

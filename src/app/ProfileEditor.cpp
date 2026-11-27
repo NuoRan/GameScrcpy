@@ -916,12 +916,13 @@ QVariantMap ProfileEditor::unsavedSummary() const
     const QStringList unsaved = unsavedLogicFiles();
     summary.insert(QStringLiteral("keys"), keys);
     summary.insert(QStringLiteral("logicFiles"), static_cast<int>(unsaved.size()));
+    summary.insert(QStringLiteral("vision"), visionDirty());
     return summary;
 }
 
 bool ProfileEditor::dirty() const
 {
-    return !(profile() == m_saved);
+    return !(profile() == m_saved) || visionDirty();
 }
 
 QStringList ProfileEditor::conflictingIds() const
@@ -2885,6 +2886,73 @@ void ProfileEditor::attachLogic(QObject* logic)
     emit logicShownChanged();
 }
 
+void ProfileEditor::setVision(QString blocked)
+{
+    if (blocked == m_visionBlocked) {
+        return;
+    }
+    m_visionBlocked = std::move(blocked);
+    emit visionChanged();
+}
+
+bool ProfileEditor::visionDirty() const
+{
+    QObject* bench = m_vision.data();
+    return bench != nullptr && !bench->property("saved").toBool();
+}
+
+bool ProfileEditor::saveVision()
+{
+    QObject* bench = m_vision.data();
+    if (bench == nullptr) {
+        return true;
+    }
+    bool saved = true;
+    if (!QMetaObject::invokeMethod(bench, "save", Qt::DirectConnection, Q_RETURN_ARG(bool, saved))) {
+        return false;
+    }
+    if (!saved) {
+        const QString problem = bench->property("problem").toString();
+        emit visionProblem(problem.isEmpty() ? tr("The vision resources of %1 could not be saved").arg(profileName())
+                                             : problem);
+    }
+    return saved;
+}
+
+void ProfileEditor::discardVision()
+{
+    QObject* bench = m_vision.data();
+    if (bench == nullptr) {
+        return;
+    }
+    static_cast<void>(QMetaObject::invokeMethod(bench, "discardChanges", Qt::DirectConnection));
+    emit visionDirtyChanged();
+    emit changed();
+}
+
+void ProfileEditor::attachVision(QObject* vision)
+{
+    if (vision == m_vision) {
+        return;
+    }
+    if (m_vision != nullptr) {
+        disconnect(m_vision, nullptr, this, nullptr);
+    }
+    if (vision != nullptr) {
+        vision->setParent(this);
+    }
+    m_vision = vision;
+    if (m_vision == nullptr) {
+        m_visionShown = false;
+    } else {
+        connect(m_vision, SIGNAL(savedChanged()), this, SIGNAL(visionDirtyChanged()));
+        connect(m_vision, SIGNAL(savedChanged()), this, SIGNAL(changed()));
+    }
+    emit visionShownChanged();
+    emit visionDirtyChanged();
+    emit changed();
+}
+
 void ProfileEditor::setHandedOver(const QStringList& controls)
 {
     if (controls == m_handedOver) {
@@ -2976,9 +3044,53 @@ bool ProfileEditor::showLogic(bool on)
         m_trying = false;
         emit tryingChanged();
     }
+    if (m_visionShown) {
+        m_visionShown = false;
+        emit visionShownChanged();
+    }
     if (!m_logicShown) {
         m_logicShown = true;
         emit logicShownChanged();
+    }
+    return true;
+}
+
+bool ProfileEditor::showVision(bool on)
+{
+    if (!on) {
+        if (m_visionShown) {
+            m_visionShown = false;
+            emit visionShownChanged();
+        }
+        return true;
+    }
+    if (!m_visionBlocked.isEmpty()) {
+        emit visionProblem(m_visionBlocked);
+        return false;
+    }
+    if (m_vision == nullptr) {
+        QString problem;
+        const QString folder = visionFolderOf(problem);
+        if (folder.isEmpty()) {
+            emit visionProblem(problem);
+            return false;
+        }
+        emit visionWanted(folder);
+        if (m_vision == nullptr) {
+            return false;
+        }
+    }
+    if (m_trying) {
+        m_trying = false;
+        emit tryingChanged();
+    }
+    if (m_logicShown) {
+        m_logicShown = false;
+        emit logicShownChanged();
+    }
+    if (!m_visionShown) {
+        m_visionShown = true;
+        emit visionShownChanged();
     }
     return true;
 }
@@ -3000,6 +3112,15 @@ QString ProfileEditor::logicFolder(QString& problem)
         problem = tr("The logic of this profile cannot be opened");
     }
     return m_logicFolder;
+}
+
+QString ProfileEditor::visionFolderOf(QString& problem)
+{
+    if (!m_visionBlocked.isEmpty()) {
+        problem = m_visionBlocked;
+        return {};
+    }
+    return logicFolder(problem);
 }
 
 std::optional<std::size_t> ProfileEditor::indexOf(const QString& id) const
@@ -3480,6 +3601,10 @@ void ProfileEditor::setTrying(bool on)
     if (on && m_logicShown) {
         m_logicShown = false;
         emit logicShownChanged();
+    }
+    if (on && m_visionShown) {
+        m_visionShown = false;
+        emit visionShownChanged();
     }
     m_trying = on;
     emit tryingChanged();

@@ -34,6 +34,7 @@ class ProfileEditSession final : public QObject
 public:
     using Apply = std::function<bool(const QString& serial, const QString& profileId, QString& problem)>;
     using OpenLogic = std::function<QObject*(const QString& folder, QString& problem)>;
+    using OpenVision = std::function<QObject*(const QString& folder, QString& problem)>;
 
     ProfileEditSession(ProfileLibrary& library, ProfileEditor* editor, QString profileId, QString gamePackage,
                        Apply apply, QObject* parent = nullptr);
@@ -42,6 +43,7 @@ public:
     ProfileEditSession& operator=(const ProfileEditSession&) = delete;
 
     void setLogicOpener(OpenLogic open);
+    void setVisionOpener(OpenVision open);
 
     [[nodiscard]] QString profileId() const { return m_profileId; }
     [[nodiscard]] QString profileName() const;
@@ -77,6 +79,7 @@ private:
     QString m_gamePackage;
     Apply m_apply;
     OpenLogic m_openLogic;
+    OpenVision m_openVision;
     QUrl m_picture;
     QString m_pictureNote;
     QVariantList m_phones;
