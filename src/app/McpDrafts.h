@@ -97,6 +97,7 @@ public:
     static constexpr std::size_t kMostCopiedFileBytes = std::size_t{64} << 20;
     static constexpr std::uintmax_t kMostCopiedBytes = std::uintmax_t{256} << 20;
     static constexpr auto kKeptFor = std::chrono::hours(24 * 7);
+    static constexpr std::size_t kMostKeptUndos = 16;
 
     explicit McpDrafts(McpDraftSetup setup, QObject* parent = nullptr);
     ~McpDrafts() override;

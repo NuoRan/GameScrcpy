@@ -92,9 +92,8 @@ TEST_CASE("R12: undoing an applied draft puts a changed file back byte for byte 
     const fs::path made = setup.make("shooter");
     const std::map<std::string, std::string> before = snapshotOf(made);
 
-    const QString profile = QString::fromUtf8(kProfile).replace(QStringLiteral("\"vars\":[]"),
-                                                                QStringLiteral("\"vars\":[],\n  \"meta\":{\"name\":"
-                                                                               "\"Shooter\",\"app\":\"x\"}"));
+    const QString profile =
+        QString::fromUtf8(kProfile).replace(QStringLiteral("\"name\":\"Shooter\""), QStringLiteral("\"name\":\"A new name\""));
     REQUIRE(setup.write(QStringLiteral("profile:shooter"),
                         {{QStringLiteral("profile.json"), profile},
                          {QStringLiteral("helper.ts"), QStringLiteral("export const two = 2;\n")}})

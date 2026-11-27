@@ -247,7 +247,6 @@ TEST_CASE("R12: a notice nobody can show is logged once, and the log starts agai
     notifications.useSystem(false, {});
     notifications.useTray([&shows](const QString&, const QString&, const gs::app::NoticeTarget&) { return shows; });
 
-    QStringList warnings;
     const QtMessageHandler previous =
         qInstallMessageHandler([](QtMsgType type, const QMessageLogContext&, const QString& text) {
             if (type == QtWarningMsg) {
@@ -271,9 +270,8 @@ TEST_CASE("R12: a notice nobody can show is logged once, and the log starts agai
     CHECK(s_noticeWarnings.size() == 2);
 
     qInstallMessageHandler(previous);
-    warnings = s_noticeWarnings;
+    CHECK(s_noticeWarnings.size() == 2);
     s_noticeWarnings.clear();
-    CHECK(warnings.size() == 2);
 }
 
 TEST_CASE("R12: clicking a notification from logic opens the phone it came from, also a phone on Wi-Fi")

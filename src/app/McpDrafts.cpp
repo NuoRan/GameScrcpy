@@ -1193,10 +1193,13 @@ McpDraftResult McpDrafts::apply(const QString& client, const QString& target, Dr
         }
     }
     if (undo != nullptr) {
-        *undo = std::move(kept);
+        *undo = kept;
     }
     if (!kept.empty()) {
         const auto keptUndo = std::make_shared<const DraftUndo>(kept);
+        if (m_applied.size() >= kMostKeptUndos) {
+            m_applied.erase(m_applied.begin());
+        }
         m_applied.insert_or_assign(target, keptUndo);
         if (result.target != target) {
             m_applied.insert_or_assign(result.target, keptUndo);
