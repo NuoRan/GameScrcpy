@@ -1978,6 +1978,13 @@ bool isMovement(const ControlKind& kind) noexcept
            std::holds_alternative<PadStickControl>(kind);
 }
 
+bool isHandable(const ControlKind& kind) noexcept
+{
+    return std::holds_alternative<TapControl>(kind) || std::holds_alternative<HoldControl>(kind) ||
+           std::holds_alternative<LongPressControl>(kind) || std::holds_alternative<TurboControl>(kind) ||
+           std::holds_alternative<SwipeControl>(kind) || std::holds_alternative<MultiPressControl>(kind);
+}
+
 bool truthy(const VarValue& value) noexcept
 {
     if (const auto* flag = std::get_if<bool>(&value)) {

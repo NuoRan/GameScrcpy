@@ -358,10 +358,7 @@ void MappingEngine::addControl(const Control& control, const CoordinateMapper& m
     const TriggerConfig trigger = made.press;
     m_controls.push_back(
         {control.id, std::move(made.component), {}, conditionOf(control.when), control.enabled, false, made.camera});
-    m_controls.back().handable =
-        std::holds_alternative<TapControl>(control.kind) || std::holds_alternative<HoldControl>(control.kind) ||
-        std::holds_alternative<LongPressControl>(control.kind) || std::holds_alternative<TurboControl>(control.kind) ||
-        std::holds_alternative<SwipeControl>(control.kind) || std::holds_alternative<MultiPressControl>(control.kind);
+    m_controls.back().handable = isHandable(control.kind);
     const auto bind = [&](const std::optional<Binding>& binding, Slot slot, SlotKind kind) {
         if (binding && binding->input) {
             addEntry(*binding, ControlTarget{index, slot}, kind);

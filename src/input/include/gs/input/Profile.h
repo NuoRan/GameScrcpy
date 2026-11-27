@@ -518,6 +518,7 @@ inline constexpr std::array<std::string_view, 19> kControlTypeNames{
     "behavior"};
 
 [[nodiscard]] bool isMovement(const ControlKind& kind) noexcept;
+[[nodiscard]] bool isHandable(const ControlKind& kind) noexcept;
 
 inline constexpr std::size_t kNameLength = 64;
 
@@ -537,6 +538,7 @@ struct Control {
     bool idFixed = false;
     std::vector<Attachment> attachments;
     std::vector<SkippedGlobal> skipGlobal;
+    bool defaultFirst = false;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -556,6 +558,7 @@ struct Control {
         v.flag("idFixed", m.idFixed);
         v.list("attachments", m.attachments);
         v.list("skipGlobal", m.skipGlobal);
+        v.flag("defaultFirst", m.defaultFirst);
     }
 
     friend bool operator==(const Control&, const Control&) = default;
