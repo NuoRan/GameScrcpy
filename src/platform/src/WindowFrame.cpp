@@ -14,6 +14,24 @@ bool frameBorder(const HWND hwnd, RECT& bounds, RECT& outer)
            GetWindowRect(hwnd, &outer);
 }
 
+bool frameOf(const RECT& bounds, const RECT& outer, int x, int y, int width, int height, RECT& frame)
+{
+    const LONG left = bounds.left - outer.left;
+    const LONG top = bounds.top - outer.top;
+    frame.left = x - left;
+    frame.top = y - top;
+    frame.right = frame.left + width + left + (outer.right - bounds.right);
+    frame.bottom = frame.top + height + top + (outer.bottom - bounds.bottom);
+    return frame.right > frame.left && frame.bottom > frame.top;
+}
+
+bool placedExactly(const HWND hwnd, const RECT& frame)
+{
+    RECT moved{};
+    return GetWindowRect(hwnd, &moved) && moved.left == frame.left && moved.top == frame.top &&
+           moved.right == frame.right && moved.bottom == frame.bottom;
+}
+
 }
 
 bool placeWindowFrame(std::uintptr_t window, int x, int y, int width, int height) noexcept
@@ -22,27 +40,27 @@ bool placeWindowFrame(std::uintptr_t window, int x, int y, int width, int height
     if (hwnd == nullptr || width <= 0 || height <= 0) {
         return false;
     }
-    if (!SetWindowPos(hwnd, nullptr, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE)) {
-        return false;
-    }
     RECT bounds{};
     RECT outer{};
-    if (!frameBorder(hwnd, bounds, outer)) {
+    RECT frame{};
+    if (!frameBorder(hwnd, bounds, outer) || !frameOf(bounds, outer, x, y, width, height, frame)) {
         return false;
     }
-    const LONG left = bounds.left - outer.left;
-    const LONG top = bounds.top - outer.top;
-    const LONG right = outer.right - bounds.right;
-    const LONG bottom = outer.bottom - bounds.bottom;
-    const LONG frameX = x - left;
-    const LONG frameY = y - top;
-    const LONG frameWidth = width + left + right;
-    const LONG frameHeight = height + top + bottom;
-    if (outer.left == frameX && outer.top == frameY && outer.right - outer.left == frameWidth &&
-        outer.bottom - outer.top == frameHeight) {
+    if (!SetWindowPos(hwnd, nullptr, frame.left, frame.top, frame.right - frame.left, frame.bottom - frame.top,
+                      SWP_NOZORDER | SWP_NOACTIVATE)) {
+        return false;
+    }
+    if (placedExactly(hwnd, frame)) {
         return true;
     }
-    return SetWindowPos(hwnd, nullptr, frameX, frameY, frameWidth, frameHeight, SWP_NOZORDER | SWP_NOACTIVATE) != FALSE;
+    if (!frameBorder(hwnd, bounds, outer) || !frameOf(bounds, outer, x, y, width, height, frame)) {
+        return false;
+    }
+    if (!SetWindowPos(hwnd, nullptr, frame.left, frame.top, frame.right - frame.left, frame.bottom - frame.top,
+                      SWP_NOZORDER | SWP_NOACTIVATE)) {
+        return false;
+    }
+    return placedExactly(hwnd, frame);
 }
 
 }
