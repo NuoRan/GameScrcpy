@@ -90,6 +90,19 @@ struct LastConnection {
 
 [[nodiscard]] settings::LinkWay linkWayOf(std::optional<session::TransportKind> kind, bool wirelessSerial);
 [[nodiscard]] session::TransportChoice connectionMethodFor(settings::ConnectionMethod method, bool wireless) noexcept;
+
+struct RowTransport {
+    bool chosenBeforeIdentity = false;
+    settings::Transport own = settings::Transport::Default;
+    settings::ConnectionMethod method = settings::ConnectionMethod::Auto;
+    bool wireless = false;
+    bool special = false;
+    bool running = false;
+    session::TransportChoice current = session::TransportChoice::AdbTunnel;
+};
+
+[[nodiscard]] session::TransportChoice rowTransportFor(const RowTransport& row) noexcept;
+
 [[nodiscard]] bool rememberConnected(settings::DeviceSettings& device, settings::LinkWay way, const QString& address,
                                      std::int64_t at);
 

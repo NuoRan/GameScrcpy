@@ -295,6 +295,17 @@ session::TransportChoice connectionMethodFor(settings::ConnectionMethod method, 
     return wireless ? session::TransportChoice::WifiDirect : session::TransportChoice::AdbTunnel;
 }
 
+session::TransportChoice rowTransportFor(const RowTransport& row) noexcept
+{
+    if (row.special || row.running || row.chosenBeforeIdentity) {
+        return row.current;
+    }
+    if (row.own != settings::Transport::Default) {
+        return static_cast<session::TransportChoice>(row.own);
+    }
+    return connectionMethodFor(row.method, row.wireless);
+}
+
 bool rememberConnected(settings::DeviceSettings& device, settings::LinkWay way, const QString& address,
                        std::int64_t at)
 {
