@@ -11,6 +11,8 @@
 
 #if defined(_WIN32)
 #include <windows.h>
+
+#include <objbase.h>
 #endif
 
 namespace gs::app {
@@ -22,6 +24,25 @@ std::int64_t nowUs() noexcept
     return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch())
         .count();
 }
+
+#if defined(_WIN32)
+class ComApartment
+{
+public:
+    ComApartment() noexcept : m_owned(::CoInitializeEx(nullptr, COINIT_MULTITHREADED) == S_OK) {}
+    ~ComApartment()
+    {
+        if (m_owned) {
+            ::CoUninitialize();
+        }
+    }
+    ComApartment(const ComApartment&) = delete;
+    ComApartment& operator=(const ComApartment&) = delete;
+
+private:
+    bool m_owned;
+};
+#endif
 
 }
 
@@ -124,6 +145,9 @@ void UiStallProbe::beat()
 void UiStallProbe::watch(std::stop_token stop)
 {
     platform::prepareStackWalk();
+#if defined(_WIN32)
+    const ComApartment com;
+#endif
     std::unique_lock lock(m_mutex);
     int stage = 0;
     while (!stop.stop_requested()) {
