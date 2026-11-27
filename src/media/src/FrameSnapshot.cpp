@@ -612,11 +612,15 @@ void FrameSnapshots::finish()
 
 void FrameSnapshots::forget()
 {
-    const std::scoped_lock lock(m_state->lastMutex);
-    if (m_state->last != nullptr) {
-        av_frame_unref(m_state->last.get());
+    {
+        const std::scoped_lock lock(m_state->lastMutex);
+        if (m_state->last != nullptr) {
+            av_frame_unref(m_state->last.get());
+        }
+        m_state->lastMeta = {};
     }
-    m_state->lastMeta = {};
+    const std::scoped_lock lock(m_state->mutex);
+    m_state->latest.reset();
 }
 
 std::shared_ptr<const LumaSnapshot> FrameSnapshots::capture(bool color)
