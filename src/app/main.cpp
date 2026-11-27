@@ -1060,10 +1060,8 @@ int main(int argc, char* argv[])
     if (auto* hub = engine.rootObjects().isEmpty() ? nullptr
                                                    : qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst())) {
         if (startsInTray && hub->isVisible()) {
-            hub->setProperty("visible", false);
-            if (hub->isVisible()) {
-                qWarning("the main window stays open: it could not be hidden for the login entry");
-            }
+            qWarning("the main window is up although the login entry asks for the notification area: the interface "
+                     "shows the window before it reads DeviceManager.startsInTray");
         }
         if (parser.isSet(smokeTest)) {
             QObject::connect(hub, &QQuickWindow::frameSwapped, &app,
