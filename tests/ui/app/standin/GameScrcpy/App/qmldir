@@ -46,3 +46,4 @@ singleton TaskRecords 1.0 TaskRecords.qml
 singleton PhoneFiles 1.0 PhoneFiles.qml
 singleton MirrorRequests 1.0 MirrorRequests.qml
 AdbConsole 1.0 AdbConsole.qml
+singleton HelpLibrary 1.0 HelpLibrary.qml

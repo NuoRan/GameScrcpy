@@ -1359,6 +1359,7 @@ Item {
         height: Math.max(0, parent.height - keymapEditor.barTop)
         bodyShown: !keymapEditor.logicShown
         islands: true
+        centerFace: false
         leftOpen: keymapEditor.libraryShown
         leftSize: Theme.size.workbenchLeft
         sidebarWidth: keymapEditor.trying ? 0 : Theme.size.workbenchRight

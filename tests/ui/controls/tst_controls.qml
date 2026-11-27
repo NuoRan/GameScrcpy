@@ -597,6 +597,25 @@ Item {
             tryVerify(() => !opened.visible)
         }
 
+        function test_aMenuOpenedWithTheMouseHighlightsNothingUntilHoveredOrMovedWithKeys() {
+            const opened = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nMenu { MenuItem { text: "First" } MenuItem { text: "Second" } }', root)
+            opened.open()
+            tryVerify(() => opened.opened)
+            compare(opened.currentIndex, 0)
+            compare(opened.itemAt(0).background.color.a, 0)
+            compare(opened.itemAt(1).background.color.a, 0)
+            keyClick(Qt.Key_Down)
+            compare(opened.currentIndex, 1)
+            verify(opened.itemAt(1).background.color.a > 0)
+            compare(opened.itemAt(0).background.color.a, 0)
+            mouseMove(opened.itemAt(0), 10, 5)
+            tryVerify(() => opened.itemAt(0).background.color.a > 0)
+            compare(opened.itemAt(1).background.color.a, 0)
+            opened.close()
+            tryVerify(() => !opened.visible)
+        }
+
         function test_r10_theArrowKeysStepOverHiddenMenuItems() {
             const opened = createTemporaryQmlObject(
                 'import GameScrcpy.Controls\nMenu { MenuItem { text: "Hidden"; visible: false } MenuItem { text: "First" } '

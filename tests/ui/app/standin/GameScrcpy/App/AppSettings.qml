@@ -75,11 +75,33 @@ QtObject {
         return false
     }
 
+    property var seenTours: []
+
+    signal toursChanged()
+
     function tourSeen(key) {
-        return false
+        return seenTours.indexOf(key) >= 0
+    }
+
+    function tourChapterSeen(tour, chapter) {
+        return tourSeen(tour) || seenTours.indexOf(tour + "/" + chapter) >= 0
+    }
+
+    function markTourChapterSeen(tour, chapter) {
+        if (!tourChapterSeen(tour, chapter))
+            seenTours = seenTours.concat([tour + "/" + chapter])
+        toursChanged()
+    }
+
+    function markTourChaptersSeen(tour) {
+        seenTours = seenTours.filter(each => !each.startsWith(tour + "/"))
+        markTourSeen(tour)
     }
 
     function markTourSeen(key) {
+        if (!tourSeen(key))
+            seenTours = seenTours.concat([key])
+        toursChanged()
     }
 
     function postponeWelcomeTour() {

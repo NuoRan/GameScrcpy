@@ -26,6 +26,7 @@ Item {
     property bool wholeApp: false
     property bool contentsOpen: false
     property var visited: ({})
+    property var recorded: ({})
 
     readonly property Item candidateItem: {
         if (!tour.running || tour.step < 0 || tour.step >= tour.stepCount)
@@ -52,7 +53,7 @@ Item {
     }
     readonly property bool shown: tour.running && tour.visible
     readonly property bool quiet: tour.settings !== null
-                                  && (tour.settings.toursQuiet === true
+                                  && ((tour.settings.toursQuiet === true && !tour.contentsOpen)
                                       || (tour.wholeApp !== true && tour.settings.wholeTourRunning === true))
     readonly property bool hostShown: tour.parent !== null && tour.parent.visible && tour.width > 0
                                       && tour.height > 0
@@ -121,7 +122,7 @@ Item {
                 const last = list[list.length - 1]
                 last.count = last.count + 1
             } else {
-                list.push({ name: name, first: index, count: 1 })
+                list.push({ name: name, key: entry.chapterKey ?? name, first: index, count: 1 })
             }
         }
         return list
@@ -135,6 +136,7 @@ Item {
         return { at: 0, size: 0 }
     }
     readonly property bool hasContents: tour.wholeApp && tour.chapters.length > 0
+    readonly property bool contentsWanted: tour.contentsOpen && tour.shown
     readonly property string kickerText: tour.wholeApp && tour.chapter !== "" && tour.chapterSpot.size > 0
                                          ? qsTr("%1 · %2 / %3").arg(tour.chapter).arg(tour.chapterSpot.at).arg(tour.chapterSpot.size)
                                          : tour.title !== "" ? qsTr("%1 · %2 / %3").arg(tour.title).arg(tour.step + 1).arg(tour.stepCount)
@@ -225,6 +227,32 @@ Item {
         const marks = Object.assign({}, tour.visited)
         marks[index] = true
         tour.visited = marks
+        if (!tour.hasContents || tour.tourKey === "" || tour.settings === null)
+            return
+        const entry = tour.chapters.find(each => index >= each.first && index < each.first + each.count)
+        if (entry !== undefined && tour.walked(entry))
+            tour.settings.markTourChapterSeen(tour.tourKey, entry.key)
+    }
+
+    function walked(entry: var): bool {
+        for (let step = 0; step < entry.count; ++step) {
+            if (tour.visited[entry.first + step] !== true)
+                return false
+        }
+        return true
+    }
+
+    function chapterSeen(entry: var): bool {
+        return tour.walked(entry) || tour.recorded[entry.key] === true
+    }
+
+    function readRecords() {
+        const marks = {}
+        if (tour.settings !== null && tour.tourKey !== "") {
+            for (const entry of tour.chapters)
+                marks[entry.key] = tour.settings.tourChapterSeen(tour.tourKey, entry.key)
+        }
+        tour.recorded = marks
     }
 
     function next() {
@@ -337,8 +365,12 @@ Item {
         tour.held = false
         tour.contentsOpen = false
         tour.step = -1
-        if (tour.tourKey !== "" && tour.settings !== null)
-            tour.settings.markTourSeen(tour.tourKey)
+        if (tour.tourKey !== "" && tour.settings !== null) {
+            if (completed && tour.hasContents)
+                tour.settings.markTourChaptersSeen(tour.tourKey)
+            else
+                tour.settings.markTourSeen(tour.tourKey)
+        }
         tour.ended(completed)
     }
 
@@ -422,17 +454,32 @@ Item {
         if (tour.settings !== null && tour.settings.holdTour !== undefined)
             tour.settings.holdTour(tour, tour.running, tour.wholeApp === true)
     }
-    Component.onCompleted: tour.offer()
+    Component.onCompleted: {
+        tour.readRecords()
+        tour.offer()
+    }
+    onChaptersChanged: tour.readRecords()
+    onTourKeyChanged: tour.readRecords()
+    onSettingsChanged: tour.readRecords()
+    onContentsWantedChanged: {
+        if (tour.contentsWanted)
+            contents.open()
+        else
+            contents.close()
+    }
+
+    Connections {
+        target: tour.settings
+
+        function onToursChanged() {
+            tour.readRecords()
+        }
+    }
 
     Shortcut {
         sequence: "Escape"
-        enabled: tour.shown
-        onActivated: {
-            if (tour.contentsOpen)
-                tour.closeContents()
-            else
-                tour.skip()
-        }
+        enabled: tour.shown && !tour.contentsOpen
+        onActivated: tour.skip()
     }
 
     Shortcut {
@@ -902,232 +949,134 @@ Item {
         }
     }
 
-    Item {
+    Dialog {
         id: contents
 
         objectName: "contentsSheet"
-        anchors.fill: parent
-        visible: tour.contentsOpen && tour.shown
-        z: 1
+        width: Math.min(Theme.size.tourContents, parent.width - 2 * Theme.space.lg)
+        height: Math.min(contents.implicitHeight, parent.height - 2 * Theme.space.lg)
+        title: qsTr("Tours")
+        iconName: "play"
+        tone: "accent"
+        acceptText: qsTr("Close")
+        rejectText: ""
+        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+        onClosed: tour.closeContents()
 
-        Rectangle {
-            anchors.fill: parent
-            color: Theme.colors.scrim
+        contentItem: Flickable {
+            id: chapterScroll
 
-            MouseArea {
-                anchors.fill: parent
-                acceptedButtons: Qt.AllButtons
-                onWheel: wheel => wheel.accepted = true
-                onClicked: tour.closeContents()
-            }
-        }
+            implicitHeight: chapterList.implicitHeight
+            contentWidth: width
+            contentHeight: chapterList.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
 
-        Item {
-            id: sheet
-
-            readonly property real room: tour.height - 2 * Theme.space.lg
-
-            anchors.centerIn: parent
-            width: Math.min(Theme.size.tourContents, tour.width - 2 * Theme.space.lg)
-            height: Math.min(sheetColumn.implicitHeight, sheet.room)
-
-            GlassPanel {
-                anchors.fill: parent
-                level: GlassPanel.Thick
-                radius: Theme.radius.xxl
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                acceptedButtons: Qt.AllButtons
-                onWheel: wheel => wheel.accepted = true
-            }
+            T.ScrollBar.vertical: ScrollBar {}
 
             Column {
-                id: sheetColumn
+                id: chapterList
 
-                width: parent.width
+                width: chapterScroll.width
+                spacing: Theme.space.sm
 
-                Row {
-                    x: Theme.size.dialogPadding
-                    topPadding: Theme.size.dialogHeadTop
-                    bottomPadding: Theme.size.dialogHeadBottom
-                    spacing: Theme.space.md
+                Repeater {
+                    model: tour.chapters
 
-                    Tile {
-                        large: true
-                        tone: "accent"
-                        iconName: "play"
-                    }
+                    delegate: Item {
+                        id: chapterFace
 
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        textFormat: Text.PlainText
-                        text: qsTr("Tours")
-                        color: Theme.colors.textPrimary
-                        font: Theme.type.dialogTitle.font
-                    }
-                }
+                        required property var modelData
+                        required property int index
+                        readonly property bool seen: tour.chapterSeen(chapterFace.modelData)
+                        readonly property bool here: tour.step >= chapterFace.modelData.first
+                                                     && tour.step < chapterFace.modelData.first + chapterFace.modelData.count
+                        readonly property string summary: {
+                            const names = []
+                            for (let step = 0; step < chapterFace.modelData.count; ++step)
+                                names.push(tour.steps[chapterFace.modelData.first + step]?.title ?? "")
+                            return names.filter(name => name !== "").join(qsTr(", ", "list separator"))
+                        }
 
-                Flickable {
-                    id: chapterScroll
+                        objectName: "contentsRow"
+                        width: chapterList.width
+                        height: Math.max(Theme.size.badgeLarge, chapterText.implicitHeight) + 2 * Theme.space.md
 
-                    x: Theme.size.dialogPadding
-                    width: parent.width - 2 * x
-                    height: Math.min(chapterList.implicitHeight + Theme.size.dialogBodyTop + Theme.size.dialogBodyBottom,
-                                     Math.max(Theme.size.buttonSmall * 3,
-                                              sheet.room - Theme.size.tileLarge - Theme.size.dialogHeadTop
-                                              - Theme.size.dialogHeadBottom - closeRow.height))
-                    contentWidth: width
-                    contentHeight: chapterList.implicitHeight + Theme.size.dialogBodyTop + Theme.size.dialogBodyBottom
-                    boundsBehavior: Flickable.StopAtBounds
-                    clip: true
+                        Shadows {
+                            anchors.fill: parent
+                            radius: Theme.radius.lg
+                            specs: Theme.glass.cardShadow
+                        }
 
-                    T.ScrollBar.vertical: ScrollBar {}
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Theme.radius.lg
+                            color: Theme.glass.card
+                            border.width: chapterFace.here ? Theme.size.selectRing : 0
+                            border.color: Theme.colors.accent
+                        }
 
-                    Column {
-                        id: chapterList
+                        Rectangle {
+                            id: chapterNumber
 
-                        y: Theme.size.dialogBodyTop
-                        width: chapterScroll.width
-                        spacing: Theme.space.sm
+                            x: Theme.space.md
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Theme.size.badgeLarge
+                            height: width
+                            radius: width / 2
+                            color: chapterFace.seen ? Theme.colors.statePress : Theme.colors.accent
 
-                        Repeater {
-                            model: tour.chapters
-
-                            delegate: Item {
-                                id: chapterFace
-
-                                required property var modelData
-                                required property int index
-                                readonly property bool seen: {
-                                    for (let step = 0; step < chapterFace.modelData.count; ++step) {
-                                        if (tour.visited[chapterFace.modelData.first + step] !== true)
-                                            return false
-                                    }
-                                    return true
-                                }
-                                readonly property bool here: tour.step >= chapterFace.modelData.first
-                                                             && tour.step < chapterFace.modelData.first + chapterFace.modelData.count
-                                readonly property string summary: {
-                                    const names = []
-                                    for (let step = 0; step < chapterFace.modelData.count; ++step)
-                                        names.push(tour.steps[chapterFace.modelData.first + step]?.title ?? "")
-                                    return names.filter(name => name !== "").join(qsTr(", ", "list separator"))
-                                }
-
-                                width: chapterList.width
-                                height: Math.max(Theme.size.badgeLarge, chapterText.implicitHeight) + 2 * Theme.space.md
-
-                                Shadows {
-                                    anchors.fill: parent
-                                    radius: Theme.radius.lg
-                                    specs: Theme.glass.cardShadow
-                                }
-
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: Theme.radius.lg
-                                    color: Theme.glass.card
-                                    border.width: chapterFace.here ? Theme.size.selectRing : 0
-                                    border.color: Theme.colors.accent
-                                }
-
-                                Rectangle {
-                                    id: chapterNumber
-
-                                    x: Theme.space.md
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: Theme.size.badgeLarge
-                                    height: width
-                                    radius: width / 2
-                                    color: chapterFace.seen ? Theme.colors.statePress : Theme.colors.accent
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        textFormat: Text.PlainText
-                                        text: chapterFace.index + 1
-                                        color: chapterFace.seen ? Theme.colors.textSecondary : Theme.colors.textOnAccent
-                                        font: Theme.type.badge.figures
-                                    }
-                                }
-
-                                Column {
-                                    id: chapterText
-
-                                    anchors.left: chapterNumber.right
-                                    anchors.leftMargin: Theme.space.md
-                                    anchors.right: chapterStart.left
-                                    anchors.rightMargin: Theme.space.md
-                                    anchors.verticalCenter: parent.verticalCenter
-
-                                    Text {
-                                        width: parent.width
-                                        textFormat: Text.PlainText
-                                        text: chapterFace.modelData.name
-                                        elide: Text.ElideRight
-                                        color: Theme.colors.textPrimary
-                                        font: Theme.type.label.font
-                                    }
-
-                                    Text {
-                                        width: parent.width
-                                        textFormat: Text.PlainText
-                                        text: [chapterFace.summary, qsTr("%n step(s)", "", chapterFace.modelData.count),
-                                               chapterFace.seen ? qsTr("Seen") : ""].filter(part => part !== "").join(" · ")
-                                        elide: Text.ElideRight
-                                        color: Theme.colors.textTertiary
-                                        font: Theme.type.cap.font
-                                    }
-                                }
-
-                                Button {
-                                    id: chapterStart
-
-                                    objectName: "contentsChapter"
-                                    anchors.right: parent.right
-                                    anchors.rightMargin: Theme.space.md
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    tiny: true
-                                    focusPolicy: Qt.NoFocus
-                                    text: qsTr("Start")
-                                    onClicked: tour.startFromChapter(chapterFace.index)
-                                }
+                            Text {
+                                anchors.centerIn: parent
+                                textFormat: Text.PlainText
+                                text: chapterFace.index + 1
+                                color: chapterFace.seen ? Theme.colors.textSecondary : Theme.colors.textOnAccent
+                                font: Theme.type.badge.figures
                             }
                         }
-                    }
-                }
 
-                Item {
-                    id: closeRow
+                        Column {
+                            id: chapterText
 
-                    width: parent.width
-                    height: Theme.size.buttonSmall + Theme.size.dialogFootTop + Theme.size.dialogFootBottom
+                            anchors.left: chapterNumber.right
+                            anchors.leftMargin: Theme.space.md
+                            anchors.right: chapterStart.left
+                            anchors.rightMargin: Theme.space.md
+                            anchors.verticalCenter: parent.verticalCenter
 
-                    Button {
-                        objectName: "contentsStart"
-                        x: Theme.size.dialogPadding
-                        y: Theme.size.dialogFootTop
-                        small: true
-                        tone: "ghost"
-                        focusPolicy: Qt.NoFocus
-                        text: qsTr("Start from the beginning")
-                        onClicked: {
-                            tour.closeContents()
-                            tour.startAt(0)
+                            Text {
+                                width: parent.width
+                                textFormat: Text.PlainText
+                                text: chapterFace.modelData.name
+                                elide: Text.ElideRight
+                                color: Theme.colors.textPrimary
+                                font: Theme.type.label.font
+                            }
+
+                            Text {
+                                objectName: "contentsRowDetail"
+                                width: parent.width
+                                textFormat: Text.PlainText
+                                text: [chapterFace.summary, qsTr("%n step(s)", "", chapterFace.modelData.count),
+                                       chapterFace.seen ? qsTr("Seen") : ""].filter(part => part !== "").join(" · ")
+                                elide: Text.ElideRight
+                                color: Theme.colors.textTertiary
+                                font: Theme.type.cap.font
+                            }
                         }
-                    }
 
-                    Button {
-                        objectName: "contentsClose"
-                        anchors.right: parent.right
-                        anchors.rightMargin: Theme.size.dialogPadding
-                        y: Theme.size.dialogFootTop
-                        small: true
-                        tone: "primary"
-                        focusPolicy: Qt.NoFocus
-                        text: qsTr("Close")
-                        onClicked: tour.closeContents()
+                        Button {
+                            id: chapterStart
+
+                            objectName: "contentsChapter"
+                            anchors.right: parent.right
+                            anchors.rightMargin: Theme.space.md
+                            anchors.verticalCenter: parent.verticalCenter
+                            tiny: true
+                            focusPolicy: Qt.NoFocus
+                            text: qsTr("Start")
+                            onClicked: tour.startFromChapter(chapterFace.index)
+                        }
                     }
                 }
             }

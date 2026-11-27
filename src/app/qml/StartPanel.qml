@@ -67,7 +67,7 @@ FocusScope {
     }
 
     implicitWidth: Theme.size.startPanel
-    implicitHeight: head.height + layout.implicitHeight + Theme.size.dialogBodyTop + Theme.space.lg
+    implicitHeight: head.y + head.height + layout.implicitHeight + Theme.size.dialogBodyTop + Theme.space.lg
 
     Accessible.role: Accessible.Grouping
     Accessible.name: title.text

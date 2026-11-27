@@ -11,6 +11,8 @@ Column {
     id: tours
 
     property var chapters: []
+    property var seenChapters: ({})
+    property var seenPages: ({})
     readonly property bool wholeSeen: AppSettings.tourSeen("welcome")
     readonly property var pages: [
         { key: "devices", name: qsTr("Devices"), icon: "phone" },
@@ -25,6 +27,28 @@ Column {
     ]
 
     signal tourWanted(string key)
+
+    function readSeen() {
+        const marks = {}
+        for (const entry of tours.chapters)
+            marks[entry.chapter] = AppSettings.tourChapterSeen("welcome", entry.chapter)
+        tours.seenChapters = marks
+        const pageMarks = {}
+        for (const page of tours.pages)
+            pageMarks[page.key] = AppSettings.tourSeen(page.key)
+        tours.seenPages = pageMarks
+    }
+
+    onChaptersChanged: tours.readSeen()
+    Component.onCompleted: tours.readSeen()
+
+    Connections {
+        target: AppSettings
+
+        function onToursChanged() {
+            tours.readSeen()
+        }
+    }
 
     Text {
         width: parent.width
@@ -111,9 +135,10 @@ Column {
                     }
 
                     Text {
+                        objectName: "helpTourChapterSeen"
                         topPadding: Theme.space.xs
                         textFormat: Text.PlainText
-                        text: tours.wholeSeen ? qsTr("Seen") : qsTr("Not seen")
+                        text: tours.seenChapters[chapter.modelData.chapter] === true ? qsTr("Seen") : qsTr("Not seen")
                         color: Theme.colors.textTertiary
                         font: Theme.type.cap.font
                     }
@@ -175,7 +200,7 @@ Column {
                     height: Theme.size.settingCompact
                     iconName: pageRow.modelData.icon
                     text: pageRow.modelData.name
-                    detail: AppSettings.tourSeen(pageRow.modelData.key) ? qsTr("Seen") : ""
+                    detail: tours.seenPages[pageRow.modelData.key] === true ? qsTr("Seen") : ""
                     onClicked: tours.tourWanted(pageRow.modelData.key)
 
                     Button {

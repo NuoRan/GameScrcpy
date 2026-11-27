@@ -99,5 +99,13 @@ Item {
             tryCompare(test.editor, "backdropUrl", "file:///pictures/b.png")
             compare(test.editor.backdropCanShoot, false)
         }
+
+        function test_theCentreIslandLeavesThePictureUncovered() {
+            const center = findChild(test.editor, "workbenchCenter")
+            verify(center !== null)
+            const face = findChild(center, "face")
+            verify(face !== null)
+            verify(!face.visible)
+        }
     }
 }

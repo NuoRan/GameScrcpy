@@ -428,7 +428,7 @@ Column {
                 objectName: "helpGuideCard"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                implicitHeight: Theme.size.helpCardArt + guideBody.implicitHeight
+                implicitHeight: guideBody.y + guideBody.implicitHeight
                 hoverEnabled: true
                 focusPolicy: Qt.StrongFocus
                 onClicked: home.linkActivated("help:" + guide.modelData.slug)
@@ -483,10 +483,11 @@ Column {
                     Column {
                         id: guideBody
 
+                        objectName: "guideBody"
                         x: Theme.space.md + Theme.space.xxs
                         y: Theme.size.helpCardArt + Theme.space.md
                         width: parent.width - 2 * x
-                        bottomPadding: Theme.space.md
+                        bottomPadding: Theme.space.sm
 
                         Row {
                             width: parent.width
@@ -526,7 +527,7 @@ Column {
 
                         Text {
                             width: parent.width
-                            topPadding: Theme.space.sm - Theme.space.xxs
+                            topPadding: Theme.space.sm
                             textFormat: Text.PlainText
                             text: guide.faq
                                   ? qsTr("%n question(s)", "", guide.modelData.count ?? 0) + " · "

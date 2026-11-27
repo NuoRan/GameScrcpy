@@ -138,7 +138,9 @@ T.MenuItem {
 
     background: Rectangle {
         radius: Theme.radius.md
-        color: control.highlighted ? Theme.colors.stateSelected : "transparent"
+        color: control.highlighted && (control.hovered || control.visualFocus
+                                       || (control.subMenu !== null && control.subMenu.visible))
+               ? Theme.colors.stateSelected : "transparent"
     }
 
     Tooltip {

@@ -22,6 +22,8 @@ Item {
         readonly property bool toursRunning: store.holding.length > 0
         readonly property bool wholeTourRunning: store.wholeHolding.length > 0
 
+        signal toursChanged()
+
         function tourSeen(key) {
             return store.seen.indexOf(key) >= 0
         }
@@ -29,6 +31,22 @@ Item {
         function markTourSeen(key) {
             if (store.seen.indexOf(key) < 0)
                 store.seen.push(key)
+            store.toursChanged()
+        }
+
+        function tourChapterSeen(tour, chapter) {
+            return store.tourSeen(tour) || store.seen.indexOf(tour + "/" + chapter) >= 0
+        }
+
+        function markTourChapterSeen(tour, chapter) {
+            if (!store.tourChapterSeen(tour, chapter))
+                store.seen.push(tour + "/" + chapter)
+            store.toursChanged()
+        }
+
+        function markTourChaptersSeen(tour) {
+            store.seen = store.seen.filter(each => !each.startsWith(tour + "/"))
+            store.markTourSeen(tour)
         }
 
         function holdTour(tour, running, wholeApp) {
@@ -116,6 +134,7 @@ Item {
             overlay.cancel()
             overlay.wholeApp = false
             overlay.contentsOpen = false
+            loader.anchors.topMargin = 0
             loader.visible = true
             test.actionDone = false
             test.placed = 0
@@ -637,6 +656,99 @@ Item {
             verify(!overlay.contentsOpen)
             compare(overlay.step, 2)
             compare(findChild(overlay, "sentence").text, "Two, first")
+        }
+
+        function test_R12_theContentsDimTheWholeWindowAsADialogDoes() {
+            loader.anchors.topMargin = 48
+            overlay.wholeApp = true
+            overlay.steps = [
+                { target: spot, text: "One, first", chapter: "One" },
+                { target: other, text: "Two, first", chapter: "Two" }
+            ]
+            overlay.start()
+            keyClick(Qt.Key_T)
+            const sheet = findChild(overlay, "contentsSheet")
+            verify(sheet !== null)
+            tryVerify(() => sheet.visible)
+            const cover = sheet.parent
+            const corner = cover.mapToItem(null, 0, 0)
+            compare(corner.y, 0)
+            compare(cover.height, root.Window.height)
+            verify(sheet.modal === true)
+            loader.anchors.topMargin = 0
+        }
+
+        function test_R12_theContentsSheetDoesNotSilenceItsOwnTour() {
+            overlay.wholeApp = true
+            overlay.steps = [
+                { target: spot, text: "One, first", chapter: "One" },
+                { target: other, text: "Two, first", chapter: "Two" }
+            ]
+            overlay.start()
+            const sheet = findChild(overlay, "contentsSheet")
+            store.toursQuiet = Qt.binding(() => sheet.visible)
+            keyClick(Qt.Key_T)
+            tryVerify(() => sheet.opened)
+            verify(overlay.contentsOpen)
+            verify(overlay.visible)
+            store.toursQuiet = false
+        }
+
+        function test_R12_escapeClosesTheContentsAndKeepsTheTourGoing() {
+            overlay.wholeApp = true
+            overlay.steps = [
+                { target: spot, text: "One, first", chapter: "One" },
+                { target: other, text: "Two, first", chapter: "Two" }
+            ]
+            overlay.start()
+            keyClick(Qt.Key_T)
+            const sheet = findChild(overlay, "contentsSheet")
+            tryVerify(() => sheet.visible)
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !overlay.contentsOpen)
+            verify(overlay.running)
+            compare(overlay.step, 0)
+        }
+
+        function test_R12_aChapterWalkedToItsEndIsRememberedChapterByChapter() {
+            overlay.wholeApp = true
+            overlay.tourKey = "welcome"
+            overlay.steps = [
+                { target: spot, text: "One, first", chapter: "One", chapterKey: "one" },
+                { target: spot, text: "One, second", chapter: "One", chapterKey: "one" },
+                { target: other, text: "Two, first", chapter: "Two", chapterKey: "two" },
+                { target: other, text: "Two, second", chapter: "Two", chapterKey: "two" }
+            ]
+            overlay.start()
+            verify(!store.tourChapterSeen("welcome", "one"))
+            keyClick(Qt.Key_Right)
+            verify(store.tourChapterSeen("welcome", "one"))
+            verify(!store.tourChapterSeen("welcome", "two"))
+            verify(!store.tourSeen("welcome"))
+            overlay.cancel()
+
+            overlay.start()
+            keyClick(Qt.Key_T)
+            const sheet = findChild(overlay, "contentsSheet")
+            tryVerify(() => sheet.visible)
+            const rows = []
+            for (const detail of findAllChildren(sheet.contentItem, "contentsRowDetail"))
+                rows.push(detail.text)
+            compare(rows.length, 2)
+            verify(rows[0].endsWith(" · Seen"), rows[0])
+            verify(!rows[1].endsWith(" · Seen"), rows[1])
+        }
+
+        function findAllChildren(parent, name) {
+            const found = []
+            const kids = parent.children ?? []
+            for (let index = 0; index < kids.length; ++index) {
+                if (kids[index].objectName === name)
+                    found.push(kids[index])
+                for (const deeper of findAllChildren(kids[index], name))
+                    found.push(deeper)
+            }
+            return found
         }
 
         function test_R11_theChapterAndTheDotsSayWhereTheTourIs() {

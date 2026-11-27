@@ -14,6 +14,7 @@ QtObject {
     readonly property var steps: [
         {
             chapter: script.gettingStarted,
+            chapterKey: "getting-started",
             centered: true,
             art: "welcome",
             title: qsTr("Welcome to GameScrcpy"),
@@ -24,6 +25,7 @@ QtObject {
         },
         {
             chapter: script.gettingStarted,
+            chapterKey: "getting-started",
             page: 0,
             target: "nav-devices",
             title: qsTr("The devices page"),
@@ -33,6 +35,7 @@ QtObject {
         },
         {
             chapter: script.gettingStarted,
+            chapterKey: "getting-started",
             page: 0,
             target: "devices-pair",
             art: "connect",
@@ -44,6 +47,7 @@ QtObject {
         },
         {
             chapter: script.gettingStarted,
+            chapterKey: "getting-started",
             page: 0,
             target: "devices-card",
             title: qsTr("A phone card"),
@@ -53,6 +57,7 @@ QtObject {
         },
         {
             chapter: script.gettingStarted,
+            chapterKey: "getting-started",
             page: 0,
             target: "devices-mirror",
             art: "click",
@@ -63,6 +68,7 @@ QtObject {
         },
         {
             chapter: script.keysChapter,
+            chapterKey: "keys",
             page: 1,
             target: "profiles-list",
             art: "keys",
@@ -73,6 +79,7 @@ QtObject {
         },
         {
             chapter: script.keysChapter,
+            chapterKey: "keys",
             page: 1,
             target: "profiles-new",
             title: qsTr("Put the keys where you want them"),
@@ -82,6 +89,7 @@ QtObject {
         },
         {
             chapter: script.keysChapter,
+            chapterKey: "keys",
             page: 1,
             target: "profiles-card",
             title: qsTr("Profiles"),
@@ -91,6 +99,7 @@ QtObject {
         },
         {
             chapter: script.logicChapter,
+            chapterKey: "logic",
             page: 1,
             target: "profiles-more",
             art: "blueprint",
@@ -101,6 +110,7 @@ QtObject {
         },
         {
             chapter: script.logicChapter,
+            chapterKey: "logic",
             page: 2,
             target: "nav-tasks",
             title: qsTr("Tasks"),
@@ -110,6 +120,7 @@ QtObject {
         },
         {
             chapter: script.moreChapter,
+            chapterKey: "more",
             page: 3,
             target: "nav-extensions",
             title: qsTr("Extensions"),
@@ -119,6 +130,7 @@ QtObject {
         },
         {
             chapter: script.moreChapter,
+            chapterKey: "more",
             page: 3,
             target: "corner",
             art: "assistant",
@@ -129,6 +141,7 @@ QtObject {
         },
         {
             chapter: script.moreChapter,
+            chapterKey: "more",
             page: 4,
             target: "nav-settings",
             title: qsTr("Settings"),
@@ -138,6 +151,7 @@ QtObject {
         },
         {
             chapter: script.doneChapter,
+            chapterKey: "done",
             centered: true,
             art: "welcome",
             title: qsTr("That's the tour"),

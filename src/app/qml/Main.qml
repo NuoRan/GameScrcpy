@@ -402,7 +402,9 @@ Window {
             welcomeTour.startAt(4)
             break
         case "TR1.6":
-            welcomeTour.startAt(0)
+            AppSettings.markTourChapterSeen("welcome", welcomeTour.chapters[0].key)
+            AppSettings.markTourChapterSeen("welcome", welcomeTour.chapters[1].key)
+            welcomeTour.startAt(welcomeTour.chapters[2].first)
             welcomeTour.contentsOpen = true
             break
         case "TR1.7":
@@ -669,7 +671,8 @@ Window {
     function tourNames(): var {
         const list = []
         for (let index = 0; index < welcomeTour.chapters.length; ++index)
-            list.push({ key: "welcome:" + index, name: welcomeTour.chapters[index].name })
+            list.push({ key: "welcome:" + index, name: welcomeTour.chapters[index].name,
+                        chapter: welcomeTour.chapters[index].key })
         return list
     }
 

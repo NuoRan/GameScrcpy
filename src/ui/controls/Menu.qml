@@ -6,7 +6,7 @@ T.Menu {
     id: control
 
     property string iconName
-
+    property bool keyboardOpened: false
     readonly property int firstEnabledIndex: {
         for (let index = 0; index < control.count; ++index) {
             const item = control.itemAt(index)
@@ -27,6 +27,8 @@ T.Menu {
     delegate: MenuItem {}
 
     contentItem: ListView {
+        id: list
+
         implicitWidth: {
             let widest = 0
             for (let i = 0; i < control.count; ++i) {
@@ -73,9 +75,17 @@ T.Menu {
         }
     }
 
+    onAboutToShow: {
+        const focused = list.Window.activeFocusItem as T.Control
+        control.keyboardOpened = focused !== null && focused.visualFocus
+    }
+
     onOpened: {
         if (!control.activeFocus)
             control.forceActiveFocus(Qt.PopupFocusReason)
         control.currentIndex = control.firstEnabledIndex
+        const first = control.itemAt(control.currentIndex)
+        if (control.keyboardOpened && first !== null)
+            first.forceActiveFocus(Qt.TabFocusReason)
     }
 }

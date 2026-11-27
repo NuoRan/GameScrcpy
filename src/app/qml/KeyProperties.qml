@@ -74,8 +74,10 @@ Item {
                         + body.implicitHeight + 2 * Theme.space.md
 
         Rectangle {
+            objectName: "groupDivider"
             visible: group.divided
-            width: parent.width
+            x: panel.inset
+            width: parent.width - 2 * panel.inset
             height: Theme.size.stroke
             color: Theme.glass.divider
         }
