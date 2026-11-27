@@ -50,6 +50,13 @@ std::optional<QByteArray> readBytes(const fs::path& file, std::error_code& error
 
 }
 
+QString draftProblemText(const QString& problem)
+{
+    return problem.isEmpty()
+               ? QCoreApplication::translate("DraftUndo", "The draft cannot be shown, and GameScrcpy did not say why")
+               : problem;
+}
+
 QString draftRestore(const DraftUndo& undo)
 {
     if (undo.empty()) {

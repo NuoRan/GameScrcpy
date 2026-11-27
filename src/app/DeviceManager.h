@@ -351,6 +351,7 @@ public:
     Q_INVOKABLE void discardDraftPreview(const QString& serial);
     Q_INVOKABLE void closeDraftPreview(const QString& serial);
     bool openDraftPreviewAt(const QString& target, const QString& serial, QString& problem);
+    void showDraftProblem(const QString& problem);
     Q_INVOKABLE void showAssistant(const QString& serial);
     Q_INVOKABLE void showAdbConsole(const QString& serial);
     Q_INVOKABLE bool saveEditingAs(const QString& serial, const QString& name);
@@ -510,6 +511,7 @@ signals:
     void usbDriverReady(const QString& name);
     void recordingFinished(const QVariantMap& info);
     void recordingNotice(const QString& text, const QString& tone);
+    void draftProblemShown(const QString& text);
     void transferUpdated(const QVariantMap& job);
     void capturesChanged();
     void backgroundsChanged();
