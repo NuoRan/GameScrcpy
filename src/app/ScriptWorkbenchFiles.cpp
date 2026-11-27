@@ -636,15 +636,13 @@ void markKeyFiles(ScriptTree& tree, const QString& folder, const input::Profile&
         return file.depth == 0 && file.path == keyFolder;
     });
     const bool open = folderAt != tree.files.end() ? folderAt->open : !collapsed.contains(keyFolder);
-    std::vector<ScriptFile> rows;
-    if (folderAt == tree.files.end()) {
-        rows.push_back(ScriptFile{.path = keyFolder,
-                                  .name = keyFolder,
-                                  .depth = 0,
-                                  .folder = true,
-                                  .open = open,
-                                  .kind = ScriptFileKind::Other});
-    }
+    ScriptFile folderRow{.path = keyFolder,
+                         .name = keyFolder,
+                         .depth = 0,
+                         .folder = true,
+                         .open = open,
+                         .kind = ScriptFileKind::Other};
+    std::vector<ScriptFile> children;
     if (open) {
         for (const auto& [path, entry] : pendingByPath) {
             const std::string control = entry.control.toStdString();
@@ -653,29 +651,31 @@ void markKeyFiles(ScriptTree& tree, const QString& folder, const input::Profile&
                                  ? known->second
                                  : blocksOf(gs::bp::controlStarter(*environment, control));
             defaultBlocks.emplace(control, blocks);
-            rows.push_back(ScriptFile{.path = entry.path,
-                                      .name = QFileInfo(entry.path).fileName(),
-                                      .depth = 1,
-                                      .folder = false,
-                                      .open = true,
-                                      .kind = ScriptFileKind::Blueprint,
-                                      .keyFile = true,
-                                      .control = entry.control,
-                                      .keyDefault = true,
-                                      .onDisk = false,
-                                      .blocks = 0,
-                                      .defaultBlocks = blocks});
+            children.push_back(ScriptFile{.path = entry.path,
+                                          .name = QFileInfo(entry.path).fileName(),
+                                          .depth = 1,
+                                          .folder = false,
+                                          .open = true,
+                                          .kind = ScriptFileKind::Blueprint,
+                                          .keyFile = true,
+                                          .control = entry.control,
+                                          .keyDefault = true,
+                                          .onDisk = false,
+                                          .blocks = 0,
+                                          .defaultBlocks = blocks});
         }
     }
-    const std::size_t room = kMostTreeEntries > tree.files.size() ? kMostTreeEntries - tree.files.size() : 0;
-    if (rows.size() > room) {
-        tree.hiddenEntries += rows.size() - room;
-        rows.resize(room);
+    const std::size_t held = tree.files.size() + (folderAt == tree.files.end() ? 1 : 0);
+    const std::size_t room = kMostTreeEntries > held ? kMostTreeEntries - held : 0;
+    if (children.size() > room) {
+        tree.hiddenEntries += children.size() - room;
+        children.resize(room);
     }
     if (folderAt != tree.files.end()) {
-        tree.files.insert(std::next(folderAt), rows.begin(), rows.end());
+        tree.files.insert(std::next(folderAt), children.begin(), children.end());
         return;
     }
+    children.insert(children.begin(), folderRow);
     const auto comesAfter = [&keyFolder](const ScriptFile& file) {
         if (file.depth != 0) {
             return false;
@@ -685,7 +685,7 @@ void markKeyFiles(ScriptTree& tree, const QString& folder, const input::Profile&
         }
         return file.name.compare(keyFolder, Qt::CaseInsensitive) > 0;
     };
-    tree.files.insert(std::ranges::find_if(tree.files, comesAfter), rows.begin(), rows.end());
+    tree.files.insert(std::ranges::find_if(tree.files, comesAfter), children.begin(), children.end());
 }
 
 namespace {
