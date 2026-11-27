@@ -1349,7 +1349,9 @@ TEST_CASE("R12: an event waiting block added from the picker waits an interval t
 
         const gs::bp::CompileResult compiled =
             gs::bp::compile(asset, *current.context, {.module = std::string("logic.gsbp")});
-        INFO(compiled.diagnostics.empty() ? std::string() : compiled.diagnostics.front().text);
+        const std::string firstProblem =
+            compiled.diagnostics.empty() ? std::string() : compiled.diagnostics.front().text;
+        INFO(firstProblem);
         REQUIRE(compiled.ok);
         CHECK(compiled.javascript.find("globalThis." + std::string(member) + "(0,") == std::string::npos);
         CHECK(compiled.javascript.find("globalThis." + std::string(member) + "(undefined,") == std::string::npos);
@@ -1458,7 +1460,8 @@ TEST_CASE("R12: a block cannot be spliced between an event and its default actio
 
     const Outcome added = current.blueprint.add("g1", "flow.doOnce", 450, 200, {}, {});
     REQUIRE_MESSAGE(added.ok(), added.reason);
-    const Outcome nodeBlocked = current.blueprint.insertOnWire(eventToDefault, added.key);
+    const Blueprint withBlock = applied(current, added);
+    const Outcome nodeBlocked = withBlock.insertOnWire(eventToDefault, added.key);
     CHECK_FALSE(nodeBlocked.ok());
     CHECK(nodeBlocked.reason == "The default action always comes first in its event");
 

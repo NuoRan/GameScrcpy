@@ -423,10 +423,14 @@ TEST_CASE("R12: an uninstall that cannot move the folder starts the native modul
     writeFile(folder / "manifest.json",
               R"({"schemaVersion": 1, "id": "alice.native", "version": "1.0.0", "name": "Native", "license": "MIT",
                   "requires": {"native": "^2.0"},
-                  "contributes": {"native": {"dll": "native.dll", "nodes": [{"name": "add", "returns": "number"}]}}})");
+                  "contributes": {"native": {"dll": "native.dll", "nodes": [{"name": "add", "params": [
+                      {"name": "a", "type": "number"}, {"name": "b", "type": "number"}], "returns": "number"}]}}})");
     REQUIRE(fs::copy_file(fs::path(GS_TEST_NATIVE_DLL), folder / "native.dll"));
     AppSettings settings(fixture.data);
-    ExtensionHost host(settings, {.user = fixture.user, .data = fixture.data});
+    ExtensionHost host(settings, {.user = fixture.user,
+                                  .builtin = {},
+                                  .hostProgram = fs::path(GS_EXTHOST_PROGRAM),
+                                  .data = fixture.data});
     host.setScanner([](std::string_view, std::string_view) { return gs::ext::ScanVerdict::Clean; });
     host.start(false);
     REQUIRE(host.setEnabled("alice.native", true));

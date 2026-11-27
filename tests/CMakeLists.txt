@@ -1376,6 +1376,8 @@ if(GS_BUILD_APP)
         "${PROJECT_SOURCE_DIR}/src/app/ProblemTextExtensions.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/ProblemTextExtensions.h"
         "${PROJECT_SOURCE_DIR}/src/app/ProblemTextScript.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/ScriptWorkbenchConsole.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/ScriptWorkbenchConsole.h"
         "${PROJECT_SOURCE_DIR}/src/app/ScriptWorkbenchFiles.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/ScriptWorkbenchFiles.h"
         "${PROJECT_SOURCE_DIR}/src/app/Settings.cpp"

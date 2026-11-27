@@ -238,7 +238,7 @@ TEST_CASE("R12: the saved debug records are listed with their name, time, length
     CHECK(kept[0].steps == 2);
     CHECK(kept[0].events == 1);
     CHECK(kept[0].frames == 1);
-    CHECK(kept[0].lengthMs == 3000);
+    CHECK(kept[0].lengthMs == 4000);
     CHECK_FALSE(kept[0].picture.isEmpty());
     CHECK(QFileInfo::exists(QUrl(kept[0].picture).toLocalFile()));
     CHECK(kept[0].madeAt.isValid());

@@ -238,7 +238,7 @@ page.on("click", ({ id }) => {
     log.info("drawn after click");
 }, { again: "queue" });
 draw();
-)js", {});
+)js", {}));
     fixture.host->event("ui", "notes", R"({"type":"click","id":"choose","value":null})");
     REQUIRE(fixture.recorder.waitFor(logged("drawn after click")).has_value());
     CHECK(fixture.services->calls()

@@ -1352,17 +1352,17 @@ TEST_CASE("R12: undoing a delete brings the sidebar entry back without switching
     BlueprintModel model;
     model.setDocument(&text);
     REQUIRE(model.ready());
-    REQUIRE(sidebarText(model).contains(QStringLiteral("def:t1")));
+    REQUIRE(sidebarText(model).contains(QStringLiteral("\"def:Target\"")));
 
     int graphSignals = 0;
     QObject::connect(&model, &BlueprintModel::graphChanged, &model, [&graphSignals] { ++graphSignals; });
-    CHECK(model.deleteMember(QStringLiteral("def:t1")).isEmpty());
-    CHECK_FALSE(sidebarText(model).contains(QStringLiteral("def:t1")));
+    CHECK(model.deleteMember(QStringLiteral("def:Target")).isEmpty());
+    CHECK_FALSE(sidebarText(model).contains(QStringLiteral("\"def:Target\"")));
 
     graphSignals = 0;
     CHECK(model.undo());
     QCoreApplication::processEvents();
-    CHECK(sidebarText(model).contains(QStringLiteral("def:t1")));
+    CHECK(sidebarText(model).contains(QStringLiteral("\"def:Target\"")));
     CHECK(graphSignals > 0);
     CHECK(text.text() == kMemberBlueprint);
 }

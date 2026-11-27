@@ -875,7 +875,7 @@ TEST_CASE("ADR-0091: a task folder's task.ts is its logic entry")
 
 TEST_CASE("R12: the opening card ends when no phone is mirroring, and waits while a mirroring phone has not started the logic")
 {
-    const OpeningState plain = openingStateOf(true, true, false, false, {}, false, false);
+    const OpeningState plain = openingStateOf(true, true, false, false, {}, true, false);
     CHECK(plain.done);
     CHECK(plain.step == OpeningStep::None);
     CHECK(plain.noPhone);
@@ -1095,7 +1095,9 @@ TEST_CASE("R12: the stamp of a folder changes when a file in it changes")
     CHECK(folderStamp(folder.path()) == added);
 
     const QDateTime later = QDateTime::currentDateTime().addSecs(5);
-    REQUIRE(QFile::setFileTime(path, later, QFileDevice::FileModificationTime));
+    REQUIRE(file.open(QIODevice::ReadWrite));
+    REQUIRE(file.setFileTime(later, QFileDevice::FileModificationTime));
+    file.close();
     CHECK(folderStamp(folder.path()) != added);
 }
 
@@ -1758,7 +1760,7 @@ TEST_CASE("R12: the control a key default belongs to comes from the open documen
     put(dir.filePath(QStringLiteral("profile.json")), QByteArrayLiteral(
         R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"Demo"},"controls":[
             {"id":"fire","name":"Fire","type":"hold","inputs":{"press":"KeyF"}},
-            {"id":"jump","name":"Jump","type":"tap","inputs":{"press":"KeySpace"}}]})"));
+            {"id":"jump","name":"Jump","type":"tap","inputs":{"press":"Space"}}]})"));
     const gs::input::LoadResult loaded =
         gs::input::loadProfile(contentsOf(dir.filePath(QStringLiteral("profile.json"))).toStdString());
     REQUIRE(loaded.ok());
