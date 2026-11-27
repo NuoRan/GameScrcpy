@@ -1102,15 +1102,14 @@ McpDraftResult McpDrafts::apply(const QString& client, const QString& target, Dr
         }
         folder = toPath(made);
     }
-    if (!folder.empty() && !folderWasThere) {
+    const bool becameFolder = !found->file.empty() && !folderWasThere && !folder.empty();
+    if (!folder.empty() && !folderWasThere && found->file.empty()) {
         kept.removeFolder = folder;
         kept.files.clear();
-        if (!found->file.empty()) {
-            kept.putBackFile = found->file;
-        } else {
-            kept.putBackFile.clear();
-            kept.putBackBytes.clear();
-        }
+    } else if (becameFolder) {
+        kept.files.clear();
+        kept.removeFolder = folder;
+        kept.putBackFile = found->file;
     } else if (folder.empty()) {
         kept.putBackFile.clear();
         kept.putBackBytes.clear();

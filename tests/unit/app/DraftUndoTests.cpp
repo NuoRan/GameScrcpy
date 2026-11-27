@@ -150,6 +150,30 @@ TEST_CASE("R12: the AI draft store keeps the undo of what it applied, and gives 
     CHECK(snapshotOf(made) == before);
 }
 
+TEST_CASE("R12: a profile that was one file before the draft became a folder goes back to that one file")
+{
+    Setup setup;
+    const fs::path file = setup.folder.path() / "profiles" / "plain.json";
+    writeBytes(file, kProfile);
+    setup.library.reload();
+    REQUIRE(setup.library.find(u"plain"_s) != nullptr);
+
+    REQUIRE(setup.write(QStringLiteral("profile:plain"),
+                        {{QStringLiteral("logic.ts"), QStringLiteral("log.info(1);\n")}})
+                .ok());
+    DraftUndo undo;
+    const McpDraftResult applied = setup.drafts.apply(kClient, QStringLiteral("profile:plain"), &undo);
+    CAPTURE(applied.problem.toStdString());
+    REQUIRE(applied.ok());
+    CHECK(fs::is_directory(setup.folder.path() / "profiles" / "plain"));
+    CHECK_FALSE(fs::is_regular_file(file));
+
+    CHECK(gs::app::draftRestore(undo).isEmpty());
+    CHECK(fs::is_regular_file(file));
+    CHECK_FALSE(fs::exists(setup.folder.path() / "profiles" / "plain"));
+    CHECK(readBytes(file) == kProfile);
+}
+
 TEST_CASE("R12: an undo that is empty says so instead of claiming the change went back")
 {
     Setup setup;
