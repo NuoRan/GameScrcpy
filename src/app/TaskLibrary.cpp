@@ -330,34 +330,36 @@ bool runsSomething(const std::filesystem::path& folder)
            std::filesystem::is_regular_file(folder / "task.gsbp", error);
 }
 
-std::optional<std::filesystem::path> taskFolderIn(const std::filesystem::path& root)
+std::vector<std::filesystem::path> taskFoldersIn(const std::filesystem::path& root)
 {
-    std::error_code error;
-    if (std::filesystem::is_regular_file(root / "task.json", error) && !error && runsSomething(root)) {
-        return root;
-    }
     std::vector<std::filesystem::path> found;
+    std::error_code error;
+    const auto holdsTask = [](const std::filesystem::path& folder) {
+        std::error_code kind;
+        return std::filesystem::is_regular_file(folder / "task.json", kind) && !kind;
+    };
+    if (holdsTask(root)) {
+        found.push_back(root);
+        return found;
+    }
     for (auto at = std::filesystem::recursive_directory_iterator(root, error);
          !error && at != std::filesystem::recursive_directory_iterator(); at.increment(error)) {
         std::error_code kind;
         if (!at->is_directory(kind) || kind) {
             continue;
         }
-        const std::wstring leaf = at->path().filename().wstring();
-        if (leaf.starts_with(L'.')) {
+        if (at->path().filename().wstring().starts_with(L'.')) {
             at.disable_recursion_pending();
             continue;
         }
-        if (!std::filesystem::is_regular_file(at->path() / "task.json", kind) || kind) {
+        if (!holdsTask(at->path())) {
             continue;
         }
         found.push_back(at->path());
         at.disable_recursion_pending();
     }
-    if (error || found.size() != 1) {
-        return std::nullopt;
-    }
-    return found.front();
+    std::ranges::sort(found);
+    return found;
 }
 
 const std::vector<std::string>& notCopied()
@@ -953,10 +955,13 @@ QString TaskLibrary::freeIdIn(const QString& base) const
     std::error_code error;
     for (int copy = 1;; ++copy) {
         const QString id = copy == 1 ? stem : stem + u'-' + QString::number(copy);
-        if (!std::filesystem::exists(m_directory / toPath(id), error) && !error) {
+        const bool taken = std::filesystem::exists(m_directory / toPath(id), error);
+        if (error) {
+            return {};
+        }
+        if (!taken) {
             return id;
         }
-        error.clear();
     }
 }
 
@@ -1022,6 +1027,9 @@ QString TaskLibrary::importFrom(const QString& source, const QJsonObject& settin
         return {};
     }
     const QString id = freeIdIn(idFor(title));
+    if (id.isEmpty()) {
+        return {};
+    }
     const std::filesystem::path staging = m_directory / toPath(QStringLiteral(".import-") + id);
     std::error_code error;
     std::filesystem::remove_all(staging, error);
@@ -1054,7 +1062,6 @@ QVariantMap TaskLibrary::importTask(const QString& fileOrUrl)
         return failedImport("task.import-unreadable");
     }
     const QString stem = info.isDir() ? info.fileName() : info.completeBaseName();
-    QString source = local;
     std::optional<QTemporaryDir> unpacked;
     if (!info.isDir()) {
         const ext::ArchiveListing listing = ext::inspectArchive(toPath(local));
@@ -1066,21 +1073,25 @@ QVariantMap TaskLibrary::importTask(const QString& fileOrUrl)
             !ext::extractArchive(toPath(local), toPath(unpacked->path())).empty()) {
             return failedImport("task.import-unsupported");
         }
-        const std::optional<std::filesystem::path> found = taskFolderIn(toPath(unpacked->path()));
-        if (!found) {
-            return failedImport("task.import-not-a-task");
-        }
-        source = pathText(*found);
     }
+    const std::filesystem::path root = unpacked ? toPath(unpacked->path()) : toPath(local);
+    const std::vector<std::filesystem::path> found = taskFoldersIn(root);
+    if (found.empty()) {
+        return failedImport("task.import-not-a-task");
+    }
+    if (found.size() > 1) {
+        return failedImport("task.import-many-tasks");
+    }
+    const std::filesystem::path source = found.front();
     QJsonObject settings;
-    if (const char* problem = folderTaskJson(toPath(source), settings)) {
+    if (const char* problem = folderTaskJson(source, settings)) {
         return failedImport(problem);
     }
-    if (!runsSomething(toPath(source))) {
+    if (!runsSomething(source)) {
         return failedImport("task.import-no-logic");
     }
     const QString title = freeName(settings.value(QStringLiteral("name")).toString(stem));
-    const QString id = importFrom(source, settings, title);
+    const QString id = importFrom(pathText(source), settings, title);
     if (id.isEmpty()) {
         return failedImport("task.import-failed");
     }

@@ -81,7 +81,7 @@ constexpr Template kTemplates[] = {
     {"task.import-no-logic", QT_TRANSLATE_NOOP("Problem", "The task has no task.gsbp or task.ts to run"), 0},
     {"task.import-too-large", QT_TRANSLATE_NOOP("Problem", "The task is too large to import"), 0},
     {"task.import-unsupported", QT_TRANSLATE_NOOP("Problem", "Only a folder with a task.json, a zip of it or a GameScrcpy task package can be imported"), 0},
-    {"task.import-no-task-in-package", QT_TRANSLATE_NOOP("Problem", "This package has no task in it"), 0},
+    {"task.import-many-tasks", QT_TRANSLATE_NOOP("Problem", "This package holds more than one task; import the task's own folder or a package with one task"), 0},
     {"task.import-failed", QT_TRANSLATE_NOOP("Problem", "The task could not be saved"), 0},
     {"task.import-profile-missing", QT_TRANSLATE_NOOP("Problem", "This task runs with the profile %1, which is not on this computer; import that profile or choose another one, or the task will not run"), 1},
     {"record.already-running", QT_TRANSLATE_NOOP("Problem", "This phone is being recorded already"), 0},
