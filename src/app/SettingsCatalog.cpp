@@ -518,6 +518,108 @@ bool SettingsCatalog::restoreGroupDefaults(const QString& group, const QString& 
     return true;
 }
 
+QVariantMap SettingsCatalog::restoreDefaults(const QStringList& paths, const QString& title)
+{
+    if (paths.isEmpty()) {
+        return {};
+    }
+    const QString prefix = QStringLiteral("ext:");
+    const QString device = m_scoped ? m_scopeDevice : QString();
+    AppSettings* settings = AppSettings::instance();
+    ExtensionHost* extensions = ExtensionHost::instance();
+    if (settings == nullptr) {
+        return {};
+    }
+    QVariantMap before;
+    if (device.isEmpty()) {
+        const QVariantMap values = settings->values();
+        const QVariantMap extensionValues = extensions != nullptr ? extensions->values() : QVariantMap{};
+        for (const QString& path : paths) {
+            const QVariantMap entry = m_entries.value(path).toMap();
+            if (entry.isEmpty()) {
+                continue;
+            }
+            const bool extension = path.startsWith(prefix);
+            if (extension && extensions == nullptr) {
+                continue;
+            }
+            const QVariant now = extension ? extensionValues.value(path) : values.value(path);
+            if (now != entry.value(QStringLiteral("defaultValue"))) {
+                before.insert(path, now);
+            }
+        }
+    } else {
+        const QVariantMap own = settings->overrides().value(device).toMap();
+        const QVariantMap extensionOwn = extensions != nullptr ? extensions->overrides().value(device).toMap()
+                                                               : QVariantMap{};
+        for (const QString& path : paths) {
+            if (!m_entries.contains(path)) {
+                continue;
+            }
+            const bool extension = path.startsWith(prefix);
+            if (extension && extensions == nullptr) {
+                continue;
+            }
+            const QVariantMap source = extension ? extensionOwn : own;
+            if (source.contains(path)) {
+                before.insert(path, source.value(path));
+            }
+        }
+    }
+    if (before.isEmpty()) {
+        return {};
+    }
+    for (auto each = before.constBegin(); each != before.constEnd(); ++each) {
+        const bool extension = each.key().startsWith(prefix);
+        const QVariant fallback = m_entries.value(each.key()).toMap().value(QStringLiteral("defaultValue"));
+        if (device.isEmpty()) {
+            if (extension) {
+                extensions->resetValue(each.key());
+            } else {
+                static_cast<void>(settings->setValue(each.key(), fallback));
+            }
+        } else if (extension) {
+            extensions->resetDeviceValue(device, each.key());
+        } else {
+            settings->resetDeviceValue(device, each.key());
+        }
+    }
+    UndoActions* undo = UndoActions::instance();
+    if (undo == nullptr) {
+        return {};
+    }
+    const QString text = tr("Restored the defaults of %1").arg(title);
+    const QString id = undo->record(
+        QStringLiteral("restore-defaults"), text, [before, device] {
+            AppSettings* target = AppSettings::instance();
+            ExtensionHost* host = ExtensionHost::instance();
+            if (target == nullptr) {
+                return QString{};
+            }
+            for (auto each = before.constBegin(); each != before.constEnd(); ++each) {
+                const QString path = each.key();
+                const bool extension = path.startsWith(QStringLiteral("ext:"));
+                if (extension) {
+                    if (host == nullptr) {
+                        continue;
+                    }
+                    if (device.isEmpty()) {
+                        static_cast<void>(host->setValue(path, each.value()));
+                    } else {
+                        static_cast<void>(host->setDeviceValue(device, path, each.value()));
+                    }
+                } else if (device.isEmpty()) {
+                    static_cast<void>(target->setValue(path, each.value()));
+                } else {
+                    static_cast<void>(target->setDeviceValue(device, path, each.value()));
+                }
+            }
+            return QString{};
+        });
+    return {{QStringLiteral("id"), id}, {QStringLiteral("text"), text},
+            {QStringLiteral("count"), static_cast<int>(before.size())}};
+}
+
 void SettingsCatalog::refilter()
 {
     m_hits.clear();

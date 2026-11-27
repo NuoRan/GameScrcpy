@@ -1863,6 +1863,25 @@ void ExtensionHost::resetDeviceValue(const QString& device, const QString& path)
     }
 }
 
+void ExtensionHost::resetValue(const QString& path)
+{
+    const std::optional<SettingTarget> target = targetOf(path);
+    const ext::SettingDeclaration* setting =
+        target ? declarationOf(target->id, target->key) : nullptr;
+    if (setting == nullptr) {
+        return;
+    }
+    settings::ExtensionStates states = m_settings.extensions();
+    const auto found = states.find(target->id);
+    if (found == states.end() || found->second.values.erase(target->key) == 0) {
+        return;
+    }
+    m_settings.setExtensions(states);
+    emit filtersChanged();
+    emit valuesChanged();
+    publishSettingsChanged({QString::fromStdString(target->key)}, {}, QString::fromStdString(target->id));
+}
+
 bool ExtensionHost::enable(const QString& id, bool on)
 {
     return setEnabled(id.toStdString(), on);

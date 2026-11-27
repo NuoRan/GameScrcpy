@@ -178,6 +178,7 @@ public:
     Q_INVOKABLE bool setValue(const QString& path, const QVariant& value);
     Q_INVOKABLE bool setDeviceValue(const QString& device, const QString& path, const QVariant& value);
     Q_INVOKABLE void resetDeviceValue(const QString& device, const QString& path);
+    Q_INVOKABLE void resetValue(const QString& path);
     Q_INVOKABLE bool enable(const QString& id, bool on);
     Q_INVOKABLE bool remove(const QString& id, const QString& version);
     Q_INVOKABLE bool removeFolder(const QString& folder);
