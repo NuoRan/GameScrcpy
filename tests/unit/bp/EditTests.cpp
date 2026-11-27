@@ -320,6 +320,12 @@ TEST_CASE("R12: the default logic comment keeps an untranslated title in the fil
     retitled.graphs.front().comments.front().title = "Mine";
     CHECK_FALSE(isControlStarter(retitled, *localized));
     CHECK_FALSE(isControlStarter(retitled, *hold));
+
+    const nlohmann::ordered_json found = Blueprint(std::make_shared<const Asset>(plain), localized).find("默认");
+    REQUIRE(found.size() == 1);
+    CHECK(found[0]["node"] == "c1");
+    CHECK(found[0]["text"] == "Fire · 默认逻辑");
+    CHECK(Blueprint(std::make_shared<const Asset>(plain), hold).find("默认").empty());
 }
 
 TEST_CASE("R11: the starter of each control shape is the same thing the profile does without a blueprint")

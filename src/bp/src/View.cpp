@@ -1362,7 +1362,7 @@ Ordered Blueprint::find(std::string_view query) const
             }
         }
         for (const Comment& box : graph.comments) {
-            add(graph, box.id, label(context, "node:comment"), box.title);
+            add(graph, box.id, label(context, "node:comment"), commentTitleOf(box, context));
         }
     }
     return list;
