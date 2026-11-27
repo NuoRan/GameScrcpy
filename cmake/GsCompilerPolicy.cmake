@@ -3,6 +3,15 @@ include_guard(GLOBAL)
 option(GS_WARNINGS_AS_ERRORS "Treat warnings in first-party code as errors" ON)
 option(GS_ENABLE_ASAN "Build with AddressSanitizer" OFF)
 
+if(MSVC)
+    foreach(kind IN ITEMS EXE SHARED MODULE)
+        foreach(config IN ITEMS DEBUG RELWITHDEBINFO)
+            string(REGEX REPLACE "/INCREMENTAL(:YES)?( |$)" "/INCREMENTAL:NO\\2"
+                   CMAKE_${kind}_LINKER_FLAGS_${config} "${CMAKE_${kind}_LINKER_FLAGS_${config}}")
+        endforeach()
+    endforeach()
+endif()
+
 if(GS_ENABLE_ASAN)
     if(NOT MSVC)
         message(FATAL_ERROR "GS_ENABLE_ASAN is only wired up for MSVC")
