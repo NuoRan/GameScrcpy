@@ -302,20 +302,29 @@ TrashPut Trash::keepQuiet(const QString& path, const QString& kind, const QStrin
 
 QString Trash::restore(const QString& id)
 {
+    return putBack(id).problem;
+}
+
+TrashRestore Trash::putBack(const QString& id)
+{
+    TrashRestore outcome;
     const TrashEntry* entry = find(id);
     if (entry == nullptr) {
-        return ProblemText::of("trash.restore-gone").summary;
+        outcome.problem = ProblemText::of("trash.restore-gone").summary;
+        return outcome;
     }
     const std::filesystem::path payload = folderOf(id) / toPath(QString::fromLatin1(kPayloadName));
     if (!std::filesystem::exists(payload) || entry->originalPath.isEmpty()) {
-        return ProblemText::of("trash.restore-gone").summary;
+        outcome.problem = ProblemText::of("trash.restore-gone").summary;
+        return outcome;
     }
     QString target = QDir::cleanPath(QDir::fromNativeSeparators(entry->originalPath));
     if (std::filesystem::exists(toPath(target))) {
         target = freeNeighbour(target);
     }
     if (target.isEmpty()) {
-        return ProblemText::of("trash.restore-failed", {entry->name}).summary;
+        outcome.problem = ProblemText::of("trash.restore-failed", {entry->name}).summary;
+        return outcome;
     }
     std::error_code error;
     std::filesystem::create_directories(toPath(target).parent_path(), error);
@@ -323,13 +332,15 @@ QString Trash::restore(const QString& id)
     if (!moveAcrossVolumes(payload, toPath(target), error)) {
         qWarning("could not put %s back: %s", qUtf8Printable(QDir::toNativeSeparators(target)),
                  error.message().c_str());
-        return ProblemText::of("trash.restore-failed", {entry->name}).summary;
+        outcome.problem = ProblemText::of("trash.restore-failed", {entry->name}).summary;
+        return outcome;
     }
     std::error_code ignored;
     std::filesystem::remove_all(folderOf(id), ignored);
     reload();
     emit restored(target);
-    return {};
+    outcome.path = target;
+    return outcome;
 }
 
 QString Trash::empty()
