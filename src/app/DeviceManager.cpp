@@ -5226,6 +5226,7 @@ void DeviceManager::setProfileLibrary(ProfileLibrary* library)
         m_library->setApplier([this](const QString& serial, const QString& id) { return applyProfileById(serial, id); });
     }
     refreshRows({}, true);
+    restoreProfiles();
 }
 
 void DeviceManager::libraryProblem(const QString& title, const QString& text)
@@ -6048,12 +6049,6 @@ void DeviceManager::restoreProfiles()
     for (std::size_t i = 0; i < m_rows.size(); ++i) {
         Row& row = m_rows[i];
         if (row.mirror == nullptr || !row.profileId.isEmpty()) {
-            continue;
-        }
-        const bool taskOwns = std::ranges::any_of(m_taskRuns, [&row](const std::unique_ptr<TaskRun>& run) {
-            return run->serial == row.serial && run->profileSwapped;
-        });
-        if (taskOwns) {
             continue;
         }
         const QString remembered = rememberedProfile(row);
