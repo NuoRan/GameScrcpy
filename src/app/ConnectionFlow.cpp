@@ -115,6 +115,25 @@ FixAction helpFix()
     return fix;
 }
 
+FixAction retryFix()
+{
+    FixAction fix;
+    fix.kind = FixKind::Retry;
+    fix.id = QString::fromLatin1(kFixRetry.data(), static_cast<qsizetype>(kFixRetry.size()));
+    fix.title = Fixes::tr("Try again");
+    return fix;
+}
+
+FixAction reinstallFix()
+{
+    FixAction fix;
+    fix.kind = FixKind::Download;
+    fix.id = QString::fromLatin1(kFixReinstall.data(), static_cast<qsizetype>(kFixReinstall.size()));
+    fix.title = Fixes::tr("Download GameScrcpy again");
+    fix.url = QString::fromLatin1(kReinstallPage.data(), static_cast<qsizetype>(kReinstallPage.size()));
+    return fix;
+}
+
 }
 
 QVariantMap FixAction::toMap() const
@@ -137,7 +156,8 @@ QVariantMap FixAction::toMap() const
                        {QStringLiteral("kind"), static_cast<int>(kind)},
                        {QStringLiteral("changes"), listed},
                        {QStringLiteral("transport"), transport},
-                       {QStringLiteral("helpTopic"), helpTopic}};
+                       {QStringLiteral("helpTopic"), helpTopic},
+                       {QStringLiteral("url"), url}};
 }
 
 QStringList ConnectionStage::stepNames()
@@ -213,30 +233,33 @@ LastConnection LastConnection::of(const settings::DeviceSettings& device)
                           .address = QString::fromStdString(device.lastAddress)};
 }
 
-std::vector<FixAction> Fixes::forFailure(const session::SessionFailure& failure)
+std::vector<FixAction> Fixes::forFailure(const session::SessionFailure& failure, bool serverPackage)
 {
     switch (failure.kind) {
     case session::FailureKind::ServerEnded:
-        return failure.code == protocol::ErrorCode::EncoderFailure ? videoEncoderFailed() : std::vector<FixAction>{};
+        return failure.code == protocol::ErrorCode::EncoderFailure ? videoEncoderFailed() : retryFix();
     case session::FailureKind::VideoStuck:
         return videoEncoderFailed();
     case session::FailureKind::DirectNoAddress:
     case session::FailureKind::DirectUnreachable:
         return {transportFix()};
+    case session::FailureKind::DeployFailed:
+        return serverPackage ? retryFix() : reinstallFix();
+    case session::FailureKind::LaunchFailed:
+    case session::FailureKind::TunnelFailed:
+    case session::FailureKind::ConnectFailed:
+    case session::FailureKind::ProtocolError:
+    case session::FailureKind::Timeout:
+    case session::FailureKind::ConnectionLost:
+    case session::FailureKind::DisplaySizeUnknown:
+        return retryFix();
+    case session::FailureKind::HandshakeRejected:
+        return failure.code == protocol::ErrorCode::VersionMismatch ? std::vector<FixAction>{} : retryFix();
     case session::FailureKind::AdbUnavailable:
     case session::FailureKind::DeviceNotFound:
     case session::FailureKind::DeviceUnauthorized:
     case session::FailureKind::DeviceOffline:
     case session::FailureKind::UnsupportedAndroid:
-    case session::FailureKind::DeployFailed:
-    case session::FailureKind::LaunchFailed:
-    case session::FailureKind::TunnelFailed:
-    case session::FailureKind::ConnectFailed:
-    case session::FailureKind::HandshakeRejected:
-    case session::FailureKind::ProtocolError:
-    case session::FailureKind::Timeout:
-    case session::FailureKind::ConnectionLost:
-    case session::FailureKind::DisplaySizeUnknown:
     case session::FailureKind::ShellUnreadable:
         break;
     }
@@ -272,6 +295,11 @@ std::vector<FixAction> Fixes::forVideoRefusal(protocol::ErrorCode code, bool dis
 std::vector<FixAction> Fixes::driverGuide()
 {
     return {helpFix()};
+}
+
+std::vector<FixAction> Fixes::releasePage()
+{
+    return {reinstallFix()};
 }
 
 settings::LinkWay linkWayOf(std::optional<session::TransportKind> kind, bool wirelessSerial)

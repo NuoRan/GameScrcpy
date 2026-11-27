@@ -28,8 +28,11 @@ inline constexpr std::string_view kFixMainDisplay = "video.mainDisplay";
 inline constexpr std::string_view kFixResetCrop = "video.resetCrop";
 inline constexpr std::string_view kFixAdbTunnel = "link.adbTunnel";
 inline constexpr std::string_view kFixDriverGuide = "driver.guide";
+inline constexpr std::string_view kFixRetry = "link.retry";
+inline constexpr std::string_view kFixReinstall = "app.reinstall";
+inline constexpr std::string_view kReinstallPage = "https://github.com/NuoRan/GameScrcpy/releases/latest";
 
-enum class FixKind : std::uint8_t { Setting, Transport, Help };
+enum class FixKind : std::uint8_t { Setting, Transport, Help, Retry, Download };
 
 struct FixChange {
     QString path;
@@ -43,6 +46,7 @@ struct FixAction {
     QString helpTopic;
     QString id;
     QString title;
+    QString url;
 
     [[nodiscard]] QVariantMap toMap() const;
 };
@@ -52,9 +56,11 @@ class Fixes
     Q_DECLARE_TR_FUNCTIONS(Fixes)
 
 public:
-    [[nodiscard]] static std::vector<FixAction> forFailure(const session::SessionFailure& failure);
+    [[nodiscard]] static std::vector<FixAction> forFailure(const session::SessionFailure& failure,
+                                                           bool serverPackage = true);
     [[nodiscard]] static std::vector<FixAction> forVideoRefusal(protocol::ErrorCode code, bool displayChosen);
     [[nodiscard]] static std::vector<FixAction> driverGuide();
+    [[nodiscard]] static std::vector<FixAction> releasePage();
     [[nodiscard]] static std::vector<FixAction> videoEncoderFailed();
 };
 

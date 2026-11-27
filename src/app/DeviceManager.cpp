@@ -83,6 +83,7 @@
 #include <QCoreApplication>
 #include <QCursor>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFileInfo>
@@ -773,6 +774,9 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
     if (!advice && !row.aoaOnly) {
         advice = aoaAdviceOf(row);
     }
+    if (!advice) {
+        advice = shippedAdviceOf(row);
+    }
     if (row.capture != nullptr) {
         advice = captureAdviceOf(row);
     }
@@ -789,7 +793,7 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
     case NameRole:
         return row.name();
     case DeviceStateRole:
-        if (row.reach == DeviceReach::Offline) {
+        if (shownReach(row.reach, listedByAdb(row)) == DeviceReach::Offline) {
             return tr("Not detected");
         }
         if (row.reach == DeviceReach::Reconnecting) {
@@ -863,7 +867,8 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
             : row.aoaOnly   ? DevicePresentation::ofAoa(phase, row.session().failure, row.reach,
                                                         row.usb && row.usb->driver == platform::UsbDriver::Ready)
             : row.transported ? DevicePresentation::of(phase, row.session().failure, row.reach, adb::DeviceState::Device)
-                            : DevicePresentation::of(phase, row.session().failure, row.reach, row.state);
+                            : DevicePresentation::of(phase, row.session().failure, shownReach(row.reach, listedByAdb(row)),
+                                                     row.state);
         switch (role) {
         case PillRole:
             return shown.pill;
@@ -976,9 +981,9 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
                : row.capture != nullptr ? QString::fromStdString(row.capture->sourceExtension)
                                         : QString();
     case ProfileIdRole:
-        return row.profileId.isEmpty() ? rememberedProfile(row) : row.profileId;
+        return profileShown(row.profileId, rememberedProfile(row), row.mirror != nullptr);
     case ProfileNameRole: {
-        const QString id = row.profileId.isEmpty() ? rememberedProfile(row) : row.profileId;
+        const QString id = profileShown(row.profileId, rememberedProfile(row), row.mirror != nullptr);
         return id.isEmpty() ? QString() : profileName(id);
     }
     case ConnectionStageRole: {
@@ -1030,7 +1035,7 @@ std::optional<Advice> DeviceManager::adviceOf(const Row& row)
         return Advice{tr("Screenshots, the app list and file transfer are unavailable"),
                       tr("The phone did not open the channel they use (%1)").arg(*row.bulkChannelProblem)};
     }
-    if (row.reach == DeviceReach::Online && row.state == adb::DeviceState::Unauthorized) {
+    if (shownReach(row.reach, listedByAdb(row)) == DeviceReach::Online && row.state == adb::DeviceState::Unauthorized) {
         session::SessionFailure failure;
         failure.kind = session::FailureKind::DeviceUnauthorized;
         return FailureAdvice::forFailure(failure);
@@ -1048,6 +1053,21 @@ std::optional<Advice> DeviceManager::adviceOf(const Row& row)
     return row.refusals.partsAdvice(phase);
 }
 
+std::optional<Advice> DeviceManager::shippedAdviceOf(const Row& row) const
+{
+    if (m_package != nullptr || row.mirror != nullptr || active(row.session().phase)) {
+        return std::nullopt;
+    }
+    if (row.demo != nullptr || row.capture != nullptr || row.provided || row.transported || isBoxRow(row) ||
+        !row.host.isEmpty()) {
+        return std::nullopt;
+    }
+    if (row.reach != DeviceReach::Online || row.state != adb::DeviceState::Device) {
+        return std::nullopt;
+    }
+    return FailureAdvice::forMissingPackage();
+}
+
 QString DeviceManager::vendorOf(const Row& row)
 {
     if (row.manufacturer.isEmpty()) {
@@ -1063,7 +1083,7 @@ QString DeviceManager::guideOf(const Row& row)
     if (phase == session::SessionPhase::Streaming && row.refusals.code() == protocol::ErrorCode::InjectionDenied) {
         return vendorOf(row) + QStringLiteral("/input");
     }
-    if (row.reach == DeviceReach::Online && row.state == adb::DeviceState::Unauthorized) {
+    if (shownReach(row.reach, listedByAdb(row)) == DeviceReach::Online && row.state == adb::DeviceState::Unauthorized) {
         return vendorOf(row) + QStringLiteral("/allow");
     }
     if (phase == session::SessionPhase::Failed && row.session().failure) {
@@ -1099,7 +1119,8 @@ QVariantMap DeviceManager::leadDevice() const
         state = QStringLiteral("failed");
     } else if (canConnect(*lead)) {
         state = QStringLiteral("ready");
-    } else if (lead->reach == DeviceReach::Online && lead->state == adb::DeviceState::Unauthorized) {
+    } else if (shownReach(lead->reach, listedByAdb(*lead)) == DeviceReach::Online &&
+               lead->state == adb::DeviceState::Unauthorized) {
         state = QStringLiteral("unauthorized");
     } else if (lead->reach == DeviceReach::Reconnecting) {
         state = QStringLiteral("reconnecting");
@@ -1186,6 +1207,18 @@ bool DeviceManager::screenOffOf(const Row& row)
     return row.screenOff;
 }
 
+ScreenshotChannel DeviceManager::screenshotChannelOf(const Row& row) noexcept
+{
+    return ScreenshotChannel{.phone = row.demo == nullptr && row.capture == nullptr && !row.provided &&
+                                      !row.transported && !isBoxRow(row) && row.host.isEmpty(),
+                             .streaming = row.session().phase == session::SessionPhase::Streaming,
+                             .controller = row.controller != nullptr,
+                             .appDisplay = row.controller != nullptr && row.controller->showsAppDisplay(),
+                             .bulkReady = row.controller != nullptr && row.controller->bulkReady(),
+                             .capability = row.controller != nullptr &&
+                                           (row.controller->capabilities() & protocol::Welcome::kScreenshot) != 0};
+}
+
 DeviceFacts DeviceManager::factsOf(const Row& row) const
 {
     DeviceFacts facts;
@@ -1235,8 +1268,9 @@ DeviceFacts DeviceManager::factsOf(const Row& row) const
     facts.noPicture = noPictureOf(row);
     facts.recording = m_recordings != nullptr && m_recordings->running(row.serial);
     facts.systemPanel = panelReachOf(row) == PanelReach::Ready;
-    facts.screenshot = serving(row) && hasCapability(row, protocol::Welcome::kScreenshot);
+    facts.screenshot = screenshotPossible(screenshotChannelOf(row));
     facts.reboot = filesOnline(row);
+    facts.canForget = forgottenRecordOf(row).has_value();
     if (const CaptureFeed* feed = pictureFeedOf(row); feed != nullptr) {
         facts.audio = streaming(row) && feed->sound();
     }
@@ -2767,9 +2801,9 @@ bool DeviceManager::captureScreenshot(const QString& serial, bool copy,
         return false;
     }
     const Row& row = m_rows[static_cast<std::size_t>(index)];
-    if (!hasCapability(row, protocol::Welcome::kScreenshot)) {
+    if (!screenshotPossible(screenshotChannelOf(row))) {
         if (finish) {
-            finish(false, tr("This phone cannot take screenshots"));
+            finish(false, screenshotWhy(serial));
         }
         return false;
     }
@@ -3032,6 +3066,15 @@ bool DeviceManager::applyFix(const QString& serial, const QString& fix)
             qInfo("%s: the fix %s opens the help topic %s", qUtf8Printable(name), qUtf8Printable(fix),
                   qUtf8Printable(action.helpTopic));
             emit appCommandRequested(QStringLiteral("app.help"), action.helpTopic);
+            return true;
+        case FixKind::Retry:
+            qInfo("%s: the fix %s connects to it again", qUtf8Printable(name), qUtf8Printable(fix));
+            connectDevice(serial);
+            return true;
+        case FixKind::Download:
+            qInfo("%s: the fix %s opens the download page %s", qUtf8Printable(name), qUtf8Printable(fix),
+                  qUtf8Printable(action.url));
+            QDesktopServices::openUrl(QUrl(action.url));
             return true;
         case FixKind::Transport:
             switchTransport(serial, action.transport);
@@ -5200,7 +5243,10 @@ void DeviceManager::setProfileLibrary(ProfileLibrary* library)
     m_library = library;
     if (m_library != nullptr) {
         connect(m_library, &ProfileLibrary::entriesChanged, this,
-                [this](const QStringList& changed) { refreshRows(changed, false); });
+                [this](const QStringList& changed) {
+                    refreshRows(changed, false);
+                    restoreProfiles();
+                });
         connect(m_library, &ProfileLibrary::entriesChanged, this, &DeviceManager::rememberedProfilesChanged);
         connect(m_library, &ProfileLibrary::profileRemoved, this, &DeviceManager::forgetProfile);
         connect(m_library, &ProfileLibrary::scanProblemChanged, this,
@@ -5208,6 +5254,7 @@ void DeviceManager::setProfileLibrary(ProfileLibrary* library)
         m_library->setApplier([this](const QString& serial, const QString& id) { return applyProfileById(serial, id); });
     }
     refreshRows({}, true);
+    restoreProfiles();
 }
 
 void DeviceManager::libraryProblem(const QString& title, const QString& text)
@@ -5764,19 +5811,14 @@ QVariantList DeviceManager::applyProfile(const QStringList& serials, const QStri
     return results;
 }
 
-QString DeviceManager::forgetPhone(const QString& serial)
+std::optional<ForgottenPhone> DeviceManager::forgottenRecordOf(const Row& row) const
 {
-    const int index = indexOf(serial);
-    if (index < 0) {
-        return {};
-    }
-    const Row& row = m_rows[static_cast<std::size_t>(index)];
     if (row.demo != nullptr || row.capture != nullptr || row.provided || row.transported) {
-        return {};
+        return std::nullopt;
     }
     const QString identity = identityOf(row);
-    const QString aoaSerial = aoaSerialOf(serial);
-    const QStringList candidates{identity, serial, aoaSerial, row.usbSerial};
+    const QString aoaSerial = aoaSerialOf(row.serial);
+    const QStringList candidates{identity, row.serial, aoaSerial, row.usbSerial};
     ForgottenPhone record{.deviceId = identity};
     for (const auto& [key, device] : m_settings.devices()) {
         const QString id = QString::fromStdString(key);
@@ -5800,14 +5842,29 @@ QString DeviceManager::forgetPhone(const QString& serial)
         break;
     }
     if (record.keys.isEmpty() && !record.recent) {
+        return std::nullopt;
+    }
+    return record;
+}
+
+QString DeviceManager::forgetPhone(const QString& serial)
+{
+    const int index = indexOf(serial);
+    if (index < 0) {
         return {};
     }
-    const QString recentAddress = record.recentAddress;
-    const QStringList stored = record.keys;
-    if (!identity.isEmpty() && m_settings.lastPhone() == identity) {
-        record.wasLastPhone = identity;
+    const Row& row = m_rows[static_cast<std::size_t>(index)];
+    std::optional<ForgottenPhone> collected = forgottenRecordOf(row);
+    if (!collected) {
+        return {};
     }
-    const QString token = m_forgotten.add(std::move(record));
+    const QString identity = collected->deviceId;
+    const QString recentAddress = collected->recentAddress;
+    const QStringList stored = collected->keys;
+    if (!identity.isEmpty() && m_settings.lastPhone() == identity) {
+        collected->wasLastPhone = identity;
+    }
+    const QString token = m_forgotten.add(std::move(*collected));
     for (const QString& key : stored) {
         m_settings.setDevice(key.toStdString(), settings::DeviceSettings{});
     }
@@ -6008,6 +6065,34 @@ void DeviceManager::restoreProfile(Row& row)
     if (std::shared_ptr<const input::Profile> profile = m_library->profile(remembered)) {
         row.profileId = remembered;
         row.profile = std::move(profile);
+    }
+}
+
+void DeviceManager::restoreProfiles()
+{
+    if (m_library == nullptr || m_override != nullptr) {
+        return;
+    }
+    bool restored = false;
+    for (std::size_t i = 0; i < m_rows.size(); ++i) {
+        Row& row = m_rows[i];
+        if (row.mirror == nullptr || !row.profileId.isEmpty()) {
+            continue;
+        }
+        const QString remembered = rememberedProfile(row);
+        if (profileToRestore(row.profileId, remembered, m_library->profile(remembered) != nullptr).isEmpty()) {
+            continue;
+        }
+        restoreProfile(row);
+        applyProfile(row);
+        offerStart(row);
+        rowChanged(static_cast<int>(i));
+        restored = true;
+    }
+    if (restored) {
+        syncInputProfile();
+        applyKeymap();
+        emit mirrorsChanged();
     }
 }
 
@@ -8639,8 +8724,7 @@ void DeviceManager::refreshBatchPhones()
                                     row.demo == nullptr && !row.aoaOnly,
                           .mirroring = row.mirror != nullptr && channelOf(row) != nullptr,
                           .apps = row.controller != nullptr && hasCapability(row, protocol::Welcome::kApps),
-                          .shot = row.controller != nullptr &&
-                                  hasCapability(row, protocol::Welcome::kScreenshot)});
+                          .shot = screenshotPossible(screenshotChannelOf(row))});
     }
     m_batch->setPhones(std::move(phones));
 }
@@ -8691,11 +8775,14 @@ std::uint32_t DeviceManager::nextBulkRequest()
 bool DeviceManager::requestScreenshot(const QString& serial, const std::function<void(const QImage&, const QString&)>& done)
 {
     const int index = indexOf(serial);
-    SessionController* controller = index >= 0 ? m_rows[static_cast<std::size_t>(index)].controller : nullptr;
-    if (controller == nullptr || controller->showsAppDisplay() || !controller->bulkReady() ||
-        (controller->capabilities() & protocol::Welcome::kScreenshot) == 0) {
+    if (index < 0) {
         return false;
     }
+    const Row& row = m_rows[static_cast<std::size_t>(index)];
+    if (!screenshotPossible(screenshotChannelOf(row))) {
+        return false;
+    }
+    SessionController* controller = row.controller;
     const std::uint32_t id = m_bulk.reserve();
     if (!controller->requestScreenshot(id)) {
         m_bulk.release(id);
@@ -9002,6 +9089,33 @@ QString DeviceManager::watchOnlyReason(const QString& serial) const
         return {};
     }
     return advice->action;
+}
+
+QString DeviceManager::screenshotWhy(const QString& serial) const
+{
+    const int index = serial.isEmpty() ? -1 : indexOf(serial);
+    if (index < 0) {
+        return tr("This phone is not there any more");
+    }
+    const Row& row = m_rows[static_cast<std::size_t>(index)];
+    switch (screenshotProblem(screenshotChannelOf(row))) {
+    case ScreenshotProblem::None:
+        return {};
+    case ScreenshotProblem::NotAPhone:
+        return row.demo != nullptr ? tr("A demo phone only replays a recording, so it cannot take screenshots")
+                                   : tr("This device does not take screenshots");
+    case ScreenshotProblem::NotMirroring:
+        return tr("Mirror this phone first; a screenshot needs its control channel");
+    case ScreenshotProblem::NoControlChannel:
+        return tr("The phone's control channel is not open");
+    case ScreenshotProblem::AppDisplay:
+        return tr("An app shown on its own display cannot take screenshots");
+    case ScreenshotProblem::ChannelNotOpen:
+        return tr("The phone has not opened the channel a screenshot needs yet");
+    case ScreenshotProblem::NoCapability:
+        return tr("This phone cannot take screenshots");
+    }
+    return {};
 }
 
 void DeviceManager::connectAoa(Row& row)
@@ -10911,7 +11025,8 @@ ConnectionStage DeviceManager::connectionStageOf(const Row& row) const
     }
     const bool pictureArrived = row.controller != nullptr ? row.controller->picturePresent()
                                                           : row.session().phase == session::SessionPhase::Streaming;
-    return ConnectionStage::of(row.session().phase, row.session().failure, row.reach, row.state, pictureArrived);
+    return ConnectionStage::of(row.session().phase, row.session().failure, shownReach(row.reach, listedByAdb(row)), row.state,
+                               pictureArrived);
 }
 
 QVariantList DeviceManager::fixesOf(const Row& row) const
@@ -10935,7 +11050,10 @@ std::vector<FixAction> DeviceManager::fixActionsOf(const Row& row) const
         return {};
     }
     if (row.session().phase == session::SessionPhase::Failed && row.session().failure) {
-        return Fixes::forFailure(*row.session().failure);
+        return Fixes::forFailure(*row.session().failure, m_package != nullptr);
+    }
+    if (shippedAdviceOf(row)) {
+        return Fixes::releasePage();
     }
     if (row.refusals.topic() == protocol::NoticeTopic::Video && row.refusals.code() != protocol::ErrorCode::None &&
         row.session().phase == session::SessionPhase::Streaming) {
@@ -13420,6 +13538,16 @@ void DeviceManager::matcherSuggested(int matcherTicket, const QString& captureSe
 bool DeviceManager::isBoxRow(const Row& row) noexcept
 {
     return row.provided.has_value();
+}
+
+bool DeviceManager::listedByAdb(const Row& row) noexcept
+{
+    return gs::app::listedByAdb(RowSources{.listed = row.listed,
+                                           .demo = row.demo != nullptr,
+                                           .aoaOnly = row.aoaOnly,
+                                           .capture = row.capture != nullptr,
+                                           .provided = isBoxRow(row),
+                                           .transported = row.transported.has_value()});
 }
 
 bool DeviceManager::noPictureOf(const Row& row) noexcept

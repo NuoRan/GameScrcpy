@@ -372,6 +372,7 @@ public:
     Q_INVOKABLE QStringList noPictureLimits(const QString& serial = {}) const;
     Q_INVOKABLE bool watchOnly(const QString& serial = {}) const;
     Q_INVOKABLE QString watchOnlyReason(const QString& serial = {}) const;
+    Q_INVOKABLE QString screenshotWhy(const QString& serial = {}) const;
     Q_INVOKABLE QVariantMap phoneDetails(const QString& deviceId) const;
     Q_INVOKABLE QString videoProblem(const QString& deviceId) const;
     Q_INVOKABLE QString openVisionWorkbench(const QString& serial, const QString& profileId);
@@ -748,7 +749,9 @@ private:
     [[nodiscard]] static QString vendorOf(const Row& row);
     [[nodiscard]] static QString guideOf(const Row& row);
     [[nodiscard]] static std::optional<Advice> adviceOf(const Row& row);
+    [[nodiscard]] std::optional<Advice> shippedAdviceOf(const Row& row) const;
     [[nodiscard]] static bool hasCapability(const Row& row, std::uint32_t capability);
+    [[nodiscard]] static ScreenshotChannel screenshotChannelOf(const Row& row) noexcept;
     [[nodiscard]] DeviceFacts factsOf(const Row& row) const;
     [[nodiscard]] static bool screenOffOf(const Row& row);
     [[nodiscard]] static PanelReach panelReachOf(const Row& row);
@@ -760,6 +763,7 @@ private:
     void libraryProblem(const QString& title, const QString& text);
     [[nodiscard]] bool rowUsesExtension(const Row& row, const QString& extension) const;
     void restoreProfile(Row& row);
+    void restoreProfiles();
     void applyProfile(Row& row);
     [[nodiscard]] std::pair<QString, QString> profileInfoOf(const Row& row) const;
     void tellTasksProfile(const Row& row);
@@ -886,6 +890,7 @@ private:
     void rowChanged(int index);
     void publishCounts();
     [[nodiscard]] QString identityOf(const Row& row) const;
+    [[nodiscard]] std::optional<ForgottenPhone> forgottenRecordOf(const Row& row) const;
     [[nodiscard]] bool carded(const Row& row) const;
     [[nodiscard]] ConnectionStage connectionStageOf(const Row& row) const;
     [[nodiscard]] std::vector<FixAction> fixActionsOf(const Row& row) const;
@@ -990,6 +995,7 @@ private:
     void finishProbe(const QString& captureSerial, bool compare);
     void matcherSuggested(int matcherTicket, const QString& captureSerial, const QString& deviceId, double score);
     [[nodiscard]] static bool isBoxRow(const Row& row) noexcept;
+    [[nodiscard]] static bool listedByAdb(const Row& row) noexcept;
     [[nodiscard]] static bool noPictureOf(const Row& row) noexcept;
     void syncProvided();
     void syncSources();
