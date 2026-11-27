@@ -31,10 +31,14 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <functional>
 #include <iterator>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace gs::app;
@@ -233,7 +237,8 @@ public:
     [[nodiscard]] QString text() const override { return m_text; }
     bool edit(std::span<const TextChange> changes) override
     {
-        if (changes.size() != 1 || changes.front().start != 0 || changes.front().end != m_text.size()) {
+        if (changes.size() != std::size_t{1} || changes.front().start != 0
+            || changes.front().end != m_text.size()) {
             return false;
         }
         m_text = changes.front().text;
