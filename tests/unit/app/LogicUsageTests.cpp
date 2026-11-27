@@ -198,3 +198,24 @@ TEST_CASE("R12: a resource used only after the first scan is found without askin
     CHECK(usage.key() == bag);
     CHECK(usage.fileCount() == 1);
 }
+
+TEST_CASE("R12: a profile with resources and no logic files is ready after its first scan")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    write(dir.filePath(QStringLiteral("res/resources.json")), R"json({
+  "format": "gamescrcpy.resources",
+  "version": 1,
+  "regions": [ { "name": "bag", "x": 0, "y": 0, "width": 1, "height": 1 } ]
+})json");
+
+    gs::app::LogicUsage usage(dir.path());
+    usage.refresh();
+    REQUIRE(spinUntil([&usage] { return usage.ready(); }));
+    CHECK(usage.indexedFiles() == 0);
+
+    usage.find(usage.resourceKey(QStringLiteral("region"), QStringLiteral("bag")));
+    CHECK(usage.count() == 0);
+    CHECK(usage.fileCount() == 0);
+}
