@@ -363,3 +363,60 @@ TEST_CASE("R12: a record whose run is still going stays when the records are cle
     records.end(running, QStringLiteral("stopped"), {}, {}, {}, {});
     CHECK(QFile::exists(QDir(records.folderOf(QStringLiteral("farm"))).filePath(running + QStringLiteral("/run.json"))));
 }
+
+TEST_CASE("R12: a clear that has nowhere to keep the folders changes nothing and says why")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QDir base(root.path());
+    TaskRecords records(pathOf(root));
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const QString run = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                      QStringLiteral("A"), now - 1'000);
+    REQUIRE_FALSE(run.isEmpty());
+    records.end(run, QStringLiteral("done"), {}, {}, {}, {});
+    const QString folder = base.filePath(QStringLiteral("task-records/farm/") + run);
+    REQUIRE(QFile::exists(folder + QStringLiteral("/run.json")));
+
+    CHECK_FALSE(records.clearTask(QStringLiteral("farm")));
+    CHECK(records.summariesOf(QStringLiteral("farm")).size() == 1);
+    CHECK_FALSE(records.keepProblem().isEmpty());
+    CHECK(QFile::exists(folder + QStringLiteral("/run.json")));
+}
+
+TEST_CASE("R12: a cleared folder waits in Recently deleted until its keep days pass, then it goes for good")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QDir base(root.path());
+    Trash trash(pathOf(root) / "trash", 30);
+    TaskRecords records(pathOf(root));
+    records.setTrash(&trash);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const QString run = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                      QStringLiteral("A"), now - 1'000);
+    REQUIRE_FALSE(run.isEmpty());
+    records.end(run, QStringLiteral("done"), {}, {}, {}, {});
+    const QString folder = base.filePath(QStringLiteral("task-records/farm/") + run);
+
+    CHECK(records.clearTask(QStringLiteral("farm")));
+    REQUIRE(trash.count() == 1);
+    const QString kept = QDir(trash.root()).filePath(trash.entries().front().id);
+    CHECK(QFile::exists(kept + QStringLiteral("/item/run.json")));
+    CHECK_FALSE(QFile::exists(folder));
+
+    const QString note = QDir(kept).filePath(QStringLiteral("trash.json"));
+    QFile file(note);
+    REQUIRE(file.open(QIODevice::ReadOnly));
+    QJsonObject info = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    info.insert(QStringLiteral("deletedAt"),
+                QDateTime::currentDateTimeUtc().addDays(-40).toString(Qt::ISODateWithMs));
+    REQUIRE(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    REQUIRE(file.write(QJsonDocument(info).toJson()) > 0);
+    file.close();
+
+    CHECK(trash.purge() == 1);
+    CHECK(trash.count() == 0);
+    CHECK_FALSE(QFile::exists(kept));
+}

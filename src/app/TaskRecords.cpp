@@ -702,10 +702,8 @@ bool TaskRecords::clearTask(const QString& task)
     }
     const TaskRecordsClear kept = keepRuns(task);
     if (!kept.ok()) {
-        setProblem(kept.problem);
         return false;
     }
-    setProblem({});
     if (kept.empty()) {
         return false;
     }
@@ -724,10 +722,8 @@ bool TaskRecords::clearAll()
     }
     const TaskRecordsClear kept = keepRuns({});
     if (!kept.ok()) {
-        setProblem(kept.problem);
         return false;
     }
-    setProblem({});
     if (kept.empty()) {
         return false;
     }
@@ -771,6 +767,7 @@ TaskRecordsClear TaskRecords::keepRuns(const QString& task)
         each = m_runs.erase(each);
     }
     if (!kept.ok()) {
+        setProblem(kept.problem);
         for (const QString& id : kept.trashIds) {
             const QString problem = m_trash->restore(id);
             if (!problem.isEmpty()) {
@@ -784,6 +781,7 @@ TaskRecordsClear TaskRecords::keepRuns(const QString& task)
         publish();
         return TaskRecordsClear{.problem = kept.problem};
     }
+    setProblem({});
     publish();
     return kept;
 }

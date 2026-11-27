@@ -7875,6 +7875,7 @@ void DeviceManager::clearTaskHistory()
         kept = m_records->keepRuns({});
         if (!kept->ok()) {
             qWarning("the task run records cannot be cleared: %s", qUtf8Printable(kept->problem));
+            notifyMain(tr("The run records could not be cleared"), kept->problem);
             return;
         }
     }
