@@ -752,12 +752,14 @@ TaskRecordsClear TaskRecords::keepRuns(const QString& task)
             continue;
         }
         std::error_code looked;
-        const bool onDisk = !each.folder.empty() && std::filesystem::is_directory(each.folder, looked);
-        if (looked) {
+        const std::filesystem::file_type kind = each.folder.empty()
+                                                    ? std::filesystem::file_type::not_found
+                                                    : std::filesystem::status(each.folder, looked).type();
+        if (looked && kind != std::filesystem::file_type::not_found) {
             kept.problem = ProblemText::of("trash.move-failed", {each.run.name}).summary;
             break;
         }
-        if (!onDisk) {
+        if (kind != std::filesystem::file_type::directory) {
             gone.push_back(i);
             continue;
         }
@@ -881,8 +883,8 @@ void TaskRecords::migrateLegacy(const QVariantList& history)
             + QDateTime::fromMSecsSinceEpoch(run.startedMs).toString(QStringLiteral("yyyyMMdd-HHmmss"));
         std::filesystem::path folder;
         bool named = false;
-        for (int copy = 2; copy < 10'000; ++copy) {
-            const QString id = copy == 2 ? stamp : stamp + u'-' + QString::number(copy - 1);
+        for (int copy = 1; copy < 10'000; ++copy) {
+            const QString id = copy == 1 ? stamp : stamp + u'-' + QString::number(copy);
             if (std::ranges::any_of(m_runs, [&id](const Summary& each) { return each.run.id == id; })) {
                 continue;
             }
