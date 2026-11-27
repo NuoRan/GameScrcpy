@@ -627,6 +627,7 @@ int main(int argc, char* argv[])
     gs::app::TaskLibrary tasks(data / "tasks");
     tasks.setExamplesFolder((QCoreApplication::applicationDirPath() + u"/tasks"_s).toStdWString());
     gs::app::TaskRecords taskRecords(data);
+    taskRecords.setTrash(&trash);
     gs::app::InputReadGrants inputGrants(data / "input-read.json");
     inputGrants.follow(profiles, tasks);
     gs::app::ComponentLibrary components((QCoreApplication::applicationDirPath() + u"/components"_s).toStdWString(),

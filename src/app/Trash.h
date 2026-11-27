@@ -90,6 +90,7 @@ public:
 
     void setKeepDays(int days);
     TrashPut keep(const QString& path, const QString& kind, const QString& name, const QString& owner);
+    TrashPut keepQuiet(const QString& path, const QString& kind, const QString& name, const QString& owner);
     Q_INVOKABLE QString restore(const QString& id);
     Q_INVOKABLE QString empty();
     Q_INVOKABLE void reload();

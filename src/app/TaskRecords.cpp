@@ -1,5 +1,9 @@
 #include "TaskRecords.h"
 
+#include "ProblemText.h"
+#include "Trash.h"
+#include "UndoActions.h"
+
 #include <gs/platform/AtomicFile.h>
 
 #include <QBuffer>
@@ -17,6 +21,7 @@
 #include <ranges>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace gs::app {
 
@@ -222,6 +227,8 @@ QVariant TaskRunRecordsModel::data(const QModelIndex& index, int role) const
         return run.stepCount;
     case StepsCutRole:
         return run.stepsCut;
+    case HasStepsRole:
+        return run.stepCount > 0;
     default:
         return {};
     }
@@ -235,7 +242,7 @@ QHash<int, QByteArray> TaskRunRecordsModel::roleNames() const
             {DurationMsRole, "durationMs"}, {ResultRole, "result"},
             {MessageRole, "message"},      {ErrorStepRole, "errorStep"},
             {ErrorCodeRole, "errorCode"},  {StepCountRole, "stepCount"},
-            {StepsCutRole, "stepsCut"}};
+            {StepsCutRole, "stepsCut"},    {HasStepsRole, "hasSteps"}};
 }
 
 void TaskRunRecordsModel::setTask(const QString& task)
@@ -378,6 +385,11 @@ TaskRecords* TaskRecords::create(QQmlEngine*, QJSEngine*)
 TaskRecords* TaskRecords::instance() noexcept
 {
     return s_instance;
+}
+
+void TaskRecords::setTrash(Trash* trash)
+{
+    m_trash = trash;
 }
 
 void TaskRecords::setRetention(const TaskRetention& retention, qint64 nowMs)
@@ -605,7 +617,8 @@ QVariantList TaskRecords::summariesOf(const QString& task) const
                                 {QStringLiteral("errorStep"), run.errorStep},
                                 {QStringLiteral("errorCode"), run.errorCode},
                                 {QStringLiteral("stepCount"), run.stepCount},
-                                {QStringLiteral("stepsCut"), run.stepsCut}});
+                                {QStringLiteral("stepsCut"), run.stepsCut},
+                                {QStringLiteral("hasSteps"), run.stepCount > 0}});
     }
     return list;
 }
@@ -629,7 +642,8 @@ QVariantMap TaskRecords::summaryOf(const QString& runId) const
                        {QStringLiteral("errorStep"), run.errorStep},
                        {QStringLiteral("errorCode"), run.errorCode},
                        {QStringLiteral("stepCount"), run.stepCount},
-                       {QStringLiteral("stepsCut"), run.stepsCut}};
+                       {QStringLiteral("stepsCut"), run.stepsCut},
+                       {QStringLiteral("hasSteps"), run.stepCount > 0}};
 }
 
 qint64 TaskRecords::usageBytes(const QString& task) const
@@ -687,48 +701,127 @@ void TaskRecords::prune(qint64 nowMs)
 
 bool TaskRecords::clearTask(const QString& task)
 {
-    if (task.isEmpty()) {
+    if (task.isEmpty() || summariesOf(task).isEmpty()) {
         return false;
     }
-    bool removed = false;
-    for (auto each = m_runs.begin(); each != m_runs.end();) {
-        if (each->run.task != task) {
-            ++each;
-            continue;
-        }
-        if (!each->folder.empty()) {
-            std::error_code ignored;
-            std::filesystem::remove_all(each->folder, ignored);
-        }
-        m_live.erase(each->run.id);
-        each = m_runs.erase(each);
-        removed = true;
+    const TaskRecordsClear kept = keepRuns(task);
+    if (!kept.ok()) {
+        setProblem(kept.problem);
+        return false;
     }
-    if (removed) {
-        publish();
+    setProblem({});
+    if (kept.empty()) {
+        return false;
     }
-    return removed;
+    if (UndoActions* undo = UndoActions::instance()) {
+        undo->record(QStringLiteral("clear-task-history"), tr("Cleared the run records"), [this, kept] {
+            return restoreRuns(kept);
+        });
+    }
+    return true;
 }
 
 bool TaskRecords::clearAll()
 {
-    bool removed = false;
+    if (m_runs.empty()) {
+        return false;
+    }
+    const TaskRecordsClear kept = keepRuns({});
+    if (!kept.ok()) {
+        setProblem(kept.problem);
+        return false;
+    }
+    setProblem({});
+    if (kept.empty()) {
+        return false;
+    }
+    if (UndoActions* undo = UndoActions::instance()) {
+        undo->record(QStringLiteral("clear-task-history"), tr("Cleared all the run records"), [this, kept] {
+            return restoreRuns(kept);
+        });
+    }
+    return true;
+}
+
+TaskRecordsClear TaskRecords::keepRuns(const QString& task)
+{
+    TaskRecordsClear kept;
+    std::vector<Summary> moved;
     for (auto each = m_runs.begin(); each != m_runs.end();) {
+        if (!task.isEmpty() && each->run.task != task) {
+            ++each;
+            continue;
+        }
         if (m_live.contains(each->run.id)) {
             ++each;
             continue;
         }
         if (!each->folder.empty()) {
-            std::error_code ignored;
-            std::filesystem::remove_all(each->folder, ignored);
+            if (m_trash == nullptr) {
+                kept.problem = ProblemText::of("trash.move-failed", {each->run.name}).summary;
+                break;
+            }
+            const TrashPut put = m_trash->keepQuiet(pathText(each->folder), QStringLiteral("task-records"),
+                                                    each->run.name, each->run.phone);
+            if (!put.ok()) {
+                kept.problem = put.problem;
+                break;
+            }
+            kept.trashIds.append(put.id);
+        } else {
+            kept.legacy.push_back(each->run);
         }
+        moved.push_back(*each);
         each = m_runs.erase(each);
-        removed = true;
     }
-    if (removed) {
+    if (!kept.ok()) {
+        for (const QString& id : kept.trashIds) {
+            static_cast<void>(m_trash->restore(id));
+        }
+        m_runs.insert(m_runs.end(), std::make_move_iterator(moved.begin()), std::make_move_iterator(moved.end()));
+        std::ranges::stable_sort(m_runs, [](const Summary& left, const Summary& right) {
+            return left.run.startedMs > right.run.startedMs;
+        });
         publish();
+        return TaskRecordsClear{.problem = kept.problem};
     }
-    return removed;
+    publish();
+    return kept;
+}
+
+QString TaskRecords::restoreRuns(const TaskRecordsClear& kept)
+{
+    if (m_trash == nullptr) {
+        return ProblemText::of("trash.restore-gone").summary;
+    }
+    std::vector<Summary> live;
+    for (const Summary& summary : m_runs) {
+        if (m_live.contains(summary.run.id)) {
+            live.push_back(summary);
+        }
+    }
+    for (const QString& id : kept.trashIds) {
+        if (const QString problem = m_trash->restore(id); !problem.isEmpty()) {
+            return problem;
+        }
+    }
+    reload();
+    for (const Summary& summary : live) {
+        if (find(summary.run.id) == nullptr) {
+            m_runs.push_back(summary);
+        }
+        m_live.insert(summary.run.id);
+    }
+    for (const TaskRunRecord& run : kept.legacy) {
+        if (find(run.id) == nullptr) {
+            m_runs.push_back(Summary{.run = run, .folder = {}});
+        }
+    }
+    std::ranges::stable_sort(m_runs, [](const Summary& left, const Summary& right) {
+        return left.run.startedMs > right.run.startedMs;
+    });
+    publish();
+    return {};
 }
 
 void TaskRecords::openRun(const QString& runId)

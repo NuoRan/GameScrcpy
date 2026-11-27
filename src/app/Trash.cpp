@@ -216,6 +216,20 @@ void Trash::setKeepDays(int days)
 TrashPut Trash::keep(const QString& path, const QString& kind, const QString& name,
                      const QString& owner)
 {
+    TrashPut outcome = keepQuiet(path, kind, name, owner);
+    if (outcome.ok()) {
+        if (UndoActions* undo = undoService()) {
+            const QString kept = outcome.id;
+            undo->record(QStringLiteral("delete"), tr("Deleted “%1”").arg(name), [this, kept] {
+                return restore(kept);
+            });
+        }
+    }
+    return outcome;
+}
+
+TrashPut Trash::keepQuiet(const QString& path, const QString& kind, const QString& name, const QString& owner)
+{
     TrashPut outcome;
     const QString clean = QDir::cleanPath(QDir::fromNativeSeparators(path));
     if (clean.isEmpty() || !QFileInfo::exists(clean)) {
@@ -283,12 +297,6 @@ TrashPut Trash::keep(const QString& path, const QString& kind, const QString& na
     setLastProblem({});
     reload();
 
-    if (UndoActions* undo = undoService()) {
-        const QString kept = id;
-        undo->record(QStringLiteral("delete"), tr("Deleted “%1”").arg(name), [this, kept] {
-            return restore(kept);
-        });
-    }
     return outcome;
 }
 
