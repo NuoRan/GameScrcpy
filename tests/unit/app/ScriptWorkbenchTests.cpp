@@ -795,6 +795,49 @@ TEST_CASE("ADR-0091: a task folder's task.ts is its logic entry")
     CHECK(gs::app::logicEntryIn(dir.path()) == QStringLiteral("task.ts"));
 }
 
+TEST_CASE("R12: the opening card ends when no phone is mirroring, and waits while a mirroring phone has not started the logic")
+{
+    const OpeningState plain = openingStateOf(true, true, false, false, {}, false, false);
+    CHECK(plain.done);
+    CHECK(plain.step == OpeningStep::None);
+    CHECK(plain.noPhone);
+
+    const OpeningState waiting = openingStateOf(true, true, false, false, {}, true, true);
+    CHECK_FALSE(waiting.done);
+    CHECK(waiting.step == OpeningStep::Connecting);
+    CHECK_FALSE(waiting.noPhone);
+    CHECK(waiting.phone.isEmpty());
+
+    const OpeningState linked = openingStateOf(true, true, false, true, QStringLiteral("Pixel 8"), true, true);
+    CHECK(linked.done);
+    CHECK(linked.step == OpeningStep::None);
+    CHECK_FALSE(linked.noPhone);
+    CHECK(linked.phone == QStringLiteral("Pixel 8"));
+
+    const OpeningState justLinked = openingStateOf(true, true, false, true, QStringLiteral("Pixel 8"), false, false);
+    CHECK(justLinked.done);
+    CHECK(justLinked.phone == QStringLiteral("Pixel 8"));
+    CHECK_FALSE(justLinked.noPhone);
+
+    CHECK(openingStateOf(true, false, false, false, {}, false, false).step == OpeningStep::Reading);
+    CHECK_FALSE(openingStateOf(true, false, false, false, {}, false, false).done);
+    CHECK(openingStateOf(true, true, true, false, {}, false, false).step == OpeningStep::Compiling);
+    CHECK_FALSE(openingStateOf(true, true, true, false, {}, false, false).done);
+
+    const OpeningState noLogic = openingStateOf(false, false, false, false, {}, false, false);
+    CHECK(noLogic.done);
+    CHECK_FALSE(noLogic.noPhone);
+
+    CHECK(openingStepName(OpeningStep::Reading) == QStringLiteral("reading"));
+    CHECK(openingStepName(OpeningStep::Compiling) == QStringLiteral("compiling"));
+    CHECK(openingStepName(OpeningStep::Connecting) == QStringLiteral("connecting"));
+    CHECK(openingStepName(OpeningStep::None).isEmpty());
+
+    const OpeningState task = openingStateOf(true, true, false, false, {}, false, false);
+    CHECK(task.done);
+    CHECK_FALSE(task.noPhone);
+}
+
 TEST_CASE("R11: a check message is chosen by its code and arguments, so other words for it change nothing")
 {
     ScriptProblem file;

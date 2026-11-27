@@ -379,6 +379,42 @@ QString localizedCheckMessage(const ScriptProblem& problem)
     return ProblemText::of(text, problem.arguments).summary;
 }
 
+OpeningState openingStateOf(bool hasLogic, bool readDone, bool compiling, bool linked, const QString& phoneName,
+                            bool expectsPhone, bool waitForPhone)
+{
+    if (!hasLogic) {
+        return {};
+    }
+    if (!readDone) {
+        return {.step = OpeningStep::Reading, .phone = {}, .done = false, .noPhone = false};
+    }
+    if (compiling) {
+        return {.step = OpeningStep::Compiling, .phone = {}, .done = false, .noPhone = false};
+    }
+    if (linked) {
+        return {.step = OpeningStep::None, .phone = phoneName, .done = true, .noPhone = false};
+    }
+    if (waitForPhone) {
+        return {.step = OpeningStep::Connecting, .phone = {}, .done = false, .noPhone = false};
+    }
+    return {.step = OpeningStep::None, .phone = {}, .done = true, .noPhone = expectsPhone};
+}
+
+QString openingStepName(OpeningStep step)
+{
+    switch (step) {
+    case OpeningStep::Reading:
+        return QStringLiteral("reading");
+    case OpeningStep::Compiling:
+        return QStringLiteral("compiling");
+    case OpeningStep::Connecting:
+        return QStringLiteral("connecting");
+    case OpeningStep::None:
+        break;
+    }
+    return {};
+}
+
 QByteArray profileTsconfig()
 {
     return QByteArray::fromStdString(script::profileTsconfig());

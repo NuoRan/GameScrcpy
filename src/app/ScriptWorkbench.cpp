@@ -974,6 +974,8 @@ void ScriptWorkbench::prepare()
     m_opening.insert(QStringLiteral("index"), m_hasLogic ? 1 : 3);
     m_opening.insert(QStringLiteral("count"), 3);
     m_opening.insert(QStringLiteral("done"), !m_hasLogic);
+    m_opening.insert(QStringLiteral("noPhone"), false);
+    m_opening.insert(QStringLiteral("phone"), QString());
     m_opening.insert(QStringLiteral("name"), m_name);
     m_openingComplete = !m_hasLogic;
     emit openingChanged();
@@ -995,22 +997,26 @@ void ScriptWorkbench::noteOpening()
     if (m_openingComplete) {
         return;
     }
-    const bool reading = !m_readDone && m_hasLogic;
     const bool compiling = checking() || m_types.state() != QProcess::NotRunning;
     const auto running = std::ranges::find_if(m_phoneStates, [this](const LogicPhone& phone) {
         return phone.started && (m_task.isEmpty() ? sameFolder(phone.folder, m_folder) : true);
     });
     const bool linked = running != m_phoneStates.end();
-    const bool connecting = m_hasLogic && m_task.isEmpty() && !linked;
-    const QString step = reading     ? QStringLiteral("reading")
-                         : compiling ? QStringLiteral("compiling")
-                         : connecting ? QStringLiteral("connecting")
-                                      : QString();
-    const QString phone = linked ? running->name : QString();
-    const bool done = step.isEmpty();
-    const int index = reading ? 1 : compiling ? 2 : 3;
+    const bool expectsPhone = m_task.isEmpty() && m_component.isEmpty();
+    const bool waitForPhone =
+        expectsPhone && std::ranges::any_of(m_phoneStates, [this](const LogicPhone& phone) {
+            return sameFolder(phone.folder, m_folder);
+        });
+    const OpeningState state = openingStateOf(m_hasLogic, m_readDone, compiling, linked,
+                                              linked ? running->name : QString(), expectsPhone, waitForPhone);
+    const QString step = openingStepName(state.step);
+    const QString phone = state.phone;
+    const bool done = state.done;
+    const int index = state.done ? 3 : static_cast<int>(state.step);
+    const bool noPhone = state.noPhone;
     if (m_opening.value(QStringLiteral("step")).toString() == step &&
         m_opening.value(QStringLiteral("done")).toBool() == done &&
+        m_opening.value(QStringLiteral("noPhone")).toBool() == noPhone &&
         m_opening.value(QStringLiteral("phone")).toString() == phone &&
         m_opening.value(QStringLiteral("name")).toString() == m_name) {
         return;
@@ -1019,6 +1025,7 @@ void ScriptWorkbench::noteOpening()
     m_opening.insert(QStringLiteral("index"), index);
     m_opening.insert(QStringLiteral("count"), 3);
     m_opening.insert(QStringLiteral("done"), done);
+    m_opening.insert(QStringLiteral("noPhone"), noPhone);
     m_opening.insert(QStringLiteral("phone"), phone);
     m_opening.insert(QStringLiteral("name"), m_name);
     emit openingChanged();
@@ -3120,6 +3127,7 @@ void ScriptWorkbench::setComponent(const QString& ref, bool locked)
 {
     m_component = ref;
     m_locked = locked;
+    noteOpening();
     emit componentChanged();
 }
 
@@ -3146,6 +3154,7 @@ void ScriptWorkbench::setTask(const QString& id)
     }
     m_task = id;
     refreshRun();
+    noteOpening();
     emit runChanged();
 }
 

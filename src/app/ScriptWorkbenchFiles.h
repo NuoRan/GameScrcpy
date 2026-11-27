@@ -114,6 +114,20 @@ struct LogicSnippet {
 [[nodiscard]] LogicSnippet referenceSnippet(const QString& id);
 [[nodiscard]] QString localizedCheckMessage(const ScriptProblem& problem);
 
+enum class OpeningStep : std::uint8_t { None, Reading, Compiling, Connecting };
+
+struct OpeningState {
+    OpeningStep step = OpeningStep::None;
+    QString phone;
+    bool done = true;
+    bool noPhone = false;
+};
+
+[[nodiscard]] OpeningState openingStateOf(bool hasLogic, bool readDone, bool compiling, bool linked,
+                                          const QString& phoneName, bool expectsPhone, bool waitForPhone);
+
+QString openingStepName(OpeningStep step);
+
 enum class LogicWrite : std::uint8_t { Written, Exists, Busy, Failed };
 enum class NewFileWrite : std::uint8_t { Written, Exists, Busy, Failed };
 enum class FileNameMode : std::uint8_t { Code, Any };
