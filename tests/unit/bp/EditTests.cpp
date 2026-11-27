@@ -295,6 +295,33 @@ TEST_CASE("R10: the starter writes the default graph of each kind")
     CHECK(pressed.graphs.front().nodes[2].type == "get.control");
 }
 
+TEST_CASE("R12: the default logic comment keeps an untranslated title in the file and shows it translated")
+{
+    std::shared_ptr<Context> hold = context("controls/holdF.gsbp");
+    const Asset plain = Blueprint::starter(AssetKind::Control, *hold);
+    REQUIRE(plain.graphs.size() == 1);
+    REQUIRE(plain.graphs.front().comments.size() == 1);
+    CHECK(plain.graphs.front().comments.front().title == "Fire · Default logic");
+    CHECK(plain.graphs.front().comments.front().extra["titleKey"] == "starter:defaultLogicTitle");
+    CHECK(plain.graphs.front().comments.front().extra["titleName"] == "Fire");
+
+    KeyLabels translated;
+    translated.texts["starter:defaultLogicTitle"] = "%1 · 默认逻辑";
+    std::shared_ptr<Context> localized = context("controls/holdF.gsbp");
+    localized->labels = &translated;
+    const nlohmann::ordered_json page =
+        Blueprint(std::make_shared<const Asset>(plain), localized).graph("g1", {});
+    REQUIRE(page["comments"].size() == 1);
+    CHECK(page["comments"][0]["title"] == "Fire · 默认逻辑");
+    CHECK(isControlStarter(plain, *localized));
+    CHECK(isControlStarter(parse(writeAsset(plain)), *localized));
+
+    Asset retitled = plain;
+    retitled.graphs.front().comments.front().title = "Mine";
+    CHECK_FALSE(isControlStarter(retitled, *localized));
+    CHECK_FALSE(isControlStarter(retitled, *hold));
+}
+
 TEST_CASE("R11: the starter of each control shape is the same thing the profile does without a blueprint")
 {
     std::shared_ptr<Context> hold = context("controls/holdF.gsbp");

@@ -734,6 +734,21 @@ Ordered Blueprint::graph(std::string_view page, const ViewState& state) const
                          {"dashed", false}});
     }
 
+    std::string commentTitleOf(const Comment& box, const Context& context)
+    {
+        if (box.extra.is_object()) {
+            const std::string titleKey = stringMember(box.extra, "titleKey");
+            const std::string titleName = stringMember(box.extra, "titleName");
+            if (!titleKey.empty() && !titleName.empty()) {
+                const std::string pattern = knownLabel(context, titleKey);
+                if (!pattern.empty()) {
+                    return fill(pattern, titleName, {});
+                }
+            }
+        }
+        return box.title;
+    }
+
     Ordered comments = Ordered::array();
     for (const Comment& box : graph.comments) {
         comments.push_back({{"key", box.id},
@@ -741,7 +756,7 @@ Ordered Blueprint::graph(std::string_view page, const ViewState& state) const
                             {"y", box.y},
                             {"width", box.width},
                             {"height", box.height},
-                            {"title", box.title},
+                            {"title", commentTitleOf(box, context)},
                             {"color", box.color}});
     }
 
