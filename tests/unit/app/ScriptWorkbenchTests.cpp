@@ -917,6 +917,25 @@ TEST_CASE("R12: a rule problem is worded from its template and keeps the compile
     CHECK(kept.detail == QStringLiteral("already here"));
 }
 
+TEST_CASE("R12: a recording with no operations says so rather than reporting a plain run to 0 ms")
+{
+    const QString empty = gs::app::replayNoteOf(0, true, QStringLiteral("aa 2026-11-27"), QStringLiteral("0"));
+    CHECK(empty.contains(QStringLiteral("no operations")));
+    CHECK_FALSE(empty.contains(QStringLiteral("0 ms")));
+
+    const QString emptyFailed = gs::app::replayNoteOf(0, false, QStringLiteral("aa"), QStringLiteral("0"));
+    CHECK(emptyFailed.contains(QStringLiteral("no operations")));
+
+    const QString ran = gs::app::replayNoteOf(12, true, QStringLiteral("aa"), QStringLiteral("1500"));
+    CHECK(ran == QStringLiteral("Ran on aa up to 1500 ms"));
+
+    const QString failed = gs::app::replayNoteOf(-1, false, QStringLiteral("aa"), QStringLiteral("0"));
+    CHECK(failed == QStringLiteral("The logic failed on aa; the console shows why"));
+
+    const QString unknown = gs::app::replayNoteOf(-1, true, QStringLiteral("aa"), QStringLiteral("250"));
+    CHECK(unknown == QStringLiteral("Ran on aa up to 250 ms"));
+}
+
 TEST_CASE("R11: a check message is chosen by its code and arguments, so other words for it change nothing")
 {
     ScriptProblem file;

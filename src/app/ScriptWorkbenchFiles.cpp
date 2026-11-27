@@ -389,6 +389,18 @@ QString localizedCheckMessage(const ScriptProblem& problem)
     return ProblemText::of(text, problem.arguments).summary;
 }
 
+QString replayNoteOf(int operations, bool ok, const QString& name, const QString& ended)
+{
+    if (operations == 0) {
+        return QCoreApplication::translate("ScriptWorkbench",
+                                           "%1 has no operations, so there was nothing for the logic to react to")
+            .arg(name);
+    }
+    return ok ? QCoreApplication::translate("ScriptWorkbench", "Ran on %1 up to %2 ms").arg(name, ended)
+              : QCoreApplication::translate("ScriptWorkbench", "The logic failed on %1; the console shows why")
+                    .arg(name);
+}
+
 void localizeProblem(ScriptProblem& problem)
 {
     const QString english = problem.message;

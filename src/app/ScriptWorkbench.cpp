@@ -2573,9 +2573,9 @@ void ScriptWorkbench::replayFinished()
     emit replayMachines(machines);
     const bool ok = result.value(QStringLiteral("ok")).toBool();
     const QString ended = QString::number(result.value(QStringLiteral("ended")).toDouble());
-    m_replayNote = ok ? tr("Ran on %1 up to %2 ms").arg(m_replayName, ended)
-                      : tr("The logic failed on %1; the console shows why").arg(m_replayName);
-    addConsoleLine(m_replayNote, ok ? log::Level::Info : log::Level::Error);
+    const int operations = result.value(QStringLiteral("operations")).toInt(-1);
+    m_replayNote = replayNoteOf(operations, ok, m_replayName, ended);
+    addConsoleLine(m_replayNote, ok || operations == 0 ? log::Level::Info : log::Level::Error);
     emit replayChanged();
 }
 
