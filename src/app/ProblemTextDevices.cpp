@@ -25,9 +25,17 @@ constexpr Template kDeviceTemplates[] = {
     {"ai.service-stopped", QT_TRANSLATE_NOOP("Problem", "The service stopped with an error"), 0},
     {"trash.item-missing", QT_TRANSLATE_NOOP("Problem", "“%1” is no longer where it was"), 1},
     {"trash.item-in-trash", QT_TRANSLATE_NOOP("Problem", "An item of Recently deleted cannot be deleted again"), 0},
+    {"trash.bad-name", QT_TRANSLATE_NOOP("Problem", "A part of this item has a name the trash cannot keep"), 0},
     {"trash.move-failed", QT_TRANSLATE_NOOP("Problem", "“%1” could not be put in Recently deleted"), 1},
+    {"trash.move-failed-kept",
+     QT_TRANSLATE_NOOP("Problem",
+                       "“%1” was not removed: what already went to Recently deleted stays there, where it can be "
+                       "restored"),
+     1},
     {"trash.restore-gone", QT_TRANSLATE_NOOP("Problem", "This item is no longer in Recently deleted"), 0},
     {"trash.restore-failed", QT_TRANSLATE_NOOP("Problem", "“%1” could not be put back"), 1},
+    {"trash.restore-partly",
+     QT_TRANSLATE_NOOP("Problem", "“%1” came back without %2, which stays in Recently deleted"), 2},
     {"trash.empty-failed", QT_TRANSLATE_NOOP("Problem", "Recently deleted could not be emptied"), 0},
     {"nearby.no-mdns", QT_TRANSLATE_NOOP("Problem", "This Windows cannot look for phones over mDNS, so phones on "
                                                      "the network are found only by their address"), 0},
