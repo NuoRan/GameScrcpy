@@ -478,6 +478,21 @@ std::optional<PinRef> parsePinRef(std::string_view text)
     return PinRef{std::string(text.substr(0, colon)), std::string(text.substr(colon + 1))};
 }
 
+std::string commentTitleOf(const Comment& box, const Context& context)
+{
+    if (box.extra.is_object()) {
+        const std::string titleKey = stringMember(box.extra, "titleKey");
+        const std::string titleName = stringMember(box.extra, "titleName");
+        if (!titleKey.empty() && !titleName.empty()) {
+            const std::string pattern = knownLabel(context, titleKey);
+            if (!pattern.empty()) {
+                return fill(pattern, titleName, {});
+            }
+        }
+    }
+    return box.title;
+}
+
 }
 
 std::string wireKey(const Wire& wire)
@@ -732,21 +747,6 @@ Ordered Blueprint::graph(std::string_view page, const ViewState& state) const
                          {"active", machine != nullptr && machine->wire == key},
                          {"walked", machine != nullptr && machine->walked.contains(key)},
                          {"dashed", false}});
-    }
-
-    std::string commentTitleOf(const Comment& box, const Context& context)
-    {
-        if (box.extra.is_object()) {
-            const std::string titleKey = stringMember(box.extra, "titleKey");
-            const std::string titleName = stringMember(box.extra, "titleName");
-            if (!titleKey.empty() && !titleName.empty()) {
-                const std::string pattern = knownLabel(context, titleKey);
-                if (!pattern.empty()) {
-                    return fill(pattern, titleName, {});
-                }
-            }
-        }
-        return box.title;
     }
 
     Ordered comments = Ordered::array();
