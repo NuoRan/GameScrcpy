@@ -5,6 +5,7 @@
 
 #include <QDateTime>
 #include <QFileSystemWatcher>
+#include <QJsonObject>
 #include <QList>
 #include <QObject>
 #include <QString>
@@ -19,6 +20,7 @@
 #include <filesystem>
 #include <functional>
 #include <optional>
+#include <string_view>
 #include <system_error>
 #include <vector>
 
@@ -156,6 +158,7 @@ public:
     void setExtensionTasks(std::vector<ExtensionTask> tasks);
     Q_INVOKABLE QString copyToMine(const QString& id);
     Q_INVOKABLE bool exportPackage(const QString& id, const QString& fileOrUrl) const;
+    Q_INVOKABLE QVariantMap importTask(const QString& fileOrUrl);
 
     [[nodiscard]] QVariantList examples() const { return m_exampleList; }
     [[nodiscard]] const std::vector<TaskExample>& exampleTasks() const noexcept { return m_examples; }
@@ -176,6 +179,12 @@ private:
     void refreshList();
     void watch();
     void setScanProblem(QString text);
+    [[nodiscard]] QString freeIdIn(const QString& base) const;
+    [[nodiscard]] QString freeName(const QString& wanted) const;
+    [[nodiscard]] QString takeIn(const QString& id, const QString& title, const QJsonObject& settings,
+                                 const std::filesystem::path& staged);
+    [[nodiscard]] QString importFrom(const QString& source, const QJsonObject& settings, const QString& title);
+    [[nodiscard]] QVariantMap failedImport(const char* code) const;
 
     std::filesystem::path m_directory;
     Keep m_keep;

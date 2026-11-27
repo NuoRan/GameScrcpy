@@ -1,10 +1,13 @@
 #include "TaskLibrary.h"
 
 #include "ExtensionExport.h"
+#include "ProblemText.h"
+#include "ProfileLibrary.h"
 #include "ScriptWorkbenchFiles.h"
 #include "TranslateNoop.h"
 
 #include <gs/bp/Asset.h>
+#include <gs/ext/Archive.h>
 #include <gs/platform/AtomicFile.h>
 #include <gs/script/ApiFiles.h>
 
@@ -18,6 +21,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonParseError>
+#include <QTemporaryDir>
 #include <QTime>
 #include <QTimeZone>
 #include <QUrl>
@@ -28,6 +33,7 @@
 #include <iterator>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 
@@ -274,6 +280,92 @@ std::size_t exampleRank(const QString& id)
     return static_cast<std::size_t>(std::distance(kExamples.begin(), known));
 }
 
+bool tooLargeListing(const ext::ArchiveListing& listing)
+{
+    return std::ranges::any_of(listing.problems, [](const ext::Diagnostic& problem) {
+        return problem.code == ext::Code::ArchiveTooLarge || problem.code == ext::Code::ArchiveEntryTooLarge ||
+               problem.code == ext::Code::ArchiveTooManyEntries;
+    });
+}
+
+const char* taskJsonProblem(const QByteArray& bytes, QJsonObject& settings)
+{
+    QJsonParseError parse{};
+    const QJsonDocument document = QJsonDocument::fromJson(bytes, &parse);
+    if (parse.error != QJsonParseError::NoError) {
+        return "task.import-json";
+    }
+    if (!document.isObject()) {
+        return "task.import-not-a-task";
+    }
+    settings = document.object();
+    const QString format = settings.value(QStringLiteral("format")).toString();
+    if (!format.isEmpty() && format != u"gamescrcpy.task") {
+        return "task.import-not-a-task";
+    }
+    const QJsonValue version = settings.value(QStringLiteral("version"));
+    if (version.isDouble() && version.toInt() > 1) {
+        return "task.import-newer";
+    }
+    return nullptr;
+}
+
+const char* folderTaskJson(const std::filesystem::path& folder, QJsonObject& settings)
+{
+    std::string contents;
+    const std::error_code error = platform::readFile(folder / "task.json", kMostTaskBytes, contents);
+    if (error) {
+        if (platform::fileMissing(error)) {
+            return "task.import-not-a-task";
+        }
+        return error == std::errc::file_too_large ? "task.import-too-large" : "task.import-unreadable-json";
+    }
+    return taskJsonProblem(QByteArray(contents.data(), static_cast<qsizetype>(contents.size())), settings);
+}
+
+bool runsSomething(const std::filesystem::path& folder)
+{
+    std::error_code error;
+    return std::filesystem::is_regular_file(folder / "task.ts", error) ||
+           std::filesystem::is_regular_file(folder / "task.gsbp", error);
+}
+
+std::optional<std::filesystem::path> taskFolderIn(const std::filesystem::path& root)
+{
+    std::error_code error;
+    if (std::filesystem::is_regular_file(root / "task.json", error) && !error && runsSomething(root)) {
+        return root;
+    }
+    std::vector<std::filesystem::path> found;
+    for (auto at = std::filesystem::recursive_directory_iterator(root, error);
+         !error && at != std::filesystem::recursive_directory_iterator(); at.increment(error)) {
+        std::error_code kind;
+        if (!at->is_directory(kind) || kind) {
+            continue;
+        }
+        const std::wstring leaf = at->path().filename().wstring();
+        if (leaf.starts_with(L'.')) {
+            at.disable_recursion_pending();
+            continue;
+        }
+        if (!std::filesystem::is_regular_file(at->path() / "task.json", kind) || kind) {
+            continue;
+        }
+        found.push_back(at->path());
+        at.disable_recursion_pending();
+    }
+    if (error || found.size() != 1) {
+        return std::nullopt;
+    }
+    return found.front();
+}
+
+const std::vector<std::string>& notCopied()
+{
+    static const std::vector<std::string> names{"node_modules"};
+    return names;
+}
+
 }
 
 std::vector<TaskParamSpec> taskParamsIn(const QString& code)
@@ -450,6 +542,18 @@ TaskLibrary::TaskLibrary(std::filesystem::path directory, QObject* parent)
     }
     std::error_code ignored;
     std::filesystem::create_directories(m_directory, ignored);
+    std::vector<std::filesystem::path> leftovers;
+    for (std::filesystem::directory_iterator it(m_directory, ignored);
+         !ignored && it != std::filesystem::directory_iterator(); it.increment(ignored)) {
+        std::error_code kind;
+        if (it->is_directory(kind) && it->path().filename().wstring().starts_with(L".import-")) {
+            leftovers.push_back(it->path());
+        }
+    }
+    for (const std::filesystem::path& leftover : leftovers) {
+        std::error_code removed;
+        std::filesystem::remove_all(leftover, removed);
+    }
     m_settle.setInterval(kSettleMs);
     m_settle.setSingleShot(true); // source-rule-allow R9: a debounce; editors write a file in several steps
     connect(&m_settle, &QTimer::timeout, this, &TaskLibrary::reload);
@@ -835,6 +939,162 @@ bool TaskLibrary::exportPackage(const QString& id, const QString& fileOrUrl) con
     return exportTaskPackage(task, *target);
 }
 
+QVariantMap TaskLibrary::failedImport(const char* code) const
+{
+    const ProblemText::Message message = ProblemText::of(code);
+    return {{QStringLiteral("ok"), false},
+            {QStringLiteral("problem"), message.summary},
+            {QStringLiteral("code"), message.code}};
+}
+
+QString TaskLibrary::freeIdIn(const QString& base) const
+{
+    const QString stem = base.isEmpty() ? QStringLiteral("task") : base;
+    std::error_code error;
+    for (int copy = 1;; ++copy) {
+        const QString id = copy == 1 ? stem : stem + u'-' + QString::number(copy);
+        if (!std::filesystem::exists(m_directory / toPath(id), error) && !error) {
+            return id;
+        }
+        error.clear();
+    }
+}
+
+QString TaskLibrary::freeName(const QString& wanted) const
+{
+    const QString base = wanted.trimmed().isEmpty() ? tr("New task") : wanted.trimmed();
+    const auto taken = [this](const QString& candidate) {
+        return std::ranges::any_of(m_entries, [&candidate](const TaskEntry& entry) {
+            return QString::compare(entry.name, candidate, Qt::CaseInsensitive) == 0;
+        });
+    };
+    QString name = base;
+    for (int copy = 2; taken(name); ++copy) {
+        name = base + QStringLiteral(" (%1)").arg(copy);
+    }
+    return name;
+}
+
+QString TaskLibrary::takeIn(const QString& id, const QString& title, const QJsonObject& settings,
+                            const std::filesystem::path& staged)
+{
+    const std::filesystem::path folder = m_directory / toPath(id);
+    std::error_code error;
+    std::filesystem::rename(staged, folder, error);
+    if (error) {
+        return {};
+    }
+    const auto discard = [&folder] {
+        std::error_code ignored;
+        std::filesystem::remove_all(folder, ignored);
+    };
+    QJsonObject written = settings;
+    written.insert(QStringLiteral("name"), title);
+    written.insert(QStringLiteral("format"), QStringLiteral("gamescrcpy.task"));
+    if (!written.contains(QStringLiteral("version"))) {
+        written.insert(QStringLiteral("version"), 1);
+    }
+    written.remove(QStringLiteral("phones"));
+    written.remove(QStringLiteral("lastScheduled"));
+    written.remove(QStringLiteral("example"));
+    if (platform::writeFileAtomically(folder / "task.json",
+                                      QJsonDocument(written).toJson(QJsonDocument::Indented).toStdString())) {
+        discard();
+        return {};
+    }
+    std::error_code kind;
+    if (entryIn(pathText(folder)) == entryName() &&
+        !std::filesystem::is_regular_file(folder / "tsconfig.json", kind) && !kind &&
+        platform::writeFileAtomically(folder / "tsconfig.json", script::profileTsconfig())) {
+        discard();
+        return {};
+    }
+    emit taskCreated(id);
+    reload();
+    return id;
+}
+
+QString TaskLibrary::importFrom(const QString& source, const QJsonObject& settings, const QString& title)
+{
+    const std::filesystem::path from = toPath(source);
+    const ext::ArchiveListing listing = ext::inspectDirectory(from, {}, notCopied());
+    if (!listing.ok()) {
+        return {};
+    }
+    const QString id = freeIdIn(idFor(title));
+    const std::filesystem::path staging = m_directory / toPath(QStringLiteral(".import-") + id);
+    std::error_code error;
+    std::filesystem::remove_all(staging, error);
+    for (const ext::ArchiveEntry& file : listing.files) {
+        const std::filesystem::path relative = toPath(QString::fromStdString(file.path));
+        std::filesystem::create_directories((staging / relative).parent_path(), error);
+        if (!error) {
+            std::filesystem::copy_file(from / relative, staging / relative, error);
+        }
+        if (error) {
+            std::error_code ignored;
+            std::filesystem::remove_all(staging, ignored);
+            return {};
+        }
+    }
+    const QString made = takeIn(id, title, settings, staging);
+    if (made.isEmpty()) {
+        std::error_code ignored;
+        std::filesystem::remove_all(staging, ignored);
+    }
+    return made;
+}
+
+QVariantMap TaskLibrary::importTask(const QString& fileOrUrl)
+{
+    const QUrl url(fileOrUrl);
+    const QString local = url.isLocalFile() ? url.toLocalFile() : fileOrUrl;
+    const QFileInfo info(local);
+    if (local.isEmpty() || !info.exists()) {
+        return failedImport("task.import-unreadable");
+    }
+    const QString stem = info.isDir() ? info.fileName() : info.completeBaseName();
+    QString source = local;
+    std::optional<QTemporaryDir> unpacked;
+    if (!info.isDir()) {
+        const ext::ArchiveListing listing = ext::inspectArchive(toPath(local));
+        if (!listing.ok()) {
+            return failedImport(tooLargeListing(listing) ? "task.import-too-large" : "task.import-unsupported");
+        }
+        unpacked.emplace();
+        if (!unpacked->isValid() ||
+            !ext::extractArchive(toPath(local), toPath(unpacked->path())).empty()) {
+            return failedImport("task.import-unsupported");
+        }
+        const std::optional<std::filesystem::path> found = taskFolderIn(toPath(unpacked->path()));
+        if (!found) {
+            return failedImport("task.import-not-a-task");
+        }
+        source = pathText(*found);
+    }
+    QJsonObject settings;
+    if (const char* problem = folderTaskJson(toPath(source), settings)) {
+        return failedImport(problem);
+    }
+    if (!runsSomething(toPath(source))) {
+        return failedImport("task.import-no-logic");
+    }
+    const QString title = freeName(settings.value(QStringLiteral("name")).toString(stem));
+    const QString id = importFrom(source, settings, title);
+    if (id.isEmpty()) {
+        return failedImport("task.import-failed");
+    }
+    QVariantMap result{{QStringLiteral("ok"), true}, {QStringLiteral("id"), id}, {QStringLiteral("name"), title}};
+    const QString profile = settings.value(QStringLiteral("profile")).toString();
+    const ProfileLibrary* profiles = ProfileLibrary::instance();
+    if (!profile.isEmpty() && profiles != nullptr && profiles->profile(profile) == nullptr) {
+        const ProblemText::Message message = ProblemText::of("task.import-profile-missing", {profile});
+        result.insert(QStringLiteral("warning"), message.summary);
+        result.insert(QStringLiteral("warningCode"), message.code);
+    }
+    return result;
+}
+
 void TaskLibrary::reveal(const QString& id) const
 {
     if (const TaskEntry* entry = find(id)) {
@@ -905,6 +1165,9 @@ void TaskLibrary::reload()
          !error && it != std::filesystem::directory_iterator(); it.increment(error)) {
         std::error_code kind;
         if (!it->is_directory(kind)) {
+            continue;
+        }
+        if (it->path().filename().wstring().starts_with(L'.')) {
             continue;
         }
         const std::filesystem::path folder = it->path();
