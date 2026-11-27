@@ -1138,7 +1138,7 @@ McpDraftResult McpDrafts::apply(const QString& client, const QString& target, Dr
             return result;
         }
         record.existedBefore = present;
-        if (present && record.existsAfter) {
+        if (present) {
             const std::optional<QByteArray> previous = readAll(destination, kMostCopiedFileBytes);
             if (!previous) {
                 result.code = QStringLiteral("GS-MCP-010");

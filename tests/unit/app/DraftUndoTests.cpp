@@ -132,6 +132,31 @@ TEST_CASE("R12: undoing an applied draft says nothing went back when a file chan
     CHECK(readBytes(made / "profile.json") == "someone else wrote this\n");
 }
 
+TEST_CASE("R12: a file the draft takes away comes back byte for byte when the change is undone")
+{
+    Setup setup;
+    const fs::path made = setup.make("shooter");
+    const std::map<std::string, std::string> before = snapshotOf(made);
+
+    McpDraftResult opened;
+    const fs::path draft = setup.drafts.open(kClient, QStringLiteral("profile:shooter"), opened);
+    REQUIRE(opened.ok());
+    REQUIRE_FALSE(draft.empty());
+    std::error_code removed;
+    fs::remove(draft / "logic.ts", removed);
+    REQUIRE_FALSE(removed);
+
+    DraftUndo undo;
+    const McpDraftResult applied = setup.drafts.apply(kClient, QStringLiteral("profile:shooter"), &undo);
+    CAPTURE(applied.problem.toStdString());
+    REQUIRE(applied.ok());
+    CHECK_FALSE(fs::exists(made / "logic.ts"));
+
+    CHECK(gs::app::draftRestore(undo).isEmpty());
+    CHECK(snapshotOf(made) == before);
+    CHECK(readBytes(made / "logic.ts") == before.at("logic.ts"));
+}
+
 TEST_CASE("R12: the AI draft store keeps the undo of what it applied, and gives it back once")
 {
     Setup setup;
