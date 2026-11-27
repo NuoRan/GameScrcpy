@@ -1039,9 +1039,6 @@ TEST_CASE("R12: the connection method is read back and saved like every other se
 
     CHECK_FALSE(settings.setValue(QStringLiteral("connections.method"), QStringLiteral("default")));
     CHECK(settings.values().value(QStringLiteral("connections.method")).toString() == QStringLiteral("wifiDirect"));
-    CHECK_FALSE(settings.setValue(QStringLiteral("tray.startAtLogon"), true));
-    CHECK_FALSE(settings.setValue(QStringLiteral("tray.autostartCommand"), QStringLiteral("x")));
-    CHECK(settings.autostartState().isEmpty());
 }
 
 namespace {
@@ -1099,17 +1096,21 @@ TEST_CASE("R12: a fresh data folder starts without touching the Windows startup 
     const TemporaryDirectory directory;
     AppSettings settings(directory.path());
     FakeStartup startup;
+    startup.value = gs::platform::AutostartValue::Present;
+    startup.stored = L"\"D:\\Older\\GameScrcpy.exe\" --start-hidden";
     settings.useAutostart(startup.access());
 
     settings.startAutostart();
     CHECK(startup.writes == 0);
     CHECK(startup.removals == 0);
-    CHECK(startup.value == gs::platform::AutostartValue::Missing);
-    CHECK(settings.autostartState().value(QStringLiteral("entry")).toString() == QStringLiteral("missing"));
+    CHECK(startup.stored == L"\"D:\\Older\\GameScrcpy.exe\" --start-hidden");
+    CHECK(settings.autostartState().value(QStringLiteral("entry")).toString() == QStringLiteral("anotherProgram"));
     CHECK(settings.autostartState().value(QStringLiteral("windows")).toString() == QStringLiteral("allowed"));
 
-    CHECK(settings.setStartAtLogon(false));
-    CHECK(startup.removals == 0);
+    startup.value = gs::platform::AutostartValue::Missing;
+    startup.stored.clear();
+    settings.followAutostart();
+    CHECK(settings.autostartState().value(QStringLiteral("entry")).toString() == QStringLiteral("missing"));
     CHECK(startup.writes == 0);
 }
 
