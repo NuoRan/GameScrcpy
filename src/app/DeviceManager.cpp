@@ -13403,8 +13403,12 @@ bool DeviceManager::isBoxRow(const Row& row) noexcept
 
 bool DeviceManager::listedByAdb(const Row& row) noexcept
 {
-    return row.listed && row.demo == nullptr && !row.aoaOnly && row.capture == nullptr && !isBoxRow(row) &&
-           !row.transported;
+    return gs::app::listedByAdb(RowSources{.listed = row.listed,
+                                           .demo = row.demo != nullptr,
+                                           .aoaOnly = row.aoaOnly,
+                                           .capture = row.capture != nullptr,
+                                           .provided = isBoxRow(row),
+                                           .transported = row.transported.has_value()});
 }
 
 bool DeviceManager::noPictureOf(const Row& row) noexcept

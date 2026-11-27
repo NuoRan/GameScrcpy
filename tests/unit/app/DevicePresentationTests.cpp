@@ -1,10 +1,13 @@
 #include "DevicePresentation.h"
 
+#include "ConnectionFlow.h"
+
 #include <doctest/doctest.h>
 
 #include <optional>
 
 using gs::adb::DeviceState;
+using gs::app::ConnectionStage;
 using gs::app::DevicePresentation;
 using gs::app::DeviceReach;
 using gs::session::FailureKind;
@@ -96,6 +99,38 @@ TEST_CASE("a phone adb lists but cannot use shows adb's state instead of not det
     const DevicePresentation offline = DevicePresentation::of(
         SessionPhase::Idle, std::nullopt, gs::app::shownReach(DeviceReach::Offline, true), DeviceState::Offline);
     CHECK(offline.tone == Tone::Bad);
+}
+
+TEST_CASE("R12: only a row adb lists as a phone counts as listed, not a demo, capture, AOA or extension row")
+{
+    CHECK(gs::app::listedByAdb(gs::app::RowSources{.listed = true}));
+    CHECK_FALSE(gs::app::listedByAdb(gs::app::RowSources{.listed = false}));
+    CHECK_FALSE(gs::app::listedByAdb(gs::app::RowSources{.listed = true, .demo = true}));
+    CHECK_FALSE(gs::app::listedByAdb(gs::app::RowSources{.listed = true, .aoaOnly = true}));
+    CHECK_FALSE(gs::app::listedByAdb(gs::app::RowSources{.listed = true, .capture = true}));
+    CHECK_FALSE(gs::app::listedByAdb(gs::app::RowSources{.listed = true, .provided = true}));
+    CHECK_FALSE(gs::app::listedByAdb(gs::app::RowSources{.listed = true, .transported = true}));
+    CHECK_FALSE(gs::app::listedByAdb(gs::app::RowSources{.listed = true, .demo = true, .capture = true}));
+}
+
+TEST_CASE("R12: an unauthorized phone that adb still lists waits for the tap that allows this computer")
+{
+    const ConnectionStage waiting = ConnectionStage::of(SessionPhase::Idle, std::nullopt,
+                                                        gs::app::shownReach(DeviceReach::Offline, true),
+                                                        DeviceState::Unauthorized, false);
+    REQUIRE_FALSE(waiting.empty());
+    CHECK(waiting.step == 0);
+    CHECK(waiting.waiting);
+    CHECK_FALSE(waiting.done);
+    CHECK_FALSE(waiting.failed);
+    CHECK(waiting.text == ConnectionStage::of(SessionPhase::Idle, std::nullopt, DeviceReach::Online,
+                                              DeviceState::Unauthorized, false)
+                              .text);
+
+    const ConnectionStage gone = ConnectionStage::of(SessionPhase::Idle, std::nullopt,
+                                                     gs::app::shownReach(DeviceReach::Offline, false),
+                                                     DeviceState::Unauthorized, false);
+    CHECK(gone.empty());
 }
 
 TEST_CASE("a phone seen only over AOA is ready with its driver, asks for it without one, and follows its session "
