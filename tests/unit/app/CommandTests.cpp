@@ -659,7 +659,7 @@ TEST_CASE("R12: restoring one group of shortcuts restores only that group and ca
     FakeHost host;
     Commands commands(host);
     gs::app::UndoActions undo;
-    REQUIRE(commands.setShortcut(QStringLiteral("device.fullscreen"), QStringLiteral("Ctrl+K")).isEmpty());
+    REQUIRE(commands.setShortcut(QStringLiteral("device.fullscreen"), QStringLiteral("Ctrl+Alt+F12")).isEmpty());
     REQUIRE(commands.setShortcut(QStringLiteral("settings.search"), QStringLiteral("F10")).isEmpty());
     CHECK(commands.groupCustomized(true));
     CHECK(commands.groupCustomized(false));
@@ -674,7 +674,7 @@ TEST_CASE("R12: restoring one group of shortcuts restores only that group and ca
     const QString id = restored.value(QStringLiteral("id")).toString();
     REQUIRE_FALSE(id.isEmpty());
     CHECK(undo.undo(id).isEmpty());
-    CHECK(commands.shortcutText(QStringLiteral("device.fullscreen")) == QStringLiteral("Ctrl K"));
+    CHECK(commands.shortcutText(QStringLiteral("device.fullscreen")) == QStringLiteral("Ctrl Alt F12"));
     CHECK(commands.shortcutText(QStringLiteral("settings.search")) == QStringLiteral("F10"));
 }
 
