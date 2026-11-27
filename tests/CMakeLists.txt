@@ -1163,6 +1163,12 @@ if(GS_BUILD_APP)
                 "AmbientBackdrop::test_theShaderPaintsWhatTheAlgorithmWorksOut")
     set_tests_properties(gs_backdrop_shader PROPERTIES TIMEOUT 300 RESOURCE_LOCK gpu_window
         ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
+    add_test(NAME gs_frost_blur
+        COMMAND gs_controls_tests -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}"
+                "Frost::test_aSharpEdgeBehindTheGlassIsBlurred" "Frost::test_theGlassFollowsWhenAnAncestorMoves"
+                "Frost::test_whatIsBehindAPopupSurfaceCannotBeRead")
+    set_tests_properties(gs_frost_blur PROPERTIES TIMEOUT 300 RESOURCE_LOCK gpu_window
+        ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
     add_executable(gs_tour_tests ui/tours/ToursTests.cpp ui/tours/tst_tour_overlay.qml
                                  ui/tours/tst_tour_menu.qml)

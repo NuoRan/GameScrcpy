@@ -23,6 +23,7 @@ Window {
 
         objectName: "mainAmbience"
         z: -1
+        frostSource: true
         anchors.fill: parent
     }
 

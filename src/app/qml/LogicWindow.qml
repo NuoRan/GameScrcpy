@@ -68,6 +68,7 @@ Window {
         objectName: "logicAmbience"
         z: -1
         anchors.fill: parent
+        frostSource: true
     }
 
     WindowChrome {

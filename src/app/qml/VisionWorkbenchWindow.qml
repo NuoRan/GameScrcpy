@@ -387,6 +387,7 @@ Window {
     AmbientBackdrop {
         z: -1
         anchors.fill: parent
+        frostSource: true
     }
 
     Connections {

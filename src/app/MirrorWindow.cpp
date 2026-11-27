@@ -366,6 +366,7 @@ void MirrorWindow::attachOverlay(QQmlEngine& engine)
     overlay->setProperty("cropBox", m_cropBox);
     overlay->setProperty("cropEditing", m_cropEditing);
     overlay->setProperty("extensionNotice", m_extensionNotice);
+    overlay->setProperty("pictureItem", QVariant::fromValue<QObject*>(m_video));
     m_overlay = overlay;
     connect(overlay, SIGNAL(pinnedBarHeightChanged()), this, SLOT(followPinnedBar()));
     connect(overlay, SIGNAL(editingMetricsChanged()), this, SLOT(followEditingMetrics()));

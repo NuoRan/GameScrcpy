@@ -3,7 +3,7 @@
 
 find_package(Qt6 6.12 REQUIRED COMPONENTS ShaderTools)
 
-set_source_files_properties(ModalStack.qml Frost.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(ModalStack.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 qt_add_library(gs_ui_controls STATIC)
 qt_add_qml_module(gs_ui_controls
@@ -13,6 +13,10 @@ qt_add_qml_module(gs_ui_controls
     SOURCES
         BackdropClock.cpp
         BackdropClock.h
+        FrostSource.cpp
+        FrostSource.h
+        MappedRect.cpp
+        MappedRect.h
         SelectModel.cpp
         SelectModel.h
     QML_FILES
@@ -34,7 +38,6 @@ qt_add_qml_module(gs_ui_controls
         FilterChip.qml
         FloatingToolbar.qml
         FocusRing.qml
-        Frost.qml
         Frosted.qml
         GlassPanel.qml
         Glint.qml

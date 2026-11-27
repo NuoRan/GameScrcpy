@@ -89,6 +89,7 @@ Item {
     readonly property int logicHeight: editingTop + Theme.size.workbenchCenterHeight + Theme.size.workbenchBottom
                                        + 3 * Theme.size.workbenchGap
     property rect pictureRect
+    property Item pictureItem: null
     property bool firstRun: !AppSettings.mirrorToolbarHintShown
     readonly property string capsuleMode: AppSettings.values["display.statusCapsule"]
     readonly property bool capsuleShown: capsuleMode === "always"
@@ -719,6 +720,11 @@ Item {
         width: parent ? parent.width : 0
         height: parent ? parent.height : 0
         visible: overlay.editing || overlay.noPicture
+        frostSource: true
+    }
+
+    FrostSource {
+        item: overlay.pictureItem
     }
 
     Timer {

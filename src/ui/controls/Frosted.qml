@@ -8,45 +8,90 @@ Item {
     property real radius: 0
     property real blur: Theme.glass.thickBlur
     property real saturation: Theme.glass.thickSaturation
-    property Item behind: Frost.holders.length >= 0 ? Frost.itemFor(frosted.Window.window) : null
-    readonly property bool active: !Theme.reducedTransparency && frosted.behind !== null && frosted.visible
+    readonly property real strength: Math.min(1, frosted.blur / 32)
+    readonly property real reach: Math.ceil(effect.blurMax * frosted.strength)
+    readonly property bool active: !Theme.reducedTransparency && sources.items.length > 0 && frosted.visible
                                    && frosted.width > 0 && frosted.height > 0
-    readonly property rect area: frosted.active ? frosted.areaOf(frosted.x, frosted.y, frosted.width, frosted.height)
-                                                : Qt.rect(0, 0, 0, 0)
 
-    function areaOf(left: real, top: real, wide: real, high: real): rect {
-        return frosted.parent !== null ? frosted.parent.mapToItem(frosted.behind, left, top, wide, high)
-                                       : Qt.rect(0, 0, 0, 0)
-    }
+    FrostSources {
+        id: sources
 
-    ShaderEffectSource {
-        id: grab
-
-        width: frosted.width
-        height: frosted.height
-        visible: false
-        live: frosted.active
-        sourceItem: frosted.active ? frosted.behind : null
-        sourceRect: frosted.area
+        item: frosted
     }
 
     Rectangle {
+        objectName: "frostBase"
+        anchors.fill: parent
+        visible: frosted.active
+        radius: frosted.radius
+        color: frosted.Window.window !== null ? frosted.Window.window.color : Theme.glass.base
+    }
+
+    Item {
+        id: grabs
+
+        x: -frosted.reach
+        y: -frosted.reach
+        width: frosted.width + 2 * frosted.reach
+        height: frosted.height + 2 * frosted.reach
+        visible: false
+
+        Repeater {
+            model: frosted.active ? sources.items : []
+
+            ShaderEffectSource {
+                id: grab
+
+                required property Item modelData
+
+                objectName: "frostGrab"
+                anchors.fill: parent
+                sourceItem: grab.modelData
+                sourceRect: placement.rect
+                live: true
+
+                MappedRect {
+                    id: placement
+
+                    item: frosted
+                    to: grab.modelData
+                    margin: frosted.reach
+                }
+            }
+        }
+    }
+
+    Item {
         id: shape
 
-        width: frosted.width
-        height: frosted.height
-        radius: frosted.radius
+        width: grabs.width
+        height: grabs.height
         visible: false
         layer.enabled: frosted.active
+
+        Rectangle {
+            x: frosted.reach
+            y: frosted.reach
+            width: frosted.width
+            height: frosted.height
+            radius: frosted.radius
+        }
     }
 
     MultiEffect {
-        anchors.fill: parent
+        id: effect
+
+        objectName: "frostBlur"
+        x: grabs.x
+        y: grabs.y
+        width: grabs.width
+        height: grabs.height
         visible: frosted.active
-        source: grab
+        source: grabs
+        autoPaddingEnabled: false
         blurEnabled: true
         blurMax: 64
-        blur: Math.min(1, frosted.blur / 32)
+        blur: frosted.strength
         saturation: frosted.saturation - 1
         maskEnabled: true
         maskSource: shape

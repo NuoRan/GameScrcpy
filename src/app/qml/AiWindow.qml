@@ -92,6 +92,7 @@ Window {
         objectName: "aiAmbience"
         z: -1
         anchors.fill: parent
+        frostSource: true
     }
 
     WindowChrome {

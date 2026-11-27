@@ -112,6 +112,7 @@ Item {
     AmbientBackdrop {
         objectName: "gridAmbience"
         anchors.fill: parent
+        frostSource: true
     }
 
     TitleBar {
