@@ -1252,6 +1252,7 @@ DeviceFacts DeviceManager::factsOf(const Row& row) const
     facts.systemPanel = panelReachOf(row) == PanelReach::Ready;
     facts.screenshot = screenshotPossible(screenshotChannelOf(row));
     facts.reboot = filesOnline(row);
+    facts.canForget = forgottenRecordOf(row).has_value();
     if (const CaptureFeed* feed = pictureFeedOf(row); feed != nullptr) {
         facts.audio = streaming(row) && feed->sound();
     }
@@ -5778,19 +5779,14 @@ QVariantList DeviceManager::applyProfile(const QStringList& serials, const QStri
     return results;
 }
 
-QString DeviceManager::forgetPhone(const QString& serial)
+std::optional<ForgottenPhone> DeviceManager::forgottenRecordOf(const Row& row) const
 {
-    const int index = indexOf(serial);
-    if (index < 0) {
-        return {};
-    }
-    const Row& row = m_rows[static_cast<std::size_t>(index)];
     if (row.demo != nullptr || row.capture != nullptr || row.provided || row.transported) {
-        return {};
+        return std::nullopt;
     }
     const QString identity = identityOf(row);
-    const QString aoaSerial = aoaSerialOf(serial);
-    const QStringList candidates{identity, serial, aoaSerial, row.usbSerial};
+    const QString aoaSerial = aoaSerialOf(row.serial);
+    const QStringList candidates{identity, row.serial, aoaSerial, row.usbSerial};
     ForgottenPhone record{.deviceId = identity};
     for (const auto& [key, device] : m_settings.devices()) {
         const QString id = QString::fromStdString(key);
@@ -5814,14 +5810,29 @@ QString DeviceManager::forgetPhone(const QString& serial)
         break;
     }
     if (record.keys.isEmpty() && !record.recent) {
+        return std::nullopt;
+    }
+    return record;
+}
+
+QString DeviceManager::forgetPhone(const QString& serial)
+{
+    const int index = indexOf(serial);
+    if (index < 0) {
         return {};
     }
-    const QString recentAddress = record.recentAddress;
-    const QStringList stored = record.keys;
-    if (!identity.isEmpty() && m_settings.lastPhone() == identity) {
-        record.wasLastPhone = identity;
+    const Row& row = m_rows[static_cast<std::size_t>(index)];
+    std::optional<ForgottenPhone> collected = forgottenRecordOf(row);
+    if (!collected) {
+        return {};
     }
-    const QString token = m_forgotten.add(std::move(record));
+    const QString identity = collected->deviceId;
+    const QString recentAddress = collected->recentAddress;
+    const QStringList stored = collected->keys;
+    if (!identity.isEmpty() && m_settings.lastPhone() == identity) {
+        collected->wasLastPhone = identity;
+    }
+    const QString token = m_forgotten.add(std::move(*collected));
     for (const QString& key : stored) {
         m_settings.setDevice(key.toStdString(), settings::DeviceSettings{});
     }

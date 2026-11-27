@@ -188,6 +188,11 @@ void AppCommandHost::requestReboot(const QString& serial, int mode)
     m_devices.requestReboot(serial, mode);
 }
 
+void AppCommandHost::forgetPhone(const QString& serial)
+{
+    static_cast<void>(m_devices.forgetPhone(serial));
+}
+
 void AppCommandHost::fitGrid()
 {
     m_devices.fitGrid();

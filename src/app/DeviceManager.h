@@ -888,6 +888,7 @@ private:
     void rowChanged(int index);
     void publishCounts();
     [[nodiscard]] QString identityOf(const Row& row) const;
+    [[nodiscard]] std::optional<ForgottenPhone> forgottenRecordOf(const Row& row) const;
     [[nodiscard]] bool carded(const Row& row) const;
     [[nodiscard]] ConnectionStage connectionStageOf(const Row& row) const;
     [[nodiscard]] std::vector<FixAction> fixActionsOf(const Row& row) const;
