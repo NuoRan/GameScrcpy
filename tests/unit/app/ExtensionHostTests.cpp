@@ -4,6 +4,8 @@
 #include "NativeExtensions.h"
 #include "SettingsCatalog.h"
 #include "ThemeTokens.h"
+#include "Trash.h"
+#include "UndoActions.h"
 
 #include "unit/ext/TestFiles.h"
 
@@ -410,6 +412,43 @@ TEST_CASE("R12: an extension upgrade retires the native module before it is repl
     CHECK(oldStillLoadedWhileRetiring);
     CHECK(newLoadedWhenRetired);
     CHECK(host.native()->loaded("gamescrcpy.native"));
+}
+
+TEST_CASE("R12: an uninstall that cannot move the folder starts the native module again and says the extension is still "
+          "installed")
+{
+    const Fixture fixture;
+    const fs::path folder = fixture.user / "alice.native/1.0.0";
+    writeFile(folder / "manifest.json",
+              R"({"schemaVersion": 1, "id": "alice.native", "version": "1.0.0", "name": "Native", "license": "MIT",
+                  "requires": {"native": "^2.0"},
+                  "contributes": {"native": {"dll": "native.dll", "nodes": [{"name": "add", "returns": "number"}]}}})");
+    REQUIRE(fs::copy_file(fs::path(GS_TEST_NATIVE_DLL), folder / "native.dll"));
+    AppSettings settings(fixture.data);
+    ExtensionHost host(settings, {.user = fixture.user, .data = fixture.data});
+    host.setScanner([](std::string_view, std::string_view) { return gs::ext::ScanVerdict::Clean; });
+    host.start(false);
+    REQUIRE(host.setEnabled("alice.native", true));
+    INFO(listed(host.problems()));
+    REQUIRE(host.native()->loaded("alice.native"));
+
+    QStringList order;
+    QObject::connect(&host, &ExtensionHost::nativeRetiring, [&order](const QString& id) {
+        order.append(QStringLiteral("retiring %1").arg(id));
+    });
+    QObject::connect(&host, &ExtensionHost::nativeRetired, [&order] { order.append(QStringLiteral("retired")); });
+
+    gs::app::UndoActions undo;
+    gs::app::Trash trash(fixture.data / "trash", gs::app::Trash::kDefaultKeepDays, &undo);
+    trash.setMover([](const fs::path&, const fs::path&, std::error_code& error) {
+        error = std::make_error_code(std::errc::permission_denied);
+        return false;
+    });
+    CHECK_FALSE(host.uninstall("alice.native", gs::ext::Version{.major = 1}));
+    CHECK(order == QStringList{QStringLiteral("retiring alice.native"), QStringLiteral("retired")});
+    CHECK(host.native()->loaded("alice.native"));
+    CHECK(activeVersion(host, "alice.native", "1.0.0"));
+    CHECK(fs::exists(folder / "manifest.json"));
 }
 
 TEST_CASE("every permission an extension can ask for is shown by its own title rather than its name")

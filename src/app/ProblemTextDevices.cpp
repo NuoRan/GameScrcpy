@@ -34,6 +34,8 @@ constexpr Template kDeviceTemplates[] = {
      1},
     {"trash.restore-gone", QT_TRANSLATE_NOOP("Problem", "This item is no longer in Recently deleted"), 0},
     {"trash.restore-failed", QT_TRANSLATE_NOOP("Problem", "“%1” could not be put back"), 1},
+    {"trash.restore-blocked",
+     QT_TRANSLATE_NOOP("Problem", "“%1” was not put back; %2 stays in Recently deleted"), 2},
     {"trash.restore-partly",
      QT_TRANSLATE_NOOP("Problem", "“%1” came back without %2, which stays in Recently deleted"), 2},
     {"trash.empty-failed", QT_TRANSLATE_NOOP("Problem", "Recently deleted could not be emptied"), 0},

@@ -135,6 +135,11 @@ QString freeNeighbour(const QString& path)
     return {};
 }
 
+bool moveIntoPlace(const std::filesystem::path& from, const std::filesystem::path& to, std::error_code& error)
+{
+    return moveAcrossVolumes(from, to, error);
+}
+
 void TrashModel::reset(std::vector<TrashEntry> entries)
 {
     beginResetModel();
@@ -487,8 +492,12 @@ TrashRestore Trash::restoreTraced(const QString& id)
     for (auto each = left.begin(); each != left.end(); ++each) {
         names.append(each.key());
     }
-    if (!hasPayload || std::filesystem::exists(payload)) {
+    const bool payloadBack = hasPayload && std::filesystem::exists(payload);
+    if (names.isEmpty()) {
         return {ProblemText::of("trash.restore-failed", {name}).summary, names};
+    }
+    if (payloadBack) {
+        return {ProblemText::of("trash.restore-blocked", {name, names.join(u", ")}).summary, names};
     }
     return {ProblemText::of("trash.restore-partly", {name, names.join(u", ")}).summary, names};
 }

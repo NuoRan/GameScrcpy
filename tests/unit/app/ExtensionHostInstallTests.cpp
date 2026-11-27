@@ -18,6 +18,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <filesystem>

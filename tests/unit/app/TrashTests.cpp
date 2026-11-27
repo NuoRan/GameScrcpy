@@ -1,3 +1,4 @@
+#include "ProblemText.h"
 #include "Trash.h"
 #include "TaskLibrary.h"
 #include "UndoActions.h"
@@ -327,4 +328,129 @@ TEST_CASE("R12: restoring an item that is no longer in the trash says so")
     const QDir root(directory.path());
     Trash trash(pathOf(root.filePath(QStringLiteral("trash"))));
     CHECK_FALSE(trash.restore(QStringLiteral("profile-20260101-000000-1")).isEmpty());
+}
+
+TEST_CASE("R12: an item whose part cannot be moved in is put back whole, and the caller is told nothing was removed")
+{
+    const Application application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    const QDir root(directory.path());
+    const QString folder = makeFolder(root, QStringLiteral("Extension"));
+    const QString store = QDir(root.filePath(QStringLiteral("store"))).absolutePath();
+    REQUIRE(QDir().mkpath(store));
+    QFile kept(QDir(store).filePath(QStringLiteral("data.json")));
+    REQUIRE(kept.open(QIODevice::WriteOnly));
+    kept.write("{}");
+    kept.close();
+
+    Trash trash(pathOf(root.filePath(QStringLiteral("trash"))));
+    bool blocked = false;
+    trash.setMover([&blocked](const fs::path& from, const fs::path& to, std::error_code& error) {
+        if (!blocked && from.filename() == L"store") {
+            blocked = true;
+            error = std::make_error_code(std::errc::permission_denied);
+            return false;
+        }
+        return gs::app::moveIntoPlace(from, to, error);
+    });
+    const auto put = trash.keep(folder, QStringLiteral("extension"), QStringLiteral("Extension"),
+                                QStringLiteral("alice.extension"), QJsonObject{}, false,
+                                {{QStringLiteral("store"), store}});
+    CHECK(blocked);
+    CHECK_FALSE(put.ok());
+    CHECK(put.problem == gs::app::ProblemText::of("trash.move-failed", {QStringLiteral("Extension")}).summary);
+    CHECK(trash.lastProblem() == put.problem);
+    CHECK(trash.count() == 0);
+    CHECK(QFileInfo::exists(QDir(folder).filePath(QStringLiteral("profile.json"))));
+    CHECK(QFileInfo::exists(QDir(store).filePath(QStringLiteral("data.json"))));
+}
+
+TEST_CASE("R12: an item that cannot be moved in nor put back stays in the trash as one entry, and the caller is told it "
+          "was not removed")
+{
+    const Application application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    const QDir root(directory.path());
+    const QString folder = makeFolder(root, QStringLiteral("Extension"));
+    const QString store = QDir(root.filePath(QStringLiteral("store"))).absolutePath();
+    REQUIRE(QDir().mkpath(store));
+    QFile kept(QDir(store).filePath(QStringLiteral("data.json")));
+    REQUIRE(kept.open(QIODevice::WriteOnly));
+    kept.write("{}");
+    kept.close();
+
+    Trash trash(pathOf(root.filePath(QStringLiteral("trash"))));
+    bool partBlocked = false;
+    trash.setMover([&partBlocked](const fs::path& from, const fs::path& to, std::error_code& error) {
+        const bool intoTrash = from.filename() == L"store";
+        const bool outOfTrash = from.filename() == L"item";
+        if (intoTrash || outOfTrash) {
+            partBlocked = true;
+            error = std::make_error_code(std::errc::permission_denied);
+            return false;
+        }
+        return gs::app::moveIntoPlace(from, to, error);
+    });
+    const auto put = trash.keep(folder, QStringLiteral("extension"), QStringLiteral("Extension"),
+                                QStringLiteral("alice.extension"), QJsonObject{}, false,
+                                {{QStringLiteral("store"), store}});
+    CHECK(partBlocked);
+    CHECK_FALSE(put.ok());
+    CHECK(put.problem == gs::app::ProblemText::of("trash.move-failed-kept", {QStringLiteral("Extension")}).summary);
+    REQUIRE(trash.count() == 1);
+    const QString id = trash.entries().front().id;
+    CHECK(trash.entries().front().name == QStringLiteral("Extension"));
+    CHECK(QFileInfo::exists(QDir(trash.root()).filePath(id + QStringLiteral("/item/profile.json"))));
+    CHECK(QFileInfo::exists(QDir(trash.root()).filePath(id + QStringLiteral("/trash.json"))));
+    CHECK_FALSE(QFileInfo::exists(folder));
+    CHECK(QFileInfo::exists(QDir(store).filePath(QStringLiteral("data.json"))));
+}
+
+TEST_CASE("R12: an item whose part cannot be put back goes back into the trash whole, and the caller is told which part "
+          "stayed")
+{
+    const Application application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    const QDir root(directory.path());
+    const QString folder = makeFolder(root, QStringLiteral("Extension"));
+    const QString store = QDir(root.filePath(QStringLiteral("store"))).absolutePath();
+    REQUIRE(QDir().mkpath(store));
+    QFile kept(QDir(store).filePath(QStringLiteral("data.json")));
+    REQUIRE(kept.open(QIODevice::WriteOnly));
+    kept.write("{}");
+    kept.close();
+
+    Trash trash(pathOf(root.filePath(QStringLiteral("trash"))));
+    const auto put = trash.keep(folder, QStringLiteral("extension"), QStringLiteral("Extension"),
+                                QStringLiteral("alice.extension"), QJsonObject{}, false,
+                                {{QStringLiteral("store"), store}});
+    REQUIRE(put.ok());
+    trash.setMover([](const fs::path& from, const fs::path& to, std::error_code& error) {
+        if (from.filename() == L"also-store") {
+            error = std::make_error_code(std::errc::permission_denied);
+            return false;
+        }
+        return gs::app::moveIntoPlace(from, to, error);
+    });
+    const gs::app::TrashRestore outcome = trash.restoreTraced(put.id);
+    CHECK_FALSE(outcome.ok());
+    CHECK(outcome.left == QStringList{QStringLiteral("store")});
+    CHECK(outcome.problem == gs::app::ProblemText::of("trash.restore-blocked", {QStringLiteral("Extension"),
+                                                                               QStringLiteral("store")})
+                                 .summary);
+    CHECK_FALSE(QFileInfo::exists(folder));
+    CHECK(trash.count() == 1);
+    CHECK(QFileInfo::exists(QDir(trash.root()).filePath(put.id + QStringLiteral("/item/profile.json"))));
+    CHECK(QFileInfo::exists(QDir(trash.root()).filePath(put.id + QStringLiteral("/also-store/data.json"))));
+    CHECK_FALSE(QFileInfo::exists(QDir(store).filePath(QStringLiteral("data.json"))));
+    QFile note(QDir(trash.root()).filePath(put.id + QStringLiteral("/trash.json")));
+    REQUIRE(note.open(QIODevice::ReadOnly));
+    const QJsonObject extra = QJsonDocument::fromJson(note.readAll())
+                                  .object()
+                                  .value(QStringLiteral("extra"))
+                                  .toObject();
+    CHECK(extra.value(QStringLiteral("also")).toObject().contains(QStringLiteral("store")));
 }

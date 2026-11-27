@@ -87,7 +87,6 @@ class ExtensionHost : public QObject
     Q_PROPERTY(QString mode READ modeName NOTIFY extensionsChanged FINAL)
     Q_PROPERTY(QString hostVersion READ hostVersion CONSTANT FINAL)
     Q_PROPERTY(QVariantList entries READ entries NOTIFY extensionsChanged FINAL)
-    Q_PROPERTY(QVariantMap lastRemoval READ lastRemoval NOTIFY lastRemovalChanged FINAL)
     Q_PROPERTY(QVariantList tours READ tours NOTIFY extensionsChanged FINAL)
     Q_PROPERTY(QVariantList themes READ themes NOTIFY extensionsChanged FINAL)
     Q_PROPERTY(bool installing READ installing NOTIFY installingChanged FINAL)
@@ -183,8 +182,6 @@ public:
     Q_INVOKABLE bool enable(const QString& id, bool on);
     Q_INVOKABLE bool remove(const QString& id, const QString& version);
     Q_INVOKABLE bool removeFolder(const QString& folder);
-    Q_INVOKABLE QString undoRemove(const QString& undoId);
-    [[nodiscard]] QVariantMap lastRemoval() const { return m_lastRemoval; }
     Q_INVOKABLE bool isLocalFile(const QString& fileOrUrl) const;
     Q_INVOKABLE QVariantMap inspect(const QString& fileOrUrl) const;
     Q_INVOKABLE QVariantList additionsOf(const QString& id) const;
@@ -226,7 +223,6 @@ signals:
     void modulesFailed(const QString& name);
     void nativeRetiring(const QString& extension);
     void nativeRetired();
-    void lastRemovalChanged();
 
 private:
     struct Filter {
@@ -341,7 +337,6 @@ private:
     };
     std::map<std::string, Announced, std::less<>> m_announced;
     std::map<std::string, ext::PublisherKey, std::less<>> m_publishers;
-    QVariantMap m_lastRemoval;
     std::shared_ptr<InstallGuard> m_installGuard = std::make_shared<InstallGuard>();
     std::stop_source m_stop;
     std::jthread m_installer;

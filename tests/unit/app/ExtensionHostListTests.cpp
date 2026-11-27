@@ -23,6 +23,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -328,13 +329,14 @@ TEST_CASE("R12: removing an extension puts its folder, its settings and its data
     CHECK(undo.latest().value(QStringLiteral("kind")).toString() == QStringLiteral("remove-extension"));
 
     const QString undoId = undo.latest().value(QStringLiteral("id")).toString();
-    CHECK(host.undoRemove(undoId).isEmpty());
+    CHECK(undo.undo(undoId).isEmpty());
     CHECK(fs::exists(fixture.user / "alice.glow/1.0.0/manifest.json"));
     CHECK(fs::exists(fixture.data / "script-store/.extensions/alice.glow/main/phone.json"));
     REQUIRE(settings.extensions().contains("alice.glow"));
     CHECK(settings.extensions().at("alice.glow").enabled);
     CHECK(settings.extensions().at("alice.glow").values.at("strength") == gs::app::settings::Scalar{0.25});
-    CHECK(std::ranges::find(idsOf(host), QStringLiteral("alice.glow")) != idsOf(host).end());
+    const QStringList restored = idsOf(host);
+    CHECK(restored.contains(QStringLiteral("alice.glow")));
     CHECK(trash.count() == 0);
 }
 
@@ -353,11 +355,6 @@ TEST_CASE("R12: an extension removed and not put back is deleted for good when t
     const fs::path folder = fixture.data / "trash" / kept.toStdWString();
     REQUIRE(fs::exists(folder));
 
-    trash.setKeepDays(0);
-    CHECK(trash.purge() == 0);
-    trash.reload();
-    CHECK(trash.count() == 1);
-
     const fs::path info = folder / "trash.json";
     REQUIRE(fs::exists(info));
     QFile file(QString::fromStdWString(info.wstring()));
@@ -369,12 +366,50 @@ TEST_CASE("R12: an extension removed and not put back is deleted for good when t
     REQUIRE(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
     file.write(QJsonDocument(note).toJson());
     file.close();
+    trash.reload();
 
-    trash.setKeepDays(30);
     CHECK(trash.purge() == 1);
     CHECK(trash.count() == 0);
     CHECK_FALSE(fs::exists(folder));
-    CHECK(host.undoRemove(QStringLiteral("undo-404")).isEmpty() == false);
+
+    writeFile(fixture.data / "fresh/profile.json", "{}");
+    REQUIRE(trash.keep(QString::fromStdWString((fixture.data / "fresh").wstring()),
+                       QStringLiteral("task"), QStringLiteral("Fresh"), QString())
+                .ok());
+    REQUIRE(trash.count() == 1);
+    CHECK(trash.purge() == 0);
+    CHECK(trash.count() == 1);
+}
+
+TEST_CASE("R12: a kept-out item that is older than the keep days leaves when the keep days are set, and the note and "
+          "the folder go with it")
+{
+    const Fixture fixture;
+    const fs::path folder = fixture.data / "stale";
+    writeFile(folder / "profile.json", "{}");
+    gs::app::UndoActions undo;
+    gs::app::Trash trash(fixture.data / "trash", 0, &undo);
+    const gs::app::TrashPut put = trash.keep(QString::fromStdWString(folder.wstring()), QStringLiteral("profile"),
+                                             QStringLiteral("Stale"), QString());
+    REQUIRE(put.ok());
+    REQUIRE(trash.count() == 1);
+    const fs::path stored = fixture.data / "trash" / put.id.toStdWString();
+    REQUIRE(fs::exists(stored / "trash.json"));
+
+    QFile file(QString::fromStdWString((stored / "trash.json").wstring()));
+    REQUIRE(file.open(QIODevice::ReadOnly));
+    QJsonObject note = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    note.insert(QStringLiteral("deletedAt"), QDateTime::currentDateTimeUtc().addDays(-40).toString(Qt::ISODate));
+    REQUIRE(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write(QJsonDocument(note).toJson());
+    file.close();
+    trash.reload();
+    REQUIRE(trash.count() == 1);
+
+    trash.setKeepDays(30);
+    CHECK(trash.count() == 0);
+    CHECK_FALSE(fs::exists(stored));
 }
 
 TEST_CASE("ADR-0112: removing the last installed version of an extension forgets its AppContainer, and a version that stays keeps it")

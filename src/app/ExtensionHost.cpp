@@ -1936,21 +1936,11 @@ bool ExtensionHost::removeFolder(const QString& folder)
     return true;
 }
 
-QString ExtensionHost::undoRemove(const QString& undoId)
-{
-    if (UndoActions* undo = UndoActions::instance()) {
-        return undo->undo(undoId);
-    }
-    return ProblemText::of("undo.unknown").summary;
-}
-
 void ExtensionHost::recordRemoveUndo(const QString& trashId, const QString& name)
 {
     if (UndoActions* undo = UndoActions::instance()) {
-        const QString recorded = undo->record(QStringLiteral("remove-extension"), tr("Removed “%1”").arg(name),
-                                              [this, trashId] { return restoreFromTrash(trashId); });
-        m_lastRemoval = {{QStringLiteral("name"), name}, {QStringLiteral("undo"), recorded}};
-        emit lastRemovalChanged();
+        undo->record(QStringLiteral("remove-extension"), tr("Removed “%1”").arg(name),
+                     [this, trashId] { return restoreFromTrash(trashId); });
     }
 }
 
@@ -2888,11 +2878,15 @@ bool ExtensionHost::uninstall(const std::string& id, const ext::Version& version
     const bool others = std::ranges::any_of(m_extensions, [&](const Extension& extension) {
         return extension.manifest && extension.manifest->id == id && extension.manifest->version != version;
     });
-    if (m_native != nullptr && found->active && manifest.contributes.native) {
+    const bool retired = m_native != nullptr && found->active && manifest.contributes.native;
+    if (retired) {
         emit nativeRetiring(QString::fromUtf8(id.data(), static_cast<qsizetype>(id.size())));
     }
     const QString problem = uninstallIntoTrash(id, version);
     if (!problem.isEmpty()) {
+        if (retired) {
+            emit nativeRetired();
+        }
         return false;
     }
     if (!others) {
@@ -2994,35 +2988,61 @@ QString ExtensionHost::restoreFromTrash(const QString& trashId)
         return ProblemText::of("trash.restore-gone").summary;
     }
     const QVariantMap extra = trash->extraOf(trashId);
-    const QString problem = trash->restore(trashId);
-    if (!problem.isEmpty()) {
-        return problem;
+    QString removedName;
+    for (const TrashEntry& entry : trash->entries()) {
+        if (entry.id == trashId) {
+            removedName = entry.name;
+            break;
+        }
+    }
+    const TrashRestore outcome = trash->restoreTraced(trashId);
+    if (!outcome.ok()) {
+        reload();
+        emit filtersChanged();
+        emit extensionsChanged();
+        return outcome.problem;
+    }
+    QStringList lost;
+    for (const QString& key : outcome.left) {
+        lost.append(key == u"store" ? tr("its script data") : key);
     }
     if (const QString settingsText = extra.value(QStringLiteral("settings")).toString(); !settingsText.isEmpty()) {
-        const settings::Loaded<settings::Settings> loaded = settings::load<settings::Settings>(settingsText.toStdString());
+        const settings::Loaded<settings::Settings> loaded =
+            settings::load<settings::Settings>(settingsText.toStdString());
         if (loaded.usable) {
             settings::ExtensionStates states = m_settings.extensions();
             for (const auto& [id, state] : loaded.document.extensions) {
                 states.insert_or_assign(id, state);
             }
             m_settings.setExtensions(states);
+        } else {
+            log::warning("ext", "{}: the settings of {} cannot be read back from the trash", "extensions", trashId);
+            lost.append(tr("its settings"));
         }
     }
     if (const QString devicesText = extra.value(QStringLiteral("devices")).toString(); !devicesText.isEmpty()) {
-        const settings::Loaded<settings::Devices> loaded = settings::load<settings::Devices>(devicesText.toStdString());
+        const settings::Loaded<settings::Devices> loaded =
+            settings::load<settings::Devices>(devicesText.toStdString());
         if (loaded.usable) {
             for (const auto& [device, kept] : loaded.document.byId) {
-                settings::DeviceSettings settings = m_settings.device(device);
+                settings::DeviceSettings deviceSettings = m_settings.device(device);
                 for (const auto& [id, extension] : kept.extensions) {
-                    settings.extensions.insert_or_assign(id, extension);
+                    deviceSettings.extensions.insert_or_assign(id, extension);
                 }
-                m_settings.setDevice(device, settings);
+                m_settings.setDevice(device, deviceSettings);
             }
+        } else {
+            log::warning("ext", "{}: the per-device settings of {} cannot be read back from the trash", "extensions",
+                         trashId);
+            lost.append(tr("its per-device settings"));
         }
     }
     reload();
     emit filtersChanged();
     emit extensionsChanged();
+    if (!lost.isEmpty()) {
+        return ProblemText::of("trash.restore-partly", {removedName, lost.join(u", ")}).summary;
+    }
     return {};
 }
 
