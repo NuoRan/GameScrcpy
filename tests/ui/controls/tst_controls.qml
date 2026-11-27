@@ -212,6 +212,7 @@ Item {
         id: actionToast
 
         duration: 200
+        actionDuration: 600
         text: "Disconnected"
         actionText: "Reconnect"
     }
@@ -1881,7 +1882,7 @@ Item {
             compare(Theme.toneInk("nothing"), Theme.colors.textSecondary)
         }
 
-        function test_toastClosesByItselfUnlessItHasAnAction() {
+        function test_toastWithAnActionStaysForItsOwnLongerTime() {
             quickToast.show("Saved", "ok")
             tryVerify(() => quickToast.opened)
             tryVerify(() => !quickToast.visible)
@@ -1889,9 +1890,17 @@ Item {
             tryVerify(() => actionToast.opened)
             wait(actionToast.duration * 2)
             verify(actionToast.visible)
+            tryVerify(() => !actionToast.visible)
+            actionToast.open()
+            tryVerify(() => actionToast.opened)
             mouseClick(findChild(actionToast.contentItem, "action"))
             compare(toastActions.count, 1)
             tryVerify(() => !actionToast.visible)
+        }
+
+        function test_toastsWithAnActionStayAsLongAsAnUndo() {
+            const made = createTemporaryQmlObject('import GameScrcpy.Controls\nToast { actionText: "Undo" }', root)
+            compare(made.actionDuration, Theme.motion.undoStay)
         }
 
         function test_R11_aDialogRegistersItselfWhileItIsOpen() {
@@ -2166,12 +2175,17 @@ Item {
             compare(tabRow.children[0].Accessible.selected, false)
             compare(tabRow.children[1].Accessible.selected, true)
             verify(tabRow.children[1].Accessible.selectable)
+            compare(tabRow.children[0].Accessible.checked, false)
+            compare(tabRow.children[1].Accessible.checked, true)
 
             const segmentRow = segmented.contentItem.children[1]
             segmented.currentIndex = 2
             compare(segmentRow.children[0].Accessible.selected, false)
             compare(segmentRow.children[2].Accessible.selected, true)
             verify(segmentRow.children[2].Accessible.selectable)
+            compare(segmentRow.children[2].Accessible.role, Accessible.RadioButton)
+            compare(segmentRow.children[0].Accessible.checked, false)
+            compare(segmentRow.children[2].Accessible.checked, true)
             segmented.currentIndex = 0
             tabs.currentIndex = 0
         }

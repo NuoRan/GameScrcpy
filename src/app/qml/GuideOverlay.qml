@@ -14,6 +14,9 @@ T.Popup {
     property string vendorId: "other"
     property int step: 0
     property bool playing: true
+    property bool holdAfterWelcome: false
+
+    signal welcomeAccepted()
 
     readonly property var vendors: setup.vendors
     readonly property var vendor: setup.vendor
@@ -102,6 +105,11 @@ T.Popup {
     }
 
     function advance() {
+        if (guide.page === 0 && guide.holdAfterWelcome) {
+            guide.welcomeAccepted()
+            guide.close()
+            return
+        }
         if (guide.page < 2) {
             guide.page += 1
             return

@@ -32,6 +32,7 @@ T.TextField {
     font: control.dense ? Theme.type.small.font : Theme.type.text13.font
 
     Accessible.role: Accessible.EditableText
+    Accessible.name: control.placeholderText
     Accessible.searchEdit: true
 
     background: FieldFrame {

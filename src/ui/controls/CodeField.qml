@@ -20,6 +20,9 @@ FocusScope {
     implicitHeight: Theme.size.codeCellHeight
     activeFocusOnTab: true
     opacity: enabled ? 1 : Theme.disabledOpacity
+    Accessible.role: Accessible.EditableText
+    Accessible.name: control.description
+    Accessible.description: input.text
 
     TextInput {
         id: input
@@ -29,8 +32,7 @@ FocusScope {
         focus: true
         maximumLength: control.length
         inputMethodHints: Qt.ImhDigitsOnly
-        Accessible.role: Accessible.EditableText
-        Accessible.name: control.description
+        Accessible.ignored: true
 
         onTextEdited: {
             const digits = input.text.replace(/[^0-9]/g, "").slice(0, control.length)

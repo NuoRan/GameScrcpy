@@ -163,8 +163,10 @@ T.Control {
                     spacing: Theme.space.xs + Theme.space.xxs
                     font: control.font
 
-                    Accessible.role: Accessible.PageTab
+                    Accessible.role: Accessible.RadioButton
                     Accessible.name: text !== "" ? text : plain ? "" : modelData.description ?? ""
+                    Accessible.checkable: true
+                    Accessible.checked: selected
                     Accessible.selectable: true
                     Accessible.selected: selected
 

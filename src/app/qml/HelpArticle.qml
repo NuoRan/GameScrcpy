@@ -107,11 +107,14 @@ Column {
     Text {
         objectName: "helpBreadcrumb"
         width: parent.width
+        visible: !article.faq
         textFormat: Text.PlainText
         text: [qsTr("Help"), article.shown.group ?? ""].filter(part => part !== "").join(" › ")
         elide: Text.ElideRight
         color: Theme.colors.textTertiary
         font: Theme.type.cap.font
+        Accessible.role: Accessible.StaticText
+        Accessible.name: text
     }
 
     Text {

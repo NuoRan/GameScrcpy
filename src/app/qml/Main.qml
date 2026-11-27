@@ -28,6 +28,7 @@ Window {
 
     property bool wasMaximized: false
     property bool searchOpen: false
+    property bool guideAfterDisclaimer: false
     property bool extensionsNoticeWanted: false
     property AiWindow assistantWindow: null
     readonly property bool narrow: root.width < Theme.size.narrowWindow
@@ -153,7 +154,15 @@ Window {
 
     function showHelp(topic: string) {
         rail.currentIndex = 5
-        (helpPage.ensure() as HelpPage).open(topic)
+        const help = helpPage.ensure() as HelpPage
+        help.open(topic)
+    }
+
+    function searchFor(text: string) {
+        root.bringForward()
+        root.searchOpen = true
+        searchField.text = text
+        searchField.begin()
     }
 
     function showSettings(section: string) {
@@ -965,7 +974,11 @@ Window {
                 page: Component {
                     SettingsPage {}
                 }
-                onItemReady: loaded => (loaded as SettingsPage).extensionWanted.connect(id => root.showExtension(id))
+                onItemReady: loaded => {
+                    const settings = loaded as SettingsPage
+                    settings.extensionWanted.connect(id => root.showExtension(id))
+                    settings.globalSearchWanted.connect(text => root.searchFor(text))
+                }
             }
 
             LazyPage {
@@ -1323,15 +1336,26 @@ Window {
         store: AppSettings
         onQuitRequested: root.quitGameScrcpy()
         onAccepted: {
-            if (!AppSettings.setupGuideShown)
+            if (root.guideAfterDisclaimer) {
+                root.guideAfterDisclaimer = false
+                Qt.callLater(setupGuide.show, 1, "", "")
+            } else if (!AppSettings.setupGuideShown) {
                 Qt.callLater(setupGuide.show, 0, "", "")
-            else if (AppSettings.sponsorMilestone > 0)
+            } else if (AppSettings.sponsorMilestone > 0) {
                 Qt.callLater(sponsorDialog.ask, AppSettings.sponsorMilestone)
+            }
         }
     }
 
     GuideOverlay {
         id: setupGuide
+
+        holdAfterWelcome: !AppSettings.disclaimerShown
+        onWelcomeAccepted: root.guideAfterDisclaimer = true
+        onClosed: {
+            if (!AppSettings.disclaimerShown)
+                Qt.callLater(disclaimerDialog.maybeOpen)
+        }
     }
 
     SponsorDialog {
@@ -1428,6 +1452,7 @@ Window {
                                                               .arg(Math.round(ExtensionLinks.progress * 100))
               : qsTr("Downloading an extension from %1…").arg(ExtensionLinks.source)
         actionText: qsTr("Cancel")
+        actionDuration: 0
         onActionTriggered: ExtensionLinks.cancel()
     }
 
@@ -1491,6 +1516,7 @@ Window {
         closable: true
         text: qsTr("GameScrcpy closed unexpectedly last time.")
         actionText: qsTr("Export diagnostics…")
+        actionDuration: 0
         onActionTriggered: root.exportDiagnostics()
         onClosed: CrashReport.acknowledge()
     }
@@ -1583,7 +1609,7 @@ Window {
         else
             root.visible = true
         if (!AppSettings.disclaimerShown)
-            Qt.callLater(disclaimerDialog.maybeOpen)
+            Qt.callLater(setupGuide.show, 0, "", "")
         else if (!AppSettings.setupGuideShown)
             Qt.callLater(setupGuide.show, 0, "", "")
         else if (AppSettings.sponsorMilestone > 0)

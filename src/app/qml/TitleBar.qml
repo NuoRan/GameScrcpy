@@ -84,7 +84,7 @@ Item {
             id: maximizeCaption
 
             iconName: "stop"
-            description: titleBar.window.visibility === Window.Maximized ? qsTr("Restore") : qsTr("Maximize")
+            description: titleBar.window?.visibility === Window.Maximized ? qsTr("Restore") : qsTr("Maximize")
             onClicked: {
                 if (titleBar.window.visibility === Window.Maximized)
                     titleBar.window.showNormal()

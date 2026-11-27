@@ -98,7 +98,7 @@ Item {
         const entries = tour.steps ?? []
         for (let index = 0; index < entries.length; ++index) {
             const entry = entries[index]
-            if (entry === null || entry === undefined || entry.finish === true)
+            if (entry === null || entry === undefined)
                 continue
             const name = entry.chapter ?? ""
             if (name === "")

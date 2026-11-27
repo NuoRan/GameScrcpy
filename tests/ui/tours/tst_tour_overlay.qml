@@ -723,8 +723,10 @@ Item {
             verify(findChild(overlay, "contents").visible)
             overlay.forward()
             verify(findChild(overlay, "contents").visible)
-            compare(overlay.chapters.length, 1)
+            compare(overlay.chapters.length, 2)
             compare(overlay.chapters[0].name, "One")
+            compare(overlay.chapters[1].name, "Two")
+            compare(overlay.chapters[1].first, 1)
         }
 
         function test_R11_aPageTourHasNoChapterOrContents() {

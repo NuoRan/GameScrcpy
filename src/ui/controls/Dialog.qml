@@ -126,6 +126,8 @@ T.Dialog {
                         lineHeightMode: Text.FixedHeight
                         lineHeight: Theme.type.smallLine.lineHeight
                         wrapMode: Text.Wrap
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: control.subtitle
                     }
 
                     InfoButton {

@@ -48,6 +48,19 @@ T.Popup {
         commandPalette.field.input.focus = false
     }
 
+    function place() {
+        if (parent === null)
+            return
+        const at = field.mapToItem(parent, 0, field.height)
+        x = Math.round(at.x) - Theme.size.menuPadding - Theme.size.stroke
+        y = Math.round(at.y) + Theme.space.xxs + Theme.size.stroke
+    }
+
+    function closeIfLeft() {
+        if (!commandPalette.field.searching && !hover.hovered && commandPalette.field.Window.active)
+            commandPalette.close()
+    }
+
     function page(): int {
         const view = choosing ? optionList : list
         return Math.max(1, Math.floor(view.height / Theme.size.menuItem))
@@ -104,15 +117,15 @@ T.Popup {
             if (option === undefined || !option.enabled)
                 return
             const row = optionsRow
-            finish()
             GlobalSearch.activate(row, option.key)
+            finish()
             return
         }
         const row = list.currentIndex
         if (row < 0 || row >= GlobalSearch.count || openChoices())
             return
-        finish()
         GlobalSearch.activate(row)
+        finish()
     }
 
     function pick(index: int) {
@@ -168,10 +181,12 @@ T.Popup {
                 finish()
             break
         case Qt.Key_Tab:
-            if (!choosing && (!plain || !openChoices())) {
+            if (!plain) {
                 event.accepted = false
                 return
             }
+            if (!choosing)
+                openChoices()
             break
         case Qt.Key_Right:
             if (choosing || !plain || field.input.cursorPosition < field.input.length || !openChoices()) {
@@ -195,8 +210,6 @@ T.Popup {
 
     objectName: "globalSearch"
     parent: T.Overlay.overlay
-    x: parent ? Math.round(field.mapToItem(parent, 0, 0).x) : 0
-    y: parent ? Math.round(field.mapToItem(parent, 0, field.height).y) + Theme.space.xxs + Theme.size.stroke : 0
     width: Math.max(field.width, Theme.size.searchMax)
     implicitHeight: implicitContentHeight + topPadding + bottomPadding
     padding: Theme.size.menuPadding
@@ -211,6 +224,7 @@ T.Popup {
     }
 
     onAboutToShow: {
+        place()
         pointerKnown = false
         restart()
         list.positionViewAtBeginning()
@@ -218,6 +232,32 @@ T.Popup {
     onClosed: {
         if (commandPalette.field.searching)
             commandPalette.field.input.focus = false
+    }
+
+    Connections {
+        target: commandPalette.parent
+        enabled: commandPalette.visible
+
+        function onWidthChanged() {
+            commandPalette.place()
+        }
+
+        function onHeightChanged() {
+            commandPalette.place()
+        }
+    }
+
+    Connections {
+        target: commandPalette.field.parent
+        enabled: commandPalette.visible
+
+        function onXChanged() {
+            commandPalette.place()
+        }
+
+        function onYChanged() {
+            commandPalette.place()
+        }
     }
 
     Connections {
@@ -240,9 +280,14 @@ T.Popup {
                 commandPalette.open()
         }
 
+        function onWidthChanged() {
+            if (commandPalette.visible)
+                commandPalette.place()
+        }
+
         function onSearchingChanged() {
-            if (!commandPalette.field.searching && !hover.hovered)
-                commandPalette.close()
+            if (!commandPalette.field.searching)
+                Qt.callLater(commandPalette.closeIfLeft)
         }
     }
 
@@ -320,7 +365,8 @@ T.Popup {
                 enabled: row.model.enabled
                 opacity: row.enabled ? 1 : Theme.disabledOpacity
                 text: row.title
-                Accessible.description: row.subtitle
+                Accessible.name: row.title
+                Accessible.description: [row.subtitle, row.shortcut.join(" ")].filter(part => part !== "").join(" · ")
                 onClicked: commandPalette.pick(row.index)
 
                 background: Rectangle {
@@ -381,12 +427,16 @@ T.Popup {
         }
 
         Text {
+            objectName: "searchEmpty"
             anchors.centerIn: parent
             visible: !commandPalette.choosing && GlobalSearch.count === 0
             textFormat: Text.PlainText
-            text: qsTr("No results")
+            text: GlobalSearch.query === "" ? qsTr("Type to search commands, settings, profiles, phones and help")
+                                            : qsTr("No results")
             color: Theme.colors.textTertiary
             font: Theme.type.text13.font
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
         }
 
         Item {

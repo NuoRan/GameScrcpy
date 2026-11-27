@@ -156,6 +156,8 @@ T.Control {
 
                     Accessible.role: Accessible.PageTab
                     Accessible.name: text
+                    Accessible.checkable: true
+                    Accessible.checked: selected
                     Accessible.selectable: true
                     Accessible.selected: selected
 

@@ -357,7 +357,7 @@ Column {
 
                             objectName: "helpResultSection"
                             x: Theme.size.tileSmall + Theme.space.sm
-                            width: parent.width - x
+                            width: resultColumn.width - x
                             implicitHeight: Theme.size.helpCardRow
                             hoverEnabled: true
                             onClicked: home.linkActivated("help:" + sectionLink.modelData.of + "#" + sectionLink.modelData.anchor)

@@ -46,7 +46,7 @@ T.Popup {
     property var keys: []
     property bool capsule: false
     property bool closable: false
-    property int actionDuration: 0
+    property int actionDuration: Theme.motion.undoStay
     readonly property bool hovered: toastHover.hovered
     property int duration: Math.min(3 * Theme.motion.toastStay, Math.max(Theme.motion.toastStay, 150 * text.length))
     readonly property real widest: parent ? Math.min(Theme.size.toastMaxWidth, parent.width - 2 * Theme.space.sm)
