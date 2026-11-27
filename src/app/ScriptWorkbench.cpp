@@ -1514,21 +1514,28 @@ QVariantMap ScriptWorkbench::migrationState() const
     const gs::bp::MigrationState state = gs::bp::migrationState(toPath(m_folder));
     QVariantMap made = migrationResultOf(state);
     made.insert(QStringLiteral("notice"), state.done && !state.noticeSeen);
-    const gs::bp::MigrationOfferView offer = gs::bp::migrationPlan(toPath(m_folder));
-    made.insert(QStringLiteral("canMigrate"), offer.needed);
     QStringList written;
-    for (const std::string& file : offer.written) {
-        written.append(toQString(file));
-    }
     QStringList removed;
-    for (const std::string& file : offer.removed) {
-        removed.append(toQString(file));
+    bool canMigrate = false;
+    QString offerProblem;
+    if (state.needed && state.problem.empty()) {
+        const gs::bp::MigrationOfferView offer = gs::bp::migrationPlan(toPath(m_folder));
+        canMigrate = offer.needed;
+        for (const std::string& file : offer.written) {
+            written.append(toQString(file));
+        }
+        for (const std::string& file : offer.removed) {
+            removed.append(toQString(file));
+        }
+        if (!offer.problem.empty()) {
+            offerProblem = ProblemText::of("blueprint.migrate-failed", {}, toQString(offer.problem)).summary;
+        }
     }
+    made.insert(QStringLiteral("canMigrate"), canMigrate);
     made.insert(QStringLiteral("offerWritten"), written);
     made.insert(QStringLiteral("offerRemoved"), removed);
-    if (!offer.problem.empty()) {
-        made.insert(QStringLiteral("offerProblem"),
-                    ProblemText::of("blueprint.migrate-failed", {}, toQString(offer.problem)).summary);
+    if (!offerProblem.isEmpty()) {
+        made.insert(QStringLiteral("offerProblem"), offerProblem);
     }
     if (!state.problem.empty()) {
         const ProblemText::Message message = ProblemText::of("blueprint.migrate-failed", {}, toQString(state.problem));
