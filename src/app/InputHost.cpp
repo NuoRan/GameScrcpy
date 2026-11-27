@@ -954,16 +954,15 @@ void InputHost::forwardKeyToFollowers(const ControlChannel* channel, const proto
     if (channel == nullptr) {
         return;
     }
-    if (!channel->send(key)) {
-        if (const Lane* lane = find(channel); lane != nullptr) {
-            tellProblem(*lane, "a key press did not reach the phone");
-        }
-    }
-    const Lane* leader = find(channel);
-    if (leader == nullptr) {
+    Lane* lane = find(channel);
+    if (lane == nullptr) {
+        static_cast<void>(channel->send(key));
         return;
     }
-    for (Lane* follower : followersOf(*leader)) {
+    if (!lane->channel->send(key)) {
+        tellProblem(*lane, "a key press did not reach the phone");
+    }
+    for (Lane* follower : followersOf(*lane)) {
         if (!follower->leaderActions.keys || follower->channel == nullptr) {
             continue;
         }
@@ -978,16 +977,15 @@ void InputHost::forwardTextToFollowers(const ControlChannel* channel, std::strin
     if (channel == nullptr) {
         return;
     }
-    if (!channel->type(text)) {
-        if (const Lane* lane = find(channel); lane != nullptr) {
-            tellProblem(*lane, "typed text did not reach the phone");
-        }
-    }
-    const Lane* leader = find(channel);
-    if (leader == nullptr) {
+    Lane* lane = find(channel);
+    if (lane == nullptr) {
+        static_cast<void>(channel->type(text));
         return;
     }
-    for (Lane* follower : followersOf(*leader)) {
+    if (!lane->channel->type(text)) {
+        tellProblem(*lane, "typed text did not reach the phone");
+    }
+    for (Lane* follower : followersOf(*lane)) {
         if (!follower->leaderActions.keys || follower->channel == nullptr) {
             continue;
         }
