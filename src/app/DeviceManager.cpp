@@ -5317,7 +5317,7 @@ QVariantMap DeviceManager::phoneDetails(const QString& deviceId) const
         }
         details.insert(QStringLiteral("transportChoice"), static_cast<int>(row.transport));
         const std::optional<TransportRoute> route = currentTransportRoute(
-            row.link, row.reach == DeviceReach::Online, row.source == RowSource::Adb && isWireless(row.serial));
+            row.link, row.source, row.reach == DeviceReach::Online, isWireless(row.serial));
         if (route) {
             details.insert(QStringLiteral("route"), route->id);
             details.insert(QStringLiteral("routeLabel"), route->label);

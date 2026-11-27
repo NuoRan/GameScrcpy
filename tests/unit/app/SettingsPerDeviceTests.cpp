@@ -383,32 +383,42 @@ TEST_CASE("R12: a phone's Android SDK level names its Android version")
     CHECK(gs::app::androidVersionOf(36) == 16);
 }
 
-TEST_CASE("R12: the route a phone is using now is named, and an offline phone has none")
+TEST_CASE("R12: the route a phone is using comes only from what it is doing, and a row with no link says nothing")
 {
     using gs::app::currentTransportRoute;
+    using gs::app::RowSource;
     using gs::session::TransportKind;
 
-    const auto direct = currentTransportRoute(TransportKind::WifiDirect, true, false);
+    const auto direct = currentTransportRoute(TransportKind::WifiDirect, RowSource::Adb, true, true);
     REQUIRE(direct.has_value());
     CHECK(direct->id == QStringLiteral("wifi-direct"));
 
-    const auto tunnel = currentTransportRoute(TransportKind::AdbTunnel, true, true);
+    const auto tunnel = currentTransportRoute(TransportKind::AdbTunnel, RowSource::Adb, true, false);
     REQUIRE(tunnel.has_value());
     CHECK(tunnel->id == QStringLiteral("adb-tunnel"));
 
-    const auto extension = currentTransportRoute(TransportKind::Extension, true, false);
+    const auto extension = currentTransportRoute(TransportKind::Extension, RowSource::Aoa, true, false);
     REQUIRE(extension.has_value());
     CHECK(extension->id == QStringLiteral("extension"));
 
-    const auto usb = currentTransportRoute(std::nullopt, true, false);
+    const auto usb = currentTransportRoute(std::nullopt, RowSource::Adb, true, false);
     REQUIRE(usb.has_value());
     CHECK(usb->id == QStringLiteral("usb"));
 
-    const auto wireless = currentTransportRoute(std::nullopt, true, true);
+    const auto wireless = currentTransportRoute(std::nullopt, RowSource::Adb, true, true);
     REQUIRE(wireless.has_value());
     CHECK(wireless->id == QStringLiteral("wireless-adb"));
 
-    CHECK_FALSE(currentTransportRoute(std::nullopt, false, false).has_value());
+    const auto aoa = currentTransportRoute(std::nullopt, RowSource::Aoa, true, false);
+    REQUIRE(aoa.has_value());
+    CHECK(aoa->id == QStringLiteral("usb"));
+
+    CHECK_FALSE(currentTransportRoute(std::nullopt, RowSource::Adb, false, false).has_value());
+    CHECK_FALSE(currentTransportRoute(std::nullopt, RowSource::Demo, true, false).has_value());
+    CHECK_FALSE(currentTransportRoute(std::nullopt, RowSource::Capture, true, false).has_value());
+    CHECK_FALSE(currentTransportRoute(std::nullopt, RowSource::Provided, true, false).has_value());
+    CHECK_FALSE(currentTransportRoute(std::nullopt, RowSource::Transported, true, false).has_value());
+    CHECK_FALSE(currentTransportRoute(std::nullopt, RowSource::Aoa, false, false).has_value());
 }
 
 TEST_CASE("R12: a session that starts forgets what the phone said about its sound last time")

@@ -40,8 +40,8 @@ struct TransportRoute {
     friend bool operator==(const TransportRoute&, const TransportRoute&) = default;
 };
 
-[[nodiscard]] std::optional<TransportRoute> currentTransportRoute(std::optional<session::TransportKind> used,
-                                                                 bool online, bool wirelessAdb);
+[[nodiscard]] std::optional<TransportRoute> currentTransportRoute(std::optional<session::TransportKind> link,
+                                                                 RowSource source, bool online, bool wirelessSerial);
 
 struct SoundPlace {
     QString id;

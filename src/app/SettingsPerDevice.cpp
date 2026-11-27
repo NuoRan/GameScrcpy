@@ -71,27 +71,33 @@ bool toolbarPinsItself(settings::ToolbarMode mode) noexcept
     return mode == settings::ToolbarMode::Pinned;
 }
 
-std::optional<TransportRoute> currentTransportRoute(std::optional<session::TransportKind> used, bool online,
-                                                    bool wirelessAdb)
+std::optional<TransportRoute> currentTransportRoute(std::optional<session::TransportKind> link, RowSource source,
+                                                    bool online, bool wirelessSerial)
 {
     const auto route = [](QString id, QString label) {
         return std::optional<TransportRoute>(TransportRoute{std::move(id), std::move(label)});
     };
-    if (used == session::TransportKind::WifiDirect) {
+    if (link == session::TransportKind::WifiDirect) {
         return route(QStringLiteral("wifi-direct"), QCoreApplication::translate("Settings", "WiFi direct"));
     }
-    if (used == session::TransportKind::AdbTunnel) {
+    if (link == session::TransportKind::AdbTunnel) {
         return route(QStringLiteral("adb-tunnel"), QCoreApplication::translate("Settings", "adb tunnel"));
     }
-    if (used == session::TransportKind::Extension) {
+    if (link == session::TransportKind::Extension) {
         return route(QStringLiteral("extension"), QCoreApplication::translate("Settings", "Extension"));
     }
     if (!online) {
         return std::nullopt;
     }
-    return wirelessAdb ? route(QStringLiteral("wireless-adb"),
-                               QCoreApplication::translate("Settings", "Wireless debugging"))
-                       : route(QStringLiteral("usb"), QCoreApplication::translate("Settings", "USB"));
+    if (source == RowSource::Aoa) {
+        return route(QStringLiteral("usb"), QCoreApplication::translate("Settings", "USB"));
+    }
+    if (source != RowSource::Adb) {
+        return std::nullopt;
+    }
+    return wirelessSerial ? route(QStringLiteral("wireless-adb"),
+                                  QCoreApplication::translate("Settings", "Wireless debugging"))
+                          : route(QStringLiteral("usb"), QCoreApplication::translate("Settings", "USB"));
 }
 
 void beginSession(SessionSound& sound) noexcept
