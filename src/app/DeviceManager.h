@@ -18,6 +18,7 @@
 #include "FileTransfers.h"
 #include "FilterBudget.h"
 #include "IdSpaces.h"
+#include "InputHost.h"
 #include "LatencyMeter.h"
 #include "NoticeGate.h"
 #include "PictureTouch.h"
@@ -921,6 +922,7 @@ private:
     void releaseWindowMemory();
     void warnInputRefused(Row& row);
     void warnInputDropped(const QString& serial, const QString& text);
+    [[nodiscard]] QString inputProblemText(InputOrigin origin) const;
     void useUhidTouch(const QString& serial);
     void usbChanged();
     void connectAoa(Row& row);

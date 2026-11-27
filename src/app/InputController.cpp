@@ -91,13 +91,13 @@ InputController::InputController(QObject* parent)
                           Qt::QueuedConnection);
                   },
               .inputProblem =
-                  [this](const ControlChannel* channel, std::string_view problem) {
+                  [this](const ControlChannel* channel, InputOrigin origin, std::string_view problem) {
                       QMetaObject::invokeMethod(
                           this,
-                          [this, channel, text = QString::fromStdString(std::string(problem))] {
+                          [this, channel, origin, text = QString::fromStdString(std::string(problem))] {
                               const QString serial = serialOf(channel);
                               if (!serial.isEmpty()) {
-                                  emit inputProblem(serial, text);
+                                  emit inputProblem(serial, origin, text);
                               }
                           },
                           Qt::QueuedConnection);

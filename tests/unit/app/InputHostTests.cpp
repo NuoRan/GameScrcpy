@@ -83,6 +83,37 @@ public:
     std::chrono::microseconds touchWait{0};
 };
 
+class RecordedKeys final : public ControlSink
+{
+public:
+    bool send(const protocol::TouchFrame&) override { return true; }
+
+    bool send(const protocol::Key& key) override
+    {
+        if (refuseKey) {
+            return false;
+        }
+        keys.push_back(key);
+        return true;
+    }
+
+    bool send(const protocol::Scroll&) override { return true; }
+
+    bool send(const protocol::Text& text) override
+    {
+        if (refuseText) {
+            return false;
+        }
+        texts.push_back(text.text);
+        return true;
+    }
+
+    std::vector<std::string> texts;
+    std::vector<protocol::Key> keys;
+    bool refuseKey = false;
+    bool refuseText = false;
+};
+
 std::uint8_t noButtons()
 {
     return 0;
@@ -1882,7 +1913,7 @@ TEST_CASE("R11: a lift the phone never takes is given up on and its pointer come
     const auto watch = std::make_shared<Observer>();
     std::vector<std::string> problems;
     InputHost host{{.pressedMouse = noButtons,
-                    .inputProblem = [&problems](const ControlChannel*, std::string_view text) {
+                    .inputProblem = [&problems](const ControlChannel*, InputOrigin, std::string_view text) {
                         problems.emplace_back(text);
                     }}};
     host.setChannel(channel, 0us);
@@ -1928,7 +1959,7 @@ TEST_CASE("R11: a script gesture the phone refuses says so on the window instead
     const auto watch = std::make_shared<Observer>();
     std::vector<std::string> problems;
     InputHost host{{.pressedMouse = noButtons,
-                    .inputProblem = [&problems](const ControlChannel*, std::string_view text) {
+                    .inputProblem = [&problems](const ControlChannel*, InputOrigin, std::string_view text) {
                         problems.emplace_back(text);
                     }}};
     host.setChannel(channel, 0us);
@@ -2056,4 +2087,47 @@ TEST_CASE("R12: a key and a piece of text go to every follower that syncs keys, 
     host.forwardKeyToFollowers(nullptr, back);
     host.forwardTextToFollowers(nullptr, "wp");
     CHECK(sinkA.keys.size() == 2);
+}
+
+TEST_CASE("R12: a key or a piece of text that fails says where it came from, so only the script's own input is called a "
+          "script")
+{
+    RecordedKeys masterSink;
+    RecordedKeys followerSink;
+    const auto master = streaming(masterSink, 7);
+    const auto follower = streaming(followerSink, 3);
+    const auto profile = profileOf(kProfile);
+    std::vector<InputOrigin> origins;
+    InputHost host{{.pressedMouse = noButtons,
+                    .inputProblem = [&origins](const ControlChannel*, InputOrigin origin, std::string_view) {
+                        origins.push_back(origin);
+                    }}};
+    host.setChannel(master, 0us);
+    host.setProfile(profile, 0us);
+    host.setActive(true, 0us);
+    REQUIRE(host.setFollowers(master, {{.channel = follower, .profile = profile, .actions = {.keys = true}}}, 0us) == 1);
+
+    masterSink.refuseKey = true;
+    protocol::Key shift;
+    shift.action = protocol::KeyAction::Down;
+    shift.keycode = 59;
+    host.forwardKeyToFollowers(master.get(), shift);
+    REQUIRE(origins.size() == 1);
+    CHECK(origins[0] == InputOrigin::UserKey);
+    CHECK(followerSink.keys.size() == 1);
+
+    followerSink.refuseKey = true;
+    host.forwardKeyToFollowers(master.get(), shift);
+    REQUIRE(origins.size() == 2);
+    CHECK(origins[1] == InputOrigin::UserKey);
+
+    masterSink.refuseKey = false;
+    masterSink.refuseText = true;
+    host.forwardTextToFollowers(master.get(), "hi");
+    REQUIRE(origins.size() == 3);
+    CHECK(origins[2] == InputOrigin::UserText);
+    CHECK(followerSink.texts.size() == 1);
+
+    CHECK(InputOrigin::Script != InputOrigin::UserKey);
+    CHECK(InputOrigin::Script != InputOrigin::UserText);
 }

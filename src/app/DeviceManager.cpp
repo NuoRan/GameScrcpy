@@ -541,10 +541,11 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
             m_rows[static_cast<std::size_t>(index)].mirror->showToast(text, QStringLiteral("gamepad-2"));
         }
     });
-    connect(m_input, &InputController::inputProblem, this, [this](const QString& serial, const QString& text) {
-        qWarning("input on %s: %s", qUtf8Printable(serial), qUtf8Printable(text));
-        warnInputDropped(serial, tr("Input from a script did not reach the phone"));
-    });
+    connect(m_input, &InputController::inputProblem, this,
+            [this](const QString& serial, InputOrigin origin, const QString& text) {
+                qWarning("input on %s: %s", qUtf8Printable(serial), qUtf8Printable(text));
+                warnInputDropped(serial, inputProblemText(origin));
+            });
     m_keyHints = m_settings.effective({}).keymap.hints;
     m_recordings = new Recordings(m_settings, this);
     connect(m_recordings, &Recordings::failed, this, [this](const QString& serial, const QString& problem) {
@@ -5582,6 +5583,19 @@ void DeviceManager::endMaterials(const QString& client)
     if (m_vision != nullptr) {
         m_vision->abandonRequest();
     }
+}
+
+QString DeviceManager::inputProblemText(InputOrigin origin) const
+{
+    switch (origin) {
+    case InputOrigin::UserKey:
+        return tr("A key press did not reach the phone");
+    case InputOrigin::UserText:
+        return tr("Typed text did not reach the phone");
+    case InputOrigin::Script:
+        break;
+    }
+    return tr("Input from a script did not reach the phone");
 }
 
 void DeviceManager::warnInputDropped(const QString& serial, const QString& text)
