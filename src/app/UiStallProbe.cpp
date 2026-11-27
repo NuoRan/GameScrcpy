@@ -1,7 +1,12 @@
 #include "UiStallProbe.h"
 
-#include <QCoreApplication>
+#include <gs/platform/Accessibility.h>
 
+#include <QCoreApplication>
+#include <QDebug>
+#include <QString>
+
+#include <format>
 #include <utility>
 
 #if defined(_WIN32)
@@ -20,11 +25,42 @@ std::int64_t nowUs() noexcept
 
 }
 
+std::string describeStall(long long millis, bool still, std::uint32_t lastMessage, bool automationListening)
+{
+    std::string text = still ? std::format("the interface thread is still stalled after {} ms", millis)
+                             : std::format("the interface thread has not answered for {} ms", millis);
+    if (lastMessage == 0) {
+        text += "; no window message has been seen yet";
+    } else {
+        text += std::format("; the last window message was 0x{:04x}", lastMessage);
+    }
+    text += automationListening ? "; a UI automation client is listening"
+                                : "; no UI automation client is listening";
+    return text;
+}
+
+std::string describeStackFrame(const platform::StackFrame& frame)
+{
+    std::string text = frame.module.empty() ? std::format("0x{:x}", frame.address)
+                                            : std::format("{}+0x{:x}", frame.module, frame.moduleOffset);
+    if (!frame.symbol.empty()) {
+        text += ' ';
+        text += frame.symbol;
+        if (frame.symbolOffset != 0) {
+            text += std::format("+0x{:x}", frame.symbolOffset);
+        }
+    }
+    return text;
+}
+
 UiStallProbe::UiStallProbe(QObject* parent) : QObject(parent)
 {
     m_beat.setInterval(kBeatIntervalMs); // source-rule-allow R9: the heartbeat is what the stall probe measures
     m_beat.setTimerType(Qt::CoarseTimer);
     connect(&m_beat, &QTimer::timeout, this, &UiStallProbe::beat);
+    m_stackSource = [this] {
+        return platform::stackOfThread(m_thread.load(std::memory_order_relaxed), kStackFrames);
+    };
 }
 
 UiStallProbe::~UiStallProbe()
@@ -37,6 +73,7 @@ void UiStallProbe::start()
     if (m_running.exchange(true)) {
         return;
     }
+    m_thread.store(platform::currentThreadId(), std::memory_order_relaxed);
     if (QCoreApplication* application = QCoreApplication::instance(); application != nullptr) {
         application->installNativeEventFilter(this);
     }
@@ -60,6 +97,12 @@ void UiStallProbe::stop()
     }
 }
 
+void UiStallProbe::setStackSource(StackSource source)
+{
+    const std::lock_guard lock(m_sourceMutex);
+    m_stackSource = std::move(source);
+}
+
 bool UiStallProbe::nativeEventFilter(const QByteArray&, void* message, qintptr*)
 {
 #if defined(_WIN32)
@@ -80,6 +123,7 @@ void UiStallProbe::beat()
 
 void UiStallProbe::watch(std::stop_token stop)
 {
+    platform::prepareStackWalk();
     std::unique_lock lock(m_mutex);
     int stage = 0;
     while (!stop.stop_requested()) {
@@ -106,24 +150,25 @@ void UiStallProbe::watch(std::stop_token stop)
 
 void UiStallProbe::report(std::int64_t gapUs, bool still)
 {
-    const auto millis = static_cast<long long>(gapUs / 1000);
-    const std::uint32_t message = m_lastMessage.load(std::memory_order_relaxed);
-    if (message == 0) {
-        if (still) {
-            qWarning("the interface thread is still stalled after %lld ms; no window message has been seen yet",
-                     millis);
-        } else {
-            qWarning("the interface thread has not answered for %lld ms; no window message has been seen yet",
-                     millis);
-        }
+    qWarning().noquote() << QString::fromStdString(describeStall(
+        static_cast<long long>(gapUs / 1000), still, m_lastMessage.load(std::memory_order_relaxed),
+        platform::uiAutomationClientsListening()));
+    if (!still) {
         return;
     }
-    if (still) {
-        qWarning("the interface thread is still stalled after %lld ms; the last window message was 0x%04x", millis,
-                 message);
-    } else {
-        qWarning("the interface thread has not answered for %lld ms; the last window message was 0x%04x", millis,
-                 message);
+    StackSource source;
+    {
+        const std::lock_guard lock(m_sourceMutex);
+        source = m_stackSource;
+    }
+    const std::vector<platform::StackFrame> stack = source ? source() : std::vector<platform::StackFrame>();
+    if (stack.empty()) {
+        qWarning("the stack of the interface thread could not be read");
+        return;
+    }
+    qWarning("the stack of the interface thread:");
+    for (const platform::StackFrame& frame : stack) {
+        qWarning().noquote() << QString::fromStdString("  " + describeStackFrame(frame));
     }
 }
 
