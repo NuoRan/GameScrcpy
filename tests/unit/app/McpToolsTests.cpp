@@ -766,6 +766,7 @@ TEST_CASE("write_profile writes into the draft without asking; apply_draft asks 
     CHECK_FALSE(applied.failed);
     CHECK(textOf(applied).contains(QStringLiteral("logic.ts (+2 -1)")));
     CHECK(setup.confirmer.shown.size() == 3);
+    CHECK(setup.confirmer.shown.front().details.value(QStringLiteral("fileCount")).toInt() == 2);
     CHECK(readFile(made / "logic.ts") == "controls.jump.onPress(() => {\n    log.info(\"jump!\");\n});\nlog.info(\"ready\");\n");
     CHECK(readFile(made / "helper.ts") == "export const two = 2;\n");
     CHECK(setup.drafts.targets(kClient).isEmpty());
