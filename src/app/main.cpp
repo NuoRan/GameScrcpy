@@ -591,7 +591,11 @@ int main(int argc, char* argv[])
     gs::platform::Toast toast(L"GameScrcpy.GameScrcpy");
     gs::app::Notifications notifications(settings);
     {
-        const bool ready = toastIdentity && toast.availability() == gs::platform::ToastAvailability::Ready;
+        const gs::platform::ToastAvailability availability = toast.availability();
+        const bool ready = toastIdentity && availability == gs::platform::ToastAvailability::Ready;
+        if (!toastIdentity) {
+            gs::log::info("toast", "windows notifications are unavailable: the application identity is not set up");
+        }
         notifications.useSystem(ready, [&toast](const gs::app::Notice& notice,
                                                 std::function<void(const QString&)> chosen) {
             gs::platform::ToastContent content{.title = notice.title.toStdWString(),

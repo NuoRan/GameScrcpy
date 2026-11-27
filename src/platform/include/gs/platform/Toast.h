@@ -11,6 +11,8 @@ namespace gs::platform {
 
 enum class ToastAvailability : std::uint8_t { Ready, NoIdentity, OffForApp, OffForUser, OffByPolicy, Unsupported };
 
+[[nodiscard]] std::string_view toastAvailabilityName(ToastAvailability availability) noexcept;
+
 struct ToastButton {
     std::wstring label;
     std::wstring action;

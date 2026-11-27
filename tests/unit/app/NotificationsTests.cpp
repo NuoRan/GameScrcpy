@@ -2,6 +2,8 @@
 #include "Notifications.h"
 #include "Settings.h"
 
+#include <gs/base/Log.h>
+
 #include <doctest/doctest.h>
 
 #include <QCoreApplication>
@@ -11,8 +13,11 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include <algorithm>
 #include <array>
+#include <filesystem>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -23,7 +28,65 @@ using gs::app::NoticeResult;
 using gs::app::Notifications;
 using namespace Qt::StringLiterals;
 
+struct Sent {
+    Notice notice;
+    QString action;
+};
+
 namespace {
+
+struct LogEntry {
+    gs::log::Level level = gs::log::Level::Info;
+    std::string category;
+    std::string message;
+};
+
+class RecordingSink final : public gs::log::Sink
+{
+public:
+    void write(const gs::log::Record& record) noexcept override
+    {
+        const std::scoped_lock lock{m_mutex};
+        m_entries.push_back(LogEntry{record.level, std::string(record.category), std::string(record.message)});
+    }
+
+    std::vector<LogEntry> entries() const
+    {
+        const std::scoped_lock lock{m_mutex};
+        return m_entries;
+    }
+
+    [[nodiscard]] bool holds(gs::log::Level level, const std::string& text) const
+    {
+        const std::scoped_lock lock{m_mutex};
+        return std::any_of(m_entries.begin(), m_entries.end(), [level, &text](const LogEntry& entry) {
+            return entry.level == level && entry.message.find(text) != std::string::npos;
+        });
+    }
+
+private:
+    mutable std::mutex m_mutex;
+    std::vector<LogEntry> m_entries;
+};
+
+class ScopedSink
+{
+public:
+    explicit ScopedSink(gs::log::Sink& sink)
+    {
+        gs::log::setSink(&sink);
+        gs::log::setMinimumLevel(gs::log::Level::Info);
+    }
+
+    ~ScopedSink()
+    {
+        gs::log::setSink(nullptr);
+        gs::log::setMinimumLevel(gs::log::Level::Info);
+    }
+
+    ScopedSink(const ScopedSink&) = delete;
+    ScopedSink& operator=(const ScopedSink&) = delete;
+};
 
 class ApplicationScope
 {
@@ -49,6 +112,83 @@ struct Sent {
     QString action;
 };
 
+}
+
+TEST_CASE("R12: each notice that goes out and each one that cannot is written to the log once")
+{
+    const ApplicationScope application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    AppSettings settings(std::filesystem::path(directory.path().toStdWString()));
+    Notifications notifications(settings);
+    RecordingSink sink;
+    const ScopedSink scope{sink};
+
+    notifications.useSystem(true, [](const Notice&, std::function<void(const QString&)> chosen) {
+        static_cast<void>(chosen);
+        return true;
+    });
+    CHECK(notifications.sendNotice(NoticeKind::Logic, u"Boss"_s, u"The boss is here"_s, {}) == NoticeResult::Shown);
+    CHECK(sink.holds(gs::log::Level::Info, "logic: shown by windows"));
+    CHECK(sink.holds(gs::log::Level::Info, "logic"));
+
+    REQUIRE(settings.setValue(QStringLiteral("notifications.logic"), false));
+    CHECK(notifications.sendNotice(NoticeKind::Logic, u"Boss"_s, u"The boss is here"_s, {}) ==
+          NoticeResult::Suppressed);
+    CHECK(sink.holds(gs::log::Level::Info, "logic: turned off in settings"));
+}
+
+TEST_CASE("R12: a notice Windows will not take falls back to the notification area, and both attempts are logged")
+{
+    const ApplicationScope application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    AppSettings settings(std::filesystem::path(directory.path().toStdWString()));
+    Notifications notifications(settings);
+    RecordingSink sink;
+    const ScopedSink scope{sink};
+
+    notifications.useSystem(true, [](const Notice&, std::function<void(const QString&)> chosen) {
+        static_cast<void>(chosen);
+        return false;
+    });
+    notifications.useTray([](const QString&, const QString&, const gs::app::NoticeTarget&) { return true; });
+    CHECK(notifications.sendNotice(NoticeKind::Recording, u"Recording saved"_s, u"Pixel 8"_s, {}) ==
+          NoticeResult::Shown);
+    CHECK(sink.holds(gs::log::Level::Warning, "recording: windows did not show it"));
+    CHECK(sink.holds(gs::log::Level::Info, "recording: shown as a notification area balloon"));
+}
+
+TEST_CASE("R12: a notice that neither Windows nor the notification area takes is a warning that says why")
+{
+    const ApplicationScope application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    AppSettings settings(std::filesystem::path(directory.path().toStdWString()));
+    Notifications notifications(settings);
+    RecordingSink sink;
+    const ScopedSink scope{sink};
+
+    notifications.useSystem(false, {});
+    CHECK(notifications.sendNotice(NoticeKind::Logic, u"Boss"_s, u"The boss is here"_s, {}) ==
+          NoticeResult::Unavailable);
+    CHECK(sink.holds(gs::log::Level::Warning, "logic: windows notifications are unavailable"));
+}
+
+TEST_CASE("R12: a recording without a folder and an update without an address say why nothing is announced")
+{
+    const ApplicationScope application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    AppSettings settings(std::filesystem::path(directory.path().toStdWString()));
+    Notifications notifications(settings);
+    RecordingSink sink;
+    const ScopedSink scope{sink};
+
+    CHECK(notifications.sendRecording({}) == NoticeResult::Unavailable);
+    CHECK(sink.holds(gs::log::Level::Warning, "recording: no folder to open"));
+    CHECK(notifications.offerUpdate(u"2.4.0"_s, u"", u"") == NoticeResult::Unavailable);
+    CHECK(sink.holds(gs::log::Level::Warning, "update: no version or download address"));
 }
 
 TEST_CASE("R12: a switch that is off keeps its kind of notification from being sent")
