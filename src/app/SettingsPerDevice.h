@@ -1,7 +1,9 @@
 #pragma once
 
+#include "DeviceIdentity.h"
 #include "Settings.h"
 
+#include <gs/protocol/Enums.h>
 #include <gs/session/Transport.h>
 
 #include <QAbstractListModel>
@@ -51,9 +53,22 @@ struct SoundPlace {
 
 enum class SoundCapture : std::uint8_t { Unknown, Available, UnsupportedAndroid, Failed };
 
-[[nodiscard]] std::vector<SoundPlace> soundPlaces(int androidVersion, SoundCapture capture);
-[[nodiscard]] QVariantList soundPlaceList(int androidVersion, SoundCapture capture);
-[[nodiscard]] QVariantMap soundPlaceFacts(int androidVersion, SoundCapture capture);
+struct SessionSound {
+    std::optional<protocol::AudioStatus> silenceStatus;
+    std::optional<QString> soundChannelProblem;
+    std::optional<QString> bulkChannelProblem;
+    bool silent = false;
+    SoundCapture soundCapture = SoundCapture::Unknown;
+
+    friend bool operator==(const SessionSound&, const SessionSound&) = default;
+};
+
+void beginSession(SessionSound& sound) noexcept;
+[[nodiscard]] SoundCapture soundCaptureOf(protocol::AudioStatus status) noexcept;
+
+[[nodiscard]] std::vector<SoundPlace> soundPlaces(int androidVersion, SoundCapture capture, const QString& phoneName);
+[[nodiscard]] QVariantList soundPlaceList(int androidVersion, SoundCapture capture, const QString& phoneName);
+[[nodiscard]] QVariantMap soundPlaceFacts(int androidVersion, SoundCapture capture, const QString& phoneName);
 [[nodiscard]] std::string_view soundCaptureName(SoundCapture capture) noexcept;
 [[nodiscard]] int androidVersionOf(int sdkInt) noexcept;
 [[nodiscard]] QVariantMap overrideIndex(const settings::DeviceMap& devices,

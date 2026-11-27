@@ -624,10 +624,7 @@ private:
         [[nodiscard]] const session::SessionState& session() const noexcept { return m_session; }
         QString manufacturer;
         Refusals refusals;
-        std::optional<protocol::AudioStatus> silenceStatus;
-        std::optional<QString> soundChannelProblem;
-        std::optional<QString> bulkChannelProblem;
-        bool silent = false;
+        SessionSound sound;
         bool muted = false;
         double volume = 1.0;
         bool screenOff = false;
@@ -638,7 +635,6 @@ private:
         QString deviceId;
         QString androidRelease;
         int androidSdk = 0;
-        SoundCapture soundCapture = SoundCapture::Unknown;
         QString marketName;
         bool identifying = false;
         QString identifyProblem;
@@ -992,6 +988,7 @@ private:
     void finishProbe(const QString& captureSerial, bool compare);
     void matcherSuggested(int matcherTicket, const QString& captureSerial, const QString& deviceId, double score);
     [[nodiscard]] static bool isBoxRow(const Row& row) noexcept;
+    [[nodiscard]] static bool settingsRow(const Row& row) noexcept;
     [[nodiscard]] static bool noPictureOf(const Row& row) noexcept;
     void syncProvided();
     void syncSources();
