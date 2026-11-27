@@ -28,11 +28,6 @@ using gs::app::NoticeResult;
 using gs::app::Notifications;
 using namespace Qt::StringLiterals;
 
-struct Sent {
-    Notice notice;
-    QString action;
-};
-
 namespace {
 
 struct LogEntry {
