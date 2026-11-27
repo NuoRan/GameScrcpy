@@ -329,7 +329,9 @@ TEST_CASE("R12: a time written with Z comes back as the same instant, and the li
     const QDir root(directory.path());
     const QString folders = root.filePath(QStringLiteral("trash"));
     REQUIRE(QDir().mkpath(folders));
-    const QString id = QStringLiteral("profile-20261126-234022-1");
+    const QDateTime at = QDateTime::currentDateTimeUtc().addSecs(-60);
+    const QString id =
+        QStringLiteral("profile-") + at.toString(QStringLiteral("yyyyMMdd-HHmmss")) + QStringLiteral("-1");
     REQUIRE(QDir().mkpath(QDir(folders).filePath(id + QStringLiteral("/item"))));
     {
         QFile file(QDir(folders).filePath(id + QStringLiteral("/trash.json")));
@@ -341,7 +343,7 @@ TEST_CASE("R12: a time written with Z comes back as the same instant, and the li
             {QStringLiteral("name"), QStringLiteral("aa")},
             {QStringLiteral("owner"), QString()},
             {QStringLiteral("path"), QDir::toNativeSeparators(root.filePath(QStringLiteral("aa")))},
-            {QStringLiteral("deletedAt"), QStringLiteral("2026-11-26T23:40:22.597Z")},
+            {QStringLiteral("deletedAt"), at.toString(Qt::ISODateWithMs)},
         };
         file.write(QJsonDocument(info).toJson());
     }
@@ -350,17 +352,15 @@ TEST_CASE("R12: a time written with Z comes back as the same instant, and the li
     REQUIRE(trash.count() == 1);
     const TrashEntry& entry = trash.entries().front();
     CHECK(entry.deletedAt.timeSpec() == Qt::UTC);
-    const QDateTime written = QDateTime::fromString(QStringLiteral("2026-11-26T23:40:22.597Z"), Qt::ISODateWithMs);
-    REQUIRE(written.isValid());
-    CHECK(entry.deletedAt.toMSecsSinceEpoch() == written.toMSecsSinceEpoch());
+    CHECK(entry.deletedAt.toMSecsSinceEpoch() == at.toMSecsSinceEpoch());
 
     const QModelIndex index = trash.items()->index(0, 0);
     const QDateTime shown = trash.items()->data(index, gs::app::TrashModel::DeletedAtRole).toDateTime();
     REQUIRE(shown.isValid());
-    CHECK(shown.toMSecsSinceEpoch() == written.toMSecsSinceEpoch());
+    CHECK(shown.toMSecsSinceEpoch() == at.toMSecsSinceEpoch());
     CHECK(shown.timeSpec() == Qt::LocalTime);
-    CHECK(shown.toString(QStringLiteral("MM-dd HH:mm")) == written.toLocalTime().toString(QStringLiteral("MM-dd HH:mm")));
-    CHECK(shown == written.toLocalTime());
+    CHECK(shown.toString(QStringLiteral("MM-dd HH:mm")) == at.toLocalTime().toString(QStringLiteral("MM-dd HH:mm")));
+    CHECK(shown == at.toLocalTime());
 }
 
 TEST_CASE("R12: a time written without a zone is read as UTC, so an old item keeps the moment it went in")
@@ -371,7 +371,10 @@ TEST_CASE("R12: a time written without a zone is read as UTC, so an old item kee
     const QDir root(directory.path());
     const QString folders = root.filePath(QStringLiteral("trash"));
     REQUIRE(QDir().mkpath(folders));
-    const QString id = QStringLiteral("task-20261126-234022-1");
+    const QDateTime at = QDateTime::currentDateTimeUtc().addSecs(-60);
+    const QString text = at.date().toString(Qt::ISODate) + u'T' + at.time().toString(Qt::ISODate);
+    const QString id =
+        QStringLiteral("task-") + at.toString(QStringLiteral("yyyyMMdd-HHmmss")) + QStringLiteral("-1");
     REQUIRE(QDir().mkpath(QDir(folders).filePath(id + QStringLiteral("/item"))));
     {
         QFile file(QDir(folders).filePath(id + QStringLiteral("/trash.json")));
@@ -383,7 +386,7 @@ TEST_CASE("R12: a time written without a zone is read as UTC, so an old item kee
             {QStringLiteral("name"), QStringLiteral("Nightly")},
             {QStringLiteral("owner"), QString()},
             {QStringLiteral("path"), QDir::toNativeSeparators(root.filePath(QStringLiteral("Nightly")))},
-            {QStringLiteral("deletedAt"), QStringLiteral("2026-11-26T23:40:22")},
+            {QStringLiteral("deletedAt"), text},
         };
         file.write(QJsonDocument(info).toJson());
     }
@@ -392,7 +395,7 @@ TEST_CASE("R12: a time written without a zone is read as UTC, so an old item kee
     REQUIRE(trash.count() == 1);
     const TrashEntry& entry = trash.entries().front();
     CHECK(entry.deletedAt.timeSpec() == Qt::UTC);
-    CHECK(entry.deletedAt == QDateTime(QDate(2026, 11, 26), QTime(23, 40, 22), QTimeZone::UTC));
+    CHECK(entry.deletedAt == QDateTime::fromSecsSinceEpoch(at.toSecsSinceEpoch(), QTimeZone::UTC));
 }
 
 TEST_CASE("R12: restoring an item that is no longer in the trash says so")
