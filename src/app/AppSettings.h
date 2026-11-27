@@ -20,6 +20,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <string>
 
 class QJSEngine;
 class QQmlEngine;
@@ -116,6 +117,7 @@ public:
     void useAutostart(AutostartAccess access);
     void startAutostart();
     void followAutostart();
+    void recordAutostartCommand(const std::wstring& command);
     [[nodiscard]] QString lastPhone() const;
     void setLastPhone(const QString& identity);
 

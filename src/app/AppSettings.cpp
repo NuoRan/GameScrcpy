@@ -750,9 +750,7 @@ void AppSettings::startAutostart()
         platform::autostartStep(QString::fromStdString(recorded).toStdWString(), value, stored, current);
     if (step == platform::AutostartStep::Rewrite && m_autostart.write) {
         if (m_autostart.write(current)) {
-            settings::Settings next = m_file.document();
-            next.tray.autostartCommand = QString::fromStdWString(current).toStdString();
-            m_file.update(next);
+            recordAutostartCommand(current);
             log::info("autostart", "the startup entry follows the program to its new folder");
         } else {
             log::warning("autostart", "the startup entry does not follow the program to its new folder");
@@ -819,42 +817,47 @@ bool AppSettings::setStartAtLogon(bool on)
     std::wstring stored;
     const platform::AutostartValue value = m_autostart.read(stored);
     if (value == platform::AutostartValue::Unreadable) {
-        log::warning("autostart", "the Windows startup entry cannot be read, so the switch stays as it is");
+        log::warning("autostart", "the Windows startup entry cannot be read, so it is left as it is");
         followAutostart();
         return false;
     }
-    bool changed = true;
+    bool applied = true;
     switch (platform::autostartChange(on, value, stored, program)) {
     case platform::AutostartChange::Leave:
-        return true;
+        break;
     case platform::AutostartChange::Write: {
         const std::wstring command = platform::autostartCommandLine(program);
-        changed = m_autostart.write(command);
-        if (changed) {
-            settings::Settings next = m_file.document();
-            next.tray.autostartCommand = QString::fromStdWString(command).toStdString();
-            m_file.update(next);
+        applied = m_autostart.write(command);
+        if (applied) {
+            recordAutostartCommand(command);
         }
         break;
     }
     case platform::AutostartChange::Remove:
-        changed = m_autostart.remove();
-        if (changed) {
-            settings::Settings next = m_file.document();
-            next.tray.autostartCommand.clear();
-            m_file.update(next);
+        applied = m_autostart.remove();
+        if (applied) {
+            recordAutostartCommand({});
         }
         break;
     }
-    if (!changed) {
-        if (on) {
-            log::warning("autostart", "Windows did not take the startup entry; the switch stays off");
-        } else {
-            log::warning("autostart", "Windows did not remove the startup entry; the switch stays on");
-        }
+    if (!applied) {
+        log::warning("autostart", on ? "Windows did not take the startup entry; the switch stays off"
+                                     : "Windows did not remove the startup entry; the switch stays on");
     }
     followAutostart();
-    return changed;
+    return applied;
+}
+
+void AppSettings::recordAutostartCommand(const std::wstring& command)
+{
+    const std::string recorded =
+        command.empty() ? std::string() : QString::fromStdWString(command).toStdString();
+    if (recorded == m_file.document().tray.autostartCommand) {
+        return;
+    }
+    settings::Settings next = m_file.document();
+    next.tray.autostartCommand = recorded;
+    m_file.update(next);
 }
 
 void AppSettings::openStartupSettings() const
