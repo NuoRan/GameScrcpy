@@ -416,6 +416,8 @@ ApiMember function(std::string owner, std::string name, std::string_view signatu
     return member;
 }
 
+ApiMember reportedFunction(std::string owner, const nlohmann::json& entry, std::size_t order);
+
 ApiMember declared(const std::string& owner, std::string_view declaration, std::size_t order)
 {
     ApiMember member;
@@ -454,6 +456,40 @@ std::string textOf(const nlohmann::json& object, std::string_view key)
 {
     const auto found = object.find(key);
     return found != object.end() && found->is_string() ? found->get<std::string>() : std::string();
+}
+
+void readRanges(ApiMember& member, const nlohmann::json& entry)
+{
+    const auto found = entry.find("params");
+    if (found == entry.end() || !found->is_array()) {
+        return;
+    }
+    for (const nlohmann::json& param : *found) {
+        const std::string name = textOf(param, "name");
+        if (name.empty()) {
+            continue;
+        }
+        ApiRange range;
+        if (const auto least = param.find("least"); least != param.end() && least->is_number()) {
+            range.least = least->get<double>();
+        }
+        if (const auto most = param.find("most"); most != param.end() && most->is_number()) {
+            range.most = most->get<double>();
+        }
+        if (const auto usual = param.find("usual"); usual != param.end() && usual->is_number()) {
+            range.usual = usual->get<double>();
+        }
+        if (range.least.has_value() || range.most.has_value() || range.usual.has_value()) {
+            member.ranges.emplace(name, std::move(range));
+        }
+    }
+}
+
+ApiMember reportedFunction(std::string owner, const nlohmann::json& entry, std::size_t order)
+{
+    ApiMember member = function(std::move(owner), textOf(entry, "name"), textOf(entry, "signature"), order);
+    readRanges(member, entry);
+    return member;
 }
 
 void readBases(Api& api, std::string_view declarations)
@@ -617,7 +653,7 @@ ApiLoad loadApi(std::string_view report, std::string_view declarations)
     std::size_t order = 0;
     if (const auto globals = root.find("globals"); globals != root.end() && globals->is_array()) {
         for (const nlohmann::json& item : *globals) {
-            api->globals.push_back(function({}, textOf(item, "name"), textOf(item, "signature"), order++));
+            api->globals.push_back(reportedFunction({}, item, order++));
         }
     }
     if (const auto values = root.find("values"); values != root.end() && values->is_array()) {
@@ -630,7 +666,7 @@ ApiLoad loadApi(std::string_view report, std::string_view declarations)
             ApiNamespace space{.name = textOf(item, "name"), .functions = {}};
             if (const auto functions = item.find("functions"); functions != item.end() && functions->is_array()) {
                 for (const nlohmann::json& entry : *functions) {
-                    space.functions.push_back(function(space.name, textOf(entry, "name"), textOf(entry, "signature"), order++));
+                    space.functions.push_back(reportedFunction(space.name, entry, order++));
                 }
             }
             api->namespaces.push_back(std::move(space));

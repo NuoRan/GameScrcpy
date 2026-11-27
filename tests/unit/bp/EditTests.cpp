@@ -14,6 +14,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -1302,6 +1303,67 @@ TEST_CASE("R12: a wait block added from the picker starts at a duration the runt
         CHECK(duration->is_number());
         CHECK(duration->get<double>() >= 1.0);
         CHECK(duration->get<double>() <= 86'400'000.0);
+    }
+}
+
+TEST_CASE("R12: an event waiting block added from the picker waits an interval the runtime accepts")
+{
+    const Asset empty = bp_test::parse(R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile",
+        "graphs":[{"id":"g1","kind":"event","name":"Events","nodes":[
+        {"id":"n1","type":"event.load","x":0,"y":0,"data":{},"values":{},"comment":""}],
+        "wires":[],"comments":[]}]})json");
+    Session current = session(empty);
+    for (const auto& [id, pin] :
+         {std::pair{"event.api:after", "delayMs"}, std::pair{"event.api:every", "intervalMs"}}) {
+        CAPTURE(id);
+        const Outcome added = current.blueprint.add("g1", id, 200.0, 40.0, {}, {});
+        REQUIRE_MESSAGE(added.ok(), added.reason);
+        const Node* node = findNode(*added.asset, added.key);
+        REQUIRE(node != nullptr);
+        REQUIRE(node->values.is_object());
+        const auto value = node->values.find(pin);
+        REQUIRE(value != node->values.end());
+        REQUIRE(value->is_number());
+        CHECK(value->get<double>() >= 1.0);
+        CHECK(value->get<double>() <= 86'400'000.0);
+    }
+}
+
+TEST_CASE("R12: a waiting block whose constant is 0 is reported before the logic runs")
+{
+    for (const auto& [type, member, pin] :
+         {std::tuple{"event.api:after", "after", "delayMs"}, std::tuple{"event.api:every", "every", "intervalMs"}}) {
+        CAPTURE(type);
+        nlohmann::json file = nlohmann::json::parse(R"json({"format":"gamescrcpy.blueprint","version":1,
+            "kind":"profile","graphs":[{"id":"g1","kind":"event","name":"Events","nodes":[
+            {"id":"n1","type":"event.load","x":0,"y":0,"data":{},"values":{},"comment":""}],
+            "wires":[],"comments":[]}]})json");
+        nlohmann::json node{{"id", "n2"},
+                            {"type", "event.api"},
+                            {"x", 200.0},
+                            {"y", 40.0},
+                            {"data", {{"member", member}}},
+                            {"values", {{pin, 0}}},
+                            {"comment", ""}};
+        file["graphs"][0]["nodes"].push_back(node);
+        const Asset asset = bp_test::parse(file.dump());
+        const std::vector<Diagnostic> diagnostics = validate(asset, *bp_test::context());
+        const auto reported = std::ranges::find(diagnostics, std::string("bp.valueRange"), &Diagnostic::code);
+        REQUIRE_MESSAGE(reported != diagnostics.end(), type);
+        CHECK(reported->node == "n2");
+        CHECK(reported->pin == pin);
+        CHECK(reported->severity == Severity::Error);
+
+        const Asset empty = bp_test::parse(R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile",
+            "graphs":[{"id":"g1","kind":"event","name":"Events","nodes":[
+            {"id":"n1","type":"event.load","x":0,"y":0,"data":{},"values":{},"comment":""}],
+            "wires":[],"comments":[]}]})json");
+        Session current = session(empty);
+        const Outcome added = current.blueprint.add("g1", type, 200.0, 40.0, {}, {});
+        REQUIRE_MESSAGE(added.ok(), added.reason);
+        const Outcome refused = current.blueprint.setValue(added.key, pin, 0);
+        CHECK_FALSE(refused.ok());
+        CHECK_FALSE(refused.reason.empty());
     }
 }
 

@@ -29,6 +29,12 @@ struct TypeProp {
     bool method = false;
 };
 
+struct ApiRange {
+    std::optional<double> least;
+    std::optional<double> most;
+    std::optional<double> usual;
+};
+
 struct TypeNode {
     enum class Kind : std::uint8_t {
         Unknown,
@@ -66,6 +72,7 @@ struct ApiMember {
     TypeRef returns;
     std::size_t order = 0;
     std::vector<std::vector<TypeParam>> overloads;
+    std::map<std::string, ApiRange, std::less<>> ranges;
 };
 
 struct ApiInterface {

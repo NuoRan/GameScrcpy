@@ -2453,12 +2453,12 @@ constexpr Failure kSleepFailures[] = {
     {"RangeError", "ms is not a number from 0 to 2147483647", "Pass a whole number of milliseconds."},
 };
 constexpr Param kEveryParams[] = {
-    {"intervalMs", "number", "Milliseconds between runs, from 1 to 86400000."},
+    {"intervalMs", "number", "Milliseconds between runs, from 1 to 86400000.", false, detail::api::kIntervalMs},
     {"handler", "(event: TaskContext) => void | Promise<void>", "What to run; each run is its own task."},
     {"options", "ListenOptions", "What happens when the last run is still going.", true},
 };
 constexpr Param kAfterParams[] = {
-    {"delayMs", "number", "Milliseconds to wait, from 1 to 86400000."},
+    {"delayMs", "number", "Milliseconds to wait, from 1 to 86400000.", false, detail::api::kIntervalMs},
     {"handler", "(event: TaskContext) => void | Promise<void>", "What to run, as its own task."},
     {"options", "ListenOptions", "What happens when it is still running from before.", true},
 };
@@ -2467,11 +2467,11 @@ constexpr Param kWaitUntilParams[] = {
     {"options", "UntilOptions", "How long to wait, in milliseconds (5000 by default).", true},
 };
 constexpr Param kRetryParams[] = {
-    {"times", "number", "How many more tries after the first, from 0 to 10."},
+    {"times", "number", "How many more tries after the first, from 0 to 10.", false, detail::api::kRetryTimes},
     {"action", "(attempt: number) => unknown", "What to try; it gets the number of the try, from 0."},
 };
 constexpr Param kWithTimeoutParams[] = {
-    {"timeoutMs", "number", "The time limit in milliseconds, from 1 to 600000."},
+    {"timeoutMs", "number", "The time limit in milliseconds, from 1 to 600000.", false, detail::api::kTimeoutMs},
     {"action", "(context: TaskContext) => unknown", "What to run; its signal aborts when the time is up."},
 };
 constexpr Param kWorkParams[] = {{"work", "...Work[]", "Promises, or functions to start at once."}};
@@ -2498,11 +2498,13 @@ constexpr Param kGateParams[] = {
     {"startClosed", "boolean", "Whether a new gate starts closed (open by default).", true},
 };
 constexpr Param kThrottleParams[] = {
-    {"intervalMs", "number", "The shortest time between two runs, from 1 to 86400000 milliseconds."},
+    {"intervalMs", "number", "The shortest time between two runs, from 1 to 86400000 milliseconds.", false,
+     detail::api::kIntervalMs},
     {"action", "(...values: unknown[]) => unknown", "What to run."},
 };
 constexpr Param kDebounceParams[] = {
-    {"waitMs", "number", "How long it must stay quiet before running, from 1 to 86400000 milliseconds."},
+    {"waitMs", "number", "How long it must stay quiet before running, from 1 to 86400000 milliseconds.", false,
+     detail::api::kIntervalMs},
     {"action", "(...values: unknown[]) => unknown", "What to run, with the values of the last call."},
 };
 constexpr Param kPointParams2[] = {
@@ -6250,6 +6252,40 @@ JSValue host(JSContext* ctx)
             JS_FreeValue(ctx, object);
             return JS_EXCEPTION;
         }
+    }
+    const auto limit = [ctx](const ParamLimit& range) {
+        JSValue made = JS_NewObject(ctx);
+        if (JS_IsException(made)) {
+            return made;
+        }
+        for (const auto& [name, value] :
+             {std::pair{"least", range.least}, std::pair{"most", range.most}, std::pair{"usual", range.usual}}) {
+            if (JS_SetPropertyStr(ctx, made, name, JS_NewFloat64(ctx, value)) < 0) {
+                JS_FreeValue(ctx, made);
+                return JS_EXCEPTION;
+            }
+        }
+        return made;
+    };
+    JSValue ranges = JS_NewObject(ctx);
+    if (JS_IsException(ranges)) {
+        JS_FreeValue(ctx, object);
+        return ranges;
+    }
+    for (const auto& [name, range] :
+         {std::pair{"intervalMs", detail::api::kIntervalMs}, std::pair{"timeoutMs", detail::api::kTimeoutMs},
+          std::pair{"retryTimes", detail::api::kRetryTimes}}) {
+        JSValue rangeObject = limit(range);
+        if (JS_IsException(rangeObject)
+            || JS_SetPropertyStr(ctx, ranges, name, rangeObject) < 0) {
+            JS_FreeValue(ctx, ranges);
+            JS_FreeValue(ctx, object);
+            return JS_EXCEPTION;
+        }
+    }
+    if (JS_SetPropertyStr(ctx, object, "ranges", ranges) < 0) {
+        JS_FreeValue(ctx, object);
+        return JS_EXCEPTION;
     }
     return object;
 }
