@@ -40,6 +40,7 @@
 #include <regex>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <variant>
 #include <vector>
 
