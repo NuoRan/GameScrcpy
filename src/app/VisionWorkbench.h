@@ -88,7 +88,7 @@ public:
     QImage requestImage(const QString& id, QSize* size, const QSize& requestedSize) override;
 
     static void publish(const QString& key, const QImage& image);
-    static void clear();
+    static void release(const QString& key);
 };
 
 class VisionWorkbench final : public QObject
@@ -336,6 +336,7 @@ private:
     std::function<void(const QString&)> m_picked;
     int m_revision = 0;
     std::set<QString> m_published;
+    QString m_prefix;
     mutable std::map<QString, QSize> m_sizes;
     int m_uses = 0;
     int m_usedIn = 0;

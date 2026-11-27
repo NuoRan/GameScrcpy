@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <mutex>
@@ -98,6 +99,12 @@ std::map<QString, QImage>& store()
 {
     static std::map<QString, QImage> images;
     return images;
+}
+
+std::atomic<int>& benchCount()
+{
+    static std::atomic<int> count;
+    return count;
 }
 
 template <typename Item>
@@ -275,10 +282,10 @@ void VisionImageProvider::publish(const QString& key, const QImage& image)
     store()[key] = image;
 }
 
-void VisionImageProvider::clear()
+void VisionImageProvider::release(const QString& key)
 {
     const std::scoped_lock lock(storeMutex());
-    store().clear();
+    store().erase(key);
 }
 
 VisionWorkbench::VisionWorkbench(VisionSetup setup, QObject* parent)
@@ -287,6 +294,7 @@ VisionWorkbench::VisionWorkbench(VisionSetup setup, QObject* parent)
       m_res(m_setup.folder / "res"),
       m_usage(QString::fromStdWString(m_setup.folder.wstring()))
 {
+    m_prefix = u"v%1-"_s.arg(++benchCount());
     load();
     publishPictures();
     m_usage.refresh();
@@ -324,7 +332,13 @@ void VisionWorkbench::shutdown()
         m_video->setSource(nullptr);
     }
     m_feed = {};
-    VisionImageProvider::clear();
+    for (const QString& key : m_published) {
+        VisionImageProvider::release(key);
+    }
+    m_published.clear();
+    if (!m_frozenImage.isNull()) {
+        VisionImageProvider::release(frozenKey());
+    }
 }
 
 void VisionWorkbench::load()
@@ -356,7 +370,7 @@ QSize VisionWorkbench::pictureSize() const
 
 QString VisionWorkbench::frozenKey() const
 {
-    return m_frozenImage.isNull() ? QString() : u"f%1"_s.arg(m_frozenRevision);
+    return m_frozenImage.isNull() ? QString() : m_prefix + u"f%1"_s.arg(m_frozenRevision);
 }
 
 QVariantList VisionWorkbench::phones() const
@@ -616,6 +630,9 @@ void VisionWorkbench::setFrozen(bool frozen)
 
 void VisionWorkbench::freezeShot(std::shared_ptr<const media::LumaSnapshot> shot, QImage picture)
 {
+    if (!m_frozenImage.isNull()) {
+        VisionImageProvider::release(frozenKey());
+    }
     m_frozenShot = std::move(shot);
     m_frozenImage = std::move(picture);
     ++m_frozenRevision;
@@ -1849,11 +1866,21 @@ void VisionWorkbench::discardChanges()
 
 void VisionWorkbench::publishPictures()
 {
+    std::set<QString> wanted;
     for (const auto& [file, bytes] : m_state.images) {
         const QString key = pictureKey(bytes);
+        wanted.insert(key);
         if (m_published.insert(key).second) {
             VisionImageProvider::publish(key, QImage::fromData(bytes));
         }
+    }
+    for (auto key = m_published.begin(); key != m_published.end();) {
+        if (wanted.contains(*key)) {
+            ++key;
+            continue;
+        }
+        VisionImageProvider::release(*key);
+        key = m_published.erase(key);
     }
 }
 
@@ -1903,7 +1930,7 @@ std::string VisionWorkbench::fileFor(const QString& name, const std::string& kee
 
 QString VisionWorkbench::pictureKey(const QByteArray& bytes) const
 {
-    return u"t%1-%2"_s.arg(static_cast<qulonglong>(qHash(bytes)), 0, 16).arg(bytes.size());
+    return m_prefix + u"t%1-%2"_s.arg(static_cast<qulonglong>(qHash(bytes)), 0, 16).arg(bytes.size());
 }
 
 QSize VisionWorkbench::pictureSizeOf(const QByteArray& bytes) const

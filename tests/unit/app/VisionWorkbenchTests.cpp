@@ -871,3 +871,39 @@ TEST_CASE("R10: deleting a region that a template and a colour look inside is un
     CHECK(rig.saved().findColor("Color 1")->region == "Region 1");
     CHECK(rig.read(QStringLiteral("res/Template 1.png")) == pictureBefore);
 }
+
+TEST_CASE("R12: two vision workbenches on one folder keep their own pictures, so closing one leaves the other whole")
+{
+    const Application app;
+    const FramePtr picture = buttons();
+    const auto snapshots = std::make_shared<media::FrameSnapshots>();
+    snapshots->offer(*picture, 1000, 1);
+    Bench rig(snapshots);
+    VisionWorkbench& first = *rig.bench;
+    first.setFrozen(true);
+    REQUIRE(waitFor([&] { return first.frozen(); }));
+    REQUIRE(first.addTemplate(0.2, 0.25, 0.2, 0.15) == QStringLiteral("Template 1"));
+    const QString frozenKey = first.frozenKey();
+    const QString firstKey = first.templates().front().toMap().value(QStringLiteral("picture")).toString();
+    REQUIRE_FALSE(frozenKey.isEmpty());
+    REQUIRE_FALSE(firstKey.isEmpty());
+
+    VisionSetup setup{.profileId = QStringLiteral("daily"),
+                      .profileName = QStringLiteral("Daily"),
+                      .folder = rig.folder(),
+                      .phone = QString()};
+    auto second = std::make_unique<VisionWorkbench>(std::move(setup));
+    REQUIRE(second->templates().size() == 1);
+    const QString secondKey = second->templates().front().toMap().value(QStringLiteral("picture")).toString();
+    REQUIRE_FALSE(secondKey.isEmpty());
+    CHECK(secondKey != firstKey);
+
+    VisionImageProvider provider;
+    QSize size;
+    CHECK_FALSE(provider.requestImage(firstKey, &size, QSize()).isNull());
+    CHECK_FALSE(provider.requestImage(secondKey, &size, QSize()).isNull());
+
+    second.reset();
+    CHECK_FALSE(provider.requestImage(firstKey, &size, QSize()).isNull());
+    CHECK(provider.requestImage(secondKey, &size, QSize()).isNull());
+}
