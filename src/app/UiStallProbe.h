@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <stop_token>
 #include <string>
 #include <thread>
@@ -21,7 +22,7 @@
 namespace gs::app {
 
 [[nodiscard]] std::string describeStall(long long millis, bool still, std::uint32_t lastMessage,
-                                        bool automationListening);
+                                        std::optional<bool> automationListening);
 
 [[nodiscard]] std::string describeStackFrame(const platform::StackFrame& frame);
 

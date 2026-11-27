@@ -549,6 +549,7 @@ int main(int argc, char* argv[])
     }
     gs::app::UiStallProbe uiStallProbe;
     uiStallProbe.start();
+    const auto stopStallProbe = qScopeGuard([&uiStallProbe] { uiStallProbe.stop(); });
     gs::base::Reaper reaper;
     gs::base::Reaper::installHost(&reaper);
     const auto drainReaper = qScopeGuard([] {

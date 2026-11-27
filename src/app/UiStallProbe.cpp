@@ -46,7 +46,8 @@ private:
 
 }
 
-std::string describeStall(long long millis, bool still, std::uint32_t lastMessage, bool automationListening)
+std::string describeStall(long long millis, bool still, std::uint32_t lastMessage,
+                          std::optional<bool> automationListening)
 {
     std::string text = still ? std::format("the interface thread is still stalled after {} ms", millis)
                              : std::format("the interface thread has not answered for {} ms", millis);
@@ -55,8 +56,10 @@ std::string describeStall(long long millis, bool still, std::uint32_t lastMessag
     } else {
         text += std::format("; the last window message was 0x{:04x}", lastMessage);
     }
-    text += automationListening ? "; a UI automation client is listening"
-                                : "; no UI automation client is listening";
+    text += automationListening.has_value()
+                ? (*automationListening ? "; a UI automation client is listening"
+                                        : "; no UI automation client is listening")
+                : "; whether a UI automation client is listening could not be read";
     return text;
 }
 

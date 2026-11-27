@@ -41,10 +41,13 @@ bool systemTransparencyOn() noexcept
     return status != ERROR_SUCCESS || value != 0;
 }
 
-bool uiAutomationClientsListening() noexcept
+std::optional<bool> uiAutomationClientsListening() noexcept
 {
     const ClientsAreListening listening = clientsAreListening();
-    return listening != nullptr && listening() != FALSE;
+    if (listening == nullptr) {
+        return std::nullopt;
+    }
+    return listening() != FALSE;
 }
 
 }

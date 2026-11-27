@@ -15,6 +15,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -129,6 +130,12 @@ TEST_CASE("R12: a stall line names the last window message and whether a UI auto
     CHECK(describeStall(6000, true, 0, false) ==
           "the interface thread is still stalled after 6000 ms; no window message has been seen yet; no UI automation "
           "client is listening");
+    CHECK(describeStall(1043, false, 0x0113, std::nullopt) ==
+          "the interface thread has not answered for 1043 ms; the last window message was 0x0113; whether a UI "
+          "automation client is listening could not be read");
+    CHECK(describeStall(5088, true, 0, std::nullopt) ==
+          "the interface thread is still stalled after 5088 ms; no window message has been seen yet; whether a UI "
+          "automation client is listening could not be read");
 }
 
 TEST_CASE("R12: a stack line names the module and the offset, and the symbol when there is one")
