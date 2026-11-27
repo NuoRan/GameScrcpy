@@ -372,7 +372,7 @@ TEST_CASE("R12: a phone's Android SDK level names its Android version")
 TEST_CASE("R12: the route a phone is using now is named, and an offline phone has none")
 {
     using gs::app::currentTransportRoute;
-    using gs::app::session::TransportKind;
+    using gs::session::TransportKind;
 
     const auto direct = currentTransportRoute(TransportKind::WifiDirect, true, false);
     REQUIRE(direct.has_value());
