@@ -4280,7 +4280,7 @@ inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
             })();
         },
         withTimeout(timeoutMs, action) {
-            const ms = durationOf(timeoutMs, 0, 600000);
+            const ms = durationOf(timeoutMs, 0, host.ranges.timeoutMs.most);
             if (typeof action !== "function") {
                 throw new TypeError("GS-API-008 the action must be a function");
             }
