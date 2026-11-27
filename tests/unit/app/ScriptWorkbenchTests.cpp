@@ -838,6 +838,10 @@ TEST_CASE("R12: the opening card ends when no phone is mirroring, and waits whil
     const OpeningState task = openingStateOf(true, true, false, false, {}, false, false);
     CHECK(task.done);
     CHECK_FALSE(task.noPhone);
+
+    const OpeningState component = openingStateOf(true, true, false, false, {}, false, false);
+    CHECK(component.done);
+    CHECK_FALSE(component.noPhone);
 }
 
 TEST_CASE("R12: a syntax problem says its English words only in the details, and the sentence is the translated one")

@@ -3162,9 +3162,13 @@ void ScriptWorkbench::refreshLive()
 
 void ScriptWorkbench::setComponent(const QString& ref, bool locked)
 {
+    const bool changed = ref != m_component;
     m_component = ref;
     m_locked = locked;
-    noteOpening();
+    if (changed) {
+        m_openingComplete = false;
+        noteOpening();
+    }
     emit componentChanged();
 }
 
@@ -3190,6 +3194,7 @@ void ScriptWorkbench::setTask(const QString& id)
         return;
     }
     m_task = id;
+    m_openingComplete = false;
     refreshRun();
     noteOpening();
     emit runChanged();
