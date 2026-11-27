@@ -61,6 +61,7 @@ gs_apply_compiler_policy(gs_atomic_write_child)
 gs_add_unit_test(gs_platform_tests
     SOURCES
         unit/platform/AtomicFileTests.cpp
+        unit/platform/AutostartTests.cpp
         unit/platform/CredentialsTests.cpp
         unit/platform/CryptoTests.cpp
         unit/platform/CursorTests.cpp

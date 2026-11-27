@@ -31,6 +31,12 @@ inline constexpr int kVersion = 1;
 
 inline constexpr std::array<std::string_view, 3> kLanguageNames{"system", "zh_CN", "en"};
 
+enum class Transport : std::uint8_t { AdbTunnel, WifiDirect, Auto, Default };
+inline constexpr std::array<std::string_view, 4> kTransportNames{"adbTunnel", "wifiDirect", "auto", "default"};
+
+enum class ConnectionMethod : std::uint8_t { AdbTunnel, WifiDirect, Auto };
+inline constexpr std::array<std::string_view, 3> kConnectionMethodNames{"adbTunnel", "wifiDirect", "auto"};
+
 [[nodiscard]] bool languageTag(std::string_view text) noexcept;
 
 struct General {
@@ -59,6 +65,7 @@ inline constexpr std::array<std::string_view, 3> kCloseMainWindowNames{"ask", "k
 
 struct Tray {
     CloseMainWindow closeMainWindow = CloseMainWindow::Ask;
+    bool startAtLogon = false;
     bool stillRunningNoticeShown = false;
 
     template <typename V, typename Self>
@@ -69,6 +76,14 @@ struct Tray {
                   .keywords = GS_TRANSLATE_NOOP("Settings", "tray notification area background keep running close "
                                                             "exit quit mirror window minimize"),
                   .live = true});
+        v.boolean("startAtLogon", m.startAtLogon,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Start GameScrcpy when you sign in to Windows"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Opens in the notification area, without the main "
+                                                                "window. The entry follows the program when its "
+                                                                "folder moves."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "start startup logon login sign in boot autostart run "
+                                                             "windows automatically"),
+                   .live = true});
         v.boolean("stillRunningNoticeShown", m.stillRunningNoticeShown);
     }
 
@@ -110,6 +125,7 @@ struct Connections {
 
     bool autoMirrorOnUsb = false;
     bool autoConnectLast = false;
+    ConnectionMethod method = ConnectionMethod::Auto;
     std::string lastPhone;
 
     template <typename V, typename Self>
@@ -120,6 +136,14 @@ struct Connections {
                    .keywords = GS_TRANSLATE_NOOP("Settings", "auto automatic mirror usb cable plug unplug connect "
                                                              "open window launch start"),
                    .live = true});
+        v.choice("method", m.method, kConnectionMethodNames,
+                 {.title = GS_TRANSLATE_NOOP("Settings", "Connection method"),
+                  .description = GS_TRANSLATE_NOOP("Settings", "Used for phones that have no method of their own. "
+                                                               "Automatic picks Wi-Fi direct for a wireless phone and "
+                                                               "the adb tunnel for one on the cable."),
+                  .keywords = GS_TRANSLATE_NOOP("Settings", "connection method transport adb tunnel wifi direct "
+                                                            "automatic default wireless usb"),
+                  .live = true});
         v.boolean("autoConnectLast", m.autoConnectLast,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Connect to the last phone when GameScrcpy starts"),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "auto automatic connect startup launch last phone "
@@ -649,6 +673,7 @@ struct Capture {
     RecordingLimit limit = RecordingLimit::Off;
     std::int32_t limitMinutes = 15;
     bool soundOnly = false;
+    bool operations = true;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -680,6 +705,14 @@ struct Capture {
                   {.title = GS_TRANSLATE_NOOP("Settings", "Minutes until the recording stops"),
                    .description = GS_TRANSLATE_NOOP("Settings", "Used when the length above is Custom."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "recording limit custom minutes length duration"),
+                   .live = true});
+        v.boolean("operations", m.operations,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Record touches and keys with the picture"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "A recording then replays as a session file: the "
+                                                                "logic can be tried against it, and it keeps exactly "
+                                                                "where each touch and key went."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "recording operations touches keys input replay session "
+                                                             "try logic"),
                    .live = true});
     }
 
@@ -1364,9 +1397,6 @@ struct Entry {
 
 inline constexpr std::string_view kDevicesFormat = "gamescrcpy.devices";
 inline constexpr int kDevicesVersion = 1;
-
-enum class Transport : std::uint8_t { AdbTunnel, WifiDirect, Auto, Default };
-inline constexpr std::array<std::string_view, 4> kTransportNames{"adbTunnel", "wifiDirect", "auto", "default"};
 
 struct DeviceExtension {
     Scalars values;
