@@ -511,7 +511,6 @@ signals:
     void usbDriverReady(const QString& name);
     void recordingFinished(const QVariantMap& info);
     void recordingNotice(const QString& text, const QString& tone);
-    void draftProblemShown(const QString& text);
     void transferUpdated(const QVariantMap& job);
     void capturesChanged();
     void backgroundsChanged();

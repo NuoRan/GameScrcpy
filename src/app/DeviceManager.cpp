@@ -14,11 +14,12 @@
 #include "CaptureRow.h"
 #include "ComponentLibrary.h"
 #include "ControlChannel.h"
-#include "DraftUndo.h"
 #include "DemoFeed.h"
 #include "DeviceIdentifier.h"
 #include "DeviceMemory.h"
 #include "DevicePresentation.h"
+#include "DraftNotice.h"
+#include "DraftUndo.h"
 #include "ExtensionHost.h"
 #include "ExtensionLogic.h"
 #include "ExtensionMedia.h"
@@ -1863,18 +1864,39 @@ bool DeviceManager::openDraftPreview(const QString& target)
 void DeviceManager::showDraftProblem(const QString& problem)
 {
     const QString text = draftProblemText(problem);
-    bool toasted = false;
+    MirrorWindow* free = nullptr;
+    bool inGrid = false;
     for (const Row& row : m_rows) {
-        if (row.mirror != nullptr) {
-            row.mirror->showToast(text, QStringLiteral("triangle-alert"));
-            toasted = true;
-            break;
+        if (row.mirror == nullptr) {
+            continue;
+        }
+        if (m_grid != nullptr && m_grid->holds(row.serial)) {
+            inGrid = true;
+            continue;
+        }
+        if (free == nullptr) {
+            free = row.mirror;
         }
     }
-    if (!toasted) {
+    const DraftNoticeState state{
+        .mirror = free != nullptr,
+        .mirrorShows = free != nullptr && free->isVisible() && !free->mini() && free->canShowToast(),
+        .inGrid = inGrid,
+        .gridShows = m_grid != nullptr && m_grid->isVisible() && m_grid->canShowToast()};
+    bool shown = false;
+    switch (draftNoticeWhere(state)) {
+    case DraftNoticeWhere::Mirror:
+        shown = free->showToast(text, QStringLiteral("triangle-alert"));
+        break;
+    case DraftNoticeWhere::Grid:
+        shown = m_grid->showToast(text, QStringLiteral("triangle-alert"));
+        break;
+    case DraftNoticeWhere::Main:
+        break;
+    }
+    if (!shown) {
         notifyMain(tr("The draft cannot be shown"), text);
     }
-    emit draftProblemShown(text);
 }
 
 void DeviceManager::applyDraftPreview(const QString& serial)

@@ -1401,14 +1401,20 @@ void MirrorWindow::applyScreenAsleep()
     m_pointer->setScreenAsleep(m_screenAsleep && m_editor == nullptr && !m_noPicture);
 }
 
-void MirrorWindow::showToast(const QString& text, const QString& icon, const QString& actionText,
+bool MirrorWindow::canShowToast() const noexcept
+{
+    return m_overlay != nullptr;
+}
+
+bool MirrorWindow::showToast(const QString& text, const QString& icon, const QString& actionText,
                              const QString& secondActionText)
 {
-    if (m_overlay != nullptr) {
-        QMetaObject::invokeMethod(m_overlay.data(), "toast", Q_ARG(QVariant, QVariant(text)),
-                                  Q_ARG(QVariant, QVariant(icon)), Q_ARG(QVariant, QVariant(actionText)),
-                                  Q_ARG(QVariant, QVariant(secondActionText)));
+    if (!canShowToast() || !isVisible()) {
+        return false;
     }
+    return QMetaObject::invokeMethod(m_overlay.data(), "toast", Q_ARG(QVariant, QVariant(text)),
+                                     Q_ARG(QVariant, QVariant(icon)), Q_ARG(QVariant, QVariant(actionText)),
+                                     Q_ARG(QVariant, QVariant(secondActionText)));
 }
 
 void MirrorWindow::showPrompt(quint64 request, const QVariantMap& prompt)
