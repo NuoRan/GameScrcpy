@@ -35,7 +35,7 @@ void waitOnPurpose()
     ::WaitForSingleObject(g_release, 30'000);
 }
 
-void holdHeapForAMoment()
+void holdTheHeap()
 {
     g_heapHolderThread.store(::GetCurrentThreadId());
     ::HeapLock(::GetProcessHeap());
@@ -133,11 +133,14 @@ TEST_CASE("R12: a thread that holds the process heap lock is walked and left run
         }
     });
 
-    std::thread holder(holdHeapForAMoment);
-    REQUIRE(::WaitForSingleObject(g_locked, 10'000) == WAIT_OBJECT_0);
+    std::thread holder(holdTheHeap);
+    const bool locked = ::WaitForSingleObject(g_locked, 10'000) == WAIT_OBJECT_0;
     ::SetEvent(g_start);
 
     const std::future_status status = frames.wait_for(20s);
+    if (status != std::future_status::ready) {
+        ::ResumeThread(holder.native_handle());
+    }
     ::SetEvent(g_hold);
     const DWORD unlocked = ::WaitForSingleObject(g_unlocked, 30'000);
     walker.join();
@@ -147,6 +150,7 @@ TEST_CASE("R12: a thread that holds the process heap lock is walked and left run
     ::CloseHandle(g_unlocked);
     ::CloseHandle(g_start);
 
+    REQUIRE(locked);
     REQUIRE(status == std::future_status::ready);
     REQUIRE(unlocked == WAIT_OBJECT_0);
     CHECK(g_heapUnlocked.load());
