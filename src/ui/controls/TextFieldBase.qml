@@ -131,7 +131,7 @@ T.TextField {
         width: control.width
         textFormat: Text.PlainText
         text: control.errorText
-        color: Theme.colors.textTertiary
+        color: Theme.colors.dangerText
         font: Theme.type.cap.font
         wrapMode: Text.Wrap
 

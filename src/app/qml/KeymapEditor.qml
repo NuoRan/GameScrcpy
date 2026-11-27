@@ -2292,7 +2292,7 @@ Item {
                                     to: 100
                                     stepSize: 5
                                     showValue: false
-                                    value: AppSettings.values["keymap.hintOpacity"] ?? 70
+                                    value: AppSettings.values["keymap.hintOpacity"]
                                     Accessible.name: qsTr("Key hint opacity")
                                     onMoved: AppSettings.setValue("keymap.hintOpacity", Math.round(value))
                                 }

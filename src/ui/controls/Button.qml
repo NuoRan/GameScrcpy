@@ -25,6 +25,7 @@ T.Button {
     property bool showFocus: false
     readonly property bool lit: (control.hovered || control.showHover) && control.enabled
     readonly property bool raised: tone !== "ghost"
+    readonly property bool edged: (control.raised || !Theme.dark) && control.tone !== "accent" && !control.selected
     readonly property bool iconOnly: text === ""
     readonly property int size: tiny ? Theme.size.buttonTiny : small ? Theme.size.buttonSmall : Theme.size.button
     readonly property real cornerRadius: tiny ? Theme.radius.sm : Theme.radius.md
@@ -152,16 +153,18 @@ T.Button {
         implicitHeight: control.size
 
         Shadows {
+            objectName: "edgeShadow"
             anchors.fill: parent
-            visible: control.raised && control.tone !== "accent" && !control.selected
+            visible: control.edged
             radius: face.radius
             specs: control.tone === "primary" ? Theme.glass.primaryShadow : Theme.glass.controlShadow
         }
 
         Rectangle {
+            objectName: "edgeRing"
             anchors.fill: parent
             anchors.margins: -Theme.size.stroke
-            visible: !Theme.dark && control.raised && control.tone !== "accent" && !control.selected
+            visible: !Theme.dark && control.edged
             radius: face.radius + Theme.size.stroke
             topLeftRadius: control.joined === "end" ? 0 : radius
             bottomLeftRadius: control.joined === "end" ? 0 : radius

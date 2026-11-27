@@ -1041,7 +1041,7 @@ TEST_CASE("R10: every setting is readable with its default, so the pages do not 
     CHECK(values.value(kStatusCapsule).toString() == QStringLiteral("auto"));
     CHECK(values.value(QStringLiteral("display.toolbar")).toString() == QStringLiteral("pinned"));
     CHECK(values.value(QStringLiteral("display.cameraGlow")).toBool());
-    CHECK(values.value(QStringLiteral("keymap.hintOpacity")).toInt() == 60);
+    CHECK(values.value(QStringLiteral("keymap.hintOpacity")).toInt() == 70);
 }
 
 TEST_CASE("R11: two settings written together either both change or neither does")

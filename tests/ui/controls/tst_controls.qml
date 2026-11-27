@@ -71,6 +71,12 @@ Item {
             stepSize: 1
         }
         Button {
+            id: ghostButton
+
+            text: "Sync"
+            tone: "ghost"
+        }
+        Button {
             id: tipButton
 
             iconName: "settings-2"
@@ -438,6 +444,27 @@ Item {
             compare(field.implicitHeight, Theme.size.field)
             field.errorText = "Not an address"
             verify(field.implicitHeight > Theme.size.field)
+        }
+
+        function test_R12_aFieldErrorIsWrittenInTheDangerTextColor() {
+            field.errorText = "Not an address"
+            const message = findChild(field, "fieldError")
+            verify(message !== null)
+            verify(message.visible)
+            compare(message.color, Theme.colors.dangerText)
+            field.errorText = ""
+        }
+
+        function test_R12_aGhostButtonIsEdgedOnlyInTheLightTheme() {
+            const savedDark = Theme.dark
+            Theme.dark = false
+            verify(findChild(ghostButton, "edgeRing").visible)
+            verify(findChild(ghostButton, "edgeShadow").visible)
+            compare(findChild(ghostButton, "face").color, Qt.color("transparent"))
+            Theme.dark = true
+            verify(!findChild(ghostButton, "edgeRing").visible)
+            verify(!findChild(ghostButton, "edgeShadow").visible)
+            Theme.dark = savedDark
         }
 
         function test_codeFieldTakesDigitsAndCompletes() {

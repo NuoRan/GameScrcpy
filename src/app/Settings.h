@@ -536,7 +536,7 @@ struct Speech {
 struct Keymap {
     bool autoProfile = true;
     bool hints = true;
-    std::int32_t hintOpacity = 60;
+    std::int32_t hintOpacity = 70;
     bool hintIntro = true;
     std::int32_t hintIntroMs = 3000;
 
