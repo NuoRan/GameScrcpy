@@ -7,6 +7,7 @@
 #include <QString>
 #include <QUrl>
 #include <QVariantList>
+#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
 #include <functional>
@@ -20,7 +21,7 @@ class ProfileEditSession final : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("The device manager opens a profile in an editor without a phone")
-    Q_PROPERTY(QString profileId READ profileId CONSTANT FINAL)
+    Q_PROPERTY(QString profileId READ profileId NOTIFY profileIdChanged FINAL)
     Q_PROPERTY(QString profileName READ profileName NOTIFY changed FINAL)
     Q_PROPERTY(gs::app::ProfileEditor* editor READ editor CONSTANT FINAL)
     Q_PROPERTY(QString gamePackage READ gamePackage CONSTANT FINAL)
@@ -29,7 +30,7 @@ class ProfileEditSession final : public QObject
     Q_PROPERTY(QString pictureNote READ pictureNote NOTIFY pictureChanged FINAL)
     Q_PROPERTY(QVariantList phones READ phones NOTIFY phonesChanged FINAL)
     Q_PROPERTY(bool dirty READ dirty NOTIFY changed FINAL)
-    Q_PROPERTY(bool readOnly READ readOnly CONSTANT FINAL)
+    Q_PROPERTY(bool readOnly READ readOnly NOTIFY profileIdChanged FINAL)
 
 public:
     using Apply = std::function<bool(const QString& serial, const QString& profileId, QString& problem)>;
@@ -59,14 +60,17 @@ public:
     void retranslate();
 
     Q_INVOKABLE bool save();
+    Q_INVOKABLE QVariantMap saveAs(const QString& name);
     Q_INVOKABLE bool applyTo(const QString& serial);
     Q_INVOKABLE void discard();
 
 signals:
     void changed();
+    void profileIdChanged();
     void pictureChanged();
     void phonesChanged();
     void saved();
+    void savedAs(const QString& name);
     void applied(const QString& serial);
     void problem(const QString& text);
 

@@ -1,10 +1,26 @@
 #include "ProfileEditSession.h"
 
+#include "ProblemText.h"
 #include "ProfileLibrary.h"
 
 #include <utility>
 
 namespace gs::app {
+
+namespace {
+
+QVariantMap problemOf(const ProblemText::Message& message)
+{
+    QVariantMap outcome{{QStringLiteral("ok"), false},
+                        {QStringLiteral("code"), message.code},
+                        {QStringLiteral("problem"), message.summary}};
+    if (message.hasDetail()) {
+        outcome.insert(QStringLiteral("detail"), message.detail);
+    }
+    return outcome;
+}
+
+}
 
 ProfileEditSession::ProfileEditSession(ProfileLibrary& library, ProfileEditor* editor, QString profileId,
                                        QString gamePackage, Apply apply, QObject* parent)
@@ -112,6 +128,42 @@ bool ProfileEditSession::save()
     emit saved();
     emit changed();
     return true;
+}
+
+QVariantMap ProfileEditSession::saveAs(const QString& name)
+{
+    if (m_editor == nullptr) {
+        const QVariantMap outcome = problemOf(ProblemText::of("profile.save-as-failed"));
+        emit problem(outcome.value(QStringLiteral("problem")).toString());
+        return outcome;
+    }
+    const QString title = name.trimmed();
+    if (title.isEmpty()) {
+        const QVariantMap outcome = problemOf(ProblemText::of("profile.save-as-unnamed"));
+        emit problem(outcome.value(QStringLiteral("problem")).toString());
+        return outcome;
+    }
+    input::Profile copy = m_editor->profile();
+    copy.meta.name = title.toStdString();
+    const QString id = m_library.add(copy);
+    if (id.isEmpty()) {
+        const QVariantMap outcome =
+            problemOf(ProblemText::of(m_library.lastWriteBusy() ? "profile.save-as-busy" : "profile.save-as-failed"));
+        emit problem(outcome.value(QStringLiteral("problem")).toString());
+        return outcome;
+    }
+    const ProfileEntry* entry = m_library.find(id);
+    const QString shown = entry != nullptr ? entry->name : title;
+    m_editor->markSavedAs(shown);
+    const QString previous = m_profileId;
+    m_profileId = id;
+    emit profileIdChanged();
+    emit savedAs(shown);
+    emit changed();
+    return {{QStringLiteral("ok"), true},
+            {QStringLiteral("id"), id},
+            {QStringLiteral("name"), shown},
+            {QStringLiteral("previousId"), previous}};
 }
 
 bool ProfileEditSession::applyTo(const QString& serial)

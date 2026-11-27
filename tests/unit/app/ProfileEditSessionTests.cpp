@@ -12,6 +12,7 @@
 #include <QString>
 #include <QTemporaryDir>
 #include <QUrl>
+#include <QVariantMap>
 
 #include <array>
 #include <filesystem>
@@ -176,4 +177,89 @@ TEST_CASE("R12: the editor opened without a phone switches to its logic, and say
     CHECK(said.isEmpty());
     CHECK(editor->showLogic(false));
     CHECK_FALSE(editor->logicShown());
+}
+
+TEST_CASE("R12: a profile edited without a phone is saved as a copy by the session itself")
+{
+    const Application application;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const std::filesystem::path profiles = std::filesystem::path(root.path().toStdWString()) / "profiles";
+    writeProfile(profiles / "shooter", std::string(kProfile));
+    ProfileLibrary library(profiles);
+    REQUIRE(library.all().size() == 1);
+    const gs::app::ProfileEntry* entry = library.find(library.all().front().id);
+    REQUIRE(entry != nullptr);
+    REQUIRE(entry->profile != nullptr);
+    const QString profileId = entry->id;
+
+    auto* editor = new ProfileEditor(*entry->profile, gs::input::ScreenGeometry{.width = 2400, .height = 1080});
+    ProfileEditSession session(library, editor, profileId, entry->app,
+                               [](const QString&, const QString&, QString&) { return false; });
+    REQUIRE(editor->addControl(QStringLiteral("tap"), 0.5, 0.5) != QString());
+    REQUIRE(session.dirty());
+
+    const QVariantMap outcome = session.saveAs(QStringLiteral("Shooter at night"));
+    CHECK(outcome.value(QStringLiteral("ok")).toBool());
+    const QString copyId = outcome.value(QStringLiteral("id")).toString();
+    CHECK_FALSE(copyId.isEmpty());
+    CHECK(copyId != profileId);
+    CHECK(outcome.value(QStringLiteral("previousId")).toString() == profileId);
+    CHECK(session.profileId() == copyId);
+    CHECK(session.profileName() == QStringLiteral("Shooter at night"));
+    CHECK_FALSE(session.dirty());
+
+    REQUIRE(library.all().size() == 2);
+    const gs::app::ProfileEntry* copy = library.find(copyId);
+    REQUIRE(copy != nullptr);
+    CHECK(copy->controls == 1);
+    CHECK(copy->name == QStringLiteral("Shooter at night"));
+    const gs::app::ProfileEntry* original = library.find(profileId);
+    REQUIRE(original != nullptr);
+    CHECK(original->controls == 0);
+}
+
+TEST_CASE("R12: saving a copy without a name or when the profile cannot be written says why")
+{
+    const Application application;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const std::filesystem::path profiles = std::filesystem::path(root.path().toStdWString()) / "profiles";
+    writeProfile(profiles / "shooter", std::string(kProfile));
+    ProfileLibrary library(profiles);
+    const gs::app::ProfileEntry* entry = library.find(library.all().front().id);
+    REQUIRE(entry != nullptr);
+    REQUIRE(entry->profile != nullptr);
+
+    auto* editor = new ProfileEditor(*entry->profile, gs::input::ScreenGeometry{.width = 2400, .height = 1080});
+    ProfileEditSession session(library, editor, entry->id, entry->app,
+                               [](const QString&, const QString&, QString&) { return false; });
+    QString said;
+    QObject::connect(&session, &ProfileEditSession::problem, &session, [&said](const QString& text) { said = text; });
+
+    const QVariantMap unnamed = session.saveAs(QStringLiteral("   "));
+    CHECK_FALSE(unnamed.value(QStringLiteral("ok")).toBool());
+    CHECK(unnamed.value(QStringLiteral("code")).toString() == QStringLiteral("profile.save-as-unnamed"));
+    CHECK(said == unnamed.value(QStringLiteral("problem")).toString());
+    CHECK_FALSE(said.isEmpty());
+    CHECK(library.all().size() == 1);
+
+    QTemporaryDir gone;
+    REQUIRE(gone.isValid());
+    const std::filesystem::path missing = std::filesystem::path(gone.path().toStdWString()) / "unwritable";
+    QFile blocker(QString::fromStdWString(missing.wstring()));
+    REQUIRE(blocker.open(QIODevice::WriteOnly));
+    blocker.close();
+    ProfileLibrary blocked(missing);
+    auto* other = new ProfileEditor(*entry->profile, gs::input::ScreenGeometry{.width = 2400, .height = 1080});
+    ProfileEditSession failed(blocked, other, entry->id, entry->app,
+                              [](const QString&, const QString&, QString&) { return false; });
+    QString reason;
+    QObject::connect(&failed, &ProfileEditSession::problem, &failed,
+                     [&reason](const QString& text) { reason = text; });
+    const QVariantMap unwritten = failed.saveAs(QStringLiteral("Copy"));
+    CHECK_FALSE(unwritten.value(QStringLiteral("ok")).toBool());
+    CHECK(unwritten.value(QStringLiteral("code")).toString() == QStringLiteral("profile.save-as-failed"));
+    CHECK_FALSE(reason.isEmpty());
+    CHECK(reason == unwritten.value(QStringLiteral("problem")).toString());
 }
