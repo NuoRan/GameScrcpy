@@ -31,16 +31,25 @@ TEST_CASE("a window goes back where it was, on any screen")
           QRect(2100, 200, 1400, 900));
 }
 
-TEST_CASE("a window partly off the screens stays while its top strip can be grabbed")
+TEST_CASE("R12: a window mostly off the screen comes back centered on the screen it was saved on")
 {
-    CHECK(fitWindow({1720, 300, 1180, 760, false}, {kPrimary}, kFallback, kMinimum) == QRect(1720, 300, 1180, 760));
+    CHECK(fitWindow({1720, 300, 1180, 760, false}, {kPrimary}, kFallback, kMinimum) == kCentered);
+    CHECK(fitWindow({4000, 200, 1400, 900, false}, {kPrimary, kRight}, kFallback, kMinimum) ==
+          QRect(2500, 250, 1400, 900));
+    CHECK(fitWindow({-40, 300, 1180, 760, false}, {kPrimary}, kFallback, kMinimum) == kCentered);
 }
 
-TEST_CASE("a window out of reach is centered on the primary screen")
+TEST_CASE("R12: a window whose screen is gone is centered on the primary screen")
 {
     CHECK(fitWindow({2100, 200, 1400, 900, false}, {kPrimary}, kFallback, kMinimum) == QRect(260, 66, 1400, 900));
     CHECK(fitWindow({100, -500, 1180, 760, false}, {kPrimary}, kFallback, kMinimum) == kCentered);
     CHECK(fitWindow({1850, 100, 1180, 760, false}, {kPrimary}, kFallback, kMinimum) == kCentered);
+}
+
+TEST_CASE("R12: a window in reach stays where it was, also a little over the edge")
+{
+    CHECK(fitWindow({100, 80, 1180, 760, false}, {kPrimary}, kFallback, kMinimum) == QRect(100, 80, 1180, 760));
+    CHECK(fitWindow({-40, 300, 900, 500, false}, {kPrimary}, kFallback, kMinimum) == QRect(510, 236, 900, 560));
 }
 
 TEST_CASE("the size fits the screen and keeps the minimum")
