@@ -1,3 +1,4 @@
+#include "ProfileLibrary.h"
 #include "TaskLibrary.h"
 
 #include <gs/ext/Archive.h>
@@ -5,6 +6,7 @@
 #include <doctest/doctest.h>
 
 #include <QByteArray>
+#include <QChar>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -12,6 +14,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QString>
+#include <QStringList>
 #include <QTemporaryDir>
 #include <QVariantMap>
 
@@ -19,6 +22,7 @@
 #include <filesystem>
 #include <memory>
 
+using gs::app::ProfileLibrary;
 using gs::app::TaskEntry;
 using gs::app::TaskLibrary;
 
@@ -108,6 +112,10 @@ int foldersIn(const fs::path& directory)
     }
     return count;
 }
+
+const char* kProfile = R"({"format":"gamescrcpy.profile","version":3,
+    "meta":{"name":"Shooter","app":"com.example.shooter"},
+    "controls":[{"id":"fire","type":"hold","inputs":{"press":"Mouse.Left"}}]})";
 
 }
 
@@ -289,10 +297,173 @@ TEST_CASE("R12: a task that names a profile this computer does not have imports 
     writeTaskJson(source, taskSettings(QStringLiteral("Needs profile"), QStringLiteral("mine/absent")));
     REQUIRE(writeInto(source, "task.ts", QByteArray(kTaskCode)));
 
+    ProfileLibrary profiles(pathOf(root) / "profiles");
     TaskLibrary library(pathOf(root) / "tasks");
+    library.setProfileLibrary(&profiles);
     const QVariantMap outcome = library.importTask(textOf(source));
     REQUIRE(outcome.value(QStringLiteral("ok")).toBool());
-    CHECK(outcome.value(QStringLiteral("warningCode")).toString() ==
-          QStringLiteral("task.import-profile-missing"));
+    CHECK(outcome.value(QStringLiteral("warningCodes")).toStringList() ==
+          QStringList{QStringLiteral("task.import-profile-missing")});
     CHECK(outcome.value(QStringLiteral("warning")).toString().contains(QStringLiteral("mine/absent")));
+}
+
+TEST_CASE("R12: a task whose profile is on this computer imports without a warning")
+{
+    const Application application;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const fs::path profilesFolder = pathOf(root) / "profiles" / "shooter";
+    REQUIRE(writeInto(profilesFolder, "profile.json", QByteArray(kProfile)));
+    const fs::path source = pathOf(root) / "elsewhere" / "has-profile";
+    writeTaskJson(source, taskSettings(QStringLiteral("Has profile"), QStringLiteral("shooter")));
+    REQUIRE(writeInto(source, "task.ts", QByteArray(kTaskCode)));
+
+    ProfileLibrary profiles(pathOf(root) / "profiles");
+    REQUIRE(profiles.profile(QStringLiteral("shooter")) != nullptr);
+    TaskLibrary library(pathOf(root) / "tasks");
+    library.setProfileLibrary(&profiles);
+    const QVariantMap outcome = library.importTask(textOf(source));
+    CAPTURE(outcome.value(QStringLiteral("problem")).toString());
+    REQUIRE(outcome.value(QStringLiteral("ok")).toBool());
+    CHECK_FALSE(outcome.contains(QStringLiteral("warning")));
+    CHECK_FALSE(outcome.contains(QStringLiteral("warningCode")));
+    CHECK_FALSE(outcome.contains(QStringLiteral("warningCodes")));
+}
+
+TEST_CASE("R12: a folder or a zip that holds two tasks is refused and leaves nothing behind")
+{
+    const Application application;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const fs::path tasks = pathOf(root) / "tasks";
+    TaskLibrary library(tasks);
+
+    const fs::path pair = pathOf(root) / "elsewhere" / "two-tasks";
+    writeTaskJson(pair / "first", taskSettings(QStringLiteral("First")));
+    REQUIRE(writeInto(pair / "first", "task.ts", QByteArray(kTaskCode)));
+    writeTaskJson(pair / "second", taskSettings(QStringLiteral("Second")));
+    REQUIRE(writeInto(pair / "second", "task.ts", QByteArray(kTaskCode)));
+
+    const QVariantMap folder = library.importTask(textOf(pair));
+    CAPTURE(folder.value(QStringLiteral("problem")).toString());
+    CHECK_FALSE(folder.value(QStringLiteral("ok")).toBool());
+    CHECK(folder.value(QStringLiteral("code")).toString() == QStringLiteral("task.import-many-tasks"));
+    CHECK(foldersIn(tasks) == 0);
+
+    const fs::path archive = pathOf(root) / "two-tasks.zip";
+    REQUIRE(gs::ext::packDirectory(pair, archive).empty());
+    const QVariantMap packed = library.importTask(textOf(archive));
+    CAPTURE(packed.value(QStringLiteral("problem")).toString());
+    CHECK_FALSE(packed.value(QStringLiteral("ok")).toBool());
+    CHECK(packed.value(QStringLiteral("code")).toString() == QStringLiteral("task.import-many-tasks"));
+    CHECK(library.tasks().isEmpty());
+    CHECK(foldersIn(tasks) == 0);
+}
+
+TEST_CASE("R12: a task with a file that cannot be copied is refused by name and leaves nothing behind")
+{
+    const Application application;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const fs::path tasks = pathOf(root) / "tasks";
+    TaskLibrary library(tasks);
+    const fs::path source = pathOf(root) / "elsewhere" / "odd-file";
+    writeTaskJson(source, taskSettings(QStringLiteral("Odd file")));
+    REQUIRE(writeInto(source, "task.ts", QByteArray(kTaskCode)));
+    REQUIRE(writeInto(source, "bad\x7F" "name.txt", QByteArray("x")));
+
+    const QVariantMap outcome = library.importTask(textOf(source));
+    CAPTURE(outcome.value(QStringLiteral("problem")).toString());
+    CHECK_FALSE(outcome.value(QStringLiteral("ok")).toBool());
+    CHECK(outcome.value(QStringLiteral("code")).toString() == QStringLiteral("task.import-unreadable-files"));
+    CHECK(outcome.value(QStringLiteral("problem")).toString().contains(QStringLiteral("bad")));
+    CHECK(outcome.value(QStringLiteral("problem")).toString().contains(QStringLiteral("name.txt")));
+    CHECK(library.tasks().isEmpty());
+    CHECK(foldersIn(tasks) == 0);
+}
+
+TEST_CASE("R12: a path with a null character is refused instead of being cut short")
+{
+    const Application application;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    TaskLibrary library(pathOf(root) / "tasks");
+    const QString cut = textOf(pathOf(root)) + QChar::Null + QStringLiteral("/tasks");
+    const QVariantMap outcome = library.importTask(cut);
+    CHECK_FALSE(outcome.value(QStringLiteral("ok")).toBool());
+    CHECK(outcome.value(QStringLiteral("code")).toString() == QStringLiteral("task.import-unreadable"));
+}
+
+TEST_CASE("R12: a task.json that is not a GameScrcpy task file is refused")
+{
+    const Application application;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const fs::path tasks = pathOf(root) / "tasks";
+    TaskLibrary library(tasks);
+    const fs::path source = pathOf(root) / "elsewhere" / "foreign-json";
+    QJsonObject settings = taskSettings(QStringLiteral("Foreign json"));
+    settings.insert(QStringLiteral("format"), QStringLiteral("something.else"));
+    writeTaskJson(source, settings);
+    REQUIRE(writeInto(source, "task.ts", QByteArray(kTaskCode)));
+
+    const QVariantMap wrong = library.importTask(textOf(source));
+    CAPTURE(wrong.value(QStringLiteral("problem")).toString());
+    CHECK_FALSE(wrong.value(QStringLiteral("ok")).toBool());
+    CHECK(wrong.value(QStringLiteral("code")).toString() == QStringLiteral("task.import-not-task-json"));
+
+    QJsonObject bare = taskSettings(QStringLiteral("No format"));
+    bare.remove(QStringLiteral("format"));
+    writeTaskJson(source, bare);
+    const QVariantMap missing = library.importTask(textOf(source));
+    CHECK(missing.value(QStringLiteral("code")).toString() == QStringLiteral("task.import-not-task-json"));
+    CHECK(library.tasks().isEmpty());
+    CHECK(foldersIn(tasks) == 0);
+}
+
+TEST_CASE("R12: a task with both a blueprint and code and no entry imports with a warning to choose one")
+{
+    const Application application;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const fs::path source = pathOf(root) / "elsewhere" / "two-entries";
+    writeTaskJson(source, taskSettings(QStringLiteral("Two entries")));
+    REQUIRE(writeInto(source, "task.ts", QByteArray(kTaskCode)));
+    REQUIRE(writeInto(source, "task.gsbp", QByteArray(kBlueprint)));
+
+    TaskLibrary library(pathOf(root) / "tasks");
+    const QVariantMap outcome = library.importTask(textOf(source));
+    CAPTURE(outcome.value(QStringLiteral("problem")).toString());
+    REQUIRE(outcome.value(QStringLiteral("ok")).toBool());
+    const TaskEntry* entry = library.find(outcome.value(QStringLiteral("id")).toString());
+    REQUIRE(entry != nullptr);
+    CHECK(entry->entryClash);
+    CHECK(entry->entry.isEmpty());
+    CHECK(outcome.value(QStringLiteral("warningCodes")).toStringList() == QStringList{QStringLiteral("GS-CHECK-010")});
+    CHECK(outcome.value(QStringLiteral("warning")).toString().contains(QStringLiteral("both task.gsbp and task.ts")));
+}
+
+TEST_CASE("R12: an entry clash and a missing profile are both reported with the clash first")
+{
+    const Application application;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const fs::path source = pathOf(root) / "elsewhere" / "clash-and-profile";
+    writeTaskJson(source, taskSettings(QStringLiteral("Clash and profile"), QStringLiteral("mine/absent")));
+    REQUIRE(writeInto(source, "task.ts", QByteArray(kTaskCode)));
+    REQUIRE(writeInto(source, "task.gsbp", QByteArray(kBlueprint)));
+
+    ProfileLibrary profiles(pathOf(root) / "profiles");
+    TaskLibrary library(pathOf(root) / "tasks");
+    library.setProfileLibrary(&profiles);
+    const QVariantMap outcome = library.importTask(textOf(source));
+    CAPTURE(outcome.value(QStringLiteral("problem")).toString());
+    REQUIRE(outcome.value(QStringLiteral("ok")).toBool());
+    const QStringList codes = outcome.value(QStringLiteral("warningCodes")).toStringList();
+    REQUIRE(codes.size() == 2);
+    CHECK(codes[0] == QStringLiteral("GS-CHECK-010"));
+    CHECK(codes[1] == QStringLiteral("task.import-profile-missing"));
+    const QString warning = outcome.value(QStringLiteral("warning")).toString();
+    CHECK(warning.indexOf(QStringLiteral("both task.gsbp and task.ts")) <
+          warning.indexOf(QStringLiteral("mine/absent")));
 }
