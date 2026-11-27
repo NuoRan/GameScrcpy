@@ -1807,7 +1807,8 @@ QVariantList ScriptWorkbench::newFileMenu() const
                                 {QStringLiteral("path"), entry.path},
                                 {QStringLiteral("title"), entry.title},
                                 {QStringLiteral("detail"), entry.detail},
-                                {QStringLiteral("icon"), entry.icon}});
+                                {QStringLiteral("icon"), entry.icon},
+                                {QStringLiteral("existing"), entry.existing}});
     }
     return list;
 }

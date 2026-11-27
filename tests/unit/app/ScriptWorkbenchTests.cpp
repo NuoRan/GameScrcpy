@@ -1127,6 +1127,12 @@ TEST_CASE("R10: the new-file menu offers the blueprints this folder can make, an
     const NewFileEntry* const kept = entryWith(rest, QStringLiteral("control:jump"));
     REQUIRE(kept != nullptr);
     CHECK(kept->path == QStringLiteral("controls/jump.gsbp"));
+    CHECK(kept->existing);
+    CHECK(kept->detail.contains(QStringLiteral("Already there")));
+    const NewFileEntry* const fresh = entryWith(rest, QStringLiteral("control:fire-2"));
+    REQUIRE(fresh != nullptr);
+    CHECK_FALSE(fresh->existing);
+    CHECK(fresh->detail == QStringLiteral("controls/fire-2.gsbp"));
 
     const std::vector<NewFileEntry> task = newFileEntries(dir.path(), {}, true, false);
     CHECK(idsOf(task) ==
@@ -1145,6 +1151,26 @@ TEST_CASE("R10: the new-file menu offers the blueprints this folder can make, an
     put(dir.filePath(QStringLiteral("task.gsbp")), "{}\n");
     CHECK(idsOf(newFileEntries(dir.path(), {}, true, false)) ==
           QStringList{QStringLiteral("code"), QStringLiteral("file")});
+}
+
+TEST_CASE("R12: a component blueprint that a profile already has is offered as an existing file, not as a new one")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const std::vector<ProfileName> controls{{.id = QStringLiteral("view"), .detail = QStringLiteral("View · Camera")},
+                                            {.id = QStringLiteral("fire"), .detail = QStringLiteral("Fire")}};
+    put(dir.filePath(QStringLiteral("controls/view.gsbp")), "{}\n");
+
+    const std::vector<NewFileEntry> entries = newFileEntries(dir.path(), controls, false, false);
+    const NewFileEntry* const view = entryWith(entries, QStringLiteral("control:view"));
+    REQUIRE(view != nullptr);
+    CHECK(view->existing);
+    CHECK(view->detail.contains(QStringLiteral("Already there")));
+    CHECK(view->detail.contains(QStringLiteral("controls/view.gsbp")));
+    const NewFileEntry* const fire = entryWith(entries, QStringLiteral("control:fire"));
+    REQUIRE(fire != nullptr);
+    CHECK_FALSE(fire->existing);
+    CHECK(fire->detail == QStringLiteral("controls/fire.gsbp"));
 }
 
 TEST_CASE("R10: each new-file menu entry writes the starter of its kind under its own path")

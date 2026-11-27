@@ -609,6 +609,10 @@ std::vector<NewFileEntry> newFileEntries(const QString& folder, const std::vecto
                 continue;
             }
             const QString path = QStringLiteral("controls/%1.gsbp").arg(control.id);
+            const bool exists = !missing(path);
+            const QString detail =
+                exists ? translated(QT_TRANSLATE_NOOP("ScriptWorkbenchFiles", "%1 · Already there")).arg(path)
+                       : path;
             entries.push_back(NewFileEntry{
                 .id = QStringLiteral("control:") + control.id,
                 .kind = QStringLiteral("blueprint"),
@@ -616,8 +620,9 @@ std::vector<NewFileEntry> newFileEntries(const QString& folder, const std::vecto
                 .path = path,
                 .title = translated(QT_TRANSLATE_NOOP("ScriptWorkbenchFiles", "Component blueprint: %1"))
                              .arg(control.detail.isEmpty() ? control.id : control.detail),
-                .detail = path,
-                .icon = QStringLiteral("puzzle")});
+                .detail = detail,
+                .icon = QStringLiteral("puzzle"),
+                .existing = exists});
         }
     }
     entries.push_back(NewFileEntry{.id = QStringLiteral("code"),

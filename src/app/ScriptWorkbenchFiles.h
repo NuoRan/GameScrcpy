@@ -132,6 +132,7 @@ struct NewFileEntry {
     QString title;
     QString detail;
     QString icon;
+    bool existing = false;
 };
 
 [[nodiscard]] std::vector<NewFileEntry> newFileEntries(const QString& folder,
