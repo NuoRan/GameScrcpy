@@ -1633,8 +1633,7 @@ bool DeviceManager::openProfileEditor(const QString& id)
     if (session == nullptr) {
         return false;
     }
-    if (QObject* window = m_editWindows.window(*session); window != nullptr) {
-        raiseEditWindow(*window);
+    if (m_editWindows.window(*session) != nullptr) {
         return true;
     }
     return createEditWindow(*session) != nullptr;
