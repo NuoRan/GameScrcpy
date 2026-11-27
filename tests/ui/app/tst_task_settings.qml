@@ -193,10 +193,27 @@ Item {
             panel.mirrors = [{ serial: "one", name: "One" }]
             const row = findChild(panel, "taskPhone")
             verify(row !== null)
+            compare(row.children[0].checkState, Qt.Unchecked)
             mouseClick(row.children[0], row.children[0].width / 2, row.children[0].height / 2)
             const calls = TaskLibrary.calls.filter(call => call.call === "setPhones")
             compare(calls.length, 1)
-            compare(calls[0].serials.indexOf("one"), -1)
+            compare(calls[0].serials, ["one"])
+        }
+
+        function test_R12_theOnlyMirroringPhoneCanBeUnticked() {
+            const panel = loader.item
+            panel.mirrors = [{ serial: "one", name: "One" }]
+            panel.task = Object.assign({}, root.morning, { phones: ["one"] })
+            const row = findChild(panel, "taskPhone")
+            verify(row !== null)
+            compare(row.children[0].checkState, Qt.Checked)
+            mouseClick(row.children[0], row.children[0].width / 2, row.children[0].height / 2)
+            const calls = TaskLibrary.calls.filter(call => call.call === "setPhones")
+            compare(calls.length, 1)
+            compare(calls[0].serials, [])
+            panel.task = root.morning
+            compare(findChild(panel, "taskPhone").children[0].checkState, Qt.Unchecked)
+            verify(findChild(panel, "nothingTicked").visible)
         }
     }
 }

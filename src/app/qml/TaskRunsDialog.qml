@@ -309,6 +309,7 @@ Dialog {
                     Item {
                         width: parent.width
                         height: openStep.height + Theme.space.sm
+                        visible: run.stepCount > 0
 
                         Button {
                             id: openStep

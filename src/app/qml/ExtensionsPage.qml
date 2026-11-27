@@ -481,9 +481,9 @@ Item {
     PageHeader {
         id: header
 
-        x: Theme.size.devicesPadH
-        y: Theme.size.devicesPadV
-        width: page.width - 2 * Theme.size.devicesPadH
+        x: Theme.size.pagePaddingH
+        y: Theme.size.pagePaddingV
+        width: page.width - 2 * Theme.size.pagePaddingH
         title: qsTr("Extensions")
         summary: page.extensionCount === 0 ? qsTr("No extensions yet")
                  : qsTr("%n extension(s)", "", page.extensionCount) + " · " + qsTr("%n turned on", "", page.enabledCount)
@@ -532,8 +532,8 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: header.bottom
-        anchors.leftMargin: Theme.size.devicesPadH
-        anchors.rightMargin: Theme.size.devicesPadH
+        anchors.leftMargin: Theme.size.pagePaddingH
+        anchors.rightMargin: Theme.size.pagePaddingH
 
         Column {
             width: parent.width
@@ -622,7 +622,7 @@ Item {
                     delegate: FilterChip {
                         required property string modelData
 
-                        anchors.verticalCenter: parent.verticalCenter
+                        y: (filterRow.height - height) / 2
                         text: page.pointLabel(modelData)
                         count: page.extensions.filter(entry => ExtensionLook.capabilities(entry).includes(modelData)).length
                         selected: page.filter === modelData
@@ -640,11 +640,11 @@ Item {
         anchors.right: parent.right
         anchors.top: alerts.bottom
         anchors.bottom: parent.bottom
-        anchors.leftMargin: Theme.size.devicesPadH
-        anchors.rightMargin: Theme.size.devicesPadH
+        anchors.leftMargin: Theme.size.pagePaddingH
+        anchors.rightMargin: Theme.size.pagePaddingH
         anchors.topMargin: Theme.space.md + Theme.space.xxs
         contentWidth: width
-        contentHeight: cards.implicitHeight + Theme.size.devicesPadV
+        contentHeight: cards.implicitHeight + Theme.size.pagePaddingV
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 

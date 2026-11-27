@@ -76,7 +76,11 @@ Dialog {
     acceptEnabled: dialog.current !== null
     onAccepted: {
         DialogFolders.apply(saveDialog, "profiles")
-        saveDialog.selectedFile = ProfileLibrary.exportName(dialog.profileId)
+        const native = ProfileLibrary.exportName(dialog.profileId)
+        const dot = native.lastIndexOf(".")
+        const base = dot > 0 ? native.slice(0, dot) : native
+        const suffix = dialog.current !== null ? dialog.current.suffix : ""
+        saveDialog.selectedFile = suffix !== "" ? base + "." + suffix : native
         saveDialog.open()
     }
 

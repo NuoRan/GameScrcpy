@@ -10,9 +10,10 @@ Item {
 
     readonly property var taskExamples: [
         { id: "find-then-tap", name: "Find and tap", description: "Looks for a picture, then taps it.",
-          icon: "search" },
+          icon: "search", steps: ["Find the Start button", "Tap it"], materials: ["Start button"],
+          paramHints: [{ name: "times", hint: "How many rounds" }] },
         { id: "wait-then-tap", name: "Wait, then tap", description: "Waits for the picture, then taps.",
-          icon: "timer" }
+          icon: "timer", steps: [], materials: [], paramHints: [] }
     ]
 
     function childNamed(item, name) {
@@ -100,6 +101,29 @@ Item {
             compare(note.Accessible.role, Accessible.StaticText)
             compare(note.Accessible.name, "Looks for a picture, then taps it.")
             dialog.close()
+        }
+
+        function test_R12_lookShowsWhatAnExampleDoesAndUsesIt() {
+            const dialog = taskLoader.item
+            dialog.start()
+            tryVerify(() => dialog.opened)
+            const look = findChild(dialog.contentItem, "taskExampleLook")
+            verify(look !== null)
+            compare(look.Accessible.name, "Look at Find and tap")
+            look.clicked()
+            compare(dialog.title, "Example: Find and tap")
+            compare(dialog.subtitle, "Example · 2 step(s)")
+            const preview = findChild(dialog.contentItem, "taskExamplePreview")
+            verify(preview.visible)
+            compare(findChild(preview, "taskExampleMaterials").text, "Pictures it needs: Start button")
+            compare(findChild(preview, "taskExampleParam").text, "times: How many rounds")
+            dialog.alternativeChosen()
+            verify(dialog.previewing === null)
+            verify(!preview.visible)
+            look.clicked()
+            dialog.acceptWanted()
+            compare(copied.count, 1)
+            tryVerify(() => !dialog.visible)
         }
 
         function test_R10_returnCopiesTheExampleUnderTheKeyboard() {
