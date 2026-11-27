@@ -28,6 +28,7 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 using gs::app::AppSettings;
@@ -427,6 +428,48 @@ TEST_CASE("R12: an undo whose settings snapshot cannot be read brings the files 
     CHECK(fs::exists(fixture.user / "alice.glow/1.0.0/manifest.json"));
     CHECK_FALSE(settings.extensions().contains("alice.glow"));
     CHECK(trash.count() == 0);
+}
+
+TEST_CASE("R12: an uninstall whose folder stays in the trash no longer lists the extension")
+{
+    const Fixture fixture;
+    fixture.add(fixture.user, "alice.glow", "1.0.0");
+    writeFile(fixture.data / "script-store/.extensions/alice.glow/main/phone.json", R"({"n": 3})");
+    AppSettings settings(fixture.data);
+    ExtensionHost host(settings, {.user = fixture.user, .data = fixture.data});
+    host.start(false);
+    REQUIRE(idsOf(host).contains(QStringLiteral("alice.glow")));
+    gs::app::UndoActions undo;
+    gs::app::Trash trash(fixture.data / "trash", gs::app::Trash::kDefaultKeepDays, &undo);
+    trash.setMover([](const fs::path& from, const fs::path& to, std::error_code& error) {
+        if (to.filename().wstring().starts_with(L"also-") || from.filename() == fs::path(L"item")) {
+            error = std::make_error_code(std::errc::permission_denied);
+            return false;
+        }
+        std::filesystem::rename(from, to, error);
+        if (!error) {
+            return true;
+        }
+        if (error != std::errc::cross_device_link) {
+            return false;
+        }
+        error.clear();
+        std::filesystem::copy(from, to, std::filesystem::copy_options::recursive, error);
+        if (error) {
+            return false;
+        }
+        std::error_code removed;
+        std::filesystem::remove_all(from, removed);
+        error = removed;
+        return !error;
+    });
+    CHECK_FALSE(host.remove(QStringLiteral("alice.glow"), QStringLiteral("1.0.0")));
+    CHECK_FALSE(idsOf(host).contains(QStringLiteral("alice.glow")));
+    REQUIRE(trash.count() == 1);
+    const QString kept = trash.entries().front().id;
+    CHECK(fs::exists(fixture.data / "trash" / kept.toStdWString() / "item/manifest.json"));
+    CHECK_FALSE(fs::exists(fixture.user / "alice.glow/1.0.0"));
+    CHECK(undo.count() == 0);
 }
 
 TEST_CASE("R12: an extension removed and not put back is deleted for good when the trash next clears it out")

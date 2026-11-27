@@ -2884,7 +2884,10 @@ bool ExtensionHost::uninstall(const std::string& id, const ext::Version& version
     }
     const QString problem = uninstallIntoTrash(id, version);
     if (!problem.isEmpty()) {
-        if (retired) {
+        if (!fs::exists(ext::installedDirectory(m_roots.user, id, version))) {
+            reload();
+            emit filtersChanged();
+        } else if (retired) {
             emit nativeRetired();
         }
         return false;
