@@ -2384,7 +2384,7 @@ TEST_CASE("R12: a code task that keeps a record reports the places it enters, so
         return records.summaryOf(run).value(QStringLiteral("result")).toString() != QStringLiteral("running");
     }));
     CHECK(records.summaryOf(run).value(QStringLiteral("result")).toString() == QStringLiteral("done"));
-    CHECK_FALSE(places.isEmpty());
+    REQUIRE_FALSE(places.isEmpty());
     CHECK(places.front() == QStringLiteral("task.ts"));
     CHECK(records.summaryOf(run).value(QStringLiteral("stepCount")).toInt() == static_cast<int>(places.size()));
 }

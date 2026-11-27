@@ -408,3 +408,21 @@ TEST_CASE("R12: the instrumenter names a function as a task step only when the s
     CHECK(named.javascript.find(R"(,"farm");)") != std::string::npos);
     CHECK(lineCount(named.javascript) == lineCount(source));
 }
+
+TEST_CASE("R12: a class method is named as a task step by its member name, and a callback inside it is not")
+{
+    const std::string source = "export default class Steps extends Task {\n"
+                               "  async run() {\n"
+                               "    [1, 2].forEach(() => {\n"
+                               "      hit();\n"
+                               "    });\n"
+                               "  }\n"
+                               "}\n";
+    const Instrumented named = instrument(source, kEvents, true);
+    REQUIRE(named.problems.empty());
+    const std::string marker = R"(,"run");)";
+    const std::size_t first = named.javascript.find(marker);
+    CHECK(first != std::string::npos);
+    CHECK(named.javascript.find(marker, first + 1) == std::string::npos);
+    CHECK(lineCount(named.javascript) == lineCount(source));
+}
