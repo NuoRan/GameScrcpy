@@ -123,6 +123,13 @@ QString draftRestore(const DraftUndo& undo)
             return putBackProblem(pathText(undo.removeFolder), error);
         }
     }
+    for (const std::filesystem::path& made : undo.madeFolders) {
+        std::error_code error;
+        fs::remove(made, error);
+        if (error && error != std::make_error_code(std::errc::directory_not_empty)) {
+            return putBackProblem(pathText(made), error);
+        }
+    }
     if (!undo.putBackFile.empty()) {
         std::error_code error;
         fs::create_directories(undo.putBackFile.parent_path(), error);

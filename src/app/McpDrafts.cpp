@@ -1153,6 +1153,22 @@ McpDraftResult McpDrafts::apply(const QString& client, const QString& target, Dr
         kept.files.push_back(std::move(record));
         wanted.push_back(bytes.value_or(QByteArray()));
     }
+    const auto noteFolders = [&](const fs::path& parent) {
+        if (folder.empty() || !kept.removeFolder.empty()) {
+            return;
+        }
+        for (fs::path dir = parent; dir != folder && dir.has_parent_path(); dir = dir.parent_path()) {
+            std::error_code looked;
+            const bool there = fs::exists(dir, looked);
+            if (looked || there) {
+                return;
+            }
+            kept.madeFolders.push_back(dir);
+            if (dir.parent_path() == dir) {
+                return;
+            }
+        }
+    };
     for (std::size_t at = 0; at < files.size(); ++at) {
         const McpDraftFile& file = files[at];
         const fs::path destination = folder.empty() ? found->file : folder / toPath(file.path);
@@ -1163,6 +1179,7 @@ McpDraftResult McpDrafts::apply(const QString& client, const QString& target, Dr
                 error.clear();
             }
         } else {
+            noteFolders(destination.parent_path());
             fs::create_directories(destination.parent_path(), error);
             if (!error) {
                 error = platform::writeFileAtomically(destination, wanted[at].toStdString());

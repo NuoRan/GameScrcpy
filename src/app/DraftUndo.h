@@ -23,10 +23,11 @@ struct DraftUndo {
     std::filesystem::path putBackFile;
     QByteArray putBackBytes;
     std::vector<DraftUndoFile> files;
+    std::vector<std::filesystem::path> madeFolders;
 
     [[nodiscard]] bool empty() const noexcept
     {
-        return removeFolder.empty() && putBackFile.empty() && files.empty();
+        return removeFolder.empty() && putBackFile.empty() && files.empty() && madeFolders.empty();
     }
 };
 

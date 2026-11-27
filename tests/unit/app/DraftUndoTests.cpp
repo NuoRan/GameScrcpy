@@ -132,6 +132,25 @@ TEST_CASE("R12: undoing an applied draft says nothing went back when a file chan
     CHECK(readBytes(made / "profile.json") == "someone else wrote this\n");
 }
 
+TEST_CASE("R12: a folder a draft made for new files goes away when the change is undone")
+{
+    Setup setup;
+    const fs::path made = setup.make("shooter");
+    const std::map<std::string, std::string> before = snapshotOf(made);
+
+    REQUIRE(setup.write(QStringLiteral("profile:shooter"),
+                        {{QStringLiteral("scripts/parts/fire.ts"), QStringLiteral("export const fire = 1;\n")}})
+                .ok());
+    DraftUndo undo;
+    const McpDraftResult applied = setup.drafts.apply(kClient, QStringLiteral("profile:shooter"), &undo);
+    CAPTURE(applied.problem.toStdString());
+    REQUIRE(applied.ok());
+    CHECK(fs::is_regular_file(made / "scripts" / "parts" / "fire.ts"));
+
+    CHECK(gs::app::draftRestore(undo).isEmpty());
+    CHECK_FALSE(fs::exists(made / "scripts"));
+}
+
 TEST_CASE("R12: a file the draft takes away comes back byte for byte when the change is undone")
 {
     Setup setup;
