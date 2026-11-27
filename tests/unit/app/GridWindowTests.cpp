@@ -184,3 +184,33 @@ TEST_CASE("R12: fitting the grid sizes the window to its cells again after the u
     QCoreApplication::processEvents();
     CHECK(grid.size() != fitted);
 }
+
+TEST_CASE("R12: fitting the grid twice gives the same window, and a cell that comes back does not change it")
+{
+    const auto graphics = GraphicsDevice::create();
+    REQUIRE(graphics);
+    GridWindow grid(*graphics);
+    for (const char* serial : {"one", "two", "three"}) {
+        REQUIRE(grid.addCell(QString::fromLatin1(serial), QString::fromLatin1(serial), 0.45));
+        grid.setFrames(QString::fromLatin1(serial), std::make_shared<FrameSlot>());
+    }
+    grid.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&grid));
+    QCoreApplication::processEvents();
+
+    grid.fitGrid();
+    QCoreApplication::processEvents();
+    const QSize fitted = grid.size();
+
+    grid.fitGrid();
+    QCoreApplication::processEvents();
+    CHECK(grid.size() == fitted);
+
+    REQUIRE(grid.addCell(u"four"_s, u"Four"_s, 0.45));
+    grid.setFrames(u"four"_s, std::make_shared<FrameSlot>());
+    grid.removeCell(u"four"_s);
+    QCoreApplication::processEvents();
+    grid.fitGrid();
+    QCoreApplication::processEvents();
+    CHECK(grid.size() == fitted);
+}

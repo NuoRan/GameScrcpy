@@ -567,12 +567,13 @@ void GridWindow::relayout()
 
 void GridWindow::fitGrid()
 {
-    if (windowStates().testAnyFlags(Qt::WindowMinimized | Qt::WindowMaximized | Qt::WindowFullScreen)) {
-        showNormal();
-    }
     m_userSized = false;
     m_fitted = GridFit{};
     m_fittedSize = QSize();
+    if (windowStates().testAnyFlags(Qt::WindowMinimized | Qt::WindowMaximized | Qt::WindowFullScreen)) {
+        showNormal();
+        m_userSized = false;
+    }
     fitToCells();
 }
 

@@ -6,6 +6,8 @@
 #include <QSizeF>
 
 #include <span>
+#include <cstddef>
+#include <cstdint>
 #include <vector>
 
 namespace gs::app {
