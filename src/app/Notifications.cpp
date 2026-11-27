@@ -200,11 +200,19 @@ NoticeResult Notifications::send(const Notice& notice)
     }
     if (m_available && m_transport) {
         if (m_transport(notice, [this](const QString& action) { handleAction(action); })) {
+            m_unavailableLogged = false;
             return NoticeResult::Shown;
         }
     }
     if (m_tray && m_tray(notice.title, notice.body, notice.target)) {
+        m_unavailableLogged = false;
         return NoticeResult::Shown;
+    }
+    if (!m_unavailableLogged) {
+        m_unavailableLogged = true;
+        qWarning("notifications: neither Windows notifications nor the notification area showed \"%s\"; "
+                 "no further failure is logged until a notice is shown",
+                 qUtf8Printable(notice.title));
     }
     return NoticeResult::Unavailable;
 }
