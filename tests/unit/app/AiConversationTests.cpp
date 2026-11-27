@@ -114,7 +114,8 @@ public:
             return 0;
         }
         if (name == u"read_logs") {
-            reply(McpOutcome{.content = text(u"2026-11-24 10:00:00.000 [session] connected to Pixel"_s)});
+            reply(McpOutcome{.content = text(logText.isEmpty() ? u"2026-11-24 10:00:00.000 [session] connected to Pixel"_s
+                                                               : logText)});
             return 0;
         }
         reply(McpOutcome{.content = text(u"done: "_s + name)});
@@ -139,6 +140,7 @@ public:
 
     std::vector<Call> calls;
     QString held;
+    QString logText;
     std::vector<McpToolHost::Reply> waiting;
 
 private:
@@ -683,6 +685,52 @@ TEST_CASE("ADR-0099 23:3x: a saved conversation comes back with its rows and its
     REQUIRE(cut.conversation.history().size() == 3);
     CHECK(cut.conversation.history().back().role == AiTurn::Role::Tools);
     CHECK(cut.conversation.history().back().results.front().failed);
+}
+
+TEST_CASE("R12: a conversation keeps only the newest pictures, so a long question with many screenshots stays bounded")
+{
+    Setup setup;
+    for (int round = 0; round < gs::app::AiRequest::kMostPictures + 3; ++round) {
+        setup.script->steps.push_back(
+            replyWith(asking({AiToolCall{.id = u"call_%1"_s.arg(round), .name = u"get_frame"_s}})));
+    }
+    setup.script->steps.push_back(replyWith(answer(u"That is the map."_s)));
+
+    REQUIRE(setup.conversation.send(u"Look around the map"_s));
+
+    int pictures = 0;
+    int leftOut = 0;
+    for (const AiTurn& turn : setup.conversation.history()) {
+        for (const gs::app::AiToolResult& result : turn.results) {
+            for (const QJsonValue& value : result.content) {
+                const QJsonObject item = value.toObject();
+                pictures += item.value(u"type"_s).toString() == u"image" ? 1 : 0;
+                leftOut += item.value(u"text"_s).toString() == gs::app::AiRequest::olderPictureLeftOut() ? 1 : 0;
+            }
+        }
+    }
+    CHECK(pictures == gs::app::AiRequest::kMostPictures);
+    CHECK(leftOut == 3);
+}
+
+TEST_CASE("R12: a tool result longer than what a request carries is kept cut, so reading a big log again and again "
+          "does not grow the conversation without end")
+{
+    Setup setup;
+    setup.tools.logText = QString(120'000, u'l');
+    setup.script->steps.push_back(replyWith(asking({AiToolCall{.id = u"call_log"_s, .name = u"read_logs"_s}})));
+    setup.script->steps.push_back(replyWith(answer(u"Nothing to report."_s)));
+
+    REQUIRE(setup.conversation.send(u"Read the log"_s));
+
+    REQUIRE(setup.conversation.history().size() == 4);
+    const AiTurn& tools = setup.conversation.history()[2];
+    REQUIRE(tools.role == AiTurn::Role::Tools);
+    REQUIRE(tools.results.size() == 1);
+    const QString kept = gs::app::aiContentText(tools.results.front().content);
+    CHECK(kept.size() < 120'000);
+    CHECK(kept.size() <= gs::app::AiRequest::kMostToolChars + 8);
+    CHECK(kept.startsWith(QString(1000, u'l')));
 }
 
 TEST_CASE("ADR-0099 2026-11-10: the model chosen in a conversation reaches the provider and is saved with it")

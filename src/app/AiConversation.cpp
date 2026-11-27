@@ -57,6 +57,22 @@ QJsonArray textContent(const QString& text)
     return QJsonArray{QJsonObject{{u"type"_s, u"text"_s}, {u"text"_s, text}}};
 }
 
+QJsonArray keptResultContent(const QJsonArray& content)
+{
+    QJsonArray kept;
+    for (const QJsonValue& value : content) {
+        const QJsonObject item = value.toObject();
+        if (item.value(u"type"_s).toString() != u"text") {
+            kept.append(item);
+            continue;
+        }
+        kept.append(
+            QJsonObject{{u"type"_s, u"text"_s}, {u"text"_s, shortened(item.value(u"text"_s).toString(),
+                                                                     AiRequest::kMostToolChars)}});
+    }
+    return kept;
+}
+
 McpOutcome refused(const QString& text)
 {
     return McpOutcome{.content = textContent(text), .failed = true, .code = {}};
@@ -1482,8 +1498,9 @@ void AiConversation::ranTool(int row, const AiToolCall& call, McpOutcome outcome
     }
     changed(row, {RunningRole, FailedRole, OutputRole, TitleRole, ChangesRole, PreviewRole});
     const bool failed = outcome.failed;
-    m_round.results.push_back(
-        AiToolResult{.id = call.id, .name = call.name, .content = std::move(outcome.content), .failed = failed});
+    m_round.results.push_back(AiToolResult{
+        .id = call.id, .name = call.name, .content = keptResultContent(outcome.content), .failed = failed});
+    prunePictures();
     m_toolRow = -1;
     ++m_next;
     runNext();
@@ -1503,6 +1520,30 @@ void AiConversation::finishTurn()
     setPhase(Phase::Idle);
     if (ended) {
         emit turnFinished();
+    }
+}
+
+void AiConversation::prunePictures()
+{
+    int seen = 0;
+    const auto prune = [&seen](AiTurn& turn) {
+        for (auto result = turn.results.rbegin(); result != turn.results.rend(); ++result) {
+            for (qsizetype index = result->content.size() - 1; index >= 0; --index) {
+                const QJsonObject item = result->content.at(index).toObject();
+                if (item.value(u"type"_s).toString() != u"image") {
+                    continue;
+                }
+                if (++seen <= AiRequest::kMostPictures) {
+                    continue;
+                }
+                result->content.replace(
+                    index, QJsonObject{{u"type"_s, u"text"_s}, {u"text"_s, AiRequest::olderPictureLeftOut()}});
+            }
+        }
+    };
+    prune(m_round);
+    for (auto turn = m_history.rbegin(); turn != m_history.rend(); ++turn) {
+        prune(*turn);
     }
 }
 
