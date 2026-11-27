@@ -50,8 +50,14 @@ struct AiTurn {
 
 struct AiRequest {
     static constexpr int kMostPictures = 12;
+    static constexpr qsizetype kMostToolChars = 100'000;
     static constexpr int kAnthropicMaxTokens = 8192;
     static constexpr int kThinkingBudget = 4096;
+
+    [[nodiscard]] static QString olderPictureLeftOut()
+    {
+        return QStringLiteral("[An older picture, left out to keep the request small.]");
+    }
 
     QString model;
     QString system;
@@ -185,6 +191,7 @@ struct AiListedModel {
 [[nodiscard]] QString aiUnreadable();
 [[nodiscard]] QString aiContentText(const QJsonArray& content);
 [[nodiscard]] QVariantList aiBlocks(const QString& text);
+[[nodiscard]] QString aiToolTextForRequest(const QString& text);
 
 struct AiSseEvent {
     QByteArray name;
