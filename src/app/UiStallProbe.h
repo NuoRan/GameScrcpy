@@ -32,6 +32,7 @@ class UiStallProbe final : public QObject, public QAbstractNativeEventFilter
 
 public:
     using StackSource = std::function<std::vector<platform::StackFrame>()>;
+    using Preparation = std::function<void()>;
 
     explicit UiStallProbe(QObject* parent = nullptr);
     ~UiStallProbe() override;
@@ -39,6 +40,7 @@ public:
     void start();
     void stop();
     void setStackSource(StackSource source);
+    void setPreparation(Preparation preparation);
 
     bool nativeEventFilter(const QByteArray& eventType, void* message, qintptr* result) override;
 
@@ -54,6 +56,7 @@ private:
     void report(std::int64_t gapUs, bool still);
 
     QTimer m_beat;
+    std::jthread m_preparing;
     std::jthread m_watchdog;
     std::atomic<std::int64_t> m_lastBeatUs{0};
     std::atomic<std::uint32_t> m_lastMessage{0};
@@ -63,6 +66,7 @@ private:
     std::condition_variable_any m_wake;
     std::mutex m_sourceMutex;
     StackSource m_stackSource;
+    Preparation m_preparation;
 };
 
 }

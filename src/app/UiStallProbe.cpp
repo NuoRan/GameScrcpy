@@ -85,6 +85,7 @@ UiStallProbe::UiStallProbe(QObject* parent) : QObject(parent)
     m_stackSource = [this] {
         return platform::stackOfThread(m_thread.load(std::memory_order_relaxed), kStackFrames);
     };
+    m_preparation = [] { platform::prepareStackWalk(); };
 }
 
 UiStallProbe::~UiStallProbe()
@@ -102,6 +103,9 @@ void UiStallProbe::start()
         application->installNativeEventFilter(this);
     }
     m_beat.start();
+    if (m_preparation) {
+        m_preparing = std::jthread(m_preparation);
+    }
     m_watchdog = std::jthread([this](std::stop_token stop) { watch(std::move(stop)); });
 }
 
@@ -119,12 +123,20 @@ void UiStallProbe::stop()
     if (m_watchdog.joinable()) {
         m_watchdog.join();
     }
+    if (m_preparing.joinable()) {
+        m_preparing.join();
+    }
 }
 
 void UiStallProbe::setStackSource(StackSource source)
 {
     const std::lock_guard lock(m_sourceMutex);
     m_stackSource = std::move(source);
+}
+
+void UiStallProbe::setPreparation(Preparation preparation)
+{
+    m_preparation = std::move(preparation);
 }
 
 bool UiStallProbe::nativeEventFilter(const QByteArray&, void* message, qintptr*)
@@ -147,7 +159,6 @@ void UiStallProbe::beat()
 
 void UiStallProbe::watch(std::stop_token stop)
 {
-    platform::prepareStackWalk();
 #if defined(_WIN32)
     const ComApartment com;
 #endif

@@ -13,6 +13,7 @@
 #include <atomic>
 #include <chrono>
 #include <functional>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -90,6 +91,28 @@ TEST_CASE("R10: an interface thread blocked for 1.5 s is reported by the stall p
     }
     qInstallMessageHandler(previous);
     CHECK(warnedAbout(QStringLiteral("has not answered")));
+}
+
+TEST_CASE("R12: the probe watches from the start, while the stack reader is still being prepared")
+{
+    const Application application;
+    {
+        const std::lock_guard lock(g_messagesMutex);
+        g_messages.clear();
+    }
+    std::promise<void> release;
+    const std::shared_future<void> released = release.get_future().share();
+    const QtMessageHandler previous = qInstallMessageHandler(&collectWarnings);
+    {
+        UiStallProbe probe;
+        probe.setPreparation([released] { released.wait(); });
+        probe.start();
+        spinUntil([] { return false; }, 500ms);
+        std::this_thread::sleep_for(1500ms);
+        CHECK(spinUntil([] { return warnedAbout(QStringLiteral("has not answered")); }, 5s));
+        release.set_value();
+    }
+    qInstallMessageHandler(previous);
 }
 
 TEST_CASE("R12: a probe stopped when the event loop ends says nothing while the rest of main shuts down")
