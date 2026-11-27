@@ -1204,14 +1204,7 @@ McpDraftResult McpDrafts::apply(const QString& client, const QString& target, Dr
     if (undo != nullptr) {
         *undo = kept;
     } else if (!kept.empty()) {
-        const auto keptUndo = std::make_shared<const DraftUndo>(kept);
-        if (m_applied.size() >= kMostKeptUndos) {
-            m_applied.erase(m_applied.begin());
-        }
-        m_applied.insert_or_assign(target, keptUndo);
-        if (result.target != target) {
-            m_applied.insert_or_assign(result.target, keptUndo);
-        }
+        keepForUndo(target, result.target, std::make_shared<const DraftUndo>(kept));
     }
     std::error_code ignored;
     fs::remove_all(folderOf(client, target), ignored);
@@ -1232,8 +1225,65 @@ QString McpDrafts::restoreDraft(const DraftUndo& undo) const
     return problem;
 }
 
+void McpDrafts::keepForUndo(const QString& target, const QString& alsoTarget, std::shared_ptr<const DraftUndo> undo)
+{
+    const auto forget = [this](const QString& key) {
+        m_applied.erase(key);
+        std::erase(m_order, key);
+        std::erase(m_dropped, key);
+    };
+    const auto markDropped = [this](const QString& key) {
+        std::erase(m_dropped, key);
+        m_dropped.push_back(key);
+        while (m_dropped.size() > kMostDroppedUndos) {
+            m_dropped.pop_front();
+        }
+    };
+    forget(target);
+    if (alsoTarget != target) {
+        forget(alsoTarget);
+    }
+    const std::size_t wanted = draftUndoBytes(*undo);
+    std::vector<std::size_t> held;
+    held.reserve(m_order.size());
+    std::vector<const DraftUndo*> counted;
+    for (const QString& name : m_order) {
+        const auto found = m_applied.find(name);
+        const DraftUndo* each = found != m_applied.end() ? found->second.get() : nullptr;
+        if (each == nullptr || std::ranges::find(counted, each) != counted.end()) {
+            held.push_back(0);
+            continue;
+        }
+        counted.push_back(each);
+        held.push_back(draftUndoBytes(*each));
+    }
+    const std::optional<std::size_t> dropped = draftUndoDropped(held, wanted, kMostKeptUndos, kMostKeptUndoBytes);
+    if (!dropped) {
+        markDropped(target);
+        if (alsoTarget != target) {
+            markDropped(alsoTarget);
+        }
+        return;
+    }
+    for (std::size_t at = 0; at < *dropped; ++at) {
+        const QString name = m_order.front();
+        m_applied.erase(name);
+        m_order.erase(m_order.begin());
+        markDropped(name);
+    }
+    m_order.push_back(target);
+    m_applied.emplace(target, undo);
+    if (alsoTarget != target) {
+        m_order.push_back(alsoTarget);
+        m_applied.emplace(alsoTarget, undo);
+    }
+}
+
 std::optional<DraftUndo> McpDrafts::takeUndo(const QString& target)
 {
+    if (std::erase(m_dropped, target) > 0) {
+        return DraftUndo{.target = target};
+    }
     const auto found = m_applied.find(target);
     if (found == m_applied.end()) {
         return std::nullopt;
@@ -1241,6 +1291,7 @@ std::optional<DraftUndo> McpDrafts::takeUndo(const QString& target)
     const std::optional<DraftUndo> held =
         found->second != nullptr ? std::optional<DraftUndo>(*found->second) : std::nullopt;
     m_applied.erase(found);
+    std::erase(m_order, target);
     return held;
 }
 

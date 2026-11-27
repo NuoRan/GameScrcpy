@@ -1285,7 +1285,7 @@ void AiConversation::keepAppliedChange()
     }
     AiDraftStore& store = assistant->drafts();
     const std::optional<DraftUndo> undo = store.appliedUndo(m_beforeChange->target);
-    if (!undo || undo->empty()) {
+    if (!undo) {
         m_beforeChange.reset();
         return;
     }

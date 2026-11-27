@@ -10,6 +10,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -98,6 +99,8 @@ public:
     static constexpr std::uintmax_t kMostCopiedBytes = std::uintmax_t{256} << 20;
     static constexpr auto kKeptFor = std::chrono::hours(24 * 7);
     static constexpr std::size_t kMostKeptUndos = 16;
+    static constexpr std::size_t kMostKeptUndoBytes = std::size_t{256} << 20;
+    static constexpr std::size_t kMostDroppedUndos = 64;
 
     explicit McpDrafts(McpDraftSetup setup, QObject* parent = nullptr);
     ~McpDrafts() override;
@@ -155,10 +158,13 @@ private:
     bool writeMeta(const Meta& meta) const;
     [[nodiscard]] std::optional<Real> real(const QString& target, McpDraftResult& result) const;
     [[nodiscard]] std::vector<std::pair<QString, std::filesystem::path>> realFiles(const Meta& meta) const;
+    void keepForUndo(const QString& target, const QString& alsoTarget, std::shared_ptr<const DraftUndo> undo);
     void reloadLibrary(const QString& target) const;
 
     McpDraftSetup m_setup;
     std::map<QString, std::shared_ptr<const DraftUndo>> m_applied;
+    std::vector<QString> m_order;
+    std::deque<QString> m_dropped;
 };
 
 }

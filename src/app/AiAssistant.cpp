@@ -182,11 +182,6 @@ public:
     bool restore(const AiDraftSnapshot& snapshot, QString& problem) override
     {
         problem.clear();
-        if (snapshot.undo.empty()) {
-            problem = QCoreApplication::translate("AiAssistant",
-                                                  "This change kept no copy of the files, so it cannot be undone.");
-            return false;
-        }
         if (m_drafts != nullptr) {
             problem = m_drafts->restoreDraft(snapshot.undo);
         } else {

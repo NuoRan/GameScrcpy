@@ -62,6 +62,36 @@ QByteArray draftDigest(const QByteArray& bytes)
     return QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex();
 }
 
+std::size_t draftUndoBytes(const DraftUndo& undo)
+{
+    std::size_t bytes = undo.putBackBytes.size() + undo.target.size() * sizeof(QChar);
+    for (const DraftUndoFile& file : undo.files) {
+        bytes += file.before.size() + file.afterHash.size() + file.shown.size() * sizeof(QChar);
+    }
+    for (const std::filesystem::path& folder : undo.madeFolders) {
+        bytes += folder.native().size() * sizeof(std::filesystem::path::value_type);
+    }
+    return bytes;
+}
+
+std::optional<std::size_t> draftUndoDropped(const std::vector<std::size_t>& kept, std::size_t wanted,
+                                            std::size_t mostCount, std::size_t mostBytes)
+{
+    if (wanted > mostBytes) {
+        return std::nullopt;
+    }
+    std::size_t held = 0;
+    for (const std::size_t each : kept) {
+        held += each;
+    }
+    std::size_t dropped = 0;
+    while (dropped < kept.size() && (kept.size() - dropped >= mostCount || held + wanted > mostBytes)) {
+        held -= kept[dropped];
+        ++dropped;
+    }
+    return dropped;
+}
+
 QString draftRestore(const DraftUndo& undo)
 {
     if (undo.empty()) {

@@ -219,6 +219,41 @@ TEST_CASE("R12: a profile that was one file before the draft became a folder goe
     CHECK(readBytes(file) == kProfile);
 }
 
+TEST_CASE("R12: an undo kept for later gives way to newer ones when the count or the bytes run out")
+{
+    using gs::app::draftUndoDropped;
+    REQUIRE(draftUndoDropped({}, 10, 4, 100) == 0);
+    REQUIRE(draftUndoDropped({10, 10, 10}, 10, 4, 100) == 0);
+    REQUIRE(draftUndoDropped({10, 10, 10, 10}, 10, 4, 1000) == 1);
+    REQUIRE(draftUndoDropped({10, 10, 10, 10}, 10, 16, 40) == 1);
+    REQUIRE(draftUndoDropped({60, 60}, 60, 16, 100) == 2);
+    REQUIRE(draftUndoDropped({10, 20}, 1, 16, 31) == 0);
+    REQUIRE(draftUndoDropped({10, 20}, 10, 16, 30) == 1);
+    REQUIRE(draftUndoDropped({10, 20}, 10, 16, 29) == 2);
+    CHECK_FALSE(draftUndoDropped({10}, 100, 16, 50).has_value());
+}
+
+TEST_CASE("R12: the oldest kept undo is forgotten once too many changes are applied, and it says it kept nothing")
+{
+    Setup setup;
+    for (int at = 0; at < 17; ++at) {
+        const std::string id = "p" + std::to_string(at);
+        setup.make(id);
+        REQUIRE(setup.write(QString::fromStdString("profile:" + id),
+                            {{QStringLiteral("notes.md"), QStringLiteral("plan\n")}})
+                    .ok());
+        REQUIRE(setup.drafts.apply(kClient, QString::fromStdString("profile:" + id)).ok());
+    }
+    const std::optional<DraftUndo> oldest = setup.drafts.takeUndo(u"profile:p0"_s);
+    REQUIRE(oldest.has_value());
+    CHECK(oldest->empty());
+    CHECK(gs::app::draftRestore(*oldest) == u"This change kept nothing to put back."_s);
+    const std::optional<DraftUndo> newest = setup.drafts.takeUndo(u"profile:p16"_s);
+    REQUIRE(newest.has_value());
+    CHECK_FALSE(newest->empty());
+    CHECK(gs::app::draftRestore(*newest).isEmpty());
+}
+
 TEST_CASE("R12: an undo that is empty says so instead of claiming the change went back")
 {
     const DraftUndo undo;

@@ -3,7 +3,9 @@
 #include <QByteArray>
 #include <QString>
 
+#include <cstddef>
 #include <filesystem>
+#include <optional>
 #include <vector>
 
 namespace gs::app {
@@ -32,6 +34,9 @@ struct DraftUndo {
 };
 
 [[nodiscard]] QByteArray draftDigest(const QByteArray& bytes);
+[[nodiscard]] std::size_t draftUndoBytes(const DraftUndo& undo);
+[[nodiscard]] std::optional<std::size_t> draftUndoDropped(const std::vector<std::size_t>& kept, std::size_t wanted,
+                                                          std::size_t mostCount, std::size_t mostBytes);
 [[nodiscard]] QString draftRestore(const DraftUndo& undo);
 [[nodiscard]] QString draftProblemText(const QString& problem);
 

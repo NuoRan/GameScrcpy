@@ -229,3 +229,18 @@ TEST_CASE("R12: a draft that could not be applied keeps nothing to undo")
     CHECK(drafts.lastChange().isEmpty());
     CHECK_FALSE(drafts.canUndoLatestChange(u"profile:shooter"_s));
 }
+
+TEST_CASE("R12: a change whose undo kept nothing is undone once as nothing, not left on offer")
+{
+    gs::test::McpApplication application;
+    PreviewStore store;
+    const QVariantMap kept =
+        store.rememberChange(gs::app::AiDraftSnapshot{.target = u"profile:shooter"_s, .name = u"Shooter"_s});
+    const QString undo = kept.value(u"undo"_s).toString();
+    REQUIRE(!undo.isEmpty());
+    CHECK(store.canUndoChange(undo));
+    CHECK(store.undoChange(undo) == u"This change kept nothing to put back."_s);
+    CHECK(store.undone == 0);
+    CHECK_FALSE(store.canUndoChange(undo));
+    CHECK(store.lastChange().isEmpty());
+}
