@@ -45,6 +45,13 @@
         </translation>
     </message>
     <message numerus="yes">
+        <source>Deleted %n conversation(s)</source>
+        <translation>
+            <numerusform>Deleted %n conversation</numerusform>
+            <numerusform>Deleted %n conversations</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>Every conversation is kept on this computer. The newest %n are listed here; Show all opens the rest in a separate window. Pick one up again or delete them.</source>
         <translation>
             <numerusform>Every conversation is kept on this computer. The newest %n is listed here; Show all opens the rest in a separate window. Pick one up again or delete them.</numerusform>
@@ -132,6 +139,13 @@
         <translation>
             <numerusform>%n saved</numerusform>
             <numerusform>%n saved</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Deleted %n conversation(s)</source>
+        <translation>
+            <numerusform>Deleted %n conversation</numerusform>
+            <numerusform>Deleted %n conversations</numerusform>
         </translation>
     </message>
 </context>
@@ -994,6 +1008,16 @@
         <translation>
             <numerusform>“%1” · %n result</numerusform>
             <numerusform>“%1” · %n results</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>TaskExampleDialog</name>
+    <message numerus="yes">
+        <source>Example · %n step(s)</source>
+        <translation>
+            <numerusform>Example · %n step</numerusform>
+            <numerusform>Example · %n steps</numerusform>
         </translation>
     </message>
 </context>

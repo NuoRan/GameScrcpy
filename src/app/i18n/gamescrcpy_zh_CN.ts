@@ -21,15 +21,15 @@
     </message>
     <message>
         <source>View</source>
-        <translation>视角</translation>
+        <translation>查看</translation>
     </message>
     <message>
         <source>Terms of use</source>
-        <translation>使用须知</translation>
+        <translation>免责说明</translation>
     </message>
     <message>
         <source>Diagnostics</source>
-        <translation>诊断信息</translation>
+        <translation>诊断包</translation>
     </message>
     <message>
         <source>Logs, settings and the newest crash report in one zip file, with personal details taken out.</source>
@@ -38,6 +38,14 @@
     <message>
         <source>Open-source licenses</source>
         <translation>开源许可</translation>
+    </message>
+    <message>
+        <source>%1 (%2) · %3</source>
+        <translation>%1（%2）· %3</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1（%2）</translation>
     </message>
     <message numerus="yes">
         <source>%n component(s)</source>
@@ -58,10 +66,6 @@
         <translation>收起</translation>
     </message>
     <message>
-        <source>%1 (%2) · build %3</source>
-        <translation>%1（%2）· 构建 %3</translation>
-    </message>
-    <message>
         <source>Show</source>
         <translation>展开</translation>
     </message>
@@ -79,6 +83,145 @@
     <message>
         <source>Move to choose</source>
         <translation>移动选格</translation>
+    </message>
+</context>
+<context>
+    <name>AdbConsoleWindow</name>
+    <message>
+        <source>All</source>
+        <translation>全部</translation>
+    </message>
+    <message>
+        <source>Debug</source>
+        <translation>调试</translation>
+    </message>
+    <message>
+        <source>Info</source>
+        <translation>信息</translation>
+    </message>
+    <message>
+        <source>Warnings</source>
+        <translation>警告</translation>
+    </message>
+    <message>
+        <source>Errors</source>
+        <translation>错误</translation>
+    </message>
+    <message>
+        <source>ADB console · %1</source>
+        <translation>ADB 控制台 · %1</translation>
+    </message>
+    <message>
+        <source>ADB console</source>
+        <translation>ADB 控制台</translation>
+    </message>
+    <message>
+        <source>%1 · disconnected</source>
+        <translation>%1 · 已断开</translation>
+    </message>
+    <message>
+        <source>Commands</source>
+        <translation>命令</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>日志</translation>
+    </message>
+    <message>
+        <source>Commands or the phone&apos;s log</source>
+        <translation>命令或手机日志</translation>
+    </message>
+    <message>
+        <source>%1 lines</source>
+        <translation>%1 行</translation>
+    </message>
+    <message>
+        <source>Level</source>
+        <translation>级别</translation>
+    </message>
+    <message>
+        <source>Filter the tag and the message</source>
+        <translation>筛选标签与内容</translation>
+    </message>
+    <message>
+        <source>Resume the log</source>
+        <translation>继续日志</translation>
+    </message>
+    <message>
+        <source>Pause the log</source>
+        <translation>暂停日志</translation>
+    </message>
+    <message>
+        <source>Start the log</source>
+        <translation>开始日志</translation>
+    </message>
+    <message>
+        <source>Save the log…</source>
+        <translation>保存日志…</translation>
+    </message>
+    <message>
+        <source>Clear the log</source>
+        <translation>清空日志</translation>
+    </message>
+    <message>
+        <source>Clear the output</source>
+        <translation>清空输出</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>输出</translation>
+    </message>
+    <message>
+        <source>Commands run on the phone and print here</source>
+        <translation>命令在手机上运行，输出显示在这里</translation>
+    </message>
+    <message>
+        <source>Back to the end</source>
+        <translation>回到末尾</translation>
+    </message>
+    <message>
+        <source>Command</source>
+        <translation>命令</translation>
+    </message>
+    <message>
+        <source>The phone is disconnected</source>
+        <translation>手机已断开</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>运行</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>停止</translation>
+    </message>
+    <message>
+        <source>The phone&apos;s log</source>
+        <translation>手机日志</translation>
+    </message>
+    <message>
+        <source>Waiting for the phone&apos;s log</source>
+        <translation>正在等待手机日志</translation>
+    </message>
+    <message>
+        <source>Run this command?</source>
+        <translation>运行这条命令？</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Save the log</source>
+        <translation>保存日志</translation>
+    </message>
+    <message>
+        <source>Text files (*.txt)</source>
+        <translation>文本文件 (*.txt)</translation>
+    </message>
+    <message>
+        <source>The log could not be saved</source>
+        <translation>日志没能保存</translation>
     </message>
 </context>
 <context>
@@ -669,6 +812,16 @@
         <source>Delete all conversations</source>
         <translation>删除全部对话</translation>
     </message>
+    <message numerus="yes">
+        <source>Deleted %n conversation(s)</source>
+        <translation>
+            <numerusform>已删除 %n 段对话</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>撤销</translation>
+    </message>
     <message>
         <source>The AI assistant</source>
         <translation>AI 小助手</translation>
@@ -848,10 +1001,6 @@
     <message>
         <source>Context</source>
         <translation>上下文</translation>
-    </message>
-    <message>
-        <source>1M tokens costs more</source>
-        <translation>1M 上下文的费用更高</translation>
     </message>
     <message>
         <source>Usual</source>
@@ -1400,10 +1549,6 @@
         </translation>
     </message>
     <message>
-        <source>Choose a model</source>
-        <translation>选择模型</translation>
-    </message>
-    <message>
         <source>Show all</source>
         <translation>查看全部</translation>
     </message>
@@ -1480,6 +1625,14 @@
         <translation>获取</translation>
     </message>
     <message>
+        <source>Type or choose a model</source>
+        <translation>输入或选择模型</translation>
+    </message>
+    <message>
+        <source>Choose from the models the service offers</source>
+        <translation>从服务提供的模型中选择</translation>
+    </message>
+    <message>
         <source>Asks the extension which models it offers</source>
         <translation>向扩展询问它提供哪些模型</translation>
     </message>
@@ -1533,11 +1686,21 @@
     </message>
     <message>
         <source>Assistant</source>
-        <translation>AI 小助手</translation>
+        <translation>小助手</translation>
     </message>
     <message>
         <source>None yet</source>
         <translation>还没有</translation>
+    </message>
+    <message numerus="yes">
+        <source>Deleted %n conversation(s)</source>
+        <translation>
+            <numerusform>已删除 %n 段对话</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>撤销</translation>
     </message>
     <message>
         <source>Kept in Windows Credential Manager.</source>
@@ -2260,7 +2423,7 @@
     </message>
     <message>
         <source>Run Default Action First</source>
-        <translation>先执行默认动作</translation>
+        <translation>先执行照常动作</translation>
     </message>
     <message>
         <source>Objects</source>
@@ -4954,11 +5117,11 @@
     </message>
     <message>
         <source>Default Action</source>
-        <translation>默认动作</translation>
+        <translation>照常动作</translation>
     </message>
     <message>
         <source>Default Behavior</source>
-        <translation>默认行为</translation>
+        <translation>照常动作</translation>
     </message>
     <message>
         <source>With only the logic, the component no longer presses the screen by itself; put its press or tap block where it should press</source>
@@ -5510,7 +5673,7 @@
     </message>
     <message>
         <source>The default action always comes first in its event</source>
-        <translation>默认动作固定在事件的最前面</translation>
+        <translation>照常动作固定在事件的最前面</translation>
     </message>
     <message>
         <source>A pin cannot connect to itself</source>
@@ -8481,7 +8644,7 @@
     </message>
     <message>
         <source>Default Action must come right after its event</source>
-        <translation>默认动作必须紧跟在它的事件后面</translation>
+        <translation>照常动作必须紧跟在它的事件后面</translation>
     </message>
     <message>
         <source>“{0}” does not exist any more, or this blueprint cannot see it</source>
@@ -9269,6 +9432,10 @@
     <message>
         <source>Results</source>
         <translation>结果</translation>
+    </message>
+    <message>
+        <source>Type to search commands, settings, profiles, phones and help</source>
+        <translation>输入文字，搜索命令、设置、方案、手机和帮助</translation>
     </message>
     <message>
         <source>No results</source>
@@ -10279,6 +10446,10 @@
         <translation>这台手机的设置</translation>
     </message>
     <message>
+        <source>More for %1</source>
+        <translation>%1 的更多操作</translation>
+    </message>
+    <message>
         <source>Copy serial number</source>
         <translation>复制序列号</translation>
     </message>
@@ -10955,7 +11126,7 @@
     <name>ExportPackageDialog</name>
     <message>
         <source>Export %1 as an extension package</source>
-        <translation>把 %1 导出成扩展包</translation>
+        <translation>将 %1 导出为扩展包</translation>
     </message>
     <message>
         <source>GameScrcpy extension (*.gsext)</source>
@@ -10963,7 +11134,7 @@
     </message>
     <message>
         <source>Exported %1 as an extension package</source>
-        <translation>已把 %1 导出成扩展包</translation>
+        <translation>已将 %1 导出为扩展包</translation>
     </message>
     <message>
         <source>Could not export %1 as an extension package</source>
@@ -12661,6 +12832,10 @@
         <source>Change…</source>
         <translation>更改…</translation>
     </message>
+    <message>
+        <source>Change %1</source>
+        <translation>更改%1</translation>
+    </message>
 </context>
 <context>
     <name>FrameRateSetting</name>
@@ -12716,8 +12891,8 @@
         <translation>卡片</translation>
     </message>
     <message>
-        <source>Button</source>
-        <translation>按钮</translation>
+        <source>Plain button</source>
+        <translation>普通按钮</translation>
     </message>
     <message>
         <source>Main button</source>
@@ -12945,7 +13120,7 @@
     </message>
     <message>
         <source>Wheel ↑</source>
-        <translation>滚轮 ↑</translation>
+        <translation>滚轮↑</translation>
     </message>
     <message>
         <source>Conflict</source>
@@ -12969,7 +13144,7 @@
     </message>
     <message>
         <source>No phone connected</source>
-        <translation>没有连接手机</translation>
+        <translation>未连接手机</translation>
     </message>
     <message>
         <source>Segments</source>
@@ -13109,7 +13284,7 @@
     </message>
     <message>
         <source>2 warnings</source>
-        <translation>2 个警告</translation>
+        <translation>2 个提醒</translation>
     </message>
     <message>
         <source>Compiled</source>
@@ -13121,15 +13296,15 @@
     </message>
     <message>
         <source>USB debugging is off, so the phone cannot be mirrored</source>
-        <translation>USB 调试未打开，无法投屏</translation>
+        <translation>未开启 USB 调试，无法投屏</translation>
     </message>
     <message>
         <source>Use AOA · no picture</source>
-        <translation>使用 AOA · 无画面</translation>
+        <translation>改用 AOA · 无画面</translation>
     </message>
     <message>
         <source>No picture came</source>
-        <translation>没有收到画面</translation>
+        <translation>画面未出现</translation>
     </message>
     <message>
         <source>The phone&apos;s encoder cannot do 1440p.</source>
@@ -13165,7 +13340,7 @@
     </message>
     <message>
         <source>When the phone refreshes faster than this, the picture is sent at this rate. “Follow the phone” uses the phone&apos;s current refresh rate.</source>
-        <translation>手机刷新率高于此值时，按此帧率发送画面。“跟随手机”使用手机当前的刷新率。</translation>
+        <translation>手机刷新率高于此值时，按此帧率发送画面。选“跟随手机”时使用手机当前的刷新率。</translation>
     </message>
     <message>
         <source>Close</source>
@@ -13341,15 +13516,15 @@
     </message>
     <message>
         <source>One</source>
-        <translation>一</translation>
+        <translation>甲</translation>
     </message>
     <message>
         <source>Two</source>
-        <translation>二</translation>
+        <translation>乙</translation>
     </message>
     <message>
         <source>Three</source>
-        <translation>三</translation>
+        <translation>丙</translation>
     </message>
     <message>
         <source>Another row</source>
@@ -13425,7 +13600,7 @@
     </message>
     <message>
         <source>The title says what will happen</source>
-        <translation>标题写清会发生什么</translation>
+        <translation>标题写要做的事</translation>
     </message>
     <message>
         <source>The subtitle only names the thing: Pixel 8 Pro · 2400 × 1080</source>
@@ -13674,7 +13849,7 @@
     </message>
     <message>
         <source>Back to the grid</source>
-        <translation>回到宫格</translation>
+        <translation>移回宫格</translation>
     </message>
     <message>
         <source>Fit the grid to its cells</source>
@@ -14410,7 +14585,7 @@
     </message>
     <message>
         <source>Common questions</source>
-        <translation>大家常问</translation>
+        <translation>常见问题</translation>
     </message>
     <message>
         <source>Tours</source>
@@ -14437,6 +14612,10 @@
     <message>
         <source>Home</source>
         <translation>首页</translation>
+    </message>
+    <message>
+        <source>Tours</source>
+        <translation>导览</translation>
     </message>
     <message>
         <source>Script API</source>
@@ -14792,12 +14971,12 @@
         <translation>取消</translation>
     </message>
     <message>
-        <source>Remove the key</source>
-        <translation>清除按键</translation>
+        <source>Cancel</source>
+        <translation>取消</translation>
     </message>
     <message>
-        <source>Esc to cancel</source>
-        <translation>Esc 取消</translation>
+        <source>Remove the key</source>
+        <translation>清除按键</translation>
     </message>
 </context>
 <context>
@@ -16057,8 +16236,8 @@
         <translation>取消</translation>
     </message>
     <message>
-        <source>Logic can tap the screen by itself, read the picture and read the clipboard. Only import profiles you trust.</source>
-        <translation>逻辑可自动点击屏幕、读取画面和剪贴板。只导入你信任的方案。</translation>
+        <source>Logic can tap the screen and read the picture by itself.</source>
+        <translation>逻辑可以自己点屏幕、读取画面。</translation>
     </message>
 </context>
 <context>
@@ -16467,6 +16646,10 @@
     <message>
         <source>%1 / %2</source>
         <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>In progress</source>
+        <translation>进行中</translation>
     </message>
     <message>
         <source>Save the changes before closing?</source>
@@ -16964,7 +17147,7 @@
     </message>
     <message>
         <source>View</source>
-        <translation>视角</translation>
+        <translation>查看</translation>
     </message>
     <message>
         <source>%1 · MCP</source>
@@ -17167,11 +17350,11 @@
     </message>
     <message>
         <source>Connection</source>
-        <translation>连接方式</translation>
+        <translation>连接</translation>
     </message>
     <message>
         <source>Approved until GameScrcpy closes</source>
-        <translation>已批准，到 GameScrcpy 关闭为止</translation>
+        <translation>本次启动已批准</translation>
     </message>
     <message>
         <source>None yet</source>
@@ -17622,7 +17805,7 @@
     </message>
     <message>
         <source>Key mapping on</source>
-        <translation>键位已开启</translation>
+        <translation>启用键位</translation>
     </message>
     <message numerus="yes">
         <source>More · %n tucked away</source>
@@ -17953,6 +18136,10 @@
     <message>
         <source>Set up an AI model</source>
         <translation>配置 AI 模型</translation>
+    </message>
+    <message>
+        <source>The draft could not be made</source>
+        <translation>没能起草方案</translation>
     </message>
     <message>
         <source>Service</source>
@@ -19953,7 +20140,7 @@
     </message>
     <message>
         <source>Empty</source>
-        <translation>空</translation>
+        <translation>清空</translation>
     </message>
     <message>
         <source>No profiles yet</source>
@@ -25828,6 +26015,14 @@
         <source>Back to global defaults</source>
         <translation>本组改回全局默认</translation>
     </message>
+    <message>
+        <source>Restore the defaults of %1</source>
+        <translation>恢复“%1”的默认值</translation>
+    </message>
+    <message>
+        <source>Put %1 back to the global defaults</source>
+        <translation>将“%1”改回全局默认</translation>
+    </message>
 </context>
 <context>
     <name>SettingRow</name>
@@ -25874,7 +26069,7 @@
     </message>
     <message>
         <source>AI connects through MCP</source>
-        <translation>AI 通过 MCP 连接</translation>
+        <translation>AI 连接时发送系统通知</translation>
     </message>
     <message>
         <source>notification mcp ai claude cursor connect approve toast</source>
@@ -25958,7 +26153,7 @@
     </message>
     <message>
         <source>Reduce motion</source>
-        <translation>减少动态效果</translation>
+        <translation>减少动效</translation>
     </message>
     <message>
         <source>animation motion accessibility</source>
@@ -25998,7 +26193,7 @@
     </message>
     <message>
         <source>Video encoder</source>
-        <translation>视频编码器</translation>
+        <translation>编码器</translation>
     </message>
     <message>
         <source>Automatic picks the first encoder of the phone that works; a named one is used alone, and a missing or failing one is reported.</source>
@@ -26010,7 +26205,7 @@
     </message>
     <message>
         <source>Picture priority</source>
-        <translation>画面优先</translation>
+        <translation>偏好</translation>
     </message>
     <message>
         <source>Picture quality keeps the bit rate steady and drops fewer frames, so a weak network adds delay instead of blur. Low latency drops frames sooner to stay current.</source>
@@ -26462,7 +26657,7 @@
     </message>
     <message>
         <source>Copy screenshots to the clipboard</source>
-        <translation>截图同时复制到剪贴板</translation>
+        <translation>截图后复制到剪贴板</translation>
     </message>
     <message>
         <source>screenshot copy clipboard paste image png</source>
@@ -26662,7 +26857,7 @@
     </message>
     <message>
         <source>Model service</source>
-        <translation>模型服务</translation>
+        <translation>服务</translation>
     </message>
     <message>
         <source>Compatible with OpenAI also covers DeepSeek, Qwen, Kimi and Ollama.</source>
@@ -26690,7 +26885,7 @@
     </message>
     <message>
         <source>Assistant bubble</source>
-        <translation>小助手气泡</translation>
+        <translation>显示气泡</translation>
     </message>
     <message>
         <source>ai assistant bubble chat corner button helper</source>
@@ -26928,7 +27123,7 @@
     </message>
     <message>
         <source>Audio</source>
-        <translation>音频</translation>
+        <translation>声音</translation>
     </message>
     <message>
         <source>Appearance</source>
@@ -27001,10 +27196,6 @@
     <message>
         <source>Light</source>
         <translation>浅色</translation>
-    </message>
-    <message>
-        <source>GameScrcpy Companion on the phone</source>
-        <translation>手机上的 GameScrcpy 伴侣</translation>
     </message>
     <message>
         <source>Devices your own logic may use</source>
@@ -27120,7 +27311,7 @@
     </message>
     <message>
         <source>Recording</source>
-        <translation>录制</translation>
+        <translation>录像</translation>
     </message>
     <message>
         <source>s</source>
@@ -27226,6 +27417,10 @@
         <source>Search results</source>
         <translation>搜索结果</translation>
     </message>
+    <message>
+        <source>Choose a settings group</source>
+        <translation>选择设置分类</translation>
+    </message>
     <message numerus="yes">
         <source>“%1” · %n result(s)</source>
         <translation>
@@ -27242,7 +27437,35 @@
     </message>
     <message>
         <source>Picture area</source>
-        <translation>画面区域</translation>
+        <translation>画面范围</translation>
+    </message>
+    <message>
+        <source>Only part of the screen</source>
+        <translation>只投一部分</translation>
+    </message>
+    <message>
+        <source>Sends only the area you choose, such as the middle of a tablet screen.</source>
+        <translation>只发送选定的区域，例如平板屏幕的中间部分。</translation>
+    </message>
+    <message>
+        <source>%1 × %2 from %3, %4</source>
+        <translation>%1 × %2，起点 %3, %4</translation>
+    </message>
+    <message>
+        <source>Adjust the area…</source>
+        <translation>调整范围…</translation>
+    </message>
+    <message>
+        <source>In pixels of the phone screen; 0 sends the whole screen</source>
+        <translation>按手机屏幕的像素计；为 0 时发送整个屏幕</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>完成</translation>
+    </message>
+    <message>
+        <source>Whole screen</source>
+        <translation>恢复整个画面</translation>
     </message>
     <message>
         <source>Independent displays</source>
@@ -27285,6 +27508,18 @@
         <translation>悬停顶边时显示</translation>
     </message>
     <message>
+        <source>Widgets on the capsule</source>
+        <translation>胶囊上的小组件</translation>
+    </message>
+    <message>
+        <source>Open a mirror window, then choose More at the end of its toolbar.</source>
+        <translation>先打开投屏窗口，再点工具栏末尾的“更多”。</translation>
+    </message>
+    <message>
+        <source>Edit in the mirror window…</source>
+        <translation>在投屏窗口中编辑…</translation>
+    </message>
+    <message>
         <source>Ask each time</source>
         <translation>每次都问</translation>
     </message>
@@ -27298,7 +27533,7 @@
     </message>
     <message>
         <source>On the picture</source>
-        <translation>画面上</translation>
+        <translation>画面叠加</translation>
     </message>
     <message>
         <source>Picture</source>
@@ -27334,11 +27569,11 @@
     </message>
     <message>
         <source>Picture quality</source>
-        <translation>画质优先</translation>
+        <translation>画质</translation>
     </message>
     <message>
         <source>Low latency</source>
-        <translation>延迟优先</translation>
+        <translation>低延迟</translation>
     </message>
     <message>
         <source>Match the computer screen</source>
@@ -27350,7 +27585,7 @@
     </message>
     <message>
         <source>Defaults</source>
-        <translation>默认值</translation>
+        <translation>默认</translation>
     </message>
     <message>
         <source>UHID</source>
@@ -27454,7 +27689,7 @@
     </message>
     <message>
         <source>Any window</source>
-        <translation>任何窗口</translation>
+        <translation>全局</translation>
     </message>
     <message>
         <source>Connection</source>
@@ -27471,6 +27706,10 @@
     <message>
         <source>Hidden devices</source>
         <translation>隐藏的设备</translation>
+    </message>
+    <message>
+        <source>Controls</source>
+        <translation>操作</translation>
     </message>
     <message>
         <source>Not shown on the Devices page</source>
@@ -27724,10 +27963,6 @@
     <message>
         <source>Press a new shortcut…</source>
         <translation>按下新的快捷键…</translation>
-    </message>
-    <message>
-        <source>Esc cancels</source>
-        <translation>Esc 取消</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -28071,8 +28306,51 @@
         <translation>新建任务</translation>
     </message>
     <message>
+        <source>Example: %1</source>
+        <translation>示例：%1</translation>
+    </message>
+    <message numerus="yes">
+        <source>Example · %n step(s)</source>
+        <translation>
+            <numerusform>示例 · %n 步</numerusform>
+        </translation>
+    </message>
+    <message>
         <source>Create and edit logic</source>
         <translation>创建并编辑逻辑</translation>
+    </message>
+    <message>
+        <source>Use this example</source>
+        <translation>使用此示例</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>返回</translation>
+    </message>
+    <message>
+        <source>Step %1: %2</source>
+        <translation>第 %1 步：%2</translation>
+    </message>
+    <message>
+        <source>Pictures it needs: %1</source>
+        <translation>所需素材：%1</translation>
+    </message>
+    <message>
+        <source>, </source>
+        <comment>list separator</comment>
+        <translation>、</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1：%2</translation>
+    </message>
+    <message>
+        <source>Look</source>
+        <translation>看看</translation>
+    </message>
+    <message>
+        <source>Look at %1</source>
+        <translation>看看“%1”</translation>
     </message>
     <message>
         <source>Name</source>
@@ -28111,7 +28389,7 @@
     </message>
     <message>
         <source>Daily check-in template</source>
-        <translation>每天定时签到模板</translation>
+        <translation>每天定时签到</translation>
     </message>
     <message>
         <source>Opens an app, waits for its check-in button and taps it, then waits for the picture that shows it worked and writes the result to the log. To make it your own, enter your game&apos;s package name and put pictures from your game in place of the two in its res folder, which are stand-ins from the demo recording. It runs every day at 09:00; change that under How it starts.</source>
@@ -28284,6 +28562,10 @@
     <message>
         <source>Mirror a phone, then tick it here.</source>
         <translation>投屏一台手机后，在这里勾选它。</translation>
+    </message>
+    <message>
+        <source>Nothing is ticked: Run uses %1, the only phone that is mirroring. A schedule runs only on ticked phones.</source>
+        <translation>没有勾选手机：点“运行”时使用正在投屏的唯一一台 %1；按计划运行时只在勾选的手机上运行。</translation>
     </message>
     <message>
         <source>Profile</source>
@@ -28891,7 +29173,7 @@
     <name>TourOverlay</name>
     <message>
         <source>Later</source>
-        <translation>以后再说</translation>
+        <translation>稍后</translation>
     </message>
     <message>
         <source>Back</source>
@@ -28915,7 +29197,7 @@
     </message>
     <message>
         <source>Skip this step</source>
-        <translation>跳过这一步</translation>
+        <translation>跳过此步</translation>
     </message>
     <message>
         <source>Tours</source>
@@ -29677,10 +29959,6 @@
         <translation>放大</translation>
     </message>
     <message>
-        <source>Drag a point on the picture to move the whole path. The arrow keys move it by one pixel.</source>
-        <translation>在画面上拖动一个点即可移动整条路径；方向键每次移动 1 像素。</translation>
-    </message>
-    <message>
         <source>Results</source>
         <translation>结果</translation>
     </message>
@@ -29954,10 +30232,6 @@
         <translation>位置与大小</translation>
     </message>
     <message>
-        <source>Drag the box or its corners on the picture, or type the numbers. The arrow keys move it by one pixel, Shift and an arrow key by ten.</source>
-        <translation>在画面上拖动框或它的角，或直接输入数值。方向键每次移动 1 像素，按住 Shift 每次 10 像素。</translation>
-    </message>
-    <message>
         <source>X</source>
         <translation>X</translation>
     </message>
@@ -30038,6 +30312,10 @@
         <translation>位置</translation>
     </message>
     <message>
+        <source>The arrow keys move it by one pixel, Shift and an arrow key by ten.</source>
+        <translation>方向键每次移动 1 像素，按住 Shift 每次 10 像素。</translation>
+    </message>
+    <message>
         <source>Swipe duration</source>
         <translation>滑动时长</translation>
     </message>
@@ -30049,6 +30327,10 @@
         <source>Points</source>
         <comment>path</comment>
         <translation>各点</translation>
+    </message>
+    <message>
+        <source>Dragging a point moves the whole path. The arrow keys move it by one pixel.</source>
+        <translation>拖动一个点即可移动整条路径；方向键每次移动 1 像素。</translation>
     </message>
     <message>
         <source>#%1</source>
@@ -30188,14 +30470,6 @@
         <translation>配对窗口里的 IP 地址和端口</translation>
     </message>
     <message>
-        <source>Find it nearby</source>
-        <translation>自动查找</translation>
-    </message>
-    <message>
-        <source>Type the address</source>
-        <translation>手动输入地址</translation>
-    </message>
-    <message>
         <source>Pairing code</source>
         <translation>配对码</translation>
     </message>
@@ -30216,6 +30490,10 @@
         <translation>地址</translation>
     </message>
     <message>
+        <source>How to add the phone</source>
+        <translation>添加手机的方式</translation>
+    </message>
+    <message>
         <source>Scan the QR code with the phone</source>
         <translation>用手机扫描二维码</translation>
     </message>
@@ -30226,6 +30504,10 @@
     <message>
         <source>Pairing with %1</source>
         <translation>正在与 %1 配对</translation>
+    </message>
+    <message>
+        <source>Enter the address as 192.168.1.5:5555.</source>
+        <translation>地址按 192.168.1.5:5555 这样的格式输入。</translation>
     </message>
     <message>
         <source>Network debugging could not be turned on for %1.</source>
@@ -32932,7 +33214,7 @@
     </message>
     <message>
         <source>View</source>
-        <translation>视角</translation>
+        <translation>查看</translation>
     </message>
     <message>
         <source>Recording saved · %1</source>
