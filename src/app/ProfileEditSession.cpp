@@ -22,6 +22,77 @@ QVariantMap problemOf(const ProblemText::Message& message)
 
 }
 
+ProfileEditSession* ProfileEditBook::session(const QString& id) const
+{
+    const auto found = m_entries.find(id);
+    if (found == m_entries.end() || found->second.session == nullptr) {
+        return nullptr;
+    }
+    return found->second.session.data();
+}
+
+QObject* ProfileEditBook::window(const ProfileEditSession& open) const
+{
+    for (const auto& entry : m_entries) {
+        if (entry.second.session == &open) {
+            return entry.second.window.data();
+        }
+    }
+    return nullptr;
+}
+
+void ProfileEditBook::adopt(const QString& id, ProfileEditSession& session)
+{
+    m_entries[id].session = &session;
+}
+
+void ProfileEditBook::attach(ProfileEditSession& session, QObject& window)
+{
+    const auto found = m_entries.find(session.profileId());
+    if (found != m_entries.end() && found->second.session == &session) {
+        found->second.window = &window;
+    }
+}
+
+void ProfileEditBook::rebind(ProfileEditSession& session, const QString& to)
+{
+    for (auto entry = m_entries.begin(); entry != m_entries.end(); ++entry) {
+        if (entry->second.session != &session) {
+            continue;
+        }
+        if (entry->first == to) {
+            return;
+        }
+        ProfileEditSession* moved = entry->second.session;
+        QObject* window = entry->second.window.data();
+        m_entries.erase(entry);
+        m_entries[to] = Entry{.session = moved, .window = window};
+        return;
+    }
+}
+
+void ProfileEditBook::forget(const ProfileEditSession& session)
+{
+    for (auto entry = m_entries.begin(); entry != m_entries.end(); ++entry) {
+        if (entry->second.session == &session) {
+            m_entries.erase(entry);
+            return;
+        }
+    }
+}
+
+std::vector<ProfileEditSession*> ProfileEditBook::sessions() const
+{
+    std::vector<ProfileEditSession*> open;
+    open.reserve(m_entries.size());
+    for (const auto& entry : m_entries) {
+        if (entry.second.session != nullptr) {
+            open.push_back(entry.second.session.data());
+        }
+    }
+    return open;
+}
+
 ProfileEditSession::ProfileEditSession(ProfileLibrary& library, ProfileEditor* editor, QString profileId,
                                        QString gamePackage, Apply apply, QObject* parent)
     : QObject(parent)

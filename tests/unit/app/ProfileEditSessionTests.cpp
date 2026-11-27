@@ -263,3 +263,72 @@ TEST_CASE("R12: saving a copy without a name or when the profile cannot be writt
     CHECK_FALSE(reason.isEmpty());
     CHECK(reason == unwritten.value(QStringLiteral("problem")).toString());
 }
+
+TEST_CASE("R12: a profile that is being edited keeps one session and one window however often it is opened")
+{
+    const Application application;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const std::filesystem::path profiles = std::filesystem::path(root.path().toStdWString()) / "profiles";
+    writeProfile(profiles / "shooter", std::string(kProfile));
+    ProfileLibrary library(profiles);
+    const gs::app::ProfileEntry* entry = library.find(library.all().front().id);
+    REQUIRE(entry != nullptr);
+    REQUIRE(entry->profile != nullptr);
+
+    auto* editor = new ProfileEditor(*entry->profile, gs::input::ScreenGeometry{.width = 2400, .height = 1080});
+    ProfileEditSession session(library, editor, entry->id, entry->app,
+                               [](const QString&, const QString&, QString&) { return false; });
+    gs::app::ProfileEditBook book;
+    CHECK(book.session(session.profileId()) == nullptr);
+    CHECK(book.window(session) == nullptr);
+
+    book.adopt(session.profileId(), session);
+    CHECK(book.session(session.profileId()) == &session);
+    CHECK(book.sessions().size() == 1);
+    CHECK(book.window(session) == nullptr);
+
+    QObject window;
+    book.attach(session, window);
+    CHECK(book.window(session) == &window);
+    CHECK(book.size() == 1);
+
+    book.attach(session, window);
+    CHECK(book.size() == 1);
+}
+
+TEST_CASE("R12: a copy saved from the editor window becomes the profile that window edits")
+{
+    const Application application;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const std::filesystem::path profiles = std::filesystem::path(root.path().toStdWString()) / "profiles";
+    writeProfile(profiles / "shooter", std::string(kProfile));
+    ProfileLibrary library(profiles);
+    const gs::app::ProfileEntry* entry = library.find(library.all().front().id);
+    REQUIRE(entry != nullptr);
+    REQUIRE(entry->profile != nullptr);
+
+    auto* editor = new ProfileEditor(*entry->profile, gs::input::ScreenGeometry{.width = 2400, .height = 1080});
+    ProfileEditSession session(library, editor, entry->id, entry->app,
+                               [](const QString&, const QString&, QString&) { return false; });
+    gs::app::ProfileEditBook book;
+    book.adopt(session.profileId(), session);
+    QObject window;
+    book.attach(session, window);
+
+    const QString original = session.profileId();
+    const QVariantMap outcome = session.saveAs(QStringLiteral("Night shooter"));
+    REQUIRE(outcome.value(QStringLiteral("ok")).toBool());
+    book.rebind(session, session.profileId());
+    CHECK(book.window(session) == &window);
+    CHECK(book.session(original) == nullptr);
+    CHECK(book.session(session.profileId()) == &session);
+    CHECK(book.sessions().size() == 1);
+
+    book.forget(session);
+    CHECK(book.session(session.profileId()) == nullptr);
+    CHECK(book.window(session) == nullptr);
+    CHECK(book.sessions().empty());
+    CHECK(book.size() == 0);
+}

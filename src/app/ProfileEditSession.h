@@ -10,11 +10,36 @@
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
+#include <cstddef>
 #include <functional>
+#include <map>
+#include <vector>
 
 namespace gs::app {
 
 class ProfileLibrary;
+class ProfileEditSession;
+
+class ProfileEditBook final
+{
+public:
+    [[nodiscard]] ProfileEditSession* session(const QString& id) const;
+    [[nodiscard]] QObject* window(const ProfileEditSession& session) const;
+    void adopt(const QString& id, ProfileEditSession& session);
+    void attach(ProfileEditSession& session, QObject& window);
+    void rebind(ProfileEditSession& session, const QString& to);
+    void forget(const ProfileEditSession& session);
+    [[nodiscard]] std::vector<ProfileEditSession*> sessions() const;
+    [[nodiscard]] std::size_t size() const noexcept { return m_entries.size(); }
+
+private:
+    struct Entry {
+        QPointer<ProfileEditSession> session;
+        QPointer<QObject> window;
+    };
+
+    std::map<QString, Entry> m_entries;
+};
 
 class ProfileEditSession final : public QObject
 {
