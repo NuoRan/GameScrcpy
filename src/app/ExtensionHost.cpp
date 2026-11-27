@@ -639,7 +639,7 @@ QVariantMap describe(const std::optional<ext::Manifest>& found, const QString& l
 {
     static const ext::Manifest blank{};
     const ext::Manifest& manifest = found ? *found : blank;
-    QStringList authors;
+    QVariantList authors;
     for (const std::string& author : manifest.authors) {
         authors.append(QString::fromStdString(author));
     }

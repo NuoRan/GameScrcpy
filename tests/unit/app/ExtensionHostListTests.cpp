@@ -9,6 +9,7 @@
 
 #include <doctest/doctest.h>
 
+#include <QMetaType>
 #include <QSet>
 #include <QString>
 #include <QStringList>
@@ -118,6 +119,26 @@ struct Fixture {
     }
 };
 
+}
+
+TEST_CASE("R12: an extension entry always gives authors as a list, empty when the manifest names none")
+{
+    const Fixture fixture;
+    fixture.add(fixture.user, "alice.glow", "1.0.0", "Glow", R"(, "authors": ["Alice"])");
+    fixture.add(fixture.user, "bob.aura", "1.0.0", "Aura");
+    AppSettings settings(fixture.data);
+    ExtensionHost host(settings, {fixture.user, {}});
+    host.start(false);
+
+    const QVariantMap named = entryOf(host, QStringLiteral("alice.glow"));
+    REQUIRE_FALSE(named.isEmpty());
+    CHECK(named.value(QStringLiteral("authors")).metaType() == QMetaType::fromType<QVariantList>());
+    CHECK(named.value(QStringLiteral("authors")).toList() == QVariantList{QStringLiteral("Alice")});
+
+    const QVariantMap none = entryOf(host, QStringLiteral("bob.aura"));
+    REQUIRE_FALSE(none.isEmpty());
+    CHECK(none.value(QStringLiteral("authors")).metaType() == QMetaType::fromType<QVariantList>());
+    CHECK(none.value(QStringLiteral("authors")).toList().isEmpty());
 }
 
 TEST_CASE("the extension list shows built-in extensions first, then the others by name, each off until enabled")
