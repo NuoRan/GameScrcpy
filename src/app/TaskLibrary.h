@@ -5,6 +5,7 @@
 
 #include <QDateTime>
 #include <QFileSystemWatcher>
+#include <QJsonObject>
 #include <QList>
 #include <QObject>
 #include <QString>
@@ -26,6 +27,8 @@ class QJSEngine;
 class QQmlEngine;
 
 namespace gs::app {
+
+class ProfileLibrary;
 
 using TaskParamSpec = DeclaredSpec;
 
@@ -154,8 +157,10 @@ public:
     [[nodiscard]] QVariantList history() const;
     void saveHistory(const QVariantList& history) const;
     void setExtensionTasks(std::vector<ExtensionTask> tasks);
+    void setProfileLibrary(ProfileLibrary* library);
     Q_INVOKABLE QString copyToMine(const QString& id);
     Q_INVOKABLE bool exportPackage(const QString& id, const QString& fileOrUrl) const;
+    Q_INVOKABLE QVariantMap importTask(const QString& fileOrUrl);
 
     [[nodiscard]] QVariantList examples() const { return m_exampleList; }
     [[nodiscard]] const std::vector<TaskExample>& exampleTasks() const noexcept { return m_examples; }
@@ -176,9 +181,21 @@ private:
     void refreshList();
     void watch();
     void setScanProblem(QString text);
+    [[nodiscard]] QString freeIdIn(const QString& base) const;
+    [[nodiscard]] QString freeName(const QString& wanted) const;
+    [[nodiscard]] QString takeIn(const QString& id, const QString& title, const QJsonObject& settings,
+                                 const std::filesystem::path& staged);
+    struct ImportAttempt {
+        QString id;
+        const char* problem = "task.import-failed";
+        QString detail;
+    };
+    [[nodiscard]] ImportAttempt importFrom(const QString& source, const QJsonObject& settings, const QString& title);
+    [[nodiscard]] QVariantMap failedImport(const char* code, const QStringList& arguments = {}) const;
 
     std::filesystem::path m_directory;
     Keep m_keep;
+    ProfileLibrary* m_profiles = nullptr;
     std::vector<ExtensionTask> m_extensionTasks;
     std::vector<TaskEntry> m_entries;
     QVariantList m_list;

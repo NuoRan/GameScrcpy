@@ -652,6 +652,7 @@ if(GS_BUILD_APP)
             unit/app/SyncGroupsTests.cpp
             unit/app/SystemPanelServiceTests.cpp
             unit/app/TaskExamplesTests.cpp
+            unit/app/TaskImportTests.cpp
             unit/app/TaskLibraryTests.cpp
             unit/app/AppUpdatesTests.cpp
             unit/app/NotificationsTests.cpp
