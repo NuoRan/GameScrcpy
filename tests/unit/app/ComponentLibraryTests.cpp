@@ -652,6 +652,57 @@ TEST_CASE("R10: a placed component's control information carries the settings of
     CHECK(context->controls[1].settings.empty());
 }
 
+TEST_CASE("R12: copying an example component writes the name and description it shows into the one file it reads from")
+{
+    QTemporaryDir mine;
+    REQUIRE(mine.isValid());
+    ComponentLibrary library(examplesFolder(), pathOf(mine));
+    const ComponentEntry* source = library.find(QStringLiteral("examples/toggle-hold"));
+    REQUIRE(source != nullptr);
+    REQUIRE(source->blueprint);
+
+    const QString copy = library.copyToMine(QStringLiteral("examples/toggle-hold"));
+    REQUIRE(copy == QStringLiteral("mine/toggle-hold-2"));
+    const ComponentEntry* made = library.find(copy);
+    REQUIRE(made != nullptr);
+    CHECK(made->name == QStringLiteral("Toggle hold 2"));
+    CHECK(made->description == source->description);
+
+    QFile file(QDir(made->folder).filePath(QStringLiteral("component.gsbp")));
+    REQUIRE(file.open(QIODevice::ReadOnly));
+    const QJsonObject component =
+        QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("component")).toObject();
+    file.close();
+    CHECK(component.value(QStringLiteral("description")).toString() == made->description);
+    CHECK(component.value(QStringLiteral("name")).toString() == made->name);
+    CHECK(component.value(QStringLiteral("label")).toString() == made->name);
+
+    const ComponentLibrary reread(examplesFolder(), pathOf(mine));
+    const ComponentEntry* again = reread.find(copy);
+    REQUIRE(again != nullptr);
+    CHECK(again->name == made->name);
+    CHECK(again->description == made->description);
+}
+
+TEST_CASE("R12: changing a blueprint component's name and description writes them where the library reads them")
+{
+    QTemporaryDir mine;
+    REQUIRE(mine.isValid());
+    ComponentLibrary library(examplesFolder(), pathOf(mine));
+    const QString made = library.add(QStringLiteral("Sample"), {}, QStringLiteral("blueprint"));
+    REQUIRE_FALSE(made.isEmpty());
+    REQUIRE(library.setInfo(made, QStringLiteral("name"), QStringLiteral("Renamed")));
+    REQUIRE(library.setInfo(made, QStringLiteral("description"), QStringLiteral("Says so")));
+    CHECK(library.find(made)->name == QStringLiteral("Renamed"));
+    CHECK(library.find(made)->description == QStringLiteral("Says so"));
+
+    const ComponentLibrary reread(examplesFolder(), pathOf(mine));
+    const ComponentEntry* again = reread.find(made);
+    REQUIRE(again != nullptr);
+    CHECK(again->name == QStringLiteral("Renamed"));
+    CHECK(again->description == QStringLiteral("Says so"));
+}
+
 TEST_CASE("R10: the component details map has every component and keeps pace with the library")
 {
     QTemporaryDir mine;
