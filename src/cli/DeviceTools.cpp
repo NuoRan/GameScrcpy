@@ -664,7 +664,15 @@ int logcat(const Options& options)
     SetConsoleCtrlHandler(&onBreak, FALSE);
     process->interrupt();
     if (ended && !stopped.load()) {
-        return reportFail(options.json, {"logcat-ended", "logcat ended by itself"});
+        if (!options.json) {
+            return reportFail(false, {"logcat-ended", "logcat ended by itself"});
+        }
+        printJson(Json{{"ok", false},
+                       {"serial", ready.serial},
+                       {"error", {{"code", "logcat-ended"}, {"message", "logcat ended by itself"}}},
+                       {"lines", lines},
+                       {"log", std::move(kept)}});
+        return kProblems;
     }
     if (tooLong) {
         return reportFail(options.json,
@@ -896,13 +904,13 @@ int runDeviceSession(const Options& options, const adb::AdbClient& adb, const st
         printJson(report);
     } else {
         if (result.keep) {
-            if (!exported.empty()) {
+            if (result.wroteVideo) {
                 printText("recorded " + utf8(exported.front().file) + "\n");
                 for (std::size_t index = 1; index < exported.size(); ++index) {
                     printText("wrote " + utf8(exported[index].file) + "\n");
                 }
             } else {
-                printText("kept the recording in " + utf8(plan) + "\n");
+                printText("kept the recording in " + utf8(plan) + ", without making a video\n");
             }
         } else if (!run.record) {
             printText("connected to " + serial + ", not mirroring\n");

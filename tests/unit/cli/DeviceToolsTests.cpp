@@ -568,24 +568,27 @@ TEST_CASE("R12: a command line gs device does not understand is JSON alone with 
     CHECK(contains(usageInWords.err, "usage: gs device list"));
 }
 
-TEST_CASE("R12: logcat with --json says what happened in one object rather than beside it")
+TEST_CASE("R12: logcat with --json keeps the phone's lines in the one object, error or not")
 {
     FakePhone phone;
-    phone.setShellOut("11-27 10:00:00.000 I/Test: one\n", 0);
+    phone.setShellOut("11-27 10:00:00.000 I/Test: one\n11-27 10:00:00.001 I/Test: two\n", 0);
     const Call logged = run({"logcat", "--json"});
     CHECK(logged.exit == 1);
     CHECK(logged.err.empty());
     CHECK(contains(logged.output, "\"ok\": false"));
     CHECK(contains(logged.output, "\"code\": \"logcat-ended\""));
+    CHECK(contains(logged.output, "\"lines\": 2"));
+    CHECK(contains(logged.output, "\"log\": \"11-27 10:00:00.000 I/Test: one\\n11-27 10:00:00.001 I/Test: two\\n\""));
 }
 
-TEST_CASE("R12: logcat without --json still prints the lines themselves")
+TEST_CASE("R12: logcat without --json still prints the lines themselves and the word for the failure")
 {
     FakePhone phone;
     phone.setShellOut("11-27 10:00:00.000 I/Test: one\n", 0);
     const Call logged = run({"logcat"});
     CHECK(logged.exit == 1);
     CHECK(contains(logged.output, "11-27 10:00:00.000 I/Test: one"));
+    CHECK_FALSE(contains(logged.output, "\"ok\""));
     CHECK(contains(logged.err, "gs device: logcat ended by itself"));
 }
 
