@@ -33,6 +33,18 @@ constexpr Template kDeviceTemplates[] = {
                                                      "the network are found only by their address"), 0},
     {"nearby.browse-failed",
      QT_TRANSLATE_NOOP("Problem", "Phones on this network cannot be looked for; try again, or connect by address"), 0},
+    {"wireless.adb-unavailable", QT_TRANSLATE_NOOP("Problem", "adb did not answer, so the phone was not reached"), 0},
+    {"wireless.not-found", QT_TRANSLATE_NOOP("Problem", "No phone can be found at that address"), 0},
+    {"wireless.no-answer", QT_TRANSLATE_NOOP("Problem", "No answer came from that address"), 0},
+    {"wireless.refused", QT_TRANSLATE_NOOP("Problem", "The phone refused the connection"), 0},
+    {"wireless.needs-pairing", QT_TRANSLATE_NOOP("Problem", "The phone did not accept this computer"), 0},
+    {"wireless.bad-address", QT_TRANSLATE_NOOP("Problem", "That address is not a phone address"), 0},
+    {"pairing.no-dialog", QT_TRANSLATE_NOOP("Problem", "The phone's pairing dialog could not be reached"), 0},
+    {"pairing.qr-rejected", QT_TRANSLATE_NOOP("Problem", "The phone did not accept the QR code"), 0},
+    {"pairing.code-rejected", QT_TRANSLATE_NOOP("Problem", "The phone did not accept the pairing code"), 0},
+    {"pairing.bad-address", QT_TRANSLATE_NOOP("Problem", "That is not a pairing address"), 0},
+    {"pairing.no-answer", QT_TRANSLATE_NOOP("Problem", "No answer came from the pairing address"), 0},
+    {"pairing.refused", QT_TRANSLATE_NOOP("Problem", "The phone refused to pair"), 0},
 };
 
 }

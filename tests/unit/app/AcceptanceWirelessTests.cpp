@@ -4,6 +4,7 @@
 #include "LanHosts.h"
 #include "WirelessController.h"
 
+#include <gs/base/Log.h>
 #include <gs/base/Reaper.h>
 
 #include <doctest/doctest.h>
@@ -24,6 +25,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <thread>
 #include <vector>
@@ -131,6 +133,45 @@ QString addressAt(const QVariantList& recent, qsizetype index)
 {
     return recent.at(index).toMap().value(QStringLiteral("address")).toString();
 }
+
+class LogBook final : public gs::log::Sink
+{
+public:
+    LogBook()
+    {
+        m_previous = gs::log::sink();
+        gs::log::setSink(this);
+        gs::log::setMinimumLevel(gs::log::Level::Info);
+    }
+
+    ~LogBook() override
+    {
+        gs::log::setSink(m_previous);
+        gs::log::setMinimumLevel(gs::log::Level::Info);
+    }
+
+    LogBook(const LogBook&) = delete;
+    LogBook& operator=(const LogBook&) = delete;
+
+    void write(const gs::log::Record& record) noexcept override
+    {
+        const std::scoped_lock lock{m_mutex};
+        m_lines.emplace_back(record.message);
+    }
+
+    [[nodiscard]] bool holds(std::string_view text) const
+    {
+        const std::scoped_lock lock{m_mutex};
+        return std::any_of(m_lines.begin(), m_lines.end(), [text](const std::string& line) {
+            return line.find(text) != std::string::npos;
+        });
+    }
+
+private:
+    mutable std::mutex m_mutex;
+    std::vector<std::string> m_lines;
+    gs::log::Sink* m_previous = nullptr;
+};
 
 }
 
@@ -275,6 +316,74 @@ TEST_CASE("2026-11-14: the phone is looked for on this computer's own networks, 
     CHECK(std::ranges::find(shared, ip(192, 168, 31, 70)) == shared.end());
 
     CHECK(lanHosts(home, 10).size() == 10);
+}
+
+TEST_CASE("R12: a wireless connect that fails names the reason by code and writes it to the log, and a QR code "
+          "pairing stops when the panel closes")
+{
+    const WirelessApplication application;
+    const TemporaryDirectory directory;
+    AdbAnswers answers;
+    FakeAdbServer adb([&answers](FakeConnection& connection) { answers.serve(connection); });
+    AppSettings settings(directory.path());
+    WirelessController wireless(AdbClient(adb.port()), settings);
+
+    LogBook log;
+    wireless.connectTo(QStringLiteral("192.168.1.21:5555"));
+    REQUIRE(waitUntil([&] { return wireless.pendingAddress().isEmpty(); }));
+    CHECK(wireless.problemCode() == QStringLiteral("wireless.refused"));
+    CHECK_FALSE(wireless.problem().isEmpty());
+    CHECK_FALSE(wireless.detail().isEmpty());
+    CHECK(log.holds("the phone at 192.168.1.21:5555 was not reached"));
+
+    wireless.showQrCode();
+    CHECK_FALSE(wireless.qrText().isEmpty());
+    CHECK(log.holds("pairing by QR code as gamescrcpy-"));
+    wireless.cancelQrPairing();
+    CHECK(log.holds("stopped listening"));
+    wireless.hideQrCode();
+    CHECK(wireless.qrText().isEmpty());
+    CHECK(wireless.pairingAddress().isEmpty());
+}
+
+TEST_CASE("R12: clearing a failed wireless connect clears its code too, and a working address leaves no code behind")
+{
+    const WirelessApplication application;
+    const TemporaryDirectory directory;
+    AdbAnswers answers;
+    FakeAdbServer adb([&answers](FakeConnection& connection) { answers.serve(connection); });
+    AppSettings settings(directory.path());
+    WirelessController wireless(AdbClient(adb.port()), settings);
+
+    wireless.connectTo(QStringLiteral("192.168.1.21:5555"));
+    REQUIRE(waitUntil([&] { return wireless.pendingAddress().isEmpty(); }));
+    CHECK(wireless.problemCode() == QStringLiteral("wireless.refused"));
+
+    wireless.clearProblem();
+    CHECK(wireless.problemCode().isEmpty());
+    wireless.connectTo(QStringLiteral("192.168.1.20:41555"));
+    REQUIRE(waitUntil([&] { return wireless.pendingAddress().isEmpty(); }));
+    CHECK(wireless.problemCode().isEmpty());
+    CHECK(wireless.connectedAddress() == QStringLiteral("192.168.1.20:41555"));
+}
+
+TEST_CASE("R12: opening the QR code a second time replaces the first pairing instead of leaving it listening")
+{
+    const WirelessApplication application;
+    const TemporaryDirectory directory;
+    AdbAnswers answers;
+    FakeAdbServer adb([&answers](FakeConnection& connection) { answers.serve(connection); });
+    AppSettings settings(directory.path());
+    WirelessController wireless(AdbClient(adb.port()), settings);
+
+    wireless.showQrCode();
+    const QString first = wireless.qrText();
+    REQUIRE_FALSE(first.isEmpty());
+    wireless.showQrCode();
+    CHECK(wireless.qrText() != first);
+    wireless.hideQrCode();
+    CHECK(wireless.qrText().isEmpty());
+    CHECK(wireless.qrProblem().isEmpty());
 }
 
 TEST_CASE("R10: a wireless connect asked for while another one is running does not wait for it")
