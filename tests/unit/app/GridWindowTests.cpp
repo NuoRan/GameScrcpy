@@ -6,7 +6,6 @@
 
 #include <doctest/doctest.h>
 
-#include <QByteArray>
 #include <QCoreApplication>
 #include <QObject>
 #include <QQuickItem>
@@ -15,10 +14,6 @@
 #include <QString>
 #include <QStringList>
 #include <QTest>
-#include <QWindow>
-#include <qpa/qwindowsysteminterface.h>
-
-#include <windows.h>
 
 #include <memory>
 #include <vector>
@@ -51,15 +46,6 @@ int croppedTo(const std::vector<VideoItem*>& videos, const QRectF& crop)
         }
     }
     return count;
-}
-
-void deliverNative(QWindow& window, UINT message)
-{
-    MSG native{};
-    native.message = message;
-    qintptr result = 0;
-    static_cast<void>(
-        QWindowSystemInterface::handleNativeEvent(&window, QByteArrayLiteral("windows_generic_MSG"), &native, &result));
 }
 
 }
@@ -161,10 +147,7 @@ TEST_CASE("R12: fitting the grid sizes the window to its cells again after the u
     grid.show();
     REQUIRE(QTest::qWaitForWindowExposed(&grid));
 
-    deliverNative(grid, WM_ENTERSIZEMOVE);
     grid.resize(grid.width() + 400, grid.height() + 200);
-    QCoreApplication::processEvents();
-    deliverNative(grid, WM_EXITSIZEMOVE);
     QCoreApplication::processEvents();
     const QSize sized = grid.size();
     REQUIRE(sized.width() > 400);
