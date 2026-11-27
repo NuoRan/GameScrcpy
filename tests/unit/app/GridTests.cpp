@@ -245,6 +245,38 @@ TEST_CASE("R10: tiling a portrait phone on a 125% screen keeps the window inside
     CHECK(tiles.front().bottom() <= area.bottom());
 }
 
+TEST_CASE("R12: tiling the same windows twice gives the same rectangles, inside the work area")
+{
+    const QRect area(0, 0, 2048, 1104);
+    const std::vector<GridItem> four = phones(4, 288.0 / 640.0, QSizeF(0.0, 44.0));
+    const std::vector<QRect> once = gs::app::tileWindows(area, four, kGap);
+    const std::vector<QRect> twice = gs::app::tileWindows(area, four, kGap);
+    REQUIRE(once.size() == 4);
+    CHECK(once == twice);
+    for (const QRect& tile : once) {
+        CHECK(area.contains(tile));
+    }
+
+    const std::vector<GridItem> rotated = phones(4, 640.0 / 288.0, QSizeF(0.0, 44.0));
+    const std::vector<QRect> flat = gs::app::tileWindows(area, rotated, kGap);
+    CHECK(flat == gs::app::tileWindows(area, rotated, kGap));
+    for (const QRect& tile : flat) {
+        CHECK(area.contains(tile));
+    }
+}
+
+TEST_CASE("R12: tiling does not depend on the size the windows have now, only on what they hold")
+{
+    const QRect area(0, 0, 2048, 1104);
+    const std::vector<GridItem> four = phones(4, 288.0 / 640.0, QSizeF(0.0, 44.0));
+    const std::vector<QRect> tiles = gs::app::tileWindows(area, four, kGap);
+    REQUIRE(tiles.size() == 4);
+    for (const QRect& tile : tiles) {
+        CHECK(tile.width() - 44.0 <= tile.height());
+        CHECK(tile.width() <= area.width());
+    }
+}
+
 TEST_CASE("cells come and go with the phones, and the input target goes away with its cell (ADR-0096)")
 {
     GridCells cells;

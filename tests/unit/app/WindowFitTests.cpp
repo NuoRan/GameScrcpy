@@ -96,3 +96,18 @@ TEST_CASE("R12: a window size is sent once the drag has ended, never during it, 
     CHECK(windowSizeToSend(false, {1601, 900}, {1600, 900}) == std::optional<QSize>(QSize(1601, 900)));
     CHECK_FALSE(windowSizeToSend(false, {}, {}).has_value());
 }
+
+TEST_CASE("R12: a window whose size something else picked does not resize itself to the picture")
+{
+    using gs::app::WindowSizing;
+    CHECK(gs::app::pictureOwnsWindowSize(
+        WindowSizing{.resizable = true, .callerSized = false, .mini = false, .logicShown = false}));
+    CHECK_FALSE(gs::app::pictureOwnsWindowSize(
+        WindowSizing{.resizable = false, .callerSized = false, .mini = false, .logicShown = false}));
+    CHECK_FALSE(gs::app::pictureOwnsWindowSize(
+        WindowSizing{.resizable = true, .callerSized = true, .mini = false, .logicShown = false}));
+    CHECK_FALSE(gs::app::pictureOwnsWindowSize(
+        WindowSizing{.resizable = true, .callerSized = false, .mini = true, .logicShown = false}));
+    CHECK_FALSE(gs::app::pictureOwnsWindowSize(
+        WindowSizing{.resizable = true, .callerSized = false, .mini = false, .logicShown = true}));
+}

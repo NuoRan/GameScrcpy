@@ -64,6 +64,7 @@ public:
     [[nodiscard]] bool handleEscape();
     void setMini(bool on);
     void showAtActualSize();
+    void pinSize();
     [[nodiscard]] bool mini() const noexcept { return m_mini; }
     void setEditor(ProfileEditor* editor);
     [[nodiscard]] ProfileEditor* editor() const noexcept { return m_editor; }
@@ -234,6 +235,7 @@ private:
     Qt::WindowStates m_miniStates;
     QRect m_miniRestore;
     std::optional<QPoint> m_miniPosition;
+    bool m_sizePinned = false;
     QPointer<ProfileEditor> m_editor;
     int m_editTop = 0;
     int m_editLeft = 0;

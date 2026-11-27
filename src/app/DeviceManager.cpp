@@ -4415,7 +4415,12 @@ void DeviceManager::tileMirrors()
         if (window->windowStates().testAnyFlags(Qt::WindowMinimized | Qt::WindowMaximized)) {
             window->showNormal();
         }
-        window->setGeometry(rects[i].marginsRemoved(window->frameMargins()));
+        window->pinSize();
+        const QRect tile = rects[i];
+        const QMargins frame = window->frameMargins();
+        const QSize client(std::max(1, tile.width() - frame.left() - frame.right()),
+                           std::max(1, tile.height() - frame.top() - frame.bottom()));
+        window->setGeometry(QRect(tile.topLeft() + QPoint(frame.left(), frame.top()), client));
         window->raise();
     }
     qInfo("tiled %zu mirror window(s)", windows.size());

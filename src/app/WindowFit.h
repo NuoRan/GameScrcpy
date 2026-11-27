@@ -17,4 +17,13 @@ namespace gs::app {
 
 [[nodiscard]] std::optional<QSize> windowSizeToSend(bool sizing, QSize pixels, QSize sent);
 
+struct WindowSizing {
+    bool resizable = false;
+    bool callerSized = false;
+    bool mini = false;
+    bool logicShown = false;
+};
+
+[[nodiscard]] bool pictureOwnsWindowSize(const WindowSizing& sizing) noexcept;
+
 }
