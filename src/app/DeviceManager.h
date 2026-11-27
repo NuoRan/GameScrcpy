@@ -749,6 +749,7 @@ private:
     [[nodiscard]] static QString vendorOf(const Row& row);
     [[nodiscard]] static QString guideOf(const Row& row);
     [[nodiscard]] static std::optional<Advice> adviceOf(const Row& row);
+    [[nodiscard]] std::optional<Advice> shippedAdviceOf(const Row& row) const;
     [[nodiscard]] static bool hasCapability(const Row& row, std::uint32_t capability);
     [[nodiscard]] static ScreenshotChannel screenshotChannelOf(const Row& row) noexcept;
     [[nodiscard]] DeviceFacts factsOf(const Row& row) const;

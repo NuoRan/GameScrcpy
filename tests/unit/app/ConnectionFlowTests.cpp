@@ -212,6 +212,17 @@ TEST_CASE("R12: a failure another attempt cannot cure offers nothing, and the ph
     }
 }
 
+TEST_CASE("R12: a phone ready to connect when the server component is missing says so and points at the download")
+{
+    const std::vector<FixAction> page = Fixes::releasePage();
+    REQUIRE(page.size() == 1);
+    CHECK(page.front().kind == FixKind::Download);
+    CHECK(page.front().id == QString::fromLatin1(gs::app::kFixReinstall));
+    CHECK(page.front().url == QString::fromLatin1(gs::app::kReinstallPage));
+    CHECK(page.front().title.contains(QStringLiteral("Download")));
+    CHECK(page.front().changes.empty());
+}
+
 TEST_CASE("R12: only the video codes that name a setting get a fix, and the fix changes that setting alone")
 {
     using gs::protocol::ErrorCode;

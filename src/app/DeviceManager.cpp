@@ -774,6 +774,9 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
     if (!advice && !row.aoaOnly) {
         advice = aoaAdviceOf(row);
     }
+    if (!advice) {
+        advice = shippedAdviceOf(row);
+    }
     if (row.capture != nullptr) {
         advice = captureAdviceOf(row);
     }
@@ -1048,6 +1051,21 @@ std::optional<Advice> DeviceManager::adviceOf(const Row& row)
                       tr("Its own settings are not in use until it can; choose Mirror to try again")};
     }
     return row.refusals.partsAdvice(phase);
+}
+
+std::optional<Advice> DeviceManager::shippedAdviceOf(const Row& row) const
+{
+    if (m_package != nullptr || row.mirror != nullptr || active(row.session().phase)) {
+        return std::nullopt;
+    }
+    if (row.demo != nullptr || row.capture != nullptr || row.provided || row.transported || isBoxRow(row) ||
+        !row.host.isEmpty()) {
+        return std::nullopt;
+    }
+    if (row.reach != DeviceReach::Online || row.state != adb::DeviceState::Device) {
+        return std::nullopt;
+    }
+    return FailureAdvice::forMissingPackage();
 }
 
 QString DeviceManager::vendorOf(const Row& row)
@@ -11009,6 +11027,9 @@ std::vector<FixAction> DeviceManager::fixActionsOf(const Row& row) const
     }
     if (row.session().phase == session::SessionPhase::Failed && row.session().failure) {
         return Fixes::forFailure(*row.session().failure, m_package != nullptr);
+    }
+    if (shippedAdviceOf(row)) {
+        return Fixes::releasePage();
     }
     if (row.refusals.topic() == protocol::NoticeTopic::Video && row.refusals.code() != protocol::ErrorCode::None &&
         row.session().phase == session::SessionPhase::Streaming) {

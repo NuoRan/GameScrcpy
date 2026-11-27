@@ -297,6 +297,11 @@ std::vector<FixAction> Fixes::driverGuide()
     return {helpFix()};
 }
 
+std::vector<FixAction> Fixes::releasePage()
+{
+    return {reinstallFix()};
+}
+
 settings::LinkWay linkWayOf(std::optional<session::TransportKind> kind, bool wirelessSerial)
 {
     if (kind && *kind == session::TransportKind::WifiDirect) {

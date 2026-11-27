@@ -60,6 +60,7 @@ public:
                                                            bool serverPackage = true);
     [[nodiscard]] static std::vector<FixAction> forVideoRefusal(protocol::ErrorCode code, bool displayChosen);
     [[nodiscard]] static std::vector<FixAction> driverGuide();
+    [[nodiscard]] static std::vector<FixAction> releasePage();
     [[nodiscard]] static std::vector<FixAction> videoEncoderFailed();
 };
 
