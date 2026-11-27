@@ -63,6 +63,7 @@
 #include "UsbPhones.h"
 #include "VisionSearch.h"
 #include "VisionWorkbench.h"
+#include "WindowFit.h"
 
 #include <gs/adb/ServerLauncher.h>
 #include <gs/base/Reaper.h>
@@ -74,6 +75,7 @@
 #include <gs/platform/Foreground.h>
 #include <gs/platform/Thread.h>
 #include <gs/platform/TrayNotice.h>
+#include <gs/platform/WindowFrame.h>
 #include <gs/render/FrameSlot.h>
 #include <gs/render/GraphicsDevice.h>
 
@@ -4416,11 +4418,14 @@ void DeviceManager::tileMirrors()
             window->showNormal();
         }
         window->pinSize();
-        const QRect tile = rects[i];
-        const QMargins frame = window->frameMargins();
-        const QSize client(std::max(1, tile.width() - frame.left() - frame.right()),
-                           std::max(1, tile.height() - frame.top() - frame.bottom()));
-        window->setGeometry(QRect(tile.topLeft() + QPoint(frame.left(), frame.top()), client));
+        const QRect tile = frameInPixels(rects[i], window->devicePixelRatio());
+        if (!platform::placeWindowFrame(static_cast<std::uintptr_t>(window->winId()), tile.x(), tile.y(),
+                                        tile.width(), tile.height())) {
+            const QMargins frame = window->frameMargins();
+            const QSize client(std::max(1, rects[i].width() - frame.left() - frame.right()),
+                               std::max(1, rects[i].height() - frame.top() - frame.bottom()));
+            window->setGeometry(QRect(rects[i].topLeft() + QPoint(frame.left(), frame.top()), client));
+        }
         window->raise();
     }
     qInfo("tiled %zu mirror window(s)", windows.size());

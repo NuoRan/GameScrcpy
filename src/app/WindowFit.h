@@ -17,6 +17,8 @@ namespace gs::app {
 
 [[nodiscard]] std::optional<QSize> windowSizeToSend(bool sizing, QSize pixels, QSize sent);
 
+[[nodiscard]] QRect frameInPixels(QRect frame, qreal ratio) noexcept;
+
 struct WindowSizing {
     bool resizable = false;
     bool callerSized = false;

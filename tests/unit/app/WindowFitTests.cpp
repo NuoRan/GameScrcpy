@@ -104,3 +104,16 @@ TEST_CASE("R12: a window whose size something else picked does not resize itself
     CHECK_FALSE(gs::app::pictureOwnsWindowSize(WindowSizing{.resizable = false, .callerSized = false}));
     CHECK_FALSE(gs::app::pictureOwnsWindowSize(WindowSizing{.resizable = true, .callerSized = true}));
 }
+
+TEST_CASE("R12: a work area in logical pixels becomes whole native pixels without losing a row")
+{
+    using gs::app::frameInPixels;
+    CHECK(frameInPixels(QRect(0, 0, 2048, 1104), 1.25) == QRect(0, 0, 2560, 1380));
+    CHECK(frameInPixels(QRect(0, 0, 1920, 1040), 1.0) == QRect(0, 0, 1920, 1040));
+    CHECK(frameInPixels(QRect(0, 0, 100, 100), 0.0) == QRect(0, 0, 100, 100));
+
+    const QRect tile = frameInPixels(QRect(0, 0, 2048, 1104), 1.25);
+    CHECK(tile.top() == 0);
+    CHECK(tile.bottom() == 1379);
+    CHECK(tile.width() == 2560);
+}

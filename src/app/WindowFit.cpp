@@ -24,6 +24,16 @@ bool pictureOwnsWindowSize(const WindowSizing& sizing) noexcept
     return sizing.resizable && !sizing.callerSized;
 }
 
+QRect frameInPixels(QRect frame, qreal ratio) noexcept
+{
+    const qreal factor = ratio > 0 ? ratio : 1;
+    const int left = qRound(frame.x() * factor);
+    const int top = qRound(frame.y() * factor);
+    const int right = qRound((frame.x() + frame.width()) * factor);
+    const int bottom = qRound((frame.y() + frame.height()) * factor);
+    return {left, top, right - left, bottom - top};
+}
+
 QRect fitWindow(const settings::WindowPlacement& saved, const QList<QRect>& screens, QSize fallback, QSize minimum)
 {
     const bool placed = saved.width > 0 && saved.height > 0;
