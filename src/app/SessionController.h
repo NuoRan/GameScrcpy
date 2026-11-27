@@ -140,7 +140,8 @@ public:
 signals:
     void stateChanged(const gs::session::SessionState& state);
     void transportUsed(gs::session::TransportKind kind);
-    void welcomed(const QString& manufacturer, const QString& model);
+    void welcomed(const QString& manufacturer, const QString& model, int androidSdk,
+                  gs::protocol::AudioStatus audio);
     void screenDescribed(const QSize& size, double refreshHz, int rotation);
     void displaysDescribed(const QVariantList& displays);
     void codecsDescribed(const QStringList& codecs);

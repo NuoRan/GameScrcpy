@@ -840,7 +840,7 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
     case BusyRole:
         return connecting(row);
     case AudioRole:
-        return serving(row) && !row.silent && !isBoxRow(row);
+        return serving(row) && !row.sound.silent && !isBoxRow(row);
     case MutedRole:
         return row.muted;
     case VolumeRole:
@@ -1029,13 +1029,13 @@ std::optional<Advice> DeviceManager::adviceOf(const Row& row)
     if (const auto refusal = row.refusals.refusal(); refusal && phase == session::SessionPhase::Streaming) {
         return refusal;
     }
-    if (row.soundChannelProblem && phase == session::SessionPhase::Streaming) {
+    if (row.sound.soundChannelProblem && phase == session::SessionPhase::Streaming) {
         return Advice{tr("The phone did not open its sound channel"),
-                      tr("The picture and the controls work as usual (%1)").arg(*row.soundChannelProblem)};
+                      tr("The picture and the controls work as usual (%1)").arg(*row.sound.soundChannelProblem)};
     }
-    if (row.bulkChannelProblem && phase == session::SessionPhase::Streaming) {
+    if (row.sound.bulkChannelProblem && phase == session::SessionPhase::Streaming) {
         return Advice{tr("Screenshots, the app list and file transfer are unavailable"),
-                      tr("The phone did not open the channel they use (%1)").arg(*row.bulkChannelProblem)};
+                      tr("The phone did not open the channel they use (%1)").arg(*row.sound.bulkChannelProblem)};
     }
     if (shownReach(row.reach, listedByAdb(row)) == DeviceReach::Online && row.state == adb::DeviceState::Unauthorized) {
         session::SessionFailure failure;
@@ -1234,7 +1234,7 @@ DeviceFacts DeviceManager::factsOf(const Row& row) const
     facts.headless = row.headless && serving(row);
     facts.busy = connecting(row);
     facts.reconnecting = row.reach == DeviceReach::Reconnecting;
-    facts.audio = serving(row) && !row.silent && !isBoxRow(row);
+    facts.audio = serving(row) && !row.sound.silent && !isBoxRow(row);
     facts.muted = row.muted;
     facts.volume = row.volume;
     facts.diagnostics = row.diagnostics;
@@ -2419,7 +2419,12 @@ void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
         connect(row.controller, &SessionController::transportUsed, this, [this, serial](session::TransportKind kind) {
             const int at = indexOf(serial);
             if (at >= 0) {
-                m_rows[static_cast<std::size_t>(at)].link = kind;
+                Row& used = m_rows[static_cast<std::size_t>(at)];
+                used.link = kind;
+                qInfo("%s reached the phone over the %s", qUtf8Printable(used.name()),
+                      kind == session::TransportKind::WifiDirect
+                          ? "WiFi direct connection"
+                          : kind == session::TransportKind::Extension ? "extension's connection" : "adb tunnel");
                 rowChanged(at);
             }
         });
@@ -2459,15 +2464,22 @@ void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
             emit dataChanged(changed, changed, {ThumbnailRole});
         });
         connect(row.controller, &SessionController::welcomed, this,
-                [this, serial](const QString& manufacturer, const QString& model) {
+                [this, serial](const QString& manufacturer, const QString& model, int sdkInt,
+                               protocol::AudioStatus audio) {
                     const int at = indexOf(serial);
-                    if (at >= 0) {
-                        m_rows[static_cast<std::size_t>(at)].manufacturer = manufacturer;
-                        if (m_rows[static_cast<std::size_t>(at)].model.isEmpty()) {
-                            m_rows[static_cast<std::size_t>(at)].model = model;
-                        }
-                        rowChanged(at);
+                    if (at < 0) {
+                        return;
                     }
+                    Row& welcomed = m_rows[static_cast<std::size_t>(at)];
+                    welcomed.manufacturer = manufacturer;
+                    if (sdkInt > 0) {
+                        welcomed.androidSdk = sdkInt;
+                    }
+                    welcomed.sound.soundCapture = soundCaptureOf(audio);
+                    if (welcomed.model.isEmpty()) {
+                        welcomed.model = model;
+                    }
+                    rowChanged(at);
                 });
         connect(row.controller, &SessionController::screenDescribed, this,
                 [this, serial](const QSize& size, double refreshHz, int rotation) {
@@ -2571,8 +2583,9 @@ void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
                         return;
                     }
                     Row& silent = m_rows[static_cast<std::size_t>(at)];
-                    silent.silent = true;
-                    silent.silenceStatus = status;
+                    silent.sound.silent = true;
+                    silent.sound.silenceStatus = status;
+                    silent.sound.soundCapture = soundCaptureOf(status);
                     silent.refusals.show(*advice);
                     rowChanged(at);
                 });
@@ -2582,19 +2595,20 @@ void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
                 return;
             }
             Row& silent = m_rows[static_cast<std::size_t>(at)];
-            silent.silent = true;
-            silent.soundChannelProblem = reason;
+            silent.sound.silent = true;
+            silent.sound.soundChannelProblem = reason;
             rowChanged(at);
         });
         connect(row.controller, &SessionController::audioChannelOpened, this, [this, serial] {
             const int at = indexOf(serial);
-            if (at < 0 || !m_rows[static_cast<std::size_t>(at)].soundChannelProblem) {
+            if (at < 0 || !m_rows[static_cast<std::size_t>(at)].sound.soundChannelProblem) {
                 return;
             }
             Row& sounding = m_rows[static_cast<std::size_t>(at)];
-            sounding.soundChannelProblem.reset();
-            if (!sounding.silenceStatus) {
-                sounding.silent = false;
+            sounding.sound.soundChannelProblem.reset();
+            if (!sounding.sound.silenceStatus) {
+                sounding.sound.silent = false;
+                sounding.sound.soundCapture = SoundCapture::Available;
             }
             rowChanged(at);
         });
@@ -2603,15 +2617,15 @@ void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
             if (at < 0) {
                 return;
             }
-            m_rows[static_cast<std::size_t>(at)].bulkChannelProblem = reason;
+            m_rows[static_cast<std::size_t>(at)].sound.bulkChannelProblem = reason;
             rowChanged(at);
         });
         connect(row.controller, &SessionController::bulkChanged, this, [this, serial](bool ready) {
             const int at = indexOf(serial);
-            if (!ready || at < 0 || !m_rows[static_cast<std::size_t>(at)].bulkChannelProblem) {
+            if (!ready || at < 0 || !m_rows[static_cast<std::size_t>(at)].sound.bulkChannelProblem) {
                 return;
             }
-            m_rows[static_cast<std::size_t>(at)].bulkChannelProblem.reset();
+            m_rows[static_cast<std::size_t>(at)].sound.bulkChannelProblem.reset();
             rowChanged(at);
         });
         connect(row.controller, &SessionController::phoneClipboardRead, this,
@@ -2691,9 +2705,7 @@ void DeviceManager::connectPhone(const QString& serial, bool connectHeadless)
         return;
     }
     row.refusals.clear();
-    row.soundChannelProblem.reset();
-    row.bulkChannelProblem.reset();
-    row.silent = false;
+    beginSession(row.sound);
     row.link.reset();
     row.headless = connectHeadless;
     qInfo("connecting to %s (%s)%s", qUtf8Printable(row.name()), qUtf8Printable(serial),
@@ -3050,6 +3062,7 @@ void DeviceManager::setTransport(const QString& serial, int transport)
         return;
     }
     Row& row = m_rows[static_cast<std::size_t>(index)];
+    const bool changed = static_cast<int>(row.transport) != transport;
     row.transport = static_cast<session::TransportChoice>(transport);
     if (row.demo != nullptr) {
         qInfo("demo device: transport %d, not saved", transport);
@@ -3063,6 +3076,13 @@ void DeviceManager::setTransport(const QString& serial, int transport)
         row.transportChosen = true;
     }
     rowChanged(index);
+    if (changed) {
+        qInfo("%s now asks for the %s connection%s", qUtf8Printable(row.name()),
+              transport == static_cast<int>(session::TransportChoice::AdbTunnel)
+                  ? "adb tunnel"
+                  : transport == static_cast<int>(session::TransportChoice::WifiDirect) ? "WiFi direct" : "automatic",
+              row.demo != nullptr ? " (the demo device keeps it for this run only)" : "");
+    }
 }
 
 void DeviceManager::switchTransport(const QString& serial, int transport)
@@ -3539,7 +3559,7 @@ void DeviceManager::retranslate()
         RefusalContext context;
         context.displayChosen = effective.video.displayId != 0;
         context.microphone = effective.audio.source == settings::SoundSource::Microphone;
-        context.silenceStatus = row.silenceStatus;
+        context.silenceStatus = row.sound.silenceStatus;
         context.manufacturer = row.manufacturer;
         row.refusals.retranslate(context);
     }
@@ -4106,6 +4126,7 @@ void DeviceManager::setSession(const QString& serial, const session::SessionStat
         row.companionHeld = false;
         row.companionRetried = false;
         row.headless = false;
+        row.link.reset();
     }
     if (state.phase != session::SessionPhase::Streaming) {
         row.refusals.clear();
@@ -4854,7 +4875,7 @@ ProblemText::Message DeviceManager::startRecording(Row& row)
     start.phone = row.name();
     start.profileId = m_override == nullptr ? row.profileId : QString();
     start.profileName = start.profileId.isEmpty() ? QString() : profileName(start.profileId);
-    start.sound = row.controller != nullptr && !row.silent && !row.controller->showsAppDisplay() &&
+    start.sound = row.controller != nullptr && !row.sound.silent && !row.controller->showsAppDisplay() &&
                   m_settings.effective(row.deviceId.toStdString()).audio.enabled;
     CaptureFeed* feed = pictureFeedOf(row);
     if (row.capture != nullptr || feed != nullptr) {
@@ -5369,19 +5390,40 @@ QVariantMap DeviceManager::phoneDetails(const QString& deviceId) const
     }
     for (const Row& row : m_rows) {
         if (identityOf(row) != deviceId ||
-            (row.screen.isEmpty() && row.codecs.isEmpty() && row.androidRelease.isEmpty() && row.displays.isEmpty())) {
+            (row.screen.isEmpty() && row.codecs.isEmpty() && row.androidRelease.isEmpty() && row.displays.isEmpty() &&
+             row.androidSdk <= 0 && row.sound.silenceStatus == std::nullopt && row.reach != DeviceReach::Online)) {
             continue;
         }
         QVariantMap details{{QStringLiteral("codecs"), row.codecs},
                             {QStringLiteral("encoders"), row.encoders},
                             {QStringLiteral("displays"), row.displays}};
+        int android = 0;
         if (!row.androidRelease.isEmpty()) {
             const QString release = row.androidRelease.section(u'.', 0, 0);
             bool whole = false;
-            const int android = release.toInt(&whole);
+            const int parsed = release.toInt(&whole);
             if (whole) {
+                android = parsed;
                 details.insert(QStringLiteral("android"), android);
             }
+        }
+        if (android <= 0 && row.androidSdk > 0) {
+            android = androidVersionOf(row.androidSdk);
+            if (android > 0) {
+                details.insert(QStringLiteral("android"), android);
+            }
+        }
+        if (settingsRow(row)) {
+            const QVariantMap sound = soundPlaceFacts(android, row.sound.soundCapture, row.name());
+            details.insert(QStringLiteral("soundCapture"), sound.value(QStringLiteral("capture")));
+            details.insert(QStringLiteral("soundPlaces"), sound.value(QStringLiteral("places")));
+        }
+        details.insert(QStringLiteral("transportChoice"), static_cast<int>(row.transport));
+        const std::optional<TransportRoute> route = currentTransportRoute(
+            row.link, row.source, row.reach == DeviceReach::Online, isWireless(row.serial));
+        if (route) {
+            details.insert(QStringLiteral("route"), route->id);
+            details.insert(QStringLiteral("routeLabel"), route->label);
         }
         if (!row.screen.isEmpty()) {
             details.insert(QStringLiteral("longSide"), std::max(row.screen.width(), row.screen.height()));
@@ -11599,7 +11641,7 @@ void DeviceManager::openAppDisplay(const Row& phone, const QString& package, con
     row.androidRelease = phone.androidRelease;
     row.deviceId = phone.deviceId;
     row.transport = phone.transport;
-    row.silent = true;
+    row.sound.silent = true;
     row.foregroundApp = package;
     row.m_session = session::SessionState{session::SessionPhase::Deploying, std::nullopt};
     const QString key = row.serial;
@@ -11634,7 +11676,12 @@ void DeviceManager::openAppDisplay(const Row& phone, const QString& package, con
     connect(controller, &SessionController::transportUsed, this, [this, key](session::TransportKind kind) {
         const int index = indexOf(key);
         if (index >= 0) {
-            m_rows[static_cast<std::size_t>(index)].link = kind;
+            Row& used = m_rows[static_cast<std::size_t>(index)];
+            used.link = kind;
+            qInfo("%s reached the phone over the %s", qUtf8Printable(used.name()),
+                  kind == session::TransportKind::WifiDirect
+                      ? "WiFi direct connection"
+                      : kind == session::TransportKind::Extension ? "extension's connection" : "adb tunnel");
             rowChanged(index);
         }
     });
@@ -13660,6 +13707,11 @@ session::TransportChoice DeviceManager::transportOf(const Row& row, settings::Co
         .running = active(row.session().phase),
         .current = row.transport,
     });
+}
+
+bool DeviceManager::settingsRow(const Row& row) noexcept
+{
+    return row.demo == nullptr && row.capture == nullptr && !row.provided && !row.transported;
 }
 
 bool DeviceManager::noPictureOf(const Row& row) noexcept

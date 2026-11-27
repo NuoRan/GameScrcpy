@@ -630,10 +630,7 @@ private:
         [[nodiscard]] const session::SessionState& session() const noexcept { return m_session; }
         QString manufacturer;
         Refusals refusals;
-        std::optional<protocol::AudioStatus> silenceStatus;
-        std::optional<QString> soundChannelProblem;
-        std::optional<QString> bulkChannelProblem;
-        bool silent = false;
+        SessionSound sound;
         bool muted = false;
         double volume = 1.0;
         bool screenOff = false;
@@ -643,6 +640,7 @@ private:
         session::TransportChoice transport = session::TransportChoice::AdbTunnel;
         QString deviceId;
         QString androidRelease;
+        int androidSdk = 0;
         QString marketName;
         bool identifying = false;
         QString identifyProblem;
@@ -1005,6 +1003,7 @@ private:
     [[nodiscard]] static bool listedByAdb(const Row& row) noexcept;
     [[nodiscard]] static bool ownsTransport(const Row& row) noexcept;
     [[nodiscard]] session::TransportChoice transportOf(const Row& row, settings::ConnectionMethod method) const;
+    [[nodiscard]] static bool settingsRow(const Row& row) noexcept;
     [[nodiscard]] static bool noPictureOf(const Row& row) noexcept;
     void syncProvided();
     void syncSources();

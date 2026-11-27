@@ -427,6 +427,7 @@ public:
         QMetaObject::invokeMethod(&m_controller, [controller = &m_controller,
                                                   manufacturer = QString::fromStdString(welcome.manufacturer),
                                                   model = QString::fromStdString(welcome.model),
+                                                  sdkInt = welcome.sdkInt,
                                                   audio = welcome.audioStatus, capabilities = welcome.capabilities,
                                                   resumed = welcome.resumed, codecs, encoders, displays,
                                                   generation = generation()] {
@@ -442,7 +443,7 @@ public:
             controller->m_launchPending = controller->m_launchPending || (controller->showsAppDisplay() && !resumed);
             controller->m_desktopPending =
                 controller->m_desktopPending || (controller->showsDesktop() && !resumed);
-            emit controller->welcomed(manufacturer, model);
+            emit controller->welcomed(manufacturer, model, sdkInt, audio);
             emit controller->codecsDescribed(codecs);
             emit controller->encodersDescribed(encoders);
             emit controller->displaysDescribed(displays);

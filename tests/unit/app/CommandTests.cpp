@@ -676,6 +676,55 @@ TEST_CASE("R12: restoring every default shortcut can be undone, and the user's s
     CHECK(undo.count() == 0);
 }
 
+TEST_CASE("R12: restoring one group of shortcuts restores only that group and can be undone")
+{
+    FakeHost host;
+    Commands commands(host);
+    gs::app::UndoActions undo;
+    REQUIRE(commands.setShortcut(QStringLiteral("device.fullscreen"), QStringLiteral("Ctrl+Alt+F12")).isEmpty());
+    REQUIRE(commands.setShortcut(QStringLiteral("settings.search"), QStringLiteral("F10")).isEmpty());
+    CHECK(commands.groupCustomized(true));
+    CHECK(commands.groupCustomized(false));
+
+    const QVariantMap restored = commands.resetShortcutGroup(true, QStringLiteral("Mirror window"));
+    CHECK(restored.value(QStringLiteral("text")).toString().contains(QStringLiteral("Mirror window")));
+    CHECK_FALSE(commands.groupCustomized(true));
+    CHECK(commands.groupCustomized(false));
+    CHECK(commands.shortcutText(QStringLiteral("device.fullscreen")) == QStringLiteral("F11"));
+    CHECK(commands.shortcutText(QStringLiteral("settings.search")) == QStringLiteral("F10"));
+
+    const QString id = restored.value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(id.isEmpty());
+    CHECK(undo.undo(id).isEmpty());
+    CHECK(commands.shortcutText(QStringLiteral("device.fullscreen")) == QStringLiteral("Ctrl Alt F12"));
+    CHECK(commands.shortcutText(QStringLiteral("settings.search")) == QStringLiteral("F10"));
+}
+
+TEST_CASE("R12: restoring a group with no changes does nothing and leaves no undo")
+{
+    FakeHost host;
+    Commands commands(host);
+    gs::app::UndoActions undo;
+    CHECK(commands.resetShortcutGroup(true, QStringLiteral("Mirror window")).isEmpty());
+    CHECK(undo.count() == 0);
+    CHECK_FALSE(commands.groupCustomized(true));
+}
+
+TEST_CASE("R12: restoring every default shortcut returns the entry the notice shows")
+{
+    FakeHost host;
+    Commands commands(host);
+    gs::app::UndoActions undo;
+    REQUIRE(commands.setShortcut(QStringLiteral("settings.search"), QStringLiteral("F11")).isEmpty());
+
+    const QVariantMap entry = commands.resetAllShortcuts();
+    CHECK(entry.value(QStringLiteral("text")).toString().contains(QStringLiteral("shortcuts")));
+    CHECK(entry.value(QStringLiteral("id")).toString() == undo.latest().value(QStringLiteral("id")).toString());
+    CHECK(undo.latest().value(QStringLiteral("kind")).toString() == QStringLiteral("reset-all-shortcuts"));
+
+    CHECK(commands.resetAllShortcuts().isEmpty());
+}
+
 TEST_CASE("R11: taking a shortcut from another command tells which commands lost theirs")
 {
     FakeHost host;
