@@ -213,6 +213,8 @@ qt_add_qml_module(GameScrcpy
         AiNetwork.h
         AiProfileDraft.cpp
         AiProfileDraft.h
+        DraftUndo.cpp
+        DraftUndo.h
         AiOptions.cpp
         AiOptions.h
         AiProviders.cpp
@@ -306,6 +308,8 @@ qt_add_qml_module(GameScrcpy
         DeviceMemory.h
         DevicePresentation.cpp
         DevicePresentation.h
+        DraftNotice.cpp
+        DraftNotice.h
         DeviceReach.h
         DiagnosticsBundle.cpp
         DiagnosticsBundle.h

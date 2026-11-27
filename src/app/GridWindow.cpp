@@ -220,6 +220,11 @@ bool GridWindow::separate(const QString& serial) const
     return cell != nullptr && cell->separate;
 }
 
+bool GridWindow::canShowToast() const noexcept
+{
+    return m_overlay != nullptr && isVisible() && !windowStates().testFlag(Qt::WindowMinimized);
+}
+
 void GridWindow::setTarget(const QString& serial)
 {
     if (m_cells.setTarget(serial)) {
@@ -374,12 +379,13 @@ void GridWindow::setCrop(const QString& serial, const QRectF& crop)
     }
 }
 
-void GridWindow::showToast(const QString& text, const QString& icon)
+bool GridWindow::showToast(const QString& text, const QString& icon)
 {
-    if (m_overlay != nullptr) {
-        QMetaObject::invokeMethod(m_overlay.data(), "toast", Q_ARG(QVariant, QVariant(text)),
-                                  Q_ARG(QVariant, QVariant(icon)));
+    if (!canShowToast()) {
+        return false;
     }
+    return QMetaObject::invokeMethod(m_overlay.data(), "toast", Q_ARG(QVariant, QVariant(text)),
+                                     Q_ARG(QVariant, QVariant(icon)));
 }
 
 bool GridWindow::event(QEvent* event)

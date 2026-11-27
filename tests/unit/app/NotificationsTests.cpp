@@ -49,6 +49,8 @@ struct Sent {
     QString action;
 };
 
+QStringList s_noticeWarnings;
+
 }
 
 TEST_CASE("R12: a switch that is off keeps its kind of notification from being sent")
@@ -232,6 +234,44 @@ TEST_CASE("R12: a notification falls back to a tray balloon when the system keep
     });
     CHECK(notifications.sendNotice(NoticeKind::Logic, u"Boss"_s, u"The boss is here"_s, {}) == NoticeResult::Shown);
     CHECK(balloons == QStringList{u"Boss | The boss is here"_s});
+}
+
+TEST_CASE("R12: a notice nobody can show is logged once, and the log starts again after one is shown")
+{
+    const ApplicationScope application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    AppSettings settings(std::filesystem::path(directory.path().toStdWString()));
+    Notifications notifications(settings);
+    bool shows = false;
+    notifications.useSystem(false, {});
+    notifications.useTray([&shows](const QString&, const QString&, const gs::app::NoticeTarget&) { return shows; });
+
+    const QtMessageHandler previous =
+        qInstallMessageHandler([](QtMsgType type, const QMessageLogContext&, const QString& text) {
+            if (type == QtWarningMsg && text.contains(u"notifications:"_s)) {
+                s_noticeWarnings.append(text);
+            }
+        });
+    s_noticeWarnings.clear();
+
+    CHECK(notifications.sendNotice(NoticeKind::Logic, u"Boss"_s, u"The boss is here"_s, {}) ==
+          NoticeResult::Unavailable);
+    CHECK(notifications.sendNotice(NoticeKind::Logic, u"Boss"_s, u"The boss is here"_s, {}) ==
+          NoticeResult::Unavailable);
+    CHECK(s_noticeWarnings.size() == 1);
+    CHECK(s_noticeWarnings.front().contains(u"Boss"_s));
+
+    shows = true;
+    CHECK(notifications.sendNotice(NoticeKind::Logic, u"Boss"_s, u"The boss is here"_s, {}) == NoticeResult::Shown);
+    shows = false;
+    CHECK(notifications.sendNotice(NoticeKind::Logic, u"Boss"_s, u"The boss is here"_s, {}) ==
+          NoticeResult::Unavailable);
+    CHECK(s_noticeWarnings.size() == 2);
+
+    qInstallMessageHandler(previous);
+    CHECK(s_noticeWarnings.size() == 2);
+    s_noticeWarnings.clear();
 }
 
 TEST_CASE("R12: clicking a notification from logic opens the phone it came from, also a phone on Wi-Fi")

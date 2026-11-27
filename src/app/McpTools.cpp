@@ -2241,6 +2241,7 @@ void McpTools::applyDraft(const McpCall& call, Reply reply)
                                       {QStringLiteral("name"), name},
                                       {QStringLiteral("files"), shownFiles},
                                       {QStringLiteral("conflicts"), conflicts},
+                                      {QStringLiteral("fileCount"), static_cast<int>(files.size())},
                                       {QStringLiteral("previewable"), target.startsWith(QStringLiteral("profile:"))},
                                       {QStringLiteral("folder"), m_setup.drafts->convertsToFolder(call.client, target)}}};
     if (!call.confirm && !call.consented) {

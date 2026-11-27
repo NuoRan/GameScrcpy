@@ -18,6 +18,8 @@
 #include "DeviceIdentifier.h"
 #include "DeviceMemory.h"
 #include "DevicePresentation.h"
+#include "DraftNotice.h"
+#include "DraftUndo.h"
 #include "ExtensionHost.h"
 #include "ExtensionLogic.h"
 #include "ExtensionMedia.h"
@@ -1880,6 +1882,7 @@ bool DeviceManager::openDraftPreview(const QString& target)
 {
     QString problem;
     const QString id = target.section(u':', 1);
+    const QString name = profileName(id);
     QString onProfile;
     for (const Row& row : m_rows) {
         if (row.mirror != nullptr && row.profileId == id) {
@@ -1889,27 +1892,56 @@ bool DeviceManager::openDraftPreview(const QString& target)
     }
     if (onProfile.isEmpty()) {
         const QString text =
-            tr("No phone is mirroring with %1, so there is nothing to show the draft on").arg(profileName(id));
-        for (const Row& row : m_rows) {
-            if (row.mirror != nullptr) {
-                row.mirror->showToast(text, QStringLiteral("triangle-alert"));
-                return false;
-            }
-        }
-        notifyMain(tr("The draft cannot be shown"), text);
+            tr("No phone is mirroring with %1, so there is nothing to show the draft on")
+                .arg(name.isEmpty() ? target.section(u':', 1) : name);
+        qInfo("mcp: the draft of %s cannot be shown: no phone mirrors with it", qUtf8Printable(target));
+        showDraftProblem(text);
         return false;
     }
     if (openDraftPreviewAt(target, onProfile, problem)) {
         return true;
     }
+    qInfo("mcp: the draft of %s could not be shown: %s", qUtf8Printable(target), qUtf8Printable(problem));
+    showDraftProblem(problem);
+    return false;
+}
+
+void DeviceManager::showDraftProblem(const QString& problem)
+{
+    const QString text = draftProblemText(problem);
+    MirrorWindow* free = nullptr;
+    bool inGrid = false;
     for (const Row& row : m_rows) {
-        if (row.mirror != nullptr) {
-            row.mirror->showToast(problem, QStringLiteral("triangle-alert"));
-            return false;
+        if (row.mirror == nullptr) {
+            continue;
+        }
+        if (m_grid != nullptr && m_grid->holds(row.serial)) {
+            inGrid = true;
+            continue;
+        }
+        if (free == nullptr) {
+            free = row.mirror;
         }
     }
-    notifyMain(tr("The draft cannot be shown"), problem);
-    return false;
+    const DraftNoticeState state{
+        .mirror = free != nullptr,
+        .mirrorShows = free != nullptr && !free->mini() && free->canShowToast(),
+        .inGrid = inGrid,
+        .gridShows = m_grid != nullptr && m_grid->canShowToast()};
+    bool shown = false;
+    switch (draftNoticeWhere(state)) {
+    case DraftNoticeWhere::Mirror:
+        shown = free->showToast(text, QStringLiteral("triangle-alert"));
+        break;
+    case DraftNoticeWhere::Grid:
+        shown = m_grid->showToast(text, QStringLiteral("triangle-alert"));
+        break;
+    case DraftNoticeWhere::Main:
+        break;
+    }
+    if (!shown) {
+        notifyMain(tr("The draft cannot be shown"), text);
+    }
 }
 
 void DeviceManager::applyDraftPreview(const QString& serial)

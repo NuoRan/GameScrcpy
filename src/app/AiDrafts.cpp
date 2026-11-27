@@ -62,6 +62,18 @@ QString AiDraftStore::undoChange(const QString& undoId)
         return undoGone();
     }
     const AiDraftSnapshot before = found->second.snapshot;
+    if (before.undo.empty()) {
+        const QString nothing = draftRestore(before.undo);
+        qInfo("ai draft %s: the change has nothing to put back", qUtf8Printable(before.target));
+        m_kept.erase(found);
+        std::erase(m_order, undoId);
+        if (m_lastChange.value(u"undo"_s).toString() == undoId) {
+            m_lastChange.clear();
+            emit lastChangeChanged();
+        }
+        emit changed();
+        return nothing;
+    }
     QString problem;
     const bool restored = restore(before, problem);
     if (!restored) {
@@ -138,12 +150,14 @@ QString AiDrafts::apply(const QString& target)
     if (m_store == nullptr) {
         return failed;
     }
-    const std::optional<AiDraftSnapshot> before = m_store->snapshot(target);
+    std::optional<AiDraftSnapshot> before = m_store->snapshot(target);
     QString problem;
-    const bool applied = m_store->apply(target, problem);
+    DraftUndo undo;
+    const bool applied = m_store->apply(target, problem, &undo);
     refresh();
     if (applied) {
-        if (before) {
+        if (before && !undo.empty()) {
+            before->undo = std::move(undo);
             static_cast<void>(m_store->rememberChange(*before));
         }
         qInfo("ai draft %s: applied by the user", qUtf8Printable(target));

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "DraftUndo.h"
+
 #include <QByteArray>
 #include <QObject>
 #include <QString>
@@ -8,8 +10,10 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -94,6 +98,9 @@ public:
     static constexpr std::size_t kMostCopiedFileBytes = std::size_t{64} << 20;
     static constexpr std::uintmax_t kMostCopiedBytes = std::uintmax_t{256} << 20;
     static constexpr auto kKeptFor = std::chrono::hours(24 * 7);
+    static constexpr std::size_t kMostKeptUndos = 16;
+    static constexpr std::size_t kMostKeptUndoBytes = std::size_t{256} << 20;
+    static constexpr std::size_t kMostDroppedUndos = 64;
 
     explicit McpDrafts(McpDraftSetup setup, QObject* parent = nullptr);
     ~McpDrafts() override;
@@ -106,6 +113,10 @@ public:
     [[nodiscard]] std::vector<McpDraftFile> diff(const QString& client, const QString& target) const;
     [[nodiscard]] QString fileDiff(const QString& client, const QString& target, const QString& path) const;
     bool apply(const QString& client, const QString& target, QString& problem);
+    bool apply(const QString& client, const QString& target, QString& problem, DraftUndo* undo);
+    [[nodiscard]] McpDraftResult apply(const QString& client, const QString& target, DraftUndo* undo);
+    [[nodiscard]] QString restoreDraft(const DraftUndo& undo) const;
+    [[nodiscard]] std::optional<DraftUndo> takeUndo(const QString& target);
     void discard(const QString& client, const QString& target);
 
     [[nodiscard]] bool has(const QString& client, const QString& target) const;
@@ -147,9 +158,13 @@ private:
     bool writeMeta(const Meta& meta) const;
     [[nodiscard]] std::optional<Real> real(const QString& target, McpDraftResult& result) const;
     [[nodiscard]] std::vector<std::pair<QString, std::filesystem::path>> realFiles(const Meta& meta) const;
+    void keepForUndo(const QString& target, const QString& alsoTarget, std::shared_ptr<const DraftUndo> undo);
     void reloadLibrary(const QString& target) const;
 
     McpDraftSetup m_setup;
+    std::map<QString, std::shared_ptr<const DraftUndo>> m_applied;
+    std::vector<QString> m_order;
+    std::deque<QString> m_dropped;
 };
 
 }

@@ -351,6 +351,7 @@ public:
     Q_INVOKABLE void discardDraftPreview(const QString& serial);
     Q_INVOKABLE void closeDraftPreview(const QString& serial);
     bool openDraftPreviewAt(const QString& target, const QString& serial, QString& problem);
+    void showDraftProblem(const QString& problem);
     Q_INVOKABLE void showAssistant(const QString& serial);
     Q_INVOKABLE void showAdbConsole(const QString& serial);
     Q_INVOKABLE bool saveEditingAs(const QString& serial, const QString& name);

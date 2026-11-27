@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
 #include <utility>
 
 namespace gs::app {
@@ -1293,11 +1294,18 @@ void AiConversation::answered(AiReply reply)
 void AiConversation::keepAppliedChange()
 {
     AiAssistant* assistant = AiAssistant::instance();
-    if (assistant == nullptr || !m_beforeChange || m_beforeChange->beforeProfile.isEmpty()) {
+    if (assistant == nullptr || !m_beforeChange) {
         m_beforeChange.reset();
         return;
     }
-    static_cast<void>(assistant->drafts().rememberChange(*m_beforeChange));
+    AiDraftStore& store = assistant->drafts();
+    const std::optional<DraftUndo> undo = store.appliedUndo(m_beforeChange->target);
+    if (!undo) {
+        m_beforeChange.reset();
+        return;
+    }
+    m_beforeChange->undo = *undo;
+    static_cast<void>(store.rememberChange(*m_beforeChange));
     m_beforeChange.reset();
     emit appliedChangeChanged();
 }
