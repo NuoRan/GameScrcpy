@@ -587,6 +587,8 @@ int main(int argc, char* argv[])
     gs::media::routeFfmpegLog();
 
     gs::app::AppSettings settings(data);
+    settings.useAutostart(gs::app::systemAutostart());
+    settings.startAutostart();
     if (!parser.isSet(smokeTest) && !parser.isSet(gallery)) {
         settings.countLaunch();
     }
@@ -1050,13 +1052,14 @@ int main(int argc, char* argv[])
     if (parser.isSet(dumpItems)) {
         app.installEventFilter(new gs::app::ItemDump(parser.value(dumpItems), &app));
     }
+    const bool startsInTray = parser.isSet(startHidden) && devices.startHiddenInTray();
     engine.loadFromModule(u"GameScrcpy.App"_s, parser.isSet(gallery) ? u"Gallery"_s : u"Main"_s);
     if (auto* catalog = engine.singletonInstance<gs::app::SettingsCatalog*>("GameScrcpy.App", "SettingsCatalog")) {
         globalSearch.useCatalog(catalog);
     }
     if (auto* hub = engine.rootObjects().isEmpty() ? nullptr
                                                    : qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst())) {
-        if (parser.isSet(startHidden) && devices.startHiddenInTray()) {
+        if (startsInTray && hub->isVisible()) {
             hub->setProperty("visible", false);
             if (hub->isVisible()) {
                 qWarning("the main window stays open: it could not be hidden for the login entry");
