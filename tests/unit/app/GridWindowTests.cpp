@@ -6,7 +6,6 @@
 
 #include <doctest/doctest.h>
 
-#include <QByteArray>
 #include <QCoreApplication>
 #include <QObject>
 #include <QQuickItem>
@@ -15,10 +14,6 @@
 #include <QString>
 #include <QStringList>
 #include <QTest>
-#include <QWindow>
-#include <qpa/qwindowsysteminterface.h>
-
-#include <windows.h>
 
 #include <memory>
 #include <vector>
@@ -51,15 +46,6 @@ int croppedTo(const std::vector<VideoItem*>& videos, const QRectF& crop)
         }
     }
     return count;
-}
-
-void deliverNative(QWindow& window, UINT message)
-{
-    MSG native{};
-    native.message = message;
-    qintptr result = 0;
-    static_cast<void>(
-        QWindowSystemInterface::handleNativeEvent(&window, QByteArrayLiteral("windows_generic_MSG"), &native, &result));
 }
 
 }
@@ -161,10 +147,7 @@ TEST_CASE("R12: fitting the grid sizes the window to its cells again after the u
     grid.show();
     REQUIRE(QTest::qWaitForWindowExposed(&grid));
 
-    deliverNative(grid, WM_ENTERSIZEMOVE);
     grid.resize(grid.width() + 400, grid.height() + 200);
-    QCoreApplication::processEvents();
-    deliverNative(grid, WM_EXITSIZEMOVE);
     QCoreApplication::processEvents();
     const QSize sized = grid.size();
     REQUIRE(sized.width() > 400);
@@ -183,4 +166,34 @@ TEST_CASE("R12: fitting the grid sizes the window to its cells again after the u
     grid.setFrames(u"three"_s, std::make_shared<FrameSlot>());
     QCoreApplication::processEvents();
     CHECK(grid.size() != fitted);
+}
+
+TEST_CASE("R12: fitting the grid twice gives the same window, and a cell that comes back does not change it")
+{
+    const auto graphics = GraphicsDevice::create();
+    REQUIRE(graphics);
+    GridWindow grid(*graphics);
+    for (const char* serial : {"one", "two", "three"}) {
+        REQUIRE(grid.addCell(QString::fromLatin1(serial), QString::fromLatin1(serial), 0.45));
+        grid.setFrames(QString::fromLatin1(serial), std::make_shared<FrameSlot>());
+    }
+    grid.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&grid));
+    QCoreApplication::processEvents();
+
+    grid.fitGrid();
+    QCoreApplication::processEvents();
+    const QSize fitted = grid.size();
+
+    grid.fitGrid();
+    QCoreApplication::processEvents();
+    CHECK(grid.size() == fitted);
+
+    REQUIRE(grid.addCell(u"four"_s, u"Four"_s, 0.45));
+    grid.setFrames(u"four"_s, std::make_shared<FrameSlot>());
+    grid.removeCell(u"four"_s);
+    QCoreApplication::processEvents();
+    grid.fitGrid();
+    QCoreApplication::processEvents();
+    CHECK(grid.size() == fitted);
 }

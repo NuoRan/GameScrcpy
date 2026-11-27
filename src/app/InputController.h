@@ -70,6 +70,8 @@ public:
     void resetInput(const std::shared_ptr<ControlChannel>& channel);
     void setFollowers(const QString& master, const std::shared_ptr<ControlChannel>& channel,
                       const std::vector<SyncFollower>& followers);
+    void forwardKeyToFollowers(const std::shared_ptr<ControlChannel>& channel, const protocol::Key& key);
+    void forwardTextToFollowers(const std::shared_ptr<ControlChannel>& channel, const QString& text);
     void post(std::function<void(InputHost& host, Microseconds now)> task);
     void padLinkChanged(const std::shared_ptr<ControlChannel>& channel);
     void padOutput(const std::shared_ptr<ControlChannel>& channel, std::uint16_t id, const QByteArray& data);
@@ -87,7 +89,7 @@ signals:
     void controlsLiveChanged(const QString& serial, const QList<bool>& live, quintptr profile);
     void controlsAimingChanged(const QString& serial, const QList<bool>& aiming, quintptr profile);
     void gamepadNotice(const QString& serial, const QString& text);
-    void inputProblem(const QString& serial, const QString& text);
+    void inputProblem(const QString& serial, InputOrigin origin, const QString& text);
 
 private:
     void apply();

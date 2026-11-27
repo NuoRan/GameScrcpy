@@ -91,13 +91,13 @@ InputController::InputController(QObject* parent)
                           Qt::QueuedConnection);
                   },
               .inputProblem =
-                  [this](const ControlChannel* channel, std::string_view problem) {
+                  [this](const ControlChannel* channel, InputOrigin origin, std::string_view problem) {
                       QMetaObject::invokeMethod(
                           this,
-                          [this, channel, text = QString::fromStdString(std::string(problem))] {
+                          [this, channel, origin, text = QString::fromStdString(std::string(problem))] {
                               const QString serial = serialOf(channel);
                               if (!serial.isEmpty()) {
-                                  emit inputProblem(serial, text);
+                                  emit inputProblem(serial, origin, text);
                               }
                           },
                           Qt::QueuedConnection);
@@ -480,6 +480,24 @@ void InputController::setFollowers(const QString& master, const std::shared_ptr<
     }
     m_capture.post([host = &m_host, channel, lanes = std::move(lanes)] {
         static_cast<void>(host->setFollowers(channel, lanes, platform::InputCapture::now()));
+    });
+}
+
+void InputController::forwardKeyToFollowers(const std::shared_ptr<ControlChannel>& channel, const protocol::Key& key)
+{
+    if (channel == nullptr) {
+        return;
+    }
+    m_capture.post([host = &m_host, channel, key] { host->forwardKeyToFollowers(channel.get(), key); });
+}
+
+void InputController::forwardTextToFollowers(const std::shared_ptr<ControlChannel>& channel, const QString& text)
+{
+    if (channel == nullptr) {
+        return;
+    }
+    m_capture.post([host = &m_host, channel, body = text.toStdString()] {
+        host->forwardTextToFollowers(channel.get(), body);
     });
 }
 

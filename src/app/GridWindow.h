@@ -100,13 +100,6 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
 
 private:
-    struct Fit {
-        std::size_t cells = 0;
-        std::size_t known = 0;
-
-        friend bool operator==(const Fit&, const Fit&) = default;
-    };
-
     struct Pane {
         QPointer<render::VideoItem> video;
         QPointer<MirrorInputItem> pointer;
@@ -122,7 +115,6 @@ private:
     [[nodiscard]] bool overlayTakes(QPointF at) const;
     void layoutCells();
     void relayout();
-    [[nodiscard]] Fit fitWanted() const;
     void fitToCells();
     void followFrame(const QString& serial);
     void targetChanged();
@@ -149,8 +141,8 @@ private:
     QVariantMap m_wheel;
     GridCells::Metrics m_metrics;
     int m_top = 40;
-    bool m_userSizing = false;
-    Fit m_fitted;
+    GridFit m_fitted;
+    QSize m_fittedSize;
     bool m_userSized = false;
     bool m_placed = false;
     bool m_forwarded = true;

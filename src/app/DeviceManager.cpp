@@ -65,6 +65,7 @@
 #include "UsbPhones.h"
 #include "VisionSearch.h"
 #include "VisionWorkbench.h"
+#include "WindowFit.h"
 
 #include <gs/adb/ServerLauncher.h>
 #include <gs/base/Reaper.h>
@@ -76,6 +77,7 @@
 #include <gs/platform/Foreground.h>
 #include <gs/platform/Thread.h>
 #include <gs/platform/TrayNotice.h>
+#include <gs/platform/WindowFrame.h>
 #include <gs/render/FrameSlot.h>
 #include <gs/render/GraphicsDevice.h>
 
@@ -542,10 +544,11 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
             m_rows[static_cast<std::size_t>(index)].mirror->showToast(text, QStringLiteral("gamepad-2"));
         }
     });
-    connect(m_input, &InputController::inputProblem, this, [this](const QString& serial, const QString& text) {
-        qWarning("input on %s: %s", qUtf8Printable(serial), qUtf8Printable(text));
-        warnInputDropped(serial, tr("Input from a script did not reach the phone"));
-    });
+    connect(m_input, &InputController::inputProblem, this,
+            [this](const QString& serial, InputOrigin origin, const QString& text) {
+                qWarning("input on %s: %s", qUtf8Printable(serial), qUtf8Printable(text));
+                warnInputDropped(serial, inputProblemText(origin));
+            });
     m_keyHints = m_settings.effective({}).keymap.hints;
     m_recordings = new Recordings(m_settings, this);
     connect(m_recordings, &Recordings::failed, this, [this](const QString& serial, const QString& problem) {
@@ -4494,13 +4497,7 @@ void DeviceManager::tileMirrors()
         const QSize picture = window->pictureSize();
         const QSize chrome = window->pictureChrome();
         const QMargins frame = window->frameMargins();
-        double aspect = 0.0;
-        if (!picture.isEmpty()) {
-            aspect = static_cast<double>(picture.width()) / picture.height();
-        } else if (window->width() > chrome.width() && window->height() > chrome.height()) {
-            aspect = static_cast<double>(window->width() - chrome.width()) / (window->height() - chrome.height());
-        }
-        items.push_back({.aspect = aspect,
+        items.push_back({.aspect = tileAspect(picture, window->size(), chrome),
                          .chrome = QSizeF(chrome.width() + frame.left() + frame.right(),
                                           chrome.height() + frame.top() + frame.bottom())});
     }
@@ -4513,7 +4510,16 @@ void DeviceManager::tileMirrors()
         if (window->windowStates().testAnyFlags(Qt::WindowMinimized | Qt::WindowMaximized)) {
             window->showNormal();
         }
-        window->setGeometry(rects[i].marginsRemoved(window->frameMargins()));
+        window->pinSize();
+        const QPoint origin = screen->geometry().topLeft();
+        const QRect tile = frameInPixels(rects[i], screen->devicePixelRatio(), origin);
+        if (!platform::placeWindowFrame(static_cast<std::uintptr_t>(window->winId()), tile.x(), tile.y(),
+                                        tile.width(), tile.height())) {
+            const QMargins frame = window->frameMargins();
+            const QSize client(std::max(1, rects[i].width() - frame.left() - frame.right()),
+                               std::max(1, rects[i].height() - frame.top() - frame.bottom()));
+            window->setGeometry(QRect(rects[i].topLeft() + QPoint(frame.left(), frame.top()), client));
+        }
         window->raise();
     }
     qInfo("tiled %zu mirror window(s)", windows.size());
@@ -4531,8 +4537,7 @@ bool DeviceManager::placeInGrid(Row& row)
         return false;
     }
     const QSize picture = row.mirror->pictureSize();
-    m_grid->addCell(row.serial, row.name(),
-                    picture.isEmpty() ? 0.0 : static_cast<double>(picture.width()) / picture.height());
+    m_grid->addCell(row.serial, row.name(), cellAspect(picture));
     cropGridCell(row);
     row.mirror->setKeptOnClose(true);
     row.mirror->hide();
@@ -4741,9 +4746,7 @@ void DeviceManager::sendKey(const QString& serial, int keycode, int metaState, b
         key.keycode = static_cast<std::uint32_t>(keycode);
         key.metaState = static_cast<std::uint32_t>(metaState);
         key.repeat = static_cast<std::uint16_t>(std::clamp(repeat, 0, 0xFFFF));
-        if (!channel->send(key)) {
-            warnInputDropped(serial, tr("A key press did not reach the phone"));
-        }
+        m_input->forwardKeyToFollowers(channel, key);
     }
 }
 
@@ -4751,8 +4754,8 @@ void DeviceManager::sendText(const QString& serial, const QString& text)
 {
     const int at = indexOf(serial);
     const std::shared_ptr<ControlChannel> channel = at >= 0 ? channelOf(m_rows[static_cast<std::size_t>(at)]) : nullptr;
-    if (channel != nullptr && channel->inputAllowed() && !channel->type(text.toStdString())) {
-        warnInputDropped(serial, tr("Typed text did not reach the phone"));
+    if (channel != nullptr && channel->inputAllowed()) {
+        m_input->forwardTextToFollowers(channel, text);
     }
 }
 
@@ -5683,6 +5686,19 @@ void DeviceManager::endMaterials(const QString& client)
     if (m_vision != nullptr) {
         m_vision->abandonRequest();
     }
+}
+
+QString DeviceManager::inputProblemText(InputOrigin origin) const
+{
+    switch (origin) {
+    case InputOrigin::UserKey:
+        return tr("A key press did not reach the phone");
+    case InputOrigin::UserText:
+        return tr("Typed text did not reach the phone");
+    case InputOrigin::Script:
+        break;
+    }
+    return tr("Input from a script did not reach the phone");
 }
 
 void DeviceManager::warnInputDropped(const QString& serial, const QString& text)

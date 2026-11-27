@@ -137,12 +137,6 @@ bool GridCells::setTarget(const QString& serial)
     return true;
 }
 
-std::size_t GridCells::knownAspects() const
-{
-    return static_cast<std::size_t>(std::ranges::count_if(
-        m_cells, [](const Cell& cell) { return std::isfinite(cell.aspect) && cell.aspect > 0.0; }));
-}
-
 std::vector<GridItem> GridCells::items(const Metrics& metrics) const
 {
     std::vector<GridItem> list;
@@ -175,6 +169,11 @@ QSize GridCells::windowSize(QSize workArea, double top, const Metrics& metrics, 
 {
     return gridWindowSize(workArea, items(metrics), {.top = top, .margin = metrics.margin, .gap = metrics.gap},
                           heightShare);
+}
+
+GridFit GridCells::fit(double top, const Metrics& metrics) const
+{
+    return gridFitOf(items(metrics), {.top = top, .margin = metrics.margin, .gap = metrics.gap});
 }
 
 GridCells::Press GridCells::press(QPointF at, Qt::MouseButton button, bool doubleClick)
