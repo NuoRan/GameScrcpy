@@ -776,7 +776,10 @@ TaskRecordsClear TaskRecords::keepRuns(const QString& task)
     }
     if (!kept.ok()) {
         for (const QString& id : kept.trashIds) {
-            static_cast<void>(m_trash->restore(id));
+            const QString problem = m_trash->restore(id);
+            if (!problem.isEmpty()) {
+                qWarning("a run folder put in Recently deleted could not be put back: %s", qUtf8Printable(problem));
+            }
         }
         m_runs.insert(m_runs.end(), std::make_move_iterator(moved.begin()), std::make_move_iterator(moved.end()));
         std::ranges::stable_sort(m_runs, [](const Summary& left, const Summary& right) {
@@ -800,9 +803,11 @@ QString TaskRecords::restoreRuns(const TaskRecordsClear& kept)
             live.push_back(summary);
         }
     }
+    QString problem;
     for (const QString& id : kept.trashIds) {
-        if (const QString problem = m_trash->restore(id); !problem.isEmpty()) {
-            return problem;
+        const QString each = m_trash->restore(id);
+        if (problem.isEmpty()) {
+            problem = each;
         }
     }
     reload();
@@ -821,7 +826,7 @@ QString TaskRecords::restoreRuns(const TaskRecordsClear& kept)
         return left.run.startedMs > right.run.startedMs;
     });
     publish();
-    return {};
+    return problem;
 }
 
 void TaskRecords::openRun(const QString& runId)

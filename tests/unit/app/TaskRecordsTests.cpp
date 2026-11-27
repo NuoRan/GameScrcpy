@@ -1,5 +1,6 @@
 #include "TaskLibrary.h"
 #include "TaskRecords.h"
+#include "Trash.h"
 
 #include <doctest/doctest.h>
 
@@ -195,6 +196,8 @@ TEST_CASE("R12: the old run history file is still read, and clearing a task drop
     REQUIRE(history.size() == 2);
 
     TaskRecords records(pathOf(root));
+    gs::app::Trash trash(pathOf(root) / "trash");
+    records.setTrash(&trash);
     records.addLegacy(history);
     CHECK(records.summariesOf(QStringLiteral("farm")).size() == 1);
     CHECK(records.summariesOf(QStringLiteral("check-in")).size() == 1);
