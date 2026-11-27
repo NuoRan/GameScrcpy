@@ -227,8 +227,6 @@ QVariant TaskRunRecordsModel::data(const QModelIndex& index, int role) const
         return run.stepCount;
     case StepsCutRole:
         return run.stepsCut;
-    case HasStepsRole:
-        return run.stepCount > 0;
     default:
         return {};
     }
@@ -242,7 +240,7 @@ QHash<int, QByteArray> TaskRunRecordsModel::roleNames() const
             {DurationMsRole, "durationMs"}, {ResultRole, "result"},
             {MessageRole, "message"},      {ErrorStepRole, "errorStep"},
             {ErrorCodeRole, "errorCode"},  {StepCountRole, "stepCount"},
-            {StepsCutRole, "stepsCut"},    {HasStepsRole, "hasSteps"}};
+            {StepsCutRole, "stepsCut"}};
 }
 
 void TaskRunRecordsModel::setTask(const QString& task)
@@ -617,8 +615,7 @@ QVariantList TaskRecords::summariesOf(const QString& task) const
                                 {QStringLiteral("errorStep"), run.errorStep},
                                 {QStringLiteral("errorCode"), run.errorCode},
                                 {QStringLiteral("stepCount"), run.stepCount},
-                                {QStringLiteral("stepsCut"), run.stepsCut},
-                                {QStringLiteral("hasSteps"), run.stepCount > 0}});
+                                {QStringLiteral("stepsCut"), run.stepsCut}});
     }
     return list;
 }
@@ -642,8 +639,7 @@ QVariantMap TaskRecords::summaryOf(const QString& runId) const
                        {QStringLiteral("errorStep"), run.errorStep},
                        {QStringLiteral("errorCode"), run.errorCode},
                        {QStringLiteral("stepCount"), run.stepCount},
-                       {QStringLiteral("stepsCut"), run.stepsCut},
-                       {QStringLiteral("hasSteps"), run.stepCount > 0}};
+                       {QStringLiteral("stepsCut"), run.stepsCut}};
 }
 
 qint64 TaskRecords::usageBytes(const QString& task) const

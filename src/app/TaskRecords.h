@@ -100,7 +100,6 @@ public:
         ErrorCodeRole,
         StepCountRole,
         StepsCutRole,
-        HasStepsRole,
     };
     Q_ENUM(Role)
 
