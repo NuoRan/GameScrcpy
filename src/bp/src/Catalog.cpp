@@ -196,13 +196,6 @@ Node made(std::string type, nlohmann::json data)
     return node;
 }
 
-Node madeWithValues(std::string type, nlohmann::json values)
-{
-    Node node = made(std::move(type));
-    node.values = std::move(values);
-    return node;
-}
-
 void applyStartOverload(Node& node, const ApiMember& member)
 {
     if (member.owner != "touch" || (member.name != "tap" && member.name != "longPress" && member.name != "swipe")) {
@@ -452,7 +445,7 @@ void Builder::flows()
         "MultiGate", "multi gate order");
     add("flow.switch", "flow", made("flow.switch", {{"on", "int"}, {"cases", nlohmann::json::array({1, 2})}}),
         "Switch on Value", "switch case");
-    add("flow.delay", "wait", madeWithValues("flow.delay", {{"duration", 100}}), "Wait", "wait sleep timer delay");
+    add("flow.delay", "wait", made("flow.delay"), "Wait", "wait sleep timer delay");
     if (g.kind == GraphKind::Event) {
         nlohmann::json keys = nlohmann::json::array();
         keys.push_back(nlohmann::json{{"t", 0}, {"v", 0}, {"interp", "linear"}});
@@ -465,8 +458,8 @@ void Builder::flows()
                                    {"autoPlay", false}, {"tracks", tracks}}),
             "Timeline", "timeline animate curve track");
     }
-    add("flow.retriggerableDelay", "wait", madeWithValues("flow.retriggerableDelay", {{"duration", 100}}),
-        "Retriggerable Wait", "retriggerable wait restart timer");
+    add("flow.retriggerableDelay", "wait", made("flow.retriggerableDelay"), "Retriggerable Wait",
+        "retriggerable wait restart timer");
     add("flow.stop", "flow", made("flow.stop"), "Stop", "stop end");
     add("flow.machine", "flow", made("flow.machine", {{"machine", ""}}), "State Machine", "state machine");
     add("function.return", "flow", made("function.return"), "Return", "return result");

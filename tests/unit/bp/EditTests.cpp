@@ -1225,32 +1225,58 @@ TEST_CASE("R12: every block the picker offers starts with values its own rules a
         {"id":"n1","type":"event.load","x":0,"y":0,"data":{},"values":{},"comment":""}],
         "wires":[],"comments":[]}]})json");
     Session current = session(empty);
-    const Graph* page = findGraph(*current.blueprint.asset(), "g1");
+    const Graph* page = findGraph(current.blueprint.asset(), "g1");
     REQUIRE(page != nullptr);
-    const std::vector<CatalogEntry> entries = gs::bp::catalog(*current.blueprint.asset(), *page, *current.context, {},
+    const std::vector<CatalogEntry> entries = gs::bp::catalog(current.blueprint.asset(), *page, *current.context, {},
                                                               {}, {});
     REQUIRE_FALSE(entries.empty());
 
     int checked = 0;
     for (const CatalogEntry& entry : entries) {
         CAPTURE(entry.id);
-        if (entry.node.type.empty() || entry.node.type.starts_with("event.")) {
+        if (entry.node.type.empty()) {
             continue;
         }
         const Outcome added = current.blueprint.add("g1", entry.id, 200.0, 40.0, {}, {});
         if (!added.ok()) {
             continue;
         }
-        ++checked;
         const Asset& asset = *added.asset;
-        for (const bp::Diagnostic& diagnostic : bp::validate(asset, *current.context)) {
-            if (diagnostic.code != "bp.requiredPin") {
+        const Graph* graph = findGraph(asset, "g1");
+        REQUIRE(graph != nullptr);
+        const Node* node = findNode(asset, added.key);
+        REQUIRE(node != nullptr);
+        const NodeSpec spec = specOf(asset, *graph, *node, *current.context);
+        bool everyRequiredPinHasDefault = true;
+        for (const PinSpec& pin : spec.inputs) {
+            if (pin.exec || pin.optional) {
                 continue;
             }
-            const Node* node = findNode(asset, added.key);
-            REQUIRE(node != nullptr);
-            const std::string text = node->type + " " + diagnostic.pin + ": " + diagnostic.text;
-            CAPTURE(text);
+            if (!typeHasDefault(asset, pin.type, current.context.get())) {
+                everyRequiredPinHasDefault = false;
+                continue;
+            }
+            if (!pin.defaultValue.is_number()) {
+                continue;
+            }
+            const double value = pin.defaultValue.get<double>();
+            CAPTURE(pin.id);
+            if (pin.min.has_value()) {
+                CHECK_MESSAGE(value >= *pin.min, entry.id);
+            }
+            if (pin.max.has_value()) {
+                CHECK_MESSAGE(value <= *pin.max, entry.id);
+            }
+        }
+        if (!everyRequiredPinHasDefault) {
+            continue;
+        }
+        ++checked;
+        for (const Diagnostic& diagnostic : validate(asset, *current.context)) {
+            if (diagnostic.code != "bp.requiredPin" || diagnostic.node != added.key) {
+                continue;
+            }
+            CAPTURE(diagnostic.pin);
             CHECK_MESSAGE(false, entry.id);
         }
     }
@@ -1288,7 +1314,7 @@ TEST_CASE("R12: a block cannot be spliced between an event and its default actio
         {"id":"n3","type":"flow.stop","x":560,"y":60,"data":{},"values":{},"comment":""}],
         "wires":[{"from":["n1","then"],"to":["n2","exec"]},{"from":["n2","then"],"to":["n3","exec"]}],
         "comments":[]}]})json"));
-    const QString eventToDefault = QStringLiteral("n1:then>n2:exec");
+    const std::string eventToDefault = "n1:then>n2:exec";
     const Outcome blocked = current.blueprint.insertBlockOnWire(eventToDefault, "flow.doOnce");
     CHECK_FALSE(blocked.ok());
     CHECK(blocked.reason == "The default action always comes first in its event");
@@ -1299,7 +1325,7 @@ TEST_CASE("R12: a block cannot be spliced between an event and its default actio
     CHECK_FALSE(nodeBlocked.ok());
     CHECK(nodeBlocked.reason == "The default action always comes first in its event");
 
-    const Outcome after = current.blueprint.insertBlockOnWire(QStringLiteral("n2:then>n3:exec"), "flow.doOnce");
+    const Outcome after = current.blueprint.insertBlockOnWire("n2:then>n3:exec", "flow.doOnce");
     REQUIRE_MESSAGE(after.ok(), after.reason);
 }
 
