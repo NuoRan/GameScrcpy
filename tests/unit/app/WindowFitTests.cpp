@@ -149,4 +149,7 @@ TEST_CASE("R12: a work area in logical pixels becomes whole native pixels withou
     CHECK(tile.top() == 0);
     CHECK(tile.bottom() == 1379);
     CHECK(tile.width() == 2560);
+
+    CHECK(frameInPixels(QRect(0, 1, 2048, 1103), 1.25) == QRect(0, 1, 2560, 1379));
+    CHECK(frameInPixels(QRect(0, 0, 1, 1), 1.25) == QRect(0, 0, 1, 1));
 }
