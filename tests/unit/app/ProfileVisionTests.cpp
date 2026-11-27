@@ -85,6 +85,41 @@ private:
     QString m_problem;
 };
 
+class FakeLogic final : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(int dirtyCount READ dirtyCount NOTIFY dirtyChanged FINAL)
+
+public:
+    [[nodiscard]] bool saved() const noexcept { return m_saved; }
+    [[nodiscard]] int saves() const noexcept { return m_saves; }
+    [[nodiscard]] int dirtyCount() const noexcept { return m_unsaved; }
+
+    Q_INVOKABLE bool saveAll()
+    {
+        ++m_saves;
+        m_saved = true;
+        m_unsaved = 0;
+        emit dirtyChanged();
+        return true;
+    }
+
+    void change()
+    {
+        m_saved = false;
+        ++m_unsaved;
+        emit dirtyChanged();
+    }
+
+signals:
+    void dirtyChanged();
+
+private:
+    bool m_saved = true;
+    int m_saves = 0;
+    int m_unsaved = 0;
+};
+
 constexpr std::string_view kProfile = R"({"format":"gamescrcpy.profile","version":3,
     "meta":{"name":"Shooter","app":"com.tencent.tmgp.pubgmhd","orientation":"landscape"},
     "controls":[]})";
@@ -265,6 +300,59 @@ TEST_CASE("R12: saving an editor without a phone saves its vision resources too,
     CHECK(session.save());
     CHECK_FALSE(session.dirty());
     CHECK(vision->saves() == 2);
+    CHECK(said == QStringLiteral("Not saved: the files in res/ cannot be written"));
+}
+
+TEST_CASE("R12: the editor shows a component's logic in place of the profile's, with the way back to the profile's own")
+{
+    const Application application;
+    ProfileEditor editor(loadedProfile(), kScreen);
+    auto* profileBench = new FakeLogic;
+    auto* componentBench = new FakeLogic;
+    editor.attachLogic(profileBench);
+
+    REQUIRE(editor.showLogic(true));
+    CHECK(editor.shownLogic() == profileBench);
+    CHECK_FALSE(editor.componentLogic());
+    CHECK(editor.componentLogicRef().isEmpty());
+
+    REQUIRE(editor.showComponentLogic(componentBench, QStringLiteral("mine/drive"), QStringLiteral("Drive")));
+    CHECK(editor.componentLogic());
+    CHECK(editor.componentLogicRef() == QStringLiteral("mine/drive"));
+    CHECK(editor.componentLogicName() == QStringLiteral("Drive"));
+    CHECK(editor.shownLogic() == componentBench);
+    CHECK(editor.logicShown());
+    CHECK(componentBench->parent() == &editor);
+
+    componentBench->change();
+    CHECK(editor.componentLogicDirty());
+    CHECK(editor.dirty());
+    CHECK(editor.unsavedChanges().value(QStringLiteral("logicFiles")).toInt() == 1);
+    CHECK(editor.saveComponentLogic());
+    CHECK_FALSE(editor.componentLogicDirty());
+    CHECK_FALSE(editor.dirty());
+
+    CHECK(editor.backToProfileLogic());
+    CHECK_FALSE(editor.componentLogic());
+    CHECK(editor.shownLogic() == profileBench);
+    CHECK(editor.logicShown());
+    CHECK_FALSE(editor.backToProfileLogic());
+}
+
+TEST_CASE("R12: a component's logic is not left behind unsaved when another one takes its place")
+{
+    const Application application;
+    ProfileEditor editor(loadedProfile(), kScreen);
+    auto* first = new FakeLogic;
+    auto* second = new FakeLogic;
+
+    REQUIRE(editor.showComponentLogic(first, QStringLiteral("mine/a"), QStringLiteral("A")));
+    first->change();
+    CHECK(editor.showComponentLogic(second, QStringLiteral("mine/b"), QStringLiteral("B")));
+    CHECK(first->saves() == 1);
+    CHECK(first->saved());
+    CHECK(editor.componentLogicRef() == QStringLiteral("mine/b"));
+    CHECK_FALSE(editor.componentLogicDirty());
 }
 
 #include "ProfileVisionTests.moc"

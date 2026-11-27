@@ -124,6 +124,10 @@ bool ProfileEditSession::save()
     if (m_editor->visionDirty() && !m_editor->saveVision()) {
         return false;
     }
+    if (m_editor->componentLogicDirty() && !m_editor->saveComponentLogic()) {
+        emit problem(tr("The logic of %1 could not be saved").arg(profileName()));
+        return false;
+    }
     if (!m_editor->dirty()) {
         return true;
     }
@@ -162,6 +166,7 @@ void ProfileEditSession::discard()
     if (m_editor != nullptr && entry != nullptr && entry->profile != nullptr) {
         m_editor->replaceSaved(*entry->profile);
         m_editor->discardVision();
+        m_editor->discardComponentLogic();
     }
 }
 

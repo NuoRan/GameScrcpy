@@ -111,6 +111,8 @@
 #include <optional>
 #include <tuple>
 #include <utility>
+#include <variant>
+#include <vector>
 
 namespace gs::app {
 
@@ -1526,6 +1528,11 @@ bool DeviceManager::saveEditing(const QString& serial)
     }
     if (auto* bench = qobject_cast<ScriptWorkbench*>(editor->logic());
         bench != nullptr && bench->dirtyCount() > 0 && !bench->saveAll()) {
+        return false;
+    }
+    if (!editor->saveComponentLogic()) {
+        row.mirror->showToast(tr("The logic of %1 could not be saved").arg(editor->componentLogicName()),
+                              QStringLiteral("triangle-alert"));
         return false;
     }
     if (editor->visionDirty() && !editor->saveVision()) {
@@ -5548,9 +5555,7 @@ QString DeviceManager::showVisionWorkbench(const QString& serial, const QString&
     }
     closeVisionWorkbench(false);
     QQmlEngine* engine = m_engine.data();
-    if (engine->imageProvider(QStringLiteral("vision")) == nullptr) {
-        engine->addImageProvider(QStringLiteral("vision"), new VisionImageProvider);
-    }
+    ensureVisionImages();
     auto* bench = new VisionWorkbench(visionSetup(serial, profileId, name, folder, draft));
     QQmlEngine::setObjectOwnership(bench, QQmlEngine::CppOwnership);
     QQmlComponent component(engine, QStringLiteral("GameScrcpy.App"), QStringLiteral("VisionWorkbenchWindow"));
@@ -8464,10 +8469,85 @@ QString DeviceManager::openComponent(const QString& ref)
         return tr("This component is no longer there");
     }
     const bool locked = entry->example;
-    ScriptWorkbench* bench = openWorkbench(entry->folder, entry->name,
+    const QString folder = entry->folder;
+    const QString name = entry->name;
+    const auto openHere = [&](const std::pair<ProfileEditor*, QString>& target) {
+        auto* bench = new ScriptWorkbench(*this, folder, name);
+        bench->setComponent(ref, locked);
+        if (!target.second.isEmpty()) {
+            bench->pinPhone(target.second);
+        }
+        if (!target.first->showComponentLogic(bench, ref, name)) {
+            delete bench;
+            return false;
+        }
+        bench->prepare();
+        qInfo("component logic opened in the editor of %s: %s", qUtf8Printable(target.first->profileName()),
+              qUtf8Printable(folder));
+        return true;
+    };
+    const auto placing = [&ref](const ProfileEditor& editor) {
+        for (const input::Control& control : editor.profile().controls) {
+            if (const auto* placed = std::get_if<input::ComponentControl>(&control.kind);
+                placed != nullptr && QString::fromStdString(placed->component) == ref) {
+                return true;
+            }
+        }
+        return false;
+    };
+    const auto editors = [this] {
+        std::vector<std::pair<ProfileEditor*, QString>> list;
+        for (const Row& row : m_rows) {
+            if (row.mirror != nullptr && row.mirror->editor() != nullptr) {
+                list.emplace_back(row.mirror->editor(), row.serial);
+            }
+        }
+        for (const auto& [id, session] : m_editSessions) {
+            if (session != nullptr && session->editor() != nullptr) {
+                list.emplace_back(session->editor(), QString());
+            }
+        }
+        return list;
+    }();
+    const auto focus = [this](const std::pair<ProfileEditor*, QString>& target) {
+        if (!target.second.isEmpty()) {
+            showWindow(target.second);
+        }
+    };
+    for (const auto& candidate : editors) {
+        if (candidate.first->componentLogicRef() != ref) {
+            continue;
+        }
+        static_cast<void>(candidate.first->showLogic(true));
+        focus(candidate);
+        return {};
+    }
+    if (const auto found = m_workbenches.find(folderKey(folder)); found != m_workbenches.end()) {
+        if (auto* window = qobject_cast<QQuickWindow*>(found->second.data())) {
+            window->setWindowStates(window->windowStates() & ~Qt::WindowMinimized);
+            window->show();
+            window->raise();
+            window->requestActivate();
+            return {};
+        }
+        m_workbenches.erase(found);
+    }
+    for (const auto& candidate : editors) {
+        if (placing(*candidate.first) && openHere(candidate)) {
+            focus(candidate);
+            return {};
+        }
+    }
+    for (const auto& candidate : editors) {
+        if (openHere(candidate)) {
+            focus(candidate);
+            return {};
+        }
+    }
+    ScriptWorkbench* bench = openWorkbench(folder, name,
                                            [&ref, locked](ScriptWorkbench& fresh) { fresh.setComponent(ref, locked); });
     if (bench == nullptr) {
-        return tr("The logic of %1 cannot be opened").arg(entry->name);
+        return tr("The logic of %1 cannot be opened").arg(name);
     }
     return {};
 }
