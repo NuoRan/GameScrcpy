@@ -90,7 +90,13 @@ public:
         live = after;
         ++applied;
         if (undo != nullptr) {
-            *undo = gs::app::DraftUndo{.target = u"profile:shooter"_s};
+            *undo = gs::app::DraftUndo{.target = u"profile:shooter"_s,
+                                       .files = {gs::app::DraftUndoFile{.shown = u"profile.json"_s,
+                                                                        .live = {},
+                                                                        .before = kBefore.toUtf8(),
+                                                                        .afterHash = {},
+                                                                        .existedBefore = true,
+                                                                        .existsAfter = true}}};
         }
         return true;
     }

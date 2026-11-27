@@ -140,13 +140,13 @@ TEST_CASE("R12: the AI draft store keeps the undo of what it applied, and gives 
     REQUIRE(setup.write(QStringLiteral("profile:shooter"),
                         {{QStringLiteral("notes.md"), QStringLiteral("plan\n")}})
                 .ok());
-    DraftUndo undo;
-    REQUIRE(setup.drafts.apply(kClient, QStringLiteral("profile:shooter"), &undo).ok());
-    CHECK_FALSE(undo.empty());
-
-    const std::optional<DraftUndo> again = setup.drafts.takeUndo(QStringLiteral("profile:shooter"));
-    CHECK_FALSE(again.has_value());
-    CHECK(gs::app::draftRestore(undo).isEmpty());
+    const McpDraftResult applied = setup.drafts.apply(kClient, QStringLiteral("profile:shooter"));
+    REQUIRE(applied.ok());
+    const std::optional<DraftUndo> kept = setup.drafts.takeUndo(QStringLiteral("profile:shooter"));
+    REQUIRE(kept.has_value());
+    CHECK_FALSE(kept->empty());
+    CHECK_FALSE(setup.drafts.takeUndo(QStringLiteral("profile:shooter")).has_value());
+    CHECK(gs::app::draftRestore(*kept).isEmpty());
     CHECK(snapshotOf(made) == before);
 }
 

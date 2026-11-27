@@ -144,7 +144,7 @@ QString AiDrafts::apply(const QString& target)
     const bool applied = m_store->apply(target, problem, &undo);
     refresh();
     if (applied) {
-        if (before) {
+        if (before && !undo.empty()) {
             before->undo = std::move(undo);
             static_cast<void>(m_store->rememberChange(*before));
         }

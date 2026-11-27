@@ -1194,8 +1194,7 @@ McpDraftResult McpDrafts::apply(const QString& client, const QString& target, Dr
     }
     if (undo != nullptr) {
         *undo = kept;
-    }
-    if (!kept.empty()) {
+    } else if (!kept.empty()) {
         const auto keptUndo = std::make_shared<const DraftUndo>(kept);
         if (m_applied.size() >= kMostKeptUndos) {
             m_applied.erase(m_applied.begin());
