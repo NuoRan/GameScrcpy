@@ -543,22 +543,25 @@ QVariantMap SettingsCatalog::restoreDefaults(const QStringList& paths, const QSt
         return {};
     }
     QVariantMap changed;
+    QVariantMap defaults;
     for (auto each = before.constBegin(); each != before.constEnd(); ++each) {
         const QString path = each.key();
         const bool extension = path.startsWith(prefix);
-        const QVariant fallback = m_entries.value(path).toMap().value(QStringLiteral("defaultValue"));
-        if (device.isEmpty()) {
-            if (extension) {
-                extensions->resetValue(path);
-            } else if (!settings->setValue(path, fallback)) {
-                continue;
-            }
+        if (device.isEmpty() && !extension) {
+            defaults.insert(path, m_entries.value(path).toMap().value(QStringLiteral("defaultValue")));
         } else if (extension) {
-            extensions->resetDeviceValue(device, path);
+            if (device.isEmpty()) {
+                extensions->resetValue(path);
+            } else {
+                extensions->resetDeviceValue(device, path);
+            }
         } else {
             settings->resetDeviceValue(device, path);
         }
         changed.insert(path, each.value());
+    }
+    if (!defaults.isEmpty() && !settings->setValues(defaults)) {
+        return {};
     }
     if (changed.isEmpty()) {
         return {};
@@ -571,6 +574,7 @@ QVariantMap SettingsCatalog::restoreDefaults(const QStringList& paths, const QSt
             if (target == nullptr) {
                 return QString{};
             }
+            QVariantMap values;
             for (auto each = changed.constBegin(); each != changed.constEnd(); ++each) {
                 const QString path = each.key();
                 const bool extension = path.startsWith(QStringLiteral("ext:"));
@@ -583,11 +587,13 @@ QVariantMap SettingsCatalog::restoreDefaults(const QStringList& paths, const QSt
                     } else {
                         static_cast<void>(host->setDeviceValue(device, path, each.value()));
                     }
-                } else if (device.isEmpty()) {
-                    static_cast<void>(target->setValue(path, each.value()));
                 } else {
-                    static_cast<void>(target->setDeviceValue(device, path, each.value()));
+                    values.insert(path, each.value());
                 }
+            }
+            if (!values.isEmpty()) {
+                static_cast<void>(device.isEmpty() ? target->setValues(values)
+                                                   : target->setDeviceValues(device, values));
             }
             return QString{};
         });
