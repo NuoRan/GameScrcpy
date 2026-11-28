@@ -545,8 +545,25 @@ Item {
                             result: page.resultText(line.modelData)
                             warn: page.warns(line.modelData)
                             duration: line.modelData.durationMs > 0 ? page.clock(line.modelData.durationMs) : "—"
+                            activeFocusOnTab: true
                             Accessible.role: Accessible.ListItem
                             Accessible.name: [line.when, line.phone, line.result].join(qsTr(", "))
+                            Accessible.onPressAction: line.openRuns()
+                            Keys.onSpacePressed: line.openRuns()
+                            Keys.onReturnPressed: line.openRuns()
+                            Keys.onEnterPressed: line.openRuns()
+
+                            function openRuns() {
+                                const task = page.tasks.find(each => each.id === (line.modelData.task ?? ""))
+                                             ?? page.tasks.find(each => each.name === line.modelData.name)
+                                if (task !== undefined)
+                                    runsDialog.show(task.id, task.name)
+                            }
+
+                            FocusRing {
+                                visible: line.activeFocus
+                                baseRadius: Theme.radius.md
+                            }
 
                             Rectangle {
                                 z: -1
@@ -561,12 +578,7 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    const task = page.tasks.find(each => each.id === (line.modelData.task ?? ""))
-                                                 ?? page.tasks.find(each => each.name === line.modelData.name)
-                                    if (task !== undefined)
-                                        runsDialog.show(task.id, task.name)
-                                }
+                                onClicked: line.openRuns()
                             }
                         }
                     }

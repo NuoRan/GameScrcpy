@@ -98,5 +98,22 @@ Item {
             keyClick(Qt.Key_F10, Qt.ShiftModifier)
             tryVerify(() => menu.opened)
         }
+
+        function test_R12_aRecentRunRowOpensItsRunsFromTheKeyboard() {
+            TaskLibrary.tasks = [{ id: "demo", name: "Demo task", schedule: "manual", phones: [] }]
+            DeviceManager.taskHistory = [{ task: "demo", name: "Demo task", phone: "Pixel 8",
+                                           whenMs: new Date(2026, 4, 20, 9, 5, 0, 0).getTime(),
+                                           result: "done", durationMs: 65000 }]
+            const row = findChild(test.page, "historyRow")
+            verify(row !== null)
+            verify(row.activeFocusOnTab)
+            const dialog = findChild(test.page, "taskRunsDialog")
+            verify(dialog !== null)
+            verify(!dialog.opened)
+            row.forceActiveFocus()
+            keyClick(Qt.Key_Return)
+            verify(dialog.opened)
+            compare(dialog.taskId, "demo")
+        }
     }
 }
