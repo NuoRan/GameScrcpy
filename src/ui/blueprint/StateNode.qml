@@ -28,6 +28,7 @@ Item {
     readonly property bool active: info.active === true
     readonly property bool first: info.start === true
     readonly property bool visited: info.visited === true
+    readonly property bool clocked: active && (info.activeSince ?? 0) > 0 && !renaming
     readonly property bool reroute: false
     readonly property real inX: 0
     readonly property real outX: width
@@ -243,7 +244,7 @@ Item {
         Item {
             width: parent.width
             height: Math.max(titleText.implicitHeight, nameLoader.active ? nameLoader.height : 0,
-                             clockText.visible ? clockText.implicitHeight : 0)
+                             clocked ? clockText.implicitHeight : 0)
 
             Icon {
                 id: stateIcon
@@ -258,8 +259,8 @@ Item {
             Text {
                 id: titleText
 
-                x: stateIcon.visible ? stateIcon.width + Theme.space.xs + Theme.space.xxs : 0
-                width: Math.max(0, (clockText.visible ? clockText.x - Theme.space.xs : parent.width) - x)
+                x: (card.info.icon ?? "") !== "" ? stateIcon.width + Theme.space.xs + Theme.space.xxs : 0
+                width: Math.max(0, (card.clocked ? clockText.x - Theme.space.xs : parent.width) - x)
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !card.renaming
                 textFormat: Text.PlainText
@@ -303,7 +304,7 @@ Item {
                 objectName: "bpStateClock_" + card.key
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                visible: card.active && (card.info.activeSince ?? 0) > 0 && !card.renaming
+                visible: card.clocked
                 textFormat: Text.PlainText
                 text: Geometry.clock(card.now - (card.info.activeSince ?? 0))
                 color: Theme.colors.accentText
