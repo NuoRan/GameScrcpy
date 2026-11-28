@@ -46,7 +46,7 @@ Drag a component onto a game button, press a key to bind it and play. One profil
 <td width="50%" valign="top">
 
 **Keys that think**<br>
-Rapid fire, recoil control, combos, find-and-tap: wire blocks in a blueprint or write TypeScript, call one from the other, and debug with breakpoints.
+Rapid fire, combos, find-and-tap: wire blocks in a blueprint or write TypeScript, call one from the other, and debug with breakpoints.
 
 </td>
 <td width="50%" valign="top">

@@ -46,7 +46,7 @@ GameScrcpy 把安卓手机的画面低延迟地投到 Windows 电脑上，再把
 <td width="50%" valign="top">
 
 **会思考的键位**<br>
-连发、压枪、连招、找图点击：用蓝图连方块，或者直接写 TypeScript，两者可以互相调用，带断点调试。
+连发、连招、找图点击：用蓝图连方块，或者直接写 TypeScript，两者可以互相调用，带断点调试。
 
 </td>
 <td width="50%" valign="top">
