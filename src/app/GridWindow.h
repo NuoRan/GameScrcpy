@@ -1,6 +1,7 @@
 #pragma once
 
 #include "GridCells.h"
+#include "PopupWatch.h"
 
 #include <gs/input/Geometry.h>
 #include <gs/input/MappingEngine.h>
@@ -48,6 +49,7 @@ public:
     ~GridWindow() override;
 
     void attachOverlay(QQmlEngine& engine);
+    void watchPopup(QObject& overlay);
     bool addCell(const QString& serial, const QString& name, double aspect);
     bool removeCell(const QString& serial);
     void setFrames(const QString& serial, std::shared_ptr<render::FrameSlot> frames);
@@ -61,6 +63,7 @@ public:
     [[nodiscard]] const QString& target() const noexcept { return m_cells.target(); }
     void setTarget(const QString& serial);
     [[nodiscard]] QRectF pictureShare(const QString& serial) const;
+    [[nodiscard]] bool popupOpen() const;
     void fitGrid();
     void setKeymap(bool on);
     void setCameraLocked(bool locked);
@@ -88,6 +91,7 @@ signals:
     void cursorKey(const QString& serial, int keycode, int metaState, bool down, int repeat);
     void cursorTyped(const QString& serial, const QString& text);
     void textInputFinished();
+    void popupOpenChanged();
 
 public slots:
     void releaseTarget();
@@ -111,7 +115,6 @@ private:
     };
 
     [[nodiscard]] bool routePress(const QMouseEvent& mouse, bool doubleClickEvent);
-    [[nodiscard]] bool popupOpen() const;
     [[nodiscard]] bool overlayTakes(QPointF at) const;
     void layoutCells();
     void relayout();
@@ -135,6 +138,7 @@ private:
     std::map<QString, Pane> m_panes;
     QPointer<QQuickItem> m_overlay;
     QPointer<QQuickItem> m_hints;
+    PopupWatch m_popup;
     HintItems m_hintItems;
     QVariantList m_shownHints;
     QString m_wheelSerial;

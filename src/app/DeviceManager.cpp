@@ -33,6 +33,7 @@
 #include "HardwareClaims.h"
 #include "IdSpaces.h"
 #include "InputController.h"
+#include "InputFocus.h"
 #include "InputHost.h"
 #include "KeyHintModel.h"
 #include "KeymapBackgrounds.h"
@@ -4341,6 +4342,7 @@ void DeviceManager::openMirror(Row& row)
         m_input->setTextInput(false);
     });
     connect(row.mirror, &MirrorWindow::playingChanged, this, &DeviceManager::foregroundChanged);
+    connect(row.mirror, &MirrorWindow::popupOpenChanged, this, &DeviceManager::foregroundChanged);
     connect(row.mirror, &MirrorWindow::phoneCursorChanged, this, [this, serial](const protocol::CursorState& cursor) {
         if (const int at = indexOf(serial); at >= 0) {
             phoneCursorChanged(m_rows[static_cast<std::size_t>(at)], cursor);
@@ -4518,6 +4520,7 @@ void DeviceManager::showGrid()
     });
     connect(grid, &GridWindow::closedByUser, this, &DeviceManager::closeGrid);
     connect(grid, &GridWindow::targetChosen, this, [this] { foregroundChanged(); });
+    connect(grid, &GridWindow::popupOpenChanged, this, &DeviceManager::foregroundChanged);
     connect(grid, &GridWindow::ownWindowWanted, this,
             [this](const QString& serial) { setGridSeparate(serial, true, true); });
     connect(grid, &GridWindow::backToGridWanted, this,
@@ -4815,7 +4818,7 @@ bool DeviceManager::aimAtGrid(const QString& serial)
     syncTouchRate(row);
     m_input->setTarget(serial, channelOf(row), static_cast<std::uintptr_t>(m_grid->winId()));
     syncInputProfile();
-    m_input->setFocused(!row.prompting);
+    m_input->setFocused(keysMayReach(row, true));
     applyKeymap();
     return true;
 }
@@ -5309,14 +5312,16 @@ void DeviceManager::aimAt(const QString& serial)
     }
     const Row& row = m_rows[static_cast<std::size_t>(index)];
     std::uintptr_t window = row.mirror != nullptr ? static_cast<std::uintptr_t>(row.mirror->winId()) : 0;
+    bool gridWindow = false;
     if (m_grid != nullptr && m_grid->holds(serial)) {
         window = static_cast<std::uintptr_t>(m_grid->winId());
+        gridWindow = true;
         m_input->setPictureArea(serial, m_grid->pictureShare(serial));
     }
     syncTouchRate(row);
     m_input->setTarget(serial, channelOf(row), window);
     syncInputProfile();
-    m_input->setFocused(platform::isInFront(window));
+    m_input->setFocused(platform::isInFront(window) && keysMayReach(row, gridWindow));
 }
 
 void DeviceManager::setKeymap(const QString& serial, bool on)
@@ -9894,6 +9899,13 @@ void DeviceManager::setKeyHints(bool shown)
     m_settings.setValue(QStringLiteral("keymap.hints"), shown);
 }
 
+bool DeviceManager::keysMayReach(const Row& row, bool gridWindow) const
+{
+    const bool popup = gridWindow ? (m_grid != nullptr && m_grid->popupOpen())
+                                  : (row.mirror != nullptr && row.mirror->popupOpen());
+    return inputFocused(row.prompting, popup);
+}
+
 void DeviceManager::foregroundChanged()
 {
     int front = -1;
@@ -9925,7 +9937,7 @@ void DeviceManager::foregroundChanged()
     const Row& row = m_rows[static_cast<std::size_t>(front)];
     m_input->setTarget(row.serial, channelOf(row), static_cast<std::uintptr_t>(row.mirror->winId()));
     syncInputProfile();
-    m_input->setFocused(!row.prompting);
+    m_input->setFocused(keysMayReach(row, false));
     if (row.inputBox.typingWanted()) {
         m_input->setTextInput(true);
     }
