@@ -514,7 +514,7 @@ Item {
 
         Item {
             width: parent.width
-            height: visible ? inUseBar.height + Theme.space.lg : 0
+            height: page.mirrors.length > 0 ? inUseBar.height + Theme.space.lg : 0
             visible: page.mirrors.length > 0
 
             Card {
@@ -1173,7 +1173,7 @@ Item {
                                         Text {
                                             id: cardName
 
-                                            width: Math.min(implicitWidth, parent.width - (cardSuffix.visible
+                                            width: Math.min(implicitWidth, parent.width - (cardSuffix.text !== ""
                                                                                            ? cardSuffix.implicitWidth + parent.spacing : 0))
                                             textFormat: Text.PlainText
                                             text: card.modelData.name

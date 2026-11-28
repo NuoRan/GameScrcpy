@@ -305,10 +305,10 @@ Item {
 
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.top: alert.visible ? alert.bottom : pathBar.bottom
-            anchors.bottom: transfersPanel.visible ? transfersPanel.top : parent.bottom
+            anchors.top: PhoneFiles.problem !== "" ? alert.bottom : pathBar.bottom
+            anchors.bottom: PhoneFiles.transferCount > 0 ? transfersPanel.top : parent.bottom
             anchors.topMargin: Theme.space.md - Theme.space.xxs
-            anchors.bottomMargin: transfersPanel.visible ? Theme.space.md - Theme.space.xxs : 0
+            anchors.bottomMargin: PhoneFiles.transferCount > 0 ? Theme.space.md - Theme.space.xxs : 0
 
             FileColumns {
                 id: columns

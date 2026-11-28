@@ -434,7 +434,7 @@ Card {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, line.width - (problemText.visible ? problemText.width + info.width + 2 * line.spacing : 0))
+            width: Math.min(implicitWidth, line.width - (card.unavailableFeatures.length > 0 ? problemText.width + info.width + 2 * line.spacing : 0))
             visible: text !== ""
             textFormat: Text.PlainText
             text: card.shownSummary + (card.unavailableFeatures.length > 0 && card.shownSummary !== "" ? " ·" : "")
