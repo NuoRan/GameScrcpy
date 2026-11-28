@@ -951,8 +951,8 @@ Item {
         id: contents
 
         objectName: "contentsSheet"
-        width: Math.min(Theme.size.tourContents, parent.width - 2 * Theme.space.lg)
-        height: Math.min(contents.implicitHeight, parent.height - 2 * Theme.space.lg)
+        width: parent ? Math.min(Theme.size.tourContents, parent.width - 2 * Theme.space.lg) : Theme.size.tourContents
+        height: parent ? Math.min(contents.implicitHeight, parent.height - 2 * Theme.space.lg) : contents.implicitHeight
         title: qsTr("Tours")
         iconName: "play"
         tone: "accent"
