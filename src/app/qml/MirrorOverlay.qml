@@ -2638,6 +2638,8 @@ Item {
         }
 
         Rectangle {
+            id: miniActions
+
             objectName: "miniActions"
             anchors.right: parent.right
             anchors.top: parent.top
@@ -2648,13 +2650,20 @@ Item {
             color: Theme.glass.capsule
             border.width: Theme.size.stroke
             border.color: Theme.colors.strokeDefault
-            opacity: miniHover.hovered ? 1 : 0
-            visible: opacity > 0
+            activeFocusOnTab: true
+            readonly property bool shown: miniHover.hovered || miniActions.activeFocus || miniRestore.activeFocus
+                                          || miniClose.activeFocus
+            opacity: shown ? 1 : 0
 
             Behavior on opacity {
                 NumberAnimation {
                     duration: Theme.motion.fast
                 }
+            }
+
+            FocusRing {
+                visible: miniActions.activeFocus
+                baseRadius: miniActions.radius
             }
 
             Shadows {
@@ -2670,19 +2679,25 @@ Item {
                 anchors.centerIn: parent
 
                 ToolbarButton {
+                    id: miniRestore
+
                     objectName: "miniRestore"
                     capsule: true
                     showText: true
                     iconName: "max"
                     text: qsTr("Restore")
+                    enabled: miniActions.shown
                     onClicked: miniCommand.trigger()
                 }
 
                 ToolbarButton {
+                    id: miniClose
+
                     objectName: "miniClose"
                     capsule: true
                     iconName: "x"
                     text: qsTr("Close")
+                    enabled: miniActions.shown
                     onClicked: overlay.Window.window.close()
                 }
             }
