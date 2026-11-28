@@ -1,6 +1,7 @@
 #include "GridWindow.h"
 
 #include "MirrorInputItem.h"
+#include "PopupWatch.h"
 #include "WindowFit.h"
 
 #include <gs/platform/Cursor.h>
@@ -87,6 +88,7 @@ void GridWindow::attachOverlay(QQmlEngine& engine)
     overlay->setZ(kOverlayZ);
     overlay->setSize(size());
     m_overlay = overlay;
+    watchPopup(*overlay);
     const auto metric = [overlay](const char* name, double fallback) {
         const QVariant value = overlay->property(name);
         return value.isValid() ? value.toDouble() : fallback;
@@ -478,7 +480,12 @@ bool GridWindow::routePress(const QMouseEvent& mouse, bool doubleClickEvent)
 
 bool GridWindow::popupOpen() const
 {
-    return m_overlay != nullptr && m_overlay->property("popupOpen").toBool();
+    return m_popup.open();
+}
+
+void GridWindow::watchPopup(QObject& overlay)
+{
+    m_popup.watch(&overlay, this, [this] { emit popupOpenChanged(); });
 }
 
 bool GridWindow::overlayTakes(QPointF at) const

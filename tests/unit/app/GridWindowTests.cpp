@@ -8,6 +8,8 @@
 
 #include <QCoreApplication>
 #include <QObject>
+#include <QQmlComponent>
+#include <QQmlEngine>
 #include <QQuickItem>
 #include <QRectF>
 #include <QSize>
@@ -196,4 +198,57 @@ TEST_CASE("R12: fitting the grid twice gives the same window, and a cell that co
     grid.fitGrid();
     QCoreApplication::processEvents();
     CHECK(grid.size() == fitted);
+}
+
+TEST_CASE("R12: a grid overlay that opens a popup says so, and one that carries no such member stays closed")
+{
+    const auto graphics = GraphicsDevice::create();
+    REQUIRE(graphics);
+    GridWindow grid(*graphics);
+
+    QQmlEngine engine;
+    QQmlComponent silentComponent(&engine);
+    silentComponent.setData("import QtQuick\nItem {}\n", QUrl());
+    std::unique_ptr<QObject> silent(silentComponent.create());
+    REQUIRE_MESSAGE(silent != nullptr, silentComponent.errorString().toStdString());
+
+    int told = 0;
+    QObject::connect(&grid, &GridWindow::popupOpenChanged, [&told] { ++told; });
+    grid.watchPopup(*silent);
+    CHECK_FALSE(grid.popupOpen());
+    CHECK(told == 0);
+
+    QQmlComponent overlayComponent(&engine);
+    overlayComponent.setData("import QtQuick\nItem { property bool popupOpen: false }\n", QUrl());
+    std::unique_ptr<QObject> overlay(overlayComponent.create());
+    REQUIRE_MESSAGE(overlay != nullptr, overlayComponent.errorString().toStdString());
+
+    grid.watchPopup(*overlay);
+    CHECK_FALSE(grid.popupOpen());
+
+    overlay->setProperty("popupOpen", true);
+    CHECK(grid.popupOpen());
+
+    grid.watchPopup(*silent);
+    CHECK_FALSE(grid.popupOpen());
+}
+
+TEST_CASE("R12: an overlay whose popup member changes by itself tells the grid, which forwards it once per change")
+{
+    const auto graphics = GraphicsDevice::create();
+    REQUIRE(graphics);
+    GridWindow grid(*graphics);
+
+    QQmlEngine engine;
+    QQmlComponent component(&engine);
+    component.setData("import QtQuick\nItem { property bool popupOpen: false }\n", QUrl());
+    std::unique_ptr<QObject> overlay(component.create());
+    REQUIRE_MESSAGE(overlay != nullptr, component.errorString().toStdString());
+    grid.watchPopup(*overlay);
+
+    std::vector<bool> told;
+    QObject::connect(&grid, &GridWindow::popupOpenChanged, [&grid, &told] { told.push_back(grid.popupOpen()); });
+    overlay->setProperty("popupOpen", true);
+    overlay->setProperty("popupOpen", false);
+    CHECK(told == std::vector<bool>{true, false});
 }
