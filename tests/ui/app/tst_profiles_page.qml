@@ -41,6 +41,7 @@ Item {
         }
 
         function test_R12_theInUseBarShowsWhileAPhoneIsMirrored() {
+            ProfileLibrary.entries = [{ id: "racing", name: "Racing", app: "", error: "", controls: 3, readOnly: false, userEdits: 0, origin: "mine", modified: new Date() }]
             DeviceManager.mirrors = [{ serial: "A1", name: "Pixel 8", profileName: "Racing", profileId: "racing" }]
             test.page = test.makePage()
             const bar = findChild(test.page, "profilesInUse")

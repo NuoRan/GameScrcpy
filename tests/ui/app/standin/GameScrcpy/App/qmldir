@@ -49,3 +49,5 @@ AdbConsole 1.0 AdbConsole.qml
 singleton HelpLibrary 1.0 HelpLibrary.qml
 singleton Trash 1.0 Trash.qml
 singleton WirelessController 1.0 WirelessController.qml
+singleton Converters 1.0 Converters.qml
+singleton ProfileExport 1.0 ProfileExport.qml

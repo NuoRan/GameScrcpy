@@ -10,6 +10,7 @@ QtObject {
     readonly property ListModel items: ListModel {}
 
     signal restored(string path)
+    signal changed()
 
     function restore(id) {
         calls = calls.concat([{ call: "restore", id: id }])
