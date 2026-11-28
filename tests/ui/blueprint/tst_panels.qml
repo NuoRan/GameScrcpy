@@ -146,6 +146,17 @@ Item {
         search: query => mock.find(query)
     }
 
+    MouseArea {
+        objectName: "findBarPressBelow"
+
+        x: 900
+        y: 1250
+        width: 200
+        height: 100
+        property int presses: 0
+        onClicked: ++presses
+    }
+
     BlueprintResults {
         id: results
     }
@@ -1550,6 +1561,21 @@ Item {
             mouseClick(sidebar, Theme.space.x3, Theme.size.bpSection / 2)
             tryVerify(() => !findBar.visible)
             compare(field.text, "find")
+        }
+
+        function test_R12_theFindBarClosesOnAPressOutsideAndThePressDoesNotReachBelow() {
+            const below = findChild(root, "findBarPressBelow")
+            verify(below !== null)
+            below.presses = 0
+            findBar.open()
+            tryVerify(() => findBar.visible)
+            const field = findChild(findBar, "bpFindField")
+            tryVerify(() => field.activeFocus)
+            field.text = "find"
+            tryVerify(() => findBar.results.length > 0)
+            mouseClick(below, below.width / 2, below.height / 2)
+            tryVerify(() => !findBar.visible)
+            compare(below.presses, 0)
         }
 
         function test_R12_theFindBarReopensWithTheSameWord() {

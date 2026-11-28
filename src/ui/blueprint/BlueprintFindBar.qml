@@ -11,7 +11,6 @@ T.Popup {
     readonly property PopupFollower follower: PopupFollower {
         target: bar
         dismissible: true
-        holdsInput: true
     }
 
     property var search: null
@@ -27,6 +26,8 @@ T.Popup {
     width: Theme.size.bpFind
     padding: Theme.size.menuPadding
     focus: true
+    modal: !bar.follower.passesInput
+    dim: false
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
     implicitHeight: column.implicitHeight + topPadding + bottomPadding
 
