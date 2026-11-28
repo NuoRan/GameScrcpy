@@ -5,8 +5,14 @@ import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 
-Item {
+T.Popup {
     id: bar
+
+    readonly property PopupFollower follower: PopupFollower {
+        target: bar
+        dismissible: true
+        holdsInput: true
+    }
 
     property var search: null
     property var results: []
@@ -16,26 +22,26 @@ Item {
 
     signal nodeChosen(string node)
     signal allRequested()
-    signal closed()
 
     objectName: "bpFindBar"
     width: Theme.size.bpFind
-    implicitHeight: column.implicitHeight + 2 * Theme.size.menuPadding
+    padding: Theme.size.menuPadding
+    focus: true
+    closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+    implicitHeight: column.implicitHeight + topPadding + bottomPadding
 
-    Accessible.role: Accessible.Pane
-    Accessible.name: qsTr("Find in the blueprint")
-
-    onVisibleChanged: {
-        if (visible)
-            bar.focusField()
-    }
-
-    function open() {
+    onOpened: {
+        bar.refresh()
         bar.focusField()
     }
 
+    onClosed: {
+        bar.results = []
+        bar.current = -1
+    }
+
     function focusField() {
-        if (!bar.visible)
+        if (!bar.opened)
             return
         field.forceActiveFocus(Qt.ShortcutFocusReason)
         field.selectAll()
@@ -62,16 +68,10 @@ Item {
                + escape(text.substring(at, at + query.length)) + "</font>" + escape(text.substring(at + query.length))
     }
 
-    PopupSurface {
-        anchors.fill: parent
-    }
+    background: PopupSurface {}
 
-    Column {
+    contentItem: Column {
         id: column
-
-        x: Theme.size.menuPadding
-        y: Theme.size.menuPadding
-        width: bar.width - 2 * x
 
         Row {
             width: column.width
@@ -95,7 +95,6 @@ Item {
                 Keys.onUpPressed: bar.current = Math.max(bar.results.length > 0 ? 0 : -1, bar.current - 1)
                 Keys.onReturnPressed: bar.choose(bar.current)
                 Keys.onEnterPressed: bar.choose(bar.current)
-                Keys.onEscapePressed: bar.closed()
             }
 
             Button {
@@ -109,7 +108,7 @@ Item {
                 description: qsTr("Close")
                 toolTip: description
                 focusPolicy: Qt.NoFocus
-                onClicked: bar.closed()
+                onClicked: bar.close()
             }
         }
 
@@ -245,29 +244,16 @@ Item {
                 font: Theme.type.cap.font
             }
 
-            Text {
+            Button {
                 objectName: "bpFindAll"
+
                 anchors.right: parent.right
-                anchors.rightMargin: Theme.size.menuItemPadding
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: Theme.space.xxs
-                textFormat: Text.PlainText
+                anchors.rightMargin: Theme.size.menuItemPadding - Theme.size.buttonPaddingTiny
+                anchors.verticalCenter: parent.verticalCenter
+                tiny: true
+                tone: "ghost"
                 text: qsTr("Find in all blueprints")
-                color: Theme.colors.accentText
-                font: allHover.hovered ? Theme.type.capMedium.font : Theme.type.cap.font
-                Accessible.role: Accessible.Button
-                Accessible.name: text
-                Accessible.onPressAction: bar.allRequested()
-
-                HoverHandler {
-                    id: allHover
-
-                    cursorShape: Qt.PointingHandCursor
-                }
-
-                TapHandler {
-                    onTapped: bar.allRequested()
-                }
+                onClicked: bar.allRequested()
             }
         }
     }

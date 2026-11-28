@@ -408,6 +408,13 @@ FocusScope {
                 hint = null
                 picker.close()
                 choiceMenu.close()
+                nodeMenu.close()
+                wireMenu.close()
+                stateMenu.close()
+                machineMenu.close()
+                commentMenu.close()
+                pinMenu.close()
+                variableMenu.close()
                 nodeRows.clear()
                 wireRows.clear()
                 commentRows.clear()

@@ -143,7 +143,6 @@ Item {
 
         x: 520
         y: 900
-        visible: true
         search: query => mock.find(query)
     }
 
@@ -318,6 +317,7 @@ Item {
             const field = findChild(findBar, "bpFindField")
             if (field !== null)
                 field.text = ""
+            findBar.close()
             results.close()
             waitForPolish(sidebar)
         }
@@ -523,11 +523,11 @@ Item {
 
         function test_r10_showingTheFindBarFocusesItsField() {
             const field = findChild(findBar, "bpFindField")
-            findBar.visible = false
-            wait(0)
-            findBar.visible = true
+            findBar.open()
+            tryVerify(() => findBar.visible)
             tryVerify(() => field.activeFocus)
-            findBar.visible = true
+            findBar.close()
+            tryVerify(() => !findBar.visible)
         }
 
         function test_r10_otherPageTabsAreOnlyOpened() {
@@ -1103,7 +1103,8 @@ Item {
         }
 
         function test_theFindBarSearchesAndChooses() {
-            findBar.focusField()
+            findBar.open()
+            tryVerify(() => findBar.visible)
             const field = findChild(findBar, "bpFindField")
             tryVerify(() => field.activeFocus)
             field.text = "find"
@@ -1117,13 +1118,19 @@ Item {
         }
 
         function test_theFindBarSaysWhenNothingMatchesAndClosesOnEscape() {
-            findBar.focusField()
+            findBar.open()
+            tryVerify(() => findBar.visible)
             const field = findChild(findBar, "bpFindField")
             tryVerify(() => field.activeFocus)
             field.text = "zzzz"
             tryVerify(() => findBar.results.length === 0)
             verify(findChild(findBar, "bpFindEmpty").visible)
             keyClick(Qt.Key_Escape)
+            compare(field.text, "")
+            verify(findBar.visible)
+            compare(closedFinds.count, 0)
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !findBar.visible)
             compare(closedFinds.count, 1)
         }
 
@@ -1389,26 +1396,23 @@ Item {
             const field = findChild(findBar, "bpFindField")
             const other = findChild(sidebar, "bpItem_controls_control:fire")
             verify(other !== null)
-            findBar.visible = false
-            wait(0)
             other.forceActiveFocus()
             verify(other.activeFocus)
-            findBar.open()
+            findBar.close()
+            verify(!findBar.visible)
             verify(other.activeFocus)
-            findBar.visible = true
             findBar.open()
             tryVerify(() => field.activeFocus)
-            findBar.visible = false
-            verify(!field.visible)
-            compare(field.selectedText, "")
-            findBar.visible = true
-            wait(0)
-            verify(field.activeFocus)
-            field.text = ""
+            findBar.close()
+            tryVerify(() => !findBar.visible)
+            tryVerify(() => other.activeFocus)
         }
 
         function test_theFindBarOffersEveryBlueprintOfTheProfile() {
+            findBar.open()
+            tryVerify(() => findBar.visible)
             const field = findChild(findBar, "bpFindField")
+            tryVerify(() => field.activeFocus)
             field.text = "find"
             tryVerify(() => findBar.results.length > 0)
             compare(findChild(findBar, "bpFindCount").text, findBar.results.length + " result(s)")
@@ -1423,6 +1427,52 @@ Item {
             compare(asked.length, 1)
             field.text = ""
             verify(!all.visible)
+        }
+
+        function test_R12_theFindBarDismissesOnOutsideClick() {
+            findBar.open()
+            tryVerify(() => findBar.visible)
+            const field = findChild(findBar, "bpFindField")
+            tryVerify(() => field.activeFocus)
+            field.text = "find"
+            tryVerify(() => findBar.results.length > 0)
+            mouseClick(sidebar, Theme.space.x3, Theme.size.bpSection / 2)
+            tryVerify(() => !findBar.visible)
+            compare(field.text, "find")
+        }
+
+        function test_R12_theFindBarReopensWithTheSameWord() {
+            findBar.open()
+            tryVerify(() => findBar.visible)
+            const field = findChild(findBar, "bpFindField")
+            tryVerify(() => field.activeFocus)
+            field.text = "find"
+            tryVerify(() => findBar.results.length > 0)
+            findBar.close()
+            tryVerify(() => !findBar.visible)
+            compare(field.text, "find")
+            findBar.open()
+            tryVerify(() => field.activeFocus)
+            compare(field.selectedText, "find")
+            tryVerify(() => findBar.results.length > 0)
+        }
+
+        function test_R12_findInAllBlueprintsIsATabbableButton() {
+            findBar.open()
+            tryVerify(() => findBar.visible)
+            const field = findChild(findBar, "bpFindField")
+            tryVerify(() => field.activeFocus)
+            field.text = "find"
+            tryVerify(() => findBar.results.length > 0)
+            keyClick(Qt.Key_Tab)
+            const all = findChild(findBar, "bpFindAll")
+            tryVerify(() => all.activeFocus)
+            const asked = []
+            const listen = () => asked.push(true)
+            findBar.allRequested.connect(listen)
+            keyClick(Qt.Key_Return)
+            findBar.allRequested.disconnect(listen)
+            compare(asked.length, 1)
         }
 
         function test_theReferencePanelSearchesEveryFileAndNamesTheFile() {

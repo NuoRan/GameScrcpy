@@ -22,7 +22,6 @@ Item {
     property var pendingJump: null
     property bool focusWaiting: false
     property int closing: -1
-    property bool finding: false
     property string timelineKey: ""
     property var keymapHints: []
     readonly property string selectionText: {
@@ -531,13 +530,16 @@ Item {
     }
 
     function openFind() {
-        view.finding = true
+        const at = canvas.mapToItem(view, canvas.width, tabStrip.height + Theme.space.md)
+        findBar.x = Math.max(Theme.space.sm, Math.min(view.width - findBar.width - Theme.space.sm,
+                                                     at.x - Theme.space.md - findBar.width))
+        findBar.y = Math.max(Theme.space.sm, Math.min(view.height - findBar.height - Theme.space.sm, at.y))
         findBar.open()
+        findBar.focusField()
     }
 
     function closeFind() {
-        view.finding = false
-        blueprintCanvas.forceActiveFocus(Qt.OtherFocusReason)
+        findBar.close()
     }
 
     function showResults() {
@@ -752,7 +754,7 @@ Item {
     }
 
     onCodeColorsChanged: view.bench.setColors(view.codeColors)
-    onBlueprintDocumentChanged: view.finding = false
+    onBlueprintDocumentChanged: view.closeFind()
     onVisibleChanged: {
         if (view.visible)
             view.focusCurrent()
@@ -1830,19 +1832,12 @@ Item {
     BlueprintFindBar {
         id: findBar
 
-        anchors.top: canvas.top
-        anchors.right: canvas.right
-        anchors.topMargin: tabStrip.height + Theme.space.md
-        anchors.rightMargin: Theme.space.md
-        visible: view.finding
-        z: 2
         search: query => blueprintModel.find(query)
         onNodeChosen: node => view.goToNode(node)
         onAllRequested: {
             view.closeFind()
             view.openProfileFind()
         }
-        onClosed: view.closeFind()
     }
 
     BlueprintModel {
@@ -2079,6 +2074,10 @@ Item {
     Connections {
         target: blueprintModel
 
+        function onPageChanged() {
+            view.closeFind()
+        }
+
         function onVariableEditorChanged() {
             const open = Object.keys(blueprintModel.variableEditor ?? ({})).length > 0
             const editor = variableContent.item as VariableEditor
@@ -2107,7 +2106,7 @@ Item {
         view.pendingJump = null
         view.focusWaiting = false
         view.closing = -1
-        view.finding = false
+        view.closeFind()
         view.timelineKey = ""
         view.adopt()
     }
