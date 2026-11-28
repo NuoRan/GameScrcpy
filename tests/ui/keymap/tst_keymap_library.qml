@@ -190,10 +190,13 @@ Item {
         }
 
         function test_R12_theEditingSurfaceFollowsTheCard() {
+            const picture = test.editor.picture
             const card = Qt.rect(test.editor.view.x + 12, test.editor.view.y + 9,
                                  Math.max(1, test.editor.view.width - 24),
                                  Math.max(1, test.editor.view.height - 18))
             try {
+                test.editor.picture = Qt.rect(test.editor.view.x, test.editor.view.y,
+                                              test.editor.view.width, test.editor.view.height)
                 test.editor.card = card
                 compare(test.editor.zoomView.x, card.x)
                 compare(test.editor.zoomView.y, card.y)
@@ -216,6 +219,7 @@ Item {
                 verify(spot.y >= 0 && spot.y <= viewport.height)
             } finally {
                 test.editor.card = Qt.rect(0, 0, 0, 0)
+                test.editor.picture = picture
             }
         }
 
