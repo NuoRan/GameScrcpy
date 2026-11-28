@@ -2625,7 +2625,7 @@ Item {
         height: Math.max(0, parent.height - y)
         asynchronous: true
         active: keymapEditor.logicShown
-        visible: keymapEditor.logicShown
+        visible: keymapEditor.logicShown && status === Loader.Ready
 
         sourceComponent: LogicView {
             objectName: "logicView"

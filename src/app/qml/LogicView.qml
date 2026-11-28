@@ -1782,6 +1782,8 @@ Item {
         }
 
         DebugBar {
+            id: debugBar
+
             objectName: "logicDebugBar"
             anchors.horizontalCenter: blueprintCanvas.horizontalCenter
             anchors.top: blueprintCanvas.top
@@ -1804,11 +1806,11 @@ Item {
 
             objectName: "logicDebugLists"
             anchors.right: parent.right
-            anchors.top: tabStrip.bottom
+            anchors.top: debugBar.bottom
             anchors.rightMargin: Theme.space.md
-            anchors.topMargin: Theme.space.md
+            anchors.topMargin: Theme.space.sm
             width: Theme.size.debugLists
-            height: Math.min(implicitHeight, Math.max(0, parent.height - tabStrip.height - 2 * Theme.space.md))
+            height: Math.min(implicitHeight, Math.max(0, parent.height - debugBar.y - debugBar.height - Theme.space.sm - Theme.space.md))
             visible: view.bench.debugging && view.blueprint && blueprintCanvas.visible
             breakpoints: blueprintModel.breakpointRows
             watches: blueprintModel.watches
@@ -2006,14 +2008,15 @@ Item {
         id: variablePopup
 
         readonly property bool creating: (blueprintModel.variableEditor.key ?? "") === ""
+        property point spot: Qt.point(0, 0)
 
         objectName: "bpVariablePopup"
         parent: T.Overlay.overlay
         x: variablePopup.creating && parent
-           ? Math.min(blueprintSidebar.addSpot.x, parent.width - width - Theme.space.sm)
+           ? Math.min(variablePopup.spot.x, parent.width - width - Theme.space.sm)
            : parent ? (parent.width - width) / 2 : 0
         y: variablePopup.creating && parent
-           ? Math.max(Theme.space.sm, Math.min(blueprintSidebar.addSpot.y, parent.height - height - Theme.space.sm))
+           ? Math.max(Theme.space.sm, Math.min(variablePopup.spot.y, parent.height - height - Theme.space.sm))
            : parent ? (parent.height - height) / 2 : 0
         implicitWidth: implicitContentWidth + leftPadding + rightPadding
         implicitHeight: implicitContentHeight + topPadding + bottomPadding
@@ -2085,6 +2088,7 @@ Item {
             if (editor !== null)
                 editor.problem = ""
             if (open && !variablePopup.opened) {
+                variablePopup.spot = blueprintSidebar.anchorOf("vars")
                 variablePopup.editorWanted = true
                 variablePopup.open()
             } else if (!open && variablePopup.opened) {

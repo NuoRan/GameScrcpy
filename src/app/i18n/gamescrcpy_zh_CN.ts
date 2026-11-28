@@ -6937,7 +6937,7 @@
     </message>
     <message>
         <source>Graphs</source>
-        <translation>图</translation>
+        <translation>图表</translation>
     </message>
     <message>
         <source>Files</source>
@@ -7671,7 +7671,7 @@
     </message>
     <message>
         <source>New variable</source>
-        <translation>新建变量</translation>
+        <translation>新变量</translation>
     </message>
     <message>
         <source>Type</source>
@@ -10355,7 +10355,7 @@
     </message>
     <message>
         <source>Back to now</source>
-        <translation>回到现在</translation>
+        <translation>回到当前</translation>
     </message>
     <message>
         <source>Keep this part</source>
@@ -30541,7 +30541,7 @@
     <name>VariableEditor</name>
     <message>
         <source>New variable</source>
-        <translation>新建变量</translation>
+        <translation>新变量</translation>
     </message>
     <message>
         <source>Variable</source>
