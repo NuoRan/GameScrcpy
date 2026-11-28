@@ -9,6 +9,10 @@ import GameScrcpy.App
 T.Popup {
     id: popup
 
+    readonly property PopupFollower follower: PopupFollower {
+        target: popup
+    }
+
     property var entry: null
 
     function drawn(): bool {

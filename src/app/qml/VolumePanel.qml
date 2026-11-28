@@ -10,6 +10,10 @@ import GameScrcpy.App
 T.Popup {
     id: panel
 
+    readonly property PopupFollower follower: PopupFollower {
+        target: panel
+    }
+
     required property CommandState muteCommand
     property real volume: 1
     readonly property bool muted: muteCommand.checked

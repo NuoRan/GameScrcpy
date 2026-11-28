@@ -17,6 +17,8 @@ qt_add_qml_module(gs_ui_controls
         FrostSource.h
         MappedRect.cpp
         MappedRect.h
+        PopupFollower.cpp
+        PopupFollower.h
         SelectModel.cpp
         SelectModel.h
     QML_FILES

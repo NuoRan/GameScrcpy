@@ -384,6 +384,10 @@ Item {
     T.Popup {
         id: appPicker
 
+        readonly property PopupFollower follower: PopupFollower {
+            target: appPicker
+        }
+
         objectName: "batchAppPicker"
         parent: actions
         y: -height - Theme.space.xs

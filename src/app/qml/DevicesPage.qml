@@ -777,6 +777,9 @@ Item {
         id: addPanel
 
         readonly property WirelessSection wireless: addLoader.item as WirelessSection
+        readonly property PopupFollower follower: PopupFollower {
+            target: addPanel
+        }
 
         objectName: "addDevicePanel"
         x: page.width - Theme.size.addPanelRight - width

@@ -10,6 +10,10 @@ import GameScrcpy.App
 T.Popup {
     id: library
 
+    readonly property PopupFollower follower: PopupFollower {
+        target: library
+    }
+
     property var catalog: []
     property var groups: []
     property var chosen: []

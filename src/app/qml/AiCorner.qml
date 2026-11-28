@@ -197,7 +197,7 @@ Item {
         objectName: "aiCard"
         visible: opacity > 0
         opacity: card.wanted ? 1 : 0
-        scale: card.wanted ? 1 : Math.max(Theme.motion.bubbleScale, Theme.size.aiBubble / Math.max(1, card.width))
+        scale: card.wanted ? 1 : Math.max(Theme.motion.bubbleScale, Theme.size.aiBubble / Math.max(Theme.size.aiBubble, card.width))
         transformOrigin: Item.BottomRight
         width: Math.min(Theme.size.aiCard, corner.width - 2 * Theme.space.md)
         height: Math.min(Theme.size.aiCardHeight, corner.height - 2 * Theme.space.md)

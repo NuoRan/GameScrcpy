@@ -7,6 +7,9 @@ T.Menu {
 
     property string iconName
     property bool keyboardOpened: false
+    readonly property PopupFollower follower: PopupFollower {
+        target: control
+    }
     readonly property int firstEnabledIndex: {
         for (let index = 0; index < control.count; ++index) {
             const item = control.itemAt(index)

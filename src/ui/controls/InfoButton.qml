@@ -87,6 +87,10 @@ T.AbstractButton {
     T.Popup {
         id: bubble
 
+        readonly property PopupFollower follower: PopupFollower {
+            target: bubble
+        }
+
         objectName: "bubble"
         x: 0
         y: control.height + Theme.space.md

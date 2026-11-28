@@ -9,6 +9,10 @@ import GameScrcpy.Controls
 T.Popup {
     id: panel
 
+    readonly property PopupFollower follower: PopupFollower {
+        target: panel
+    }
+
     property var results: []
     property int current: -1
     property bool keyed: false

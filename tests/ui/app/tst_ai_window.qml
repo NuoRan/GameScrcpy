@@ -41,6 +41,12 @@ Item {
         }
     }
 
+    Component {
+        id: cornerMaker
+
+        Source.AiCorner {}
+    }
+
     TestCase {
         id: test
 
@@ -337,6 +343,20 @@ Item {
             undo.actionTriggered()
             compare(AiChats.calls.filter(call => call.call === "undoClearAll")[0].undo, "chats-1")
             undo.close()
+        }
+
+        function test_R12_aClosedCardThatHasNoRoomYetIsNotBlownUp() {
+            const corner = cornerMaker.createObject(root, { width: 0, height: 0 })
+            verify(corner !== null)
+            test.panel = corner
+            const card = findChild(corner, "aiCard")
+            verify(card !== null)
+            verify(!card.wanted)
+            verify(card.scale <= 1)
+            corner.width = root.width
+            corner.height = root.height
+            verify(card.width > Theme.size.aiBubble)
+            tryCompare(card, "scale", Math.max(Theme.motion.bubbleScale, Theme.size.aiBubble / card.width))
         }
     }
 }

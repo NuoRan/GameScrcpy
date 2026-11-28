@@ -146,6 +146,10 @@ T.AbstractButton {
     T.Popup {
         id: choices
 
+        readonly property PopupFollower follower: PopupFollower {
+            target: choices
+        }
+
         objectName: "aiModelChoices"
         y: -height - Theme.space.xs
         width: Theme.size.aiModelPicker
