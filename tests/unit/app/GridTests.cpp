@@ -578,7 +578,7 @@ TEST_CASE("R12: a separate cell reports no double click action, header included"
     const QPointF a = middleOf(cells, u"A"_s);
     CHECK(cells.press(a, Qt::LeftButton, false).action == GridCells::Action::None);
     CHECK(cells.release(a).action == GridCells::Action::Select);
-    CHECK(cells.press(a, Qt::LeftButton, true).action == GridCells::OwnWindow);
+    CHECK(cells.press(a, Qt::LeftButton, true).action == GridCells::Action::OwnWindow);
     REQUIRE(cells.setSeparate(u"A"_s, true));
     CHECK(cells.press(a, Qt::LeftButton, true).action == GridCells::Action::None);
     CHECK(cells.press(headerOf(cells, u"A"_s), Qt::LeftButton, true).action == GridCells::Action::None);
