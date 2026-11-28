@@ -22,6 +22,8 @@
 #include <doctest/doctest.h>
 
 #include <QByteArray>
+#include <QCoreApplication>
+#include <QFile>
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -30,20 +32,24 @@
 #include <QString>
 #include <QStringList>
 #include <QTemporaryDir>
+#include <QTranslator>
 #include <QVariant>
 #include <QVariantList>
 #include <QVariantMap>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -227,6 +233,40 @@ bool within(double actual, double expected)
     return std::abs(actual - expected) < kTolerance;
 }
 
+class Application
+{
+public:
+    Application()
+    {
+        if (QCoreApplication::instance() == nullptr) {
+            m_app = std::make_unique<QCoreApplication>(m_argc, m_argv.data());
+        }
+    }
+
+private:
+    int m_argc = 1;
+    char m_name[6] = "tests";
+    std::array<char*, 2> m_argv{m_name, nullptr};
+    std::unique_ptr<QCoreApplication> m_app;
+};
+
+class MarkingTranslator final : public QTranslator
+{
+public:
+    MarkingTranslator() { QCoreApplication::installTranslator(this); }
+    ~MarkingTranslator() override { QCoreApplication::removeTranslator(this); }
+
+    [[nodiscard]] bool isEmpty() const override { return false; }
+
+    [[nodiscard]] QString translate(const char* context, const char* sourceText, const char*, int) const override
+    {
+        if (std::string_view(context) != "TaskLibrary") {
+            return {};
+        }
+        return QStringLiteral("T:") + QString::fromUtf8(sourceText);
+    }
+};
+
 }
 
 TEST_CASE("ADR-0105: the examples shelf lists the four example tasks with their titles, descriptions and settings, "
@@ -287,6 +327,7 @@ TEST_CASE("ADR-0105: the examples shelf lists the four example tasks with their 
     CHECK(wait->params[4].name == QStringLiteral("atY"));
     REQUIRE(wait->params[4].max.has_value());
     CHECK(*wait->params[4].max == 100.0);
+    CHECK(wait->paramHints.empty());
 
     const TaskExample* order = library.findExample(QStringLiteral("examples/tap-in-order"));
     REQUIRE(order != nullptr);
@@ -297,7 +338,7 @@ TEST_CASE("ADR-0105: the examples shelf lists the four example tasks with their 
     CHECK(order->params[2].value.toDouble() == 1.0);
     CHECK(order->steps.size() == 3);
     CHECK(order->materials.isEmpty());
-    CHECK(order->paramHints.size() == 3);
+    CHECK(order->paramHints.empty());
 
     const TaskExample* checkIn = library.findExample(QStringLiteral("examples/daily-check-in"));
     REQUIRE(checkIn != nullptr);
@@ -312,7 +353,7 @@ TEST_CASE("ADR-0105: the examples shelf lists the four example tasks with their 
     CHECK(checkIn->steps.size() == 4);
     REQUIRE(checkIn->materials.size() == 2);
     CHECK(checkIn->materials.front().contains(QStringLiteral("check-in.png")));
-    CHECK(checkIn->paramHints.size() == 4);
+    CHECK(checkIn->paramHints.empty());
 
     for (const TaskExample& example : library.exampleTasks()) {
         const std::string id = example.id.toStdString();
@@ -685,5 +726,66 @@ TEST_CASE("R10: each example task is a blueprint that loads, validates and keeps
             CHECK(problem.severity == gs::bp::Severity::Warning);
         }
         CHECK(problems.empty());
+    }
+}
+
+TEST_CASE("R12: the steps and picture notes of the example tasks are translated")
+{
+    Application application;
+    MarkingTranslator translator;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    TaskLibrary library(pathOf(root));
+    library.setExamplesFolder(exampleTasks());
+    const std::vector<TaskExample>& examples = library.exampleTasks();
+    REQUIRE(examples.size() == 4);
+    for (const TaskExample& example : examples) {
+        CAPTURE(example.id);
+        REQUIRE_FALSE(example.steps.isEmpty());
+        for (const QString& step : example.steps) {
+            CAPTURE(step);
+            CHECK(step.startsWith(QStringLiteral("T:")));
+        }
+        for (const QString& material : example.materials) {
+            CAPTURE(material);
+            CHECK(material.startsWith(QStringLiteral("T:")));
+        }
+    }
+    const QVariantList shelf = library.examples();
+    REQUIRE(shelf.size() == 4);
+    for (const QVariant& each : shelf) {
+        const QVariantMap shown = each.toMap();
+        CAPTURE(shown.value(QStringLiteral("id")).toString());
+        for (const QString& step : shown.value(QStringLiteral("steps")).toStringList()) {
+            CAPTURE(step);
+            CHECK(step.startsWith(QStringLiteral("T:")));
+        }
+        for (const QString& material : shown.value(QStringLiteral("materials")).toStringList()) {
+            CAPTURE(material);
+            CHECK(material.startsWith(QStringLiteral("T:")));
+        }
+    }
+}
+
+TEST_CASE("R12: every step and picture note the example tasks show is in the one table that translates them")
+{
+    const char* const folders[] = {"find-and-tap", "wait-then-tap", "tap-in-order", "daily-check-in"};
+    for (const char* folder : folders) {
+        CAPTURE(folder);
+        QFile file(QString::fromStdWString((exampleTasks() / folder / "task.json").wstring()));
+        REQUIRE(file.open(QIODevice::ReadOnly));
+        const QJsonObject about =
+            QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("about")).toObject();
+        const QJsonArray steps = about.value(QStringLiteral("steps")).toArray();
+        const QJsonArray materials = about.value(QStringLiteral("materials")).toArray();
+        REQUIRE_FALSE(steps.isEmpty());
+        for (const QJsonValue& step : steps) {
+            CAPTURE(step.toString());
+            CHECK(gs::app::isExampleAboutText(step.toString()));
+        }
+        for (const QJsonValue& material : materials) {
+            CAPTURE(material.toString());
+            CHECK(gs::app::isExampleAboutText(material.toString()));
+        }
     }
 }

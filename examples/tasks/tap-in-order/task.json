@@ -12,11 +12,6 @@
             "Tap each place in turn, with a pause between taps",
             "Go round again as many times as you set"
         ],
-        "materials": [],
-        "params": {
-            "places": "Your places as x,y percentages of the picture, separated by semicolons.",
-            "gapMs": "How long to wait between taps.",
-            "times": "How many times to go round the list."
-        }
+        "materials": []
     }
 }
