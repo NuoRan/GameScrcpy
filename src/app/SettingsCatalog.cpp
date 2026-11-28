@@ -97,7 +97,7 @@ std::vector<SettingInfo> settingInfos()
             choices.append(toQString(choice));
         }
         const settings::Page page = entry.page == settings::Page::Assistant ? settings::Page::Ai : entry.page;
-   infos.push_back(SettingInfo{.path = toQString(entry.path),
+        infos.push_back(SettingInfo{.path = toQString(entry.path),
                                     .section = toQString(kPageNames[static_cast<std::size_t>(page)]),
                                     .group = toQString(settings::groupName(entry.group)),
                                     .title = translated(entry.facets.title),
@@ -237,7 +237,7 @@ void SettingsCatalog::rebuild()
                                });
         m_searchable.push_back({path,
                                 page,
-                                group,
+                                entry.group,
                                 perDevice,
                                 {title, description, translated(entry.facets.keywords), toQString(entry.facets.title),
                                  toQString(entry.facets.description), toQString(entry.facets.keywords)}});
