@@ -905,24 +905,24 @@ Item {
                         activeFocusOnTab: true
                         Accessible.role: Accessible.ListItem
                         Accessible.name: cardRow.modelData.name
-                        Accessible.onPressAction: moreMenu.popup(moreButton, moreButton.width - moreMenu.width,
-                                                                moreButton.height + Theme.space.xs)
-                        Keys.onSpacePressed: event => {
-                            if (!event.isAutoRepeat)
-                                moreMenu.popup(moreButton, moreButton.width - moreMenu.width,
-                                               moreButton.height + Theme.space.xs)
-                        }
-                        Keys.onReturnPressed: moreMenu.popup(moreButton, moreButton.width - moreMenu.width,
-                                                              moreButton.height + Theme.space.xs)
-                        Keys.onEnterPressed: moreMenu.popup(moreButton, moreButton.width - moreMenu.width,
-                                                             moreButton.height + Theme.space.xs)
+                        Accessible.onPressAction: cardRow.openMenu()
+                        Keys.onSpacePressed: event => cardRow.openFromKey(event)
+                        Keys.onReturnPressed: event => cardRow.openFromKey(event)
+                        Keys.onEnterPressed: event => cardRow.openFromKey(event)
                         Keys.onPressed: event => {
                             if (event.key === Qt.Key_Menu
-                                || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
-                                moreMenu.popup(moreButton, moreButton.width - moreMenu.width,
-                                               moreButton.height + Theme.space.xs)
-                                event.accepted = true
-                            }
+                                || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier)))
+                                cardRow.openFromKey(event)
+                        }
+
+                        function openMenu() {
+                            moreMenu.popup(moreButton, moreButton.width - moreMenu.width, moreButton.height + Theme.space.xs)
+                        }
+
+                        function openFromKey(event: KeyEvent) {
+                            event.accepted = true
+                            if (!event.isAutoRepeat)
+                                cardRow.openMenu()
                         }
 
                         onHighlightedChanged: {
@@ -1203,8 +1203,7 @@ Item {
                                             iconName: "dots"
                                             description: qsTr("More")
                                             toolTip: description
-                                            onClicked: moreMenu.popup(moreButton, moreButton.width - moreMenu.width,
-                                                                      moreButton.height + Theme.space.xs)
+                                            onClicked: cardRow.openMenu()
 
                                             Menu {
                                                 id: moreMenu
