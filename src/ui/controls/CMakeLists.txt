@@ -4,6 +4,7 @@
 find_package(Qt6 6.12 REQUIRED COMPONENTS ShaderTools)
 
 set_source_files_properties(ModalStack.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(ToastStack.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 qt_add_library(gs_ui_controls STATIC)
 qt_add_qml_module(gs_ui_controls
@@ -93,6 +94,7 @@ qt_add_qml_module(gs_ui_controls
         TextFieldBase.qml
         Tile.qml
         Toast.qml
+        ToastStack.qml
         ToolbarButton.qml
         ToolbarRevealArea.qml
         ToolbarSeparator.qml

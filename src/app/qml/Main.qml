@@ -1805,7 +1805,6 @@ Window {
         id: linkToast
 
         objectName: "linkDownload"
-        y: parent ? parent.height - height - Theme.space.xxl - (toast.visible ? toast.height + Theme.space.sm : 0) : 0
         iconName: "down"
         text: ExtensionLinks.progress >= 0
               ? qsTr("Downloading an extension from %1 · %2%").arg(ExtensionLinks.source)
@@ -1821,7 +1820,6 @@ Window {
 
         property string extensionId
 
-        y: parent ? parent.height - height - Theme.space.xxl - (toast.visible ? toast.height + Theme.space.sm : 0) : 0
         iconName: "gauge"
         actionText: qsTr("Turn off")
         onActionTriggered: ExtensionHost.enable(budgetToast.extensionId, false)
@@ -1834,7 +1832,6 @@ Window {
         property bool acted: false
 
         objectName: "undoNotice"
-        y: parent ? parent.height - height - Theme.space.xxl - (toast.visible ? toast.height + Theme.space.sm : 0) : 0
         iconName: "undo"
         actionText: qsTr("Undo")
         actionDuration: Theme.motion.undoStay
@@ -1870,7 +1867,6 @@ Window {
         id: crashToast
 
         objectName: "crashNotice"
-        y: parent ? parent.height - height - Theme.space.xxl - (toast.visible ? toast.height + Theme.space.sm : 0) : 0
         tone: "warn"
         iconName: "alert"
         closable: true

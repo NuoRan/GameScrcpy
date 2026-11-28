@@ -77,7 +77,7 @@ T.Popup {
 
     parent: T.Overlay.overlay
     x: parent ? (parent.width - width) / 2 : 0
-    y: parent ? parent.height - height - Theme.space.xxl : 0
+    y: parent ? parent.height - height - Theme.space.xxl - ToastStack.below(control) : 0
     implicitWidth: Math.min(widest, implicitContentWidth + leftPadding + rightPadding)
     implicitHeight: Theme.size.toast
     leftPadding: control.capsule ? Theme.space.lg : Theme.size.toastLeft
@@ -86,6 +86,9 @@ T.Popup {
     modal: false
     focus: false
     closePolicy: T.Popup.NoAutoClose
+    onAboutToShow: ToastStack.show(control)
+    onClosed: ToastStack.hide(control)
+    Component.onDestruction: ToastStack.hide(control)
 
     contentItem: Row {
         spacing: Theme.space.md - Theme.space.xxs

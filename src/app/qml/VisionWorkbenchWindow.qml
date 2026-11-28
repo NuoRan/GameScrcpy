@@ -73,7 +73,6 @@ Window {
         anchors.top: titleBarItem.bottom
         anchors.bottom: parent.bottom
         bench: root.bench
-        noticeRoom: toast.visible ? toast.height + Theme.space.sm : 0
         onNotice: (text, tone) => toast.show(text, tone)
         onSaveWanted: root.bench.save()
 

@@ -14,7 +14,6 @@ Workbench {
 
     required property VisionWorkbench bench
     property bool undoKeys: true
-    property real noticeRoom: 0
     property string tool: "select"
     property string fresh: ""
     property real zoom: 1
@@ -2055,7 +2054,6 @@ Workbench {
         property int removedAt: -1
 
         objectName: "visionUndoToast"
-        y: parent ? parent.height - height - Theme.space.xxl - root.noticeRoom : 0
         actionText: qsTr("Undo")
         onActionTriggered: root.bench.undo()
     }
