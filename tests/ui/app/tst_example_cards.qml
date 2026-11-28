@@ -244,6 +244,30 @@ Item {
             verify(!findChild(dialog.contentItem, "templates").visible)
             dialog.close()
         }
+        function test_R12_returnInTheNameFieldStartsTheAiDraft() {
+            AiProfileDraft.ready = false
+            AiProfileDraft.calls = []
+            AiProfileDraft.state = "idle"
+            const dialog = profileLoader.item
+            dialog.start("")
+            tryVerify(() => dialog.opened)
+            findChild(dialog.contentItem, "sourceAi").clicked()
+            compare(dialog.source, "ai")
+            findChild(dialog.contentItem, "newProfileName").text = "Drafted"
+            findChild(dialog.contentItem, "aiDraftWish").text = "Tap the coin"
+            findChild(dialog.contentItem, "aiDraftModel").text = "m1"
+            const name = findChild(dialog.contentItem, "newProfileName")
+            name.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Return)
+            const call = AiProfileDraft.calls.find(each => each.call === "draft")
+            verify(call !== undefined)
+            compare(call.description, "Tap the coin")
+            compare(call.name, "Drafted")
+            dialog.close()
+            AiProfileDraft.state = "idle"
+            AiProfileDraft.calls = []
+        }
+
         function test_R12_aModelsReplyAfterTheDialogClosesDoesNotOpenTheMenu() {
             const dialog = profileLoader.item
             dialog.start("")

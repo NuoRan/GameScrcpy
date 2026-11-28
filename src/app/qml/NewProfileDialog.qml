@@ -183,6 +183,18 @@ Dialog {
         AiAssistant.fetchModels()
     }
 
+    function primaryAction() {
+        if (dialog.source === "template") {
+            if (createButton.enabled)
+                dialog.create()
+        } else if (dialog.source === "ai") {
+            if (dialog.drafted)
+                dialog.adopt()
+            else if (!dialog.drafting && draftProfileButton.enabled)
+                dialog.draft()
+        }
+    }
+
     title: qsTr("New profile")
     subtitle: [dialog.game, dialog.runningOn].filter(part => part !== "").join(" · ")
     iconName: "layers"
@@ -251,6 +263,8 @@ Dialog {
             }
 
             Button {
+                id: draftProfileButton
+
                 objectName: "draftProfile"
                 visible: dialog.source === "ai" && !dialog.drafted
                 small: true
@@ -610,6 +624,7 @@ Dialog {
                                 placeholderText: dialog.chosenService === AiAssistant.service
                                                  ? AiAssistant.defaultAddress : ""
                                 Accessible.name: qsTr("Address")
+                                onAccepted: dialog.primaryAction()
                             }
                         }
 
@@ -631,6 +646,7 @@ Dialog {
                                 placeholderText: AiAssistant.hasKey && dialog.chosenService === AiAssistant.service
                                                  ? qsTr("Saved") : ""
                                 Accessible.name: qsTr("API key")
+                                onAccepted: dialog.primaryAction()
                             }
                         }
 
@@ -652,6 +668,7 @@ Dialog {
                                     objectName: "aiDraftModel"
                                     width: parent.width - fetchButton.width - parent.spacing
                                     Accessible.name: qsTr("Model")
+                                    onAccepted: dialog.primaryAction()
 
                                     Menu {
                                         id: modelsMenu
@@ -808,10 +825,7 @@ Dialog {
                     selectByMouse: true
                     Accessible.name: qsTr("Name")
                     onTextEdited: dialog.nameEdited = true
-                    onAccepted: {
-                        if (dialog.source === "template" && createButton.enabled)
-                            dialog.create()
-                    }
+                    onAccepted: dialog.primaryAction()
                 }
 
                 FieldLabel {
