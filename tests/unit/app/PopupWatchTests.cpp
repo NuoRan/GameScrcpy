@@ -48,6 +48,20 @@ public:
     bool open = false;
 };
 
+class QuietOverlay final : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(bool popupOpen READ popupOpen WRITE setPopupOpen)
+
+public:
+    [[nodiscard]] bool popupOpen() const { return m_open; }
+
+    void setPopupOpen(bool open) { m_open = open; }
+
+private:
+    bool m_open = false;
+};
+
 }
 
 TEST_CASE("R12: the key map lets go while the mirror overlay has a popup open and comes back when it closes")
@@ -115,6 +129,21 @@ TEST_CASE("R12: watching a second overlay drops the first one so a replaced over
     second.setPopupOpen(true);
     CHECK(told == 1);
     CHECK(watch.open());
+}
+
+TEST_CASE("R12: an overlay whose popup member cannot announce changes is still read, so its value alone keeps the key map back")
+{
+    QuietOverlay overlay;
+    PopupWatch watch;
+    bool told = false;
+    watch.watch(&overlay, &overlay, [&told] { told = true; });
+    CHECK(watch.watched());
+    CHECK_FALSE(watch.open());
+    overlay.setPopupOpen(true);
+    CHECK(watch.open());
+    CHECK_FALSE(told);
+    watch.clear();
+    CHECK_FALSE(watch.open());
 }
 
 #include "PopupWatchTests.moc"
