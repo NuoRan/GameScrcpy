@@ -1153,7 +1153,8 @@ if(GS_BUILD_APP)
         "QT_QPA_FONTDIR=set:${GS_SYSTEM_FONTS}"
         "QT_FORCE_STDERR_LOGGING=set:1"
     )
-    add_executable(gs_controls_tests ui/controls/ControlsTests.cpp ui/controls/tst_controls.qml)
+    add_executable(gs_controls_tests ui/controls/ControlsTests.cpp ui/controls/tst_controls.qml
+                                   ui/controls/tst_page_host.qml)
     target_link_libraries(gs_controls_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin
