@@ -81,6 +81,7 @@ Item {
             HelpLibrary.query = ""
             HelpLibrary.language = "en"
             HelpLibrary.contents = [{ kind: "group", label: "Guides" }, { kind: "article", slug: "guide", title: "Guide" }]
+            HelpLibrary.directory = [{ kind: "group", label: "Guides" }, { kind: "article", slug: "guide", title: "Guide" }]
             HelpLibrary.articles = { guide: article(40), a: tabbed("en"), "a.xx": tabbed("xx"), b: plain() }
             HelpLibrary.reads.articles = 0
             const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/HelpPage.qml"))
@@ -94,6 +95,7 @@ Item {
             page = null
             HelpLibrary.articles = ({})
             HelpLibrary.contents = []
+            HelpLibrary.directory = []
             HelpLibrary.language = "en"
         }
 
@@ -170,6 +172,19 @@ Item {
             HelpLibrary.language = "xx"
             tryVerify(() => findChild(page, "helpHeading") !== null && page.pendingTarget === null)
             compare(page.current, "a")
+        }
+
+        function test_R12_theColumnListsTheWholeLibraryWhileSearchListsOnlyTheHits() {
+            HelpLibrary.directory = [{ kind: "group", label: "Guides" },
+                                     { kind: "article", slug: "guide", title: "Guide" },
+                                     { kind: "article", slug: "b", title: "Article B" }]
+            HelpLibrary.contents = [{ kind: "group", label: "Guides" },
+                                    { kind: "article", slug: "b", title: "Article B" }]
+            const listed = page.nav.filter(entry => entry.kind === "article").map(entry => entry.slug)
+            compare(listed.join(" "), "guide b")
+            HelpLibrary.query = "bee"
+            const hits = page.nav.filter(entry => entry.kind === "article").map(entry => entry.slug)
+            compare(hits.join(" "), "b")
         }
     }
 }

@@ -5,6 +5,7 @@ import QtQuick
 QtObject {
     property string query
     property var contents: []
+    property var directory: []
     property string language: "en"
     property string problem: ""
     property var articles: ({})

@@ -9,6 +9,11 @@ QtObject {
     property string downloading: ""
     property real progress: 0
     property string saveProblem: ""
+    property int queued: 0
+    property bool updatingAll: false
+    property int updateAllCalls: 0
+
+    signal queueChanged()
 
     function check() {
     }
@@ -26,5 +31,9 @@ QtObject {
     }
 
     function retrySave() {
+    }
+
+    function updateAll() {
+        updateAllCalls += 1
     }
 }
