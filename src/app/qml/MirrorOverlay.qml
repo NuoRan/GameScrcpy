@@ -99,6 +99,7 @@ Item {
                                        + Theme.size.workbenchCenterHeight + Theme.size.workbenchBottom
                                        + 3 * Theme.size.workbenchGap
     property rect pictureRect
+    property rect cardRect
     property Item pictureItem: null
     property bool firstRun: !AppSettings.mirrorToolbarHintShown
     readonly property string capsuleMode: AppSettings.values["display.statusCapsule"]
@@ -2573,6 +2574,7 @@ Item {
             serial: overlay.serial
             editor: overlay.editor
             picture: overlay.pictureRect
+            card: overlay.cardRect
             noPicture: overlay.noPicture
             barTop: titleBarItem.titleHeight
             onNotify: (message, icon) => overlay.toast(message, icon)

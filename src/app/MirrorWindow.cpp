@@ -722,6 +722,7 @@ void MirrorWindow::updateHints()
         return;
     }
     m_overlay->setProperty("pictureRect", picture);
+    m_overlay->setProperty("cardRect", m_editor != nullptr ? zoomView() : QRectF());
     QVariantList items =
         m_profile != nullptr ? keyHintItems(*m_profile, picture.size(), m_lockKey) : QVariantList();
     if ((!m_hintChanges.empty() || !m_hintFlashes.empty()) && m_profile != nullptr) {
@@ -995,7 +996,7 @@ void MirrorWindow::zoomPicture(qreal zoom, QPointF anchor)
     const qreal next = std::clamp(zoom, kLeastZoom, kMostZoom);
     const QSize frame = m_video->frameSize();
     if (!frame.isEmpty()) {
-        m_scroll = scrollKeeping(pictureView(), QSizeF(frame), m_zoom, next, m_scroll, anchor);
+        m_scroll = scrollKeeping(zoomView(), QSizeF(frame), m_zoom, next, m_scroll, anchor);
     }
     m_zoom = next;
     layoutContent();
@@ -1081,8 +1082,7 @@ void MirrorWindow::followEditingMetrics()
 
 void MirrorWindow::layoutContent()
 {
-    const QRectF view = pictureView();
-    const QRectF area = videoArea(view);
+    const QRectF area = videoArea(zoomView());
     m_video->setPosition(area.topLeft());
     m_video->setSize(area.size());
     m_pointer->setPosition(area.topLeft());
@@ -1096,13 +1096,12 @@ void MirrorWindow::layoutContent()
 
 void MirrorWindow::updatePictureCard()
 {
-    if (m_editor == nullptr) {
+    if (m_editor == nullptr || m_video->frameSize().isEmpty()) {
         m_video->setCard({}, 0);
         return;
     }
-    const QRectF card = pictureCard(pictureView(), QSizeF(m_video->frameSize()));
-    m_video->setCard(card.isEmpty() ? QRectF() : card.translated(-m_video->position()),
-                     static_cast<qreal>(m_editRadius));
+    const QRectF card = zoomView();
+    m_video->setCard(card.translated(-m_video->position()), static_cast<qreal>(m_editRadius));
 }
 
 QRectF MirrorWindow::pictureView() const
@@ -1112,6 +1111,11 @@ QRectF MirrorWindow::pictureView() const
     return {static_cast<qreal>(left), static_cast<qreal>(top),
             static_cast<qreal>(std::max(0, width() - left - reservedRight())),
             static_cast<qreal>(std::max(0, height() - top - reservedBottom()))};
+}
+
+QRectF MirrorWindow::zoomView() const
+{
+    return zoomViewport(pictureView(), QSizeF(m_video->frameSize()), m_editor != nullptr);
 }
 
 QRectF MirrorWindow::videoArea(const QRectF& view)

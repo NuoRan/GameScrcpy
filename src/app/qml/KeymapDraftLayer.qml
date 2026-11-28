@@ -11,6 +11,7 @@ Item {
 
     property ProfileEditor editor
     property rect stage
+    property rect surface: Qt.rect(0, 0, width, height)
     property bool active: true
 
     readonly property var draftData: {
@@ -38,6 +39,12 @@ Item {
 
             readonly property real ring: Math.max(keycap.width + 2 * (Theme.space.xs + Theme.size.focusRing),
                                                   2 * Math.max(modelData.rx, modelData.ry))
+            readonly property point center: Qt.point(draftLayer.stage.x + modelData.x + moved.x,
+                                                     draftLayer.stage.y + modelData.y + moved.y)
+            readonly property bool onSurface: center.x >= draftLayer.surface.x
+                                              && center.x <= draftLayer.surface.x + draftLayer.surface.width
+                                              && center.y >= draftLayer.surface.y
+                                              && center.y <= draftLayer.surface.y + draftLayer.surface.height
 
             objectName: "keymapDraft"
             x: draftLayer.stage.x + modelData.x + moved.x - ring / 2
@@ -77,7 +84,7 @@ Item {
             MouseArea {
                 objectName: "keymapDraftHandle"
                 anchors.fill: parent
-                enabled: draftLayer.active
+                enabled: draftLayer.active && draft.onSurface
                 preventStealing: true
                 cursorShape: draft.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                 onPressed: mouse => {
@@ -89,16 +96,19 @@ Item {
                         return
                     const at = mapToItem(draftLayer, mouse.x, mouse.y)
                     draft.dragging = true
-                    draft.moved = Qt.point(at.x - draft.pressAt.x, at.y - draft.pressAt.y)
+                    const moved = Qt.point(at.x - draft.pressAt.x, at.y - draft.pressAt.y)
+                    const center = Qt.point(draftLayer.stage.x + draft.modelData.x + moved.x,
+                                            draftLayer.stage.y + draft.modelData.y + moved.y)
+                    const inside = Qt.point(Math.max(draftLayer.surface.x,
+                                                    Math.min(center.x, draftLayer.surface.x
+                                                             + draftLayer.surface.width)),
+                                            Math.max(draftLayer.surface.y,
+                                                     Math.min(center.y, draftLayer.surface.y
+                                                              + draftLayer.surface.height)))
+                    draft.moved = Qt.point(moved.x + inside.x - center.x, moved.y + inside.y - center.y)
                 }
                 onReleased: {
-                    const centerX = draftLayer.stage.x + draft.modelData.x + draft.moved.x
-                    const centerY = draftLayer.stage.y + draft.modelData.y + draft.moved.y
-                    if (draft.dragging && draftLayer.stage.width > 0 && draftLayer.stage.height > 0
-                        && centerX >= draftLayer.stage.x
-                        && centerX <= draftLayer.stage.x + draftLayer.stage.width
-                        && centerY >= draftLayer.stage.y
-                        && centerY <= draftLayer.stage.y + draftLayer.stage.height)
+                    if (draft.dragging && draft.onSurface)
                         draftLayer.editor.placeSuggestion(draft.modelData.id,
                                                      (draft.modelData.x + draft.moved.x) / draftLayer.stage.width,
                                                      (draft.modelData.y + draft.moved.y) / draftLayer.stage.height)

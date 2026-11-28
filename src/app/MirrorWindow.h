@@ -200,6 +200,7 @@ private:
     [[nodiscard]] int reservedBottom() const noexcept;
     [[nodiscard]] QRectF pictureInWindow() const;
     [[nodiscard]] QRectF pictureView() const;
+    [[nodiscard]] QRectF zoomView() const;
     [[nodiscard]] QRectF videoArea(const QRectF& view);
     [[nodiscard]] bool arranging() const noexcept { return m_editor != nullptr && !m_editor->trying(); }
     [[nodiscard]] bool unsaved() const;

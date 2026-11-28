@@ -18,6 +18,7 @@ Item {
 
     signal leaveAlone()
     property rect picture
+    property rect card
     property int barTop
     property bool frozen: false
     property bool snapping: true
@@ -78,9 +79,11 @@ Item {
     readonly property int toolsRoom: bench.toolsRoom
     readonly property rect view: Qt.rect(bench.canvasRect.x, bench.y + bench.canvasRect.y, bench.canvasRect.width,
                                          bench.canvasRect.height)
+    readonly property rect zoomView: card.width > 0 && card.height > 0 ? card : view
     readonly property point viewCenter: Qt.point(view.x + view.width / 2, view.y + view.height / 2)
-    readonly property rect shown: Qt.rect(picture.x - view.x, picture.y - view.y, picture.width, picture.height)
-    readonly property bool scrollable: picture.width > view.width + 1 || picture.height > view.height + 1
+    readonly property rect shown: Qt.rect(picture.x - zoomView.x, picture.y - zoomView.y, picture.width,
+                                          picture.height)
+    readonly property bool scrollable: picture.width > zoomView.width + 1 || picture.height > zoomView.height + 1
     readonly property bool portrait: picture.height > picture.width
     readonly property var ratios: {
         const stretch = picture.width > 0 && picture.height > 0
@@ -319,17 +322,12 @@ Item {
     }
 
     function insideCanvas(at: point): bool {
-        const place = canvas.mapToItem(viewport, at.x, at.y)
-        return at.x >= 0 && at.y >= 0 && at.x <= canvas.width && at.y <= canvas.height
-               && place.x >= 0 && place.y >= 0 && place.x <= viewport.width && place.y <= viewport.height
+        return canvas.insideSurface(at.x, at.y)
     }
 
     function visibleCenter(): point {
-        const left = Math.max(0, -canvas.x)
-        const top = Math.max(0, -canvas.y)
-        const right = Math.min(canvas.width, viewport.width - canvas.x)
-        const bottom = Math.min(canvas.height, viewport.height - canvas.y)
-        return Qt.point((left + right) / 2, (top + bottom) / 2)
+        return Qt.point(canvas.surface.x + canvas.surface.width / 2,
+                        canvas.surface.y + canvas.surface.height / 2)
     }
 
     function focusCanvas() {
@@ -801,6 +799,15 @@ Item {
         property real atY
         property int cursor: Qt.SizeAllCursor
 
+        readonly property bool onSurface: {
+            const half = width / 2 + Theme.space.xs
+            const left = Math.max(atX - half, canvas.surface.x)
+            const top = Math.max(atY - half, canvas.surface.y)
+            const right = Math.min(atX + half, canvas.surface.x + canvas.surface.width)
+            const bottom = Math.min(atY + half, canvas.surface.y + canvas.surface.height)
+            return right > left && bottom > top
+        }
+
         signal dragged(point at)
 
         x: canvas.x + atX - width / 2
@@ -815,12 +822,15 @@ Item {
         MouseArea {
             anchors.fill: parent
             anchors.margins: -Theme.space.xs
+            enabled: handle.visible && handle.onSurface
             cursorShape: handle.cursor
             preventStealing: true
             onPressed: keymapEditor.editor.beginGesture()
             onPositionChanged: mouse => {
-                if (pressed)
-                    handle.dragged(mapToItem(canvas, mouse.x, mouse.y))
+                if (!pressed)
+                    return
+                const at = mapToItem(canvas, mouse.x, mouse.y)
+                handle.dragged(canvas.fitToSurface(at.x, at.y))
             }
             onReleased: keymapEditor.editor.endGesture()
             onCanceled: keymapEditor.editor.endGesture()
@@ -832,10 +842,10 @@ Item {
 
         objectName: "viewport"
         visible: !keymapEditor.logicShown && !keymapEditor.visionShown
-        x: keymapEditor.view.x
-        y: keymapEditor.view.y
-        width: keymapEditor.view.width
-        height: keymapEditor.view.height
+        x: keymapEditor.zoomView.x
+        y: keymapEditor.zoomView.y
+        width: keymapEditor.zoomView.width
+        height: keymapEditor.zoomView.height
         clip: true
 
         MouseArea {
@@ -1062,6 +1072,24 @@ Item {
             property real guideX: -1
             property real guideY: -1
             property rect band
+            property bool blocked: false
+            readonly property rect surface: {
+                const left = Math.max(0, -x)
+                const top = Math.max(0, -y)
+                const right = Math.min(width, keymapEditor.zoomView.width - x)
+                const bottom = Math.min(height, keymapEditor.zoomView.height - y)
+                return Qt.rect(left, top, Math.max(0, right - left), Math.max(0, bottom - top))
+            }
+
+            function insideSurface(px: real, py: real): bool {
+                return px >= surface.x && px <= surface.x + surface.width
+                       && py >= surface.y && py <= surface.y + surface.height
+            }
+
+            function fitToSurface(px: real, py: real): point {
+                return Qt.point(Math.max(surface.x, Math.min(px, surface.x + surface.width)),
+                                Math.max(surface.y, Math.min(py, surface.y + surface.height)))
+            }
 
             function markerAt(px, py) {
                 const margin = Theme.space.xs
@@ -1189,11 +1217,15 @@ Item {
                 hoverEnabled: true
                 preventStealing: true
                 cursorShape: canvas.dragging ? Qt.ClosedHandCursor
-                           : containsMouse && canvas.markerAt(mouseX, mouseY) !== null ? Qt.OpenHandCursor
+                           : containsMouse && canvas.insideSurface(mouseX, mouseY)
+                             && canvas.markerAt(mouseX, mouseY) !== null ? Qt.OpenHandCursor
                            : Qt.ArrowCursor
 
                 onPressed: mouse => {
                     canvas.forceActiveFocus()
+                    canvas.blocked = !canvas.insideSurface(mouse.x, mouse.y)
+                    if (canvas.blocked)
+                        return
                     const hit = canvas.markerAt(mouse.x, mouse.y)
                     canvas.pressAt = Qt.point(mouse.x, mouse.y)
                     canvas.applied = Qt.point(0, 0)
@@ -1218,9 +1250,10 @@ Item {
                 }
 
                 onPositionChanged: mouse => {
-                    if (!pressed)
+                    if (canvas.blocked || !pressed)
                         return
-                    const far = Math.hypot(mouse.x - canvas.pressAt.x, mouse.y - canvas.pressAt.y)
+                    const at = canvas.fitToSurface(mouse.x, mouse.y)
+                    const far = Math.hypot(at.x - canvas.pressAt.x, at.y - canvas.pressAt.y)
                                 >= Application.styleHints.startDragDistance
                     if (canvas.pressedId !== "") {
                         if (!canvas.dragging && !far)
@@ -1229,17 +1262,21 @@ Item {
                             canvas.dragging = true
                             keymapEditor.editor.beginGesture()
                         }
-                        canvas.drag(mouse.x, mouse.y, (mouse.modifiers & Qt.AltModifier) !== 0)
+                        canvas.drag(at.x, at.y, (mouse.modifiers & Qt.AltModifier) !== 0)
                         return
                     }
                     if (!canvas.banding && !far)
                         return
                     canvas.banding = true
-                    canvas.band = Qt.rect(Math.min(canvas.pressAt.x, mouse.x), Math.min(canvas.pressAt.y, mouse.y),
-                                          Math.abs(mouse.x - canvas.pressAt.x), Math.abs(mouse.y - canvas.pressAt.y))
+                    canvas.band = Qt.rect(Math.min(canvas.pressAt.x, at.x), Math.min(canvas.pressAt.y, at.y),
+                                          Math.abs(at.x - canvas.pressAt.x), Math.abs(at.y - canvas.pressAt.y))
                 }
 
                 onReleased: {
+                    if (canvas.blocked) {
+                        canvas.blocked = false
+                        return
+                    }
                     if (canvas.dragging)
                         keymapEditor.editor.endGesture()
                     else if (canvas.banding)
@@ -1254,6 +1291,7 @@ Item {
                 }
 
                 onCanceled: {
+                    canvas.blocked = false
                     if (canvas.dragging)
                         keymapEditor.editor.endGesture()
                     canvas.dragging = false
@@ -1265,7 +1303,10 @@ Item {
 
                 TapHandler {
                     acceptedButtons: Qt.LeftButton
-                    onDoubleTapped: eventPoint => canvas.replaceKeyAt(eventPoint.position.x, eventPoint.position.y)
+                    onDoubleTapped: eventPoint => {
+                        if (canvas.insideSurface(eventPoint.position.x, eventPoint.position.y))
+                            canvas.replaceKeyAt(eventPoint.position.x, eventPoint.position.y)
+                    }
                 }
             }
 
