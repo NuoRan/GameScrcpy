@@ -13,6 +13,8 @@ qt_add_qml_module(gs_ui_controls
     SOURCES
         BackdropClock.cpp
         BackdropClock.h
+        ChildOrder.cpp
+        ChildOrder.h
         FrostSource.cpp
         FrostSource.h
         MappedRect.cpp

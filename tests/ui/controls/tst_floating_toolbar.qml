@@ -291,6 +291,79 @@ Item {
             bar.destroy()
         }
 
+        function swatchBar() {
+            const swatch = (name, tone) => 'Rectangle { objectName: "' + name + '"; property bool placed: true; '
+                                          + 'width: Theme.size.capsuleButton; height: width; color: Theme.colors.' + tone + ' }\n'
+            return createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Theme\nimport GameScrcpy.Controls\nFloatingToolbar {\npinned: true\n'
+                + swatch("red", "danger") + swatch("green", "success") + swatch("yellow", "warning")
+                + swatch("blue", "info") + '}', root)
+        }
+
+        function test_R12_theToolbarLaysItsPiecesOutInTheOrderItIsGiven() {
+            const bar = swatchBar()
+            const red = findChild(bar, "red")
+            const green = findChild(bar, "green")
+            const yellow = findChild(bar, "yellow")
+            const blue = findChild(bar, "blue")
+            green.visible = false
+            bar.arrange([blue, yellow, red])
+            verify(!green.placed)
+            verify(red.placed && yellow.placed && blue.placed)
+            compare(bar.pieces.indexOf(blue) < bar.pieces.indexOf(yellow), true)
+            compare(bar.pieces.indexOf(yellow) < bar.pieces.indexOf(red), true)
+            waitForItemPolished(red.parent)
+            verify(blue.x < yellow.x)
+            verify(yellow.x < red.x)
+            fuzzyCompare(bar.widthOf("full"), 3 * Theme.size.capsuleButton + 2 * Theme.space.xxs, 0.5)
+            bar.arrange([red, green, yellow, blue])
+            verify(green.placed)
+            fuzzyCompare(bar.widthOf("full"), 4 * Theme.size.capsuleButton + 3 * Theme.space.xxs, 0.5)
+            bar.destroy()
+        }
+
+        function test_R12_aPieceShownAfterTheToolbarReorderedItIsDrawn() {
+            const bar = swatchBar()
+            bar.x = Theme.space.lg
+            bar.y = Theme.space.lg
+            bar.reveal()
+            tryCompare(bar, "opacity", 1)
+            const pieces = ["red", "green", "yellow", "blue"].map(name => findChild(bar, name))
+            const drawn = () => {
+                const image = grabImage(bar)
+                const scale = image.width / bar.width
+                return pieces.every(piece => {
+                    const at = piece.mapToItem(bar, piece.width / 2, piece.height / 2)
+                    return Qt.colorEqual(image.pixel(Math.round(at.x * scale), Math.round(at.y * scale)), piece.color)
+                })
+            }
+            verify(drawn())
+            pieces[1].visible = false
+            pieces[2].visible = false
+            bar.arrange([pieces[3], pieces[0]])
+            waitForItemPolished(pieces[0].parent)
+            bar.arrange([pieces[2], pieces[0], pieces[1], pieces[3]])
+            pieces[1].visible = true
+            pieces[2].visible = true
+            waitForItemPolished(pieces[0].parent)
+            verify(pieces[2].x < pieces[0].x && pieces[0].x < pieces[1].x && pieces[1].x < pieces[3].x)
+            tryVerify(drawn)
+            bar.destroy()
+        }
+
+        function test_R12_childOrderRefusesItemsOfDifferentParents() {
+            const bar = swatchBar()
+            const red = findChild(bar, "red")
+            const blue = findChild(bar, "blue")
+            const before = bar.pieces.indexOf(red)
+            ignoreWarning(/takes children of one parent/)
+            ChildOrder.arrange([blue, root])
+            ignoreWarning(/takes each item once/)
+            ChildOrder.arrange([blue, red, blue])
+            compare(bar.pieces.indexOf(red), before)
+            bar.destroy()
+        }
+
         function test_flatToolbarDrawsNoSurface() {
             const flat = createTemporaryQmlObject(
                 "import GameScrcpy.Controls\nFloatingToolbar { flat: true; ToolbarButton { iconName: \"pin\"; text: \"Pin\" } }", root)

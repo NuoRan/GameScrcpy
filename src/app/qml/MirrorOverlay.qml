@@ -456,7 +456,6 @@ Item {
     })
 
     function arrangeWidgets() {
-        const row = floatingToolbar.pieceRow
         const order = [syncCapsule, syncSeparator]
         let previous = -1
         let used = 0
@@ -473,20 +472,13 @@ Item {
         }
         for (let at = used; at < widgetSeparators.length; ++at)
             widgetSeparators[at].before = ""
+        order.push(moreSeparator)
         if (overlay.fullScreen && !overlay.widgets.includes("fullScreen"))
             order.push(fullScreenButton)
-        order.push(moreSeparator)
         if (!overlay.toolbarPinned)
             order.push(pinButton)
         order.push(moreButton)
-        for (const item of row.children.slice()) {
-            if (item !== extensionButtons && !order.includes(item))
-                item.parent = widgetParking
-        }
-        for (const item of order) {
-            item.parent = widgetParking
-            item.parent = row
-        }
+        floatingToolbar.arrange(order)
     }
 
     onWidgetsChanged: Qt.callLater(overlay.arrangeWidgets)
@@ -656,12 +648,6 @@ Item {
             floatingToolbar.reveal()
         if (overlay.screenWanted)
             Qt.callLater(overlay.stageScreen)
-    }
-
-    Item {
-        id: widgetParking
-
-        visible: false
     }
 
     QtObject {
@@ -1247,6 +1233,7 @@ Item {
             objectName: "syncCapsule"
             anchors.verticalCenter: parent.verticalCenter
             readonly property bool available: overlay.syncRole === "master"
+            property bool placed: true
             visible: available
             implicitWidth: syncRow.implicitWidth + 2 * Theme.space.sm
             implicitHeight: Theme.size.capsuleButton
@@ -1329,6 +1316,7 @@ Item {
             readonly property bool iconOnly: floatingToolbar.tight
             readonly property real fullWidth: profileRow.implicitWidth + 2 * Theme.size.profileWidgetPadding
             readonly property real tightWidth: Theme.size.capsuleButton
+            property bool placed: true
 
             objectName: "profileWidget"
             anchors.verticalCenter: parent.verticalCenter
@@ -1510,9 +1498,27 @@ Item {
             }
         }
 
-        CommandButton { id: backButton; commandState: backCommand; fallbackIcon: "back" }
-        CommandButton { id: homeButton; commandState: homeCommand; fallbackIcon: "home" }
-        CommandButton { id: appSwitchButton; commandState: appSwitchCommand; fallbackIcon: "recents" }
+        CommandButton {
+            id: backButton
+
+            commandState: backCommand
+            fallbackIcon: "back"
+            visible: overlay.shownAt("back", false, false)
+        }
+        CommandButton {
+            id: homeButton
+
+            commandState: homeCommand
+            fallbackIcon: "home"
+            visible: overlay.shownAt("home", false, false)
+        }
+        CommandButton {
+            id: appSwitchButton
+
+            commandState: appSwitchCommand
+            fallbackIcon: "recents"
+            visible: overlay.shownAt("appSwitch", false, false)
+        }
 
         ToolbarButton {
             id: rotateButton
@@ -2237,6 +2243,8 @@ Item {
 
             objectName: "pinButton"
             capsule: true
+            tier: "tight"
+            visible: !overlay.toolbarPinned && overlay.shownAt("pin", floatingToolbar.compact, floatingToolbar.tight)
             iconName: "pin"
             text: qsTr("Pin the toolbar above the picture")
             onClicked: AppSettings.setValue("display.toolbar", "pinned")

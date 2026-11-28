@@ -18,6 +18,7 @@ T.AbstractButton {
     property string badge
     property string tier: "always"
     property bool available: true
+    property bool placed: true
 
     readonly property bool labelled: (control.showText || control.stacked) && control.text !== ""
     readonly property int square: control.capsule ? Theme.size.capsuleButton : Theme.size.toolButton
