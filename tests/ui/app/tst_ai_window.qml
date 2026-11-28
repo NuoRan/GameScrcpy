@@ -66,6 +66,9 @@ Item {
             AiAssistant.ready = false
             AiAssistant.windowOnTop = false
             AiAssistant.calls = []
+            AiAssistant.providerMissing = false
+            AiAssistant.missing = ""
+            AiAssistant.missingHere = ""
             AiChats.conversation.calls = []
             AiChats.conversation.asking = false
             AiChats.conversation.busy = false
