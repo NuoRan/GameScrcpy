@@ -246,6 +246,8 @@ std::vector<FixAction> Fixes::forFailure(const session::SessionFailure& failure,
         return {transportFix()};
     case session::FailureKind::DeployFailed:
         return {serverPackage ? retryFix() : reinstallFix()};
+    case session::FailureKind::HandshakeRejected:
+        return {failure.code == protocol::ErrorCode::VersionMismatch ? reinstallFix() : retryFix()};
     case session::FailureKind::LaunchFailed:
     case session::FailureKind::TunnelFailed:
     case session::FailureKind::ConnectFailed:
@@ -253,10 +255,6 @@ std::vector<FixAction> Fixes::forFailure(const session::SessionFailure& failure,
     case session::FailureKind::Timeout:
     case session::FailureKind::ConnectionLost:
     case session::FailureKind::DisplaySizeUnknown:
-        return {retryFix()};
-    case session::FailureKind::HandshakeRejected:
-        return failure.code == protocol::ErrorCode::VersionMismatch ? std::vector<FixAction>{}
-                                                                    : std::vector<FixAction>{retryFix()};
     case session::FailureKind::AdbUnavailable:
     case session::FailureKind::DeviceNotFound:
     case session::FailureKind::DeviceUnauthorized:
@@ -265,7 +263,7 @@ std::vector<FixAction> Fixes::forFailure(const session::SessionFailure& failure,
     case session::FailureKind::ShellUnreadable:
         break;
     }
-    return {};
+    return {retryFix()};
 }
 
 std::vector<FixAction> Fixes::videoEncoderFailed()

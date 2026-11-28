@@ -106,6 +106,9 @@ public:
     [[nodiscard]] static Advice forSoftwareRendering(const QString& reason);
     [[nodiscard]] static Advice forWirelessConnect(const adb::AdbError& error);
     [[nodiscard]] static Advice forPairing(const adb::AdbError& error, bool byQrCode = false);
+
+private:
+    [[nodiscard]] static Advice adviceForFailure(const session::SessionFailure& failure, bool wireless);
 };
 
 }

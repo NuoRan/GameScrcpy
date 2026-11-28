@@ -14457,9 +14457,12 @@ std::optional<Advice> DeviceManager::providedAdviceOf(const Row& row) const
         return std::nullopt;
     }
     const bool lost = row.session().failure->kind == session::FailureKind::ConnectionLost;
-    return Advice{lost ? tr("%1 stopped answering").arg(row.provided->name) : tr("%1 did not open").arg(row.provided->name),
-                  tr("Check that %1 is on and the device is connected, then choose Control again")
-                      .arg(row.provided->extensionName)};
+    Advice advice = FailureAdvice::forFailure(*row.session().failure);
+    advice.problem =
+        lost ? tr("%1 stopped answering").arg(row.provided->name) : tr("%1 did not open").arg(row.provided->name);
+    advice.action = tr("Check that %1 is on and the device is connected, then choose Control again")
+                        .arg(row.provided->extensionName);
+    return advice;
 }
 
 DevicePresentation DeviceManager::providedPresentation(const Row& row) const
@@ -14577,16 +14580,17 @@ std::optional<Advice> DeviceManager::transportedAdviceOf(const Row& row)
     }
     const TransportPhone& phone = *row.transported;
     const session::SessionFailure& failure = *row.session().failure;
+    Advice advice = FailureAdvice::forFailure(failure);
     if (row.session().phase == session::SessionPhase::Reconnecting) {
-        return Advice{FailureAdvice::forReconnecting(failure).problem,
-                      tr("GameScrcpy connects again by itself as soon as %1 reaches the phone again")
-                          .arg(phone.transportTitle)};
+        advice.action = tr("GameScrcpy connects again by itself as soon as %1 reaches the phone again")
+                            .arg(phone.transportTitle);
+        return advice;
     }
     if (row.session().phase != session::SessionPhase::Failed) {
         return std::nullopt;
     }
-    return Advice{FailureAdvice::forFailure(failure).problem,
-                  tr("Check that %1 is on and can reach the phone, then connect again").arg(phone.extensionName)};
+    advice.action = tr("Check that %1 is on and can reach the phone, then connect again").arg(phone.extensionName);
+    return advice;
 }
 
 QString DeviceManager::backgroundKeyOf(const Row& row) const

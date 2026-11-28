@@ -180,7 +180,10 @@ TEST_CASE("R12: a failure another attempt may cure offers trying again, which is
     SessionFailure mismatched = failed(FailureKind::HandshakeRejected);
     CHECK(Fixes::forFailure(mismatched).front().kind == FixKind::Retry);
     mismatched.code = gs::protocol::ErrorCode::VersionMismatch;
-    CHECK(Fixes::forFailure(mismatched).empty());
+    const std::vector<FixAction> reinstall = Fixes::forFailure(mismatched);
+    REQUIRE(reinstall.size() == 1);
+    CHECK(reinstall.front().kind == FixKind::Download);
+    CHECK(reinstall.front().id == QString::fromLatin1(gs::app::kFixReinstall));
 }
 
 TEST_CASE("R12: a server component that cannot be installed is retried, or a missing one sends the user to the download")
@@ -203,13 +206,27 @@ TEST_CASE("R12: a server component that cannot be installed is retried, or a mis
     CHECK(shown.value(QStringLiteral("url")).toString() == QString::fromLatin1(gs::app::kReinstallPage));
 }
 
-TEST_CASE("R12: a failure another attempt cannot cure offers nothing, and the phone's own state is not one of them")
+TEST_CASE("R12: every failure offers at least one action, and the phone's own state is retried once it is back")
 {
+    for (auto kind = static_cast<std::uint8_t>(FailureKind::AdbUnavailable);
+         kind <= static_cast<std::uint8_t>(FailureKind::ShellUnreadable); ++kind) {
+        const FailureKind each = static_cast<FailureKind>(kind);
+        CAPTURE(static_cast<int>(each));
+        const std::vector<FixAction> actions = Fixes::forFailure(failed(each));
+        REQUIRE_FALSE(actions.empty());
+        for (const FixAction& action : actions) {
+            CHECK_FALSE(action.id.isEmpty());
+            CHECK_FALSE(action.title.isEmpty());
+        }
+    }
     for (const FailureKind kind : {FailureKind::AdbUnavailable, FailureKind::DeviceNotFound,
                                    FailureKind::DeviceUnauthorized, FailureKind::DeviceOffline,
                                    FailureKind::UnsupportedAndroid, FailureKind::ShellUnreadable}) {
         CAPTURE(static_cast<int>(kind));
-        CHECK(Fixes::forFailure(failed(kind)).empty());
+        const std::vector<FixAction> actions = Fixes::forFailure(failed(kind));
+        REQUIRE(actions.size() == 1);
+        CHECK(actions.front().kind == FixKind::Retry);
+        CHECK(actions.front().id == QString::fromLatin1(gs::app::kFixRetry));
     }
 }
 
