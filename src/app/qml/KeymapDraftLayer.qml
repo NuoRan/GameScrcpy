@@ -93,7 +93,13 @@ Item {
                     draft.moved = Qt.point(at.x - draft.pressAt.x, at.y - draft.pressAt.y)
                 }
                 onReleased: {
-                    if (draft.dragging && draftLayer.stage.width > 0 && draftLayer.stage.height > 0)
+                    const centerX = draftLayer.stage.x + draft.modelData.x + draft.moved.x
+                    const centerY = draftLayer.stage.y + draft.modelData.y + draft.moved.y
+                    if (draft.dragging && draftLayer.stage.width > 0 && draftLayer.stage.height > 0
+                        && centerX >= draftLayer.stage.x
+                        && centerX <= draftLayer.stage.x + draftLayer.stage.width
+                        && centerY >= draftLayer.stage.y
+                        && centerY <= draftLayer.stage.y + draftLayer.stage.height)
                         draftLayer.editor.placeSuggestion(draft.modelData.id,
                                                      (draft.modelData.x + draft.moved.x) / draftLayer.stage.width,
                                                      (draft.modelData.y + draft.moved.y) / draftLayer.stage.height)

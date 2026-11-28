@@ -15,6 +15,7 @@ singleton DeviceManager 1.0 DeviceManager.qml
 singleton DialogFolders 1.0 DialogFolders.qml
 singleton SettingsCatalog 1.0 SettingsCatalog.qml
 singleton ProfileLibrary 1.0 ProfileLibrary.qml
+ProfileEditor 1.0 ProfileEditor.qml
 singleton AppCatalog 1.0 AppCatalog.qml
 singleton ComponentLibrary 1.0 ComponentLibrary.qml
 singleton ExtensionPanels 1.0 ExtensionPanels.qml
