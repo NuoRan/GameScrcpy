@@ -443,10 +443,15 @@ QString TaskRecords::begin(const QString& task, const QString& name, const QStri
                  QString::fromStdString(error.message()).toUtf8().constData());
         return {};
     }
-    m_runs.push_back(std::move(entry));
-    m_live.insert(run.id);
+    const QString id = run.id;
+    m_runs.insert(std::ranges::find_if(m_runs,
+                                       [&entry](const Summary& each) {
+                                           return each.run.startedMs < entry.run.startedMs;
+                                       }),
+                  std::move(entry));
+    m_live.insert(id);
     publish();
-    return run.id;
+    return id;
 }
 
 TaskRecords::Summary* TaskRecords::find(const QString& runId)
@@ -712,8 +717,11 @@ bool TaskRecords::clearTask(const QString& task)
         return true;
     }
     if (UndoActions* undo = UndoActions::instance()) {
-        undo->record(QStringLiteral("clear-task-history"), tr("Cleared the run records"),
-                     [this, kept = std::move(kept)] { return restoreRuns(kept); });
+        if (!m_clearedUndo.isEmpty()) {
+            undo->dismiss(m_clearedUndo);
+        }
+        m_clearedUndo = undo->record(QStringLiteral("clear-task-history"), tr("Cleared the run records"),
+                                     [this, serial = kept.serial] { return restoreClearedRunsAt(serial); });
     }
     return true;
 }
@@ -731,10 +739,44 @@ bool TaskRecords::clearAll()
         return true;
     }
     if (UndoActions* undo = UndoActions::instance()) {
-        undo->record(QStringLiteral("clear-task-history"), tr("Cleared all the run records"),
-                     [this, kept = std::move(kept)] { return restoreRuns(kept); });
+        if (!m_clearedUndo.isEmpty()) {
+            undo->dismiss(m_clearedUndo);
+        }
+        m_clearedUndo = undo->record(QStringLiteral("clear-task-history"), tr("Cleared all the run records"),
+                                     [this, serial = kept.serial] { return restoreClearedRunsAt(serial); });
     }
     return true;
+}
+
+quint64 TaskRecords::holdClearedRuns(TaskRecordsClear kept)
+{
+    m_cleared = std::move(kept);
+    ++m_clearedSerial;
+    emit canRestoreClearedRunsChanged();
+    return m_clearedSerial;
+}
+
+QString TaskRecords::restoreClearedRuns()
+{
+    if (m_cleared.runs.empty()) {
+        return {};
+    }
+    if (UndoActions* undo = UndoActions::instance(); undo != nullptr && !m_clearedUndo.isEmpty()) {
+        undo->dismiss(m_clearedUndo);
+    }
+    m_clearedUndo.clear();
+    TaskRecordsClear kept = std::move(m_cleared);
+    m_cleared = {};
+    emit canRestoreClearedRunsChanged();
+    return restoreRuns(kept);
+}
+
+QString TaskRecords::restoreClearedRunsAt(quint64 serial)
+{
+    if (m_cleared.runs.empty() || serial != m_clearedSerial) {
+        return {};
+    }
+    return restoreClearedRuns();
 }
 
 TaskRecordsClear TaskRecords::keepRuns(const QString& task)
@@ -806,6 +848,9 @@ TaskRecordsClear TaskRecords::keepRuns(const QString& task)
     setProblem({});
     kept.runs = std::move(moved);
     publish();
+    if (!kept.empty()) {
+        kept.serial = holdClearedRuns(kept);
+    }
     return kept;
 }
 
@@ -827,7 +872,19 @@ QString TaskRecords::restoreRuns(const TaskRecordsClear& kept)
             continue;
         }
         if (find(each.run.id) == nullptr) {
-            m_runs.push_back(Summary{.run = each.run, .folder = toPath(back.path)});
+            TaskRunRecord run = each.run;
+            for (TaskRunStep& step : run.steps) {
+                if (step.frame.isEmpty()) {
+                    continue;
+                }
+                const std::filesystem::path name = toPath(step.frame).filename();
+                const std::filesystem::path here = toPath(back.path) / name;
+                std::error_code present;
+                if (std::filesystem::is_regular_file(here, present) && !present) {
+                    step.frame = pathText(here);
+                }
+            }
+            m_runs.push_back(Summary{.run = std::move(run), .folder = toPath(back.path)});
         }
     }
     std::ranges::stable_sort(m_runs, [](const Summary& left, const Summary& right) {
