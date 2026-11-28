@@ -105,6 +105,17 @@ Item {
             compare(segments.currentIndex, 1)
         }
 
+        function test_R12_aSearchForTheDayCountStillMatchesTheRow() {
+            const row = findChild(test.page, "taskKeepRow")
+            SettingsCatalog.searching = true
+            compare(row.matched, false)
+
+            SettingsCatalog.hits = ({ "taskHistory.keepDays": true })
+
+            compare(row.matched, true)
+            SettingsCatalog.searching = false
+        }
+
         function test_R12_aDayChoiceWritesTheDaysAndTheMode() {
             const segments = findChild(test.page, "taskKeepSegments")
             compare(segments.currentIndex, 1)

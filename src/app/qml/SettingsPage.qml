@@ -2404,6 +2404,7 @@ Item {
 
         globalText: label
         path: "taskHistory.keep"
+        relatedPaths: ["taskHistory.keepDays"]
         fact: [TaskRecords.keepProblem,
                custom ? qsTr("Kept for %n day(s)", "", days) : "",
                qsTr("%1 used").arg(sizeText(usedBytes))].filter(text => text !== "").join(" · ")
