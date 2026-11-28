@@ -2357,10 +2357,7 @@ Item {
         id: keepRow
 
         readonly property var dayChoices: SettingsCatalog.taskRecordKeepDays ?? []
-        readonly property var dayValue: device !== "" && deviceValues !== undefined
-                                        && deviceValues["taskHistory.keepDays"] !== undefined
-                                        ? deviceValues["taskHistory.keepDays"]
-                                        : AppSettings.values["taskHistory.keepDays"]
+        readonly property var dayValue: AppSettings.values["taskHistory.keepDays"]
         readonly property string mode: String(value)
         readonly property int days: dayValue === undefined ? -1 : Number(dayValue)
         readonly property int selected: {
@@ -2399,16 +2396,12 @@ Item {
             usedBytes = TaskRecords.usageBytes("")
         }
 
-        function write(values: var): bool {
-            return device === "" ? AppSettings.setValues(values) : AppSettings.setDeviceValues(device, values)
-        }
-
         function apply(index: int) {
             if (index >= dayChoices.length) {
-                write({ [path]: "forever" })
+                AppSettings.setValues({ "taskHistory.keep": "forever" })
                 return
             }
-            write({ [path]: "days", "taskHistory.keepDays": dayChoices[index] })
+            AppSettings.setValues({ "taskHistory.keep": "days", "taskHistory.keepDays": dayChoices[index] })
         }
 
         globalText: label
