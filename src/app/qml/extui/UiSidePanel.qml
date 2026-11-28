@@ -293,5 +293,6 @@ FocusScope {
                 side.panelWidth = side.clampWidth(grip.startWidth + grip.startX - grip.mapToItem(null, mouse.x, mouse.y).x)
         }
         onReleased: side.remember()
+        onCanceled: side.panelWidth = grip.startWidth
     }
 }

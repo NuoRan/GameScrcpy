@@ -1,18 +1,49 @@
 import QtQuick
 
 QtObject {
+    signal logicActionWanted(string action)
+    signal visionActionWanted(string action)
+    signal visionProblem(string text)
+    signal deleteAsked(int uses)
+
+    property var logic: null
+    property var vision: null
+    property bool visionShown: false
+    property string visionBlocked: ""
+    property bool visionDirty: false
+    readonly property var shownLogic: logic
+    property bool componentLogic: false
+    property string componentLogicName: ""
+    property string componentLogicRef: ""
+    property bool trying: false
+    property bool preview: false
+    property bool logicShown: false
+    property bool dirty: false
+    property string profileName: ""
+    property var selection: []
+    property var keys: []
+    property var handedOver: []
+    property var bound: []
     property int gestures: 0
 
-    function inputOfKey(nativeScanCode, modifiers) {
-        return "Key" + nativeScanCode
+    function inputOfKey(scanCode, modifiers) {
+        return "Key" + scanCode
     }
 
     function inputOfMouse(button, modifiers) {
         return "Mouse" + button
     }
 
-    function inputOfWheel(dx, dy, modifiers) {
+    function inputOfWheel(x, y, modifiers) {
         return "Wheel"
+    }
+
+    function bindInput(target, slot, name) {
+        bound = bound.concat([{ target: target, slot: slot, name: name }])
+    }
+
+    function rebind(target, slot, name) {
+        bound = bound.concat([{ target: target, replacing: slot, name: name }])
     }
 
     function beginGesture() {
@@ -20,5 +51,70 @@ QtObject {
 
     function endGesture() {
         gestures += 1
+    }
+    property int revision: 0
+    property int contentRevision: 0
+    property int selectionRevision: 0
+    property int suggestionRevision: 0
+    property bool portrait: false
+    property bool gamepadPassthrough: false
+    property bool canUndo: false
+    property bool canRedo: false
+    property int conflictCount: 0
+
+    property var suggestions: []
+    property var placed: []
+
+    function showVision(on) {
+        if (!on) {
+            visionShown = false
+            return true
+        }
+        if (visionBlocked !== "") {
+            visionProblem(visionBlocked)
+            return false
+        }
+        logicShown = false
+        visionShown = true
+        return true
+    }
+
+    function showLogic(on) {
+        if (on)
+            visionShown = false
+        logicShown = on
+        return true
+    }
+
+    function backToProfileLogic() {
+        componentLogic = false
+        return true
+    }
+
+    function unsavedChanges() {
+        return ({ dirty: dirty, keys: 0, logicFiles: 0, vision: visionDirty })
+    }
+
+    function setPortrait(on) {
+        if (portrait === on)
+            return false
+        portrait = on
+        return true
+    }
+
+    function markers(width, height) {
+        return []
+    }
+
+    function previewMarkers(width, height) {
+        return []
+    }
+
+    function suggestionMarkers(width, height) {
+        return suggestions
+    }
+
+    function placeSuggestion(id, x, y) {
+        placed = placed.concat([{ id: id, x: x, y: y }])
     }
 }

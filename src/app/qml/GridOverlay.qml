@@ -46,6 +46,7 @@ Item {
 
     function openMenu(button: Item, serial: string) {
         cellMenu.serial = serial
+        cellMenu.serialAway = overlay.cellOf(serial)?.separate === true
         const corner = button.mapToItem(overlay, button.width, button.height)
         cellMenu.x = corner.x - cellMenu.width
         cellMenu.y = corner.y + Theme.space.xs
@@ -63,8 +64,12 @@ Item {
     Window.onWindowChanged: internal.attachChrome()
     Component.onCompleted: internal.attachChrome()
     onCellsChanged: {
-        if (cellMenu.visible && overlay.cellOf(cellMenu.serial) === null)
-            cellMenu.close()
+        if (cellMenu.visible) {
+            const entry = overlay.cellOf(cellMenu.serial)
+            if (entry === null || (entry.separate === true && !cellMenu.serialAway))
+                cellMenu.close()
+            cellMenu.serialAway = entry?.separate === true
+        }
         if (syncDialog.visible && overlay.cellOf(internal.syncSerial) === null)
             syncDialog.close()
     }
@@ -488,6 +493,7 @@ Item {
         id: cellMenu
 
         property string serial
+        property bool serialAway: false
         readonly property var entry: overlay.cellOf(cellMenu.serial)
         readonly property string syncRole: cellMenu.entry?.syncRole ?? ""
         readonly property int followers: cellMenu.entry?.syncCount ?? 0

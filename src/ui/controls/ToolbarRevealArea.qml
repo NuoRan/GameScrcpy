@@ -133,10 +133,10 @@ Item {
 
         acceptedButtons: Qt.AllButtons
         onActiveChanged: {
-            if (active) {
+            if (active)
                 dwellTimer.stop()
+            else {
                 area.toolbar.conceal()
-            } else {
                 cooldownTimer.restart()
             }
         }

@@ -115,6 +115,7 @@ private:
     };
 
     [[nodiscard]] bool routePress(const QMouseEvent& mouse, bool doubleClickEvent);
+    void routeRelease(QPointF at);
     [[nodiscard]] bool overlayTakes(QPointF at) const;
     void layoutCells();
     void relayout();

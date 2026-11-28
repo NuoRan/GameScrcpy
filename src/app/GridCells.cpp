@@ -191,10 +191,6 @@ GridCells::Press GridCells::press(QPointF at, Qt::MouseButton button, bool doubl
     const bool header = cell.header.contains(at);
     const bool leftDouble = doubleClick && button == Qt::LeftButton;
     if (cell.separate) {
-        if (leftDouble) {
-            m_first.reset();
-            return {.action = Action::BackToGrid, .serial = cell.serial};
-        }
         remember(cell, header, false);
         return {.action = Action::None, .serial = cell.serial};
     }
@@ -203,13 +199,30 @@ GridCells::Press GridCells::press(QPointF at, Qt::MouseButton button, bool doubl
         m_first.reset();
         return {.action = Action::OwnWindow, .serial = cell.serial};
     }
-    if (cell.serial != m_target) {
-        m_target = cell.serial;
-        remember(cell, header, true);
-        return {.action = Action::Select, .serial = cell.serial};
+    if (header || cell.serial != m_target) {
+        remember(cell, header, cell.serial != m_target);
+        return {.action = Action::None, .serial = cell.serial};
     }
-    remember(cell, header, false);
-    return {.action = header ? Action::None : Action::Forward, .serial = cell.serial};
+    remember(cell, false, false);
+    return {.action = Action::Forward, .serial = cell.serial};
+}
+
+GridCells::Press GridCells::release(QPointF at)
+{
+    if (!m_first) {
+        return {.action = Action::None};
+    }
+    const Cell* cell = find(m_first->serial);
+    if (cell == nullptr || !cell->area.contains(at)) {
+        m_first.reset();
+        return {.action = Action::None};
+    }
+    if (!m_first->selecting) {
+        return {.action = Action::None, .serial = cell->serial};
+    }
+    m_target = cell->serial;
+    remember(*cell, m_first->header, true);
+    return {.action = Action::Select, .serial = cell->serial};
 }
 
 void GridCells::remember(const Cell& cell, bool header, bool selecting)

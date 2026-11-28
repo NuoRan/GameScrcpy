@@ -11,6 +11,9 @@ Item {
     property int hideDelay: Theme.motion.toolbarHideDelay
     readonly property bool shown: internal.revealed
     readonly property bool hovered: hover.hovered
+    readonly property bool holdsFocus: internal.holds(toolbar.Window.activeFocusItem)
+
+    signal focusDropped()
 
     function reveal() {
         if (blocked)
@@ -26,15 +29,35 @@ Item {
         internal.revealed = false
     }
 
+    function focusFirst(reason: int): bool {
+        if (!visible || !shown)
+            return false
+        internal.link()
+        const list = internal.available()
+        if (list.length === 0)
+            return false
+        list[0].forceActiveFocus(reason)
+        return true
+    }
+
     implicitWidth: row.implicitWidth + 2 * Theme.size.capsulePadding
     implicitHeight: Theme.size.capsule
     opacity: internal.revealed ? 1 : 0
-    visible: opacity > 0
+    visible: internal.revealed || opacity > 0
 
     Accessible.role: Accessible.ToolBar
 
     onPinnedChanged: internal.schedule()
     onHideDelayChanged: internal.schedule()
+    onHoldsFocusChanged: internal.schedule()
+    onVisibleChanged: {
+        if (!visible) {
+            const held = toolbar.holdsFocus
+            internal.dropFocus()
+            if (held)
+                toolbar.focusDropped()
+        }
+    }
     onHoveredChanged: {
         if (hovered && visible && !blocked)
             internal.revealed = true
@@ -57,16 +80,57 @@ Item {
         property bool revealed: false
 
         function schedule() {
-            if (revealed && !toolbar.pinned && !toolbar.hovered)
+            if (revealed && !toolbar.pinned && !toolbar.hovered && !toolbar.holdsFocus)
                 idle.restart()
             else
                 idle.stop()
+        }
+
+        function holds(item) {
+            for (let at = item; at !== null && at !== undefined; at = at.parentItem) {
+                if (at === toolbar)
+                    return true
+            }
+            return false
+        }
+
+        function tabbable(piece) {
+            return piece.activeFocusOnTab === true || ((piece.focusPolicy ?? 0) & Qt.TabFocus) !== 0
+        }
+
+        function available() {
+            const list = []
+            for (const piece of toolbar.pieces) {
+                if (tabbable(piece) && piece.visible && piece.enabled)
+                    list.push(piece)
+            }
+            return list
+        }
+
+        function link() {
+            const list = []
+            for (const piece of toolbar.pieces) {
+                if (tabbable(piece))
+                    list.push(piece)
+            }
+            for (let index = 0; index < list.length; ++index) {
+                list[index].KeyNavigation.tab = list[(index + 1) % list.length]
+                list[index].KeyNavigation.backtab = list[(index - 1 + list.length) % list.length]
+            }
+        }
+
+        function dropFocus() {
+            for (const piece of toolbar.pieces) {
+                if (piece.focus)
+                    piece.focus = false
+            }
         }
     }
 
     Timer {
         id: idle
 
+        objectName: "idle"
         interval: toolbar.hideDelay
         onTriggered: toolbar.conceal()
     }
@@ -97,6 +161,8 @@ Item {
 
             anchors.centerIn: parent
             spacing: Theme.space.xxs
+
+            onChildrenChanged: internal.link()
         }
     }
 

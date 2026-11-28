@@ -414,6 +414,7 @@ bool GridWindow::event(QEvent* event)
         const auto* mouse = static_cast<const QMouseEvent*>(event);
         if (m_swallowed.testFlag(mouse->button())) {
             m_swallowed.setFlag(mouse->button(), false);
+            routeRelease(mouse->position());
             event->accept();
             return true;
         }
@@ -470,12 +471,26 @@ bool GridWindow::routePress(const QMouseEvent& mouse, bool doubleClickEvent)
     case GridCells::Action::OwnWindow:
         emit ownWindowWanted(press.serial);
         break;
-    case GridCells::Action::BackToGrid:
-        emit backToGridWanted(press.serial);
-        break;
     }
     m_swallowed.setFlag(mouse.button());
     return true;
+}
+
+void GridWindow::routeRelease(QPointF at)
+{
+    const GridCells::Press release = m_cells.release(at);
+    switch (release.action) {
+    case GridCells::Action::Select:
+        targetChanged();
+        emit targetChosen(release.serial);
+        break;
+    case GridCells::Action::Outside:
+    case GridCells::Action::None:
+    case GridCells::Action::Forward:
+    case GridCells::Action::OwnWindow:
+    case GridCells::Action::Menu:
+        break;
+    }
 }
 
 bool GridWindow::popupOpen() const

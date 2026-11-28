@@ -120,7 +120,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         visible: bar.menuShown
         iconName: "dots"
-        text: qsTr("More")
+        text: qsTr("This phone")
         selected: moreMenu.visible
         onClicked: moreMenu.open()
 

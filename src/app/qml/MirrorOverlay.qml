@@ -39,7 +39,7 @@ Item {
     readonly property bool cameraGlow: AppSettings.values["display.cameraGlow"]
     readonly property bool toolbarPopupOpen: floatingToolbar.menuOpen || capsuleMenu.visible
     readonly property bool popupOpen: toolbarPopupOpen || pictureMenu.menuOpen || startPanel.visible || aiCorner.open
-                                      || scriptPrompt.visible
+                                      || scriptPrompt.visible || floatingToolbar.holdsFocus
     property bool closeChosen: false
     readonly property real captionsWidth: fullScreen ? 0 : titleBarItem.captionsWidth
     readonly property real titleStatusWidth: titleBarItem.menuButton.visible
@@ -160,7 +160,7 @@ Item {
             aiCorner.open = false
             return true
         }
-        if (scriptPrompt.visible) {
+        if (scriptPrompt.request !== "") {
             scriptPrompt.dismiss()
             return true
         }
@@ -170,6 +170,10 @@ Item {
         }
         if (startPanel.visible) {
             closeStart()
+            return true
+        }
+        if (floatingToolbar.holdsFocus) {
+            overlay.pictureFocusWanted()
             return true
         }
         return false
@@ -220,20 +224,20 @@ Item {
 
     function withdrawPrompt(request) {
         internal.prompts = internal.prompts.filter(waiting => waiting.request !== request)
-        if (scriptPrompt.visible && scriptPrompt.request === request) {
-            scriptPrompt.visible = false
+        if (scriptPrompt.request === request) {
             scriptPrompt.request = ""
+            scriptPrompt.close()
             overlay.nextPrompt()
         }
     }
 
     function nextPrompt() {
-        if (scriptPrompt.visible || internal.prompts.length === 0) {
-            DeviceManager.setPrompting(overlay.serial, scriptPrompt.visible || extensionSide.typing)
+        if (scriptPrompt.request !== "" || internal.prompts.length === 0) {
+            DeviceManager.setPrompting(overlay.serial, scriptPrompt.request !== "" || extensionSide.typing)
             return
         }
         const waiting = internal.prompts.shift()
-        scriptPrompt.open(waiting.request, waiting.shown)
+        scriptPrompt.show(waiting.request, waiting.shown)
         DeviceManager.setPrompting(overlay.serial, true)
     }
 
@@ -546,7 +550,7 @@ Item {
             recordCommand.trigger()
             latencyCommand.trigger()
             if (MirrorRequests.words !== "")
-                scriptPrompt.open("0", { kind: "confirm", question: MirrorRequests.words })
+                scriptPrompt.show("0", { kind: "confirm", question: MirrorRequests.words })
         } else if (screen === "M1.9") {
             keymapMenu.open()
         } else if (screen === "DL1.2") {
@@ -618,6 +622,16 @@ Item {
             floatingToolbar.conceal()
         else
             floatingToolbar.reveal()
+    }
+
+    function focusToolbar() {
+        if (overlay.mini || overlay.editing)
+            return
+        if (!floatingToolbar.shown)
+            floatingToolbar.reveal()
+        if (!floatingToolbar.shown)
+            return
+        floatingToolbar.focusFirst(Qt.TabFocusReason)
     }
 
     onToolbarPinnedChanged: {
@@ -821,15 +835,28 @@ Item {
         implicitHeight: Theme.size.profileStepHeight
         enabled: commandState.enabled
         hoverEnabled: true
-        focusPolicy: Qt.NoFocus
+        focusPolicy: Qt.TabFocus
         text: commandState.title
         Accessible.name: text
         onClicked: commandState.trigger()
 
-        background: StateLayer {
+        background: Rectangle {
+            id: stepFace
+
             radius: Theme.radius.md
-            hovered: step.hovered
-            pressed: step.down
+            color: "transparent"
+
+            StateLayer {
+                anchors.fill: parent
+                radius: stepFace.radius
+                hovered: step.hovered
+                pressed: step.down
+            }
+
+            FocusRing {
+                visible: step.visualFocus
+                baseRadius: stepFace.radius
+            }
         }
 
         contentItem: Item {
@@ -1238,7 +1265,7 @@ Item {
         readonly property bool compact: widthOf("full") > overlay.width - 2 * Theme.space.sm
         readonly property bool tight: compact && widthOf("compact") > overlay.width - 2 * Theme.space.sm
 
-        visible: !overlay.mini && !overlay.editing && opacity > 0
+        visible: !overlay.mini && !overlay.editing && (floatingToolbar.shown || opacity > 0)
 
         x: Math.max(Theme.space.xs, (overlay.width - width) / 2)
         y: (overlay.fullScreen ? 0 : titleBarItem.height) + Theme.size.capsuleTop
@@ -1248,6 +1275,8 @@ Item {
                                          || tasksMenu.visible || panelsMenu.visible || widgetLibrary.visible
                                          || toolbarPanel.visible
         pinned: overlay.toolbarPinned || menuOpen || tour.running
+
+        onFocusDropped: overlay.pictureFocusWanted()
 
         T.AbstractButton {
             id: syncCapsule
@@ -1433,7 +1462,7 @@ Item {
                         return
                     internal.focusStart = false
                     if (startPanel.visible)
-                        startPanel.forceActiveFocus(Qt.PopupFocusReason)
+                        startPanel.contentItem.forceActiveFocus(Qt.PopupFocusReason)
                 }
 
                 MenuLabel {
@@ -2316,12 +2345,6 @@ Item {
             }
 
             TapHandler {
-                acceptedButtons: Qt.LeftButton
-                gesturePolicy: TapHandler.ReleaseWithinBounds
-                onTapped: diagnosticsCommand.trigger()
-            }
-
-            TapHandler {
                 acceptedButtons: Qt.RightButton
                 gesturePolicy: TapHandler.ReleaseWithinBounds
                 onTapped: capsuleMenu.open()
@@ -2332,6 +2355,21 @@ Item {
 
                 x: capsule.width - width
                 y: -height - Theme.space.xs
+            }
+
+            T.AbstractButton {
+                id: capsuleButton
+
+                objectName: "capsuleButton"
+                anchors.fill: parent
+                focusPolicy: Qt.TabFocus
+                hoverEnabled: false
+                Accessible.name: qsTr("Diagnostics overlay")
+                background: FocusRing {
+                    visible: capsuleButton.visualFocus
+                    baseRadius: capsule.height / 2
+                }
+                onClicked: diagnosticsCommand.trigger()
             }
         }
 
@@ -2358,14 +2396,6 @@ Item {
         }
     }
 
-    MouseArea {
-        objectName: "startOutside"
-        anchors.fill: parent
-        visible: overlay.startShown
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onPressed: overlay.closeStart()
-    }
-
     StartPanel {
         id: startPanel
 
@@ -2374,11 +2404,30 @@ Item {
         y: Math.round(overlay.pictureRect.y + Math.max(Theme.space.lg, (overlay.pictureRect.height - height) / 2))
         width: Math.min(implicitWidth, overlay.width - 2 * Theme.space.lg)
         height: implicitHeight
-        visible: overlay.startShown
         serial: overlay.serial
         game: overlay.startGame
         offered: overlay.startOffer !== "" && overlay.startGame === overlay.startOffer
         portrait: overlay.pictureRect.height > overlay.pictureRect.width
+        Component.onCompleted: {
+            if (overlay.startShown)
+                startPanel.open()
+        }
+        onStartShownChanged: {
+            if (overlay.startShown)
+                startPanel.open()
+            else
+                startPanel.close()
+        }
+        onClosed: {
+            if (overlay.startShown)
+                overlay.closeStart()
+        }
+        onVisibleChanged: {
+            if (visible)
+                ModalStack.hold(startPanel)
+            else
+                ModalStack.release(startPanel)
+        }
         onTemplateRequested: newProfileDialog.start(startPanel.game)
         onDraftRequested: newProfileDialog.startDraft(startPanel.game)
         onCommunityRequested: id => {
@@ -2391,8 +2440,6 @@ Item {
             DialogFolders.open(startImport, "profiles")
         }
         onCreated: internal.startOpened = false
-        onCloseRequested: overlay.closeStart()
-        onFocusReleased: overlay.pictureFocusWanted()
     }
 
     FileDialog {
@@ -2436,11 +2483,17 @@ Item {
         id: scriptPrompt
 
         objectName: "scriptPrompt"
-        anchors.horizontalCenter: parent.horizontalCenter
+        x: Math.round((parent.width - width) / 2)
         y: floatingToolbar.y + floatingToolbar.height + Theme.size.toastBelowCapsule
         onAnswered: (request, json) => {
             DeviceManager.answerPrompt(overlay.serial, Number(request), json)
             overlay.nextPrompt()
+        }
+        onVisibleChanged: {
+            if (visible)
+                ModalStack.hold(scriptPrompt)
+            else
+                ModalStack.release(scriptPrompt)
         }
     }
 
@@ -2638,6 +2691,8 @@ Item {
         }
 
         Rectangle {
+            id: miniActions
+
             objectName: "miniActions"
             anchors.right: parent.right
             anchors.top: parent.top
@@ -2648,13 +2703,20 @@ Item {
             color: Theme.glass.capsule
             border.width: Theme.size.stroke
             border.color: Theme.colors.strokeDefault
-            opacity: miniHover.hovered ? 1 : 0
-            visible: opacity > 0
+            activeFocusOnTab: true
+            readonly property bool shown: miniHover.hovered || miniActions.activeFocus || miniRestore.activeFocus
+                                          || miniClose.activeFocus
+            opacity: shown ? 1 : 0
 
             Behavior on opacity {
                 NumberAnimation {
                     duration: Theme.motion.fast
                 }
+            }
+
+            FocusRing {
+                visible: miniActions.activeFocus
+                baseRadius: miniActions.radius
             }
 
             Shadows {
@@ -2670,19 +2732,25 @@ Item {
                 anchors.centerIn: parent
 
                 ToolbarButton {
+                    id: miniRestore
+
                     objectName: "miniRestore"
                     capsule: true
                     showText: true
                     iconName: "max"
                     text: qsTr("Restore")
+                    enabled: miniActions.shown
                     onClicked: miniCommand.trigger()
                 }
 
                 ToolbarButton {
+                    id: miniClose
+
                     objectName: "miniClose"
                     capsule: true
                     iconName: "x"
                     text: qsTr("Close")
+                    enabled: miniActions.shown
                     onClicked: overlay.Window.window.close()
                 }
             }
