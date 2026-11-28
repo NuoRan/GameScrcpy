@@ -51,7 +51,7 @@ public:
         double menu = 30;
     };
 
-    enum class Action : std::uint8_t { Outside, None, Forward, Select, OwnWindow, BackToGrid, Menu };
+    enum class Action : std::uint8_t { Outside, None, Forward, Select, OwnWindow, Menu };
 
     struct Press {
         Action action = Action::Outside;

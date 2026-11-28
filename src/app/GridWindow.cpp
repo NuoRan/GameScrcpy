@@ -470,9 +470,6 @@ bool GridWindow::routePress(const QMouseEvent& mouse, bool doubleClickEvent)
     case GridCells::Action::OwnWindow:
         emit ownWindowWanted(press.serial);
         break;
-    case GridCells::Action::BackToGrid:
-        emit backToGridWanted(press.serial);
-        break;
     }
     m_swallowed.setFlag(mouse.button());
     return true;
