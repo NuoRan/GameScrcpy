@@ -717,9 +717,6 @@ bool TaskRecords::clearTask(const QString& task)
         return true;
     }
     if (UndoActions* undo = UndoActions::instance()) {
-        if (!m_clearedUndo.isEmpty()) {
-            undo->dismiss(m_clearedUndo);
-        }
         m_clearedUndo = undo->record(QStringLiteral("clear-task-history"), tr("Cleared the run records"),
                                      [this, serial = kept.serial] { return restoreClearedRunsAt(serial); });
     }
@@ -739,9 +736,6 @@ bool TaskRecords::clearAll()
         return true;
     }
     if (UndoActions* undo = UndoActions::instance()) {
-        if (!m_clearedUndo.isEmpty()) {
-            undo->dismiss(m_clearedUndo);
-        }
         m_clearedUndo = undo->record(QStringLiteral("clear-task-history"), tr("Cleared all the run records"),
                                      [this, serial = kept.serial] { return restoreClearedRunsAt(serial); });
     }
@@ -750,6 +744,10 @@ bool TaskRecords::clearAll()
 
 quint64 TaskRecords::holdClearedRuns(TaskRecordsClear kept)
 {
+    if (UndoActions* undo = UndoActions::instance(); undo != nullptr && !m_clearedUndo.isEmpty()) {
+        undo->dismiss(m_clearedUndo);
+    }
+    m_clearedUndo.clear();
     m_cleared = std::move(kept);
     ++m_clearedSerial;
     emit canRestoreClearedRunsChanged();
