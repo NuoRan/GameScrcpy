@@ -124,6 +124,7 @@ MirrorWindow::MirrorWindow(const render::GraphicsDevice& graphics, std::shared_p
             layoutContent();
         }
     });
+    connect(m_video, &render::VideoItem::frameSizeChanged, this, &MirrorWindow::updatePictureCard);
     connect(m_video, &render::VideoItem::filterStatusChanged, this, &MirrorWindow::filterStatusChanged);
     connect(this, &QWindow::windowStateChanged, this, &MirrorWindow::followWindowState);
     connect(this, &QQuickWindow::activeFocusItemChanged, this, &MirrorWindow::followFocus);
@@ -901,6 +902,7 @@ void MirrorWindow::setEditor(ProfileEditor* editor)
         m_editLeft = m_overlay->property("editingLeft").toInt();
         m_editRight = m_overlay->property("editingRight").toInt();
         m_editBottom = m_overlay->property("editingBottom").toInt();
+        m_editRadius = m_overlay->property("editingRadius").toInt();
         m_overlay->setProperty("reservedTop", reservedTop());
     }
     enablePointer();
@@ -924,6 +926,7 @@ void MirrorWindow::setEditor(ProfileEditor* editor)
     } else {
         layoutContent();
     }
+    updatePictureCard();
     if (hadLogic) {
         fitToPicture();
     }
@@ -1062,28 +1065,44 @@ void MirrorWindow::followEditingMetrics()
     const int left = m_overlay->property("editingLeft").toInt();
     const int right = m_overlay->property("editingRight").toInt();
     const int bottom = m_overlay->property("editingBottom").toInt();
-    if (top == m_editTop && left == m_editLeft && right == m_editRight && bottom == m_editBottom) {
+    const int radius = m_overlay->property("editingRadius").toInt();
+    if (top == m_editTop && left == m_editLeft && right == m_editRight && bottom == m_editBottom
+        && radius == m_editRadius) {
         return;
     }
     m_editTop = top;
     m_editLeft = left;
     m_editRight = right;
     m_editBottom = bottom;
+    m_editRadius = radius;
     layoutContent();
     fitToPicture();
 }
 
 void MirrorWindow::layoutContent()
 {
-    const QRectF area = videoArea(pictureView());
+    const QRectF view = pictureView();
+    const QRectF area = videoArea(view);
     m_video->setPosition(area.topLeft());
     m_video->setSize(area.size());
     m_pointer->setPosition(area.topLeft());
     m_pointer->setSize(area.size());
     m_diagnostics->setTopInset(reservedTop());
+    updatePictureCard();
     if (m_overlay != nullptr) {
         m_overlay->setSize(size());
     }
+}
+
+void MirrorWindow::updatePictureCard()
+{
+    if (m_editor == nullptr) {
+        m_video->setCard({}, 0);
+        return;
+    }
+    const QRectF card = pictureCard(pictureView(), QSizeF(m_video->frameSize()));
+    m_video->setCard(card.isEmpty() ? QRectF() : card.translated(-m_video->position()),
+                     static_cast<qreal>(m_editRadius));
 }
 
 QRectF MirrorWindow::pictureView() const

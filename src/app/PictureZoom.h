@@ -13,6 +13,8 @@ struct ZoomedPicture {
 
 [[nodiscard]] ZoomedPicture zoomedPicture(const QRectF& view, QSizeF frame, double zoom, QPointF scroll);
 
+[[nodiscard]] QRectF pictureCard(const QRectF& view, QSizeF frame);
+
 [[nodiscard]] QPointF scrollKeeping(const QRectF& view, QSizeF frame, double from, double to, QPointF scroll,
                                     QPointF anchor);
 
