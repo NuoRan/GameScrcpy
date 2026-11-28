@@ -37,6 +37,7 @@ class FakeHost final : public gs::app::DeviceCommandHost
 {
 public:
     std::vector<DeviceFacts> list;
+    std::vector<gs::app::EditorFacts> sessions;
     QStringList calls;
 
     DeviceFacts& add(const QString& serial)
@@ -49,6 +50,12 @@ public:
     }
 
     [[nodiscard]] std::vector<DeviceFacts> devices() const override { return list; }
+    [[nodiscard]] std::vector<gs::app::EditorFacts> editors() const override { return sessions; }
+    [[nodiscard]] std::optional<gs::app::EditorFacts> editor(const QString& key) const override
+    {
+        const auto found = std::ranges::find(sessions, key, &gs::app::EditorFacts::key);
+        return found == sessions.end() ? std::nullopt : std::optional(*found);
+    }
     [[nodiscard]] std::optional<DeviceFacts> device(const QString& serial) const override
     {
         const auto found = std::ranges::find(list, serial, &DeviceFacts::serial);
@@ -388,6 +395,22 @@ TEST_CASE("the palette lists the commands available for its target, in the table
     CHECK(cell(model, search, CommandModel::ShortcutRole).toStringList() == commands.shortcutCaps(search));
     CHECK(model.sectionCount() == 0);
     CHECK(column(model, CommandModel::SectionRole).join(QString()).isEmpty());
+}
+
+TEST_CASE("R12: an editing command of a mirror window's editor is listed with the phone it edits")
+{
+    FakeHost host;
+    host.add(QStringLiteral("A")).connected = true;
+    gs::app::EditorFacts open;
+    open.key = gs::app::mirrorEditorKey(QStringLiteral("A"));
+    host.sessions.push_back(open);
+    Commands commands(host);
+    CommandModel model;
+    model.setTarget(QStringLiteral("A"));
+
+    const QString save = QStringLiteral("editor.save");
+    REQUIRE(column(model, CommandModel::CommandIdRole).contains(save));
+    CHECK(cell(model, save, CommandModel::TargetNameRole).toString() == QStringLiteral("A phone"));
 }
 
 TEST_CASE("a group's variants make one row named by the group, the variant in effect as subtitle")

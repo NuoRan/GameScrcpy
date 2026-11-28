@@ -309,6 +309,7 @@ std::vector<GlobalSearch::Entry> GlobalSearch::commandEntries() const
     std::map<QString, std::size_t> groups;
     for (const Command& command : commands->table().all()) {
         const QString serial = commands->resolve(command, Commands::listedTarget(command, device));
+        const QString phone = command.target == CommandTarget::Editor ? device : serial;
         const bool enabled = commands->isEnabled(command.id, serial);
         const bool checked = commands->isChecked(command.id, serial);
         const QString title = commands->title(command.id, serial);
@@ -321,7 +322,7 @@ std::vector<GlobalSearch::Entry> GlobalSearch::commandEntries() const
         if (command.group.isEmpty()) {
             Entry entry{.row = {.kind = u"command"_s,
                                 .title = title,
-                                .subtitle = nameOf(serial),
+                                .subtitle = nameOf(phone),
                                 .icon = command.icon,
                                 .shortcut = commands->shortcutCaps(command.id),
                                 .enabled = enabled,
@@ -337,7 +338,7 @@ std::vector<GlobalSearch::Entry> GlobalSearch::commandEntries() const
                 command.groupTitle == nullptr ? QString() : QString::fromUtf8(command.groupTitle);
             Entry entry{.row = {.kind = u"command"_s,
                                 .title = translated("Commands", command.groupTitle),
-                                .subtitle = nameOf(serial),
+                                .subtitle = nameOf(phone),
                                 .enabled = false,
                                 .key = command.group,
                                 .target = serial},
@@ -479,10 +480,11 @@ std::vector<GlobalSearch::Entry> GlobalSearch::recentEntries() const
         }
         const QString listed = Commands::listedTarget(*command, device);
         const QString serial = commands->resolve(*command, listed);
+        const QString phone = command->target == CommandTarget::Editor ? device : serial;
         if (command->group.isEmpty()) {
             entries.push_back({.row = {.kind = u"command"_s,
                                        .title = commands->title(id, serial),
-                                       .subtitle = commands->device(serial).value(u"name"_s).toString(),
+                                       .subtitle = commands->device(phone).value(u"name"_s).toString(),
                                        .icon = command->icon,
                                        .shortcut = commands->shortcutCaps(id),
                                        .enabled = commands->isEnabled(id, serial),
@@ -495,7 +497,7 @@ std::vector<GlobalSearch::Entry> GlobalSearch::recentEntries() const
         if (found == groups.end()) {
             entries.push_back({.row = {.kind = u"command"_s,
                                        .title = translated("Commands", command->groupTitle),
-                                       .subtitle = commands->device(serial).value(u"name"_s).toString(),
+                                       .subtitle = commands->device(phone).value(u"name"_s).toString(),
                                        .enabled = commands->isEnabled(id, serial),
                                        .key = command->group,
                                        .target = commands->resolve(*command, serial)},

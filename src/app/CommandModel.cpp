@@ -194,6 +194,7 @@ std::vector<CommandModel::Row> CommandModel::build() const
     std::vector<Entry> entries;
     for (const Command& command : commands->table().all()) {
         const QString serial = commands->resolve(command, Commands::listedTarget(command, device));
+        const QString phone = command.target == CommandTarget::Editor ? device : serial;
         const bool enabled = commands->isEnabled(command.id, serial);
         const bool checked = commands->isChecked(command.id, serial);
         const QString title = commands->title(command.id, serial);
@@ -211,7 +212,7 @@ std::vector<CommandModel::Row> CommandModel::build() const
                                     .title = title,
                                     .icon = command.icon,
                                     .shortcut = commands->shortcutCaps(command.id),
-                                    .targetName = nameOf(serial),
+                                    .targetName = nameOf(phone),
                                     .checked = checked},
                             .enabled = true};
                 entry.texts.push_back(std::move(text));
@@ -227,7 +228,7 @@ std::vector<CommandModel::Row> CommandModel::build() const
                                 .group = true,
                                 .target = serial,
                                 .title = translated(command.groupTitle),
-                                .targetName = nameOf(serial)}};
+                                .targetName = nameOf(phone)}};
             entry.texts.push_back({.title = entry.row.title,
                                    .sourceTitle = QString::fromUtf8(command.groupTitle),
                                    .id = command.group});
