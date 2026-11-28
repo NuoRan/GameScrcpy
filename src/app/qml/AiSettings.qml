@@ -245,9 +245,10 @@ Column {
 
         Item {
             objectName: "aiCapabilities"
-            visible: modelRow.matched && ai.modelName !== "" && ai.hasCapabilities
+            readonly property bool shown: modelRow.matched && ai.modelName !== "" && ai.hasCapabilities
+            visible: shown
             width: parent ? parent.width : implicitWidth
-            height: visible ? capabilities.implicitHeight + 2 * Theme.space.xs + Theme.space.md + Theme.space.xxs : 0
+            height: shown ? capabilities.implicitHeight + 2 * Theme.space.xs + Theme.space.md + Theme.space.xxs : 0
 
             Rectangle {
                 x: Theme.size.settingNest

@@ -121,7 +121,7 @@ Window {
                 Text {
                     objectName: "profileName"
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, Math.max(0, (modes.visible ? modes.x : actions.x) - Theme.space.lg
+                    width: Math.min(implicitWidth, Math.max(0, (root.taskMode ? modes.x : actions.x) - Theme.space.lg
                                                             - saveState.width - Theme.size.tileSmall
                                                             - 3 * titleRow.spacing))
                     textFormat: Text.PlainText

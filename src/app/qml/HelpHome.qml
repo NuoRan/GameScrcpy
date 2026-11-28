@@ -166,7 +166,7 @@ Column {
         id: hero
 
         width: parent.width
-        height: Math.max(heroText.implicitHeight, heroArt.visible ? heroArt.height : 0) + 2 * Theme.space.xl + Theme.space.xxs
+        height: Math.max(heroText.implicitHeight, heroArt.present ? heroArt.height : 0) + 2 * Theme.space.xl + Theme.space.xxs
 
         GlassPanel {
             anchors.fill: parent
@@ -179,7 +179,7 @@ Column {
 
             x: Theme.space.xxl
             y: Theme.space.xl + Theme.space.xxs
-            width: parent.width - 2 * Theme.space.xxl - (heroArt.visible ? heroArt.width + Theme.space.xxl : 0)
+            width: parent.width - 2 * Theme.space.xxl - (heroArt.present ? heroArt.width + Theme.space.xxl : 0)
 
             Text {
                 visible: !home.searching
@@ -262,10 +262,11 @@ Column {
         HelpIllustration {
             id: heroArt
 
+            readonly property bool present: !home.searching && home.width >= Theme.size.helpHeroMin
             anchors.right: parent.right
             anchors.rightMargin: Theme.space.xxl
             anchors.verticalCenter: parent.verticalCenter
-            visible: !home.searching && home.width >= Theme.size.helpHeroMin
+            visible: present
             width: Theme.size.helpHeroArtWidth
             height: Theme.size.helpHeroArtHeight
             kind: "connect"
@@ -595,7 +596,7 @@ Column {
 
                     visible: shortcutRow.modelData.shortcut !== ""
                     width: parent ? parent.width : 0
-                    height: visible ? Theme.size.helpCardRow : 0
+                    height: shortcutRow.modelData.shortcut !== "" ? Theme.size.helpCardRow : 0
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter

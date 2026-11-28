@@ -539,7 +539,7 @@ Item {
                 id: emptyState
 
                 width: parent.width
-                height: visible ? Math.max(emptyColumn.implicitHeight,
+                height: cards.count === 0 && DeviceManager.adbReady ? Math.max(emptyColumn.implicitHeight,
                                            content.height - header.height - alerts.height - footerArea.height
                                            - Theme.space.md) : 0
                 visible: cards.count === 0 && DeviceManager.adbReady
@@ -686,7 +686,7 @@ Item {
                 id: bento
 
                 width: parent.width
-                height: visible ? list.plan.height + Theme.space.lg + Theme.space.xxs : 0
+                height: cards.count > 0 ? list.plan.height + Theme.space.lg + Theme.space.xxs : 0
                 visible: cards.count > 0
 
                 Repeater {

@@ -187,7 +187,7 @@ Column {
 
                                 anchors.left: questionTile.right
                                 anchors.leftMargin: Theme.space.md
-                                anchors.right: groupChip.visible ? groupChip.left : chevron.left
+                                anchors.right: faq.category < 0 ? groupChip.left : chevron.left
                                 anchors.rightMargin: Theme.space.md
                                 anchors.verticalCenter: parent.verticalCenter
                                 textFormat: Text.PlainText
@@ -222,7 +222,7 @@ Column {
                     Item {
                         visible: row.open
                         width: parent.width
-                        height: visible ? answer.implicitHeight + Theme.space.md + Theme.space.lg - Theme.space.xxs : 0
+                        height: row.open ? answer.implicitHeight + Theme.space.md + Theme.space.lg - Theme.space.xxs : 0
 
                         Rectangle {
                             anchors.fill: parent

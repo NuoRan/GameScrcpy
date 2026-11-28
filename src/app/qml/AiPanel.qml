@@ -258,8 +258,8 @@ Item {
         Text {
             anchors.left: strip.spinning ? stripSpinner.right : stripIcon.right
             anchors.leftMargin: Theme.space.sm
-            anchors.right: stripChanges.visible ? stripChanges.left : stripTrail.visible ? stripTrail.left : parent.right
-            anchors.rightMargin: Theme.space.sm + (stripChanges.visible || stripTrail.visible ? 0 : Theme.space.xxs)
+            anchors.right: strip.changes !== "" ? stripChanges.left : strip.trail !== "" ? stripTrail.left : parent.right
+            anchors.rightMargin: Theme.space.sm + (strip.changes !== "" || strip.trail !== "" ? 0 : Theme.space.xxs)
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
             text: strip.title
@@ -272,8 +272,8 @@ Item {
             id: stripChanges
 
             objectName: "aiToolChanges"
-            anchors.right: stripTrail.visible ? stripTrail.left : parent.right
-            anchors.rightMargin: stripTrail.visible ? Theme.space.sm : Theme.space.sm + Theme.space.xxs
+            anchors.right: strip.trail !== "" ? stripTrail.left : parent.right
+            anchors.rightMargin: strip.trail !== "" ? Theme.space.sm : Theme.space.sm + Theme.space.xxs
             anchors.verticalCenter: parent.verticalCenter
             visible: strip.changes !== ""
             spacing: Theme.space.xs
@@ -652,7 +652,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.bottom: setupToContinue.visible ? setupToContinue.top : composer.top
+        anchors.bottom: !AiAssistant.ready && panel.conversation.count > 0 ? setupToContinue.top : composer.top
         visible: AiAssistant.ready || panel.conversation.count > 0
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -977,11 +977,12 @@ Item {
                         Text {
                             id: toolCardChanges
 
+                            readonly property bool hasChanges: entry.changes !== ""
                             anchors.right: toolCardChevron.left
-                            anchors.rightMargin: visible ? Theme.space.sm : 0
+                            anchors.rightMargin: hasChanges ? Theme.space.sm : 0
                             anchors.verticalCenter: parent.verticalCenter
-                            visible: entry.changes !== ""
-                            width: visible ? implicitWidth : 0
+                            visible: hasChanges
+                            width: hasChanges ? implicitWidth : 0
                             textFormat: Text.PlainText
                             text: entry.changes
                             color: Theme.colors.textTertiary

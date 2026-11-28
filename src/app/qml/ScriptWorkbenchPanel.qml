@@ -344,7 +344,7 @@ Item {
         header: Text {
             width: problemsView.width
             visible: panel.bench.checkNotice !== "" && panel.problemCount > 0
-            height: visible ? implicitHeight : 0
+            height: panel.bench.checkNotice !== "" && panel.problemCount > 0 ? implicitHeight : 0
             leftPadding: Theme.space.sm
             rightPadding: Theme.space.sm
             topPadding: Theme.space.xs
@@ -490,7 +490,7 @@ Item {
         header: Row {
             objectName: "referencesTitle"
             visible: referencesView.found > 0
-            height: visible ? implicitHeight : 0
+            height: referencesView.found > 0 ? implicitHeight : 0
             leftPadding: Theme.space.sm - Theme.space.xxs
             topPadding: Theme.space.xs
             bottomPadding: Theme.space.sm - Theme.space.xxs
@@ -523,7 +523,7 @@ Item {
             objectName: "referencesMore"
             width: referencesView.width
             visible: referencesView.more > 0
-            height: visible ? implicitHeight : 0
+            height: referencesView.more > 0 ? implicitHeight : 0
             leftPadding: Theme.space.sm
             topPadding: Theme.space.xs
             bottomPadding: Theme.space.xs

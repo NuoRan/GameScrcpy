@@ -2380,16 +2380,16 @@ Item {
             anchors.right: capsule.left
             anchors.rightMargin: Theme.space.xs
             anchors.verticalCenter: capsule.verticalCenter
-            visible: overlay.watchOnly && capsule.visible
+            visible: overlay.watchOnly && capsule.hasContent
             title: qsTr("Watch only, no control")
             info: overlay.watchOnlyReason
         }
 
         UiStatusRow {
             objectName: "capsuleStatusWidgets"
-            anchors.right: capsuleWatchInfo.visible ? capsuleWatchInfo.left
-                                                    : capsule.visible ? capsule.left : parent.right
-            anchors.rightMargin: capsule.visible ? Theme.space.sm : capsule.anchors.rightMargin
+            anchors.right: overlay.watchOnly && capsule.hasContent ? capsuleWatchInfo.left
+                                                    : capsule.hasContent ? capsule.left : parent.right
+            anchors.rightMargin: capsule.hasContent ? Theme.space.sm : capsule.anchors.rightMargin
             anchors.verticalCenter: capsule.verticalCenter
             visible: overlay.statusWidgets.length > 0
             widgets: overlay.statusWidgets

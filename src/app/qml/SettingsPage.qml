@@ -833,7 +833,7 @@ Item {
                             id: cropPicture
 
                             readonly property size screen: page.naturalScreen
-                            readonly property real fit: visible ? Math.min(width / screen.width, height / screen.height) : 0
+                            readonly property real fit: screen.width > 0 && screen.height > 0 ? Math.min(width / screen.width, height / screen.height) : 0
                             readonly property rect picture: Qt.rect((width - screen.width * fit) / 2,
                                                                     (height - screen.height * fit) / 2,
                                                                     screen.width * fit, screen.height * fit)
@@ -1249,9 +1249,10 @@ Item {
 
                     Item {
                         objectName: "aoaConfirm"
-                        visible: touchMethod.pending !== "" && touchMethod.visible
+                        readonly property bool wantsConfirm: touchMethod.pending !== "" && touchMethod.matched && touchMethod.shown
+                        visible: wantsConfirm
                         width: parent.width
-                        height: visible ? aoaColumn.implicitHeight + Theme.space.md : 0
+                        height: wantsConfirm ? aoaColumn.implicitHeight + Theme.space.md : 0
 
                         Column {
                             id: aoaColumn
@@ -1287,9 +1288,11 @@ Item {
 
                     Item {
                         objectName: "aoaGuide"
-                        visible: (touchMethod.current === "aoa" || touchMethod.pending !== "") && touchMethod.visible
+                        readonly property bool wantsGuide: (touchMethod.current === "aoa" || touchMethod.pending !== "")
+                                                        && touchMethod.matched && touchMethod.shown
+                        visible: wantsGuide
                         width: parent.width
-                        height: visible ? guideButton.implicitHeight + Theme.space.md : 0
+                        height: wantsGuide ? guideButton.implicitHeight + Theme.space.md : 0
 
                         Button {
                             id: guideButton
@@ -1313,9 +1316,10 @@ Item {
 
                     Item {
                         objectName: "pictureCaptureLink"
-                        visible: pictureSource.captureOpenable && pictureSource.visible
+                        readonly property bool wantsOpen: pictureSource.captureOpenable && pictureSource.matched && pictureSource.shown
+                        visible: wantsOpen
                         width: parent.width
-                        height: visible ? captureSettingsButton.implicitHeight + Theme.space.md : 0
+                        height: wantsOpen ? captureSettingsButton.implicitHeight + Theme.space.md : 0
 
                         Button {
                             id: captureSettingsButton
@@ -2132,7 +2136,7 @@ Item {
                     spacing: Theme.space.sm
 
                     Text {
-                        width: Math.min(implicitWidth, parent.width - (pageInfo.visible ? pageInfo.width + parent.spacing : 0))
+                        width: Math.min(implicitWidth, parent.width - (section.info !== "" ? pageInfo.width + parent.spacing : 0))
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
                         text: section.title

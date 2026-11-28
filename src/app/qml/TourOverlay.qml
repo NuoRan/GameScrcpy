@@ -732,7 +732,7 @@ Item {
                 objectName: "art"
                 visible: tour.art !== ""
                 width: parent.width
-                height: visible ? Theme.size.tourArt + Theme.space.sm + Theme.space.xxs : 0
+                height: tour.art !== "" ? Theme.size.tourArt + Theme.space.sm + Theme.space.xxs : 0
 
                 Rectangle {
                     width: parent.width
@@ -758,7 +758,7 @@ Item {
                 Text {
                     objectName: "chapter"
                     anchors.left: parent.left
-                    anchors.right: contentsHint.visible ? contentsHint.left : parent.right
+                    anchors.right: tour.hasContents ? contentsHint.left : parent.right
                     anchors.rightMargin: Theme.space.sm
                     anchors.verticalCenter: parent.verticalCenter
                     textFormat: Text.PlainText

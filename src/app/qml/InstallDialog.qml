@@ -131,7 +131,7 @@ Dialog {
                 spacing: Theme.space.xs
 
                 Text {
-                    width: Math.min(implicitWidth, parent.width - (lineInfo.visible ? lineInfo.width + parent.spacing : 0))
+                    width: Math.min(implicitWidth, parent.width - (line.info !== "" ? lineInfo.width + parent.spacing : 0))
                     textFormat: Text.PlainText
                     text: line.title
                     color: Theme.colors.textPrimary
@@ -259,7 +259,7 @@ Dialog {
                     spacing: Theme.space.xs
 
                     Heading {
-                        width: Math.min(implicitWidth, parent.width - (changesInfo.visible ? changesInfo.width + parent.spacing : 0))
+                        width: Math.min(implicitWidth, parent.width - (dialog.interfaces.length > 0 ? changesInfo.width + parent.spacing : 0))
                         text: qsTr("What changes from version %1").arg(dialog.changes?.from ?? "")
                     }
 
@@ -420,7 +420,7 @@ Dialog {
                     spacing: Theme.space.xs
 
                     Heading {
-                        width: Math.min(implicitWidth, parent.width - (nativeInfo.visible ? nativeInfo.width + parent.spacing : 0))
+                        width: Math.min(implicitWidth, parent.width - nativeInfo.width - parent.spacing)
                         text: dialog.restricted ? qsTr("Restricted native code · it runs its own program on this computer")
                                                 : qsTr("Native code · it runs its own program on this computer")
                     }

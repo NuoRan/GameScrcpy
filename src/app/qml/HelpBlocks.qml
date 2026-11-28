@@ -113,7 +113,7 @@ Column {
             HelpText {
                 id: headingText
 
-                width: Math.min(implicitWidth, headingRow.width - (note.visible ? note.implicitWidth + headingRow.spacing : 0))
+                width: Math.min(implicitWidth, headingRow.width - (note.text !== "" ? note.implicitWidth + headingRow.spacing : 0))
                 html: heading.modelData.html ?? ""
                 color: Theme.colors.textPrimary
                 font: heading.major ? TypeFace.font(Theme.type.textStack, Theme.type.title.size + 1, Font.DemiBold, 0, false)

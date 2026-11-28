@@ -108,7 +108,7 @@ Item {
         signal toggled()
 
         width: parent ? parent.width : 0
-        height: row.height + (diffBox.visible ? diffBox.height + Theme.space.xs : 0)
+        height: row.height + (line.open && line.diffText !== "" ? diffBox.height + Theme.space.xs : 0)
 
         activeFocusOnTab: line.diffText !== ""
         Accessible.role: line.diffText !== "" ? Accessible.Button : Accessible.ListItem
