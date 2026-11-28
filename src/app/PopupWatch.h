@@ -2,11 +2,10 @@
 
 #include <QMetaObject>
 #include <QMetaProperty>
+#include <QObject>
 #include <QPointer>
 
 #include <functional>
-
-class QObject;
 
 namespace gs::app {
 
