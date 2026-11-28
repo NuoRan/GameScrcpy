@@ -12,6 +12,7 @@ T.Popup {
     readonly property PopupFollower follower: PopupFollower {
         target: panel
         dismissible: true
+        pressOutside: PopupFollower.Closes
     }
 
     property var results: []
@@ -39,7 +40,7 @@ T.Popup {
     modal: false
     dim: false
     focus: true
-    closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+    closePolicy: T.Popup.CloseOnEscape
     implicitHeight: content.implicitHeight + topPadding + bottomPadding
 
     onOpened: {

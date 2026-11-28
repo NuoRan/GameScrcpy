@@ -13,9 +13,10 @@ T.Popup {
     readonly property PopupFollower follower: PopupFollower {
         target: panel
         dismissible: true
-        holdsInput: true
+        pressOutside: PopupFollower.Closes
     }
     property bool keyboardOpened: false
+    property bool openedWithoutKeyboard: false
 
     required property CommandState muteCommand
     property real volume: 1
@@ -24,17 +25,25 @@ T.Popup {
 
     signal volumeEdited(real value)
 
+    function openWithoutKeyboard() {
+        panel.openedWithoutKeyboard = true
+        panel.open()
+    }
+
     implicitWidth: Theme.size.volumePanel
     implicitHeight: implicitContentHeight + topPadding + bottomPadding
     topPadding: Theme.space.sm + Theme.space.xxs
     bottomPadding: Theme.space.sm
     horizontalPadding: 0
     focus: true
-    closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+    modal: !panel.follower.passesInput
+    dim: false
+    closePolicy: T.Popup.CloseOnEscape
     onAboutToShow: {
-        const opener = panel.parent as Item
-        panel.keyboardOpened = opener !== null && opener.activeFocus
+        const opener = panel.parent as T.Control
+        panel.keyboardOpened = !panel.openedWithoutKeyboard && opener !== null && opener.visualFocus
     }
+    onClosed: panel.openedWithoutKeyboard = false
     onOpened: {
         if (panel.keyboardOpened) {
             track.forceActiveFocus(Qt.TabFocusReason)

@@ -780,7 +780,7 @@ Item {
         readonly property PopupFollower follower: PopupFollower {
             target: addPanel
             dismissible: true
-            holdsInput: true
+            pressOutside: PopupFollower.Closes
         }
 
         objectName: "addDevicePanel"
@@ -794,7 +794,9 @@ Item {
         leftPadding: Theme.space.lg
         rightPadding: Theme.space.lg
         focus: true
-        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+        modal: !addPanel.follower.passesInput
+        dim: false
+        closePolicy: T.Popup.CloseOnEscape
         onVisibleChanged: {
             if (visible)
                 ModalStack.hold(addPanel)

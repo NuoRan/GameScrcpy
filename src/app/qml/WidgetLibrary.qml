@@ -13,10 +13,13 @@ T.Popup {
     readonly property PopupFollower follower: PopupFollower {
         target: library
         dismissible: true
-        holdsInput: true
+        pressOutside: PopupFollower.Closes
     }
 
     focus: true
+    modal: !library.follower.passesInput
+    dim: false
+    closePolicy: T.Popup.CloseOnEscape
 
     property var catalog: []
     property var groups: []

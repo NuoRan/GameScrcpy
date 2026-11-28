@@ -195,7 +195,7 @@ FocusScope {
         readonly property PopupFollower follower: PopupFollower {
             target: choices
             dismissible: true
-            holdsInput: true
+            pressOutside: PopupFollower.Closes
         }
 
         y: control.height + Theme.space.xs
@@ -203,7 +203,9 @@ FocusScope {
         implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
         padding: Theme.size.menuPadding
         margins: Theme.space.sm
-        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+        modal: !choices.follower.passesInput
+        dim: false
+        closePolicy: T.Popup.CloseOnEscape
         onAboutToShow: {
             control.highlightByKey(Math.max(0, Math.min(control.currentIndex, control.count - 1)))
             choices.width = Math.max(control.width, control.widestText() + choices.leftPadding + choices.rightPadding

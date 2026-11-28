@@ -2435,12 +2435,14 @@ FocusScope {
         readonly property PopupFollower follower: PopupFollower {
             target: choiceMenu
             dismissible: true
+            pressOutside: PopupFollower.Closes
         }
 
         objectName: "bpChoices"
         width: Theme.size.menuWidth
         padding: Theme.space.xs + Theme.space.xxs
         margins: Theme.space.sm
+        closePolicy: T.Popup.CloseOnEscape
         implicitHeight: choiceList.implicitHeight + topPadding + bottomPadding
         onClosed: internal.restoreFocus()
 

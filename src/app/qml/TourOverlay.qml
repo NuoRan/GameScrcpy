@@ -950,6 +950,11 @@ Item {
     Dialog {
         id: contents
 
+        readonly property PopupFollower follower: PopupFollower {
+            target: contents
+            pressOutside: PopupFollower.Closes
+        }
+
         objectName: "contentsSheet"
         width: parent ? Math.min(Theme.size.tourContents, parent.width - 2 * Theme.space.lg) : Theme.size.tourContents
         height: parent ? Math.min(contents.implicitHeight, parent.height - 2 * Theme.space.lg) : contents.implicitHeight
@@ -958,7 +963,7 @@ Item {
         tone: "accent"
         acceptText: qsTr("Close")
         rejectText: ""
-        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+        closePolicy: T.Popup.CloseOnEscape
         onClosed: tour.closeContents()
 
         contentItem: Flickable {

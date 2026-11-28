@@ -324,6 +324,7 @@ Item {
                     readonly property PopupFollower follower: PopupFollower {
                         target: kindPopup
                         dismissible: true
+                        pressOutside: PopupFollower.Closes
                     }
 
                     objectName: "bpVarTypePopup"
@@ -334,7 +335,7 @@ Item {
                     implicitHeight: typeList.implicitHeight + topPadding + bottomPadding
                     padding: Theme.size.menuPadding
                     margins: Theme.space.sm
-                    closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+                    closePolicy: T.Popup.CloseOnEscape
                     focus: true
 
                     function move(step: int) {

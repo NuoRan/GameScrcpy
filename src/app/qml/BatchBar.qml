@@ -392,7 +392,7 @@ Item {
         readonly property PopupFollower follower: PopupFollower {
             target: appPicker
             dismissible: true
-            holdsInput: true
+            pressOutside: PopupFollower.Closes
         }
 
         objectName: "batchAppPicker"
@@ -403,7 +403,9 @@ Item {
         margins: Theme.space.sm
         padding: Theme.space.md
         focus: true
-        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+        modal: !appPicker.follower.passesInput
+        dim: false
+        closePolicy: T.Popup.CloseOnEscape
 
         onVisibleChanged: {
             if (visible)

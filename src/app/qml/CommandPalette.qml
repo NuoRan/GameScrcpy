@@ -215,7 +215,7 @@ T.Popup {
     padding: Theme.size.menuPadding
     modal: false
     focus: false
-    closePolicy: T.Popup.CloseOnPressOutsideParent
+    closePolicy: T.Popup.NoAutoClose
     onVisibleChanged: {
         if (commandPalette.visible)
             ModalStack.hold(commandPalette)

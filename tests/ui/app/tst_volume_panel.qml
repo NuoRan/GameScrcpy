@@ -78,13 +78,15 @@ Item {
             tryVerify(() => !panel.visible, Theme.motion.volumeStay * 2)
         }
 
-        function test_R12_reopeningFromTheKeyboardAfterEscapeStillTakesFocus() {
+        function test_R12_reopeningAfterEscapeTakesFocusOnceTheButtonShowsKeyboardFocusAgain() {
             anchorButton.forceActiveFocus(Qt.TabFocusReason)
             panel.open()
             tryVerify(() => panel.opened)
             keyClick(Qt.Key_Escape)
             tryVerify(() => !panel.visible)
             tryVerify(() => anchorButton.activeFocus)
+            elsewhere.forceActiveFocus()
+            anchorButton.forceActiveFocus(Qt.TabFocusReason)
             panel.open()
             tryVerify(() => panel.opened)
             const track = findChild(panel.contentItem, "volumeTrack")
@@ -92,6 +94,29 @@ Item {
             verify(panel.keyboardOpened)
             verify(!findChild(panel, "volumeStay").running)
             verify(panel.visible)
+        }
+
+        function test_R12_aPointerOpeningAfterAKeyboardOpeningClosedByAClickIsAPointerOpening() {
+            anchorButton.forceActiveFocus(Qt.TabFocusReason)
+            panel.open()
+            tryVerify(() => panel.opened)
+            verify(panel.keyboardOpened)
+            mouseClick(root, root.width - 20, root.height - 20)
+            tryVerify(() => !panel.visible)
+            tryVerify(() => anchorButton.activeFocus)
+            mouseClick(anchorButton)
+            panel.open()
+            tryVerify(() => panel.opened)
+            verify(!panel.keyboardOpened)
+            verify(findChild(panel, "volumeStay").running)
+        }
+
+        function test_R12_aPanelOpenedForAScreenIsNotAKeyboardOpening() {
+            anchorButton.forceActiveFocus(Qt.TabFocusReason)
+            panel.openWithoutKeyboard()
+            tryVerify(() => panel.opened)
+            verify(!panel.keyboardOpened)
+            verify(findChild(panel, "volumeStay").running)
         }
     }
 }

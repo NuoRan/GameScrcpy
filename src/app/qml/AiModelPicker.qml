@@ -149,7 +149,7 @@ T.AbstractButton {
         readonly property PopupFollower follower: PopupFollower {
             target: choices
             dismissible: true
-            holdsInput: true
+            pressOutside: PopupFollower.Closes
         }
 
         objectName: "aiModelChoices"
@@ -159,6 +159,9 @@ T.AbstractButton {
         padding: Theme.space.sm
         margins: Theme.space.sm
         focus: true
+        modal: !choices.follower.passesInput
+        dim: false
+        closePolicy: T.Popup.CloseOnEscape
 
         background: PopupSurface {}
 

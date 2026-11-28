@@ -31,6 +31,11 @@ DELETE      QML and JavaScript under src/ never delete a property. After 255 del
 TYPE        QML under src/ takes a whole font from a Theme.type style: a font.pixelSize or
             font.weight written on its own drops the style's weight and optical-size axes, and Qt
             then matches a named instance instead (600 draws Bold, 500 draws Regular).
+POPUP       QML under src/ never gives a popup Qt's press- or release-outside close: in Qt 6.12.1
+            a popup that sees a press without closing leaves the overlay swallowing the next right
+            press. PopupFollower.pressOutside closes it instead (ADR-0165), and every T.Popup,
+            T.Menu, T.Dialog, T.Drawer and T.ToolTip states its own closePolicy so the template's
+            default outside close never applies unseen.
 
 Usage: check_source_rules.py [--root DIR] | --self-test
 """
@@ -144,6 +149,14 @@ TYPE_RULES = (
          "a font part set on its own: take the whole font from a Theme.type style"),
 )
 
+POPUP_RULES = (
+    Rule("POPUP", re.compile(r"\bCloseOn(Press|Release)Outside"),
+         "Qt's outside close swallows a later right press in Qt 6.12.1: set PopupFollower.pressOutside (ADR-0165)",
+         code_only=True),
+)
+POPUP_ELEMENT = re.compile(r"(?<![\w.])T\.(?:Popup|Menu|Dialog|Drawer|ToolTip)\s*\{")
+CLOSE_POLICY = re.compile(r"(?<![\w.])closePolicy\s*:")
+
 
 @dataclass(frozen=True)
 class Violation:
@@ -253,6 +266,35 @@ def check_text_formats(path: str, text: str) -> list[Violation]:
     return violations
 
 
+def check_close_policies(path: str, text: str) -> list[Violation]:
+    violations: list[Violation] = []
+    lines = [LINE_COMMENT.sub("", SCRIPT_STRING.sub('""', line)) for line in text.splitlines()]
+    for number, line in enumerate(lines):
+        for match in POPUP_ELEMENT.finditer(line):
+            depth = 0
+            own = []
+            for index in range(number, len(lines)):
+                segment = lines[index][match.end() - 1:] if index == number else lines[index]
+                for character in segment:
+                    if character == "{":
+                        depth += 1
+                    elif character == "}":
+                        depth -= 1
+                    elif depth == 1:
+                        own.append(character)
+                    if depth <= 0:
+                        break
+                own.append("\n")
+                if depth <= 0:
+                    break
+            if not CLOSE_POLICY.search("".join(own)):
+                violations.append(Violation(path, number + 1, "POPUP",
+                                            "popup without its own closePolicy: the template closes on a press "
+                                            "outside; write closePolicy and set PopupFollower.pressOutside "
+                                            "(ADR-0165)"))
+    return violations
+
+
 def product_files(root: Path) -> list[Path]:
     files: set[Path] = set()
     for pattern in PRODUCT_GLOBS:
@@ -294,6 +336,8 @@ def check_tree(root: Path) -> list[Violation]:
     for path in sorted(root.glob("src/**/*.qml")):
         violations += check_text_formats(path.relative_to(root).as_posix(), path.read_text(encoding="utf-8"))
         relative = path.relative_to(root).as_posix()
+        violations += check_text(relative, path.read_text(encoding="utf-8"), POPUP_RULES)
+        violations += check_close_policies(relative, path.read_text(encoding="utf-8"))
         if not relative.startswith(TYPE_SKIP):
             violations += check_text(relative, path.read_text(encoding="utf-8"), TYPE_RULES)
     for path in sorted({p for pattern in SCRIPT_GLOBS for p in root.glob(pattern)}):
@@ -507,6 +551,49 @@ def self_test() -> int:
         if found := check_text("t", line, TYPE_RULES):
             print(f"self-test: wrongly flagged: {line} -> {found[0]}")
             failures += 1
+    popup_flagged = [
+        "closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside",
+        "closePolicy: creating ? T.Popup.CloseOnPressOutsideParent : T.Popup.CloseOnEscape",
+        "closePolicy: T.Popup.CloseOnReleaseOutside",
+    ]
+    popup_clean = [
+        "closePolicy: T.Popup.CloseOnEscape",
+        "pressOutside: PopupFollower.Closes",
+        'text: qsTr("Not CloseOnPressOutside")',
+        "closePolicy: T.Popup.NoAutoClose // CloseOnPressOutside swallows a right press",
+    ]
+    for line in popup_flagged:
+        if not check_text("t", line, POPUP_RULES):
+            print(f"self-test: not flagged: {line}")
+            failures += 1
+    for line in popup_clean:
+        if found := check_text("t", line, POPUP_RULES):
+            print(f"self-test: wrongly flagged: {line} -> {found[0]}")
+            failures += 1
+    policy_flagged = [
+        "T.Popup {\n    modal: true\n}",
+        "T.Menu { id: menu }",
+        "T.Dialog {\n    contentItem: Item {\n        property int closePolicy: 0\n    }\n}",
+        "T.Popup {\n    Component.onCompleted: { closePolicy: 1 }\n}",
+        'T.ToolTip {\n    text: "closePolicy: T.Popup.NoAutoClose"\n}',
+        "T.Drawer {\n    // closePolicy: T.Popup.CloseOnEscape\n}",
+        "T.Popup {\n    closePolicy: T.Popup.CloseOnEscape\n}\nT.Popup {\n    modal: true\n}",
+    ]
+    policy_clean = [
+        "T.Popup {\n    closePolicy: T.Popup.CloseOnEscape\n}",
+        "T.Menu { closePolicy: T.Popup.CloseOnEscape }",
+        "T.Dialog {\n    contentItem: Item {}\n    closePolicy: T.Popup.NoAutoClose\n}",
+        "Popup {\n    modal: true\n}",
+        "required property T.Popup popup",
+    ]
+    for snippet in policy_flagged:
+        if not check_close_policies("t", snippet):
+            print(f"self-test: not flagged: {snippet!r}")
+            failures += 1
+    for snippet in policy_clean:
+        if found := check_close_policies("t", snippet):
+            print(f"self-test: wrongly flagged: {snippet!r} -> {found[0]}")
+            failures += 1
     warn_flagged = [
         "TestCase {\n    function init() {}\n}",
         "TestCase {\n    name: \"X\"\n}",
@@ -525,7 +612,7 @@ def self_test() -> int:
     cases = (len(flagged) + len(clean) + len(poll_flagged) + len(poll_clean) + 3 + len(source_flagged)
              + len(source_clean) + len(token_flagged) + len(token_clean) + len(format_flagged) + len(format_clean)
              + len(delete_flagged) + len(delete_clean) + len(type_flagged) + len(type_clean) + len(warn_flagged)
-             + len(warn_clean))
+             + len(warn_clean) + len(popup_flagged) + len(popup_clean) + len(policy_flagged) + len(policy_clean))
     print("self-test:", "FAILED" if failures else "ok", f"({cases} cases)")
     return 1 if failures else 0
 

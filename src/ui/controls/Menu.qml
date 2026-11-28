@@ -11,7 +11,7 @@ T.Menu {
     readonly property PopupFollower follower: PopupFollower {
         target: control
         dismissible: true
-        holdsInput: !control.cascaded
+        pressOutside: control.cascaded ? PopupFollower.ClosesOutsideParent : PopupFollower.Closes
     }
     readonly property int firstEnabledIndex: {
         for (let index = 0; index < control.count; ++index) {
@@ -26,7 +26,9 @@ T.Menu {
                             contentWidth + leftPadding + rightPadding)
     implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
                              contentHeight + topPadding + bottomPadding)
-    modal: false
+    modal: !control.cascaded && !control.follower.passesInput
+    dim: false
+    closePolicy: T.Popup.CloseOnEscape
     padding: Theme.size.menuPadding
     margins: Theme.space.sm
     overlap: Theme.size.menuPadding

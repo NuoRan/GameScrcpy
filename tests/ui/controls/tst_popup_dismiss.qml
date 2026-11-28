@@ -210,16 +210,35 @@ Item {
 
         function test_R12_aSubmenuOpensAndItsItemsWork() {
             openMenu()
-            verify(menu.follower.holdsInput)
             const moreItem = menu.itemAt(2)
             compare(moreItem.subMenu, more)
             verify(more.cascaded)
-            verify(!more.follower.holdsInput)
             mouseClick(moreItem)
             tryVerify(() => more.opened)
             mouseClick(more.itemAt(0))
             compare(root.innerHits, 1)
             tryVerify(() => !menu.visible && !more.visible)
+        }
+
+        function test_R12_aClickOutsideAnOpenSubmenuClosesBothWithoutReachingBelow() {
+            openMenu()
+            mouseClick(menu.itemAt(2))
+            tryVerify(() => more.opened)
+            mouseClick(below)
+            tryVerify(() => !menu.visible && !more.visible)
+            compare(root.belowClicks, 0)
+        }
+
+        function test_R12_aPressOnTheItemThatOpenedASubmenuKeepsTheSubmenuOpen() {
+            openMenu()
+            const moreItem = menu.itemAt(2)
+            mouseClick(moreItem)
+            tryVerify(() => more.opened)
+            mousePress(moreItem)
+            verify(more.opened)
+            mouseRelease(moreItem)
+            verify(more.opened)
+            verify(menu.opened)
         }
 
         function openSelectByKeys() {

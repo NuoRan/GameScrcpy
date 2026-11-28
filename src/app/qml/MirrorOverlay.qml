@@ -539,7 +539,7 @@ Item {
         if (screen === "M1.2") {
             widgetLibrary.open()
         } else if (screen === "M1.7") {
-            volumePanel.open()
+            volumePanel.openWithoutKeyboard()
         } else if (screen === "M1.8") {
             if (!hintsCommand.checked)
                 hintsCommand.trigger()

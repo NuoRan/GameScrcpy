@@ -2006,6 +2006,10 @@ Item {
         id: variablePopup
 
         readonly property bool creating: (blueprintModel.variableEditor.key ?? "") === ""
+        readonly property PopupFollower follower: PopupFollower {
+            target: variablePopup
+            pressOutside: variablePopup.creating ? PopupFollower.Closes : PopupFollower.Stays
+        }
 
         objectName: "bpVariablePopup"
         parent: T.Overlay.overlay
@@ -2020,7 +2024,7 @@ Item {
         modal: !variablePopup.creating
         dim: !variablePopup.creating
         focus: true
-        closePolicy: variablePopup.creating ? T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside : T.Popup.CloseOnEscape
+        closePolicy: T.Popup.CloseOnEscape
         topPadding: variablePopup.creating ? Theme.space.md : Theme.size.dialogPadding
         bottomPadding: topPadding
         leftPadding: variablePopup.creating ? Theme.space.md + Theme.space.xxs : Theme.size.dialogPadding

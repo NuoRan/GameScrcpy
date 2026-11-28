@@ -2728,7 +2728,7 @@ Item {
         readonly property PopupFollower follower: PopupFollower {
             target: capture
             dismissible: true
-            holdsInput: true
+            pressOutside: PopupFollower.Closes
         }
 
         objectName: "capture"
@@ -2737,9 +2737,10 @@ Item {
         width: keymapEditor.view.width
         height: keymapEditor.view.height
         padding: 0
-        modal: false
+        modal: !capture.follower.passesInput
+        dim: false
         focus: true
-        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+        closePolicy: T.Popup.CloseOnEscape
         onActiveChanged: {
             if (active)
                 open()
