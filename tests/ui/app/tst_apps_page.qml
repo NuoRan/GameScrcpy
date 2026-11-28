@@ -45,6 +45,9 @@ Item {
             AppCatalog.selecting = false
             AppCatalog.checkedCount = 0
             AppCatalog.busy = false
+            AppCatalog.current = ""
+            AppCatalog.currentApp = ({})
+            AppCatalog.apps = []
             AppCatalog.calls = []
             DeviceManager.calls = []
         }
@@ -113,6 +116,63 @@ Item {
             const opened = AppCatalog.calls.filter(call => call.call === "openFor")
             compare(opened.length, 3)
             compare(opened[2].serial, "B")
+        }
+
+        function appEntry(index) {
+            return { packageName: "demo.app" + index, label: "App " + index, iconUrl: "", appEnabled: true, checked: false }
+        }
+
+        function test_R12_theAppGridIsOneTabStopAndArrowKeysMoveBetweenTiles() {
+            AppCatalog.ready = true
+            AppCatalog.problem = ""
+            AppCatalog.selecting = false
+            AppCatalog.current = ""
+            AppCatalog.currentApp = ({ enabled: true })
+            AppCatalog.apps = [appEntry(0), appEntry(1), appEntry(2), appEntry(3), appEntry(4), appEntry(5)]
+            AppCatalog.calls = []
+
+            const grid = findChild(test.page, "appGrid")
+            verify(grid !== null)
+            verify(grid.activeFocusOnTab)
+            grid.forceActiveFocus()
+            tryVerify(() => grid.activeFocus)
+            tryVerify(() => grid.currentItem !== null)
+            verify(grid.currentIndex >= 0)
+            const columns = Math.max(1, Math.round(grid.width / grid.cellWidth))
+            const start = grid.currentIndex
+
+            keyPress(Qt.Key_Right)
+            compare(grid.currentIndex, Math.min(grid.count - 1, start + 1))
+            keyPress(Qt.Key_Down)
+            compare(grid.currentIndex, Math.min(grid.count - 1, start + 1 + columns))
+            keyPress(Qt.Key_Left)
+            compare(grid.currentIndex, Math.min(grid.count - 1, start + columns))
+            keyPress(Qt.Key_Up)
+            compare(grid.currentIndex, start)
+
+            const ring = findChild(grid.currentItem, "appTileFocus")
+            verify(ring !== null)
+            verify(ring.visible)
+
+            AppCatalog.calls = []
+            keyPress(Qt.Key_Return)
+            compare(AppCatalog.calls.length, 1)
+            compare(AppCatalog.calls[0].call, "launch")
+            compare(AppCatalog.calls[0].package, AppCatalog.apps[start].packageName)
+
+            keyPress(Qt.Key_Space)
+            compare(AppCatalog.calls.length, 2)
+            compare(AppCatalog.calls[1].call, "launch")
+            compare(AppCatalog.calls[1].package, AppCatalog.apps[start].packageName)
+
+            AppCatalog.calls = []
+            AppCatalog.selecting = true
+            keyPress(Qt.Key_Return)
+            compare(AppCatalog.calls.length, 1)
+            compare(AppCatalog.calls[0].call, "toggleChecked")
+            compare(AppCatalog.calls[0].package, AppCatalog.apps[start].packageName)
+            AppCatalog.selecting = false
+            AppCatalog.apps = []
         }
     }
 }
