@@ -204,6 +204,14 @@ public:
     bool fail = false;
 };
 
+class FakeVision final : public QObject
+{
+    Q_OBJECT
+
+signals:
+    void savedChanged();
+};
+
 }
 
 TEST_CASE("R12: a profile can be edited without a phone, and the editor shows the game's last picture")
@@ -790,6 +798,95 @@ TEST_CASE("R12: a copy is not made when its logic cannot be written, and the ori
     CHECK(library.all().size() == 1);
     CHECK(session.profileId() == profileId);
     CHECK_FALSE(std::filesystem::exists(profiles / "Shooter kept"));
+}
+
+TEST_CASE("R12: vision opened without a phone shows in the profile's one editor window")
+{
+    const Application application;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const std::filesystem::path profiles = std::filesystem::path(root.path().toStdWString()) / "profiles";
+    writeProfile(profiles / "shooter", std::string(kProfile));
+    ProfileLibrary library(profiles);
+    const gs::app::ProfileEntry* entry = library.find(library.all().front().id);
+    REQUIRE(entry != nullptr);
+    REQUIRE(entry->profile != nullptr);
+    const QString id = entry->id;
+
+    Windows windows;
+    int visions = 0;
+    const ProfileEditBook::MakeSession plain = windows.sessionMaker(library, *entry);
+    const ProfileEditBook::MakeSession make = [&plain, &visions]() -> ProfileEditSession* {
+        ProfileEditSession* made = plain();
+        made->bindProfile();
+        made->setVisionOpener([&visions](const QString&, QString&) -> QObject* {
+            ++visions;
+            return new FakeVision;
+        });
+        return made;
+    };
+    ProfileEditBook book;
+    ProfileEditSession* session = book.openVision(id, make, windows.windowMaker(), windows.raiser());
+    REQUIRE(session != nullptr);
+    CHECK(windows.madeSessions == 1);
+    REQUIRE(windows.madeWindows == 1);
+    CHECK(windows.raised == 1);
+    CHECK(book.window(*session) == windows.windows.front().data());
+    REQUIRE(session->editor() != nullptr);
+    CHECK(session->editor()->visionShown());
+    CHECK(visions == 1);
+
+    REQUIRE(session->editor()->showVision(false));
+    CHECK(book.openVision(id, make, windows.windowMaker(), windows.raiser()) == session);
+    CHECK(windows.madeSessions == 1);
+    CHECK(windows.madeWindows == 1);
+    CHECK(windows.raised == 2);
+    CHECK(book.size() == 1);
+    CHECK(session->editor()->visionShown());
+    CHECK(visions == 1);
+}
+
+TEST_CASE("R12: vision is not opened in an editor that has no window")
+{
+    const Application application;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const std::filesystem::path profiles = std::filesystem::path(root.path().toStdWString()) / "profiles";
+    writeProfile(profiles / "shooter", std::string(kProfile));
+    ProfileLibrary library(profiles);
+    const gs::app::ProfileEntry* entry = library.find(library.all().front().id);
+    REQUIRE(entry != nullptr);
+    REQUIRE(entry->profile != nullptr);
+    const QString id = entry->id;
+
+    Windows windows;
+    int visions = 0;
+    const ProfileEditBook::MakeSession plain = windows.sessionMaker(library, *entry);
+    const ProfileEditBook::MakeSession make = [&plain, &visions]() -> ProfileEditSession* {
+        ProfileEditSession* made = plain();
+        made->bindProfile();
+        made->setVisionOpener([&visions](const QString&, QString&) -> QObject* {
+            ++visions;
+            return new FakeVision;
+        });
+        return made;
+    };
+    ProfileEditBook book;
+    const ProfileEditBook::MakeWindow none = [](ProfileEditSession&) -> QObject* { return nullptr; };
+    CHECK(book.openVision(id, make, none, windows.raiser()) == nullptr);
+    CHECK(visions == 0);
+    CHECK(windows.raised == 0);
+    ProfileEditSession* waiting = book.session(id);
+    REQUIRE(waiting != nullptr);
+    REQUIRE(waiting->editor() != nullptr);
+    CHECK_FALSE(waiting->editor()->visionShown());
+
+    CHECK(book.openVision(id, make, windows.windowMaker(), windows.raiser()) == waiting);
+    CHECK(windows.madeSessions == 1);
+    REQUIRE(windows.madeWindows == 1);
+    CHECK(book.window(*waiting) == windows.windows.front().data());
+    CHECK(waiting->editor()->visionShown());
+    CHECK(visions == 1);
 }
 
 #include "ProfileEditSessionTests.moc"

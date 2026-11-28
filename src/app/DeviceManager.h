@@ -519,7 +519,6 @@ signals:
     void mainWindowWanted();
     void trayMenuWanted();
     void tasksPageWanted(const QString& task);
-    void editorWanted(const QString& profileId, const QString& mode);
     void assistantWanted(const QString& serial);
     void usbDriverReady(const QString& name);
     void recordingFinished(const QVariantMap& info);

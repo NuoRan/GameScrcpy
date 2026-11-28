@@ -49,32 +49,36 @@ ProfileEditSession* ProfileEditBook::open(const QString& id, const MakeSession& 
                                           const MakeWindow& makeWindow, const Raise& bring)
 {
     prune();
-    ProfileEditSession* editing = nullptr;
-    if (const auto found = m_entries.find(id); found != m_entries.end()) {
-        editing = found->second.session.data();
-    }
-    if (editing == nullptr) {
-        editing = makeSession ? makeSession() : nullptr;
-        if (editing == nullptr) {
+    auto found = m_entries.find(id);
+    if (found == m_entries.end()) {
+        ProfileEditSession* made = makeSession ? makeSession() : nullptr;
+        if (made == nullptr) {
             return nullptr;
         }
-        adopt(id, *editing);
+        found = m_entries.insert_or_assign(id, Entry{.session = made, .window = nullptr}).first;
     }
-    const auto entry = m_entries.find(id);
-    if (entry == m_entries.end()) {
-        return editing;
-    }
-    QObject* shown = entry->second.window.data();
-    if (shown == nullptr && makeWindow) {
+    Entry& entry = found->second;
+    ProfileEditSession* editing = entry.session.data();
+    if (entry.window == nullptr && makeWindow) {
         if (QObject* made = makeWindow(*editing); made != nullptr) {
-            attach(*editing, *made);
-            shown = made;
+            entry.window = made;
+            tie(*editing, *made);
         }
     }
-    if (shown != nullptr && bring) {
-        bring(*shown);
+    if (entry.window != nullptr && bring) {
+        bring(*entry.window);
     }
     return editing;
+}
+
+ProfileEditSession* ProfileEditBook::openVision(const QString& id, const MakeSession& makeSession,
+                                                const MakeWindow& makeWindow, const Raise& bring)
+{
+    ProfileEditSession* editing = open(id, makeSession, makeWindow, bring);
+    if (editing == nullptr || window(*editing) == nullptr || editing->editor() == nullptr) {
+        return nullptr;
+    }
+    return editing->editor()->showVision(true) ? editing : nullptr;
 }
 
 bool ProfileEditBook::close(const QString& id)
@@ -95,35 +99,22 @@ bool ProfileEditBook::close(const QString& id)
     return true;
 }
 
-void ProfileEditBook::adopt(const QString& id, ProfileEditSession& session)
+void ProfileEditBook::tie(ProfileEditSession& session, QObject& window)
 {
-    prune();
-    m_entries[id].session = &session;
-}
-
-void ProfileEditBook::attach(ProfileEditSession& session, QObject& window)
-{
-    for (auto& entry : m_entries) {
-        if (entry.second.session != &session) {
-            continue;
+    QPointer<ProfileEditSession> open = &session;
+    QPointer<QObject> shown = &window;
+    connect(&window, &QObject::destroyed, this, [this, open] {
+        if (open == nullptr) {
+            return;
         }
-        entry.second.window = &window;
-        QPointer<ProfileEditSession> open = &session;
-        QPointer<QObject> shown = &window;
-        connect(&window, &QObject::destroyed, this, [this, open] {
-            if (open == nullptr) {
-                return;
-            }
-            forget(*open);
-            open->deleteLater();
-        });
-        connect(&session, &QObject::destroyed, &window, [shown] {
-            if (shown != nullptr) {
-                shown->deleteLater();
-            }
-        });
-        return;
-    }
+        forget(*open);
+        open->deleteLater();
+    });
+    connect(&session, &QObject::destroyed, &window, [shown] {
+        if (shown != nullptr) {
+            shown->deleteLater();
+        }
+    });
 }
 
 bool ProfileEditBook::rebind(ProfileEditSession& session, const QString& to)

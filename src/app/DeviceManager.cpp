@@ -5655,14 +5655,16 @@ QString DeviceManager::showVisionInEditor(const QString& serial, const QString& 
         }
         return {};
     }
-    ProfileEditSession* session = editProfileAlone(profileId);
-    if (session == nullptr || session->editor() == nullptr) {
+    ProfileEditSession* session =
+        m_library != nullptr && m_library->profile(profileId) != nullptr
+            ? m_editWindows.openVision(
+                  profileId, [this, profileId] { return makeEditSession(profileId); },
+                  [this](ProfileEditSession& made) { return createEditWindow(made); },
+                  [this](QObject& window) { raiseEditWindow(window); })
+            : nullptr;
+    if (session == nullptr) {
         return tr("The vision resources of %1 cannot be opened").arg(profileName(profileId));
     }
-    if (!session->editor()->showVision(true)) {
-        return tr("The vision resources of %1 cannot be opened").arg(profileName(profileId));
-    }
-    emit editorWanted(profileId, QStringLiteral("vision"));
     return {};
 }
 

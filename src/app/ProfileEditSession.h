@@ -33,9 +33,9 @@ public:
     [[nodiscard]] QObject* window(const ProfileEditSession& session) const;
     ProfileEditSession* open(const QString& id, const MakeSession& makeSession, const MakeWindow& makeWindow = {},
                              const Raise& bring = {});
+    ProfileEditSession* openVision(const QString& id, const MakeSession& makeSession, const MakeWindow& makeWindow,
+                                   const Raise& bring = {});
     bool close(const QString& id);
-    void adopt(const QString& id, ProfileEditSession& session);
-    void attach(ProfileEditSession& session, QObject& window);
     [[nodiscard]] bool rebind(ProfileEditSession& session, const QString& to);
     void forget(const ProfileEditSession& session);
     [[nodiscard]] std::vector<ProfileEditSession*> sessions() const;
@@ -48,6 +48,7 @@ private:
     };
 
     void prune();
+    void tie(ProfileEditSession& session, QObject& window);
 
     std::map<QString, Entry> m_entries;
 };
