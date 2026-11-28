@@ -1816,7 +1816,7 @@ Item {
                         width: Theme.size.editorMenu
 
                         MenuItem {
-                            objectName: "zoomIn"
+                            objectName: "visionZoomIn"
                             visible: keymapEditor.visionStage !== null
                             iconName: "plus"
                             text: qsTr("Zoom in")
@@ -1828,7 +1828,7 @@ Item {
                         }
 
                         MenuItem {
-                            objectName: "zoomOut"
+                            objectName: "visionZoomOut"
                             visible: keymapEditor.visionStage !== null
                             iconName: "minus"
                             text: qsTr("Zoom out")
@@ -1839,7 +1839,7 @@ Item {
                         }
 
                         MenuItem {
-                            objectName: "zoomLevel"
+                            objectName: "visionZoomFit"
                             visible: keymapEditor.visionStage !== null
                             iconName: "fit"
                             text: qsTr("Fit the picture")

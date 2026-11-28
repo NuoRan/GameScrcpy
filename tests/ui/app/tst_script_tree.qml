@@ -55,6 +55,25 @@ Item {
                 keyClick(character)
         }
 
+        function test_R12_aKeyFileThatCannotBeReadIsToldApartFromOneNotOnDisk() {
+            bench.files = [
+                { path: "keys/F Fire.gsbp", name: "F Fire.gsbp", folder: false, depth: 0, open: false, kind: "blueprint",
+                  keyFile: true, modified: false, default: false, onDisk: true, unreadable: true },
+                { path: "keys/G Jump.gsbp", name: "G Jump.gsbp", folder: false, depth: 0, open: false, kind: "blueprint",
+                  keyFile: true, modified: false, default: true, onDisk: false, unreadable: false }
+            ]
+            const list = findChild(root.tree, "fileTree")
+            tryVerify(() => list.itemAtIndex(1) !== null)
+            const broken = list.itemAtIndex(0)
+            const pending = list.itemAtIndex(1)
+            compare(broken.note, "Can't be read")
+            compare(broken.iconName, "triangle-alert")
+            compare(broken.Accessible.description, "Can't be read")
+            compare(pending.note, "Default")
+            verify(pending.iconName !== "triangle-alert")
+            verify(broken.iconColor !== pending.iconColor)
+        }
+
         function test_R10_aRightClickOnAFileOpensOnlyItsMenu() {
             const list = findChild(root.tree, "fileTree")
             const row = list.itemAtIndex(0)

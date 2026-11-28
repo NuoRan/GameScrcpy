@@ -26,6 +26,8 @@ Item {
     signal renameFocusWanted()
 
     function iconOf(entry: var): string {
+        if (entry.unreadable === true)
+            return "triangle-alert"
         if (entry.folder)
             return entry.open ? "cd" : "cr"
         switch (entry.kind) {
@@ -43,6 +45,8 @@ Item {
     }
 
     function inkOf(entry: var): color {
+        if (entry.unreadable === true)
+            return Theme.colors.warningText
         if (entry.folder || entry.onDisk === false)
             return Theme.colors.textTertiary
         return entry.kind === "code" ? Theme.colors.bpText : Theme.colors.textSecondary
@@ -252,7 +256,8 @@ Item {
             iconName: tree.iconOf(row.modelData)
             iconColor: tree.inkOf(row.modelData)
             text: row.renamingHere ? "" : row.modelData.name
-            note: row.modelData.default === true ? qsTr("Default") : ""
+            note: row.modelData.unreadable === true ? qsTr("Can't be read")
+                  : row.modelData.default === true ? qsTr("Default") : ""
             markerSlot: row.modelData.keyFile === true
             marker: row.modelData.modified === true ? Theme.colors.accentText : "transparent"
             focusPolicy: Qt.NoFocus
