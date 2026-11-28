@@ -130,6 +130,23 @@ Item {
             DeviceManager.leadDevice = ({})
         }
 
+        function test_R12_switchingVendorsResetsTheChosenStep() {
+            card.chosen = 2
+            compare(card.shown, 2)
+            const chips = []
+            const walkChip = item => {
+                for (const child of item.children) {
+                    if (child.objectName === "helpVendor")
+                        chips.push(child)
+                    walkChip(child)
+                }
+            }
+            walkChip(card)
+            mouseClick(chips[1], chips[1].width / 2, chips[1].height / 2)
+            compare(card.chosenVendor, 1)
+            compare(card.chosen, -1)
+        }
+
         function test_R12_dotsAreChosenFromTheKeyboard() {
             const list = dots()
             compare(list.length, 3)

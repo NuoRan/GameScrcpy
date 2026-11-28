@@ -87,7 +87,10 @@ Rectangle {
                     objectName: "helpVendor"
                     text: setup.text(chip.modelData.name)
                     selected: chip.modelData.id === card.vendorId
-                    onClicked: card.chosenVendor = chip.index
+                    onClicked: {
+                        card.chosen = -1
+                        card.chosenVendor = chip.index
+                    }
                 }
             }
         }
