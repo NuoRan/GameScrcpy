@@ -225,7 +225,7 @@ Item {
 
         function test_keyHintIsRoundUnlessSquare() {
             const hint = createTemporaryQmlObject("import GameScrcpy.Controls\nKeyHint { text: \"W\"; small: true }", root)
-            compare(hint.shape, "key")
+            compare(hint.form, "tap")
             compare(hint.corner, hint.side / 2)
             compare(hint.implicitHeight, Theme.size.keyCapSmall)
             compare(hint.shownIcon, "")

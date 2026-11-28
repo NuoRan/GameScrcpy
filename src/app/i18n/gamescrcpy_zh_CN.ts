@@ -14705,8 +14705,8 @@
         <translation>AI 小助手</translation>
     </message>
     <message>
-        <source>Help › Tours</source>
-        <translation>帮助 › 导览</translation>
+        <source>Help</source>
+        <translation>帮助</translation>
     </message>
     <message>
         <source>Tours</source>
@@ -28178,10 +28178,6 @@
         <translation>%1 × %2，起点 %3, %4</translation>
     </message>
     <message>
-        <source>Adjust the area…</source>
-        <translation>调整范围…</translation>
-    </message>
-    <message>
         <source>Choose the part of the screen</source>
         <translation>框选画面范围</translation>
     </message>
@@ -28440,6 +28436,10 @@
     <message>
         <source>Hidden devices</source>
         <translation>隐藏的设备</translation>
+    </message>
+    <message>
+        <source>Select the area…</source>
+        <translation>框选…</translation>
     </message>
     <message>
         <source>Restore the whole picture</source>
