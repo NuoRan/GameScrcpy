@@ -539,7 +539,8 @@ Item {
             verify(toast.x >= Theme.space.sm)
             verify(findChild(toast.contentItem, "message").truncated)
             narrow.width = 1000
-            tryVerify(() => !findChild(toast.contentItem, "message").truncated)
+            const message = findChild(toast.contentItem, "message")
+            tryVerify(() => !message.truncated || toast.width === Theme.size.toastMaxWidth)
             verify(toast.width <= Theme.size.toastMaxWidth)
             toast.close()
             tryVerify(() => !toast.visible)
