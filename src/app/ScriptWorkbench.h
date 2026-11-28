@@ -68,6 +68,7 @@ class ScriptDocument final : public QObject, public BlueprintText
     Q_PROPERTY(bool recorded READ recorded CONSTANT FINAL)
     Q_PROPERTY(QString folder READ folder CONSTANT FINAL)
     Q_PROPERTY(QString keyControl READ keyControl NOTIFY keyControlChanged FINAL)
+    Q_PROPERTY(int codeLineHeight READ codeLineHeight WRITE setCodeLineHeight NOTIFY codeLineHeightChanged FINAL)
 
 public:
     ScriptDocument(ScriptWorkbench& bench, QString folder, QString path, ScriptFileKind kind, QObject* parent = nullptr);
@@ -78,6 +79,8 @@ public:
     [[nodiscard]] QString path() const { return m_path; }
     [[nodiscard]] QString name() const;
     [[nodiscard]] QString keyControl() const { return m_keyControl; }
+    [[nodiscard]] int codeLineHeight() const noexcept { return m_codeLineHeight; }
+    void setCodeLineHeight(int height);
     void setKeyControl(QString control)
     {
         if (control == m_keyControl) {
@@ -140,6 +143,7 @@ signals:
     void nameChanged();
     void sourceChanged();
     void keyControlChanged();
+    void codeLineHeightChanged();
 
 private:
     [[nodiscard]] bool readDisk(QByteArray& bytes) const;
@@ -153,6 +157,7 @@ private:
     QString m_path;
     ScriptFileKind m_kind;
     QString m_keyControl;
+    int m_codeLineHeight = 0;
     bool m_locked = false;
     bool m_draft = false;
     bool m_recorded = false;

@@ -503,13 +503,26 @@ void ScriptDocument::replaceText(const QString& text)
         cursor.beginEditBlock();
         cursor.select(QTextCursor::Document);
         cursor.insertText(text);
-        applyEditorLineHeight(*m_edit);
+        applyEditorLineHeight(*m_edit, m_codeLineHeight);
         cursor.endEditBlock();
     }
     m_text = text;
     emit dirtyChanged();
     emit marksChanged();
     emit textChanged();
+}
+
+void ScriptDocument::setCodeLineHeight(int height)
+{
+    height = height < 0 ? 0 : height;
+    if (height == m_codeLineHeight) {
+        return;
+    }
+    m_codeLineHeight = height;
+    if (m_edit != nullptr) {
+        applyEditorLineHeight(*m_edit, m_codeLineHeight);
+    }
+    emit codeLineHeightChanged();
 }
 
 bool ScriptDocument::edit(std::span<const TextChange> changes)
@@ -588,7 +601,7 @@ void ScriptDocument::attach(QQuickTextDocument* document)
     }
     m_edit = text;
     text->setPlainText(m_text);
-    applyEditorLineHeight(*text);
+    applyEditorLineHeight(*text, m_codeLineHeight);
     text->setModified(false);
     text->clearUndoRedoStacks();
     if (script()) {

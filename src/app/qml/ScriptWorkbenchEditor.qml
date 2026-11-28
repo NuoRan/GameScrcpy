@@ -28,6 +28,12 @@ Item {
     readonly property bool canUndo: edit.canUndo
     readonly property bool canRedo: edit.canRedo
 
+    Binding {
+        target: editor.document
+        property: "codeLineHeight"
+        value: Theme.size.codeLine
+    }
+
     function undo() {
         edit.undo()
     }

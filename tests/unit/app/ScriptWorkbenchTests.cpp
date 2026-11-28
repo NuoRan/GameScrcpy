@@ -2053,26 +2053,31 @@ TEST_CASE("R10: an exported symbol is found on the line that declares it")
     CHECK(symbolPlace(text, QString()).line == 1);
 }
 
-TEST_CASE("R12: the script editor lays every code line out at the mockup's fixed line height")
+TEST_CASE("R12: the script editor lays every code line out at the line height it is handed")
 {
     QTextDocument text;
     text.setPlainText("one\ntwo\nthree");
-    applyEditorLineHeight(text);
+    applyEditorLineHeight(text, 26);
     for (QTextBlock block = text.begin(); block.isValid(); block = block.next()) {
-        CHECK(block.blockFormat().lineHeight() == 21.0);
+        CHECK(block.blockFormat().lineHeight() == 26.0);
         CHECK(block.blockFormat().lineHeightType() == QTextBlockFormat::FixedHeight);
     }
     QTextCursor tail(&text);
     tail.movePosition(QTextCursor::End);
     tail.insertBlock();
-    CHECK(tail.blockFormat().lineHeight() == 21.0);
+    CHECK(tail.blockFormat().lineHeight() == 26.0);
     CHECK(tail.blockFormat().lineHeightType() == QTextBlockFormat::FixedHeight);
     text.setPlainText("four\nfive");
     for (QTextBlock block = text.begin(); block.isValid(); block = block.next()) {
         CHECK(block.blockFormat().lineHeight() == 0.0);
     }
-    applyEditorLineHeight(text);
+    applyEditorLineHeight(text, 19);
     for (QTextBlock block = text.begin(); block.isValid(); block = block.next()) {
-        CHECK(block.blockFormat().lineHeight() == 21.0);
+        CHECK(block.blockFormat().lineHeight() == 19.0);
+        CHECK(block.blockFormat().lineHeightType() == QTextBlockFormat::FixedHeight);
     }
+    text.setPlainText("six");
+    applyEditorLineHeight(text, 0);
+    for (QTextBlock block = text.begin(); block.isValid(); block = block.next())
+        CHECK(block.blockFormat().lineHeight() == 0.0);
 }

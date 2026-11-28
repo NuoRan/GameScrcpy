@@ -75,7 +75,7 @@ struct SourcePlace {
 
 [[nodiscard]] SourcePlace symbolPlace(const QString& text, const QString& symbol);
 
-void applyEditorLineHeight(QTextDocument& text);
+void applyEditorLineHeight(QTextDocument& text, int height);
 
 struct ScriptProblem {
     QString file;

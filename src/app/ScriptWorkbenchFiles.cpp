@@ -58,7 +58,6 @@ constexpr std::size_t kMostTaskJsonBytes = std::size_t{1} << 16;
 constexpr qint64 kMostKeyFileBytes = qint64{1} << 22;
 constexpr int kMostTreeDepth = 12;
 constexpr qsizetype kMostWatchedFolders = 256;
-constexpr qreal kCodeLineHeight = 21.0;
 constexpr std::string_view kBom = "\xEF\xBB\xBF";
 
 constexpr auto kCodeSuffixes = std::to_array<std::u16string_view>({u"ts", u"mts", u"cts", u"js", u"mjs", u"cjs"});
@@ -304,10 +303,13 @@ SourcePlace symbolPlace(const QString& text, const QString& symbol)
     return place;
 }
 
-void applyEditorLineHeight(QTextDocument& text)
+void applyEditorLineHeight(QTextDocument& text, int height)
 {
+    if (height <= 0) {
+        return;
+    }
     QTextBlockFormat format;
-    format.setLineHeight(kCodeLineHeight, QTextBlockFormat::FixedHeight);
+    format.setLineHeight(height, QTextBlockFormat::FixedHeight);
     QTextCursor cursor(&text);
     cursor.beginEditBlock();
     for (QTextBlock block = text.begin(); block.isValid(); block = block.next()) {
