@@ -276,6 +276,9 @@ struct Video {
     {
         v.integer("maxSize", m.maxSize, 0, 8192,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Maximum resolution"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "The longest edge of the picture, in pixels. "
+                                                               "A larger limit is sharper and takes more bandwidth "
+                                                               "and decoding."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "size resolution scale 1080p 1920"),
                    .scope = Scope::Device});
         v.integer("maxFps", m.maxFps, 0, 240,

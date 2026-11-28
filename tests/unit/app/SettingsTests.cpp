@@ -479,6 +479,13 @@ TEST_CASE("remembering a connection keeps its name and only the latest eight")
     CHECK(wireless.recent.size() == Wireless::kMaxRecent);
 }
 
+TEST_CASE("R12: the maximum resolution row carries a description that says what the limit costs")
+{
+    const Entry* maxSize = findSetting("video.maxSize");
+    REQUIRE(maxSize != nullptr);
+    CHECK_FALSE(maxSize->facets.description.empty());
+}
+
 TEST_CASE("the catalog lists the settings the settings page shows, with their facets and defaults")
 {
     const Entry* theme = findSetting("appearance.theme");
