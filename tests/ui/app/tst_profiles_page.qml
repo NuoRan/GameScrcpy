@@ -68,6 +68,45 @@ Item {
             return test.cardsNamed(test.page, "profileCard", []).find(card => card.modelData.id === id) ?? null
         }
 
+        function twoCards(): var {
+            ProfileLibrary.entries = [
+                { id: "racing", name: "Racing", app: "", error: "", controls: 3, readOnly: false, userEdits: 0, origin: "mine", modified: new Date() },
+                { id: "puzzle", name: "Puzzle", app: "", error: "", controls: 2, readOnly: false, userEdits: 0, origin: "mine", modified: new Date() }
+            ]
+            test.page = test.makePage()
+            let puzzle = null
+            tryVerify(() => (puzzle = test.cardOf("puzzle")) !== null)
+            return puzzle
+        }
+
+        function test_R12_aProfileCardWorksFromTheKeyboard() {
+            const puzzle = test.twoCards()
+            puzzle.forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => puzzle.activeFocus)
+            compare(test.page.chosen, "")
+            keyClick(Qt.Key_Return)
+            compare(test.page.chosen, "puzzle")
+            test.page.chosen = ""
+            keyClick(Qt.Key_Space)
+            compare(test.page.chosen, "puzzle")
+        }
+
+        function test_R12_aProfileCardOpensItsMenuFromTheKeyboard() {
+            const puzzle = test.twoCards()
+            const menu = findChild(test.page, "profileMenu")
+            verify(menu !== null)
+            puzzle.forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => puzzle.activeFocus)
+            keyClick(Qt.Key_Menu)
+            tryVerify(() => menu.opened)
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !menu.opened)
+            keyClick(Qt.Key_F10, Qt.ShiftModifier)
+            tryVerify(() => menu.opened)
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !menu.opened)
+        }
+
         function test_R12_aFailedDeletionIsExplainedOnItsOwnCard() {
             ProfileLibrary.entries = [
                 { id: "racing", name: "Racing", app: "", error: "", controls: 3, readOnly: false, userEdits: 0, origin: "mine", modified: new Date() },

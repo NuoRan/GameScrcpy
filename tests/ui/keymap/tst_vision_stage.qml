@@ -141,6 +141,17 @@ Item {
             verify(visionBench.pathMoves[0].dx > 0)
         }
 
+        function test_R12_aResourceRowWorksFromTheKeyboard() {
+            visionBench.select("region", "Region A")
+            const row = named(test.stage, "resourceRow", item => item.modelData.name === "Region B")
+            verify(row !== undefined)
+            row.forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => row.activeFocus)
+            keyClick(Qt.Key_Return)
+            compare(visionBench.selectedKind, "region")
+            compare(visionBench.selectedName, "Region B")
+        }
+
         function test_R12_theDeletedResourceToastBringsItBack() {
             visionBench.select("region", "Region B")
             const before = visionBench.regions.length

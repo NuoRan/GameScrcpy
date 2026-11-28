@@ -598,6 +598,7 @@ Workbench {
                 objectName: row.header ? "resourceGroup" : "resourceRow"
                 width: ListView.view.width
                 height: row.header ? groupLabel.implicitHeight : Theme.size.visionRow
+                activeFocusOnTab: !row.header
 
                 Accessible.role: row.header ? Accessible.Heading : Accessible.ListItem
                 Accessible.name: row.header ? root.groupText(row.modelData.kind) + " · " + row.modelData.count
@@ -606,6 +607,24 @@ Workbench {
                 Accessible.onPressAction: {
                     if (!row.header)
                         root.bench.select(row.modelData.kind, row.modelData.name)
+                }
+                Keys.onSpacePressed: event => {
+                    if (!row.header) {
+                        root.bench.select(row.modelData.kind, row.modelData.name)
+                        event.accepted = true
+                    }
+                }
+                Keys.onReturnPressed: event => {
+                    if (!row.header) {
+                        root.bench.select(row.modelData.kind, row.modelData.name)
+                        event.accepted = true
+                    }
+                }
+                Keys.onEnterPressed: event => {
+                    if (!row.header) {
+                        root.bench.select(row.modelData.kind, row.modelData.name)
+                        event.accepted = true
+                    }
                 }
 
                 Text {
@@ -640,6 +659,11 @@ Workbench {
                     TapHandler {
                         enabled: !row.header
                         onTapped: root.bench.select(row.modelData.kind, row.modelData.name)
+                    }
+
+                    FocusRing {
+                        visible: row.activeFocus
+                        baseRadius: Theme.radius.resource
                     }
 
                     Rectangle {
