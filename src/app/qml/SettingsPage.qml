@@ -18,7 +18,7 @@ Item {
     property string videoProblem
     property bool searchOpen: false
     readonly property bool narrow: page.Window.window !== null && page.Window.window.width < Theme.size.narrowWindow
-    readonly property string currentText: (page.navGroups.find(entry => entry.name === page.current) ?? {}).text ?? ""
+    readonly property string currentText: (page.navGroups.find(entry => entry.name === page.current) ?? {}).title ?? ""
     readonly property real titleReserve: scopeRow.visible ? scopeRow.width + Theme.space.lg : 0
     readonly property int nativeSide: phone.longSide ?? 0
     readonly property var ownGrants: HardwareAccess.grants["mine"] ?? []
@@ -47,21 +47,13 @@ Item {
         return list
     }
 
-    readonly property var groups: [
-        { name: "video", text: qsTr("Mirrored picture"), icon: "monitor" },
-        { name: "window", text: qsTr("Mirror window"), icon: "monplay" },
-        { name: "audio", text: qsTr("Audio"), icon: "vol" },
-        { name: "input", text: qsTr("Keys and controls"), icon: "gamepad" },
-        { name: "shortcuts", text: qsTr("Keyboard shortcuts"), icon: "keyboard" },
-        { name: "phone", text: qsTr("Phone and connection"), icon: "phone" },
-        { name: "recording", text: qsTr("Recording and screenshots"), icon: "record" },
-        { name: "ai", text: qsTr("AI assistant"), icon: "sparkles" },
-        { name: "mcp", text: qsTr("MCP connection"), icon: "plug" },
-        { name: "appearance", text: qsTr("Appearance"), icon: "palette" },
-        { name: "startup", text: qsTr("Startup and tray"), icon: "power" },
-        { name: "extensions", text: qsTr("Extensions"), icon: "puzzle" },
-        { name: "about", text: qsTr("About"), icon: "info" }
-    ]
+    readonly property var groupIcons: ({
+        video: "monitor", window: "monplay", audio: "vol", input: "gamepad", shortcuts: "keyboard", phone: "phone",
+        recording: "record", ai: "sparkles", mcp: "plug", appearance: "palette", startup: "power", extensions: "puzzle",
+        about: "info"
+    })
+    readonly property var groups: SettingsCatalog.groups.map(group => ({ name: group.name, title: group.title,
+                                                                         icon: page.groupIcons[group.name] ?? "" }))
     readonly property var catalogPages: ({
         video: ["video"], window: ["video"], audio: ["audio"], input: ["input"], shortcuts: ["shortcuts"],
         phone: ["general"], recording: ["video"], ai: ["ai", "assistant"], mcp: ["ai"], appearance: ["appearance"],
@@ -186,7 +178,7 @@ Item {
     function shows(name: string, searchable: bool): bool {
         if (!SettingsCatalog.searching)
             return current === name
-        return searchable && page.pagesOf(name).some(part => (SettingsCatalog.pageHits[part] ?? 0) > 0)
+        return searchable && (SettingsCatalog.groupHits[name] ?? 0) > 0
     }
 
     function reveal(item: Item) {
@@ -408,8 +400,7 @@ Item {
 
                     required property var modelData
                     readonly property bool heading: modelData.label !== undefined
-                    readonly property int hits: page.pagesOf(entry.modelData.name ?? "")
-                                                    .reduce((sum, part) => sum + (SettingsCatalog.pageHits[part] ?? 0), 0)
+                    readonly property int hits: SettingsCatalog.groupHits[entry.modelData.name ?? ""] ?? 0
                     readonly property int own: (SettingsCatalog.pageOverrides[page.ownedPages[entry.modelData.name] ?? ""]
                                                 ?? []).length
 
@@ -439,7 +430,7 @@ Item {
                         visible: !entry.heading
                         width: parent.width
                         sideNav: true
-                        text: entry.modelData.text ?? ""
+                        text: entry.modelData.title ?? ""
                         iconName: entry.modelData.icon ?? ""
                         current: !SettingsCatalog.searching && page.current === entry.modelData.name
                         detail: SettingsCatalog.searching ? (entry.hits > 0 ? String(entry.hits) : "")
@@ -488,7 +479,7 @@ Item {
                         required property var modelData
 
                         iconName: categoryItem.modelData.icon ?? ""
-                        text: categoryItem.modelData.text ?? ""
+                        text: categoryItem.modelData.title ?? ""
                         checkable: true
                         checked: page.current === categoryItem.modelData.name
                         onTriggered: page.open(categoryItem.modelData.name)
@@ -639,7 +630,6 @@ Item {
 
             Section {
                 name: "video"
-                title: qsTr("Mirrored picture")
                 titleReserve: page.titleReserve
                 shown: page.shows(name, true)
 
@@ -981,7 +971,6 @@ Item {
 
             Section {
                 name: "window"
-                title: qsTr("Mirror window")
                 titleReserve: page.titleReserve
                 shown: page.shows(name, true)
 
@@ -1101,7 +1090,6 @@ Item {
 
             Section {
                 name: "audio"
-                title: qsTr("Audio")
                 titleReserve: page.titleReserve
                 shown: page.shows(name, true)
 
@@ -1150,7 +1138,6 @@ Item {
 
             Section {
                 name: "input"
-                title: qsTr("Keys and controls")
                 titleReserve: page.titleReserve
                 shown: page.shows(name, true)
 
@@ -1380,7 +1367,6 @@ Item {
 
             Section {
                 name: "shortcuts"
-                title: qsTr("Keyboard shortcuts")
                 titleReserve: page.titleReserve
                 shown: page.shows(name, true)
 
@@ -1418,7 +1404,6 @@ Item {
 
             Section {
                 name: "phone"
-                title: qsTr("Phone and connection")
                 titleReserve: page.titleReserve
                 shown: page.shows(name, true)
 
@@ -1495,7 +1480,6 @@ Item {
 
             Section {
                 name: "recording"
-                title: qsTr("Recording and screenshots")
                 titleReserve: page.titleReserve
                 shown: page.shows(name, true)
 
@@ -1597,7 +1581,6 @@ Item {
 
             Section {
                 name: "ai"
-                title: qsTr("AI assistant")
                 info: qsTr("The assistant in the key editor answers questions and changes the keys, the logic and the "
                          + "blueprint of the profile you edit. Only when you send a message, it sends what you wrote, "
                          + "the profile with its logic and, when it needs one, a picture of the phone's screen, to "
@@ -1612,7 +1595,6 @@ Item {
 
             Section {
                 name: "mcp"
-                title: qsTr("MCP connection")
                 info: qsTr("AI clients on this computer can use GameScrcpy through MCP: look up the script API, try "
                          + "logic on recordings, see a phone's picture, read the log, change profiles and run "
                          + "scripts. They connect through a named pipe that only your Windows account can open; no "
@@ -1627,7 +1609,6 @@ Item {
 
             Section {
                 name: "appearance"
-                title: qsTr("Appearance")
                 titleReserve: page.titleReserve
                 shown: page.shows(name, true)
 
@@ -1717,7 +1698,6 @@ Item {
 
             Section {
                 name: "startup"
-                title: qsTr("Startup and tray")
                 titleReserve: page.titleReserve
                 shown: page.shows(name, true)
 
@@ -1731,7 +1711,7 @@ Item {
                         objectName: "autoConnectLastSwitch"
                         path: "connections.autoConnectLast"
                     }
-                    SettingsRow {
+                    SettingRow {
                         id: autostartRow
 
                         readonly property var autostart: AppSettings.autostartState
@@ -1739,11 +1719,8 @@ Item {
                         readonly property bool starting: autostart.entry === "thisProgram" && !turnedOff
 
                         objectName: "startAtLogonRow"
-                        width: parent ? parent.width : implicitWidth
-                        visible: !SettingsCatalog.searching && SettingsCatalog.device === ""
-                        title: qsTr("Start GameScrcpy when you sign in to Windows")
-                        description: qsTr("Opens in the notification area, without the main window. Windows keeps this entry; GameScrcpy only follows it when the program folder moves.")
-                        note: autostartRow.turnedOff ? qsTr("Turned off in the startup apps of Windows")
+                        path: "startup.startAtLogon"
+                        fact: autostartRow.turnedOff ? qsTr("Turned off in the startup apps of Windows")
                               : autostart.entry === "anotherProgram" ? qsTr("Another copy starts at sign-in: %1").arg(autostart.program ?? "")
                               : autostart.entry === "unreadable" ? qsTr("The startup entry of Windows could not be read") : ""
 
@@ -1845,7 +1822,6 @@ Item {
 
             Section {
                 name: "extensions"
-                title: qsTr("Extensions")
                 titleReserve: page.titleReserve
                 shown: page.shows(name, true)
 
@@ -2027,7 +2003,6 @@ Item {
 
             Section {
                 name: "about"
-                title: qsTr("About")
                 titleReserve: page.titleReserve
                 holdsSettings: false
                 shown: page.shows(name, false)
@@ -2081,7 +2056,7 @@ Item {
         id: section
 
         required property string name
-        property string title
+        readonly property string title: (SettingsCatalog.groups.find(group => group.name === section.name) ?? {}).title ?? ""
         property string info
         property real titleReserve: 0
         property bool holdsSettings: true

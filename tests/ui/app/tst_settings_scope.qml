@@ -16,6 +16,7 @@ Item {
 
         property var page: null
         property var row: null
+        property var catalogGroups: null
 
         function reset() {
             AppSettings.toursQuiet = true
@@ -30,6 +31,11 @@ Item {
             SettingsCatalog.entries = ({})
             SettingsCatalog.extensionGroups = []
             SettingsCatalog.perDevicePages = []
+            SettingsCatalog.pageHits = ({})
+            SettingsCatalog.groupHits = ({})
+            if (test.catalogGroups === null)
+                test.catalogGroups = SettingsCatalog.groups
+            SettingsCatalog.groups = test.catalogGroups
             SettingsCatalog.pageOverrides = ({})
             SettingsCatalog.invalidOverrides = ({})
             SettingsCatalog.enterGlobal()
@@ -159,6 +165,79 @@ Item {
             compare(SettingsCatalog.scoped, true)
             test.row.destroy()
             test.row = null
+        }
+
+        function itemsUnder(item: Item): list<Item> {
+            let found = [item]
+            for (const child of item.children)
+                found = found.concat(itemsUnder(child))
+            return found
+        }
+
+        function sectionsOf(name: string): list<Item> {
+            return itemsUnder(test.page).filter(item => item.holdsSettings !== undefined && item.name === name)
+        }
+
+        function sidebarRows(): list<Item> {
+            return itemsUnder(test.page).filter(item => item.objectName === "settingsGroup")
+        }
+
+        function test_R12_theSidebarAndTheSectionsTakeTheirNamesAndTitlesFromTheCatalog() {
+            const names = ["video", "window", "audio", "input", "shortcuts", "phone", "recording", "ai", "mcp",
+                           "appearance", "startup", "extensions", "about"]
+            SettingsCatalog.groups = names.map(name => ({ name: name, title: "Group " + name }))
+            const rows = test.sidebarRows()
+            compare(rows.map(row => row.text), names.map(name => "Group " + name))
+            for (const name of names) {
+                const sections = test.sectionsOf(name)
+                compare(sections.length, 1, "sections named " + name)
+                compare(sections[0].title, "Group " + name)
+                test.page.open(name)
+                compare(test.page.currentText, "Group " + name)
+            }
+        }
+
+        function test_R12_searchShowsOnlyTheGroupsItsHitsAreIn() {
+            SettingsCatalog.searching = true
+            SettingsCatalog.pageHits = ({ video: 3 })
+            SettingsCatalog.groupHits = ({ window: 3 })
+            compare(test.sectionsOf("window")[0].visible, true)
+            compare(test.sectionsOf("video")[0].visible, false)
+            compare(test.sectionsOf("recording")[0].visible, false)
+            const details = {}
+            for (const row of test.sidebarRows())
+                details[row.text] = row.detail
+            compare(details["Mirror window"], "3")
+            compare(details["Mirrored picture"], "")
+            compare(details["Recording and screenshots"], "")
+        }
+
+        function test_R12_theStartAtLogonRowIsASettingThatSearchAndGlobalSearchFind() {
+            SettingsCatalog.entries = ({ "startup.startAtLogon": { title: "Start GameScrcpy when you sign in to Windows",
+                                                                   description: "Opens in the notification area.",
+                                                                   page: "general", group: "startup", perDevice: false } })
+            const row = findChild(test.page, "startAtLogonRow")
+            verify(row !== null)
+            compare(row.title, "Start GameScrcpy when you sign in to Windows")
+
+            test.page.showSetting("general", "startup.startAtLogon")
+            compare(test.page.current, "startup")
+            tryCompare(row, "visible", true)
+
+            test.page.open("video")
+            SettingsCatalog.searching = true
+            SettingsCatalog.hits = ({ "startup.startAtLogon": true })
+            SettingsCatalog.groupHits = ({ startup: 1 })
+            compare(row.visible, true)
+
+            SettingsCatalog.hits = ({})
+            SettingsCatalog.groupHits = ({})
+            compare(row.visible, false)
+
+            SettingsCatalog.hits = ({ "startup.startAtLogon": true })
+            SettingsCatalog.groupHits = ({ startup: 1 })
+            SettingsCatalog.enterDevice("aid:1", "Pixel 8")
+            compare(row.visible, false)
         }
     }
 }
