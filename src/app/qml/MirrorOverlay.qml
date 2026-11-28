@@ -1276,6 +1276,8 @@ Item {
                                          || toolbarPanel.visible
         pinned: overlay.toolbarPinned || menuOpen || tour.running
 
+        onFocusDropped: overlay.pictureFocusWanted()
+
         T.AbstractButton {
             id: syncCapsule
 

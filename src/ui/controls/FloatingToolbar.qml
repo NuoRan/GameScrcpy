@@ -13,6 +13,8 @@ Item {
     readonly property bool hovered: hover.hovered
     readonly property bool holdsFocus: internal.holds(toolbar.Window.activeFocusItem)
 
+    signal focusDropped()
+
     function reveal() {
         if (blocked)
             return
@@ -49,8 +51,12 @@ Item {
     onHideDelayChanged: internal.schedule()
     onHoldsFocusChanged: internal.schedule()
     onVisibleChanged: {
-        if (!visible)
+        if (!visible) {
+            const held = toolbar.holdsFocus
             internal.dropFocus()
+            if (held)
+                toolbar.focusDropped()
+        }
     }
     onHoveredChanged: {
         if (hovered && visible && !blocked)
