@@ -335,6 +335,7 @@ Item {
                 anchors.bottomMargin: Theme.space.xs + Theme.space.xxs
                 clip: true
                 focus: true
+                activeFocusOnTab: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: PhoneFiles.entries
                 Accessible.role: Accessible.List
@@ -356,7 +357,7 @@ Item {
                             page.openRow(page.lastRow)
                     } else if (event.key === Qt.Key_A && (event.modifiers & Qt.ControlModifier)) {
                         PhoneFiles.selectAll()
-                    } else if (event.key === Qt.Key_Escape) {
+                    } else if (event.key === Qt.Key_Escape && PhoneFiles.selectedCount > 0) {
                         PhoneFiles.clearSelection()
                     } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
                         page.moveSelection(event.key === Qt.Key_Up ? -1 : 1, event.modifiers & Qt.ShiftModifier)

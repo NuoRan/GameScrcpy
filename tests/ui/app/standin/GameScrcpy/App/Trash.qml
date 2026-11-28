@@ -6,6 +6,7 @@ QtObject {
     property var calls: []
     property int keepDays: 30
     property string lastProblem: ""
+    property string lastProblemDetail: ""
     readonly property int count: items.count
     readonly property ListModel items: ListModel {}
 

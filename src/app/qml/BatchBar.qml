@@ -18,6 +18,11 @@ Item {
 
     signal syncWanted(string serial)
 
+    onVisibleChanged: {
+        if (!bar.visible)
+            bar.batch.clear()
+    }
+
     Shortcut {
         sequence: "Esc"
         enabled: bar.batch.selecting && bar.visible && !ModalStack.anyOpenIn(bar.Window.window)
@@ -386,6 +391,8 @@ Item {
 
         readonly property PopupFollower follower: PopupFollower {
             target: appPicker
+            dismissible: true
+            holdsInput: true
         }
 
         objectName: "batchAppPicker"
@@ -398,6 +405,12 @@ Item {
         focus: true
         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
 
+        onVisibleChanged: {
+            if (visible)
+                ModalStack.hold(appPicker)
+            else
+                ModalStack.release(appPicker)
+        }
         onOpened: {
             AppCatalog.filter = 0
             AppCatalog.query = ""

@@ -13,6 +13,7 @@ Item {
     id: page
 
     property string failure
+    property string removalFailed: ""
     property string filter: "all"
     property string fresh
     property int tourBaseProfiles: 0
@@ -212,8 +213,13 @@ Item {
 
     function confirmRemoval(entry: var) {
         page.failure = ""
-        if (!ProfileLibrary.remove(entry.id))
-            page.failed(Trash.lastProblem !== "" ? Trash.lastProblem : qsTr("Could not delete %1.").arg(entry.name))
+        page.removalFailed = ""
+        if (ProfileLibrary.remove(entry.id))
+            return
+        if (ProfileLibrary.lastWriteBusy())
+            page.notify(qsTr("Not saved: another program is using the file"), "bad")
+        else
+            page.removalFailed = entry.id
     }
 
     function confirmRestore(entry: var) {
@@ -1205,6 +1211,27 @@ Item {
                                         iconName: "trash"
                                         text: qsTr("Delete")
                                         onClicked: page.confirmRemoval(card.modelData)
+                                    }
+                                }
+
+                                Item {
+                                    width: parent.width
+                                    height: removalProblem.height + Theme.space.sm
+                                    visible: page.removalFailed !== "" && page.removalFailed === card.modelData.id
+
+                                    InlineAlert {
+                                        id: removalProblem
+
+                                        objectName: "profileRemovalProblem"
+                                        y: Theme.space.sm
+                                        width: parent.width
+                                        tone: "bad"
+                                        compact: true
+                                        title: Trash.lastProblem !== "" ? Trash.lastProblem
+                                                                        : qsTr("Could not delete %1.").arg(card.modelData.name)
+                                        technicalDetail: Trash.lastProblemDetail
+                                        actionText: qsTr("Dismiss")
+                                        onActionTriggered: page.removalFailed = ""
                                     }
                                 }
                             }

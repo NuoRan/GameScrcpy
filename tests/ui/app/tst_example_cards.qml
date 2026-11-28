@@ -158,6 +158,19 @@ Item {
             tryVerify(() => !dialog.visible)
         }
 
+        function test_R12_aDoubleClickOnAnExampleOnlyPicksIt() {
+            const dialog = taskLoader.item
+            dialog.start()
+            tryVerify(() => dialog.opened)
+            const card = findChild(dialog.contentItem, "taskExample")
+            verify(card !== null)
+            mouseDoubleClickSequence(card)
+            verify(card.chosen)
+            compare(copied.count, 0)
+            verify(dialog.visible)
+            dialog.close()
+        }
+
         function test_R10_profileExamplesReadTheirNameAndWhatTheyInclude() {
             const dialog = profileLoader.item
             dialog.start("")

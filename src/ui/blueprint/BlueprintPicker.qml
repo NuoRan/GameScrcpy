@@ -11,6 +11,7 @@ T.Popup {
 
     readonly property PopupFollower follower: PopupFollower {
         target: picker
+        dismissible: true
     }
 
     property var catalog: null

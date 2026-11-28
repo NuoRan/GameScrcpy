@@ -415,7 +415,25 @@ Item {
             keyClick(Qt.Key_Left)
             compare(tabs.currentIndex, 0)
             keyClick(Qt.Key_Left)
+            compare(tabs.currentIndex, tabs.model.length - 1)
+            keyClick(Qt.Key_Right)
             compare(tabs.currentIndex, 0)
+        }
+
+        function test_R12_homeAndEndReachTheFirstAndLastTabOrSegment() {
+            tabs.currentIndex = 1
+            tabs.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_End)
+            compare(tabs.currentIndex, tabs.model.length - 1)
+            keyClick(Qt.Key_Home)
+            compare(tabs.currentIndex, 0)
+            segmented.currentIndex = 1
+            segmented.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_End)
+            compare(segmented.currentIndex, 2)
+            keyClick(Qt.Key_Home)
+            compare(segmented.currentIndex, 0)
+            tabs.currentIndex = 0
         }
 
         function test_segmentedThumbFollowsAReplacedModel() {
@@ -527,6 +545,34 @@ Item {
                 box.close()
                 tryVerify(() => !box.visible)
             }
+        }
+
+        function test_R12_dangerDialogHasCancelFocusedBeforeItFinishesOpening() {
+            const box = createTemporaryQmlObject('import QtQuick\nimport GameScrcpy.Controls\nDialog { property int runs: 0; danger: true; acceptText: "Run"; onAccepted: ++runs }', root)
+            box.open()
+            tryVerify(() => box.opened)
+            mouseClick(findChild(box.footer, "accept"))
+            tryVerify(() => !box.visible)
+            compare(box.runs, 1)
+            box.open()
+            verify(!box.opened)
+            verify(findChild(box.footer, "reject").activeFocus)
+            keyClick(Qt.Key_Return)
+            tryVerify(() => !box.visible)
+            compare(box.runs, 1)
+        }
+
+        function test_R12_returnPressesTheFocusedButtonOfAHandWrittenFooter() {
+            const box = createTemporaryQmlObject('import QtQuick\nimport GameScrcpy.Controls\nDialog { id: box; property int pressed: 0; footer: Item { implicitHeight: 40; Button { objectName: "mine"; text: "Go"; onClicked: ++box.pressed } } }', root)
+            box.open()
+            tryVerify(() => box.opened)
+            findChild(box.footer, "mine").forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Return)
+            compare(box.pressed, 1)
+            keyClick(Qt.Key_Enter)
+            compare(box.pressed, 2)
+            box.close()
+            tryVerify(() => !box.visible)
         }
 
         function test_selectOpensAndPicksWithKeys() {
@@ -859,6 +905,28 @@ Item {
             keyClick(Qt.Key_Down)
             compare(rail.currentIndex, 2)
             compare(railActivations.count, 2)
+        }
+
+        function test_R12_arrowKeysFollowTheOrderTheRailIsDrawnIn() {
+            const bar = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nNavRail { x: 0; y: 0; height: 400; currentIndex: 1\n'
+                + '  onActivated: page => currentIndex = page\n'
+                + '  model: [{ text: "A", icon: "house", page: 0 }, { text: "B", icon: "monitor", page: 1 },'
+                + ' { text: "H", icon: "circle-help", page: 3, bottom: true },'
+                + ' { text: "S", icon: "settings-2", page: 2, bottom: true }] }', root)
+            compare(bar.drawnPages, [0, 1, 3, 2])
+            bar.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Down)
+            compare(bar.currentIndex, 3)
+            keyClick(Qt.Key_Down)
+            compare(bar.currentIndex, 2)
+            keyClick(Qt.Key_Down)
+            compare(bar.currentIndex, 2)
+            keyClick(Qt.Key_Up)
+            compare(bar.currentIndex, 3)
+            keyClick(Qt.Key_Up)
+            compare(bar.currentIndex, 1)
+            bar.destroy()
         }
 
         function test_navRailIndicatorFollowsAReplacedModel() {

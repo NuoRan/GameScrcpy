@@ -10,6 +10,7 @@ QtObject {
     property var taskRuns: []
     property var taskHistory: []
     property var onlineSerials: []
+    property var leadDevice: ({})
 
     function startTask(id, serial) {
         calls = calls.concat([{ call: "startTask", id: id, serial: serial }])
@@ -86,20 +87,7 @@ QtObject {
         Backdrop {}
     }
 
-    property QtObject batch: QtObject {
-        property bool selecting: false
-        property var selected: []
-
-        function setSelected(serial, chosen) {
-            const list = selected.slice()
-            const at = list.indexOf(serial)
-            if (chosen && at < 0)
-                list.push(serial)
-            else if (!chosen && at >= 0)
-                list.splice(at, 1)
-            selected = list
-        }
-    }
+    property DeviceBatch batch: DeviceBatch {}
 
     function phoneDetails(serial) {
         return phones.find(phone => phone.serial === serial) ?? ({})

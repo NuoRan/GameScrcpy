@@ -32,6 +32,7 @@ singleton SetupGuide 1.0 SetupGuide.qml
 ScriptWorkbench 1.0 ScriptWorkbench.qml
 KeyCapture 1.0 KeyCapture.qml
 CommandState 1.0 CommandState.qml
+DeviceBatch 1.0 DeviceBatch.qml
 ThumbnailView 1.0 ThumbnailView.qml
 QrCodeView 1.0 QrCodeView.qml
 UiCardMenuItems 1.0 UiCardMenuItems.qml
@@ -39,6 +40,7 @@ ExportPackageDialog 1.0 ExportPackageDialog.qml
 ConvertExportDialog 1.0 ConvertExportDialog.qml
 CopyToMineDialog 1.0 CopyToMineDialog.qml
 ConvertMenuItems 1.0 ConvertMenuItems.qml
+ProfileEditor 1.0 ProfileEditor.qml
 ShortcutModel 1.0 ShortcutModel.qml
 UiPanelBlock 1.0 UiPanelBlock.qml
 singleton PhoneSettings 1.0 PhoneSettings.qml

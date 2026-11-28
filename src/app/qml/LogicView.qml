@@ -2093,11 +2093,27 @@ Item {
         }
     }
 
-    Component.onCompleted: {
+    function adopt() {
         view.bench.setColors(view.codeColors)
         view.keymapHints = view.bench.keymapHints()
         if (view.bench.count === 0 && view.bench.hasLogic)
             view.openInitial()
+    }
+
+    onBenchChanged: {
+        unsaved.close()
+        timelineSheet.close()
+        view.debugPause = null
+        view.pendingJump = null
+        view.focusWaiting = false
+        view.closing = -1
+        view.finding = false
+        view.timelineKey = ""
+        view.adopt()
+    }
+
+    Component.onCompleted: {
+        view.adopt()
         if (view.screenWanted)
             Qt.callLater(view.stageScreen)
     }

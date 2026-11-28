@@ -116,15 +116,18 @@ public:
     void setTask(const QString& task);
     [[nodiscard]] int count() const { return static_cast<int>(m_rows.size()); }
 
-    void setRecords(const std::vector<TaskRunRecord>& records);
+    void setRecords(std::vector<TaskRunRecord> records);
 
 signals:
     void taskChanged();
     void countChanged();
 
 private:
+    void filter();
+
     QString m_task;
-    std::vector<TaskRunRecord> m_rows;
+    std::vector<TaskRunRecord> m_records;
+    std::vector<std::size_t> m_rows;
 };
 
 class TaskStepsModel final : public QAbstractListModel
@@ -134,6 +137,7 @@ class TaskStepsModel final : public QAbstractListModel
     QML_UNCREATABLE("The task records service holds the steps of a run")
     Q_PROPERTY(QString run READ run NOTIFY runChanged FINAL)
     Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
+    Q_PROPERTY(QString leadFrame READ leadFrame NOTIFY runChanged FINAL)
 
 public:
     enum Role {
@@ -161,6 +165,7 @@ public:
 
     [[nodiscard]] QString run() const { return m_run; }
     [[nodiscard]] int count() const { return static_cast<int>(m_steps.size()); }
+    [[nodiscard]] QString leadFrame() const;
     [[nodiscard]] QVariantMap stepAt(int row) const;
     void setSteps(const QString& run, std::vector<TaskRunStep> steps);
 
@@ -217,6 +222,7 @@ public:
     Q_INVOKABLE bool clearTask(const QString& task);
     Q_INVOKABLE bool clearAll();
     Q_INVOKABLE void openRun(const QString& runId);
+    Q_INVOKABLE void closeRun();
     Q_INVOKABLE QVariantMap summaryOf(const QString& runId) const;
 
     [[nodiscard]] TaskRecordsClear keepRuns(const QString& task);

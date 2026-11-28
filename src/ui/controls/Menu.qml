@@ -7,8 +7,11 @@ T.Menu {
 
     property string iconName
     property bool keyboardOpened: false
+    readonly property bool cascaded: (control.parent as T.MenuItem)?.subMenu === control
     readonly property PopupFollower follower: PopupFollower {
         target: control
+        dismissible: true
+        holdsInput: !control.cascaded
     }
     readonly property int firstEnabledIndex: {
         for (let index = 0; index < control.count; ++index) {
@@ -23,6 +26,7 @@ T.Menu {
                             contentWidth + leftPadding + rightPadding)
     implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
                              contentHeight + topPadding + bottomPadding)
+    modal: false
     padding: Theme.size.menuPadding
     margins: Theme.space.sm
     overlap: Theme.size.menuPadding

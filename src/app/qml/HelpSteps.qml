@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import GameScrcpy.Theme
+import GameScrcpy.Controls
 
 Column {
     id: list
@@ -9,7 +10,6 @@ Column {
     property var items: []
     property int current: -1
     property bool interactive: false
-    property int hovered: -1
 
     signal picked(int index)
     signal linkActivated(string link)
@@ -17,6 +17,8 @@ Column {
     spacing: Theme.space.md + Theme.space.xxs
 
     Repeater {
+        id: steps
+
         model: list.items
 
         delegate: Item {
@@ -30,8 +32,33 @@ Column {
             width: list.width
             height: Math.max(number.height, body.implicitHeight)
 
-            Accessible.role: Accessible.ListItem
+            activeFocusOnTab: list.interactive
+            Accessible.role: list.interactive ? Accessible.Button : Accessible.ListItem
             Accessible.name: (step.index + 1) + ". " + titleText.plain
+            Accessible.checked: step.lit
+            Accessible.onPressAction: if (list.interactive) list.picked(step.index)
+            Keys.onSpacePressed: list.picked(step.index)
+            Keys.onReturnPressed: list.picked(step.index)
+            Keys.onEnterPressed: list.picked(step.index)
+            Keys.onUpPressed: event => step.move(-1, event)
+            Keys.onDownPressed: event => step.move(1, event)
+
+            function move(by: int, event: KeyEvent) {
+                const next = step.index + by
+                if (next < 0 || next >= list.items.length) {
+                    event.accepted = false
+                    return
+                }
+                list.picked(next)
+                const item = steps.itemAt(next)
+                if (item !== null)
+                    item.forceActiveFocus(Qt.TabFocusReason)
+            }
+
+            FocusRing {
+                visible: step.activeFocus
+                baseRadius: Theme.radius.md
+            }
 
             Rectangle {
                 id: number
@@ -101,12 +128,6 @@ Column {
             HoverHandler {
                 enabled: list.interactive
                 cursorShape: Qt.PointingHandCursor
-                onHoveredChanged: {
-                    if (hovered)
-                        list.hovered = step.index
-                    else if (list.hovered === step.index)
-                        list.hovered = -1
-                }
             }
 
             TapHandler {

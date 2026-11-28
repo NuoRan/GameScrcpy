@@ -203,10 +203,6 @@ Dialog {
                         dialog.create()
                     }
                     onClicked: dialog.choose(card.modelData.key)
-                    onDoubleClicked: {
-                        dialog.choose(card.modelData.key)
-                        dialog.create()
-                    }
 
                     background: Item {
                         GlassPanel {

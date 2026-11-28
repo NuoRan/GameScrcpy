@@ -12,7 +12,7 @@ Window {
 
     width: Theme.size.windowWidth
     height: Theme.size.windowHeight
-    minimumWidth: Theme.size.windowMinWidth
+    minimumWidth: Theme.size.mainWindowMinWidth
     minimumHeight: Theme.size.windowMinHeight
     visible: false
     title: qsTr("GameScrcpy")
@@ -1198,12 +1198,18 @@ Window {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        searchShown: !root.narrow || root.searchOpen
 
         GlobalSearchField {
             id: searchField
 
-            anchors.fill: parent
+            x: compact ? (parent.width - width) / 2 : 0
+            width: compact ? implicitWidth : parent.width
+            height: parent.height
+            compact: root.narrow && !root.searchOpen
+            onExpandRequested: {
+                root.searchOpen = true
+                searchField.begin()
+            }
             onSearchingChanged: {
                 if (!searching)
                     root.searchOpen = false
@@ -1263,7 +1269,7 @@ Window {
 
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.top: parent.top
+            anchors.bottom: parent.bottom
             anchors.margins: Theme.space.lg
         }
 
@@ -1272,7 +1278,7 @@ Window {
 
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.top: settingsSaveBar.visible ? settingsSaveBar.bottom : parent.top
+            anchors.top: parent.top
             anchors.margins: Theme.space.lg
         }
 
@@ -1281,9 +1287,8 @@ Window {
 
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.top: bisectBar.visible ? bisectBar.bottom
-                        : settingsSaveBar.visible ? settingsSaveBar.bottom : parent.top
+            anchors.bottom: settingsSaveBar.visible ? settingsSaveBar.top : parent.bottom
+            anchors.top: bisectBar.visible ? bisectBar.bottom : parent.top
             currentIndex: rail.currentIndex
 
             DevicesPage {
@@ -1805,7 +1810,6 @@ Window {
         id: linkToast
 
         objectName: "linkDownload"
-        y: parent ? parent.height - height - Theme.space.xxl - (toast.visible ? toast.height + Theme.space.sm : 0) : 0
         iconName: "down"
         text: ExtensionLinks.progress >= 0
               ? qsTr("Downloading an extension from %1 · %2%").arg(ExtensionLinks.source)
@@ -1821,7 +1825,6 @@ Window {
 
         property string extensionId
 
-        y: parent ? parent.height - height - Theme.space.xxl - (toast.visible ? toast.height + Theme.space.sm : 0) : 0
         iconName: "gauge"
         actionText: qsTr("Turn off")
         onActionTriggered: ExtensionHost.enable(budgetToast.extensionId, false)
@@ -1834,7 +1837,6 @@ Window {
         property bool acted: false
 
         objectName: "undoNotice"
-        y: parent ? parent.height - height - Theme.space.xxl - (toast.visible ? toast.height + Theme.space.sm : 0) : 0
         iconName: "undo"
         actionText: qsTr("Undo")
         actionDuration: Theme.motion.undoStay
@@ -1870,7 +1872,6 @@ Window {
         id: crashToast
 
         objectName: "crashNotice"
-        y: parent ? parent.height - height - Theme.space.xxl - (toast.visible ? toast.height + Theme.space.sm : 0) : 0
         tone: "warn"
         iconName: "alert"
         closable: true

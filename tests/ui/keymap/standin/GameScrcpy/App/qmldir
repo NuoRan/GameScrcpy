@@ -19,3 +19,5 @@ TourOverlay 1.0 TourOverlay.qml
 SaveAsDialog 1.0 SaveAsDialog.qml
 RenameProfileDialog 1.0 RenameProfileDialog.qml
 RestoreDialog 1.0 RestoreDialog.qml
+VisionStage 1.0 VisionStage.qml
+VisionWorkbench 1.0 VisionWorkbench.qml

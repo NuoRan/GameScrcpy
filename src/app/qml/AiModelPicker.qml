@@ -148,6 +148,8 @@ T.AbstractButton {
 
         readonly property PopupFollower follower: PopupFollower {
             target: choices
+            dismissible: true
+            holdsInput: true
         }
 
         objectName: "aiModelChoices"

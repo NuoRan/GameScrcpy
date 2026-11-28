@@ -11,6 +11,7 @@ T.Popup {
 
     readonly property PopupFollower follower: PopupFollower {
         target: editor
+        dismissible: true
     }
 
     property var model: null

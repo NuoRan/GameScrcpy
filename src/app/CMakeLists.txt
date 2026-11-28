@@ -175,8 +175,10 @@ qt_add_qml_module(GameScrcpy
         qml/TouchMethodSetting.qml
         qml/TrayMenuPanel.qml
         qml/TrayMenuWindow.qml
+        qml/UnsavedChanges.qml
         qml/VideoDisplaySetting.qml
         qml/VideoEncoderSetting.qml
+        qml/VisionStage.qml
         qml/VisionWorkbenchWindow.qml
         qml/VolumePanel.qml
         qml/WidgetLibrary.qml

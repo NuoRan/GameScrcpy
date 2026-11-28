@@ -18,7 +18,7 @@ Rectangle {
         const input = card.steps.findIndex(entry => entry.screen === "input")
         return input >= 0 ? input : Math.max(0, card.steps.findIndex(entry => entry.screen === "developer"))
     }
-    readonly property int shown: stepList.hovered >= 0 ? stepList.hovered : card.chosen >= 0 ? card.chosen : card.keyStep
+    readonly property int shown: card.chosen >= 0 ? card.chosen : card.keyStep
     readonly property var current: card.steps[Math.min(card.shown, card.steps.length - 1)]
 
     signal linkActivated(string link)
@@ -141,7 +141,6 @@ Rectangle {
 
                     required property int index
 
-                    anchors.verticalCenter: parent.verticalCenter
                     width: dot.index === card.shown ? Theme.size.guideDotActive : Theme.size.guideDot
                     height: Theme.size.guideDot
                     radius: height / 2

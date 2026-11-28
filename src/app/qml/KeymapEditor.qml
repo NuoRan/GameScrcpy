@@ -36,6 +36,10 @@ Item {
         if (keymapEditor.logicShown)
             tour.cancel()
     }
+    onVisionShownChanged: {
+        if (keymapEditor.visionShown)
+            tour.cancel()
+    }
     readonly property var backdropFacts: DeviceManager.backdropOf(serial)
     readonly property string backdropUrl: noPicture && backdropFacts !== null
                                           ? backdropFacts.url.toString() : ""
@@ -45,21 +49,30 @@ Item {
     readonly property bool trying: editor !== null && editor.trying
     readonly property bool readOnly: editor !== null && editor.preview
     readonly property bool logicShown: editor !== null && editor.logicShown
-    readonly property bool libraryShown: !trying && !readOnly && !logicShown
+    readonly property bool visionShown: editor !== null && editor.visionShown
+    readonly property bool libraryShown: !trying && !readOnly && !logicShown && !visionShown
     readonly property var profileEntry: {
         const mirror = DeviceManager.mirrors.find(each => each.serial === keymapEditor.serial)
         const id = keymapEditor.alone !== null ? keymapEditor.alone.profileId
                                                : mirror !== undefined ? mirror.editingId ?? "" : ""
         return id === "" ? null : ProfileLibrary.entries.find(each => each.id === id) ?? null
     }
-    readonly property ScriptWorkbench logicBench: editor !== null ? editor.logic as ScriptWorkbench : null
+    readonly property ScriptWorkbench logicBench: editor !== null ? editor.shownLogic as ScriptWorkbench : null
+    readonly property ScriptWorkbench profileLogicBench: editor !== null ? editor.logic as ScriptWorkbench : null
     readonly property LogicView logicView: logicLoader.item as LogicView
-    readonly property string selectionText: keymapEditor.logicShown && keymapEditor.logicView !== null
+    readonly property VisionWorkbench visionBench: editor !== null ? editor.vision as VisionWorkbench : null
+    readonly property VisionStage visionStage: visionLoader.item as VisionStage
+    readonly property string selectionText: keymapEditor.visionShown
+                                            ? (keymapEditor.visionBench !== null && keymapEditor.visionBench.selectedKind !== ""
+                                               ? keymapEditor.visionBench.selectedKind + " " + keymapEditor.visionBench.selectedName
+                                               : "")
+                                            : keymapEditor.logicShown && keymapEditor.logicView !== null
                                             ? keymapEditor.logicView.selectionText
                                             : keymapEditor.keyRows.filter(row => keymapEditor.selectionSet[row.id] === true)
                                                   .map(row => row.name + (row.keys !== "" ? " (" + row.keys + ")" : "")
                                                        + " [" + row.id + "]").join(", ")
-    readonly property bool unsaved: editor !== null && (editor.dirty || (logicBench !== null && logicBench.dirtyCount > 0))
+    readonly property bool unsaved: editor !== null && (editor.dirty || (profileLogicBench !== null
+                                                                          && profileLogicBench.dirtyCount > 0))
     readonly property bool previewing: ratioIndex > 0 && !trying
     readonly property bool arranging: !trying && !previewing && !readOnly
     readonly property int toolsRoom: bench.toolsRoom
@@ -327,10 +340,21 @@ Item {
     }
 
     function showView(logic: bool) {
-        if (keymapEditor.editor === null || !keymapEditor.editor.showLogic(logic))
+        if (keymapEditor.editor === null)
+            return
+        if (!logic)
+            keymapEditor.editor.showVision(false)
+        if (!keymapEditor.editor.showLogic(logic))
             return
         if (!logic)
             keymapEditor.focusCanvas()
+    }
+
+    function saveAll() {
+        if (keymapEditor.alone !== null)
+            keymapEditor.alone.save()
+        else
+            DeviceManager.saveEditing(keymapEditor.serial)
     }
 
     property bool screenStaged: false
@@ -801,7 +825,7 @@ Item {
         id: viewport
 
         objectName: "viewport"
-        visible: !keymapEditor.logicShown
+        visible: !keymapEditor.logicShown && !keymapEditor.visionShown
         x: keymapEditor.view.x
         y: keymapEditor.view.y
         width: keymapEditor.view.width
@@ -1357,7 +1381,7 @@ Item {
         y: keymapEditor.barTop
         width: parent.width
         height: Math.max(0, parent.height - keymapEditor.barTop)
-        bodyShown: !keymapEditor.logicShown
+        bodyShown: !keymapEditor.logicShown && !keymapEditor.visionShown
         islands: true
         centerFace: false
         leftOpen: keymapEditor.libraryShown
@@ -1552,14 +1576,30 @@ Item {
             Row {
                 id: titleRow
 
+                readonly property bool inComponent: keymapEditor.logicShown && keymapEditor.editor !== null
+                                                    && keymapEditor.editor.componentLogic
+
                 visible: !keymapEditor.readOnly
 
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Theme.space.sm
 
+                ToolbarButton {
+                    id: backToProfile
+
+                    objectName: "backToProfileLogic"
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: titleRow.inComponent
+                    iconName: "back"
+                    text: qsTr("Back to the logic of %1").arg(keymapEditor.editor !== null
+                                                              ? keymapEditor.editor.profileName : "")
+                    onClicked: keymapEditor.editor.backToProfileLogic()
+                }
+
                 Tile {
                     anchors.verticalCenter: parent.verticalCenter
+                    visible: !titleRow.inComponent
                     small: true
                     iconName: "layers"
                     tone: "slate"
@@ -1570,9 +1610,15 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(implicitWidth, Math.max(0, modeSwitch.x - Theme.space.lg - saveState.width
                                                             - (conflicts.visible ? conflicts.width + titleRow.spacing : 0)
-                                                            - Theme.size.tileSmall - 3 * titleRow.spacing))
+                                                            - (titleRow.inComponent ? backToProfile.width
+                                                                                    : Theme.size.tileSmall)
+                                                            - 3 * titleRow.spacing))
                     textFormat: Text.PlainText
-                    text: keymapEditor.editor !== null ? keymapEditor.editor.profileName : ""
+                    text: keymapEditor.editor === null ? ""
+                          : titleRow.inComponent ? qsTr("%1 › %2", "profile logic breadcrumb")
+                                                   .arg(keymapEditor.editor.profileName)
+                                                   .arg(keymapEditor.editor.componentLogicName)
+                          : keymapEditor.editor.profileName
                     elide: Text.ElideRight
                     color: Theme.colors.textPrimary
                     font: Theme.type.head.font
@@ -1619,16 +1665,14 @@ Item {
                 x: Math.max(0, Math.min((parent.width - width) / 2, actionsRow.x - width - Theme.space.lg))
                 small: true
                 model: [{ text: qsTr("Picture"), icon: "image" }, { text: qsTr("Logic"), icon: "workflow" },
-                        { text: qsTr("Vision"), icon: "scan" }]
-                currentIndex: keymapEditor.logicShown ? 1 : 0
+                        { text: qsTr("Vision"), icon: "scan",
+                          enabled: keymapEditor.editor !== null && keymapEditor.editor.visionBlocked === "",
+                          reason: keymapEditor.editor !== null ? keymapEditor.editor.visionBlocked : "" }]
+                currentIndex: keymapEditor.visionShown ? 2 : keymapEditor.logicShown ? 1 : 0
                 Accessible.name: qsTr("Edit the picture, the logic or the vision resources")
                 onActivated: index => {
                     if (index === 2) {
-                        const problem = DeviceManager.openVisionWorkbench(keymapEditor.serial,
-                                                                          keymapEditor.profileEntry !== null
-                                                                          ? keymapEditor.profileEntry.id : "")
-                        if (problem !== "")
-                            keymapEditor.notify(problem, "alert")
+                        keymapEditor.editor.showVision(true)
                         return
                     }
                     keymapEditor.showView(index === 1)
@@ -1649,10 +1693,13 @@ Item {
                     iconName: "undo"
                     text: qsTr("Undo")
                     shortcut: "Ctrl+Z"
-                    enabled: keymapEditor.logicShown ? keymapEditor.logicView !== null && keymapEditor.logicView.canUndo
-                                                     : keymapEditor.editor !== null && keymapEditor.editor.canUndo
+                    enabled: keymapEditor.visionShown ? keymapEditor.visionBench !== null && keymapEditor.visionBench.canUndo
+                             : keymapEditor.logicShown ? keymapEditor.logicView !== null && keymapEditor.logicView.canUndo
+                                                       : keymapEditor.editor !== null && keymapEditor.editor.canUndo
                     onClicked: {
-                        if (keymapEditor.logicShown)
+                        if (keymapEditor.visionShown)
+                            keymapEditor.visionBench.undo()
+                        else if (keymapEditor.logicShown)
                             keymapEditor.logicView.undo()
                         else
                             keymapEditor.editor.undo()
@@ -1665,10 +1712,13 @@ Item {
                     iconName: "redo"
                     text: qsTr("Redo")
                     shortcut: "Ctrl+Y"
-                    enabled: keymapEditor.logicShown ? keymapEditor.logicView !== null && keymapEditor.logicView.canRedo
-                                                     : keymapEditor.editor !== null && keymapEditor.editor.canRedo
+                    enabled: keymapEditor.visionShown ? keymapEditor.visionBench !== null && keymapEditor.visionBench.canRedo
+                             : keymapEditor.logicShown ? keymapEditor.logicView !== null && keymapEditor.logicView.canRedo
+                                                       : keymapEditor.editor !== null && keymapEditor.editor.canRedo
                     onClicked: {
-                        if (keymapEditor.logicShown)
+                        if (keymapEditor.visionShown)
+                            keymapEditor.visionBench.redo()
+                        else if (keymapEditor.logicShown)
                             keymapEditor.logicView.redo()
                         else
                             keymapEditor.editor.redo()
@@ -1725,12 +1775,7 @@ Item {
                     focusPolicy: keymapEditor.trying ? Qt.TabFocus : Qt.StrongFocus
                     text: qsTr("Save")
                     enabled: keymapEditor.unsaved
-                    onClicked: {
-                        if (keymapEditor.alone !== null)
-                            keymapEditor.alone.save()
-                        else
-                            DeviceManager.saveEditing(keymapEditor.serial)
-                    }
+                    onClicked: keymapEditor.saveAll()
                 }
 
                 Button {
@@ -1769,6 +1814,43 @@ Item {
                         x: moreButton.width - width
                         y: moreButton.height + Theme.space.xs
                         width: Theme.size.editorMenu
+
+                        MenuItem {
+                            objectName: "visionZoomIn"
+                            visible: keymapEditor.visionStage !== null
+                            iconName: "plus"
+                            text: qsTr("Zoom in")
+                            shortcut: "Ctrl+="
+                            enabled: keymapEditor.visionStage !== null
+                                     && keymapEditor.visionStage.zoom
+                                        < keymapEditor.visionStage.zoomSteps[keymapEditor.visionStage.zoomSteps.length - 1]
+                            onTriggered: keymapEditor.visionStage.zoomStep(1)
+                        }
+
+                        MenuItem {
+                            objectName: "visionZoomOut"
+                            visible: keymapEditor.visionStage !== null
+                            iconName: "minus"
+                            text: qsTr("Zoom out")
+                            shortcut: "Ctrl+-"
+                            enabled: keymapEditor.visionStage !== null
+                                     && keymapEditor.visionStage.zoom > keymapEditor.visionStage.zoomSteps[0]
+                            onTriggered: keymapEditor.visionStage.zoomStep(-1)
+                        }
+
+                        MenuItem {
+                            objectName: "visionZoomFit"
+                            visible: keymapEditor.visionStage !== null
+                            iconName: "fit"
+                            text: qsTr("Fit the picture")
+                            shortcut: keymapEditor.visionStage !== null
+                                      ? qsTr("%1%").arg(Math.round(keymapEditor.visionStage.zoom * 100)) : ""
+                            onTriggered: keymapEditor.visionStage.zoomTo(1)
+                        }
+
+                        MenuSeparator {
+                            visible: keymapEditor.visionStage !== null
+                        }
 
                         MenuItem {
                             objectName: "saveAs"
@@ -2523,6 +2605,43 @@ Item {
         Accessible.name: text
     }
 
+    Item {
+        objectName: "visionBackdrop"
+        x: visionLoader.x
+        y: visionLoader.y
+        width: visionLoader.width
+        height: visionLoader.height
+        visible: keymapEditor.visionShown
+        clip: true
+
+        AmbientBackdrop {
+            x: -parent.x
+            y: -parent.y
+            width: keymapEditor.width
+            height: keymapEditor.height
+        }
+    }
+
+    Loader {
+        id: visionLoader
+
+        objectName: "visionLoader"
+        y: bench.y + Theme.size.workbenchBar
+        width: parent.width
+        height: Math.max(0, parent.height - y)
+        active: keymapEditor.visionShown && keymapEditor.visionBench !== null
+        visible: keymapEditor.visionShown
+
+        sourceComponent: VisionStage {
+            barShown: false
+            undoKeys: false
+            bench: keymapEditor.visionBench
+            onNotice: (text, tone) => keymapEditor.notify(text, tone === "info" ? "info"
+                                                                : tone === "ok" ? "circle-check" : "triangle-alert")
+            onSaveWanted: keymapEditor.saveAll()
+        }
+    }
+
     Connections {
         target: keymapEditor.editor
 
@@ -2534,9 +2653,18 @@ Item {
             else if (action === "redo")
                 keymapEditor.logicView.redo()
         }
+
+        function onVisionActionWanted(action: string) {
+            if (keymapEditor.visionBench === null)
+                return
+            if (action === "undo")
+                keymapEditor.visionBench.undo()
+            else if (action === "redo")
+                keymapEditor.visionBench.redo()
+        }
     }
 
-    Item {
+    T.Popup {
         id: capture
 
         property string target
@@ -2555,7 +2683,6 @@ Item {
             slot = path
             targetLabel = name
             at = Qt.point(place.x + canvas.x, place.y + canvas.y)
-            forceActiveFocus()
         }
 
         function beginReplace(id: string, keySlot: string, keyText: string, name: string, place: point) {
@@ -2565,7 +2692,6 @@ Item {
             swapping = keyText !== "?"
             targetLabel = swapping ? keyText : name
             at = Qt.point(place.x + canvas.x, place.y + canvas.y)
-            forceActiveFocus()
         }
 
         function clear() {
@@ -2599,18 +2725,45 @@ Item {
             end()
         }
 
+        readonly property PopupFollower follower: PopupFollower {
+            target: capture
+            dismissible: true
+            holdsInput: true
+        }
+
         objectName: "capture"
         x: keymapEditor.view.x
         y: keymapEditor.view.y
         width: keymapEditor.view.width
         height: keymapEditor.view.height
-        visible: active
+        padding: 0
+        modal: false
+        focus: true
+        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+        onActiveChanged: {
+            if (active)
+                open()
+            else
+                close()
+        }
+        onClosed: end()
 
-        Keys.onShortcutOverride: event => event.accepted = true
-        Keys.onPressed: event => {
+        contentItem: Item {
+            focus: true
+
+            Keys.onShortcutOverride: event => event.accepted = true
+            Keys.onPressed: event => capture.press(event)
+            Keys.onReleased: event => capture.release(event)
+        }
+
+        function press(event: KeyEvent) {
             event.accepted = true
             if (event.isAutoRepeat)
                 return
+            if (event.key === Qt.Key_Escape) {
+                capture.close()
+                return
+            }
             if (event.key === Qt.Key_Control || event.key === Qt.Key_Shift || event.key === Qt.Key_Alt
                     || event.key === Qt.Key_Meta) {
                 pendingScanCode = event.nativeScanCode
@@ -2619,17 +2772,14 @@ Item {
             pendingScanCode = 0
             finish(keymapEditor.editor.inputOfKey(event.nativeScanCode, event.modifiers))
         }
-        Keys.onReleased: event => {
+
+        function release(event: KeyEvent) {
             event.accepted = true
             if (event.isAutoRepeat || pendingScanCode === 0 || event.nativeScanCode !== pendingScanCode)
                 return
             const scanCode = pendingScanCode
             pendingScanCode = 0
             finish(keymapEditor.editor.inputOfKey(scanCode, 0))
-        }
-        onActiveFocusChanged: {
-            if (!activeFocus && active)
-                end()
         }
 
         MouseArea {
@@ -2804,7 +2954,8 @@ Item {
         objectName: "keymapTour"
         tourKey: "keymap"
         settings: AppSettings
-        startWhen: keymapEditor.editor !== null && !keymapEditor.logicShown && !keymapEditor.trying
+        startWhen: keymapEditor.editor !== null && !keymapEditor.logicShown && !keymapEditor.visionShown
+                   && !keymapEditor.trying
                    && !AppSettings.toursQuiet
         steps: [
             {

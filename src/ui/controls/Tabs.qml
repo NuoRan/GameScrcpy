@@ -30,6 +30,12 @@ T.Control {
         activated(choice)
     }
 
+    function step(direction: int) {
+        if (tabs.count === 0)
+            return
+        select((currentIndex + direction + tabs.count) % tabs.count)
+    }
+
     focusPolicy: Qt.StrongFocus
     hoverEnabled: true
     padding: control.underline ? 0 : Theme.size.tabsInset
@@ -40,8 +46,17 @@ T.Control {
 
     Accessible.role: Accessible.PageTabList
 
-    Keys.onLeftPressed: select(currentIndex - 1)
-    Keys.onRightPressed: select(currentIndex + 1)
+    Keys.onLeftPressed: step(-1)
+    Keys.onRightPressed: step(1)
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_Home) {
+            select(0)
+            event.accepted = true
+        } else if (event.key === Qt.Key_End) {
+            select(tabs.count - 1)
+            event.accepted = true
+        }
+    }
 
     background: Item {
         Rectangle {
