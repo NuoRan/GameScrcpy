@@ -67,6 +67,7 @@ class ScriptDocument final : public QObject, public BlueprintText
     Q_PROPERTY(QVariantList marks READ marks NOTIFY marksChanged FINAL)
     Q_PROPERTY(bool recorded READ recorded CONSTANT FINAL)
     Q_PROPERTY(QString folder READ folder CONSTANT FINAL)
+    Q_PROPERTY(QObject* bench READ bench CONSTANT FINAL)
     Q_PROPERTY(QString keyControl READ keyControl NOTIFY keyControlChanged FINAL)
     Q_PROPERTY(int codeLineHeight READ codeLineHeight WRITE setCodeLineHeight NOTIFY codeLineHeightChanged FINAL)
 
@@ -103,6 +104,7 @@ public:
     [[nodiscard]] bool recorded() const noexcept { return m_recorded; }
     void markRecorded() noexcept;
     [[nodiscard]] QString folder() const { return m_folder; }
+    [[nodiscard]] QObject* bench() { return &m_bench; }
     [[nodiscard]] bool script() const noexcept { return m_kind == ScriptFileKind::Code; }
     [[nodiscard]] bool blueprint() const noexcept { return m_kind == ScriptFileKind::Blueprint; }
     [[nodiscard]] QUrl source() const;

@@ -27,12 +27,31 @@ Item {
     readonly property bool profile: editor.document.path.toLowerCase() === "profile.json"
     readonly property bool canUndo: edit.canUndo
     readonly property bool canRedo: edit.canRedo
+    property var blueprintReferences: ({})
+    readonly property int blueprintReferenceCount: Number(editor.blueprintReferences.count ?? 0)
 
     Binding {
         target: editor.document
         property: "codeLineHeight"
         value: Theme.size.codeLine
     }
+
+    function refreshBlueprintReferences() {
+        if (editor.document === null)
+            return
+        editor.blueprintReferences = editor.document.blueprintReferences()
+    }
+
+    Connections {
+        target: editor.document.bench
+
+        function onFilesChanged() {
+            editor.refreshBlueprintReferences()
+        }
+    }
+
+    Component.onCompleted: editor.refreshBlueprintReferences()
+    onDocumentChanged: editor.refreshBlueprintReferences()
 
     function undo() {
         edit.undo()
@@ -219,6 +238,41 @@ Item {
         }
     }
 
+    Rectangle {
+        id: referenceBar
+
+        objectName: "blueprintReferences"
+        y: readOnlyBar.y + readOnlyBar.height
+        visible: editor.blueprintReferenceCount > 0
+        width: parent.width
+        height: visible ? Theme.size.listRow : 0
+        color: Theme.colors.bgRaised
+
+        Row {
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.space.lg
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.space.sm
+
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: "workflow"
+                size: Theme.size.iconSmall
+                color: Theme.colors.accentText
+            }
+
+            Text {
+                objectName: "blueprintReferenceCount"
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                text: qsTr("%n blueprint reference(s)", "", editor.blueprintReferenceCount)
+                color: Theme.colors.textSecondary
+                font: Theme.type.cap.font
+            }
+        }
+    }
+
     Image {
         objectName: "picture"
         visible: editor.document.image
@@ -268,7 +322,7 @@ Item {
         objectName: "codeView"
         visible: !editor.document.image
         anchors.fill: parent
-        anchors.topMargin: diskBar.height + readOnlyBar.height
+        anchors.topMargin: diskBar.height + readOnlyBar.height + referenceBar.height
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         contentWidth: Math.max(width, edit.x + edit.contentWidth + Theme.space.x3)
