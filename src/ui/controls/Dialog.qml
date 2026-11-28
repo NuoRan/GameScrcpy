@@ -12,6 +12,7 @@ T.Dialog {
     property string alternativeText
     property string alternativeIcon
     property bool alternativeCloses: true
+    property bool alternativeBeside: false
     property bool acceptCloses: true
     property bool acceptEnabled: true
     property bool danger: false
@@ -169,12 +170,14 @@ T.Dialog {
             id: alternativeButton
 
             objectName: "alternative"
-            anchors.left: parent.left
+            anchors.left: control.alternativeBeside ? undefined : parent.left
             anchors.leftMargin: Theme.size.dialogPadding
+            anchors.right: control.alternativeBeside ? buttons.left : undefined
+            anchors.rightMargin: Theme.space.sm
             anchors.top: parent.top
             anchors.topMargin: Theme.size.dialogFootTop
             visible: control.alternativeText !== ""
-            tone: "ghost"
+            tone: control.alternativeBeside ? "secondary" : "ghost"
             small: true
             iconName: control.alternativeIcon
             text: control.alternativeText

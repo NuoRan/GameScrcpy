@@ -1611,3 +1611,52 @@ TEST_CASE("R12: exporting as an unknown format names the problem instead of writ
     CHECK_FALSE(result.value(QStringLiteral("problem")).toString().isEmpty());
     CHECK_FALSE(QFile::exists(out.filePath(QStringLiteral("x.bin"))));
 }
+
+TEST_CASE("R12: a profile with logic lists its logic files and can be imported with only its keys")
+{
+    const Application app;
+    QTemporaryDir dir;
+    QTemporaryDir other;
+    QTemporaryDir out;
+    REQUIRE(dir.isValid());
+    REQUIRE(other.isValid());
+    REQUIRE(out.isValid());
+    const QDir root(dir.path());
+    REQUIRE(root.mkpath(QStringLiteral("shared/res")));
+    REQUIRE(root.mkpath(QStringLiteral("shared/函数库")));
+    write(root.filePath(QStringLiteral("shared/profile.json")), kLogicDemo);
+    write(root.filePath(QStringLiteral("shared/函数库/loot.ts")), "export function loot(): void {}\n");
+    write(root.filePath(QStringLiteral("shared/res/a.txt")), "picture");
+    makeDemo(root, QStringLiteral("demo"));
+    QStringList discarded;
+    ProfileLibrary library(dir.path().toStdWString(), deletingFolders(discarded));
+    const QString package = out.filePath(QStringLiteral("demo.gsprofile"));
+    REQUIRE(library.exportTo(QStringLiteral("demo"), QUrl::fromLocalFile(package)));
+
+    ProfileLibrary receiver(other.path().toStdWString(), deletingFolders(discarded));
+    QStringList confirmed;
+    QObject::connect(&receiver, &ProfileLibrary::logicConfirmed,
+                     [&](const QStringList& ids) { confirmed.append(ids); });
+    const QUrl folder = QUrl::fromLocalFile(root.filePath(QStringLiteral("shared")));
+    const QVariantMap asked = receiver.importFiles({folder, QUrl::fromLocalFile(package)});
+    const QVariantList found = asked[QStringLiteral("logic")].toList();
+    REQUIRE(found.size() == 2);
+    CHECK(found[0].toMap()[QStringLiteral("logic")].toStringList() == QStringList{QStringLiteral("函数库/loot.ts")});
+    CHECK(found[1].toMap()[QStringLiteral("logic")].toStringList() == QStringList{QStringLiteral("logic.ts")});
+    CHECK(receiver.all().empty());
+
+    const QVariantMap keys = receiver.importKeysOnly({folder, QUrl::fromLocalFile(package)});
+    CHECK(keys[QStringLiteral("failed")].toList().isEmpty());
+    CHECK(keys[QStringLiteral("logic")].toList().isEmpty());
+    const QStringList ids = keys[QStringLiteral("ids")].toStringList();
+    REQUIRE(ids.size() == 2);
+    const QDir received(other.path());
+    CHECK(QFile::exists(received.filePath(ids[0] + QStringLiteral("/profile.json"))));
+    CHECK(QFile::exists(received.filePath(ids[0] + QStringLiteral("/res/a.txt"))));
+    CHECK_FALSE(QFileInfo::exists(received.filePath(ids[0] + QStringLiteral("/函数库"))));
+    CHECK(QFile::exists(received.filePath(ids[1] + QStringLiteral("/res/a.txt"))));
+    CHECK_FALSE(QFileInfo::exists(received.filePath(ids[1] + QStringLiteral("/logic.ts"))));
+    REQUIRE(receiver.find(ids[1]) != nullptr);
+    CHECK_FALSE(receiver.find(ids[1])->logic);
+    CHECK(confirmed.isEmpty());
+}

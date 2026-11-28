@@ -36,5 +36,46 @@ Item {
             dialog.close()
             tryVerify(() => !dialog.visible)
         }
+
+        SignalSpy {
+            id: keysSpy
+
+            target: loader.item
+            signalName: "keysChosen"
+        }
+
+        SignalSpy {
+            id: logicSpy
+
+            target: loader.item
+            signalName: "confirmed"
+        }
+
+        function test_R12_onlyTheKeysIsItsOwnChoiceBesideTurningOnTheLogic() {
+            const dialog = loader.item
+            keysSpy.clear()
+            logicSpy.clear()
+            dialog.ask([{ url: "file:///a.gsprofile", file: "a.gsprofile", logic: ["logic.ts"] }])
+            tryVerify(() => dialog.opened)
+            const keys = findChild(dialog.footer, "alternative")
+            const accept = findChild(dialog.footer, "accept")
+            const reject = findChild(dialog.footer, "reject")
+            verify(keys.visible)
+            verify(!reject.visible)
+            verify(keys.x > dialog.footer.width / 2)
+            verify(keys.x + keys.width < accept.mapToItem(dialog.footer, 0, 0).x)
+            mouseClick(keys)
+            tryVerify(() => !dialog.visible)
+            compare(keysSpy.count, 1)
+            compare(keysSpy.signalArguments[0][0], ["file:///a.gsprofile"])
+            compare(logicSpy.count, 0)
+
+            dialog.ask([{ url: "file:///a.gsprofile", file: "a.gsprofile", logic: ["logic.ts"] }])
+            tryVerify(() => dialog.opened)
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !dialog.visible)
+            compare(keysSpy.count, 1)
+            compare(logicSpy.count, 0)
+        }
     }
 }

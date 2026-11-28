@@ -169,7 +169,10 @@ Item {
     }
 
     function importStart(game: string, files: var, allowLogic: bool) {
-        const result = ProfileLibrary.importFiles(files, allowLogic)
+        overlay.importDone(game, ProfileLibrary.importFiles(files, allowLogic))
+    }
+
+    function importDone(game: string, result: var) {
         if (result.failed.length > 0) {
             toast(qsTr("Could not import %1: %2").arg(result.failed[0].file).arg(result.failed[0].reason),
                   "triangle-alert")
@@ -2466,6 +2469,7 @@ Item {
 
         objectName: "logicImportDialog"
         onConfirmed: urls => overlay.importStart(logicImport.game, urls, true)
+        onKeysChosen: urls => overlay.importDone(logicImport.game, ProfileLibrary.importKeysOnly(urls))
     }
 
     RecordingDialog {

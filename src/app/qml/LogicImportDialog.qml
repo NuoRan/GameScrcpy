@@ -13,6 +13,7 @@ Dialog {
     property var logic: []
 
     signal confirmed(var urls)
+    signal keysChosen(var urls)
 
     function ask(found: var) {
         const urls = []
@@ -38,9 +39,12 @@ Dialog {
     implicitWidth: Theme.size.mcpConfirmDialog
     title: qsTr("This profile has logic")
     subtitle: dialog.files.join(qsTr(", ", "list separator"))
-    acceptText: qsTr("Import with its logic")
-    rejectText: qsTr("Cancel")
+    acceptText: qsTr("Import and turn on the logic")
+    rejectText: ""
+    alternativeText: qsTr("Import only the keys")
+    alternativeBeside: true
     onAccepted: dialog.confirmed(dialog.urls)
+    onAlternativeChosen: dialog.keysChosen(dialog.urls)
 
     Column {
         width: parent.width

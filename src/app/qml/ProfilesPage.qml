@@ -1719,6 +1719,7 @@ Item {
 
         objectName: "logicImportDialog"
         onConfirmed: urls => page.importChecked(urls, true)
+        onKeysChosen: urls => page.showImport(ProfileLibrary.importKeysOnly(urls))
     }
 
     CopyToMineDialog {
