@@ -574,6 +574,53 @@ TEST_CASE("R10: blueprint sidebar carries places and actions")
     CHECK((*local)["dot"] == "local");
 }
 
+TEST_CASE("R12: a sidebar section a user can add to stays listed while it is empty")
+{
+    const std::shared_ptr<const Asset> asset = std::make_shared<const Asset>(bp_test::parse(R"json({
+      "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+      "graphs": [ { "id": "g1", "kind": "event", "name": "", "nodes": [], "wires": [], "comments": [] } ]
+    })json"));
+    const std::shared_ptr<Context> context = viewContext();
+    context->controls.clear();
+    context->vars.clear();
+    context->files.clear();
+    const Blueprint bp = document(asset, context);
+    const nlohmann::ordered_json bar = bp.sidebar("g1");
+    REQUIRE(bar.size() == 9);
+    const std::string keys[] = {"graphs", "functions", "macros", "vars", "events", "dispatchers", "structs", "enums",
+                                "code"};
+    for (std::size_t index = 0; index < bar.size(); ++index) {
+        CHECK(bar[index]["key"] == keys[index]);
+        CHECK(bar[index]["addable"] == true);
+        CHECK_FALSE(bar[index]["action"].get<std::string>().empty());
+    }
+    for (std::size_t index = 1; index < bar.size(); ++index) {
+        CHECK(bar[index]["items"].empty());
+    }
+    CHECK(bar[8]["action"] == "newCode");
+    CHECK(sectionOf(bar, "interfaces") == nullptr);
+    CHECK(sectionOf(bar, "controls") == nullptr);
+    CHECK(sectionOf(bar, "codeTypes") == nullptr);
+}
+
+TEST_CASE("R12: a control without interfaces still lists the empty interfaces section")
+{
+    const std::shared_ptr<const Asset> asset = std::make_shared<const Asset>(bp_test::parse(R"json({
+      "format": "gamescrcpy.blueprint", "version": 1, "kind": "control", "control": "holdF",
+      "variables": [ { "id": "v1", "name": "held", "type": "bool", "default": false } ],
+      "graphs": [ { "id": "g1", "kind": "event", "name": "", "nodes": [], "wires": [], "comments": [] } ]
+    })json"));
+    const std::shared_ptr<Context> context = viewContext();
+    context->ownControl = "holdF";
+    const Blueprint bp = document(asset, context);
+    const nlohmann::ordered_json bar = bp.sidebar("g1");
+    const nlohmann::ordered_json* interfaces = sectionOf(bar, "interfaces");
+    REQUIRE(interfaces != nullptr);
+    CHECK((*interfaces)["addable"] == true);
+    CHECK((*interfaces)["action"] == "addInterface");
+    CHECK((*interfaces)["items"].empty());
+}
+
 TEST_CASE("R10: a new event graph is unnamed and numbered like Unreal")
 {
     std::shared_ptr<const Asset> asset = std::make_shared<const Asset>(bp_test::parse(R"json({

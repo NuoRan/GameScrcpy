@@ -714,6 +714,8 @@ Item {
             view.addBookmark()
         else if (section === "interfaces")
             view.chooseInterface()
+        else if (section === "code")
+            view.makeNew("code")
     }
 
     property bool screenStaged: false

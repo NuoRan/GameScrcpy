@@ -1154,7 +1154,7 @@ Ordered Blueprint::sidebar(std::string_view page) const
         item["file"] = path;
         code.push_back(std::move(item));
     }
-    sections.push_back(section("code", label(context, "section:code"), "", "", std::move(code)));
+    sections.push_back(section("code", label(context, "section:code"), "newCode", "", std::move(code)));
 
     return sections;
 }
