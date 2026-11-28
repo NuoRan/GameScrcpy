@@ -90,8 +90,9 @@ struct Tray {
     {
         v.choice("closeMainWindow", m.closeMainWindow, kCloseMainWindowNames,
                  {.title = GS_TRANSLATE_NOOP("Settings", "When the main window closes"),
-                  .description = GS_TRANSLATE_NOOP("Settings", "Ask asks every time; the answer remembered in the "
-                                                               "close dialog lands here and can be changed."),
+                  .description = GS_TRANSLATE_NOOP("Settings", "What closing the main window does. The answer you "
+                                                               "remember in the close dialog is saved here, where "
+                                                               "you can change it."),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "tray notification area background keep running close "
                                                             "exit quit mirror window minimize"),
                   .live = true});
@@ -279,7 +280,7 @@ struct Video {
         v.integer("maxSize", m.maxSize, 0, 8192,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Maximum resolution"),
                    .description = GS_TRANSLATE_NOOP("Settings", "The longest edge of the picture, in pixels. "
-                                                               "A larger limit is sharper and takes more bandwidth "
+                                                               "A higher limit is sharper but takes more bandwidth "
                                                                "and decoding."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "size resolution scale 1080p 1920"),
                    .scope = Scope::Device});
@@ -316,14 +317,14 @@ struct Video {
                    .scope = Scope::Device});
         v.integer("cropX", m.cropX, 0, 0xFFFF,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Crop left edge"),
-                   .description = GS_TRANSLATE_NOOP("Settings", "Where the mirrored piece starts, from the screen's "
-                                                                "left."),
+                   .description = GS_TRANSLATE_NOOP("Settings", "How many pixels from the left edge of the phone's "
+                                                                "screen the mirrored area starts."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "crop cut left edge x offset"),
                    .scope = Scope::Device});
         v.integer("cropY", m.cropY, 0, 0xFFFF,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Crop top edge"),
-                   .description = GS_TRANSLATE_NOOP("Settings", "Where the mirrored piece starts, from the screen's "
-                                                                "top."),
+                   .description = GS_TRANSLATE_NOOP("Settings", "How many pixels from the top edge of the phone's "
+                                                                "screen the mirrored area starts."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "crop cut top edge y offset"),
                    .scope = Scope::Device});
         v.integer("cropWidth", m.cropWidth, 0, 0xFFFF,
@@ -421,15 +422,15 @@ struct Display {
                    .live = true});
         v.choice("titleBar", m.titleBar, kTitleBarModeNames,
                  {.title = GS_TRANSLATE_NOOP("Settings", "Title bar"),
-                  .description = GS_TRANSLATE_NOOP("Settings", "Fixed pins it above the picture; auto shows it "
-                                                               "together with the toolbar."),
+                  .description = GS_TRANSLATE_NOOP("Settings", "Where the mirror window's title bar sits: always "
+                                                               "above the picture, or only while the toolbar shows."),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "title bar caption hide frame window buttons"),
                   .live = true});
         v.choice("toolbar", m.toolbar, kToolbarModeNames,
                  {.title = GS_TRANSLATE_NOOP("Settings", "Toolbar"),
-                  .description = GS_TRANSLATE_NOOP("Settings", "Pinned keeps it on the picture, dwell shows it while "
-                                                               "the pointer rests at the top edge, and shortcut only "
-                                                               "hides it."),
+                  .description = GS_TRANSLATE_NOOP("Settings", "When the mirror window's toolbar shows: always, when "
+                                                               "the pointer rests at the top edge, or only when you "
+                                                               "press its shortcut."),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "toolbar title bar pin buttons"),
                   .live = true});
         v.choice("statusCapsule", m.statusCapsule, kStatusCapsuleNames,
@@ -803,7 +804,7 @@ struct TaskRecordRetention {
                  {.title = GS_TRANSLATE_NOOP("Settings", "Keep task run records for"),
                   .description = GS_TRANSLATE_NOOP("Settings", "Each run of a task keeps its steps and a picture of "
                                                                "each step. Older records are removed when GameScrcpy "
-                                                               "starts; forever keeps everything."),
+                                                               "starts, unless they are kept forever."),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "task run record history keep days expiry steps pictures "
                                                             "disk forever"),
                   .live = true});
