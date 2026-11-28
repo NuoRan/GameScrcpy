@@ -545,7 +545,7 @@ TEST_CASE("a double click opens the phone's own window and another brings it bac
     CHECK(cells.press(a, Qt::LeftButton, false).action == GridCells::Action::None);
     CHECK(cells.target().isEmpty());
     const GridCells::Press back = cells.press(a, Qt::LeftButton, true);
-    CHECK(back.action == GridCells::Action::BackToGrid);
+    CHECK(back.action == GridCells::Action::None);
     CHECK(back.serial == u"A"_s);
     CHECK(cells.setSeparate(u"A"_s, false));
 
@@ -565,6 +565,17 @@ TEST_CASE("a double click opens the phone's own window and another brings it bac
     CHECK(cells.press(a + QPointF(20.0, 0.0), Qt::LeftButton, false).action == GridCells::Action::Forward);
 
     CHECK(cells.press(QPointF(1.0, 1.0), Qt::LeftButton, false).action == GridCells::Action::Outside);
+}
+
+TEST_CASE("R12: a separate cell reports no double click action, header included")
+{
+    GridCells cells = laidOut({u"A"_s, u"B"_s});
+    const QPointF a = middleOf(cells, u"A"_s);
+    CHECK(cells.press(a, Qt::LeftButton, false).action == GridCells::Action::Select);
+    CHECK(cells.press(a, Qt::LeftButton, true).action == GridCells::Action::OwnWindow);
+    REQUIRE(cells.setSeparate(u"A"_s, true));
+    CHECK(cells.press(a, Qt::LeftButton, true).action == GridCells::Action::None);
+    CHECK(cells.press(headerOf(cells, u"A"_s), Qt::LeftButton, true).action == GridCells::Action::None);
 }
 
 TEST_CASE("R11: the grid opens and closes the phone's own window only on the double clicks the window system reports")

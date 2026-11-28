@@ -191,10 +191,6 @@ GridCells::Press GridCells::press(QPointF at, Qt::MouseButton button, bool doubl
     const bool header = cell.header.contains(at);
     const bool leftDouble = doubleClick && button == Qt::LeftButton;
     if (cell.separate) {
-        if (leftDouble) {
-            m_first.reset();
-            return {.action = Action::BackToGrid, .serial = cell.serial};
-        }
         remember(cell, header, false);
         return {.action = Action::None, .serial = cell.serial};
     }
