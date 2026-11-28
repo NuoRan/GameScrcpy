@@ -146,15 +146,65 @@ Item {
         search: query => mock.find(query)
     }
 
-    MouseArea {
+    BlueprintFindBar {
+        id: findBarWithExit
+
+        x: 520
+        y: 1300
+        search: query => mock.find(query)
+        exit: Transition {
+            NumberAnimation {
+                property: "opacity"
+                to: 0
+                duration: 200
+            }
+        }
+    }
+
+    Rectangle {
         objectName: "findBarPressBelow"
 
         x: 900
         y: 1250
         width: 200
         height: 100
+        color: "transparent"
         property int presses: 0
-        onClicked: ++presses
+        property int handlerPresses: 0
+        property int taps: 0
+
+        MouseArea {
+            anchors.fill: parent
+            onPressed: parent.presses += 1
+        }
+
+        TapHandler {
+            onPressedChanged: if (pressed) parent.handlerPresses += 1
+            onTapped: parent.taps += 1
+        }
+    }
+
+    Rectangle {
+        objectName: "findBarExitPressBelow"
+
+        x: 900
+        y: 1640
+        width: 200
+        height: 100
+        color: "transparent"
+        property int presses: 0
+        property int handlerPresses: 0
+        property int taps: 0
+
+        MouseArea {
+            anchors.fill: parent
+            onPressed: parent.presses += 1
+        }
+
+        TapHandler {
+            onPressedChanged: if (pressed) parent.handlerPresses += 1
+            onTapped: parent.taps += 1
+        }
     }
 
     BlueprintResults {
@@ -338,7 +388,12 @@ Item {
             const field = findChild(findBar, "bpFindField")
             if (field !== null)
                 field.text = ""
+            const exitField = findChild(findBarWithExit, "bpFindField")
+            if (exitField !== null)
+                exitField.text = ""
             findBar.close()
+            findBarWithExit.close()
+            tryVerify(() => !findBarWithExit.visible, 2000)
             results.close()
             waitForPolish(sidebar)
         }
@@ -1596,6 +1651,8 @@ Item {
             const below = findChild(root, "findBarPressBelow")
             verify(below !== null)
             below.presses = 0
+            below.handlerPresses = 0
+            below.taps = 0
             findBar.open()
             tryVerify(() => findBar.visible)
             const field = findChild(findBar, "bpFindField")
@@ -1605,6 +1662,27 @@ Item {
             mouseClick(below, below.width / 2, below.height / 2)
             tryVerify(() => !findBar.visible)
             compare(below.presses, 0)
+            compare(below.handlerPresses, 0)
+            compare(below.taps, 0)
+        }
+
+        function test_R12_theFindBarWithAnExitTransitionAlsoKeepsThePressFromReachingBelow() {
+            const below = findChild(root, "findBarExitPressBelow")
+            verify(below !== null)
+            below.presses = 0
+            below.handlerPresses = 0
+            below.taps = 0
+            findBarWithExit.open()
+            tryVerify(() => findBarWithExit.visible)
+            const field = findChild(findBarWithExit, "bpFindField")
+            tryVerify(() => field.activeFocus)
+            field.text = "find"
+            tryVerify(() => findBarWithExit.results.length > 0)
+            mouseClick(below, below.width / 2, below.height / 2)
+            tryVerify(() => !findBarWithExit.visible, 2000)
+            compare(below.presses, 0)
+            compare(below.handlerPresses, 0)
+            compare(below.taps, 0)
         }
 
         function test_R12_theFindBarReopensWithTheSameWord() {
