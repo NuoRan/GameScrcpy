@@ -153,6 +153,7 @@ QtObject {
     final readonly property int helpPadH: 40
     final readonly property int helpArticle: 760
     final readonly property int helpWide: 820
+    final readonly property int helpToursPage: 900
     final readonly property int helpTocRow: 28
     final readonly property int helpTocIndent: 22
     final readonly property int helpGridThree: 720
