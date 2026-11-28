@@ -6,9 +6,10 @@ Item {
     property string kind
     property string source
     property string sourceName
+    property bool nameEditable: false
     property bool opened: false
 
-    signal confirmed(string kind, string source, string sourceName)
+    signal confirmed(string kind, string source, string name)
 
     objectName: "copyToMineDialog"
     visible: false

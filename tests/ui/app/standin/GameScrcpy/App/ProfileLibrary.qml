@@ -25,6 +25,11 @@ QtObject {
         return removeWorks
     }
 
+    function duplicate(id, name) {
+        calls = calls.concat([{ call: "duplicate", id: id, name: name }])
+        return name === "" ? "" : "dup"
+    }
+
     function lastRenameProblem() {
         return renameProblem
     }
