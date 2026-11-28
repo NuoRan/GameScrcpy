@@ -54,6 +54,9 @@ T.Popup {
         const at = field.mapToItem(parent, 0, field.height)
         x = Math.round(at.x) - Theme.size.menuPadding - Theme.size.stroke
         y = Math.round(at.y) + Theme.space.xxs + Theme.size.stroke
+        const guardAt = field.mapToItem(fieldGuard.parent, 0, 0)
+        fieldGuard.x = Math.round(guardAt.x)
+        fieldGuard.y = Math.round(guardAt.y)
     }
 
     function closeIfLeft() {
@@ -216,6 +219,11 @@ T.Popup {
     modal: false
     focus: false
     closePolicy: T.Popup.CloseOnPressOutsideParent
+    readonly property PopupFollower follower: PopupFollower {
+        target: commandPalette
+        dismissible: true
+        holdsInput: true
+    }
     onVisibleChanged: {
         if (commandPalette.visible)
             ModalStack.hold(commandPalette)
@@ -566,6 +574,18 @@ T.Popup {
     }
 
     background: PopupSurface {}
+
+    Item {
+        id: fieldGuard
+
+        parent: T.Overlay.overlay ?? commandPalette
+        objectName: "commandPaletteFieldGuard"
+        visible: commandPalette.visible
+        enabled: false
+        width: commandPalette.field.width
+        height: commandPalette.field.height
+        z: (commandPalette.contentItem?.parentItem?.z ?? 0) + 1
+    }
 
     enter: Transition {
         NumberAnimation {
