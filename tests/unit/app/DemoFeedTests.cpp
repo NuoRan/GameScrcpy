@@ -1,6 +1,7 @@
 #include "DemoFeed.h"
 
 #include <gs/render/FrameSlot.h>
+#include <gs/render/FrameTaps.h>
 #include <gs/render/GraphicsDevice.h>
 
 #include <doctest/doctest.h>
@@ -112,6 +113,38 @@ TEST_CASE("the demo feed plays the recording at its pace into the frame slot, in
     REQUIRE(feed.start());
     CHECK(feed.frames().get() == slot.get());
     CHECK(arrivals.arrives(Clock::now() + 3s));
+}
+
+TEST_CASE("every vision window taps the demo picture on its own, and one leaving does not starve the others")
+{
+    const auto graphics = GraphicsDevice::create();
+    REQUIRE(graphics);
+    DemoFeed feed(*graphics, recording("emulator_h264.media"));
+    REQUIRE(feed.start());
+    const auto staying = std::make_shared<FrameSlot>();
+    const auto leaving = std::make_shared<FrameSlot>();
+    Arrivals stays(*staying);
+    Arrivals leaves(*leaving);
+    feed.benchTaps()->add(staying);
+    feed.benchTaps()->add(leaving);
+    feed.benchTaps()->add(staying);
+    CHECK(feed.benchTaps()->count() == 2);
+
+    CHECK(stays.arrives(Clock::now() + 3s));
+    CHECK(leaves.arrives(Clock::now() + 3s));
+
+    feed.benchTaps()->remove(leaving);
+    CHECK(feed.benchTaps()->count() == 1);
+    static_cast<void>(leaving->take());
+    for (int frame = 0; frame < 3; ++frame) {
+        CAPTURE(frame);
+        CHECK(stays.arrives(Clock::now() + 3s));
+    }
+    CHECK_FALSE(static_cast<bool>(leaving->take()));
+
+    feed.benchTaps()->remove(staying);
+    CHECK(feed.benchTaps()->count() == 0);
+    feed.stop();
 }
 
 TEST_CASE("the demo feed makes up a phone status that changes every two seconds and stays in range")

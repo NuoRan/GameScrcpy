@@ -502,9 +502,7 @@ void CaptureFeed::publish(media::VideoFrame frame)
             m_videoEncoder->encode(frame, region, frame.receivedUs());
         }
     }
-    if (m_benchFed.load(std::memory_order_relaxed)) {
-        m_bench->put(frame.share());
-    }
+    m_benchTaps->put(frame);
     m_slot->put(std::move(frame));
     m_published.fetch_add(1, std::memory_order_relaxed);
     ++m_windowFrames;

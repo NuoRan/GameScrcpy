@@ -325,9 +325,6 @@ void VisionWorkbench::shutdown()
         m_feed.feed(false);
     }
     m_feeding = false;
-    if (m_feed.frames != nullptr) {
-        static_cast<void>(m_feed.frames->take());
-    }
     if (m_video != nullptr) {
         m_video->setSource(nullptr);
     }
@@ -365,7 +362,10 @@ void VisionWorkbench::load()
 
 QSize VisionWorkbench::pictureSize() const
 {
-    return m_frozen ? m_frozenImage.size() : m_liveSize;
+    if (m_frozen) {
+        return m_frozenImage.size();
+    }
+    return m_video != nullptr && m_feed.frames != nullptr ? m_video->frameSize() : QSize();
 }
 
 QString VisionWorkbench::frozenKey() const
@@ -491,30 +491,31 @@ QByteArray VisionWorkbench::imageOf(const QString& templateName) const
 
 void VisionWorkbench::attachVideo(QQuickItem* host)
 {
-    if (host == nullptr || m_video != nullptr) {
+    if (host == nullptr || m_host != nullptr) {
         return;
     }
+    m_host = host;
+    makeVideo();
+    feedLive();
+}
+
+void VisionWorkbench::makeVideo()
+{
+    QQuickItem* host = m_host;
     auto* video = new render::VideoItem(host);
     video->setSize(host->size());
     connect(host, &QQuickItem::widthChanged, video, [host, video] { video->setSize(host->size()); });
     connect(host, &QQuickItem::heightChanged, video, [host, video] { video->setSize(host->size()); });
-    connect(video, &render::VideoItem::contentRectChanged, this, &VisionWorkbench::followVideo, Qt::QueuedConnection);
+    connect(video, &render::VideoItem::frameSizeChanged, this, &VisionWorkbench::followVideo);
     video->setSource(m_feed.frames);
     m_video = video;
-    feedLive();
 }
 
 void VisionWorkbench::followVideo()
 {
-    if (m_video == nullptr) {
-        return;
+    if (!m_frozen) {
+        emit pictureChanged();
     }
-    const QSize size = m_video->frameSize();
-    if (size == m_liveSize) {
-        return;
-    }
-    m_liveSize = size;
-    emit pictureChanged();
 }
 
 void VisionWorkbench::setPhone(const QString& serial)
@@ -526,14 +527,11 @@ void VisionWorkbench::setPhone(const QString& serial)
         m_feed.feed(false);
     }
     m_feeding = false;
-    if (m_feed.frames != nullptr) {
-        static_cast<void>(m_feed.frames->take());
-    }
     m_phone = serial;
     m_feed = serial.isEmpty() || !m_setup.feedOf ? VisionFeed{} : m_setup.feedOf(serial);
-    m_liveSize = {};
-    if (m_video != nullptr) {
-        m_video->setSource(m_feed.frames);
+    if (m_host != nullptr) {
+        delete m_video;
+        makeVideo();
     }
     feedLive();
     clearResults();

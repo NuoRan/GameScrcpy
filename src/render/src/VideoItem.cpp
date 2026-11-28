@@ -188,6 +188,10 @@ void VideoItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeome
 
 void VideoItem::updateContentRect()
 {
+    if (const QSize size = frameSize(); size != m_shownFrameSize) {
+        m_shownFrameSize = size;
+        emit frameSizeChanged();
+    }
     const QRectF rect = fitted(frameSize(), boundingRect());
     if (rect != m_contentRect) {
         m_contentRect = rect;

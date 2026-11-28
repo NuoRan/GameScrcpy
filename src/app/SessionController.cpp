@@ -704,9 +704,7 @@ private:
             m_previous = media::VideoFrame();
             m_sampler.reset();
         }
-        if (m_controller.m_benchFed.load(std::memory_order_relaxed)) {
-            m_controller.m_benchFrames->put(frame.share());
-        }
+        m_controller.m_benchTaps->put(frame);
         if (!m_controller.m_pictureArrived.exchange(true, std::memory_order_relaxed)) {
             QMetaObject::invokeMethod(&m_controller, [controller = &m_controller] { emit controller->pictureArrived(); },
                                       Qt::QueuedConnection);

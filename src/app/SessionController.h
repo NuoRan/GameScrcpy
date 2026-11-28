@@ -14,6 +14,7 @@
 #include <gs/platform/Usb.h>
 #include <gs/protocol/Enums.h>
 #include <gs/render/FrameSlot.h>
+#include <gs/render/FrameTaps.h>
 #include <gs/session/AdbServerHost.h>
 #include <gs/session/Session.h>
 
@@ -122,8 +123,7 @@ public:
     [[nodiscard]] bool restartQueued() const noexcept { return m_restartTransport.has_value(); }
     [[nodiscard]] std::uint64_t sessionGeneration() const;
     [[nodiscard]] const std::shared_ptr<render::FrameSlot>& frames() const noexcept { return m_frames; }
-    [[nodiscard]] const std::shared_ptr<render::FrameSlot>& benchFrames() const noexcept { return m_benchFrames; }
-    void setBenchFed(bool fed) noexcept { m_benchFed.store(fed, std::memory_order_relaxed); }
+    [[nodiscard]] const std::shared_ptr<render::FrameTaps>& benchTaps() const noexcept { return m_benchTaps; }
     [[nodiscard]] const std::shared_ptr<media::FrameSnapshots>& snapshots() const noexcept { return m_snapshots; }
     [[nodiscard]] const std::shared_ptr<ControlChannel>& channel() const noexcept { return m_channel; }
     [[nodiscard]] SessionMetrics& metrics() noexcept { return m_metrics; }
@@ -217,8 +217,7 @@ private:
     const std::shared_ptr<const session::ServerPackage> m_package;
     const render::GraphicsDevice* const m_graphics;
     const std::shared_ptr<render::FrameSlot> m_frames = std::make_shared<render::FrameSlot>();
-    const std::shared_ptr<render::FrameSlot> m_benchFrames = std::make_shared<render::FrameSlot>();
-    std::atomic<bool> m_benchFed{false};
+    const std::shared_ptr<render::FrameTaps> m_benchTaps = std::make_shared<render::FrameTaps>();
     std::atomic<bool> m_pictureArrived{false};
     const std::shared_ptr<media::FrameSnapshots> m_snapshots;
     SessionMetrics m_metrics;

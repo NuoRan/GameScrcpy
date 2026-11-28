@@ -3,6 +3,9 @@
 #include "VisionSearch.h"
 #include "VisionWorkbench.h"
 
+#include <gs/media/VideoDecoder.h>
+#include <gs/render/FrameSlot.h>
+#include <gs/render/VideoItem.h>
 #include <gs/script/Resources.h>
 
 #include <doctest/doctest.h>
@@ -17,12 +20,15 @@ extern "C" {
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
+#include <QQuickItem>
+#include <QSGRenderNode>
 #include <QStringList>
 #include <QTemporaryDir>
 
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -114,6 +120,26 @@ FramePtr buttons()
     return frame;
 }
 
+media::VideoFrame plainFrame(int width, int height)
+{
+    const int chromaPitch = (width + 1) / 2 * 2;
+    std::vector<std::uint8_t> luma(static_cast<std::size_t>(width) * static_cast<std::size_t>(height), 16);
+    std::vector<std::uint8_t> chroma(static_cast<std::size_t>(chromaPitch) * static_cast<std::size_t>((height + 1) / 2),
+                                     128);
+    return media::VideoFrame::copyNv12(luma.data(), width, chroma.data(), chromaPitch, width, height, 1'000, 1, 0);
+}
+
+struct PaintedFrames : render::VideoItem {
+    static void paint(render::VideoItem& item)
+    {
+        const auto update = &PaintedFrames::updatePaintNode;
+        QSGNode* node = (item.*update)(nullptr, nullptr);
+        static_cast<QSGRenderNode*>(node)->prepare();
+        node = (item.*update)(node, nullptr);
+        delete node;
+    }
+};
+
 class Bench
 {
 public:
@@ -149,6 +175,7 @@ public:
     }
 
     [[nodiscard]] std::filesystem::path folder() const { return m_dir.path().toStdWString(); }
+    [[nodiscard]] const std::shared_ptr<render::FrameSlot>& frames() const { return m_frames; }
     [[nodiscard]] std::filesystem::path res() const { return folder() / "res"; }
 
     [[nodiscard]] script::Resources saved() const
@@ -984,4 +1011,47 @@ TEST_CASE("R12: a workbench with nothing unsaved writes nothing into another fol
     const QVariantMap moved = rig.bench->saveUnsavedInto(other.path());
     CHECK(moved.value(QStringLiteral("ok")).toBool());
     CHECK_FALSE(std::filesystem::exists(std::filesystem::path(other.path().toStdWString()) / "res"));
+}
+
+TEST_CASE("R12: the live picture size is the size of the frame the workbench shows, and a new phone starts without one")
+{
+    const Application app;
+    QQuickItem host;
+    host.setSize(QSizeF(640, 360));
+    Bench rig(std::make_shared<media::FrameSnapshots>());
+    VisionWorkbench& bench = *rig.bench;
+    REQUIRE(bench.phone() == QStringLiteral("demo"));
+    int changes = 0;
+    QObject::connect(&bench, &VisionWorkbench::pictureChanged, [&changes] { ++changes; });
+    bench.attachVideo(&host);
+    render::VideoItem* video = host.findChild<render::VideoItem*>();
+    REQUIRE(video != nullptr);
+    CHECK(bench.pictureSize().isEmpty());
+
+    rig.frames()->put(plainFrame(320, 180));
+    PaintedFrames::paint(*video);
+    CHECK(waitFor([&changes] { return changes > 0; }));
+    CHECK(bench.pictureSize() == QSize(320, 180));
+
+    changes = 0;
+    const QRectF drawn = video->contentRect();
+    rig.frames()->put(plainFrame(1280, 720));
+    PaintedFrames::paint(*video);
+    CHECK(waitFor([&changes] { return changes > 0; }));
+    CHECK(video->contentRect() == drawn);
+    CHECK(bench.pictureSize() == QSize(1280, 720));
+
+    bench.setPhone(QString());
+    CHECK(bench.pictureSize().isEmpty());
+    bench.setPhone(QStringLiteral("demo"));
+    video = host.findChild<render::VideoItem*>();
+    REQUIRE(video != nullptr);
+    CHECK(host.findChildren<render::VideoItem*>().size() == 1);
+    CHECK(bench.pictureSize().isEmpty());
+
+    changes = 0;
+    rig.frames()->put(plainFrame(160, 96));
+    PaintedFrames::paint(*video);
+    CHECK(waitFor([&changes] { return changes > 0; }));
+    CHECK(bench.pictureSize() == QSize(160, 96));
 }

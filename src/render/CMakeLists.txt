@@ -9,12 +9,14 @@ qt_add_qml_module(gs_render
     VERSION 1.0
     SOURCES
         include/gs/render/FrameSlot.h
+        include/gs/render/FrameTaps.h
         include/gs/render/GraphicsDevice.h
         include/gs/render/VideoFilter.h
         include/gs/render/VideoItem.h
         src/FilterChain.cpp
         src/FilterChain.h
         src/FrameSlot.cpp
+        src/FrameTaps.cpp
         src/GraphicsDevice.cpp
         src/PresentClock.cpp
         src/PresentClock.h

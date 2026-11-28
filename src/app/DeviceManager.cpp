@@ -5703,7 +5703,7 @@ VisionSetup DeviceManager::visionSetup(const QString& serial, const QString& pro
     setup.phones = [this] {
         std::vector<VisionPhone> phones;
         for (const Row& row : m_rows) {
-            if (row.mirror != nullptr && framesOf(row) != nullptr) {
+            if (row.mirror != nullptr && !noPictureOf(row) && benchTapsOf(row) != nullptr) {
                 phones.push_back({row.serial, row.name()});
             }
         }
@@ -5715,31 +5715,24 @@ VisionSetup DeviceManager::visionSetup(const QString& serial, const QString& pro
             return VisionFeed{};
         }
         const Row& row = m_rows[static_cast<std::size_t>(index)];
-        VisionFeed feed;
-        if (CaptureFeed* captured = pictureFeedOf(row); captured != nullptr) {
-            feed.frames = captured->benchFrames();
-            feed.snapshots = captured->snapshots();
-        } else if (row.controller != nullptr) {
-            feed.frames = row.controller->benchFrames();
-            feed.snapshots = row.controller->snapshots();
-        } else if (row.demo != nullptr) {
-            feed.frames = row.demo->benchFrames();
-            feed.snapshots = row.demo->snapshots();
-        } else {
+        const std::shared_ptr<render::FrameTaps> taps = benchTapsOf(row);
+        if (taps == nullptr) {
             return VisionFeed{};
         }
-        feed.feed = [this, wanted](bool on) {
-            const int at = indexOf(wanted);
-            if (at < 0) {
+        auto slot = std::make_shared<render::FrameSlot>();
+        VisionFeed feed;
+        feed.frames = slot;
+        feed.snapshots = shotsOf(row);
+        feed.feed = [taps = std::weak_ptr(taps), slot = std::weak_ptr(slot)](bool on) {
+            const std::shared_ptr<render::FrameTaps> source = taps.lock();
+            const std::shared_ptr<render::FrameSlot> target = slot.lock();
+            if (source == nullptr || target == nullptr) {
                 return;
             }
-            const Row& target = m_rows[static_cast<std::size_t>(at)];
-            if (CaptureFeed* captured = pictureFeedOf(target); captured != nullptr) {
-                captured->setBenchFed(on);
-            } else if (target.controller != nullptr) {
-                target.controller->setBenchFed(on);
-            } else if (target.demo != nullptr) {
-                target.demo->setBenchFed(on);
+            if (on) {
+                source->add(target);
+            } else {
+                source->remove(target);
             }
         };
         return feed;
@@ -13378,6 +13371,17 @@ std::shared_ptr<media::FrameSnapshots> DeviceManager::shotsOf(const Row& row) co
         return row.controller->snapshots();
     }
     return row.demo != nullptr ? row.demo->snapshots() : nullptr;
+}
+
+std::shared_ptr<render::FrameTaps> DeviceManager::benchTapsOf(const Row& row) const
+{
+    if (const CaptureFeed* feed = pictureFeedOf(row); feed != nullptr) {
+        return feed->benchTaps();
+    }
+    if (row.controller != nullptr) {
+        return row.controller->benchTaps();
+    }
+    return row.demo != nullptr ? row.demo->benchTaps() : nullptr;
 }
 
 QVariantMap DeviceManager::pictureStateOf(const Row& row) const

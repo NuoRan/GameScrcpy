@@ -45,6 +45,7 @@ public:
 
 signals:
     void contentRectChanged();
+    void frameSizeChanged();
     void sharpnessChanged();
     void frozenChanged();
     void filterStatusChanged();
@@ -62,6 +63,7 @@ private:
 
     std::shared_ptr<FrameSlot> m_slot;
     QSize m_frameSize;
+    QSize m_shownFrameSize;
     QSize m_placeholder;
     QRectF m_contentRect;
     qreal m_sharpness = 0;

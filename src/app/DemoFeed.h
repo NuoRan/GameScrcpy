@@ -3,6 +3,7 @@
 #include <gs/media/FrameSnapshot.h>
 #include <gs/protocol/Codec.h>
 #include <gs/render/FrameSlot.h>
+#include <gs/render/FrameTaps.h>
 
 #include <QString>
 #include <QStringList>
@@ -54,8 +55,7 @@ public:
 
     [[nodiscard]] QString problem() const;
     [[nodiscard]] std::shared_ptr<render::FrameSlot> frames() const noexcept;
-    [[nodiscard]] const std::shared_ptr<render::FrameSlot>& benchFrames() const noexcept { return m_bench; }
-    void setBenchFed(bool fed) noexcept { m_benchFed.store(fed, std::memory_order_relaxed); }
+    [[nodiscard]] const std::shared_ptr<render::FrameTaps>& benchTaps() const noexcept { return m_benchTaps; }
     [[nodiscard]] const std::shared_ptr<media::FrameSnapshots>& snapshots() const noexcept { return m_snapshots; }
     [[nodiscard]] double framesPerSecond() const noexcept;
     [[nodiscard]] std::uint16_t videoSession() const noexcept { return m_videoSession; }
@@ -74,8 +74,7 @@ private:
     const std::filesystem::path m_recording;
     const std::shared_ptr<render::FrameSlot> m_slot;
     const std::shared_ptr<media::FrameSnapshots> m_snapshots;
-    const std::shared_ptr<render::FrameSlot> m_bench = std::make_shared<render::FrameSlot>();
-    std::atomic<bool> m_benchFed{false};
+    const std::shared_ptr<render::FrameTaps> m_benchTaps = std::make_shared<render::FrameTaps>();
     std::vector<std::uint8_t> m_bytes;
     std::vector<protocol::MediaPacket> m_packets;
     std::vector<std::int64_t> m_delaysUs;

@@ -43,8 +43,8 @@ class PublishingSink final : public media::FrameSink
 {
 public:
     PublishingSink(render::FrameSlot& slot, media::FrameSnapshots& snapshots, std::atomic<double>& rate,
-                   render::FrameSlot& bench, const std::atomic<bool>& benchFed)
-        : m_slot(slot), m_snapshots(snapshots), m_rate(rate), m_bench(bench), m_benchFed(benchFed)
+                   render::FrameTaps& bench)
+        : m_slot(slot), m_snapshots(snapshots), m_rate(rate), m_bench(bench)
     {
     }
 
@@ -52,9 +52,7 @@ public:
     {
         m_snapshots.offer(frame);
         m_snapshots.poll();
-        if (m_benchFed.load(std::memory_order_relaxed)) {
-            m_bench.put(frame.share());
-        }
+        m_bench.put(frame);
         m_slot.put(std::move(frame));
         ++m_published;
         measure(Clock::now());
@@ -78,8 +76,7 @@ private:
     render::FrameSlot& m_slot;
     media::FrameSnapshots& m_snapshots;
     std::atomic<double>& m_rate;
-    render::FrameSlot& m_bench;
-    const std::atomic<bool>& m_benchFed;
+    render::FrameTaps& m_bench;
     Clock::time_point m_windowStart = Clock::now();
     std::uint64_t m_published = 0;
 };
@@ -322,7 +319,7 @@ std::shared_ptr<record::Recorder> DemoFeed::recorder() const
 void DemoFeed::run(const std::stop_token& token, std::promise<QString>& opened)
 {
     media::VideoDecoder decoder(m_graphics.device());
-    PublishingSink sink(*m_slot, *m_snapshots, m_framesPerSecond, *m_bench, m_benchFed);
+    PublishingSink sink(*m_slot, *m_snapshots, m_framesPerSecond, *m_benchTaps);
     record::MediaHead head;
     std::weak_ptr<record::Recorder> primed;
     std::int64_t shift = 0;

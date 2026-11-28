@@ -275,6 +275,7 @@ private:
     void setSaved(bool saved);
     void clearResults();
     void feedLive();
+    void makeVideo();
     void followVideo();
     void showOutcome(const QVariantList& results, const QVariantMap& summary);
     void freezeShot(std::shared_ptr<const media::LumaSnapshot> shot, QImage picture);
@@ -325,8 +326,8 @@ private:
     QString m_phone;
     VisionFeed m_feed;
     bool m_feeding = false;
+    QPointer<QQuickItem> m_host;
     QPointer<render::VideoItem> m_video;
-    QSize m_liveSize;
     QVariantList m_results;
     QVariantMap m_result;
     QVariantMap m_pick;

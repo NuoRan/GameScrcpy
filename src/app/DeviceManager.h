@@ -85,6 +85,7 @@ class QWindow;
 
 namespace gs::render {
 class FrameSlot;
+class FrameTaps;
 class GraphicsDevice;
 }
 
@@ -1002,6 +1003,7 @@ private:
     [[nodiscard]] CaptureListing captureListingOf(const Row& card) const;
     [[nodiscard]] CaptureFeed* pictureFeedOf(const Row& row) const;
     [[nodiscard]] std::shared_ptr<media::FrameSnapshots> shotsOf(const Row& row) const;
+    [[nodiscard]] std::shared_ptr<render::FrameTaps> benchTapsOf(const Row& row) const;
     [[nodiscard]] QVariantMap pictureStateOf(const Row& row) const;
     [[nodiscard]] Row* lentCardOf(const Row& phone);
     [[nodiscard]] std::pair<QString, std::string> captureTouchWanted(const Row& card) const;

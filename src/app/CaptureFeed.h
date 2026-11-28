@@ -6,6 +6,7 @@
 #include <gs/media/FrameSnapshot.h>
 #include <gs/media/Thumbnailer.h>
 #include <gs/render/FrameSlot.h>
+#include <gs/render/FrameTaps.h>
 
 #include <QSize>
 #include <QString>
@@ -67,14 +68,13 @@ public:
     void setMuted(bool muted);
     void setVolume(double volume);
     void setDelay(std::chrono::milliseconds delay);
-    void setBenchFed(bool fed) noexcept { m_benchFed.store(fed, std::memory_order_relaxed); }
 
     [[nodiscard]] bool running() const noexcept { return m_running.load(std::memory_order_acquire); }
     [[nodiscard]] QString problem() const;
     [[nodiscard]] capture::CaptureProblem problemCode() const;
     [[nodiscard]] std::optional<Clock::time_point> problemSince() const;
     [[nodiscard]] std::shared_ptr<render::FrameSlot> frames() const noexcept { return m_slot; }
-    [[nodiscard]] const std::shared_ptr<render::FrameSlot>& benchFrames() const noexcept { return m_bench; }
+    [[nodiscard]] const std::shared_ptr<render::FrameTaps>& benchTaps() const noexcept { return m_benchTaps; }
     [[nodiscard]] const std::shared_ptr<media::FrameSnapshots>& snapshots() const noexcept { return m_snapshots; }
     [[nodiscard]] double framesPerSecond() const noexcept;
     [[nodiscard]] capture::CropBox crop() const;
@@ -121,11 +121,10 @@ private:
     std::unique_ptr<capture::CaptureSource> m_source;
     std::unique_ptr<capture::FrameBuilder> m_builder;
     const std::shared_ptr<render::FrameSlot> m_slot = std::make_shared<render::FrameSlot>();
-    const std::shared_ptr<render::FrameSlot> m_bench = std::make_shared<render::FrameSlot>();
+    const std::shared_ptr<render::FrameTaps> m_benchTaps = std::make_shared<render::FrameTaps>();
     const std::shared_ptr<media::FrameSnapshots> m_snapshots;
     const std::shared_ptr<media::FrameSnapshots> m_whole;
     std::uint64_t m_wholeSubscription = 0;
-    std::atomic<bool> m_benchFed{false};
     std::atomic<bool> m_running{false};
     std::atomic<std::uint64_t> m_published{0};
     std::atomic<double> m_framesPerSecond{0.0};
