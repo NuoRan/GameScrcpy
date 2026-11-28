@@ -189,6 +189,36 @@ Item {
             }
         }
 
+        function test_R12_theEditingSurfaceFollowsTheCard() {
+            const card = Qt.rect(test.editor.view.x + 12, test.editor.view.y + 9,
+                                 Math.max(1, test.editor.view.width - 24),
+                                 Math.max(1, test.editor.view.height - 18))
+            try {
+                test.editor.card = card
+                compare(test.editor.zoomView.x, card.x)
+                compare(test.editor.zoomView.y, card.y)
+                compare(test.editor.zoomView.width, card.width)
+                compare(test.editor.zoomView.height, card.height)
+                const viewport = findChild(test.editor, "viewport")
+                verify(viewport !== null)
+                compare(viewport.x, card.x)
+                compare(viewport.y, card.y)
+                compare(viewport.width, card.width)
+                compare(viewport.height, card.height)
+                verify(viewport.clip)
+                const canvas = findChild(test.editor, "canvas")
+                verify(canvas !== null)
+                verify(!test.editor.insideCanvas(Qt.point(0, 0)))
+                const center = test.editor.visibleCenter()
+                verify(test.editor.insideCanvas(center))
+                const spot = canvas.mapToItem(viewport, center.x, center.y)
+                verify(spot.x >= 0 && spot.x <= viewport.width)
+                verify(spot.y >= 0 && spot.y <= viewport.height)
+            } finally {
+                test.editor.card = Qt.rect(0, 0, 0, 0)
+            }
+        }
+
         function test_R12_theEditorKeepsItsTextInsideAtTheSmallestWindow() {
             test.editor.width = Theme.size.windowMinWidth
             test.editor.height = Theme.size.windowMinHeight
