@@ -8,6 +8,7 @@ QtObject {
     property string device: ""
     property var hits: ({})
     property var entries: ({})
+    property var taskRecordKeepDays: [7, 30, 90]
     property var extensionGroups: []
     property bool scopedState: false
     readonly property bool scoped: scopedState

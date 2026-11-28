@@ -6,11 +6,21 @@ QtObject {
     property var calls: []
     property string keepProblem: ""
     property var stepsOf: ({})
+    property real usedBytes: 0
+    property int usageCalls: 0
+    property bool clearWorks: true
     readonly property ListModel runs: ListModel {
         property string task
     }
     readonly property ListModel steps: ListModel {
         property string leadFrame
+    }
+
+    signal recordsChanged()
+
+    function usageBytes(task) {
+        usageCalls += 1
+        return usedBytes
     }
 
     function openRun(runId) {
@@ -34,6 +44,11 @@ QtObject {
     }
 
     function clearAll() {
+        calls = calls.concat([{ call: "clearAll" }])
+        if (!clearWorks)
+            return false
+        usedBytes = 0
+        recordsChanged()
         return true
     }
 

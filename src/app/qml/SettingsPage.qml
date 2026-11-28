@@ -17,6 +17,8 @@ Item {
     property var phone: ({})
     property string videoProblem
     property bool searchOpen: false
+    property string shortcutQuery
+    property bool shortcutAssignedOnly
     readonly property bool narrow: page.Window.window !== null && page.Window.window.width < Theme.size.narrowWindow
     readonly property string currentText: (page.navGroups.find(entry => entry.name === page.current) ?? {}).title ?? ""
     readonly property real titleReserve: scopeRow.visible ? scopeRow.width + Theme.space.lg : 0
@@ -1394,9 +1396,31 @@ Item {
                 shown: page.shows(name, true)
 
                 Item {
+                    objectName: "shortcutTools"
                     visible: !SettingsCatalog.searching
                     width: parent.width
                     height: Theme.size.buttonSmall
+
+                    SearchField {
+                        id: commandSearch
+
+                        objectName: "shortcutSearch"
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Theme.size.searchMin
+                        dense: true
+                        placeholderText: qsTr("Search commands")
+                        onTextChanged: page.shortcutQuery = text
+                    }
+
+                    FilterChip {
+                        objectName: "assignedOnlyChip"
+                        anchors.left: commandSearch.right
+                        anchors.leftMargin: Theme.space.sm
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: qsTr("Assigned only")
+                        selected: page.shortcutAssignedOnly
+                        onClicked: page.shortcutAssignedOnly = !page.shortcutAssignedOnly
+                    }
 
                     Button {
                         objectName: "restoreAllShortcuts"
@@ -1411,17 +1435,23 @@ Item {
                 }
 
                 ShortcutCard {
+                    objectName: "shortcutAnyWindow"
                     title: qsTr("Any window")
                     iconName: "globe"
                     tone: "azure"
                     device: false
+                    query: page.shortcutQuery
+                    assignedOnly: page.shortcutAssignedOnly
                 }
 
                 ShortcutCard {
+                    objectName: "shortcutMirror"
                     title: qsTr("Mirror window")
                     iconName: "monplay"
                     tone: "orange"
                     device: true
+                    query: page.shortcutQuery
+                    assignedOnly: page.shortcutAssignedOnly
                 }
             }
 
@@ -1562,23 +1592,8 @@ Item {
                     iconName: "bot"
                     tone: "teal"
 
-                    SegmentsSetting {
-                        id: keepBy
-
-                        path: "taskHistory.keep"
-                        labels: ({ days: qsTr("By days"), runs: qsTr("By runs") })
-                        fact: TaskRecords.keepProblem
-                    }
-                    NumberSetting {
-                        visible: keepBy.value !== "runs" && matched
-                        path: "taskHistory.keepDays"
-                        unit: qsTr("days")
-                        nested: true
-                    }
-                    NumberSetting {
-                        visible: keepBy.value === "runs" && matched
-                        path: "taskHistory.keepRuns"
-                        nested: true
+                    TaskKeepSetting {
+                        objectName: "taskKeepRow"
                     }
                     SettingsRow {
                         objectName: "clearTaskRecords"
@@ -1587,6 +1602,7 @@ Item {
                         title: qsTr("Clear all records")
 
                         Button {
+                            objectName: "clearTaskRecordsButton"
                             tiny: true
                             tone: "ghost"
                             danger: true
@@ -2263,6 +2279,9 @@ Item {
         property string iconName
         property string tone
         property bool device: false
+        property string query
+        property bool assignedOnly: false
+        readonly property var shortcutModel: entries
 
         width: parent ? parent.width : implicitWidth
         visible: entries.count > 0
@@ -2275,6 +2294,8 @@ Item {
             device: shortcutCard.device
             filtered: SettingsCatalog.searching
             hits: SettingsCatalog.hits
+            query: SettingsCatalog.searching ? "" : shortcutCard.query
+            assignedOnly: !SettingsCatalog.searching && shortcutCard.assignedOnly
         }
 
         Column {
@@ -2329,6 +2350,86 @@ Item {
                     divider: index > 0
                 }
             }
+        }
+    }
+
+    component TaskKeepSetting: SettingRow {
+        id: keepRow
+
+        readonly property var dayChoices: SettingsCatalog.taskRecordKeepDays ?? []
+        readonly property var dayValue: device !== "" && deviceValues !== undefined
+                                        && deviceValues["taskHistory.keepDays"] !== undefined
+                                        ? deviceValues["taskHistory.keepDays"]
+                                        : AppSettings.values["taskHistory.keepDays"]
+        readonly property string mode: String(value)
+        readonly property int days: dayValue === undefined ? -1 : Number(dayValue)
+        readonly property int selected: {
+            if (mode === "forever")
+                return dayChoices.length
+            return mode === "days" ? dayChoices.indexOf(days) : -1
+        }
+        readonly property bool custom: mode === "days" && selected < 0 && days > 0
+        readonly property string label: {
+            if (mode === "forever")
+                return qsTr("Forever")
+            if (mode === "days")
+                return qsTr("%n day(s)", "", days)
+            return mode === "runs" ? qsTr("By runs") : ""
+        }
+        readonly property Connections recordWatch: Connections {
+            target: TaskRecords
+
+            function onRecordsChanged() {
+                keepRow.refreshUsage()
+            }
+        }
+        property real usedBytes: 0
+
+        function sizeText(bytes: real): string {
+            if (bytes >= 1024 * 1024 * 1024)
+                return (bytes / (1024 * 1024 * 1024)).toFixed(1) + " GB"
+            if (bytes >= 10 * 1024 * 1024)
+                return Math.round(bytes / (1024 * 1024)) + " MB"
+            if (bytes >= 1024 * 1024)
+                return (bytes / (1024 * 1024)).toFixed(1) + " MB"
+            return (bytes > 0 ? Math.max(1, Math.ceil(bytes / 1024)) : 0) + " KB"
+        }
+
+        function refreshUsage() {
+            usedBytes = TaskRecords.usageBytes("")
+        }
+
+        function write(values: var): bool {
+            return device === "" ? AppSettings.setValues(values) : AppSettings.setDeviceValues(device, values)
+        }
+
+        function apply(index: int) {
+            if (index >= dayChoices.length) {
+                write({ [path]: "forever" })
+                return
+            }
+            write({ [path]: "days", "taskHistory.keepDays": dayChoices[index] })
+        }
+
+        globalText: label
+        path: "taskHistory.keep"
+        fact: [TaskRecords.keepProblem,
+               custom ? qsTr("Kept for %n day(s)", "", days) : "",
+               qsTr("%1 used").arg(sizeText(usedBytes))].filter(text => text !== "").join(" · ")
+
+        Component.onCompleted: refreshUsage()
+
+        SegmentedControl {
+            id: segments
+
+            objectName: "taskKeepSegments"
+            small: true
+            model: keepRow.dayChoices.map(choice => qsTr("%n day(s)", "", choice)).concat([qsTr("Forever")])
+            currentIndex: keepRow.selected
+            Accessible.name: segments.currentIndex >= 0 && segments.currentIndex < segments.model.length
+                             ? segments.model[segments.currentIndex] : keepRow.title
+            Accessible.description: keepRow.title
+            onActivated: index => keepRow.apply(index)
         }
     }
 
