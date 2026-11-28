@@ -297,6 +297,7 @@ public:
     void setRecording(const QString& serial, bool on);
     void showSystemPanel(const QString& serial, protocol::SystemPanelAction action);
     void toggleToolbar(const QString& serial);
+    void focusToolbar(const QString& serial);
     void setKeymap(const QString& serial, bool on);
     void setCameraLocked(const QString& serial, bool locked);
     void setKeyHints(bool shown);

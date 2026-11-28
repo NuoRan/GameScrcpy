@@ -108,6 +108,7 @@ public:
     virtual void editorAction(const QString& key, const QString& action) = 0;
     virtual void setMeasuringLatency(const QString& serial, bool on) = 0;
     virtual void toggleToolbar(const QString& serial) = 0;
+    virtual void focusToolbar(const QString&) {}
     virtual void setKeymap(const QString& serial, bool on) = 0;
     virtual void setCameraLocked(const QString& serial, bool locked) = 0;
     virtual void setKeyHints(const QString& serial, bool shown) = 0;

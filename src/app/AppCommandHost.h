@@ -39,6 +39,7 @@ public:
     void editorAction(const QString& key, const QString& action) override;
     void setMeasuringLatency(const QString& serial, bool on) override;
     void toggleToolbar(const QString& serial) override;
+    void focusToolbar(const QString& serial) override;
     void setKeymap(const QString& serial, bool on) override;
     void setCameraLocked(const QString& serial, bool locked) override;
     void setKeyHints(const QString& serial, bool shown) override;

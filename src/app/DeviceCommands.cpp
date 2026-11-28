@@ -509,6 +509,15 @@ void addDeviceCommands(CommandTable& table, DeviceCommandHost& host, const UiReq
          .enabled = connected,
          .run = [&host](const DeviceFacts& facts) { host.toggleToolbar(facts.serial); }});
     add(table, host,
+        {.id = "device.focusToolbar",
+         .title = GS_TRANSLATE_NOOP("Commands", "Focus the toolbar"),
+         .keywords = GS_TRANSLATE_NOOP("Commands", "toolbar keyboard focus buttons f6 tab"),
+         .icon = "panel-top",
+         .scope = CommandScope::Mirror,
+         .shortcut = QKeyCombination(Qt::Key_F6),
+         .enabled = [](const DeviceFacts& facts) { return facts.connected && !facts.mini && !facts.editing; },
+         .run = [&host](const DeviceFacts& facts) { host.focusToolbar(facts.serial); }});
+    add(table, host,
         {.id = "device.keymap",
          .title = GS_TRANSLATE_NOOP("Commands", "Turn on key mapping"),
          .checkedTitle = GS_TRANSLATE_NOOP("Commands", "Turn off key mapping"),
