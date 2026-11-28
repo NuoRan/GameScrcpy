@@ -67,7 +67,9 @@ class ScriptDocument final : public QObject, public BlueprintText
     Q_PROPERTY(QVariantList marks READ marks NOTIFY marksChanged FINAL)
     Q_PROPERTY(bool recorded READ recorded CONSTANT FINAL)
     Q_PROPERTY(QString folder READ folder CONSTANT FINAL)
+    Q_PROPERTY(QObject* bench READ bench CONSTANT FINAL)
     Q_PROPERTY(QString keyControl READ keyControl NOTIFY keyControlChanged FINAL)
+    Q_PROPERTY(int codeLineHeight READ codeLineHeight WRITE setCodeLineHeight NOTIFY codeLineHeightChanged FINAL)
 
 public:
     ScriptDocument(ScriptWorkbench& bench, QString folder, QString path, ScriptFileKind kind, QObject* parent = nullptr);
@@ -78,6 +80,8 @@ public:
     [[nodiscard]] QString path() const { return m_path; }
     [[nodiscard]] QString name() const;
     [[nodiscard]] QString keyControl() const { return m_keyControl; }
+    [[nodiscard]] int codeLineHeight() const noexcept { return m_codeLineHeight; }
+    void setCodeLineHeight(int height);
     void setKeyControl(QString control)
     {
         if (control == m_keyControl) {
@@ -100,6 +104,7 @@ public:
     [[nodiscard]] bool recorded() const noexcept { return m_recorded; }
     void markRecorded() noexcept;
     [[nodiscard]] QString folder() const { return m_folder; }
+    [[nodiscard]] QObject* bench();
     [[nodiscard]] bool script() const noexcept { return m_kind == ScriptFileKind::Code; }
     [[nodiscard]] bool blueprint() const noexcept { return m_kind == ScriptFileKind::Blueprint; }
     [[nodiscard]] QUrl source() const;
@@ -140,6 +145,7 @@ signals:
     void nameChanged();
     void sourceChanged();
     void keyControlChanged();
+    void codeLineHeightChanged();
 
 private:
     [[nodiscard]] bool readDisk(QByteArray& bytes) const;
@@ -153,6 +159,7 @@ private:
     QString m_path;
     ScriptFileKind m_kind;
     QString m_keyControl;
+    int m_codeLineHeight = 0;
     bool m_locked = false;
     bool m_draft = false;
     bool m_recorded = false;
@@ -373,6 +380,7 @@ public:
     Q_INVOKABLE void toggleFolder(const QString& path);
     Q_INVOKABLE QVariantList newFileMenu() const;
     Q_INVOKABLE int newBlueprintFile(const QString& path);
+    Q_INVOKABLE QString createGlobalVariable(const QVariantMap& spec);
     Q_INVOKABLE QString newFile(const QString& name, const QString& mode);
     Q_INVOKABLE QString renameFile(const QString& path, const QString& name);
     Q_INVOKABLE QString deleteFile(const QString& path);

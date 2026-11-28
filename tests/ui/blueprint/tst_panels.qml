@@ -1292,6 +1292,60 @@ Item {
             verify(spec.value === undefined)
         }
 
+        function test_R12_aNewVariableOutsideAFunctionChoosesItsScope() {
+            variableEditor.spec = {
+                key: "", name: "分数", kind: "int", type: "int", container: "single", keyKind: "text",
+                value: "0", category: "", description: "", keep: false, editable: false, constant: false,
+                scope: "file", local: false, inClass: false, page: "主页", pageTitle: "主页", canBeEditable: true,
+                scopeTitle: "作用范围",
+                scopes: [{ value: "file", text: "此文件" }, { value: "global", text: "全局" }],
+                types: [{ value: "int", text: "整数" }],
+                containers: [{ value: "single", text: "一个" }],
+                keyKinds: [{ value: "text", text: "文字" }]
+            }
+            const chooser = findChild(variableEditor, "bpVarScope")
+            verify(chooser !== null)
+            compare(chooser.parent.visible, true)
+            compare(chooser.model.length, 2)
+            compare(chooser.currentIndex, 0)
+            compare(variableEditor.payload().scope, "file")
+            chooser.select(1)
+            compare(variableEditor.scope, "global")
+            compare(variableEditor.payload().scope, "global")
+            mouseClick(findChild(variableEditor, "bpVarSave"))
+            compare(savedVariables.count, 1)
+            compare(savedVariables.signalArguments[0][0].scope, "global")
+            variableEditor.spec = {}
+        }
+
+        function test_R12_aFunctionVariableAndAnEditedVariableHaveNoScopeRow() {
+            variableEditor.spec = {
+                key: "", name: "临时", kind: "int", type: "int", container: "single", keyKind: "text",
+                value: "0", category: "", description: "", keep: false, editable: false, constant: false,
+                scope: "local", local: true, inClass: false, page: "攻击", pageTitle: "攻击", canBeEditable: false,
+                scopeTitle: "作用范围",
+                scopes: [{ value: "file", text: "此文件" }, { value: "global", text: "全局" }],
+                types: [{ value: "int", text: "整数" }],
+                containers: [{ value: "single", text: "一个" }],
+                keyKinds: [{ value: "text", text: "文字" }]
+            }
+            const chooser = findChild(variableEditor, "bpVarScope")
+            verify(chooser !== null)
+            compare(chooser.parent.visible, false)
+            variableEditor.spec = {
+                key: "v1", name: "分数", kind: "int", type: "int", container: "single", keyKind: "text",
+                value: "0", category: "", description: "", keep: false, editable: false, constant: false,
+                scope: "file", local: false, inClass: false, page: "主页", pageTitle: "主页", canBeEditable: true,
+                scopeTitle: "作用范围",
+                scopes: [{ value: "file", text: "此文件" }, { value: "global", text: "全局" }],
+                types: [{ value: "int", text: "整数" }],
+                containers: [{ value: "single", text: "一个" }],
+                keyKinds: [{ value: "text", text: "文字" }]
+            }
+            compare(chooser.parent.visible, false)
+            variableEditor.spec = {}
+        }
+
         function test_aVariableDragCarriesWhereToPlaceIt() {
             const item = findChild(sidebar, "bpItem_vars_variable:health")
             verify(item !== null)

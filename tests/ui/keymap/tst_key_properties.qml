@@ -38,6 +38,7 @@ Item {
             fakeEditor.selection = ["k1"]
             fakeEditor.selectCalls = []
             fakeEditor.cells = []
+            fakeEditor.keyLogicFileRows = []
             test.finishedCount = 0
         }
 
@@ -125,6 +126,55 @@ Item {
             compare(fakeEditor.selectCalls.length, 1)
             compare(fakeEditor.selectCalls[0], [])
             compare(fakeEditor.selection, [])
+        }
+
+        function test_R12_theLogicRowNamesTheKeysOwnFileAndMarksTheDefault() {
+            fakeEditor.keyLogicFileRows = [
+                { file: "按键/F Fire.gsbp", control: "k1", default: true, unreadable: false, onDisk: true },
+                { file: "按键/Space Jump.gsbp", control: "k2", default: false, unreadable: false, onDisk: false }
+            ]
+            makePanel(buttonRow)
+            const row = findChild(test.panel, "keyLogicFile")
+            verify(row !== null)
+            verify(row.visible)
+            const name = findChild(test.panel, "keyLogicName")
+            verify(name !== null)
+            compare(name.text, "F Fire.gsbp")
+            const badge = findChild(test.panel, "keyLogicDefault")
+            verify(badge !== null)
+            verify(badge.visible)
+            const open = findChild(test.panel, "openKeyLogic")
+            verify(open !== null)
+            let opened = []
+            test.panel.logicRequested.connect(id => opened.push(id))
+            open.clicked()
+            compare(opened, ["k1"])
+        }
+
+        function test_R12_theLogicRowStaysAwayForAKeyWithoutALogicFile() {
+            makePanel(buttonRow)
+            const row = findChild(test.panel, "keyLogicFile")
+            verify(row !== null)
+            verify(!row.visible)
+            const name = findChild(test.panel, "keyLogicName")
+            verify(name !== null)
+            compare(name.text, "")
+        }
+
+        function test_R12_theLogicRowFollowsTheContentsRevision() {
+            fakeEditor.keyLogicFileRows = [
+                { file: "按键/F Fire.gsbp", control: "k1", default: true, unreadable: false, onDisk: true }
+            ]
+            makePanel(buttonRow)
+            const name = findChild(test.panel, "keyLogicName")
+            verify(name !== null)
+            compare(name.text, "F Fire.gsbp")
+            verify(findChild(test.panel, "keyLogicDefault").visible)
+            fakeEditor.keyLogicFileRows = [
+                { file: "按键/F Fire.gsbp", control: "k1", default: false, unreadable: false, onDisk: true }
+            ]
+            fakeEditor.contentRevision += 1
+            tryVerify(() => !findChild(test.panel, "keyLogicDefault").visible)
         }
     }
 }

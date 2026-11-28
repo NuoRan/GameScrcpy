@@ -8,6 +8,7 @@
 
 #include <doctest/doctest.h>
 
+#include <gs/bp/Asset.h>
 #include <gs/bp/Context.h>
 #include <gs/bp/Folder.h>
 #include <gs/bp/Starter.h>
@@ -2053,26 +2054,131 @@ TEST_CASE("R10: an exported symbol is found on the line that declares it")
     CHECK(symbolPlace(text, QString()).line == 1);
 }
 
-TEST_CASE("R12: the script editor lays every code line out at the mockup's fixed line height")
+TEST_CASE("R12: the script editor lays every code line out at the line height it is handed")
 {
     QTextDocument text;
     text.setPlainText("one\ntwo\nthree");
-    applyEditorLineHeight(text);
+    applyEditorLineHeight(text, 26);
     for (QTextBlock block = text.begin(); block.isValid(); block = block.next()) {
-        CHECK(block.blockFormat().lineHeight() == 21.0);
+        CHECK(block.blockFormat().lineHeight() == 26.0);
         CHECK(block.blockFormat().lineHeightType() == QTextBlockFormat::FixedHeight);
     }
     QTextCursor tail(&text);
     tail.movePosition(QTextCursor::End);
     tail.insertBlock();
-    CHECK(tail.blockFormat().lineHeight() == 21.0);
+    CHECK(tail.blockFormat().lineHeight() == 26.0);
     CHECK(tail.blockFormat().lineHeightType() == QTextBlockFormat::FixedHeight);
     text.setPlainText("four\nfive");
     for (QTextBlock block = text.begin(); block.isValid(); block = block.next()) {
         CHECK(block.blockFormat().lineHeight() == 0.0);
     }
-    applyEditorLineHeight(text);
+    applyEditorLineHeight(text, 19);
     for (QTextBlock block = text.begin(); block.isValid(); block = block.next()) {
-        CHECK(block.blockFormat().lineHeight() == 21.0);
+        CHECK(block.blockFormat().lineHeight() == 19.0);
+        CHECK(block.blockFormat().lineHeightType() == QTextBlockFormat::FixedHeight);
     }
+    text.setPlainText("six");
+    applyEditorLineHeight(text, 0);
+    for (QTextBlock block = text.begin(); block.isValid(); block = block.next())
+        CHECK(block.blockFormat().lineHeight() == 0.0);
+}
+
+namespace {
+
+QVariantMap sharedVariableSpec(const QString& name, const QString& value)
+{
+    return QVariantMap{{QStringLiteral("name"), name},
+                       {QStringLiteral("kind"), QStringLiteral("int")},
+                       {QStringLiteral("type"), QStringLiteral("int")},
+                       {QStringLiteral("container"), QString()},
+                       {QStringLiteral("keyKind"), QStringLiteral("text")},
+                       {QStringLiteral("value"), value},
+                       {QStringLiteral("scope"), QStringLiteral("file")},
+                       {QStringLiteral("local"), false},
+                       {QStringLiteral("inClass"), false},
+                       {QStringLiteral("public"), false},
+                       {QStringLiteral("page"), QString()}};
+}
+
+gs::bp::ReadResult readSharedVariables(const QString& file)
+{
+    QFile opened(file);
+    if (!opened.open(QIODevice::ReadOnly)) {
+        return {};
+    }
+    return gs::bp::readAsset(opened.readAll().toStdString());
+}
+
+}
+
+TEST_CASE("R12: a global variable is written into the shared variables file, which is made when it is missing")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QString file = dir.filePath(QStringLiteral("全局/共享变量.gsbp"));
+    REQUIRE_FALSE(QFileInfo::exists(file));
+
+    const SharedVariableResult first = createSharedVariable(dir.path(), sharedVariableSpec("score", "0"));
+    REQUIRE(first.write == SharedVariableWrite::Written);
+    CHECK(first.path == QStringLiteral("全局/共享变量.gsbp"));
+    CHECK(first.problem.isEmpty());
+    REQUIRE(QFileInfo::exists(file));
+
+    gs::bp::ReadResult read = readSharedVariables(file);
+    REQUIRE(read.asset.has_value());
+    CHECK(read.asset->scope == gs::bp::Scope::Global);
+    REQUIRE(read.asset->variables.size() == 1);
+    CHECK(read.asset->variables.front().name == "score");
+    CHECK(read.asset->variables.front().type == "int");
+    CHECK(read.asset->variables.front().isPublic);
+
+    const SharedVariableResult second = createSharedVariable(dir.path(), sharedVariableSpec("level", "1"));
+    REQUIRE(second.write == SharedVariableWrite::Written);
+    read = readSharedVariables(file);
+    REQUIRE(read.asset.has_value());
+    REQUIRE(read.asset->variables.size() == 2);
+    CHECK(read.asset->variables.at(0).name == "score");
+    CHECK(read.asset->variables.at(1).name == "level");
+}
+
+TEST_CASE("R12: a global variable whose name the shared variables file already has is refused untouched")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QString file = dir.filePath(QStringLiteral("全局/共享变量.gsbp"));
+    REQUIRE(createSharedVariable(dir.path(), sharedVariableSpec("score", "0")).write == SharedVariableWrite::Written);
+    QFile before(file);
+    REQUIRE(before.open(QIODevice::ReadOnly));
+    const QByteArray bytes = before.readAll();
+    before.close();
+
+    const SharedVariableResult repeated = createSharedVariable(dir.path(), sharedVariableSpec("score", "5"));
+    CHECK(repeated.write == SharedVariableWrite::Refused);
+    CHECK_FALSE(repeated.problem.isEmpty());
+
+    QFile after(file);
+    REQUIRE(after.open(QIODevice::ReadOnly));
+    CHECK(after.readAll() == bytes);
+}
+
+TEST_CASE("R12: a shared variables file that does not say it is global is refused")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QString file = dir.filePath(QStringLiteral("全局/共享变量.gsbp"));
+    REQUIRE(QDir().mkpath(QFileInfo(file).absolutePath()));
+    gs::bp::Asset local;
+    local.kind = gs::bp::AssetKind::Profile;
+    QFile raw(file);
+    REQUIRE(raw.open(QIODevice::WriteOnly));
+    raw.write(QByteArray::fromStdString(gs::bp::writeAsset(local)));
+    raw.close();
+
+    const SharedVariableResult result = createSharedVariable(dir.path(), sharedVariableSpec("score", "0"));
+    CHECK(result.write == SharedVariableWrite::Refused);
+    CHECK_FALSE(result.problem.isEmpty());
+    const gs::bp::ReadResult read = readSharedVariables(file);
+    REQUIRE(read.asset.has_value());
+    CHECK(read.asset->scope == gs::bp::Scope::Local);
+    CHECK(read.asset->variables.empty());
 }

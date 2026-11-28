@@ -257,6 +257,15 @@ Item {
             keymapEditor.notify(problem, "triangle-alert")
     }
 
+    function openKeyLogic(id: string) {
+        if (keymapEditor.logicBench === null)
+            return
+        keymapEditor.showView(true)
+        const index = keymapEditor.logicBench.openKeyFile(id)
+        if (index >= 0)
+            keymapEditor.logicBench.current = index
+    }
+
     function newComponent() {
         newComponentDialog.start()
     }
@@ -1864,6 +1873,7 @@ Item {
                     Menu {
                         id: moreMenu
 
+                        objectName: "editorMenu"
                         x: moreButton.width - width
                         y: moreButton.height + Theme.space.xs
                         width: Theme.size.editorMenu
@@ -1931,18 +1941,18 @@ Item {
 
                         MenuItem {
                             objectName: "openFolder"
-                            visible: keymapEditor.logicBench !== null
+                            visible: keymapEditor.editor !== null && keymapEditor.editor.logicFolderReady
                             iconName: "folder"
                             text: qsTr("Open folder")
-                            onTriggered: keymapEditor.logicBench.openFolder()
+                            onTriggered: keymapEditor.editor.openLogicFolder()
                         }
 
                         MenuItem {
                             objectName: "openExternal"
-                            visible: keymapEditor.logicBench !== null
+                            visible: keymapEditor.editor !== null && keymapEditor.editor.logicFolderReady
                             iconName: "ext"
                             text: qsTr("Open in external editor")
-                            onTriggered: keymapEditor.logicBench.openExternal()
+                            onTriggered: keymapEditor.editor.openLogicExternally()
                         }
 
                         MenuSeparator {}
@@ -2494,6 +2504,7 @@ Item {
                 typeHint: row !== null ? keymapEditor.rowInfo(row).hint : ""
                 onFinished: keymapEditor.focusCanvas()
                 onOpened: ref => keymapEditor.openComponent(ref)
+                onLogicRequested: id => keymapEditor.openKeyLogic(id)
             },
             Column {
                 objectName: "arrange"

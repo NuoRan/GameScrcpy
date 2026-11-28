@@ -16,6 +16,7 @@ Item {
     property string name: ""
     property string kind: "integer"
     property string container: "single"
+    property string scope: "file"
     property string keyKind: "text"
     property string value: ""
     property string loadedValue: ""
@@ -28,6 +29,8 @@ Item {
     readonly property bool creating: (spec.key ?? "") === ""
     readonly property var types: spec.types ?? []
     readonly property var containers: spec.containers ?? []
+    readonly property var scopes: spec.scopes ?? []
+    readonly property bool sharedScope: creating && (spec.local ?? false) !== true && scopes.length > 0
     readonly property var keyKinds: spec.keyKinds ?? []
     readonly property bool many: container === "list" || container === "dict" || container === "set"
     readonly property bool byName: container === "dict"
@@ -157,6 +160,7 @@ Item {
         kind = editor.hasTypeIn(typeList, givenKind) ? givenKind
              : editor.hasTypeIn(typeList, givenType) ? givenType : "bool"
         container = (source.container ?? "") !== "" ? source.container : "single"
+        scope = String(source.scope ?? "file") === "global" ? "global" : "file"
         keyKind = (source.keyKind ?? "") !== "" ? source.keyKind : "text"
         value = source.value === undefined || source.value === null ? "" : String(source.value)
         loadedValue = value
@@ -185,6 +189,8 @@ Item {
             constant: constant
         })
         made.type = editor.typeOf(editor.kind, editor.container === "single" ? "" : editor.container)
+        if (editor.sharedScope && editor.scope === "global")
+            made.scope = "global"
         if (editor.value !== editor.loadedValue)
             made.value = editor.value
         return made
@@ -474,6 +480,39 @@ Item {
                         editor.resetValue()
                     }
                 }
+            }
+        }
+
+        Item {
+            width: parent.width
+            height: scopeSelect.height + Theme.space.md - Theme.space.xxs
+            visible: editor.sharedScope
+
+            Text {
+                id: scopeLabel
+
+                objectName: "bpVarScopeTitle"
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: String(editor.spec.scopeTitle ?? "")
+                color: Theme.colors.textSecondary
+                font: Theme.type.capMedium.font
+            }
+
+            SegmentedControl {
+                id: scopeSelect
+
+                objectName: "bpVarScope"
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - scopeLabel.width - Theme.space.sm
+                small: true
+                model: editor.scopes.map(entry => String(entry.text ?? ""))
+                currentIndex: editor.scope === "global" ? 1 : 0
+                Accessible.name: String(editor.spec.scopeTitle ?? "")
+                onActivated: index => editor.scope = String(editor.scopes[index].value ?? "file") === "global"
+                                        ? "global" : "file"
             }
         }
 

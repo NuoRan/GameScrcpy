@@ -51,6 +51,9 @@ Item {
             ProfileLibrary.calls = []
             ProfileLibrary.renameProblem = ""
             profileEditor.portrait = false
+            profileEditor.logicFolderReady = false
+            profileEditor.logicFolderOpenCalls = 0
+            profileEditor.logicExternalOpenCalls = 0
         }
 
         function test_R12_theOrientationFollowsTheProfileThroughAChangeAndItsUndo() {
@@ -102,6 +105,30 @@ Item {
             test.keyClick(Qt.Key_Escape)
             compare(field.text, "")
             compare(ProfileLibrary.calls.length, 0)
+        }
+
+        function test_R12_theFolderActionsAppearExactlyWhenTheProfileEditorHasALogicFolder() {
+            const more = findChild(test.editor, "editorMore")
+            verify(more !== null)
+            more.clicked()
+            const menu = findChild(test.editor, "editorMenu")
+            verify(menu !== null)
+            tryVerify(() => menu.visible)
+            const openFolder = findChild(menu, "openFolder")
+            verify(openFolder !== null)
+            const openExternal = findChild(menu, "openExternal")
+            verify(openExternal !== null)
+            compare(openFolder.visible, false)
+            compare(openExternal.visible, false)
+            profileEditor.logicFolderReady = true
+            tryVerify(() => openFolder.visible && openExternal.visible)
+            openFolder.triggered()
+            compare(profileEditor.logicFolderOpenCalls, 1)
+            openExternal.triggered()
+            compare(profileEditor.logicExternalOpenCalls, 1)
+            profileEditor.logicFolderReady = false
+            tryVerify(() => !openFolder.visible && !openExternal.visible)
+            menu.close()
         }
     }
 }

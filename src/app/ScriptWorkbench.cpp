@@ -250,6 +250,11 @@ ScriptDocument::ScriptDocument(ScriptWorkbench& bench, QString folder, QString p
 
 ScriptDocument::~ScriptDocument() = default;
 
+QObject* ScriptDocument::bench()
+{
+    return &m_bench;
+}
+
 QString ScriptDocument::name() const
 {
     return m_path.section(u'/', -1);
@@ -503,13 +508,26 @@ void ScriptDocument::replaceText(const QString& text)
         cursor.beginEditBlock();
         cursor.select(QTextCursor::Document);
         cursor.insertText(text);
-        applyEditorLineHeight(*m_edit);
+        applyEditorLineHeight(*m_edit, m_codeLineHeight);
         cursor.endEditBlock();
     }
     m_text = text;
     emit dirtyChanged();
     emit marksChanged();
     emit textChanged();
+}
+
+void ScriptDocument::setCodeLineHeight(int height)
+{
+    height = height < 0 ? 0 : height;
+    if (height == m_codeLineHeight) {
+        return;
+    }
+    m_codeLineHeight = height;
+    if (m_edit != nullptr) {
+        applyEditorLineHeight(*m_edit, m_codeLineHeight);
+    }
+    emit codeLineHeightChanged();
 }
 
 bool ScriptDocument::edit(std::span<const TextChange> changes)
@@ -588,7 +606,7 @@ void ScriptDocument::attach(QQuickTextDocument* document)
     }
     m_edit = text;
     text->setPlainText(m_text);
-    applyEditorLineHeight(*text);
+    applyEditorLineHeight(*text, m_codeLineHeight);
     text->setModified(false);
     text->clearUndoRedoStacks();
     if (script()) {
@@ -1893,6 +1911,44 @@ int ScriptWorkbench::createBlueprintFile(const QString& path, QString& problem)
     }
     rescan();
     return open(clean);
+}
+
+QString ScriptWorkbench::createGlobalVariable(const QVariantMap& spec)
+{
+    if (m_locked || m_readOnly) {
+        return tr("This blueprint cannot be written here");
+    }
+    const QString path = sharedVariablesPath();
+    if (path.isEmpty()) {
+        return tr("The shared variables file cannot be created here");
+    }
+    int index = documentIndex(path);
+    if (index < 0) {
+        index = recordedIndex(path);
+    }
+    ScriptDocument* document = index >= 0 ? m_documents.at(index) : nullptr;
+    if (document != nullptr && document->dirty()) {
+        return tr("Save %1 before adding a global variable").arg(path);
+    }
+    const SharedVariableResult result = createSharedVariable(m_folder, spec);
+    switch (result.write) {
+    case SharedVariableWrite::Written:
+        break;
+    case SharedVariableWrite::Refused:
+        return result.problem;
+    case SharedVariableWrite::Busy:
+        return busyText();
+    case SharedVariableWrite::Failed:
+        return result.problem.isEmpty() ? tr("%1 could not be created").arg(path) : result.problem;
+    }
+    if (InputReadGrants* grants = InputReadGrants::instance()) {
+        grants->allowFolder(m_folder);
+    }
+    if (document != nullptr) {
+        document->reload();
+    }
+    rescan();
+    return {};
 }
 
 QString ScriptWorkbench::newFile(const QString& name, const QString& mode)

@@ -516,6 +516,7 @@ QtObject {
     final readonly property int stepWidth: 104
     final readonly property int dialogMargin: 64
     final readonly property int detailsLine: 19
+    final readonly property int codeLine: 21
 
     final readonly property int mirrorBar: 40
     final readonly property int capsule: 44

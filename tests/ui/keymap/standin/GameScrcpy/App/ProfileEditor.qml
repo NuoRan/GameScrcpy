@@ -19,6 +19,9 @@ QtObject {
     property bool preview: false
     property var tryingCalls: []
     property bool logicShown: false
+    property bool logicFolderReady: false
+    property int logicFolderOpenCalls: 0
+    property int logicExternalOpenCalls: 0
     property bool dirty: false
     property string profileName: ""
     property var selection: []
@@ -93,6 +96,22 @@ QtObject {
     function backToProfileLogic() {
         componentLogic = false
         return true
+    }
+
+    function openLogicFolder() {
+        logicFolderOpenCalls += 1
+        return logicFolderReady
+    }
+
+    function openLogicExternally() {
+        logicExternalOpenCalls += 1
+        return logicFolderReady
+    }
+
+    property var keyLogicFileRows: []
+
+    function keyLogicFiles() {
+        return keyLogicFileRows
     }
 
     function unsavedChanges() {
