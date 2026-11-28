@@ -32,7 +32,7 @@ function lead(entry) {
 }
 
 function showsSettings(entry, grants) {
-    return entry.active === true && (entry.hasSettings === true || grants > 0)
+    return entry.usable === true && (entry.hasSettings === true || grants > 0)
 }
 
 function icon(point) {

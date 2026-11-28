@@ -56,7 +56,7 @@ SettingsSheet {
     alternativeText: qsTr("Restore defaults")
     onAlternativeChosen: sheet.restoreAll()
     onEntryChanged: {
-        if (sheet.opened && (sheet.entry === null || sheet.entry.active !== true))
+        if (sheet.opened && (sheet.entry === null || sheet.entry.usable !== true))
             sheet.close()
     }
 
