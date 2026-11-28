@@ -217,7 +217,6 @@ Column {
                     shortcut: helpCommand.shortcut
                     text: HelpLibrary.query
                     onTextEdited: HelpLibrary.query = text
-                    Keys.onEscapePressed: HelpLibrary.query = ""
                     onAccepted: {
                         const first = home.groups[0]
                         if (first !== undefined)

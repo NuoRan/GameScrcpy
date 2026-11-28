@@ -604,7 +604,6 @@ Item {
                     width: Theme.size.widgetSearch
                     dense: true
                     placeholderText: qsTr("Search installed")
-                    Keys.onEscapePressed: clear()
                 }
 
                 FilterChip {

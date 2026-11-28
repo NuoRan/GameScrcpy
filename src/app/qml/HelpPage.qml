@@ -258,7 +258,6 @@ Item {
             dense: true
             placeholderText: qsTr("Search help")
             text: HelpLibrary.query
-            Keys.onEscapePressed: HelpLibrary.query = ""
             onTextEdited: HelpLibrary.query = text
             onAccepted: {
                 const first = HelpLibrary.contents.find(entry => entry.slug !== undefined || entry.of !== undefined)

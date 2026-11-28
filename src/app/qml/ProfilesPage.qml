@@ -714,7 +714,6 @@ Item {
                 width: Theme.size.profileSearch
                 dense: true
                 placeholderText: qsTr("Search profiles or games")
-                Keys.onEscapePressed: clear()
             }
 
             FilterChip {

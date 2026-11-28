@@ -54,6 +54,10 @@ T.Dialog {
     modal: true
     focus: true
     closePolicy: T.Popup.CloseOnEscape
+    onOpened: {
+        if (control.danger && rejectButton.visible)
+            rejectButton.forceActiveFocus(Qt.PopupFocusReason)
+    }
     onVisibleChanged: {
         if (control.visible)
             ModalStack.hold(control)

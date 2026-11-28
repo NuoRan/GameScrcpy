@@ -384,7 +384,6 @@ Item {
             dense: true
             placeholderText: qsTr("Search settings")
             shortcut: searchCommand.shortcut
-            Keys.onEscapePressed: clear()
             onTextChanged: SettingsCatalog.query = text
             onActiveFocusChanged: {
                 if (!activeFocus && text === "")

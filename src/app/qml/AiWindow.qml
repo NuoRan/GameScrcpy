@@ -158,7 +158,6 @@ Window {
                 anchors.topMargin: Theme.space.sm + Theme.space.xxs
                 dense: true
                 placeholderText: qsTr("Search conversations")
-                Keys.onEscapePressed: clear()
             }
 
             Text {

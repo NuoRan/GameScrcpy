@@ -497,6 +497,38 @@ Item {
             verify(!clear.visible)
         }
 
+        function test_searchFieldEscapeEmptiesItAndReportsTheEdit() {
+            const field = createTemporaryQmlObject('import QtQuick\nimport GameScrcpy.Controls\nSearchField { property string query: "bitrate"; text: query; onTextEdited: query = text }', root)
+            field.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Escape)
+            compare(field.text, "")
+            compare(field.query, "")
+        }
+
+        function test_searchFieldEscapeOnEmptyTextIsLeftToTheWindow() {
+            const outer = createTemporaryQmlObject('import QtQuick\nimport GameScrcpy.Controls\nItem { property int escapes: 0; Keys.onEscapePressed: escapes++; property alias field: inner; SearchField { id: inner } }', root)
+            outer.field.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Escape)
+            compare(outer.escapes, 1)
+        }
+
+        function test_dangerDialogFocusesCancelEveryTimeItOpens() {
+            const box = createTemporaryQmlObject('import QtQuick\nimport GameScrcpy.Controls\nDialog { danger: true; acceptText: "Delete"; TextField { objectName: "inside" } }', root)
+            for (let round = 0; round < 2; ++round) {
+                box.open()
+                tryVerify(() => box.opened)
+                if (round === 1)
+                    findChild(box, "inside").forceActiveFocus(Qt.TabFocusReason)
+                box.close()
+                tryVerify(() => !box.visible)
+                box.open()
+                tryVerify(() => box.opened)
+                tryVerify(() => findChild(box, "reject").activeFocus, 1000, "the cancel button lost the focus on reopening")
+                box.close()
+                tryVerify(() => !box.visible)
+            }
+        }
+
         function test_selectOpensAndPicksWithKeys() {
             select.forceActiveFocus(Qt.TabFocusReason)
             keyClick(Qt.Key_Space)
