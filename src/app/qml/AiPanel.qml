@@ -571,7 +571,7 @@ Item {
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             text: AiAssistant.testState === "running" ? qsTr("Waiting for the service…")
-                  : AiAssistant.testMessage !== "" ? AiAssistant.testMessage : AiAssistant.missing
+                  : AiAssistant.testMessage !== "" ? AiAssistant.testMessage : AiAssistant.missingHere
             color: AiAssistant.testState === "failed" ? Theme.colors.dangerText
                    : AiAssistant.testState === "passed" ? Theme.colors.successText : Theme.colors.textTertiary
             font: Theme.type.cap.font

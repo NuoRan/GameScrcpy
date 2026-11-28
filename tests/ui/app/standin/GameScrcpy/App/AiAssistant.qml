@@ -27,6 +27,7 @@ QtObject {
     property bool phoneTools: false
     property bool explanationWanted: false
     property string missing: ""
+    property string missingHere: ""
     property var defaultChoice: ({ model: "", think: false, effort: "", longContext: false })
 
     signal setupChanged()
