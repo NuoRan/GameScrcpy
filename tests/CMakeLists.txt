@@ -1191,7 +1191,8 @@ if(GS_BUILD_APP)
         COMMAND gs_tour_tests -platform offscreen -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}")
     set_tests_properties(gs_tour_tests PROPERTIES TIMEOUT 900 ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
-    add_executable(gs_keymap_tests ui/keymap/KeymapTests.cpp ui/keymap/tst_keymap_library.qml)
+    add_executable(gs_keymap_tests ui/keymap/KeymapTests.cpp ui/keymap/tst_keymap_library.qml
+                                   ui/keymap/tst_keymap_profile_settings.qml)
     target_link_libraries(gs_keymap_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin
@@ -1239,7 +1240,7 @@ if(GS_BUILD_APP)
                                    ui/app/tst_command_palette.qml ui/app/tst_logic_import.qml
                                    ui/app/tst_adb_console.qml ui/app/tst_task_runs.qml ui/app/tst_start_panel.qml
                                    ui/app/tst_help_home.qml ui/app/tst_profiles_page.qml
-                                   ui/app/tst_wireless_section.qml)
+                                   ui/app/tst_wireless_section.qml ui/app/tst_rename_profile.qml)
     target_link_libraries(gs_app_ui_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin

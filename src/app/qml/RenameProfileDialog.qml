@@ -33,8 +33,8 @@ Dialog {
             dialog.close()
             return
         }
-        dialog.problem = ProfileLibrary.lastWriteBusy() ? qsTr("Not saved: another program is using the file")
-                                                        : qsTr("Could not rename %1.").arg(dialog.current)
+        const problem = ProfileLibrary.lastRenameProblem()
+        dialog.problem = problem !== "" ? problem : qsTr("Could not rename %1.").arg(dialog.current)
     }
 
     objectName: "renameProfileDialog"

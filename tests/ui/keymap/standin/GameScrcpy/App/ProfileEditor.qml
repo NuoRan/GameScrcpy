@@ -14,6 +14,15 @@ QtObject {
     property int contentRevision: 0
     property int selectionRevision: 0
     property int suggestionRevision: 0
+    property bool portrait: false
+    property bool gamepadPassthrough: false
+
+    function setPortrait(on) {
+        if (portrait === on)
+            return false
+        portrait = on
+        return true
+    }
 
     function markers(width, height) {
         return []

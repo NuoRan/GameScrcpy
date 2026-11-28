@@ -1,0 +1,82 @@
+import QtQuick
+import QtTest
+import GameScrcpy.App
+
+Item {
+    id: root
+
+    width: 860
+    height: 640
+
+    ProfileEditor {
+        id: profileEditor
+    }
+
+    TestCase {
+        id: test
+
+        name: "KeymapProfileSettings"
+        when: windowShown
+
+        property var editor: null
+
+        function initTestCase() {
+            failOnWarning(/.?/)
+            DeviceManager.mirrors = [{ serial: "demo", editingId: "walk" }]
+            ProfileLibrary.entries = [{ id: "walk", name: "Walk", app: "" }]
+            const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/KeymapEditor.qml"))
+            compare(component.status, Component.Ready, component.errorString())
+            test.editor = component.createObject(root, {
+                width: root.width,
+                height: root.height,
+                serial: "demo",
+                picture: Qt.rect(0, 0, 288, 640),
+                barTop: 0,
+                editor: profileEditor
+            })
+            verify(test.editor !== null)
+            test.editor.browsePage = 1
+        }
+
+        function cleanupTestCase() {
+            if (test.editor !== null)
+                test.editor.destroy()
+            test.editor = null
+            DeviceManager.mirrors = []
+            ProfileLibrary.entries = []
+        }
+
+        function init() {
+            failOnWarning(/.?/)
+            ProfileLibrary.calls = []
+            ProfileLibrary.renameProblem = ""
+            profileEditor.portrait = false
+        }
+
+        function test_R12_theOrientationFollowsTheProfileThroughAChangeAndItsUndo() {
+            const orientation = findChild(test.editor, "profileOrientation")
+            verify(orientation !== null)
+            compare(orientation.currentIndex, 0)
+            orientation.select(1)
+            verify(profileEditor.portrait)
+            compare(orientation.currentIndex, 1)
+            profileEditor.portrait = false
+            compare(orientation.currentIndex, 0)
+        }
+
+        function test_R12_aRenameTheLibraryTurnsDownSaysWhy() {
+            const field = findChild(test.editor, "profileNameField")
+            verify(field !== null)
+            ProfileLibrary.renameProblem = "Another profile is called Run"
+            field.text = "Run"
+            field.submit()
+            compare(ProfileLibrary.calls.length, 1)
+            compare(ProfileLibrary.calls[0].name, "Run")
+            compare(field.errorText, "Another profile is called Run")
+            ProfileLibrary.renameProblem = ""
+            field.text = "Sprint"
+            field.submit()
+            compare(field.errorText, "")
+        }
+    }
+}

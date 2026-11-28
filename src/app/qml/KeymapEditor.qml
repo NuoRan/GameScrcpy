@@ -2234,8 +2234,14 @@ Item {
                                 value: profileColumn.entry !== null ? profileColumn.entry.name : ""
                                 Accessible.name: qsTr("Name")
                                 onEdited: entered => {
-                                    if (entered.trim() !== "" && !ProfileLibrary.rename(profileColumn.entry.id, entered.trim()))
-                                        errorText = qsTr("Could not rename the profile")
+                                    if (entered.trim() === "")
+                                        return
+                                    if (ProfileLibrary.rename(profileColumn.entry.id, entered.trim())) {
+                                        errorText = ""
+                                        return
+                                    }
+                                    const problem = ProfileLibrary.lastRenameProblem()
+                                    errorText = problem !== "" ? problem : qsTr("Could not rename the profile")
                                 }
                             }
                         }
@@ -2255,6 +2261,20 @@ Item {
                                     if (!ProfileLibrary.setApp(profileColumn.entry.id, entered.trim()))
                                         errorText = qsTr("Could not link the game")
                                 }
+                            }
+                        }
+
+                        SettingField {
+                            label: qsTr("Orientation")
+
+                            SegmentedControl {
+                                objectName: "profileOrientation"
+                                small: true
+                                enabled: keymapEditor.editor !== null && !keymapEditor.readOnly
+                                model: [qsTr("Landscape"), qsTr("Portrait")]
+                                currentIndex: keymapEditor.editor !== null && keymapEditor.editor.portrait ? 1 : 0
+                                Accessible.name: qsTr("Orientation")
+                                onActivated: index => keymapEditor.editor.setPortrait(index === 1)
                             }
                         }
 
