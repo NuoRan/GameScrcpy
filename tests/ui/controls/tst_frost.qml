@@ -392,6 +392,38 @@ Item {
             verify(after.r < data.under, "the page next to the dialog is not dimmed: " + Math.round(after.r * 255))
         }
 
+        function test_R12_aDialogOnTheOverlayReadsWhatTheWindowShowsBehindIt() {
+            Theme.dark = true
+            root.surfaceShown = false
+            root.edgeShown = true
+            waitForRendering(root)
+            dialog.open()
+            opened.wait()
+            tryVerify(() => findChild(dialog.background, "frostBlur") !== null, 5000,
+                      "the dialog never builds its glass")
+            const frosted = findChild(dialog.background, "frostBlur").parent
+            tryVerify(() => grabsOf(frosted).length > 0, 5000, "the dialog on the overlay reads nothing behind it")
+            const read = grabsOf(frosted).map(grab => grab.sourceItem)
+            verify(read.indexOf(backdrop) >= 0, "the dialog on the overlay does not read the backdrop behind it")
+            verify(read.indexOf(edge) >= 0, "the dialog on the overlay does not read the edge behind it")
+        }
+
+        function test_R12_aDialogOnTheOverlayDrawsWhatTheWindowShowsBehindIt() {
+            needsShaders()
+            Theme.dark = true
+            root.surfaceShown = false
+            root.edgeShown = true
+            waitForRendering(root)
+            dialog.open()
+            opened.wait()
+            waitForRendering(root)
+            const middle = dialog.y + dialog.height / 2
+            const nearLeft = () => shade(grabImage(root), dialog.x + 14, middle)
+            const nearRight = () => shade(grabImage(root), dialog.x + dialog.width - 14, middle)
+            tryVerify(() => nearLeft() > nearRight(), 5000,
+                      "the dialog on the overlay never draws the light half behind it")
+        }
+
         function test_aSharpEdgeBehindTheGlassIsBlurred() {
             needsShaders()
             root.edgeShown = true
