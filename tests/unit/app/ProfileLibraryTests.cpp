@@ -1081,6 +1081,42 @@ TEST_CASE("R12: deleting a profile folder that the program is watching, as one i
     CHECK(trash.count() == 2);
 }
 
+TEST_CASE("R12: a profile can be duplicated under a name the caller gives, with clear results for the awkward cases")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QDir root(dir.path());
+    makeDemo(root, QStringLiteral("demo"));
+    write(root.filePath(QStringLiteral("racer.json")), kRacer);
+    QStringList discarded;
+    ProfileLibrary library(dir.path().toStdWString(), deletingFolders(discarded));
+
+    CHECK(library.duplicate(QStringLiteral("missing"), QStringLiteral("Whatever")).isEmpty());
+    CHECK(library.duplicate(QStringLiteral("demo"), QStringLiteral("   ")).isEmpty());
+
+    const QString first = library.duplicate(QStringLiteral("demo"), QStringLiteral("My pick"));
+    REQUIRE(library.find(first) != nullptr);
+    CHECK(library.find(first)->name == QStringLiteral("My pick"));
+    REQUIRE(QFile::exists(root.filePath(first + QStringLiteral("/profile.json"))));
+
+    const QString again = library.duplicate(QStringLiteral("demo"), QStringLiteral("My pick"));
+    CHECK(library.find(again)->name == QStringLiteral("My pick (2)"));
+    CHECK(QFile::exists(root.filePath(again + QStringLiteral("/profile.json"))));
+
+    const QString asRacer = library.duplicate(QStringLiteral("racer"), QStringLiteral("Racer"));
+    REQUIRE(library.find(asRacer) != nullptr);
+    CHECK(library.find(asRacer)->name == QStringLiteral("Racer (2)"));
+
+    const QString third = library.duplicate(QStringLiteral("demo"), QStringLiteral("Third"));
+    REQUIRE(library.find(third) != nullptr);
+    CHECK(library.find(third)->name == QStringLiteral("Third"));
+    CHECK(third != first);
+    CHECK(third != again);
+    CHECK(QFile::exists(root.filePath(first + QStringLiteral("/profile.json"))));
+    CHECK(QFile::exists(root.filePath(again + QStringLiteral("/profile.json"))));
+}
+
 TEST_CASE("a profile file becomes a folder of the same id when logic or pictures are added (ADR-0081)")
 {
     const Application app;
