@@ -26,6 +26,10 @@ Item {
                                       .toLowerCase().includes(query))
     }
     readonly property bool componentMode: sidebar.bench.component !== ""
+    readonly property var currentEntry: sidebar.bench.files.find(entry => entry.path === sidebar.bench.currentPath) ?? null
+    readonly property bool keyChanged: currentEntry !== null && currentEntry.keyFile === true && currentEntry.modified === true
+    readonly property real stripHeight: keyStrip.visible ? keyStrip.height : 0
+    property string restoreProblem
     readonly property bool watching: sidebar.visible && sidebar.page === 0 && !sidebar.componentMode
     readonly property bool running: sidebar.bench.logicState === "running"
 
@@ -126,9 +130,60 @@ Item {
         }
     }
 
+    Column {
+        id: keyStrip
+
+        objectName: "keyFileStrip"
+        x: Theme.space.lg
+        y: sidebar.contentTop
+        width: parent.width - 2 * Theme.space.lg
+        visible: sidebar.page === 0 && sidebar.keyChanged
+        spacing: Theme.space.xs
+        bottomPadding: Theme.space.sm
+
+        Note {
+            width: parent.width
+            text: {
+                const extra = sidebar.currentEntry !== null ? sidebar.currentEntry.extraBlocks ?? 0 : 0
+                if (extra > 0)
+                    return qsTr("Changed · %n more block(s) than the default", "", extra)
+                if (extra < 0)
+                    return qsTr("Changed · %n fewer block(s) than the default", "", -extra)
+                return qsTr("Changed from the default")
+            }
+        }
+
+        Button {
+            objectName: "restoreKeyDefault"
+            tiny: true
+            tone: "ghost"
+            iconName: "reset"
+            text: qsTr("Restore the default logic")
+            onClicked: {
+                sidebar.restoreProblem = sidebar.bench.restoreKeyDefault(sidebar.bench.currentPath)
+                        ? "" : qsTr("This key's logic could not be put back to its default.")
+            }
+        }
+
+        Note {
+            width: parent.width
+            visible: sidebar.restoreProblem !== ""
+            text: sidebar.restoreProblem
+            color: Theme.colors.warningText
+        }
+    }
+
+    Connections {
+        target: sidebar.bench
+
+        function onCurrentChanged() {
+            sidebar.restoreProblem = ""
+        }
+    }
+
     ComponentSettings {
         anchors.fill: parent
-        anchors.topMargin: sidebar.contentTop
+        anchors.topMargin: sidebar.contentTop + sidebar.stripHeight
         visible: sidebar.page === 0 && sidebar.componentMode
         ref: sidebar.bench.component
         locked: sidebar.bench.locked
@@ -139,7 +194,7 @@ Item {
 
         objectName: "runTab"
         anchors.fill: parent
-        anchors.topMargin: sidebar.contentTop
+        anchors.topMargin: sidebar.contentTop + sidebar.stripHeight
         visible: sidebar.page === 0 && !sidebar.componentMode
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -460,7 +515,7 @@ Item {
     Item {
         objectName: "apiTab"
         anchors.fill: parent
-        anchors.topMargin: sidebar.contentTop
+        anchors.topMargin: sidebar.contentTop + sidebar.stripHeight
         visible: sidebar.page === 1
 
         SearchField {

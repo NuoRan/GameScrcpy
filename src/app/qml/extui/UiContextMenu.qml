@@ -9,6 +9,11 @@ Item {
     id: area
 
     property var groups: []
+    readonly property bool menuOpen: menu.visible
+
+    function close() {
+        menu.close()
+    }
 
     function fill() {
         while (menu.count > 0) {

@@ -37,6 +37,9 @@ Item {
     property int reservedTop: 0
     readonly property string toolbarMode: AppSettings.values["display.toolbar"]
     readonly property bool cameraGlow: AppSettings.values["display.cameraGlow"]
+    readonly property bool toolbarPopupOpen: floatingToolbar.menuOpen || capsuleMenu.visible
+    readonly property bool popupOpen: toolbarPopupOpen || pictureMenu.menuOpen || startPanel.visible || aiCorner.open
+                                      || scriptPrompt.visible
     property bool closeChosen: false
     readonly property real captionsWidth: fullScreen ? 0 : titleBarItem.captionsWidth
     readonly property real titleStatusWidth: titleBarItem.menuButton.visible
@@ -143,8 +146,22 @@ Item {
     }
 
     function dismissTransient(): bool {
-        if (volumePanel.visible) {
-            volumePanel.close()
+        if (overlay.toolbarPopupOpen) {
+            for (const each of [keymapMenu, rotateMenu, turnMenu, captureTurnMenu, volumePanel, moreMenu, tasksMenu,
+                                panelsMenu, widgetLibrary, toolbarPanel, capsuleMenu])
+                each.close()
+            return true
+        }
+        if (pictureMenu.menuOpen) {
+            pictureMenu.close()
+            return true
+        }
+        if (aiCorner.open) {
+            aiCorner.open = false
+            return true
+        }
+        if (scriptPrompt.visible) {
+            scriptPrompt.dismiss()
             return true
         }
         if (tour.shown) {
@@ -1040,6 +1057,8 @@ Item {
     }
 
     UiContextMenu {
+        id: pictureMenu
+
         x: overlay.pictureRect.x
         y: overlay.pictureRect.y
         width: overlay.pictureRect.width
