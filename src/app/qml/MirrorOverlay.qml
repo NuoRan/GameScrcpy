@@ -1877,7 +1877,12 @@ Item {
             WidgetLibrary {
                 id: widgetLibrary
 
-                x: Theme.size.capsulePadding - moreButton.mapToItem(floatingToolbar, 0, 0).x
+                readonly property MappedRect anchorSpot: MappedRect {
+                    item: moreButton
+                    to: floatingToolbar
+                }
+
+                x: Theme.size.capsulePadding - widgetLibrary.anchorSpot.rect.x
                 y: moreButton.height + overlay.capsuleDrop
                 catalog: overlay.widgetCatalog
                 groups: overlay.widgetGroups

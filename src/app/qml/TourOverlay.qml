@@ -65,25 +65,19 @@ Item {
     readonly property string nextText: tour.current !== null ? (tour.current.next ?? "") : ""
     readonly property string clickText: tour.current !== null ? (tour.current.clickHint ?? "") : ""
     readonly property rect hole: {
-        const item = tour.targetItem
-        if (item === null)
+        if (tour.targetItem === null)
             return Qt.rect(0, 0, 0, 0)
-        const spot = item.parent !== null ? item.parent.mapToItem(tour, item.x, item.y) : item.mapToItem(tour, 0, 0)
-        let left = Math.max(0, spot.x)
-        let top = Math.max(0, spot.y)
-        let right = Math.min(tour.width, spot.x + item.width)
-        let bottom = Math.min(tour.height, spot.y + item.height)
-        for (let above = item.parent; above !== null; above = above.parent) {
-            if (!above.clip)
-                continue
-            const box = above.mapToItem(tour, 0, 0)
-            left = Math.max(left, box.x)
-            top = Math.max(top, box.y)
-            right = Math.min(right, box.x + above.width)
-            bottom = Math.min(bottom, box.y + above.height)
-        }
+        const shown = tour.targetSpot.clippedRect
+        const left = Math.max(0, shown.x)
+        const top = Math.max(0, shown.y)
+        const right = Math.min(tour.width, shown.x + shown.width)
+        const bottom = Math.min(tour.height, shown.y + shown.height)
         return Qt.rect(Math.round(left), Math.round(top), Math.round(Math.max(0, right - left)),
                        Math.round(Math.max(0, bottom - top)))
+    }
+    readonly property MappedRect targetSpot: MappedRect {
+        item: tour.targetItem
+        to: tour
     }
     readonly property real bubbleWidth: Math.min(Theme.size.tourCard, tour.width - 2 * Theme.space.lg)
     readonly property real cardHeight: bubble.height

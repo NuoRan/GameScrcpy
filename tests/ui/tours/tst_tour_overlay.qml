@@ -195,6 +195,25 @@ Item {
             view.destroy()
         }
 
+        function test_R12_theCutOutFollowsATargetWhoseParentMoves() {
+            const holder = createTemporaryQmlObject('import QtQuick\nItem { x: 60; y: 70; width: 300; height: 100; '
+                                                    + 'Item { objectName: "held"; x: 10; y: 20; width: 120; height: 40 } }', page)
+            const held = findChild(holder, "held")
+            verify(held !== null)
+            overlay.steps = [{ target: held, text: "The capsule" }]
+            overlay.start()
+            verify(overlay.running)
+            compare(overlay.hole.x, 70)
+            compare(overlay.hole.y, 90)
+            holder.x = 200
+            holder.y = 10
+            tryVerify(() => overlay.hole.x === 210 && overlay.hole.y === 30)
+            compare(overlay.hole.width, 120)
+            compare(overlay.hole.height, 40)
+            overlay.cancel()
+            holder.destroy()
+        }
+
         function test_clicksOutsideTheCutOutDoNothing() {
             overlay.start()
             mouseClick(other, 10, 10, Qt.LeftButton, Qt.NoModifier)

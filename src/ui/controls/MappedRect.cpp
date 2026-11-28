@@ -4,6 +4,8 @@
 #include <QtCore/QMetaProperty>
 #include <QtQml/QQmlListReference>
 
+#include <algorithm>
+
 MappedRect::MappedRect(QObject* parent) : QObject(parent) {}
 
 void MappedRect::setItem(QQuickItem* item)
@@ -69,6 +71,7 @@ void MappedRect::watchChain(QQuickItem* from)
         m_links << connect(item, &QQuickItem::scaleChanged, this, &MappedRect::refresh);
         m_links << connect(item, &QQuickItem::rotationChanged, this, &MappedRect::refresh);
         m_links << connect(item, &QQuickItem::transformOriginChanged, this, &MappedRect::refresh);
+        m_links << connect(item, &QQuickItem::clipChanged, this, &MappedRect::refresh);
         m_links << connect(item, &QQuickItem::parentChanged, this, &MappedRect::rewatch);
         watchTransforms(item);
     }
@@ -100,12 +103,29 @@ void MappedRect::watchTransforms(QQuickItem* item)
 void MappedRect::refresh()
 {
     QRectF next;
+    QRectF clipped;
     if (m_item != nullptr) {
         const QRectF local(-m_margin, -m_margin, m_item->width() + 2 * m_margin, m_item->height() + 2 * m_margin);
         next = m_to != nullptr ? m_item->mapRectToItem(m_to, local) : m_item->mapRectToScene(local);
+        QPointF topLeft = next.topLeft();
+        QPointF bottomRight = next.bottomRight();
+        for (QQuickItem* above = m_item->parentItem(); above != nullptr; above = above->parentItem()) {
+            if (!above->clip()) {
+                continue;
+            }
+            const QRectF box = m_to != nullptr ? above->mapRectToItem(m_to, above->clipRect())
+                                               : above->mapRectToScene(above->clipRect());
+            topLeft = QPointF(std::max(topLeft.x(), box.left()), std::max(topLeft.y(), box.top()));
+            bottomRight = QPointF(std::min(bottomRight.x(), box.right()), std::min(bottomRight.y(), box.bottom()));
+        }
+        clipped = QRectF(topLeft, QPointF(std::max(topLeft.x(), bottomRight.x()), std::max(topLeft.y(), bottomRight.y())));
     }
     if (next != m_rect) {
         m_rect = next;
         emit rectChanged();
+    }
+    if (clipped != m_clippedRect) {
+        m_clippedRect = clipped;
+        emit clippedRectChanged();
     }
 }

@@ -15,6 +15,7 @@ class MappedRect : public QObject
     Q_PROPERTY(QQuickItem* to READ to WRITE setTo NOTIFY toChanged FINAL)
     Q_PROPERTY(qreal margin READ margin WRITE setMargin NOTIFY marginChanged FINAL)
     Q_PROPERTY(QRectF rect READ rect NOTIFY rectChanged FINAL)
+    Q_PROPERTY(QRectF clippedRect READ clippedRect NOTIFY clippedRectChanged FINAL)
 
 public:
     explicit MappedRect(QObject* parent = nullptr);
@@ -29,12 +30,14 @@ public:
     void setMargin(qreal margin);
 
     [[nodiscard]] QRectF rect() const noexcept { return m_rect; }
+    [[nodiscard]] QRectF clippedRect() const noexcept { return m_clippedRect; }
 
 signals:
     void itemChanged();
     void toChanged();
     void marginChanged();
     void rectChanged();
+    void clippedRectChanged();
 
 private slots:
     void refresh();
@@ -48,5 +51,6 @@ private:
     QPointer<QQuickItem> m_to;
     qreal m_margin = 0;
     QRectF m_rect;
+    QRectF m_clippedRect;
     QList<QMetaObject::Connection> m_links;
 };

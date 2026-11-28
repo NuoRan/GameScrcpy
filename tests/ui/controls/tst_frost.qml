@@ -429,5 +429,25 @@ Item {
             stage.x = 60
             compare(remapped.count, 0)
         }
+
+        function test_R12_aMappedRectKnowsThePartItsClippingAncestorsShow() {
+            const box = createTemporaryQmlObject('import QtQuick\nItem { x: 10; y: 20; width: 100; height: 50; clip: true; '
+                                                 + 'Item { objectName: "inner"; x: 60; y: -10; width: 80; height: 40 } }', root)
+            const inner = findChild(box, "inner")
+            const spot = createTemporaryQmlObject("import GameScrcpy.Controls\nMappedRect {}", root)
+            spot.item = inner
+            spot.to = root
+            compareRect(spot.rect, Qt.rect(70, 10, 80, 40))
+            compareRect(spot.clippedRect, Qt.rect(70, 20, 40, 30))
+            box.clip = false
+            compareRect(spot.clippedRect, Qt.rect(70, 10, 80, 40))
+            box.clip = true
+            box.x = 30
+            compareRect(spot.clippedRect, Qt.rect(90, 20, 40, 30))
+            box.width = 120
+            compareRect(spot.clippedRect, Qt.rect(90, 20, 60, 30))
+            inner.x = 200
+            compareRect(spot.clippedRect, Qt.rect(230, 20, 0, 30))
+        }
     }
 }
