@@ -20,6 +20,7 @@ class AppInfo : public QObject
     Q_PROPERTY(QString sponsorUrl READ sponsorUrl CONSTANT FINAL)
     Q_PROPERTY(QString authorUrl READ authorUrl CONSTANT FINAL)
     Q_PROPERTY(QString sourceUrl READ sourceUrl CONSTANT FINAL)
+    Q_PROPERTY(QString releasesUrl READ releasesUrl CONSTANT FINAL)
 
 public:
     explicit AppInfo(QObject* parent = nullptr);
@@ -32,6 +33,7 @@ public:
     [[nodiscard]] QString sponsorUrl() const;
     [[nodiscard]] QString authorUrl() const;
     [[nodiscard]] QString sourceUrl() const;
+    [[nodiscard]] QString releasesUrl() const;
 };
 
 }

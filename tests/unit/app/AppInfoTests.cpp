@@ -1,5 +1,7 @@
 #include "AppInfo.h"
 
+#include "ConnectionFlow.h"
+
 #include <gs/base/BuildInfo.h>
 
 #include <doctest/doctest.h>
@@ -98,6 +100,15 @@ TEST_CASE("the build names its configuration, the compiler and the Qt it runs on
 TEST_CASE("R10: the about page opens the author's Bilibili page")
 {
     CHECK(AppInfo().authorUrl() == QStringLiteral("https://space.bilibili.com/14198451"));
+}
+
+TEST_CASE("R12: the reinstall page the connection fixes offer is the one AppInfo shows")
+{
+    const AppInfo info;
+    CHECK(info.releasesUrl() ==
+          QString::fromLatin1(gs::app::kReinstallPage.data(),
+                              static_cast<qsizetype>(gs::app::kReinstallPage.size())));
+    CHECK(info.releasesUrl() == QStringLiteral("https://github.com/NuoRan/GameScrcpy/releases/latest"));
 }
 
 TEST_CASE("the about page dates the build by the day of its last commit")
