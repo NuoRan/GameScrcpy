@@ -268,6 +268,46 @@ TEST_CASE("zooming keeps the picture point under the pointer, centres a small pi
     CHECK(back.picture == fit.picture);
 }
 
+TEST_CASE("R12: the picture card keeps the frame ratio and stays inside the island area the editor reports")
+{
+    const QRectF editing(282, 106, 820, 712);
+    const QRectF trying(282, 106, 1132, 712);
+    const QSizeF landscape(2400, 1080);
+    const QSizeF portrait(1080, 2400);
+    for (const QRectF& view : {editing, trying}) {
+        for (const QSizeF& frame : {landscape, portrait}) {
+            CAPTURE(view);
+            CAPTURE(frame);
+            const QRectF card = pictureCard(view, frame);
+            CHECK(card.left() >= view.left() - 1e-9);
+            CHECK(card.top() >= view.top() - 1e-9);
+            CHECK(card.right() <= view.right() + 1e-9);
+            CHECK(card.bottom() <= view.bottom() + 1e-9);
+            CHECK(card.width() / card.height() == doctest::Approx(frame.width() / frame.height()));
+            CHECK(card.center().x() == doctest::Approx(view.center().x()));
+            CHECK(card.center().y() == doctest::Approx(view.center().y()));
+            CHECK(card.width() <= view.width() + 1e-9);
+            CHECK(card.height() <= view.height() + 1e-9);
+        }
+    }
+}
+
+TEST_CASE("R12: the card holds the picture at fit, clips a zoomed one and asks for none without a frame")
+{
+    const QRectF view(282, 106, 820, 712);
+    const QSizeF frame(2400, 1080);
+    const QRectF card = pictureCard(view, frame);
+    CHECK(card == zoomedPicture(view, frame, 1.0, {}).picture);
+    CHECK(pictureCard(view, QSizeF()).isEmpty());
+    CHECK(pictureCard(QRectF(), frame).isEmpty());
+    for (const double zoom : {1.0, 1.25, 2.0}) {
+        CAPTURE(zoom);
+        CHECK(card.intersected(zoomedPicture(view, frame, zoom, {}).picture) == card);
+    }
+    const QRectF small = zoomedPicture(view, frame, 0.5, {}).picture;
+    CHECK(card.intersected(small) == small);
+}
+
 TEST_CASE("keys on a zoomed picture land where the pointer finds them, at every zoom step and scroll")
 {
     ProfileEditor editor(input::Profile{}, kScreen);
