@@ -30,6 +30,23 @@ ZoomedPicture zoomedPicture(const QRectF& view, QSizeF frame, double zoom, QPoin
     return {.picture = QRectF(QPointF(x, y), size), .scroll = scroll};
 }
 
+QRectF pictureCard(const QRectF& view, QSizeF frame)
+{
+    if (view.isEmpty() || frame.isEmpty()) {
+        return {};
+    }
+    return zoomedPicture(view, frame, 1.0, {}).picture;
+}
+
+QRectF zoomViewport(const QRectF& view, QSizeF frame, bool editing)
+{
+    if (!editing) {
+        return view;
+    }
+    const QRectF card = pictureCard(view, frame);
+    return card.isEmpty() ? view : card;
+}
+
 QPointF scrollKeeping(const QRectF& view, QSizeF frame, double from, double to, QPointF scroll, QPointF anchor)
 {
     const QRectF before = zoomedPicture(view, frame, from, scroll).picture;

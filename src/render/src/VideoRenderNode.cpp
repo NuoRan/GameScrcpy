@@ -37,6 +37,8 @@ struct Parameters {
     float extra[4];
     float sharpen[4];
     float crop[4];
+    float card[4];
+    float rounding[4];
 };
 static_assert(sizeof(Parameters) % 16 == 0);
 
@@ -46,6 +48,21 @@ void setCropOf(Parameters& parameters, const QRectF& crop)
     parameters.crop[1] = static_cast<float>(crop.y());
     parameters.crop[2] = static_cast<float>(crop.width());
     parameters.crop[3] = static_cast<float>(crop.height());
+}
+
+void setCardOf(Parameters& parameters, const QRectF& card, const QRectF& drawn, float radius)
+{
+    if (card.isEmpty() || drawn.isEmpty() || !(radius > 0.0F)) {
+        return;
+    }
+    parameters.card[0] = static_cast<float>(card.left() - drawn.left());
+    parameters.card[1] = static_cast<float>(card.top() - drawn.top());
+    parameters.card[2] = static_cast<float>(card.width());
+    parameters.card[3] = static_cast<float>(card.height());
+    parameters.rounding[0] = radius;
+    parameters.rounding[1] = 1.0F;
+    parameters.rounding[2] = static_cast<float>(drawn.width());
+    parameters.rounding[3] = static_cast<float>(drawn.height());
 }
 
 constexpr std::size_t kMaxCachedSurfaces = 64;
@@ -201,6 +218,12 @@ void VideoRenderNode::setCrop(const QRectF& crop)
     m_crop = crop;
 }
 
+void VideoRenderNode::setCard(const QRectF& card, float radius)
+{
+    m_card = card;
+    m_cardRadius = radius;
+}
+
 void VideoRenderNode::setSharpness(float sharpness)
 {
     m_sharpness = sharpness;
@@ -293,6 +316,7 @@ void VideoRenderNode::prepare()
     parameters.sharpen[1] = m_texelWidth;
     parameters.sharpen[2] = m_texelHeight;
     setCropOf(parameters, m_crop);
+    setCardOf(parameters, m_card, m_drawnRect, m_cardRadius);
     if (!upload(context, m_parameters.Get(), parameters)) {
         m_ready = false;
         return;
@@ -305,6 +329,8 @@ void VideoRenderNode::prepare()
     std::memcpy(offscreen.corners, kFullScreen, sizeof(kFullScreen));
     setCropOf(offscreen, QRectF(0.0, 0.0, 1.0, 1.0));
     offscreen.extra[0] = 1.0F;
+    offscreen.rounding[0] = 0.0F;
+    offscreen.rounding[1] = 0.0F;
     Parameters shown = parameters;
     shown.extra[1] = 1.0F;
     shown.extra[2] = 1.0F;

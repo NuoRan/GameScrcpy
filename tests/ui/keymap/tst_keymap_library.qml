@@ -10,6 +10,10 @@ Item {
     width: 860
     height: 500
 
+    ProfileEditor {
+        id: editorProfile
+    }
+
     TestCase {
         id: test
 
@@ -137,6 +141,86 @@ Item {
             const face = findChild(center, "face")
             verify(face !== null)
             verify(!face.visible)
+        }
+
+        function workbench() {
+            const center = findChild(test.editor, "workbenchCenter")
+            verify(center !== null)
+            return center.parent
+        }
+
+        function checkCardInset(bench, inset) {
+            compare(bench.canvasInset, inset)
+            compare(bench.canvasRect.x, bench.islandRect.x + inset)
+            compare(bench.canvasRect.y, bench.islandRect.y + inset)
+            compare(bench.canvasRect.width, bench.islandRect.width - 2 * inset)
+            verify(bench.canvasRect.y + bench.canvasRect.height
+                   <= bench.islandRect.y + bench.islandRect.height - inset)
+            compare(test.editor.view.x, bench.canvasRect.x)
+            compare(test.editor.view.y, bench.y + bench.canvasRect.y)
+            compare(test.editor.view.width, bench.canvasRect.width)
+            compare(test.editor.view.height, bench.canvasRect.height)
+        }
+
+        function test_R12_theCanvasSitsInsideTheIslandWithTheCardInset() {
+            const bench = workbench()
+            const inset = Theme.size.pictureCardInset
+            test.checkCardInset(bench, inset)
+            const tools = findChild(test.editor, "workbenchTools")
+            verify(tools !== null)
+            verify(tools.visible)
+            verify(tools.y >= bench.canvasRect.y + bench.canvasRect.height)
+        }
+
+        function test_R12_theCanvasKeepsTheCardInsetWhileTrying() {
+            const bench = workbench()
+            const inset = Theme.size.pictureCardInset
+            try {
+                editorProfile.trying = true
+                test.editor.editor = editorProfile
+                tryCompare(test.editor, "trying", true)
+                verify(!findChild(test.editor, "workbenchTools").visible)
+                compare(bench.sidebarWidth, 0)
+                test.checkCardInset(bench, inset)
+                compare(bench.canvasRect.width, bench.islandRect.width - 2 * inset)
+            } finally {
+                test.editor.editor = null
+                editorProfile.trying = false
+            }
+        }
+
+        function test_R12_theEditingSurfaceFollowsTheCard() {
+            const picture = test.editor.picture
+            const card = Qt.rect(test.editor.view.x + 12, test.editor.view.y + 9,
+                                 Math.max(1, test.editor.view.width - 24),
+                                 Math.max(1, test.editor.view.height - 18))
+            try {
+                test.editor.picture = Qt.rect(test.editor.view.x, test.editor.view.y,
+                                              test.editor.view.width, test.editor.view.height)
+                test.editor.card = card
+                compare(test.editor.zoomView.x, card.x)
+                compare(test.editor.zoomView.y, card.y)
+                compare(test.editor.zoomView.width, card.width)
+                compare(test.editor.zoomView.height, card.height)
+                const viewport = findChild(test.editor, "viewport")
+                verify(viewport !== null)
+                compare(viewport.x, card.x)
+                compare(viewport.y, card.y)
+                compare(viewport.width, card.width)
+                compare(viewport.height, card.height)
+                verify(viewport.clip)
+                const canvas = findChild(test.editor, "canvas")
+                verify(canvas !== null)
+                verify(!test.editor.insideCanvas(Qt.point(0, 0)))
+                const center = test.editor.visibleCenter()
+                verify(test.editor.insideCanvas(center))
+                const spot = canvas.mapToItem(viewport, center.x, center.y)
+                verify(spot.x >= 0 && spot.x <= viewport.width)
+                verify(spot.y >= 0 && spot.y <= viewport.height)
+            } finally {
+                test.editor.card = Qt.rect(0, 0, 0, 0)
+                test.editor.picture = picture
+            }
         }
 
         function test_R12_theEditorKeepsItsTextInsideAtTheSmallestWindow() {

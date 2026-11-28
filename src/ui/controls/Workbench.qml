@@ -21,6 +21,7 @@ Item {
     property bool islands: true
     property bool centerFace: true
     property int sidebarWidth: Theme.size.workbenchRight
+    property int canvasInset: 0
     property int leftSize: Theme.size.workbenchLeft
     property int bottomSize: Theme.size.workbenchBottom
     readonly property int gap: Theme.size.workbenchGap
@@ -33,9 +34,13 @@ Item {
         const right = gap + (sidebarWidth > 0 ? sidebarWidth + gap : 0)
         return Qt.rect(left, barHeight, Math.max(0, width - left - right), Math.max(0, height - barHeight - gap))
     }
-    readonly property rect canvasRect: Qt.rect(islandRect.x, islandRect.y, islandRect.width,
-                                               Math.max(0, islandRect.height - toolsRoom
-                                                        - (bottomOpen ? bottomSize + Theme.size.stroke : 0)))
+    readonly property rect canvasRect: {
+        const room = Math.max(0, islandRect.height - toolsRoom
+                              - (bottomOpen ? bottomSize + Theme.size.stroke : 0))
+        return Qt.rect(islandRect.x + canvasInset, islandRect.y + canvasInset,
+                       Math.max(0, islandRect.width - 2 * canvasInset),
+                       Math.max(0, room - 2 * canvasInset))
+    }
 
     component Island: GlassPanel {
         level: GlassPanel.Island

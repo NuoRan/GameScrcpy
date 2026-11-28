@@ -200,6 +200,7 @@ private:
     [[nodiscard]] int reservedBottom() const noexcept;
     [[nodiscard]] QRectF pictureInWindow() const;
     [[nodiscard]] QRectF pictureView() const;
+    [[nodiscard]] QRectF zoomView() const;
     [[nodiscard]] QRectF videoArea(const QRectF& view);
     [[nodiscard]] bool arranging() const noexcept { return m_editor != nullptr && !m_editor->trying(); }
     [[nodiscard]] bool unsaved() const;
@@ -219,6 +220,7 @@ private:
     void reportPhoneCursor();
     void reportPhoneHints();
     void updateHints();
+    void updatePictureCard();
     void updateCrosshair();
 
     QString m_serial;
@@ -250,6 +252,7 @@ private:
     int m_editLeft = 0;
     int m_editRight = 0;
     int m_editBottom = 0;
+    int m_editRadius = 0;
     QRect m_editRestore;
     qreal m_editAspect = 0;
     bool m_logicShown = false;

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.App
@@ -83,23 +84,34 @@ Window {
                                                                         root.width, root.height - titleBarItem.height
                                                                         - Theme.size.workbenchBar)
             readonly property rect pictureRect: {
-                if (!root.session.hasPicture || still.status !== Image.Ready)
-                    return body.area
-                return Qt.rect(body.area.x + (body.area.width - still.paintedWidth) / 2,
-                               body.area.y + (body.area.height - still.paintedHeight) / 2,
-                               still.paintedWidth, still.paintedHeight)
+                const area = body.area
+                const size = still.sourceSize
+                if (!root.session.hasPicture || still.status !== Image.Ready || size.width <= 0 || size.height <= 0)
+                    return area
+                const fit = Math.min(area.width / size.width, area.height / size.height)
+                return Qt.rect(area.x + (area.width - size.width * fit) / 2,
+                               area.y + (area.height - size.height * fit) / 2,
+                               size.width * fit, size.height * fit)
             }
 
             Item {
-                x: body.area.x
-                y: body.area.y
-                width: body.area.width
-                height: body.area.height
+                id: card
+
+                objectName: "alonePictureCard"
+                x: body.pictureRect.x
+                y: body.pictureRect.y
+                width: body.pictureRect.width
+                height: body.pictureRect.height
+                visible: root.session.hasPicture && still.status === Image.Ready
+                layer.enabled: visible
+                layer.effect: MultiEffect {
+                    maskEnabled: true
+                    maskSource: cardMask
+                }
 
                 Rectangle {
                     anchors.fill: parent
                     color: Theme.colors.videoBackdrop
-                    visible: root.session.hasPicture
                 }
 
                 Image {
@@ -109,8 +121,19 @@ Window {
                     source: root.session.picture
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true
-                    visible: root.session.hasPicture
                 }
+            }
+
+            Rectangle {
+                id: cardMask
+
+                x: card.x
+                y: card.y
+                width: card.width
+                height: card.height
+                radius: Theme.radius.pictureCard
+                layer.enabled: true
+                visible: false
             }
 
             Loader {

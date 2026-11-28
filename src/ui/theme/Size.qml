@@ -345,6 +345,7 @@ QtObject {
     final readonly property int workbenchBottom: 220
     final readonly property int canvasTools: 40
     final readonly property int workbenchGap: 8
+    final readonly property int pictureCardInset: 18
     final readonly property int bpFitMargin: 48
     final readonly property int bpBubbleIndent: 48
     final readonly property int fieldGlow: 3
