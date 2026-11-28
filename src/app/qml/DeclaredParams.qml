@@ -47,14 +47,14 @@ Column {
 
             Item {
                 width: parent.width
-                height: Math.max(paramTitle.implicitHeight, toggle.visible ? toggle.implicitHeight : 0)
+                height: Math.max(paramTitle.implicitHeight, entry.inline ? toggle.implicitHeight : 0)
 
                 Text {
                     id: paramTitle
 
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, parent.width - (toggle.visible ? toggle.width + Theme.space.md : 0)
-                                                   - (paramInfo.visible ? paramInfo.width + Theme.space.xs : 0))
+                    width: Math.min(implicitWidth, parent.width - (entry.inline ? toggle.width + Theme.space.md : 0)
+                                                   - ((entry.modelData.description ?? "") !== "" ? paramInfo.width + Theme.space.xs : 0))
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
                     text: entry.modelData.title ?? ""
