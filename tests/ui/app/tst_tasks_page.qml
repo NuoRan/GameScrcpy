@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import GameScrcpy.App
+import GameScrcpy.Theme
 
 Item {
     id: root
@@ -97,6 +98,24 @@ Item {
             menu.close()
             keyClick(Qt.Key_F10, Qt.ShiftModifier)
             tryVerify(() => menu.opened)
+        }
+
+        function test_R12_aTaskCardsKeyboardMenuOpensOnTheCardNotAtTheMouse() {
+            TaskLibrary.tasks = [{ id: "demo", name: "Demo task", schedule: "manual", phones: [] }]
+            const card = findChild(test.page, "taskCard")
+            verify(card !== null)
+            const menu = findChild(test.page, "taskMenu")
+            verify(menu !== null)
+            for (const key of [[Qt.Key_Menu, Qt.NoModifier], [Qt.Key_F10, Qt.ShiftModifier]]) {
+                card.forceActiveFocus()
+                keyClick(key[0], key[1])
+                tryVerify(() => menu.opened)
+                const at = menu.parent.mapToItem(card, menu.x, menu.y)
+                fuzzyCompare(at.x, Theme.space.sm, 1)
+                fuzzyCompare(at.y, Theme.space.sm, 1)
+                menu.close()
+                tryVerify(() => !menu.visible)
+            }
         }
 
         function test_R12_aRecentRunRowOpensItsRunsFromTheKeyboard() {

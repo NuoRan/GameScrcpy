@@ -109,6 +109,13 @@ Item {
         runsDialog.show(task.id, task.name)
     }
 
+    function openMenu(task: var, source: Item, at: point) {
+        page.chosen = task.id
+        cardMenu.task = task
+        const spot = source.mapToItem(page, at.x, at.y)
+        cardMenu.popup(page, spot.x, spot.y)
+    }
+
     function startExample(previewFirst: bool) {
         exampleDialog.start()
         if (previewFirst && exampleDialog.examples.length > 0)
@@ -349,9 +356,7 @@ Item {
                         if (event.key === Qt.Key_Menu
                                 || (event.key === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier)) {
                             event.accepted = true
-                            page.chosen = cardRow.modelData.id
-                            cardMenu.task = cardRow.modelData
-                            cardMenu.popup(cardRow)
+                            page.openMenu(cardRow.modelData, cardRow, Qt.point(Theme.space.sm, Theme.space.sm))
                         }
                     }
 
@@ -379,12 +384,7 @@ Item {
                             objectName: "taskCardMenu"
                             acceptedButtons: Qt.RightButton
                             gesturePolicy: TapHandler.ReleaseWithinBounds
-                            onTapped: eventPoint => {
-                                page.chosen = cardRow.modelData.id
-                                const spot = card.mapToItem(page, eventPoint.position.x, eventPoint.position.y)
-                                cardMenu.task = cardRow.modelData
-                                cardMenu.popup(page, spot.x, spot.y)
-                            }
+                            onTapped: eventPoint => page.openMenu(cardRow.modelData, card, eventPoint.position)
                         }
 
                         Item {
