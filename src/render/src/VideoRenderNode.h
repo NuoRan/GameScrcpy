@@ -45,6 +45,7 @@ public:
     void setSource(std::shared_ptr<FrameSlot> slot, bool frozen, const void* owner);
     void setBounds(const QRectF& bounds);
     void setCrop(const QRectF& crop);
+    void setCard(const QRectF& card, float radius);
     void setSharpness(float sharpness);
     void setFilters(std::vector<VideoFilter> filters);
     bool takeFilterStatus(std::vector<FilterStatus>& status);
@@ -125,6 +126,8 @@ private:
     QRectF m_bounds;
     QRectF m_drawnRect;
     QRectF m_crop{0.0, 0.0, 1.0, 1.0};
+    QRectF m_card;
+    float m_cardRadius = 0.0F;
     float m_sharpness = 0.0F;
     std::int64_t m_takenPtsUs = 0;
     std::int64_t m_takenReceivedUs = 0;

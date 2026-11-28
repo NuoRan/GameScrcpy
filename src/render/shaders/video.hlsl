@@ -11,12 +11,15 @@ cbuffer Parameters : register(b0)
     float4 extra;
     float4 sharpen;
     float4 crop;
+    float4 card;
+    float4 rounding;
 };
 
 struct Vertex
 {
     float4 position : SV_Position;
     float2 uv : TEXCOORD0;
+    float2 local : TEXCOORD1;
 };
 
 Vertex vsMain(uint id : SV_VertexID)
@@ -24,6 +27,7 @@ Vertex vsMain(uint id : SV_VertexID)
     Vertex vertex;
     vertex.position = corners[id];
     vertex.uv = (crop.xy + float2(id & 1, id >> 1) * crop.zw) * extra.yz;
+    vertex.local = float2(id & 1, id >> 1);
     return vertex;
 }
 
@@ -33,17 +37,33 @@ Vertex vsFullScreen(uint id : SV_VertexID)
     const float2 uv = float2((id << 1) & 2, id & 2);
     vertex.position = float4(uv * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
     vertex.uv = uv;
+    vertex.local = uv;
     return vertex;
 }
 
 SamplerState bilinear : register(s0);
+
+float cardAlpha(float2 across)
+{
+    if (rounding.y < 0.5) {
+        return 1.0;
+    }
+    const float2 at = (across - card.xy) * card.zw;
+    const float2 halfSize = card.zw * 0.5;
+    const float radius = min(rounding.x, min(halfSize.x, halfSize.y));
+    const float2 offset = abs(at - halfSize) - (halfSize - radius);
+    const float distance = length(max(offset, float2(0.0, 0.0))) + min(max(offset.x, offset.y), 0.0) - radius;
+    const float edge = max(fwidth(distance), 0.0001);
+    return 1.0 - smoothstep(-edge, edge, distance);
+}
 
 #if defined(COPY)
 Texture2D<float4> image : register(t0);
 
 float4 psCopy(Vertex input) : SV_Target
 {
-    return float4(image.Sample(bilinear, input.uv).rgb * extra.x, extra.x);
+    const float alpha = extra.x * cardAlpha(input.local);
+    return float4(image.Sample(bilinear, input.uv).rgb * alpha, alpha);
 }
 #else
 Texture2DArray<float> luma : register(t0);
@@ -223,6 +243,7 @@ float4 psMain(Vertex input) : SV_Target
     const float3 rgb = saturate(float3(dot(toRgb[0].xyz, yuv) + toRgb[0].w,
                                        dot(toRgb[1].xyz, yuv) + toRgb[1].w,
                                        dot(toRgb[2].xyz, yuv) + toRgb[2].w));
-    return float4(rgb * extra.x, extra.x);
+    const float alpha = extra.x * cardAlpha(input.local);
+    return float4(rgb * alpha, alpha);
 }
 #endif

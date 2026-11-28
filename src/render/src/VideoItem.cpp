@@ -31,6 +31,17 @@ void VideoItem::setCrop(const QRectF& crop)
     update();
 }
 
+void VideoItem::setCard(const QRectF& card, qreal radius)
+{
+    const qreal clamped = std::isnan(radius) ? 0.0 : std::max(0.0, radius);
+    if (card == m_card && clamped == m_cardRadius) {
+        return;
+    }
+    m_card = card;
+    m_cardRadius = clamped;
+    update();
+}
+
 VideoItem::VideoItem(QQuickItem* parent) : QQuickItem(parent)
 {
     setFlag(ItemHasContents, true);
@@ -174,6 +185,7 @@ QSGNode* VideoItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*)
     }
     node->setBounds(boundingRect());
     node->setCrop(m_crop);
+    node->setCard(m_card, static_cast<float>(m_cardRadius));
     node->setSharpness(static_cast<float>(m_sharpness));
     node->markDirty(QSGNode::DirtyMaterial);
     return node;

@@ -33,6 +33,9 @@ public:
     [[nodiscard]] QSize fullFrameSize() const { return m_frameSize; }
     [[nodiscard]] QRectF crop() const { return m_crop; }
     void setCrop(const QRectF& crop);
+    [[nodiscard]] QRectF card() const { return m_card; }
+    [[nodiscard]] qreal cardRadius() const { return m_cardRadius; }
+    void setCard(const QRectF& card, qreal radius);
     [[nodiscard]] qreal sharpness() const { return m_sharpness; }
     void setSharpness(qreal sharpness);
     [[nodiscard]] bool frozen() const { return m_frozen; }
@@ -75,6 +78,8 @@ private:
     QString m_pictureProblem;
     QMetaObject::Connection m_screenWatch;
     QRectF m_crop{0.0, 0.0, 1.0, 1.0};
+    QRectF m_card;
+    qreal m_cardRadius = 0;
 };
 
 }
