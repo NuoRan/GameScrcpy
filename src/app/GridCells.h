@@ -75,6 +75,7 @@ public:
     void layout(const QRectF& area, const Metrics& metrics);
     [[nodiscard]] QSize windowSize(QSize workArea, double top, const Metrics& metrics, double heightShare) const;
     [[nodiscard]] Press press(QPointF at, Qt::MouseButton button, bool doubleClick);
+    [[nodiscard]] Press release(QPointF at);
 
 private:
     struct FirstPress {
