@@ -601,6 +601,7 @@ if(GS_BUILD_APP)
             unit/app/InputControllerTests.cpp
             unit/app/InputHostTests.cpp
             unit/app/InputReadGrantsTests.cpp
+            unit/app/PopupWatchTests.cpp
             unit/app/JsSequenceTests.cpp
             unit/app/JsonFileTests.cpp
             unit/app/KeyHintModelTests.cpp
@@ -778,6 +779,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/ControlChannel.h"
             "${PROJECT_SOURCE_DIR}/src/app/PointerMerge.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/PointerMerge.h"
+            "${PROJECT_SOURCE_DIR}/src/app/PopupWatch.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/PopupWatch.h"
             "${PROJECT_SOURCE_DIR}/src/app/CrashReport.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/Declarations.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/CrashReport.h"

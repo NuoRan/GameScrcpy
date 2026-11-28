@@ -382,6 +382,7 @@ qt_add_qml_module(GameScrcpy
         HidTouchscreen.h
         InputController.cpp
         InputController.h
+        InputFocus.h
         InputHost.cpp
         InputHost.h
         InputReadGrants.cpp
@@ -469,6 +470,8 @@ qt_add_qml_module(GameScrcpy
         PictureZoom.h
         PointerMerge.cpp
         PointerMerge.h
+        PopupWatch.cpp
+        PopupWatch.h
         ProfileApply.h
         ProfileEditor.cpp
         ProfileEditor.h
