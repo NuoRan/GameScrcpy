@@ -107,6 +107,23 @@ Item {
             tryVerify(() => !menu.opened)
         }
 
+        function test_R12_searchingForNoProfileSaysSoAndClearsInOneClick() {
+            test.twoCards()
+            const search = findChild(test.page, "profilesSearch")
+            verify(search !== null)
+            const noMatches = findChild(test.page, "noMatches")
+            verify(noMatches !== null)
+            compare(noMatches.visible, false)
+            search.text = "zzz"
+            tryVerify(() => noMatches.visible)
+            compare(findChild(noMatches, "noMatchesText").text, "No profile matches “zzz”.")
+            const clear = findChild(noMatches, "clearSearch")
+            verify(clear !== null && clear.visible)
+            mouseClick(clear)
+            compare(search.text, "")
+            tryVerify(() => !noMatches.visible)
+        }
+
         function test_R12_aFailedDeletionIsExplainedOnItsOwnCard() {
             ProfileLibrary.entries = [
                 { id: "racing", name: "Racing", app: "", error: "", controls: 3, readOnly: false, userEdits: 0, origin: "mine", modified: new Date() },

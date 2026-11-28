@@ -717,6 +717,7 @@ Item {
             SearchField {
                 id: search
 
+                objectName: "profilesSearch"
                 width: Theme.size.profileSearch
                 dense: true
                 placeholderText: qsTr("Search profiles or games")
@@ -856,18 +857,6 @@ Item {
 
             width: content.width
             spacing: Theme.space.md
-
-            Text {
-                visible: page.shown.length === 0 && page.filter !== "deleted"
-                width: parent.width
-                topPadding: Theme.space.x3
-                horizontalAlignment: Text.AlignHCenter
-                textFormat: Text.PlainText
-                text: page.query !== "" ? qsTr("No profile matches “%1”.").arg(search.text.trim())
-                                        : qsTr("No profile here.")
-                color: Theme.colors.textSecondary
-                font: Theme.type.body.font
-            }
 
             Column {
                 objectName: "recentlyDeleted"
@@ -1266,6 +1255,38 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    Column {
+        objectName: "noMatches"
+        visible: page.profiles.length > 0 && page.shown.length === 0 && page.filter !== "deleted"
+        width: content.width
+        anchors.horizontalCenter: content.horizontalCenter
+        anchors.top: content.top
+        anchors.topMargin: Theme.space.x3
+        spacing: Theme.space.sm
+
+        Text {
+            objectName: "noMatchesText"
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            textFormat: Text.PlainText
+            text: page.query !== "" ? qsTr("No profile matches “%1”.").arg(search.text.trim())
+                                    : qsTr("No profile here.")
+            color: Theme.colors.textSecondary
+            font: Theme.type.body.font
+        }
+
+        Button {
+            objectName: "clearSearch"
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: page.query !== ""
+            tiny: true
+            tone: "ghost"
+            iconName: "x"
+            text: qsTr("Clear search")
+            onClicked: search.wipe()
         }
     }
 
