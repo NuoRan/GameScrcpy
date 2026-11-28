@@ -73,5 +73,30 @@ Item {
             compare(next.getMinutes(), 0)
             compare(test.page.midnight(rollover), rollover)
         }
+
+        function test_R12_aTaskCardIsChosenFromTheKeyboard() {
+            TaskLibrary.tasks = [{ id: "demo", name: "Demo task", schedule: "manual", phones: [] }]
+            const card = findChild(test.page, "taskCard")
+            verify(card !== null)
+            verify(card.activeFocusOnTab)
+            card.forceActiveFocus()
+            compare(test.page.chosen, "")
+            keyClick(Qt.Key_Space)
+            compare(test.page.chosen, "demo")
+        }
+
+        function test_R12_aTaskCardsMenuOpensFromTheKeyboard() {
+            TaskLibrary.tasks = [{ id: "demo", name: "Demo task", schedule: "manual", phones: [] }]
+            const card = findChild(test.page, "taskCard")
+            verify(card !== null)
+            card.forceActiveFocus()
+            const menu = findChild(test.page, "taskMenu")
+            verify(menu !== null)
+            keyClick(Qt.Key_Menu)
+            tryVerify(() => menu.opened)
+            menu.close()
+            keyClick(Qt.Key_F10, Qt.ShiftModifier)
+            tryVerify(() => menu.opened)
+        }
     }
 }
