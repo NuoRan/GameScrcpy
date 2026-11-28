@@ -1735,15 +1735,15 @@ Item {
                         id: autostartRow
 
                         readonly property var autostart: AppSettings.autostartState
-                        readonly property bool blocked: autostart.windows === "disabled"
-                        readonly property bool starting: autostart.entry === "thisProgram" && !blocked
+                        readonly property bool turnedOff: autostart.windows === "disabled"
+                        readonly property bool starting: autostart.entry === "thisProgram" && !turnedOff
 
                         objectName: "startAtLogonRow"
                         width: parent ? parent.width : implicitWidth
                         visible: !SettingsCatalog.searching && SettingsCatalog.device === ""
                         title: qsTr("Start GameScrcpy when you sign in to Windows")
                         description: qsTr("Opens in the notification area, without the main window. Windows keeps this entry; GameScrcpy only follows it when the program folder moves.")
-                        note: autostartRow.blocked ? qsTr("Turned off in the startup apps of Windows")
+                        note: autostartRow.turnedOff ? qsTr("Turned off in the startup apps of Windows")
                               : autostart.entry === "anotherProgram" ? qsTr("Another copy starts at sign-in: %1").arg(autostart.program ?? "")
                               : autostart.entry === "unreadable" ? qsTr("The startup entry of Windows could not be read") : ""
 
@@ -1753,7 +1753,7 @@ Item {
                             Button {
                                 objectName: "openStartupApps"
                                 anchors.verticalCenter: parent.verticalCenter
-                                visible: autostartRow.blocked
+                                visible: autostartRow.turnedOff
                                 tiny: true
                                 tone: "ghost"
                                 iconName: "external-link"
@@ -1767,7 +1767,7 @@ Item {
                                 objectName: "startAtLogonSwitch"
                                 anchors.verticalCenter: parent.verticalCenter
                                 checked: autostartRow.starting
-                                enabled: !autostartRow.blocked
+                                enabled: !autostartRow.turnedOff
                                 Accessible.name: autostartRow.title
                                 onToggled: on => {
                                     const done = AppSettings.setStartAtLogon(on)
