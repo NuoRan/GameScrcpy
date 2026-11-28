@@ -126,6 +126,24 @@ Item {
             tryVerify(() => !dialog.visible)
         }
 
+        function test_R12_theNewTaskBodyIsAsTallAsWhatItShows() {
+            const dialog = taskLoader.item
+            dialog.start()
+            tryVerify(() => dialog.opened)
+            const body = findChild(dialog.contentItem, "taskExampleBody")
+            verify(body !== null)
+            const name = findChild(dialog.contentItem, "newTaskName")
+            tryVerify(() => body.implicitHeight > name.height)
+            verify(dialog.implicitContentHeight >= body.implicitHeight)
+            const look = findChild(dialog.contentItem, "taskExampleLook")
+            look.clicked()
+            const preview = findChild(dialog.contentItem, "taskExamplePreview")
+            tryVerify(() => preview.implicitHeight > 0)
+            tryCompare(dialog, "implicitContentHeight", body.implicitHeight)
+            verify(dialog.availableHeight >= preview.implicitHeight)
+            dialog.close()
+        }
+
         function test_R10_returnCopiesTheExampleUnderTheKeyboard() {
             const dialog = taskLoader.item
             dialog.start()

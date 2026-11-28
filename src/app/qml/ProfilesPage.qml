@@ -518,8 +518,8 @@ Item {
 
         Item {
             width: parent.width
-            height: inUseBar.visible ? inUseBar.height + Theme.space.lg : 0
-            visible: inUseBar.visible
+            height: visible ? inUseBar.height + Theme.space.lg : 0
+            visible: page.mirrors.length > 0
 
             Card {
                 id: inUseBar
@@ -527,7 +527,6 @@ Item {
                 objectName: "profilesInUse"
                 y: Theme.space.lg
                 width: parent.width
-                visible: page.mirrors.length > 0
                 topPadding: Theme.space.xxs
                 bottomPadding: Theme.space.xxs
                 leftPadding: Theme.space.md + Theme.space.xxs
@@ -928,7 +927,7 @@ Item {
 
                         Item {
                             width: gone.availableWidth
-                            height: Theme.size.deletedThumbHeight
+                            implicitHeight: Theme.size.deletedThumbHeight
 
                             Rectangle {
                                 id: goneThumb

@@ -792,7 +792,7 @@ Item {
 
                         Item {
                             width: updateCard.availableWidth
-                            height: Math.max(updateTile.height, updateText.implicitHeight)
+                            implicitHeight: Math.max(updateTile.height, updateText.implicitHeight)
 
                             Tile {
                                 id: updateTile

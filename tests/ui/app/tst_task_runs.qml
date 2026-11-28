@@ -51,5 +51,17 @@ Item {
             dialog.close()
             tryVerify(() => !dialog.visible)
         }
+
+        function test_R12_theBodyIsAsTallAsTheRunsItLists() {
+            const dialog = loader.item
+            dialog.show("task", "Task")
+            tryVerify(() => dialog.opened)
+            const list = findChild(dialog.contentItem, "taskRunList")
+            tryVerify(() => list.height > 0)
+            verify(dialog.implicitContentHeight >= list.height)
+            verify(dialog.availableHeight >= list.height)
+            dialog.close()
+            tryVerify(() => !dialog.visible)
+        }
     }
 }

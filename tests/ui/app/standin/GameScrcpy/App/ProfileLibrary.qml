@@ -7,6 +7,11 @@ QtObject {
     property var allTemplates: []
     property var calls: []
     property var usage: ({})
+    property var stats: ({})
+
+    function lastWriteBusy() {
+        return false
+    }
 
     function templates() {
         return allTemplates
