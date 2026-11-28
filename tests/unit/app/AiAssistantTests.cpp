@@ -402,7 +402,7 @@ TEST_CASE("R12: without an address the assistant asks for it and sends nothing")
 
     assistant.fetchModels();
     CHECK(assistant.modelsState() == u"failed");
-    CHECK(assistant.modelsProblem() == u"Add the address. Check it above."_s);
+    CHECK(assistant.modelsProblem() == u"Add the address above."_s);
     CHECK(assistant.models().isEmpty());
 
     REQUIRE(setup.settings.setValue(u"assistant.openai.address"_s, u"   "_s));

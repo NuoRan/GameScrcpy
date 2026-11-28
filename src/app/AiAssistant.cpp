@@ -612,7 +612,7 @@ void AiAssistant::fetchModels()
     if (toQString(endpoint.address).trimmed().isEmpty()) {
         m_models.clear();
         m_modelsState = u"failed"_s;
-        m_modelsProblem = QCoreApplication::translate("AiAssistant", "Add the address. Check it above.");
+        m_modelsProblem = QCoreApplication::translate("AiAssistant", "Add the address above.");
         emit modelsChanged();
         return;
     }
