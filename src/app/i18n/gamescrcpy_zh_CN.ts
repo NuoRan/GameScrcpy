@@ -5288,6 +5288,10 @@
         <translation>主页</translation>
     </message>
     <message>
+        <source>%1 · Default logic</source>
+        <translation>%1 · 默认逻辑</translation>
+    </message>
+    <message>
         <source>Line %1 of the code has a syntax error: %2. Fix it to draw the blueprint.</source>
         <translation>代码第 %1 行有语法错误：%2。改好了才能画成蓝图。</translation>
     </message>
@@ -5622,10 +5626,6 @@
     <message>
         <source>Select By</source>
         <translation>选择依据</translation>
-    </message>
-    <message>
-        <source>Default logic</source>
-        <translation>默认逻辑</translation>
     </message>
     <message>
         <source>This block only works in a task</source>
@@ -10741,12 +10741,8 @@
         <translation>连接方式</translation>
     </message>
     <message>
-        <source>Now over wireless debugging</source>
-        <translation>当前通过无线调试连接</translation>
-    </message>
-    <message>
-        <source>Now over USB</source>
-        <translation>当前通过 USB 连接</translation>
+        <source>Now over %1</source>
+        <translation>当前经由 %1</translation>
     </message>
     <message>
         <source>adb tunnel</source>
@@ -11757,6 +11753,10 @@
         <translation>崩溃报告 %1</translation>
     </message>
     <message>
+        <source>Version %1 is moved to Recently deleted. You can put it back from there, and its settings and data come back with it.</source>
+        <translation>版本 %1 已移到“最近删除”，可以在那里放回，它的设置与数据会一起回来。</translation>
+    </message>
+    <message>
         <source>Extensions add to GameScrcpy: new components, picture filters, themes, hardware such as a touch box, side panels, and new blocks for profiles and logic.</source>
         <translation>扩展给 GameScrcpy 增加功能：新的组件、画面滤镜、主题、触控盒这样的硬件、侧边面板，以及方案和逻辑里用的新方块。</translation>
     </message>
@@ -11927,10 +11927,6 @@
     <message>
         <source>This copy of version %1 is deleted from this computer. The built-in version stays.</source>
         <translation>将从这台电脑删除版本 %1 的这份副本，内置版本保留。</translation>
-    </message>
-    <message>
-        <source>Version %1 is deleted from this computer. To use it again, install its .gsext package.</source>
-        <translation>将从这台电脑上删除版本 %1。如需再次使用，请重新安装它的 .gsext 扩展包。</translation>
     </message>
     <message>
         <source>Profiles</source>
@@ -16671,14 +16667,6 @@
         <translation>编译蓝图</translation>
     </message>
     <message>
-        <source>Connecting to %1</source>
-        <translation>正在连接 %1</translation>
-    </message>
-    <message>
-        <source>Connecting to the phone</source>
-        <translation>连接手机</translation>
-    </message>
-    <message>
         <source>Opening “%1”</source>
         <translation>正在打开“%1”</translation>
     </message>
@@ -18942,8 +18930,24 @@
         <translation>这个方案无法使用。</translation>
     </message>
     <message>
+        <source>The profile could not be saved as a copy.</source>
+        <translation>无法把方案另存为副本。</translation>
+    </message>
+    <message>
+        <source>Type a name for the copy first.</source>
+        <translation>请先给副本起个名字。</translation>
+    </message>
+    <message>
+        <source>Another program is using the profile file, so the copy could not be made.</source>
+        <translation>另一个程序正在使用方案文件，无法另存副本。</translation>
+    </message>
+    <message>
         <source>This profile&apos;s logic was not moved to one file per component</source>
         <translation>这个方案的逻辑没有迁移成每个组件一个文件</translation>
+    </message>
+    <message>
+        <source>This profile&apos;s logic cannot be moved to one file per component: %1</source>
+        <translation>这个方案的逻辑无法拆成每个组件一个文件：%1</translation>
     </message>
     <message>
         <source>The profile&apos;s old logic files could not all be put back</source>
@@ -19218,8 +19222,16 @@
         <translation>“最近删除”里的项目不能再次删除</translation>
     </message>
     <message>
+        <source>A part of this item has a name the trash cannot keep</source>
+        <translation>这一项里有一部分的名字无法放进最近删除</translation>
+    </message>
+    <message>
         <source>“%1” could not be put in Recently deleted</source>
         <translation>“%1”没能放进“最近删除”</translation>
+    </message>
+    <message>
+        <source>“%1” was not removed: what already went to Recently deleted stays there, where it can be restored</source>
+        <translation>“%1”没有删掉：已经移到“最近删除”的部分留在那里，可以放回</translation>
     </message>
     <message>
         <source>This item is no longer in Recently deleted</source>
@@ -19230,12 +19242,28 @@
         <translation>“%1”没能恢复</translation>
     </message>
     <message>
+        <source>“%1” was not put back; %2 stays in Recently deleted</source>
+        <translation>“%1”没有放回；%2 仍在“最近删除”里</translation>
+    </message>
+    <message>
+        <source>“%1” came back without %2, which stays in Recently deleted</source>
+        <translation>“%1”已放回，但 %2 没有回来，仍在“最近删除”里</translation>
+    </message>
+    <message>
         <source>Recently deleted could not be emptied</source>
         <translation>“最近删除”没能清空</translation>
     </message>
     <message>
         <source>Some of the old runs could not be kept as run records</source>
         <translation>有些以前的运行没能保留为运行记录</translation>
+    </message>
+    <message>
+        <source>“%1” came back, but its record could not be updated, so its step pictures may not show after a restart</source>
+        <translation>“%1”已放回，但它的记录没能更新，重启后步骤图片可能不显示</translation>
+    </message>
+    <message>
+        <source>“%1” came back, but %2 did not come back with it</source>
+        <translation>“%1”已放回，但 %2 没有一起回来</translation>
     </message>
     <message>
         <source>This Windows cannot look for phones over mDNS, so phones on the network are found only by their address</source>
@@ -19500,6 +19528,486 @@
     <message>
         <source>An argument of a vision call is not valid: the engine id, kind, language or params</source>
         <translation>识图调用的参数无效：引擎 id、种类、语言或参数不对</translation>
+    </message>
+    <message>
+        <source>The manifest or one of its lists is larger than an extension may be</source>
+        <translation>清单或其中的某个列表超出了扩展允许的大小</translation>
+    </message>
+    <message>
+        <source>The manifest is not valid JSON</source>
+        <translation>清单不是有效的 JSON</translation>
+    </message>
+    <message>
+        <source>The manifest is not a JSON object</source>
+        <translation>清单不是 JSON 对象</translation>
+    </message>
+    <message>
+        <source>The manifest is missing a field it needs</source>
+        <translation>清单缺少必需的字段</translation>
+    </message>
+    <message>
+        <source>A field of the manifest has the wrong type</source>
+        <translation>清单里有字段的类型不对</translation>
+    </message>
+    <message>
+        <source>The manifest has a field GameScrcpy does not know</source>
+        <translation>清单里有 GameScrcpy 不认识的字段</translation>
+    </message>
+    <message>
+        <source>A text in the manifest is longer than it may be</source>
+        <translation>清单里有文字超出了允许的长度</translation>
+    </message>
+    <message>
+        <source>A list in the manifest has more items than it may</source>
+        <translation>清单里有列表的项数超出了允许的数量</translation>
+    </message>
+    <message>
+        <source>A number in the manifest is outside the range it may take</source>
+        <translation>清单里有数字超出了允许的范围</translation>
+    </message>
+    <message>
+        <source>The manifest uses the same name or key twice</source>
+        <translation>清单里有名字或键重复了</translation>
+    </message>
+    <message>
+        <source>The manifest&apos;s schema version is not one this GameScrcpy reads</source>
+        <translation>这个 GameScrcpy 读不了清单的格式版本</translation>
+    </message>
+    <message>
+        <source>The id is not written as author.name</source>
+        <translation>id 没有写成 作者.名称 的形式</translation>
+    </message>
+    <message>
+        <source>The id starts with gamescrcpy., which only official extensions may use</source>
+        <translation>id 以 gamescrcpy. 开头，只有官方扩展可以用</translation>
+    </message>
+    <message>
+        <source>The version is not written as MAJOR.MINOR.PATCH</source>
+        <translation>版本号没有写成 主版本.次版本.修订号 的形式</translation>
+    </message>
+    <message>
+        <source>A version range is not written the way GameScrcpy reads it</source>
+        <translation>有版本范围的写法 GameScrcpy 读不了</translation>
+    </message>
+    <message>
+        <source>An address is not an https:// address</source>
+        <translation>有地址不是 https:// 地址</translation>
+    </message>
+    <message>
+        <source>A path is not a relative path inside the package</source>
+        <translation>有路径不是包内的相对路径</translation>
+    </message>
+    <message>
+        <source>The extension asks for a kind of contribution GameScrcpy does not offer</source>
+        <translation>扩展要提供的某类内容 GameScrcpy 不支持</translation>
+    </message>
+    <message>
+        <source>A contribution is not declared under requires</source>
+        <translation>有提供的内容没有在 requires 里声明</translation>
+    </message>
+    <message>
+        <source>A picture filter does not point at an .hlsl shader inside the package</source>
+        <translation>有画面滤镜没有指向包内的 .hlsl 着色器</translation>
+    </message>
+    <message>
+        <source>A line of a picture filter&apos;s shader is not written the way GameScrcpy reads it</source>
+        <translation>画面滤镜着色器里有一行的写法 GameScrcpy 读不了</translation>
+    </message>
+    <message>
+        <source>A picture filter&apos;s shader does not define a pass the manifest names</source>
+        <translation>画面滤镜的着色器里没有清单提到的某个通道</translation>
+    </message>
+    <message>
+        <source>A picture filter uses a name that belongs to GameScrcpy</source>
+        <translation>有画面滤镜用了 GameScrcpy 自己的名字</translation>
+    </message>
+    <message>
+        <source>A theme color uses a name GameScrcpy does not have</source>
+        <translation>有主题颜色用了 GameScrcpy 没有的名字</translation>
+    </message>
+    <message>
+        <source>A theme color is not written as #RRGGBB or #AARRGGBB</source>
+        <translation>有主题颜色没有写成 #RRGGBB 或 #AARRGGBB</translation>
+    </message>
+    <message>
+        <source>A setting&apos;s key starts with something other than a letter</source>
+        <translation>有设置项的键不是以字母开头</translation>
+    </message>
+    <message>
+        <source>A setting that offers choices lists none</source>
+        <translation>有提供选项的设置项一个选项也没列</translation>
+    </message>
+    <message>
+        <source>A setting&apos;s smallest value is above its largest, or its step is zero</source>
+        <translation>有设置项的最小值大于最大值，或者步长是零</translation>
+    </message>
+    <message>
+        <source>A setting&apos;s default is not one of its values</source>
+        <translation>有设置项的默认值不在它的取值里</translation>
+    </message>
+    <message>
+        <source>A setting has a field that does not apply to its type</source>
+        <translation>有设置项带了不适用于它的类型的字段</translation>
+    </message>
+    <message>
+        <source>The manifest asks for a permission GameScrcpy does not have</source>
+        <translation>清单申请了 GameScrcpy 没有的权限</translation>
+    </message>
+    <message>
+        <source>The manifest asks for a permission that is never granted to extensions</source>
+        <translation>清单申请了从不授予扩展的权限</translation>
+    </message>
+    <message>
+        <source>A permission does not say why the extension needs it</source>
+        <translation>有权限没有说明扩展为什么需要它</translation>
+    </message>
+    <message>
+        <source>The extension asks for permissions but brings no code</source>
+        <translation>扩展申请了权限，却没有带代码</translation>
+    </message>
+    <message>
+        <source>A network permission does not say which hosts the extension talks to</source>
+        <translation>有网络权限没有说明扩展要连哪些主机</translation>
+    </message>
+    <message>
+        <source>A host is not written as a domain name</source>
+        <translation>有主机没有写成域名</translation>
+    </message>
+    <message>
+        <source>A network permission lets the extension talk to any host</source>
+        <translation>有网络权限允许扩展连接任何主机</translation>
+    </message>
+    <message>
+        <source>A folder permission does not name the folders the extension uses</source>
+        <translation>有文件夹权限没有写明扩展用哪些文件夹</translation>
+    </message>
+    <message>
+        <source>A permission has a field that does not apply to it</source>
+        <translation>有权限带了不适用于它的字段</translation>
+    </message>
+    <message>
+        <source>The extension needs another one that is not installed</source>
+        <translation>扩展依赖的另一个扩展没有安装</translation>
+    </message>
+    <message>
+        <source>No installed version of a dependency satisfies the version range</source>
+        <translation>依赖的已装版本都不在要求的版本范围内</translation>
+    </message>
+    <message>
+        <source>Extensions need versions of a dependency that cannot all be installed</source>
+        <translation>几个扩展需要的依赖版本无法同时安装</translation>
+    </message>
+    <message>
+        <source>Extensions depend on each other in a loop</source>
+        <translation>扩展之间循环依赖</translation>
+    </message>
+    <message>
+        <source>Which version of a dependency is picked keeps changing between extensions</source>
+        <translation>依赖选哪个版本在扩展之间来回变</translation>
+    </message>
+    <message>
+        <source>An optional dependency is not installed</source>
+        <translation>有可选依赖没有安装</translation>
+    </message>
+    <message>
+        <source>This GameScrcpy does not offer a contribution the extension needs</source>
+        <translation>这个 GameScrcpy 不支持扩展需要的某类内容</translation>
+    </message>
+    <message>
+        <source>This GameScrcpy offers other interface versions than the extension asks for</source>
+        <translation>这个 GameScrcpy 提供的接口版本与扩展要求的不同</translation>
+    </message>
+    <message>
+        <source>The extension was made for an older GameScrcpy than this one</source>
+        <translation>扩展是为更早版本的 GameScrcpy 做的</translation>
+    </message>
+    <message>
+        <source>The file is not a readable extension package</source>
+        <translation>这个文件不是可读的扩展包</translation>
+    </message>
+    <message>
+        <source>The package holds more files than an extension may</source>
+        <translation>包里的文件数超出了扩展允许的数量</translation>
+    </message>
+    <message>
+        <source>A file in the package is larger than an extension may hold</source>
+        <translation>包里有文件超出了扩展允许的大小</translation>
+    </message>
+    <message>
+        <source>The package is larger than an extension may be</source>
+        <translation>包超出了扩展允许的大小</translation>
+    </message>
+    <message>
+        <source>A path in the package would lead outside the extension&apos;s folder</source>
+        <translation>包里有路径会指到扩展文件夹外面</translation>
+    </message>
+    <message>
+        <source>The package holds a link, which an extension may not have</source>
+        <translation>包里有链接，扩展不允许带链接</translation>
+    </message>
+    <message>
+        <source>The package is encrypted</source>
+        <translation>包是加密的</translation>
+    </message>
+    <message>
+        <source>Two files in the package differ only in capital letters</source>
+        <translation>包里有两个文件只差大小写</translation>
+    </message>
+    <message>
+        <source>A file in the package cannot be read</source>
+        <translation>包里有文件读不了</translation>
+    </message>
+    <message>
+        <source>The package cannot be written</source>
+        <translation>无法写出这个包</translation>
+    </message>
+    <message>
+        <source>The package holds no manifest.json</source>
+        <translation>包里没有 manifest.json</translation>
+    </message>
+    <message>
+        <source>A file the manifest names is not in the package</source>
+        <translation>清单提到的某个文件不在包里</translation>
+    </message>
+    <message>
+        <source>A picture filter&apos;s shader and its manifest setting do not agree</source>
+        <translation>画面滤镜的着色器与清单里的设置对不上</translation>
+    </message>
+    <message>
+        <source>The installed files do not match what the install recorded</source>
+        <translation>已装的文件与安装时的记录对不上</translation>
+    </message>
+    <message>
+        <source>A picture a filter uses cannot be read</source>
+        <translation>滤镜用到的某张图片读不了</translation>
+    </message>
+    <message>
+        <source>A picture filter&apos;s shader could not be compiled</source>
+        <translation>画面滤镜的着色器无法编译</translation>
+    </message>
+    <message>
+        <source>It asks for more permissions than before, so it stays off until you turn it on</source>
+        <translation>它申请的权限比以前多，在你打开之前保持关闭</translation>
+    </message>
+    <message>
+        <source>The bundle holds no bundle.json</source>
+        <translation>合集里没有 bundle.json</translation>
+    </message>
+    <message>
+        <source>An extension the bundle lists is not in it</source>
+        <translation>合集列出的某个扩展不在里面</translation>
+    </message>
+    <message>
+        <source>An extension in the bundle is not the version the bundle lists</source>
+        <translation>合集里有扩展的版本与列出的不同</translation>
+    </message>
+    <message>
+        <source>The bundle needs a version of GameScrcpy this one does not come with</source>
+        <translation>合集需要的 GameScrcpy 版本与这个不同</translation>
+    </message>
+    <message>
+        <source>The name of the profile the extension brings cannot be used</source>
+        <translation>扩展带来的方案名字不能用</translation>
+    </message>
+    <message>
+        <source>A profile the extension brings names no app it fits</source>
+        <translation>扩展带来的方案没有写明适用于哪个应用</translation>
+    </message>
+    <message>
+        <source>A profile the extension brings cannot be read</source>
+        <translation>扩展带来的方案读不了</translation>
+    </message>
+    <message>
+        <source>A profile change the extension brings cannot be read</source>
+        <translation>扩展带来的方案改动读不了</translation>
+    </message>
+    <message>
+        <source>A profile change the extension brings names controls that are not there</source>
+        <translation>扩展带来的方案改动提到了不存在的控件</translation>
+    </message>
+    <message>
+        <source>The native code is not a Windows DLL for this computer</source>
+        <translation>原生代码不是适用于这台电脑的 Windows DLL</translation>
+    </message>
+    <message>
+        <source>A name the native code declares cannot be used</source>
+        <translation>原生代码声明的某个名字不能用</translation>
+    </message>
+    <message>
+        <source>A native node declares a value type GameScrcpy does not have</source>
+        <translation>有原生节点声明了 GameScrcpy 没有的值类型</translation>
+    </message>
+    <message>
+        <source>The native code uses a permission its manifest does not declare</source>
+        <translation>原生代码用了清单里没有声明的权限</translation>
+    </message>
+    <message>
+        <source>The native code could not be loaded</source>
+        <translation>原生代码无法加载</translation>
+    </message>
+    <message>
+        <source>The native code belongs to another extension or version</source>
+        <translation>原生代码属于别的扩展或版本</translation>
+    </message>
+    <message>
+        <source>The native code stopped with a crash</source>
+        <translation>原生代码崩溃停止了</translation>
+    </message>
+    <message>
+        <source>The author&apos;s signing key cannot be read</source>
+        <translation>作者的签名密钥读不了</translation>
+    </message>
+    <message>
+        <source>The native code was refused for your safety</source>
+        <translation>为了你的安全，原生代码被拒绝了</translation>
+    </message>
+    <message>
+        <source>A script&apos;s name cannot be used</source>
+        <translation>有脚本的名字不能用</translation>
+    </message>
+    <message>
+        <source>A script&apos;s entry file is not a .ts or .js file inside the package</source>
+        <translation>有脚本的入口文件不是包内的 .ts 或 .js 文件</translation>
+    </message>
+    <message>
+        <source>A panel&apos;s name cannot be used</source>
+        <translation>有面板的名字不能用</translation>
+    </message>
+    <message>
+        <source>A native node&apos;s parameter cannot be used</source>
+        <translation>有原生节点的参数不能用</translation>
+    </message>
+    <message>
+        <source>A native node declares a parameter it never reads</source>
+        <translation>有原生节点声明了从不读取的参数</translation>
+    </message>
+    <message>
+        <source>A native node names a target GameScrcpy does not have</source>
+        <translation>有原生节点提到了 GameScrcpy 没有的目标</translation>
+    </message>
+    <message>
+        <source>The native code did not finish starting</source>
+        <translation>原生代码没有启动完</translation>
+    </message>
+    <message>
+        <source>A tour points at a place GameScrcpy does not have</source>
+        <translation>有导览指向 GameScrcpy 里没有的位置</translation>
+    </message>
+    <message>
+        <source>The speech engine the extension names is not installed</source>
+        <translation>扩展提到的语音引擎没有安装</translation>
+    </message>
+    <message>
+        <source>A name of the devices the extension adds cannot be used</source>
+        <translation>扩展添加的设备里有名字不能用</translation>
+    </message>
+    <message>
+        <source>A service&apos;s schema cannot be read</source>
+        <translation>有服务的结构定义读不了</translation>
+    </message>
+    <message>
+        <source>A service names an extension it does not depend on</source>
+        <translation>有服务提到了它不依赖的扩展</translation>
+    </message>
+    <message>
+        <source>The native code is built for a kind of processor GameScrcpy does not know</source>
+        <translation>原生代码是为 GameScrcpy 不认识的处理器构建的</translation>
+    </message>
+    <message>
+        <source>The extension has no native code for this computer</source>
+        <translation>扩展没有适用于这台电脑的原生代码</translation>
+    </message>
+    <message>
+        <source>The native code is built for another kind of processor</source>
+        <translation>原生代码是为别的处理器构建的</translation>
+    </message>
+    <message>
+        <source>The native code declares an entry point it does not have</source>
+        <translation>原生代码声明了它没有的入口</translation>
+    </message>
+    <message>
+        <source>The author&apos;s signature does not match the files</source>
+        <translation>作者的签名与文件对不上</translation>
+    </message>
+    <message>
+        <source>This copy is not signed although the installed one is</source>
+        <translation>已装的版本有签名，这一份却没有</translation>
+    </message>
+    <message>
+        <source>The update is signed with a different key than the installed version</source>
+        <translation>更新用的签名密钥与已装版本的不同</translation>
+    </message>
+    <message>
+        <source>The signing key does not belong to the id this package carries</source>
+        <translation>签名密钥不属于这个包的 id</translation>
+    </message>
+    <message>
+        <source>The extension brings a command that cannot be run</source>
+        <translation>扩展带来的某个命令无法运行</translation>
+    </message>
+    <message>
+        <source>The extension brings a converter that cannot be read</source>
+        <translation>扩展带来的某个转换器读不了</translation>
+    </message>
+    <message>
+        <source>The AI provider the extension brings cannot be read</source>
+        <translation>扩展带来的 AI 服务读不了</translation>
+    </message>
+    <message>
+        <source>The vision engine the extension brings cannot be read</source>
+        <translation>扩展带来的识图引擎读不了</translation>
+    </message>
+    <message>
+        <source>A language file the extension brings cannot be read</source>
+        <translation>扩展带来的某个语言文件读不了</translation>
+    </message>
+    <message>
+        <source>The folders of a permission may not change in an update</source>
+        <translation>更新时不能更改权限里的文件夹</translation>
+    </message>
+    <message>
+        <source>The manifest does not say which GameScrcpy it was made for</source>
+        <translation>清单没有写明是为哪个 GameScrcpy 做的</translation>
+    </message>
+    <message>
+        <source>The key this extension was installed with is not remembered</source>
+        <translation>没有记下这个扩展安装时用的密钥</translation>
+    </message>
+    <message>
+        <source>The install could not be undone; the old version is kept aside</source>
+        <translation>安装无法撤销，旧版本已另外保留</translation>
+    </message>
+    <message>
+        <source>A folder of the extension cannot be read</source>
+        <translation>扩展的某个文件夹读不了</translation>
+    </message>
+    <message>
+        <source>The install was stopped</source>
+        <translation>安装已停止</translation>
+    </message>
+    <message>
+        <source>Another installation is still running</source>
+        <translation>另一个安装还在进行</translation>
+    </message>
+    <message>
+        <source>Only files on this computer can be opened</source>
+        <translation>只能打开这台电脑上的文件</translation>
+    </message>
+    <message>
+        <source>This version is already built in</source>
+        <translation>这个版本已经内置</translation>
+    </message>
+    <message>
+        <source>The same version is built in, so this copy is not used</source>
+        <translation>已内置同一版本，这一份不会使用</translation>
+    </message>
+    <message>
+        <source>A component step was applied on a later frame</source>
+        <translation>有组件的一步在之后的画面上才执行</translation>
+    </message>
+    <message>
+        <source>There are more problems than can be listed</source>
+        <translation>问题太多，无法全部列出</translation>
     </message>
 </context>
 <context>
@@ -25856,6 +26364,10 @@
         <translation>蓝图函数库</translation>
     </message>
     <message>
+        <source>%1 · Already there</source>
+        <translation>%1 · 已存在</translation>
+    </message>
+    <message>
         <source>Component blueprint: %1</source>
         <translation>组件蓝图：%1</translation>
     </message>
@@ -26029,6 +26541,30 @@
         <source>Component</source>
         <translation>组件</translation>
     </message>
+    <message numerus="yes">
+        <source>Changed · %n more block(s) than the default</source>
+        <translation>
+            <numerusform>已修改 · 比默认多 %n 个方块</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Changed · %n fewer block(s) than the default</source>
+        <translation>
+            <numerusform>已修改 · 比默认少 %n 个方块</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Changed from the default</source>
+        <translation>已修改</translation>
+    </message>
+    <message>
+        <source>Restore the default logic</source>
+        <translation>恢复默认逻辑</translation>
+    </message>
+    <message>
+        <source>This key&apos;s logic could not be put back to its default.</source>
+        <translation>这个按键的逻辑无法恢复为默认。</translation>
+    </message>
     <message>
         <source>No phone is mirroring</source>
         <translation>没有正在投屏的手机</translation>
@@ -26131,6 +26667,14 @@
     <message>
         <source>File name, such as helper.ts</source>
         <translation>文件名，例如 helper.ts</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>默认</translation>
+    </message>
+    <message>
+        <source>Changed</source>
+        <translation>已修改</translation>
     </message>
     <message>
         <source>Not every file is listed here; open the folder in an external editor to see the rest</source>
@@ -26285,6 +26829,18 @@
     <message>
         <source>auto automatic mirror usb cable plug unplug connect open window launch start</source>
         <translation>自动 投屏 USB 数据线 插上 拔下 连接 打开 窗口 启动</translation>
+    </message>
+    <message>
+        <source>Connection method</source>
+        <translation>连接方式</translation>
+    </message>
+    <message>
+        <source>Used for phones that have no method of their own. Automatic picks Wi-Fi direct for a wireless phone and the adb tunnel for one on the cable.</source>
+        <translation>用于没有单独设置连接方式的手机。自动时，无线连接的手机用 WiFi 直连，插线的手机用 adb 隧道。</translation>
+    </message>
+    <message>
+        <source>connection method transport adb tunnel wifi direct automatic default wireless usb</source>
+        <translation>连接方式 传输 adb 隧道 WiFi 直连 自动 默认 无线 USB</translation>
     </message>
     <message>
         <source>Connect to the last phone when GameScrcpy starts</source>
@@ -26823,6 +27379,18 @@
         <translation>录像 上限 自定义 分钟 长度 时长</translation>
     </message>
     <message>
+        <source>Record touches and keys with the picture</source>
+        <translation>录像时一起记录触摸与按键</translation>
+    </message>
+    <message>
+        <source>A recording then replays as a session file: the logic can be tried against it, and it keeps exactly where each touch and key went.</source>
+        <translation>录像会作为会话文件回放：可以拿它试逻辑，每一次触摸和按键落在哪里都原样保留。</translation>
+    </message>
+    <message>
+        <source>recording operations touches keys input replay session try logic</source>
+        <translation>录像 操作 触摸 按键 输入 回放 会话 试逻辑</translation>
+    </message>
+    <message>
         <source>Screenshot location</source>
         <translation>截图位置</translation>
     </message>
@@ -27257,6 +27825,30 @@
     <message>
         <source>The round button at the bottom right of each window.</source>
         <translation>每个窗口右下角的圆形按钮。</translation>
+    </message>
+    <message>
+        <source>WiFi direct</source>
+        <translation>WiFi 直连</translation>
+    </message>
+    <message>
+        <source>adb tunnel</source>
+        <translation>adb 隧道</translation>
+    </message>
+    <message>
+        <source>Extension</source>
+        <translation>扩展</translation>
+    </message>
+    <message>
+        <source>USB</source>
+        <translation>USB</translation>
+    </message>
+    <message>
+        <source>Wireless debugging</source>
+        <translation>无线调试</translation>
+    </message>
+    <message>
+        <source>Connect this phone to see whether it can</source>
+        <translation>连接这台手机后才能知道它是否支持</translation>
     </message>
     <message>
         <source>Phone %1 × %2 → sends %3 × %4</source>
@@ -27735,6 +28327,10 @@
         <translation>采集卡设置…</translation>
     </message>
     <message>
+        <source>Restore this group&apos;s defaults</source>
+        <translation>恢复本组默认</translation>
+    </message>
+    <message>
         <source>%1 From %2; when it fails, touches go the normal way.</source>
         <translation>%1 来自 %2；它出错时触控走普通方式。</translation>
     </message>
@@ -27947,10 +28543,6 @@
         <translation>清除</translation>
     </message>
     <message>
-        <source>All task run records are cleared</source>
-        <translation>已清除全部任务运行记录</translation>
-    </message>
-    <message>
         <source>Could not clear the task run records</source>
         <translation>无法清除任务运行记录</translation>
     </message>
@@ -27973,6 +28565,34 @@
     <message>
         <source>Startup</source>
         <translation>启动</translation>
+    </message>
+    <message>
+        <source>Start GameScrcpy when you sign in to Windows</source>
+        <translation>登录 Windows 时启动 GameScrcpy</translation>
+    </message>
+    <message>
+        <source>Opens in the notification area, without the main window. Windows keeps this entry; GameScrcpy only follows it when the program folder moves.</source>
+        <translation>在通知区域打开，不显示主窗口。这条启动项由 Windows 保存，程序只在文件夹移动时跟着更新。</translation>
+    </message>
+    <message>
+        <source>Turned off in the startup apps of Windows</source>
+        <translation>已在 Windows 的启动应用里关掉</translation>
+    </message>
+    <message>
+        <source>Another copy starts at sign-in: %1</source>
+        <translation>另一个副本已设为开机启动：%1</translation>
+    </message>
+    <message>
+        <source>The startup entry of Windows could not be read</source>
+        <translation>读不到 Windows 的启动项</translation>
+    </message>
+    <message>
+        <source>Open startup apps</source>
+        <translation>打开启动应用</translation>
+    </message>
+    <message>
+        <source>The startup entry of Windows could not be changed</source>
+        <translation>无法更改 Windows 的启动项</translation>
     </message>
     <message>
         <source>When the main window closes</source>
@@ -28443,6 +29063,22 @@
         <translation>投屏中</translation>
     </message>
     <message>
+        <source>Allow USB debugging on the phone</source>
+        <translation>在手机上允许 USB 调试</translation>
+    </message>
+    <message>
+        <source>Control only</source>
+        <translation>只连控制</translation>
+    </message>
+    <message>
+        <source>Any phone that is online can follow. A phone that is not mirroring connects for control only.</source>
+        <translation>在线的手机都能跟随，没投屏的只连控制。</translation>
+    </message>
+    <message>
+        <source>No other phone is online now.</source>
+        <translation>现在没有别的手机在线。</translation>
+    </message>
+    <message>
         <source>Sync taps and swipes</source>
         <translation>同步点击与滑动</translation>
     </message>
@@ -28453,10 +29089,6 @@
     <message>
         <source>Sync keys</source>
         <translation>同步按键</translation>
-    </message>
-    <message>
-        <source>No other phone is mirroring now.</source>
-        <translation>现在没有其他手机在投屏。</translation>
     </message>
 </context>
 <context>
@@ -30827,6 +31459,10 @@
         <source>The phone stopped sending its log</source>
         <translation>手机已停止发送日志</translation>
     </message>
+    <message>
+        <source>The log ended with exit code %1</source>
+        <translation>日志已结束，退出码 %1</translation>
+    </message>
 </context>
 <context>
     <name>gs::app::AiChats</name>
@@ -31286,6 +31922,10 @@
         <source>Restored the default shortcuts</source>
         <translation>已恢复默认快捷键</translation>
     </message>
+    <message>
+        <source>Restored the default shortcuts of %1</source>
+        <translation>已恢复%1的默认快捷键</translation>
+    </message>
 </context>
 <context>
     <name>gs::app::ComponentLibrary</name>
@@ -31728,10 +32368,6 @@
         <translation>扩展带来的方案不能存识图资源。先复制一份成为你自己的方案</translation>
     </message>
     <message>
-        <source>The profile could not be turned into a folder</source>
-        <translation>方案没能转成文件夹</translation>
-    </message>
-    <message>
         <source>The vision workbench could not open</source>
         <translation>识图工作台没能打开</translation>
     </message>
@@ -32142,6 +32778,14 @@
         <translation>这台手机已经不在了</translation>
     </message>
     <message>
+        <source>%1 comes with an extension and cannot have its own vision resources. Copy it to your profiles first</source>
+        <translation>%1 由扩展提供，不能有自己的识图资源。请先复制到我的方案</translation>
+    </message>
+    <message>
+        <source>The logic of %1 could not be saved</source>
+        <translation>无法保存 %1 的逻辑</translation>
+    </message>
+    <message>
         <source>Record from the mirror window: nothing is coming from this phone right now</source>
         <translation>从投屏窗口录制：这台手机现在没有内容传来</translation>
     </message>
@@ -32176,6 +32820,14 @@
     <message>
         <source>There is no picture with %1, so the vision workbench has nothing to look at</source>
         <translation>%1 没有画面，识图工作台没有可看的</translation>
+    </message>
+    <message>
+        <source>The editor of %1 could not be opened</source>
+        <translation>无法打开 %1 的编辑器</translation>
+    </message>
+    <message>
+        <source>The vision resources of %1 cannot be opened</source>
+        <translation>无法打开 %1 的识图资源</translation>
     </message>
     <message>
         <source>The changes to %1 are not saved yet, so it stays open until they are saved or left out</source>
@@ -32244,6 +32896,18 @@
     <message>
         <source>Choose a profile first, then edit its logic</source>
         <translation>先选一个方案，再编辑它的逻辑</translation>
+    </message>
+    <message>
+        <source>The vision resources of %1 are open in the editor of %2</source>
+        <translation>%1 的识图资源已在 %2 的编辑器里打开</translation>
+    </message>
+    <message>
+        <source>The vision resources of %1 are open in its own editor window</source>
+        <translation>%1 的识图资源已在它自己的编辑窗口里打开</translation>
+    </message>
+    <message>
+        <source>The vision resources of %1 have changes that are not saved in another window. Save or close them there first</source>
+        <translation>%1 的识图资源在另一个窗口里有未保存的改动，请先在那里保存或关闭</translation>
     </message>
     <message>
         <source>The logic of %1 is open in the editor of %2</source>
@@ -32370,6 +33034,10 @@
         <translation>这个组件已经不在了</translation>
     </message>
     <message>
+        <source>%1 was not opened: the logic of %2 could not be saved</source>
+        <translation>没有打开 %1：无法保存 %2 的逻辑</translation>
+    </message>
+    <message>
         <source>%1 comes with an extension: copy it to your tasks to change its logic</source>
         <translation>%1 是扩展带来的：先复制到你的任务，才能修改它的逻辑</translation>
     </message>
@@ -32396,10 +33064,6 @@
     <message>
         <source>This phone follows %1, so other phones cannot follow it</source>
         <translation>这台手机正在跟随 %1，其他手机不能跟随它</translation>
-    </message>
-    <message>
-        <source>These phones are not mirroring, so they cannot follow this one: %1</source>
-        <translation>这些手机没有在投屏，无法跟随这一台：%1</translation>
     </message>
     <message>
         <source>These phones are in another sync, so they cannot follow this one: %1</source>
@@ -32784,6 +33448,10 @@
         <translation>退出</translation>
     </message>
     <message>
+        <source>These phones are not ready to take actions, so they cannot follow this one: %1</source>
+        <translation>这些手机还不能接收操作，无法跟随这一台：%1</translation>
+    </message>
+    <message>
         <source>GameScrcpy Companion disconnected from this phone (%1); it connects again by itself on the same Wi-Fi</source>
         <translation>GameScrcpy 伴侣与这台手机断开了（%1）；在同一个 Wi-Fi 下它会自己重新连接</translation>
     </message>
@@ -33129,6 +33797,22 @@
     <message>
         <source>These values are larger than an add-on can keep, so nothing was changed.</source>
         <translation>这些值超过了一个附加能保存的大小，所以没有做任何改动。</translation>
+    </message>
+    <message>
+        <source>Removed “%1”</source>
+        <translation>已删除“%1”</translation>
+    </message>
+    <message>
+        <source>its settings</source>
+        <translation>它的设置</translation>
+    </message>
+    <message>
+        <source>its per-device settings</source>
+        <translation>它的各设备设置</translation>
+    </message>
+    <message>
+        <source>its script data</source>
+        <translation>它的脚本数据</translation>
     </message>
     <message>
         <source>Its author signature does not match its files: it was changed after it was signed.</source>
@@ -33605,6 +34289,10 @@
         <translation>这些改动无法保存在 %1 上。请先把它复制到你的方案里</translation>
     </message>
     <message>
+        <source>The logic of %1 could not be saved</source>
+        <translation>无法保存 %1 的逻辑</translation>
+    </message>
+    <message>
         <source>The profile could not be saved</source>
         <translation>方案没能保存</translation>
     </message>
@@ -33690,6 +34378,14 @@
     <message>
         <source>The saved defaults could not be written: %1</source>
         <translation>无法写入保存的默认值：%1</translation>
+    </message>
+    <message>
+        <source>The vision resources of %1 could not be saved</source>
+        <translation>无法保存 %1 的识图资源</translation>
+    </message>
+    <message>
+        <source>The component&apos;s logic has changes that could not be saved</source>
+        <translation>组件的逻辑有改动没能保存</translation>
     </message>
     <message>
         <source>The logic of this profile cannot be opened</source>
@@ -34138,6 +34834,10 @@
         <translation>任务要先运行起来，再在它的逻辑里调试</translation>
     </message>
     <message>
+        <source>The logic is still opening</source>
+        <translation>逻辑还在打开</translation>
+    </message>
+    <message>
         <source>The logic could not be started</source>
         <translation>逻辑没能启动</translation>
     </message>
@@ -34210,16 +34910,16 @@
         <translation>已录制 %1 · %2</translation>
     </message>
     <message>
-        <source>Recorded %1; run the logic on it with Run on a recording</source>
-        <translation>已录制 %1；用“在录像上运行”可以在上面运行逻辑</translation>
-    </message>
-    <message>
         <source>Could not run on %1</source>
         <translation>无法在 %1 上运行</translation>
     </message>
     <message>
         <source>Could not run on %1: %2</source>
         <translation>无法在 %1 上运行：%2</translation>
+    </message>
+    <message>
+        <source>%1 has no operations, so there was nothing for the logic to react to</source>
+        <translation>%1 里没有操作，逻辑没有可以响应的内容</translation>
     </message>
     <message>
         <source>Ran on %1 up to %2 ms</source>
@@ -34264,6 +34964,10 @@
     <message>
         <source>%1 is not a recording: choose a .media file or session.json inside a recording folder</source>
         <translation>%1 不是录像：请选择录像文件夹里的 .media 文件或 session.json</translation>
+    </message>
+    <message>
+        <source>Recorded %1 · %2; run the logic on it with Run on a recording</source>
+        <translation>已录下 %1 · %2；用“在录像上运行”拿它跑逻辑</translation>
     </message>
     <message>
         <source>Restart the logic on %1</source>
