@@ -244,7 +244,7 @@ Item {
         Item {
             width: parent.width
             height: Math.max(titleText.implicitHeight, nameLoader.active ? nameLoader.height : 0,
-                             clocked ? clockText.implicitHeight : 0)
+                             card.clocked ? clockText.implicitHeight : 0)
 
             Icon {
                 id: stateIcon
