@@ -1444,3 +1444,60 @@ TEST_CASE("R10: a screenshot needs a phone whose server can take one, and the re
                                     QStringLiteral("reboot A 0"), QStringLiteral("reboot A 1"),
                                     QStringLiteral("reboot A 2")});
 }
+
+TEST_CASE("R12: the shortcut list narrows to assigned shortcuts and to a search of their titles")
+{
+    FakeHost host;
+    Commands commands(host);
+    gs::app::ShortcutModel hub;
+    const auto rowOf = [](const gs::app::ShortcutModel& model, const char* id) {
+        for (int row = 0; row < model.rowCount(); ++row) {
+            if (model.data(model.index(row), gs::app::ShortcutModel::CommandIdRole).toString() == QLatin1StringView(id)) {
+                return row;
+            }
+        }
+        return -1;
+    };
+
+    REQUIRE(rowOf(hub, "settings.search") >= 0);
+    REQUIRE(rowOf(hub, "hub.settings") >= 0);
+    REQUIRE(rowOf(hub, "app.commandPalette") >= 0);
+    CHECK(hub.assignedOnly() == false);
+    CHECK(hub.query().isEmpty());
+
+    hub.setAssignedOnly(true);
+    CHECK(hub.assignedOnly());
+    CHECK(rowOf(hub, "settings.search") >= 0);
+    CHECK(rowOf(hub, "app.commandPalette") >= 0);
+    CHECK(rowOf(hub, "hub.settings") < 0);
+    CHECK(rowOf(hub, "app.guide") < 0);
+
+    hub.setQuery(QStringLiteral("search"));
+    CHECK(hub.query() == QStringLiteral("search"));
+    CHECK(rowOf(hub, "settings.search") >= 0);
+    CHECK(rowOf(hub, "app.commandPalette") < 0);
+    CHECK(rowOf(hub, "app.assistant") < 0);
+
+    hub.setQuery(QStringLiteral("  OPEN SETTINGS  "));
+    CHECK(hub.query() == QStringLiteral("OPEN SETTINGS"));
+    CHECK(rowOf(hub, "hub.settings") < 0);
+    CHECK(rowOf(hub, "settings.search") < 0);
+
+    hub.setAssignedOnly(false);
+    CHECK(rowOf(hub, "hub.settings") >= 0);
+    CHECK(rowOf(hub, "settings.search") < 0);
+
+    hub.setQuery(QString());
+    CHECK(rowOf(hub, "settings.search") >= 0);
+    CHECK(rowOf(hub, "hub.settings") >= 0);
+
+    hub.setFiltered(true);
+    hub.setHits({{QStringLiteral("shortcuts.settings.search"), true}});
+    CHECK(hub.count() == 1);
+    hub.setAssignedOnly(true);
+    CHECK(hub.count() == 1);
+    hub.setQuery(QStringLiteral("command"));
+    CHECK(hub.count() == 0);
+    hub.setQuery(QString());
+    CHECK(hub.count() == 1);
+}
