@@ -552,6 +552,58 @@ TEST_CASE("the catalog lists the settings the settings page shows, with their fa
     CHECK(findSetting("nonsense") == nullptr);
 }
 
+TEST_CASE("R12: every setting that has a title names the group of the settings page its row sits in")
+{
+    CHECK(kGroups.size() == 13);
+    CHECK(groupName(Group::Video) == "video");
+    CHECK(groupName(Group::Window) == "window");
+    CHECK(groupName(Group::Shortcuts) == "shortcuts");
+    CHECK(groupName(Group::About) == "about");
+    CHECK(groupName(Group::None).empty());
+    CHECK(groupTitle(Group::Video) == "Mirrored picture");
+    CHECK(groupTitle(Group::Window) == "Mirror window");
+    CHECK(groupTitle(Group::Input) == "Keys and controls");
+    CHECK(groupTitle(Group::Recording) == "Recording and screenshots");
+    CHECK(groupTitle(Group::Startup) == "Startup and tray");
+    for (const Group each : kGroups) {
+        CHECK_FALSE(groupName(each).empty());
+        CHECK_FALSE(groupTitle(each).empty());
+    }
+    for (const Entry& entry : catalog()) {
+        INFO(entry.path);
+        CHECK(entry.group != Group::None);
+    }
+
+    const auto groupOf = [](std::string_view path) {
+        const Entry* entry = findSetting(path);
+        return entry != nullptr ? entry->group : Group::None;
+    };
+    CHECK(groupOf("video.maxFps") == Group::Video);
+    CHECK(groupOf("independentDisplay.size") == Group::Video);
+    CHECK(groupOf("display.titleBar") == Group::Window);
+    CHECK(groupOf("display.cameraGlow") == Group::Window);
+    CHECK(groupOf("display.screenOffWhileMirroring") == Group::Phone);
+    CHECK(groupOf("keymap.hints") == Group::Window);
+    CHECK(groupOf("touch.method") == Group::Input);
+    CHECK(groupOf("picture.source") == Group::Input);
+    CHECK(groupOf("companion.cursorSize") == Group::Input);
+    CHECK(groupOf("audio.bitrateKbps") == Group::Audio);
+    CHECK(groupOf("speech.engine") == Group::Audio);
+    CHECK(groupOf("capture.folder") == Group::Recording);
+    CHECK(groupOf("screenshots.folder") == Group::Recording);
+    CHECK(groupOf("mcp.enabled") == Group::Mcp);
+    CHECK(groupOf("assistant.service") == Group::Ai);
+    CHECK(groupOf("assistant.openai.model") == Group::Ai);
+    CHECK(groupOf("general.language") == Group::Appearance);
+    CHECK(groupOf("appearance.theme") == Group::Appearance);
+    CHECK(groupOf("connections.autoConnectLast") == Group::Startup);
+    CHECK(groupOf("tray.closeMainWindow") == Group::Startup);
+    CHECK(groupOf("updates.app") == Group::Startup);
+    CHECK(groupOf("notifications.mcp") == Group::Startup);
+    CHECK(groupOf("trash.keepDays") == Group::Startup);
+    CHECK(groupOf("files.pushFolder") == Group::Phone);
+}
+
 TEST_CASE("R12: the sound comes from the phone's output, the phone stays silent, and both can be set per phone")
 {
     const Entry* source = findSetting("audio.source");

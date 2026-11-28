@@ -380,7 +380,7 @@ std::vector<GlobalSearch::Entry> GlobalSearch::settingEntries() const
         keywords.removeAll(title);
         entries.push_back({.row = {.kind = u"setting"_s,
                                    .title = title,
-                                   .subtitle = settingPageTitle(entry.page),
+                                   .subtitle = settingGroupTitle(entry.group),
                                    .icon = entry.page == u"shortcuts"_s ? u"keyboard"_s : u"settings-2"_s,
                                    .key = entry.path,
                                    .page = entry.page},

@@ -226,7 +226,7 @@ public:
     }
 
     template <typename T>
-    void object(std::string_view name, T& field, Page = Page::None)
+    void object(std::string_view name, T& field, Page = Page::None, Group = Group::None)
     {
         const Json* value = find(name);
         if (!value) {
@@ -460,7 +460,7 @@ public:
     void text(std::string_view name, const std::string& field, std::size_t, const Facets& = {}) { set(name, field); }
 
     template <typename T>
-    void object(std::string_view name, const T& field, Page = Page::None)
+    void object(std::string_view name, const T& field, Page = Page::None, Group = Group::None)
     {
         set(name, writeObject(field));
     }
@@ -568,15 +568,18 @@ public:
 
 protected:
     template <typename Self, typename T>
-    void descend(Self& self, std::string_view name, T& field, Page page)
+    void descend(Self& self, std::string_view name, T& field, Page page, Group group)
     {
         const std::string outerPrefix = m_prefix;
         const Page outerPage = m_page;
+        const Group outerGroup = m_group;
         m_prefix = pathOf(name);
         m_page = page;
+        m_group = group;
         std::remove_const_t<T>::visit(self, field);
         m_prefix = outerPrefix;
         m_page = outerPage;
+        m_group = outerGroup;
     }
 
     [[nodiscard]] std::string pathOf(std::string_view name) const
@@ -585,10 +588,12 @@ protected:
     }
 
     [[nodiscard]] Page page() const noexcept { return m_page; }
+    [[nodiscard]] Group group() const noexcept { return m_group; }
 
 private:
     std::string m_prefix;
     Page m_page = Page::None;
+    Group m_group = Group::None;
 };
 
 class Cataloger : public PathWalker
@@ -646,9 +651,9 @@ public:
     }
 
     template <typename T>
-    void object(std::string_view name, const T& field, Page page = Page::None)
+    void object(std::string_view name, const T& field, Page page = Page::None, Group group = Group::None)
     {
-        descend(*this, name, field, page);
+        descend(*this, name, field, page, group);
     }
 
 private:
@@ -657,6 +662,7 @@ private:
         Entry entry;
         entry.path = pathOf(name);
         entry.page = page();
+        entry.group = facets.group == Group::None ? group() : facets.group;
         entry.kind = kind;
         entry.facets = facets;
         entry.defaultValue = std::move(defaultValue);
@@ -712,9 +718,9 @@ public:
     }
 
     template <typename T>
-    void object(std::string_view name, const T& field, Page page = Page::None)
+    void object(std::string_view name, const T& field, Page page = Page::None, Group group = Group::None)
     {
-        descend(*this, name, field, page);
+        descend(*this, name, field, page, group);
     }
 
 private:
@@ -787,9 +793,9 @@ public:
     }
 
     template <typename T>
-    void object(std::string_view name, T& field, Page page = Page::None)
+    void object(std::string_view name, T& field, Page page = Page::None, Group group = Group::None)
     {
-        descend(*this, name, field, page);
+        descend(*this, name, field, page, group);
     }
 
 private:
@@ -976,6 +982,57 @@ bool languageTag(std::string_view text) noexcept
     }
     const std::string_view region = text.substr(split + 1);
     return region.size() == 2 && std::ranges::all_of(region, upper);
+}
+
+namespace {
+
+constexpr std::array<std::string_view, 13> kGroupNames{"video",       "window",    "audio",     "input",
+                                                       "shortcuts",   "phone",     "recording", "ai",
+                                                       "mcp",         "appearance", "startup",  "extensions",
+                                                       "about"};
+static_assert(kGroupNames.size() == kGroups.size());
+
+}
+
+std::string_view groupName(Group group) noexcept
+{
+    const auto index = static_cast<std::size_t>(group);
+    return index == 0 || index > kGroupNames.size() ? std::string_view{} : kGroupNames[index - 1];
+}
+
+std::string_view groupTitle(Group group) noexcept
+{
+    switch (group) {
+    case Group::None:
+        return {};
+    case Group::Video:
+        return GS_TRANSLATE_NOOP("SettingsPage", "Mirrored picture");
+    case Group::Window:
+        return GS_TRANSLATE_NOOP("SettingsPage", "Mirror window");
+    case Group::Audio:
+        return GS_TRANSLATE_NOOP("SettingsPage", "Audio");
+    case Group::Input:
+        return GS_TRANSLATE_NOOP("SettingsPage", "Keys and controls");
+    case Group::Shortcuts:
+        return GS_TRANSLATE_NOOP("SettingsPage", "Keyboard shortcuts");
+    case Group::Phone:
+        return GS_TRANSLATE_NOOP("SettingsPage", "Phone and connection");
+    case Group::Recording:
+        return GS_TRANSLATE_NOOP("SettingsPage", "Recording and screenshots");
+    case Group::Ai:
+        return GS_TRANSLATE_NOOP("SettingsPage", "AI assistant");
+    case Group::Mcp:
+        return GS_TRANSLATE_NOOP("SettingsPage", "MCP connection");
+    case Group::Appearance:
+        return GS_TRANSLATE_NOOP("SettingsPage", "Appearance");
+    case Group::Startup:
+        return GS_TRANSLATE_NOOP("SettingsPage", "Startup and tray");
+    case Group::Extensions:
+        return GS_TRANSLATE_NOOP("SettingsPage", "Extensions");
+    case Group::About:
+        return GS_TRANSLATE_NOOP("SettingsPage", "About");
+    }
+    return {};
 }
 
 namespace {
