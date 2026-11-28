@@ -2685,7 +2685,7 @@ std::string typeTitle(const Asset& asset, const Context& context, std::string_vi
     case Base::Text:
         return text(context, "type:text", "Text");
     case Base::Point:
-        return text(context, "type:point", "Position");
+        return text(context, "type:point", "Point");
     case Base::Region:
         return text(context, "type:region", "Region");
     case Base::Image:
