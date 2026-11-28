@@ -241,7 +241,7 @@ Window {
                     visible: root.page === "log"
                     iconName: root.adb.logging && !root.adb.logPaused ? "pause" : "play"
                     text: root.adb.logging ? (root.adb.logPaused ? qsTr("Resume the log") : qsTr("Pause the log"))
-                                           : qsTr("Start the log")
+                                           : root.adb.logProblem !== "" ? qsTr("Start the log again") : qsTr("Start the log")
                     selected: root.adb.logging && root.adb.logPaused
                     enabled: root.adb.logging || root.adb.online
                     onClicked: {

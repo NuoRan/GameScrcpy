@@ -1756,7 +1756,7 @@ Item {
                                 visible: autostartRow.blocked
                                 tiny: true
                                 tone: "ghost"
-                                iconName: "open"
+                                iconName: "external-link"
                                 text: qsTr("Open startup apps")
                                 onClicked: AppSettings.openStartupSettings()
                             }

@@ -186,9 +186,11 @@ Item {
             const window = makeWindow()
             findChild(window.contentItem, "adbConsoleTabs").activated(1)
             tryCompare(window, "page", "log")
-            tryVerify(() => windowConsole.logging)
             const pause = findChild(window.contentItem, "adbConsolePause")
             verify(pause !== null)
+            waitForItemPolished(pause.parent)
+            mouseClick(pause)
+            verify(windowConsole.logging)
             waitForItemPolished(pause.parent)
             mouseClick(pause)
             compare(windowConsole.logPaused, true)
@@ -202,6 +204,25 @@ Item {
             compare(windowConsole.calls.filter(call => call.call === "setLogPaused")[1].paused, false)
             windowConsole.appendLine("11-25 07:03:13.000", "I", "Tag", "the second")
             tryCompare(list, "count", 2)
+        }
+
+        function test_R12_theLogStartsOnlyWhenTheUserAsksAndOffersARestartAfterAProblem() {
+            const window = makeWindow()
+            findChild(window.contentItem, "adbConsoleTabs").activated(1)
+            tryCompare(window, "page", "log")
+            wait(0)
+            verify(!windowConsole.logging, "opening the log page started the log by itself")
+            compare(windowConsole.calls.filter(call => call.call === "startLog").length, 0)
+            const pause = findChild(window.contentItem, "adbConsolePause")
+            compare(pause.text, "Start the log")
+            windowConsole.logProblem = "The log ended with exit code 1"
+            compare(pause.text, "Start the log again")
+            findChild(window.contentItem, "adbConsoleTabs").activated(0)
+            findChild(window.contentItem, "adbConsoleTabs").activated(1)
+            verify(!windowConsole.logging, "coming back to the log page restarted it by itself")
+            waitForItemPolished(pause.parent)
+            mouseClick(pause)
+            verify(windowConsole.logging)
         }
 
         function test_R12_theOutputDoesNotFollowTheEndAfterTheUserScrollsUp() {

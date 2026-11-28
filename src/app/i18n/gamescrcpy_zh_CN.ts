@@ -156,6 +156,10 @@
         <translation>开始日志</translation>
     </message>
     <message>
+        <source>Start the log again</source>
+        <translation>重新开始日志</translation>
+    </message>
+    <message>
         <source>Save the log…</source>
         <translation>保存日志…</translation>
     </message>
