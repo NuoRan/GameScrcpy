@@ -1297,6 +1297,8 @@ if(GS_BUILD_APP)
         "${PROJECT_SOURCE_DIR}/src/app/MirrorInputItem.h"
         "${PROJECT_SOURCE_DIR}/src/app/PointerMerge.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/PointerMerge.h"
+        "${PROJECT_SOURCE_DIR}/src/app/PopupWatch.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/PopupWatch.h"
         "${PROJECT_SOURCE_DIR}/src/app/WindowFit.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/WindowFit.h"
     )

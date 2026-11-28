@@ -74,7 +74,6 @@ struct TaskRecordsClear {
     };
 
     std::vector<Kept> runs;
-    quint64 serial = 0;
     QString problem;
 
     [[nodiscard]] bool ok() const noexcept { return problem.isEmpty(); }
@@ -225,7 +224,6 @@ public:
 
     [[nodiscard]] TaskRecordsClear keepRuns(const QString& task);
     [[nodiscard]] QString restoreRuns(const TaskRecordsClear& kept);
-    [[nodiscard]] QString restoreClearedRunsAt(quint64 serial);
 
     void migrateLegacy(const QVariantList& history);
 
@@ -248,6 +246,7 @@ private:
     void publish();
     void setProblem(QString text);
     [[nodiscard]] quint64 holdClearedRuns(TaskRecordsClear kept);
+    [[nodiscard]] QString restoreClearedRunsAt(quint64 serial);
     [[nodiscard]] Summary* find(const QString& runId);
     [[nodiscard]] const Summary* find(const QString& runId) const;
 

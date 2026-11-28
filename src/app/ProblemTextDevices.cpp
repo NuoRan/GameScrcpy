@@ -41,6 +41,11 @@ constexpr Template kDeviceTemplates[] = {
     {"trash.empty-failed", QT_TRANSLATE_NOOP("Problem", "Recently deleted could not be emptied"), 0},
     {"task-records.migrate-failed",
      QT_TRANSLATE_NOOP("Problem", "Some of the old runs could not be kept as run records"), 0},
+    {"task-records.restore-unsaved",
+     QT_TRANSLATE_NOOP("Problem",
+                       "“%1” came back, but its record could not be updated, so its step pictures may not show after "
+                       "a restart"),
+     1},
     {"extension.restore-partly",
      QT_TRANSLATE_NOOP("Problem", "“%1” came back, but %2 did not come back with it"), 2},
     {"nearby.no-mdns", QT_TRANSLATE_NOOP("Problem", "This Windows cannot look for phones over mDNS, so phones on "

@@ -525,7 +525,10 @@ void TaskRecords::end(const QString& runId, const QString& result, const QString
     if (!run.steps.empty()) {
         run.steps.back().durationMs = std::max<qint64>(0, finished - run.steps.back().startedMs);
     }
-    static_cast<void>(writeRun(*summary));
+    if (!writeRun(*summary)) {
+        qWarning("the end of a run of %s cannot be written to %s", qUtf8Printable(run.name),
+                 qUtf8Printable(QDir::toNativeSeparators(pathText(summary->folder / "run.json"))));
+    }
     m_live.erase(runId);
     prune();
     publish();
@@ -716,9 +719,10 @@ bool TaskRecords::clearTask(const QString& task)
     if (kept.empty()) {
         return true;
     }
+    const quint64 serial = holdClearedRuns(std::move(kept));
     if (UndoActions* undo = UndoActions::instance()) {
         m_clearedUndo = undo->record(QStringLiteral("clear-task-history"), tr("Cleared the run records"),
-                                     [this, serial = kept.serial] { return restoreClearedRunsAt(serial); });
+                                     [this, serial] { return restoreClearedRunsAt(serial); });
     }
     return true;
 }
@@ -735,9 +739,10 @@ bool TaskRecords::clearAll()
     if (kept.empty()) {
         return true;
     }
+    const quint64 serial = holdClearedRuns(std::move(kept));
     if (UndoActions* undo = UndoActions::instance()) {
         m_clearedUndo = undo->record(QStringLiteral("clear-task-history"), tr("Cleared all the run records"),
-                                     [this, serial = kept.serial] { return restoreClearedRunsAt(serial); });
+                                     [this, serial] { return restoreClearedRunsAt(serial); });
     }
     return true;
 }
@@ -846,9 +851,6 @@ TaskRecordsClear TaskRecords::keepRuns(const QString& task)
     setProblem({});
     kept.runs = std::move(moved);
     publish();
-    if (!kept.empty()) {
-        kept.serial = holdClearedRuns(kept);
-    }
     return kept;
 }
 
@@ -871,6 +873,7 @@ QString TaskRecords::restoreRuns(const TaskRecordsClear& kept)
         }
         if (find(each.run.id) == nullptr) {
             TaskRunRecord run = each.run;
+            bool moved = false;
             for (TaskRunStep& step : run.steps) {
                 if (step.frame.isEmpty()) {
                     continue;
@@ -878,12 +881,20 @@ QString TaskRecords::restoreRuns(const TaskRecordsClear& kept)
                 const std::filesystem::path name = toPath(step.frame).filename();
                 const std::filesystem::path here = toPath(back.path) / name;
                 std::error_code present;
-                if (std::filesystem::is_regular_file(here, present) && !present) {
+                if (std::filesystem::is_regular_file(here, present) && !present && pathText(here) != step.frame) {
                     step.frame = pathText(here);
+                    moved = true;
                 }
             }
             m_runs.push_back(Summary{.run = std::move(run), .folder = toPath(back.path)});
-            static_cast<void>(writeRun(m_runs.back()));
+            if (moved && !writeRun(m_runs.back())) {
+                qWarning("the run of %s came back to %s, but its run.json cannot be written with the new picture "
+                         "paths",
+                         qUtf8Printable(each.run.name), qUtf8Printable(QDir::toNativeSeparators(back.path)));
+                if (problem.isEmpty()) {
+                    problem = ProblemText::of("task-records.restore-unsaved", {each.run.name}).summary;
+                }
+            }
         }
     }
     std::ranges::stable_sort(m_runs, [](const Summary& left, const Summary& right) {

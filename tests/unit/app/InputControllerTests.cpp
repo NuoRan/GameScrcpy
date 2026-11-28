@@ -13,6 +13,7 @@
 
 using gs::app::ControlChannel;
 using gs::app::InputController;
+using gs::app::inputFocused;
 
 TEST_CASE("key mapping engages with a profile and focus, text input pauses it and ends with another device (INP-009)")
 {
