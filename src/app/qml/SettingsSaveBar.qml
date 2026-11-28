@@ -26,9 +26,12 @@ T.Pane {
     Accessible.role: Accessible.AlertMessage
     Accessible.name: bar.message
 
-    background: Rectangle {
-        radius: Theme.radius.lg
-        color: Theme.glass.bannerWarn
+    background: PopupSurface {
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radius.lg
+            color: Theme.glass.bannerWarn
+        }
     }
 
     contentItem: RowLayout {

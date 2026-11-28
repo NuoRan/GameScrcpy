@@ -34,7 +34,7 @@ Item {
         const glass = Theme.glass
         switch (panel.level) {
         case GlassPanel.Card:
-            if (panel.hovered || panel.selected)
+            if (panel.hovered)
                 return panel.solid ? glass.cardHoverSolid : glass.cardHoverClear
             return panel.solid ? glass.cardSolid : glass.cardClear
         case GlassPanel.Thick:
@@ -96,16 +96,6 @@ Item {
         color: "transparent"
         border.width: Theme.size.stroke
         border.color: Theme.colors.strokeDefault
-    }
-
-    Rectangle {
-        anchors.fill: parent
-        anchors.margins: -Theme.size.strokeBold
-        visible: panel.selected
-        radius: panel.radius + Theme.size.strokeBold
-        color: "transparent"
-        border.width: Theme.size.strokeBold
-        border.color: Theme.glass.select
     }
 
     Item {

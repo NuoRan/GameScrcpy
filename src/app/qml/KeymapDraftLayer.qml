@@ -36,7 +36,8 @@ Item {
             property point moved
             property bool dragging: false
 
-            readonly property real ring: Math.max(Theme.size.keyCap, 2 * Math.max(modelData.rx, modelData.ry))
+            readonly property real ring: Math.max(keycap.width + 2 * (Theme.space.xs + Theme.size.focusRing),
+                                                  2 * Math.max(modelData.rx, modelData.ry))
 
             objectName: "keymapDraft"
             x: draftLayer.stage.x + modelData.x + moved.x - ring / 2
@@ -64,15 +65,13 @@ Item {
                 }
             }
 
-            Text {
+            KeyHint {
+                id: keycap
+
                 anchors.centerIn: parent
-                width: parent.width - 2 * Theme.space.xs
-                textFormat: Text.PlainText
+                type: draft.modelData.type ?? ""
+                frosted: false
                 text: draft.modelData.keyText !== "" ? draft.modelData.keyText : "?"
-                horizontalAlignment: Text.AlignHCenter
-                elide: Text.ElideRight
-                color: Theme.colors.keyHintText
-                font: Theme.type.capStrong.font
             }
 
             MouseArea {

@@ -1200,7 +1200,7 @@ if(GS_BUILD_APP)
         COMMAND gs_tour_tests -platform offscreen -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}")
     set_tests_properties(gs_tour_tests PROPERTIES TIMEOUT 900 ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
-    add_executable(gs_keymap_tests ui/keymap/KeymapTests.cpp ui/keymap/tst_keymap_library.qml
+    add_executable(gs_keymap_tests ui/keymap/KeymapTests.cpp ui/TestLanguage.h ui/keymap/tst_keymap_library.qml
                                    ui/keymap/tst_keymap_profile_settings.qml ui/keymap/tst_keymap_vision.qml
                                    ui/keymap/tst_vision_stage.qml ui/keymap/tst_key_properties.qml
                                    ui/keymap/tst_keymap_capture.qml)
@@ -1212,7 +1212,9 @@ if(GS_BUILD_APP)
     )
     target_compile_definitions(gs_keymap_tests PRIVATE
         QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/ui/keymap"
+        GS_ZH_CN_QM="$<TARGET_PROPERTY:GameScrcpy,BINARY_DIR>/gamescrcpy_zh_CN.qm"
     )
+    add_dependencies(gs_keymap_tests GameScrcpy_lrelease)
     gs_apply_compiler_policy(gs_keymap_tests)
     add_test(NAME gs_keymap_tests
         COMMAND gs_keymap_tests -platform offscreen -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}"
@@ -1235,7 +1237,7 @@ if(GS_BUILD_APP)
                 -import "${CMAKE_CURRENT_SOURCE_DIR}/ui/extui/standin")
     set_tests_properties(gs_extui_tests PROPERTIES TIMEOUT 900 ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
-    add_executable(gs_app_ui_tests ui/app/AppUiTests.cpp ui/app/tst_about.qml ui/app/tst_caption_button.qml
+    add_executable(gs_app_ui_tests ui/app/AppUiTests.cpp ui/TestLanguage.h ui/app/tst_about.qml ui/app/tst_caption_button.qml
                                    ui/app/tst_disclaimer.qml ui/app/tst_example_cards.qml
                                    ui/app/tst_latency_card.qml ui/app/tst_settings_save_bar.qml
                                    ui/app/tst_shortcut_row.qml ui/app/tst_task_settings.qml
@@ -1255,7 +1257,7 @@ if(GS_BUILD_APP)
                                    ui/app/tst_save_as_dialog.qml
                                    ui/app/tst_guide_overlay.qml ui/app/tst_help_blocks.qml
                                    ui/app/tst_volume_panel.qml ui/app/tst_batch_bar.qml
-                                   ui/app/tst_global_search_field.qml)
+                                   ui/app/tst_global_search_field.qml ui/app/tst_ai_corner.qml)
     target_link_libraries(gs_app_ui_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin
@@ -1264,7 +1266,9 @@ if(GS_BUILD_APP)
     )
     target_compile_definitions(gs_app_ui_tests PRIVATE
         QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/ui/app"
+        GS_ZH_CN_QM="$<TARGET_PROPERTY:GameScrcpy,BINARY_DIR>/gamescrcpy_zh_CN.qm"
     )
+    add_dependencies(gs_app_ui_tests GameScrcpy_lrelease)
     gs_apply_compiler_policy(gs_app_ui_tests)
     add_test(NAME gs_app_ui_tests
         COMMAND gs_app_ui_tests -platform offscreen -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}"

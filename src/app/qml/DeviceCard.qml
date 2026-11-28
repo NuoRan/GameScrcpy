@@ -127,6 +127,7 @@ Card {
     signal syncRequested()
 
     lifts: true
+    active: DeviceManager.batch.selected.includes(card.serial)
     glinted: true
     padding: card.featured || card.wide ? 0 : card.row ? Theme.space.md : Theme.space.md + Theme.space.xxs
     topPadding: card.featured || card.wide ? 0 : card.row ? Theme.space.md : Theme.space.md + Theme.space.xxs
@@ -503,195 +504,237 @@ Card {
         }
     }
 
-    component Actions: RowLayout {
+    component Actions: Item {
         id: actions
 
         property bool labels: false
+        readonly property real lineWidth: {
+            let total = 0
+            let shown = 0
+            for (let index = 0; index < lead.children.length; ++index) {
+                const child = lead.children[index]
+                if (child.visible && child.implicitWidth > 0) {
+                    total += child.implicitWidth
+                    ++shown
+                }
+            }
+            return total + Math.max(0, shown - 1) * lead.spacing
+        }
 
         objectName: "deviceActions"
-        spacing: Theme.space.xs
+        implicitWidth: actions.lineWidth + (actions.lineWidth > 0 && tail.implicitWidth > 0 ? lead.spacing : 0)
+                       + tail.implicitWidth
+        implicitHeight: Math.max(lead.implicitHeight, tail.implicitHeight)
 
-        Button {
-            objectName: card.isProvided ? "providedControl" : "deviceMirror"
-            visible: mirrorCommand.enabled
-            small: actions.labels
-            tiny: !actions.labels
-            tone: "primary"
-            iconName: card.isProvided ? "pointer" : "play"
-            text: card.isProvided ? qsTr("Control") : qsTr("Mirror")
-            onClicked: mirrorCommand.trigger()
-        }
+        Flow {
+            id: lead
 
-        Button {
-            objectName: "deviceShowWindow"
-            visible: showCommand.enabled
-            small: actions.labels
-            tiny: !actions.labels
-            tone: "primary"
-            iconName: "monitor"
-            text: qsTr("Show window")
-            onClicked: showCommand.trigger()
-        }
-
-        Button {
-            objectName: "providedAction"
-            visible: card.footAction !== null
-            tiny: true
-            iconName: "tap"
-            text: card.footAction?.title ?? ""
-            enabled: card.footAction !== null
-                     && !(card.footAction.job !== "" && card.providedJob.running === true)
-            onClicked: DeviceManager.runDeviceAction(card.serial, card.footAction.id)
-        }
-
-        Button {
-            objectName: "deviceCancel"
-            visible: cancelCommand.enabled
-            tiny: true
-            text: qsTr("Cancel")
-            onClicked: cancelCommand.trigger()
-        }
-
-        Repeater {
-            model: card.fixList
-
-            delegate: Button {
-                required property var modelData
-                required property int index
-
-                objectName: "deviceFix"
-                tiny: true
-                tone: modelData.kind === 2 ? "ghost" : index === 0 ? "primary" : "secondary"
-                iconName: modelData.kind === 2 ? "help" : index === 0 ? "refresh" : ""
-                text: modelData.title
-                onClicked: DeviceManager.applyFix(card.serial, modelData.id)
-            }
-        }
-
-        InfoButton {
-            objectName: "deviceProblemDetail"
-            visible: card.failed && card.problemDetail !== ""
-            title: qsTr("Details")
-            info: card.problemDetail
-        }
-
-        Button {
-            objectName: "deviceReconnect"
-            visible: card.offline
-            tiny: true
-            iconName: "refresh"
-            text: qsTr("Reconnect")
-            onClicked: DeviceManager.reconnectDevice(card.serial)
-        }
-
-        Button {
-            objectName: "deviceTunnel"
-            visible: card.tunnelOffer
-            tiny: true
-            tone: "ghost"
-            iconName: "plug"
-            text: qsTr("Use adb tunnel")
-            onClicked: {
-                DeviceManager.setTransport(card.serial, 0)
-                DeviceManager.connectDevice(card.serial)
-            }
-        }
-
-        Button {
-            objectName: "deviceGuide"
-            visible: card.guide !== ""
-            tiny: true
-            tone: "ghost"
-            iconName: "image"
-            text: qsTr("View guide")
-            onClicked: {
-                const parts = card.guide.split("/")
-                SetupGuide.open(1, parts[0], parts[1] ?? "")
-            }
-        }
-
-        Button {
-            objectName: "driverGuide"
-            visible: card.help !== ""
-            tiny: true
-            tone: "ghost"
-            iconName: "help"
-            text: qsTr("How to install the driver")
-            onClicked: Commands.trigger("app.help", card.help)
-        }
-
-        RowLayout {
-            objectName: "captureAsk"
-            visible: card.assignment === "ask"
+            objectName: "deviceActionsLead"
+            width: Math.max(0, actions.width - tail.implicitWidth - (tail.implicitWidth > 0 ? lead.spacing : 0))
             spacing: Theme.space.xs
 
             Button {
-                objectName: "captureChoosePhone"
-                tiny: true
-                iconName: "link"
-                text: qsTr("Choose phone…")
-                onClicked: card.captureAssignRequested()
+                objectName: card.isProvided ? "providedControl" : "deviceMirror"
+                visible: mirrorCommand.enabled
+                small: actions.labels
+                tiny: !actions.labels
+                tone: "primary"
+                iconName: card.isProvided ? "pointer" : "play"
+                text: card.isProvided ? qsTr("Control") : qsTr("Mirror")
+                onClicked: mirrorCommand.trigger()
+            }
+
+            Button {
+                objectName: "deviceShowWindow"
+                visible: showCommand.enabled
+                small: actions.labels
+                tiny: !actions.labels
+                tone: "primary"
+                iconName: "monitor"
+                text: qsTr("Show window")
+                onClicked: showCommand.trigger()
+            }
+
+            Button {
+                objectName: "providedAction"
+                visible: card.footAction !== null
+                small: actions.labels
+                tiny: !actions.labels
+                iconName: "tap"
+                text: card.footAction?.title ?? ""
+                enabled: card.footAction !== null
+                         && !(card.footAction.job !== "" && card.providedJob.running === true)
+                onClicked: DeviceManager.runDeviceAction(card.serial, card.footAction.id)
+            }
+
+            Button {
+                objectName: "deviceCancel"
+                visible: cancelCommand.enabled
+                small: actions.labels
+                tiny: !actions.labels
+                text: qsTr("Cancel")
+                onClicked: cancelCommand.trigger()
+            }
+
+            Repeater {
+                model: card.fixList
+
+                delegate: Button {
+                    required property var modelData
+                    required property int index
+
+                    objectName: "deviceFix"
+                    small: actions.labels
+                    tiny: !actions.labels
+                    tone: modelData.kind === 2 ? "ghost" : index === 0 ? "primary" : "secondary"
+                    iconName: modelData.kind === 2 ? "help" : index === 0 ? "refresh" : ""
+                    text: modelData.title
+                    onClicked: DeviceManager.applyFix(card.serial, modelData.id)
+                }
+            }
+
+            Item {
+                visible: card.failed && card.problemDetail !== ""
+                implicitWidth: problemDetail.implicitWidth
+                implicitHeight: actions.labels ? Theme.size.buttonSmall : Theme.size.buttonTiny
+
+                InfoButton {
+                    id: problemDetail
+
+                    objectName: "deviceProblemDetail"
+                    anchors.centerIn: parent
+                    title: qsTr("Details")
+                    info: card.problemDetail
+                }
+            }
+
+            Button {
+                objectName: "deviceReconnect"
+                visible: card.offline
+                small: actions.labels
+                tiny: !actions.labels
+                iconName: "refresh"
+                text: qsTr("Reconnect")
+                onClicked: DeviceManager.reconnectDevice(card.serial)
+            }
+
+            Button {
+                objectName: "deviceTunnel"
+                visible: card.tunnelOffer
+                small: actions.labels
+                tiny: !actions.labels
+                tone: "ghost"
+                iconName: "plug"
+                text: qsTr("Use adb tunnel")
+                onClicked: {
+                    DeviceManager.setTransport(card.serial, 0)
+                    DeviceManager.connectDevice(card.serial)
+                }
+            }
+
+            Button {
+                objectName: "deviceGuide"
+                visible: card.guide !== ""
+                small: actions.labels
+                tiny: !actions.labels
+                tone: "ghost"
+                iconName: "image"
+                text: qsTr("View guide")
+                onClicked: {
+                    const parts = card.guide.split("/")
+                    SetupGuide.open(1, parts[0], parts[1] ?? "")
+                }
+            }
+
+            Button {
+                objectName: "driverGuide"
+                visible: card.help !== ""
+                small: actions.labels
+                tiny: !actions.labels
+                tone: "ghost"
+                iconName: "help"
+                text: qsTr("How to install the driver")
+                onClicked: Commands.trigger("app.help", card.help)
+            }
+
+            RowLayout {
+                objectName: "captureAsk"
+                visible: card.assignment === "ask"
+                spacing: Theme.space.xs
+
+                Button {
+                    objectName: "captureChoosePhone"
+                    small: actions.labels
+                    tiny: !actions.labels
+                    iconName: "link"
+                    text: qsTr("Choose phone…")
+                    onClicked: card.captureAssignRequested()
+                }
+            }
+
+            Tool {
+                objectName: "deviceAppsQuick"
+                visible: appsCommand.enabled && !card.row
+                iconName: "apps"
+                text: actions.labels ? qsTr("Apps") : ""
+                toolTip: actions.labels ? "" : qsTr("Apps")
+                onClicked: appsCommand.trigger()
+            }
+
+            Tool {
+                objectName: "deviceFilesQuick"
+                visible: filesCommand.enabled && !card.row
+                iconName: "folder"
+                text: actions.labels ? qsTr("Files") : ""
+                toolTip: actions.labels ? "" : qsTr("Files")
+                onClicked: filesCommand.trigger()
+            }
+
+            Tool {
+                objectName: "deviceSync"
+                visible: card.isPhone && card.connected && !card.watchOnly && !card.row
+                iconName: "sync"
+                text: actions.labels ? qsTr("Sync") : ""
+                toolTip: actions.labels ? "" : qsTr("Sync")
+                onClicked: card.syncRequested()
             }
         }
 
-        Tool {
-            objectName: "deviceAppsQuick"
-            visible: appsCommand.enabled && !card.row
-            iconName: "apps"
-            text: actions.labels ? qsTr("Apps") : ""
-            toolTip: actions.labels ? "" : qsTr("Apps")
-            onClicked: appsCommand.trigger()
-        }
+        Row {
+            id: tail
 
-        Tool {
-            objectName: "deviceFilesQuick"
-            visible: filesCommand.enabled && !card.row
-            iconName: "folder"
-            text: actions.labels ? qsTr("Files") : ""
-            toolTip: actions.labels ? "" : qsTr("Files")
-            onClicked: filesCommand.trigger()
-        }
+            objectName: "deviceActionsTail"
+            anchors.right: parent.right
+            spacing: Theme.space.xs
 
-        Tool {
-            objectName: "deviceSync"
-            visible: card.isPhone && card.connected && !card.watchOnly && !card.row
-            iconName: "sync"
-            text: actions.labels ? qsTr("Sync") : ""
-            toolTip: actions.labels ? "" : qsTr("Sync")
-            onClicked: card.syncRequested()
-        }
+            Tool {
+                id: settingsButton
 
-        Item {
-            Layout.fillWidth: true
-        }
-
-        Tool {
-            id: settingsButton
-
-            objectName: card.isCapture ? "captureSettings" : card.isProvided ? "providedSettings" : "deviceSettings"
-            visible: card.isProvided ? card.settingsAction !== null : !card.isPhone || settingsCommand.enabled
-            iconName: "gear"
-            toolTip: card.isPhone ? qsTr("Settings for this phone")
-                     : card.settingsAction !== null ? card.settingsAction.title : qsTr("Settings")
-            Accessible.name: settingsButton.toolTip
-            onClicked: {
-                if (card.isCapture)
-                    card.captureSettingsRequested()
-                else if (card.isProvided)
-                    DeviceManager.runDeviceAction(card.serial, "settings")
-                else
-                    settingsCommand.trigger()
+                objectName: card.isCapture ? "captureSettings" : card.isProvided ? "providedSettings" : "deviceSettings"
+                visible: card.isProvided ? card.settingsAction !== null : !card.isPhone || settingsCommand.enabled
+                iconName: "gear"
+                toolTip: card.isPhone ? qsTr("Settings for this phone")
+                         : card.settingsAction !== null ? card.settingsAction.title : qsTr("Settings")
+                Accessible.name: settingsButton.toolTip
+                onClicked: {
+                    if (card.isCapture)
+                        card.captureSettingsRequested()
+                    else if (card.isProvided)
+                        DeviceManager.runDeviceAction(card.serial, "settings")
+                    else
+                        settingsCommand.trigger()
+                }
             }
-        }
 
-        Tool {
-            id: moreButton
+            Tool {
+                id: moreButton
 
-            objectName: "deviceMore"
-            iconName: "dots"
-            toolTip: qsTr("More")
-            Accessible.name: qsTr("More for %1").arg(card.name)
-            onClicked: more.popup(moreButton, moreButton.width - more.width, moreButton.height + Theme.space.xs)
+                objectName: "deviceMore"
+                iconName: "dots"
+                toolTip: qsTr("More")
+                Accessible.name: qsTr("More for %1").arg(card.name)
+                onClicked: more.popup(moreButton, moreButton.width - more.width, moreButton.height + Theme.space.xs)
+            }
         }
     }
 
@@ -905,7 +948,8 @@ Card {
                         Layout.fillWidth: true
                     }
 
-                    Row {
+                    Flow {
+                        Layout.fillWidth: true
                         spacing: Theme.space.xs + Theme.space.xxs
 
                         StatusPill {
@@ -941,12 +985,15 @@ Card {
             }
 
             TransportChoice {
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 Layout.topMargin: Theme.space.md - Theme.space.xxs
                 visible: transportCommand.enabled && card.isPhone && !card.staging
             }
 
             ConnectionStepper {
                 objectName: "deviceStages"
+                Layout.fillWidth: true
                 Layout.topMargin: Theme.space.md - Theme.space.xxs
                 visible: card.staging
                 current: card.stageStep >= 0 ? card.stageStep : card.stage
@@ -986,15 +1033,21 @@ Card {
                 spacing: Theme.space.xxs + Theme.size.stroke
 
                 RowLayout {
+                    Layout.fillWidth: true
                     spacing: Theme.space.sm
 
                     NameText {
+                        Layout.fillWidth: true
                         Layout.maximumWidth: implicitWidth
                     }
 
                     StatusPill {
                         text: card.pill
                         tone: card.tone
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
                     }
                 }
 
@@ -1009,7 +1062,10 @@ Card {
                 }
             }
 
-            Actions {}
+            Actions {
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
+            }
         }
     }
 

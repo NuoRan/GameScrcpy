@@ -60,6 +60,11 @@ Item {
         draft.open()
     }
 
+    function countdownText(milliseconds: real): string {
+        const seconds = Math.ceil(Math.max(0, milliseconds) / 1000)
+        return Math.floor(seconds / 60) + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60
+    }
+
     function fileIcon(path: string): string {
         if (path.endsWith(".gsbp"))
             return "workflow"
@@ -494,6 +499,9 @@ Item {
 
         property var shown: ({})
         property bool answered: false
+        property real shownAt: 0
+        property real now: 0
+        readonly property real leftMs: (runConfirm.shown.deadlineMs ?? 0) - (runConfirm.now - runConfirm.shownAt)
         readonly property string kind: runConfirm.shown.kind ?? ""
         readonly property bool applying: runConfirm.kind === "apply"
         readonly property bool running: runConfirm.kind === "run"
@@ -521,6 +529,12 @@ Item {
         alternativeText: runConfirm.applying ? qsTr("View the draft") : ""
         alternativeIcon: "diff"
         alternativeCloses: false
+        footNote: runConfirm.shown.deadlineMs !== undefined
+                  ? qsTr("Refused automatically in %1").arg(prompts.countdownText(runConfirm.leftMs)) : ""
+        onShownChanged: {
+            runConfirm.shownAt = Date.now()
+            runConfirm.now = runConfirm.shownAt
+        }
         onAccepted: {
             runConfirm.answered = true
             McpServer.answer(runConfirm.shown.id, true, (runConfirm.running || runConfirm.tooling) && quiet.checked)
@@ -534,6 +548,14 @@ Item {
             if (!runConfirm.answered && McpServer.confirmation.id === runConfirm.shown.id)
                 McpServer.answer(runConfirm.shown.id, false)
             Qt.callLater(prompts.sync)
+        }
+
+        Timer {
+            objectName: "refusalClock"
+            interval: 1000
+            repeat: true // source-rule-allow R9: the countdown shows when an unanswered question is refused
+            running: runConfirm.visible
+            onTriggered: runConfirm.now = Date.now()
         }
 
         Flickable {

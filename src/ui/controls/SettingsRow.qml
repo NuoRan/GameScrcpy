@@ -34,7 +34,6 @@ Item {
     readonly property int padding: compact ? Theme.size.settingCompactPaddingV : Theme.size.settingRowPaddingV
     readonly property int baseHeight: compact ? Theme.size.settingCompact : blocked ? Theme.size.settingBlockRow
                                                                                    : Theme.size.settingRow
-    readonly property bool explainedInline: highlight !== "" && description !== ""
     readonly property bool stacked: !headless && (stack || belowArea.visibleChildren.length > 0)
     readonly property real controlWidth: compact ? trailing.implicitWidth
                                                  : wide ? Theme.size.settingControlWide : Theme.size.settingControl
@@ -97,13 +96,20 @@ Item {
         spacing: Theme.space.xxs
 
         Row {
+            id: headRow
+
             spacing: Theme.space.xs + Theme.space.xxs
 
             Text {
+                id: titleText
+
                 objectName: "title"
                 anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(0, Math.min(implicitWidth, texts.width - (headExtras.implicitWidth > 0
+                                                                         ? headExtras.implicitWidth + headRow.spacing : 0)))
                 text: row.highlight === "" ? row.title : row.marked(row.title, row.highlight)
                 textFormat: row.highlight === "" ? Text.PlainText : Text.StyledText
+                elide: Text.ElideRight
                 color: Theme.colors.textPrimary
                 font: Theme.type.rowTitle.font
                 lineHeightMode: Text.FixedHeight
@@ -112,112 +118,107 @@ Item {
             }
 
             Row {
-                objectName: "keys"
+                id: headExtras
+
                 anchors.verticalCenter: parent.verticalCenter
-                visible: row.keys.length > 0
-                spacing: Theme.size.kbdGap
+                spacing: headRow.spacing
 
-                Repeater {
-                    model: row.keys
+                Row {
+                    objectName: "keys"
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: row.keys.length > 0
+                    spacing: Theme.size.kbdGap
 
-                    delegate: Keycap {
-                        required property string modelData
+                    Repeater {
+                        model: row.keys
 
-                        text: modelData
+                        delegate: Keycap {
+                            required property string modelData
+
+                            text: modelData
+                        }
                     }
                 }
-            }
 
-            InfoButton {
-                objectName: "info"
-                anchors.verticalCenter: parent.verticalCenter
-                visible: row.description !== "" && !row.explainedInline
-                title: row.title
-                info: row.description
-            }
-
-            Repeater {
-                model: row.phoneMarks
-
-                delegate: T.AbstractButton {
-                    id: mark
-
-                    required property var modelData
-
-                    objectName: "settingMark"
+                InfoButton {
+                    objectName: "info"
                     anchors.verticalCenter: parent.verticalCenter
-                    implicitWidth: markRow.implicitWidth + 2 * Theme.size.settingOverridePadding
-                    implicitHeight: Theme.size.settingOverride
-                    hoverEnabled: true
-                    text: mark.modelData.text ?? ""
-                    Accessible.name: mark.text
-                    onClicked: row.markActivated(mark.modelData)
+                    visible: row.description !== ""
+                    title: row.title
+                    info: row.description
+                }
 
-                    background: Rectangle {
-                        radius: height / 2
-                        color: mark.hovered ? Theme.colors.accentLine : Theme.colors.accentSubtle
-                    }
+                Repeater {
+                    model: row.phoneMarks
 
-                    contentItem: Item {
-                        Row {
-                            id: markRow
+                    delegate: T.AbstractButton {
+                        id: mark
 
-                            anchors.centerIn: parent
-                            spacing: Theme.space.xs
+                        required property var modelData
 
-                            Icon {
-                                anchors.verticalCenter: parent.verticalCenter
-                                name: "phone"
-                                color: Theme.colors.accentText
-                            }
+                        objectName: "settingMark"
+                        anchors.verticalCenter: parent.verticalCenter
+                        implicitWidth: markRow.implicitWidth + 2 * Theme.size.settingOverridePadding
+                        implicitHeight: Theme.size.settingOverride
+                        hoverEnabled: true
+                        text: mark.modelData.text ?? ""
+                        Accessible.name: mark.text
+                        onClicked: row.markActivated(mark.modelData)
 
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                textFormat: Text.PlainText
-                                text: mark.text
-                                color: Theme.colors.accentText
-                                font: Theme.type.elevenMedium.font
+                        background: Rectangle {
+                            radius: height / 2
+                            color: mark.hovered ? Theme.colors.accentLine : Theme.colors.accentSubtle
+                        }
+
+                        contentItem: Item {
+                            Row {
+                                id: markRow
+
+                                anchors.centerIn: parent
+                                spacing: Theme.space.xs
+
+                                Icon {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    name: "phone"
+                                    color: Theme.colors.accentText
+                                }
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    textFormat: Text.PlainText
+                                    text: mark.text
+                                    color: Theme.colors.accentText
+                                    font: Theme.type.elevenMedium.font
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            Row {
-                id: tagArea
+                Row {
+                    id: tagArea
 
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.space.xs
-
-                Button {
-                    objectName: "reset"
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: row.overridden
-                    tone: "ghost"
-                    tiny: true
-                    iconName: "reset"
-                    text: row.resetText
-                    onClicked: {
-                        if (activeFocus)
-                            nextItemInFocusChain(true)?.forceActiveFocus(Qt.TabFocusReason)
-                        row.resetRequested()
+                    spacing: Theme.space.xs
+
+                    Button {
+                        objectName: "reset"
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: row.overridden
+                        tone: "ghost"
+                        tiny: true
+                        iconName: "reset"
+                        text: row.resetText
+                        onClicked: {
+                            if (activeFocus)
+                                nextItemInFocusChain(true)?.forceActiveFocus(Qt.TabFocusReason)
+                            row.resetRequested()
+                        }
                     }
                 }
             }
         }
 
-        Text {
-            objectName: "description"
-            visible: row.explainedInline
-            width: parent.width
-            textFormat: Text.StyledText
-            text: row.explainedInline ? row.marked(row.description, row.highlight) : ""
-            color: Theme.colors.textTertiary
-            font: Theme.type.cap.font
-            wrapMode: Text.Wrap
-            Accessible.role: Accessible.StaticText
-            Accessible.name: row.description
-        }
 
         Text {
             objectName: "note"

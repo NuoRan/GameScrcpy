@@ -23,7 +23,6 @@ Item {
     property var newBlueprints: []
     property bool divided: true
     property bool scrolls: true
-    property point addSpot: Qt.point(0, 0)
     readonly property string dragKey: "application/x-gamescrcpy-blueprint"
     readonly property real wantedHeight: scroller.y + column.implicitHeight + Theme.space.sm
 
@@ -243,6 +242,15 @@ Item {
                 return candidate
         }
         return ({})
+    }
+
+    function anchorOf(key: string): point {
+        for (const child of column.children) {
+            const header = child.children.length > 0 ? child.children[0] : null
+            if (header !== null && header.objectName === "bpSection_" + key)
+                return header.mapToItem(null, header.width + Theme.space.sm, 0)
+        }
+        return sidebar.mapToItem(null, sidebar.width + Theme.space.sm, 0)
     }
 
     function toggleSection(key: string) {
@@ -701,10 +709,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: section.canAdd
                             Accessible.name: qsTr("Add to “%1”").arg(section.modelData.title ?? "")
-                            onClicked: {
-                                sidebar.addSpot = add.mapToItem(null, add.width + Theme.space.sm, 0)
-                                sidebar.addTo(section.key)
-                            }
+                            onClicked: sidebar.addTo(section.key)
                             onHoveredChanged: {
                                 if (add.hovered)
                                     sidebar.showTip(add.Accessible.name, add.mapToItem(sidebar, add.width / 2, 0))

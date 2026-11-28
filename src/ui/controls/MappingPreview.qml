@@ -52,27 +52,40 @@ Item {
                 id: marker
 
                 required property var modelData
+                readonly property string kind: modelData.type ?? ""
+                readonly property real reachX: (modelData.rx ?? 0) * preview.width
+                readonly property real reachY: (modelData.ry ?? 0) * preview.height
+                readonly property bool ringed: ["wasd", "rightWalk", "padStick", "dial", "actionWheel"].includes(kind)
+                                               && reachX > 0 && reachY > 0
+                readonly property bool zoned: ["camera", "padCamera", "freeLook"].includes(kind) && reachX > 0 && reachY > 0
 
                 objectName: "marker"
                 x: modelData.x * preview.width
                 y: modelData.y * preview.height
 
-                Rectangle {
+                JoystickRing {
+                    visible: marker.ringed
                     x: -width / 2
                     y: -height / 2
-                    width: Theme.size.keyCapTiny
+                    width: Math.max(Theme.size.keyCapTiny, 2 * Math.min(marker.reachX, marker.reachY))
                     height: width
-                    radius: width / 2
-                    color: Theme.colors.keyHintFill
+                }
 
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.margins: -Theme.size.stroke
-                        radius: width / 2
-                        color: "transparent"
-                        border.width: Theme.size.stroke
-                        border.color: Theme.colors.keyHintStroke
-                    }
+                CameraZone {
+                    visible: marker.zoned
+                    x: -width / 2
+                    y: -height / 2
+                    width: Math.max(Theme.size.keyCapTiny, 2 * marker.reachX)
+                    height: Math.max(Theme.size.keyCapTiny, 2 * marker.reachY)
+                }
+
+                KeyHint {
+                    visible: !marker.ringed && !marker.zoned
+                    x: -width / 2
+                    y: -height / 2
+                    tiny: true
+                    frosted: false
+                    type: marker.kind
                 }
             }
         }

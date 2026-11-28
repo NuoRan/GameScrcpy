@@ -147,10 +147,10 @@ Item {
                 border.width: Theme.size.keyHintRing
                 border.color: Theme.colors.keyHintRing
 
-                KeyHint { small: true; text: "W"; anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.top }
-                KeyHint { small: true; text: "S"; anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.bottom }
-                KeyHint { small: true; text: "A"; anchors.horizontalCenter: parent.left; anchors.verticalCenter: parent.verticalCenter }
-                KeyHint { small: true; text: "D"; anchors.horizontalCenter: parent.right; anchors.verticalCenter: parent.verticalCenter }
+                KeyHint { small: true; square: true; text: "W"; anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.top }
+                KeyHint { small: true; square: true; text: "S"; anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.bottom }
+                KeyHint { small: true; square: true; text: "A"; anchors.horizontalCenter: parent.left; anchors.verticalCenter: parent.verticalCenter }
+                KeyHint { small: true; square: true; text: "D"; anchors.horizontalCenter: parent.right; anchors.verticalCenter: parent.verticalCenter }
             }
 
             KeyHint {
@@ -185,7 +185,7 @@ Item {
         id: stepper
 
         visible: art.kind === "stepper"
-        width: thumb.width + Theme.space.lg + steps.implicitWidth
+        width: thumb.width + Theme.space.lg + Math.max(steps.implicitWidth, stepperTitle.implicitWidth)
         height: thumb.height
 
         Rectangle {
@@ -207,6 +207,8 @@ Item {
         }
 
         Row {
+            id: stepperTitle
+
             x: thumb.width + Theme.space.lg
             y: Theme.space.xs
             spacing: Theme.space.sm

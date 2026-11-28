@@ -370,18 +370,11 @@ FocusScope {
                             checkable: row.modelData.checkable === true
                             checked: row.modelData.checked === true
                             opensMenu: row.modelData.kind === "phone"
-                            shortcut: command.shortcut
                             highlighted: row.index === panel.current
                             hoverEnabled: false
                             focusPolicy: Qt.NoFocus
                             activeFocusOnTab: false
                             onClicked: panel.activate(row.index, false)
-
-                            CommandState {
-                                id: command
-
-                                command: panel.commandOf(row.modelData.kind)
-                            }
                         }
                     }
                 }

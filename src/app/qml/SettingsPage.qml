@@ -146,14 +146,10 @@ Item {
         anchors.fill: parent
         objectName: "settingsTour"
         tourKey: "settings"
+        title: qsTr("Settings")
         settings: AppSettings
         startWhen: page.visible && !AppSettings.toursQuiet
         steps: [
-            {
-                centered: true,
-                title: qsTr("Settings"),
-                text: qsTr("Every setting is here, and a change takes effect right away; there is nothing to save.")
-            },
             {
                 target: search,
                 title: qsTr("Search settings"),
@@ -765,14 +761,6 @@ Item {
                             text: page.cropProblem
                         }
 
-                        Button {
-                            objectName: "videoCropAdjust"
-                            tiny: true
-                            tone: "ghost"
-                            text: qsTr("Adjust the area…")
-                            onClicked: cropDialog.open()
-                        }
-
                         Switch {
                             objectName: "videoCropSwitch"
                             checked: cropRow.cropped
@@ -785,6 +773,14 @@ Item {
                                 for (const row of [cropX, cropY, cropWidth, cropHeight])
                                     row.commit(0)
                             }
+                        }
+
+                        Button {
+                            objectName: "videoCropAdjust"
+                            tiny: true
+                            tone: "ghost"
+                            text: qsTr("Select the area…")
+                            onClicked: cropDialog.open()
                         }
                     }
                 }
@@ -1068,10 +1064,17 @@ Item {
                         enabled: hints.value === true
                     }
                     SwitchSetting {
+                        objectName: "phoneStatusSwitch"
+                        path: "display.phoneStatus"
+                    }
+                    SwitchSetting {
+                        objectName: "cameraGlowSwitch"
+                        path: "display.cameraGlow"
+                    }
+                    SwitchSetting {
                         id: intro
 
                         path: "keymap.hintIntro"
-                        nested: true
                         enabled: hints.value === true
                     }
                     SliderSetting {
@@ -1083,14 +1086,6 @@ Item {
                         nested: true
                         numberWidth: Theme.size.rangeNumberSmall
                         enabled: hints.value === true && intro.value === true
-                    }
-                    SwitchSetting {
-                        objectName: "phoneStatusSwitch"
-                        path: "display.phoneStatus"
-                    }
-                    SwitchSetting {
-                        objectName: "cameraGlowSwitch"
-                        path: "display.cameraGlow"
                     }
                 }
 

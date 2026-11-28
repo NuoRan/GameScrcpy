@@ -22,6 +22,7 @@ T.Dialog {
     property string tone
     property string subtitle
     property string subtitleInfo
+    property string footNote
     readonly property bool hasFooter: acceptText !== "" || rejectText !== "" || alternativeText !== ""
 
     signal alternativeChosen()
@@ -190,6 +191,22 @@ T.Dialog {
                     control.close()
                 control.alternativeChosen()
             }
+        }
+
+        Text {
+            objectName: "footNote"
+            readonly property bool besideAlternative: alternativeButton.visible && !control.alternativeBeside
+
+            anchors.left: besideAlternative ? alternativeButton.right : parent.left
+            anchors.leftMargin: besideAlternative ? Theme.space.xs + Theme.space.xxs : Theme.size.dialogPadding
+            anchors.verticalCenter: buttons.verticalCenter
+            visible: control.footNote !== ""
+            textFormat: Text.PlainText
+            text: control.footNote
+            color: Theme.colors.textTertiary
+            font: Theme.type.cap.figures
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
         }
 
         Row {

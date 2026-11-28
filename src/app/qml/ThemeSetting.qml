@@ -171,6 +171,8 @@ SettingRow {
                         spacing: Theme.space.sm - Theme.space.xxs
 
                         Icon {
+                            id: themeCheck
+
                             anchors.verticalCenter: parent.verticalCenter
                             visible: card.selected
                             name: "check"
@@ -179,7 +181,10 @@ SettingRow {
 
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
+                            width: Math.max(0, Math.min(implicitWidth, face.width - 2 * nameRow.leftPadding
+                                                        - (themeCheck.visible ? themeCheck.width + nameRow.spacing : 0)))
                             textFormat: Text.PlainText
+                            elide: Text.ElideRight
                             text: row.labels[card.modelData] ?? card.modelData
                             color: Theme.colors.textPrimary
                             font: Theme.type.small.font

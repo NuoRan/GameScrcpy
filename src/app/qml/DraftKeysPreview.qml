@@ -42,52 +42,21 @@ Item {
         Repeater {
             model: preview.keys
 
-            delegate: Item {
+            delegate: KeyHint {
                 id: mark
 
                 required property var modelData
                 readonly property string change: modelData.change ?? ""
-                readonly property bool lit: mark.change === "changed" || mark.change === "added"
 
                 x: modelData.x * frame.width - width / 2
                 y: modelData.y * frame.height - height / 2
-                width: Theme.size.keyCap
-                height: Theme.size.keyCap
+                type: modelData.type ?? ""
+                frosted: false
+                text: (modelData.key ?? "") !== "" ? modelData.key : (modelData.name ?? "")
+                selected: mark.change === "changed" || mark.change === "added"
+                ink: mark.change === "added" ? Theme.colors.success : Theme.colors.accent
+                edge: mark.change === "removed" ? Theme.colors.danger : Theme.colors.keyHintStroke
                 opacity: mark.change === "removed" ? Theme.disabledOpacity : 1
-
-                Shadows {
-                    anchors.fill: parent
-                    radius: width / 2
-                    specs: mark.lit ? Theme.glass.previewKeyGlow : Theme.glass.keyCapShadow
-                }
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: width / 2
-                    color: Theme.colors.keyHintFill
-                }
-
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: mark.lit ? -Theme.size.focusRing : -Theme.size.stroke
-                    radius: width / 2
-                    color: "transparent"
-                    border.width: mark.lit ? Theme.size.focusRing : Theme.size.stroke
-                    border.color: mark.change === "added" ? Theme.colors.success
-                                  : mark.change === "changed" ? Theme.colors.accent
-                                  : mark.change === "removed" ? Theme.colors.danger : Theme.colors.keyHintStroke
-                }
-
-                Text {
-                    anchors.centerIn: parent
-                    width: parent.width - Theme.space.xs
-                    horizontalAlignment: Text.AlignHCenter
-                    textFormat: Text.PlainText
-                    text: mark.modelData.key !== "" ? mark.modelData.key : mark.modelData.name
-                    color: Theme.colors.keyHintText
-                    font: Theme.type.monoKey.font
-                    elide: Text.ElideRight
-                }
             }
         }
     }

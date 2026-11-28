@@ -69,7 +69,7 @@ Dialog {
     }
 
     objectName: "taskExampleDialog"
-    implicitWidth: Theme.size.newTaskDialog
+    implicitWidth: dialog.previewing !== null ? Theme.size.taskExamplePreview : Theme.size.newTaskDialog
     iconName: "bot"
     tone: "teal"
     title: dialog.previewing !== null ? qsTr("Example: %1").arg(dialog.previewing.name) : qsTr("New task")
@@ -78,7 +78,7 @@ Dialog {
     acceptCloses: false
     alternativeText: dialog.previewing !== null ? qsTr("Back") : ""
     alternativeCloses: false
-    rejectText: qsTr("Cancel")
+    rejectText: dialog.previewing !== null ? "" : qsTr("Cancel")
     onAcceptWanted: dialog.create()
     onAlternativeChosen: dialog.previewing = null
 
@@ -212,20 +212,15 @@ Dialog {
                             hovered: card.hovered
                         }
 
-                        Rectangle {
-                            anchors.fill: parent
-                            anchors.margins: -Theme.size.strokeBold
-                            visible: card.chosen
-                            radius: Theme.radius.lg + Theme.size.strokeBold
-                            color: "transparent"
-                            border.width: Theme.size.strokeBold
-                            border.color: Theme.colors.accent
-                        }
-
                         FocusRing {
                             visible: card.visualFocus
                             baseRadius: Theme.radius.lg
                         }
+                    }
+
+                    SelectRing {
+                        visible: card.chosen
+                        baseRadius: Theme.radius.lg
                     }
 
                     contentItem: Row {

@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import GameScrcpy.Theme
 import GameScrcpy.App
 
 Item {
@@ -37,7 +38,17 @@ Item {
             TaskLibrary.calls = []
             DeviceManager.calls = []
             loader.item.task = root.morning
+            loader.item.bubbleClear = 0
             root.forceActiveFocus()
+        }
+
+        function test_R12_theMoreButtonStepsAsideForTheAssistantBubble() {
+            const panel = loader.item
+            const more = findChild(panel, "taskDetailMore")
+            compare(panel.width - more.mapToItem(panel, 0, 0).x - more.width, Theme.space.lg)
+            panel.bubbleClear = Theme.size.aiBubbleClear
+            compare(panel.width - more.mapToItem(panel, 0, 0).x - more.width, Theme.size.aiBubbleClear)
+            verify(Theme.size.aiBubbleClear >= Theme.size.aiBubble + Theme.size.aiBubbleInset)
         }
 
         function test_R10_thePanelShowsTheValuesOfItsTask() {

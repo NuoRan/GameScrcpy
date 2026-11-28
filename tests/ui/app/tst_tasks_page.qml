@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import GameScrcpy.App
 import GameScrcpy.Theme
+import "../TextFit.js" as TextFit
 
 Item {
     id: root
@@ -133,6 +134,34 @@ Item {
             keyClick(Qt.Key_Return)
             verify(dialog.opened)
             compare(dialog.taskId, "demo")
+        }
+
+        function test_R12_taskCardsAndTheirSettingsKeepTheirTextInside() {
+            test.page.destroy()
+            TaskLibrary.tasks = [
+                { id: "daily", name: "Collect the daily rewards in every game before the server resets", kind: "script",
+                  schedule: "weekly", time: "08:30", days: [1, 2, 3, 4, 5], phones: [], readOnly: false, params: [],
+                  onError: "stop", wake: true, sleepAfter: false, profile: "", extension: "", exampleNote: "" },
+                { id: "idle", name: "Idle", kind: "blueprint", schedule: "manual", time: "", days: [], phones: [],
+                  readOnly: true, params: [], onError: "stop", wake: false, sleepAfter: false, profile: "",
+                  extension: "", exampleNote: "" }
+            ]
+            DeviceManager.mirrors = [{ serial: "A1", name: "Pixel 8", profileName: "", profileId: "" }]
+            DeviceManager.taskRuns = [{ task: "daily", phone: "Pixel 8", progress: "Step 3 of 12",
+                                        startedMs: Date.now() }]
+            DeviceManager.taskHistory = [{ task: "daily", name: "Collect the daily rewards in every game", phone: "Pixel 8",
+                                           whenMs: Date.now(), durationMs: 65000, result: "failed",
+                                           message: "The game asked for a captcha" }]
+            test.page = test.makePage()
+            try {
+                for (const language of ["zh_CN", "en"]) {
+                    verify(TestLanguage.use(language))
+                    waitForRendering(test.page)
+                    compare(TextFit.overflows(test.page), [], language)
+                }
+            } finally {
+                TestLanguage.use("en")
+            }
         }
     }
 }

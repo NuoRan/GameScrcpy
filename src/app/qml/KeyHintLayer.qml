@@ -294,6 +294,7 @@ Item {
                 visible: !spot.stick && !spot.dial && spot.type !== "pinch"
                 x: -width / 2
                 y: -height / 2
+                type: spot.type
                 text: keyless && (spot.modelData.name ?? "") !== "" ? spot.modelData.name : hintLayer.textOf(lead)
                 iconName: spot.customIcon
                 mouseButton: keyless ? "" : hintLayer.glyphOf(lead)

@@ -5,6 +5,8 @@ QtObject {
     final readonly property real strokeBold: 1.5
     final readonly property int focusRing: 2
     final readonly property int focusOffset: 2
+    final readonly property int ringRoom: focusOffset + focusRing
+    final readonly property int cardRoom: 16
 
     final readonly property int icon: 16
     final readonly property real iconStroke: 1.8
@@ -73,6 +75,7 @@ QtObject {
 
     final readonly property int aiBubble: 44
     final readonly property int aiBubbleInset: 22
+    final readonly property int aiBubbleClear: aiBubble + aiBubbleInset
     final readonly property real aiBubbleHover: 1.08
     final readonly property real aiBubbleShare: 0.82
     final readonly property int aiCard: 400
@@ -105,6 +108,8 @@ QtObject {
     final readonly property int mcpDraftThumb: 180
     final readonly property int mcpApprovalDialog: 520
     final readonly property int mcpConfirmDialog: 540
+    final readonly property int choiceDialog: 560
+    final readonly property int noticeDialog: 500
     final readonly property int mcpFileRow: 30
 
     final readonly property int button: 32
@@ -148,6 +153,7 @@ QtObject {
     final readonly property int helpPadH: 40
     final readonly property int helpArticle: 760
     final readonly property int helpWide: 820
+    final readonly property int helpToursPage: 900
     final readonly property int helpTocRow: 28
     final readonly property int helpTocIndent: 22
     final readonly property int helpGridThree: 720
@@ -264,8 +270,10 @@ QtObject {
     final readonly property int spinner: 14
     final readonly property int spinnerStroke: 2
     final readonly property int progress: 4
+    final readonly property int stepperSegment: 14
 
     final readonly property int scrollBar: 4
+    final readonly property int scrollBarWide: 7
     final readonly property int scrollBarInset: 3
     final readonly property int scrollBarHit: 10
     final readonly property int scrollBarThumbMin: 24
@@ -460,7 +468,7 @@ QtObject {
     final readonly property int detailPageMin: 900
     final readonly property int profileDetail: 372
     final readonly property int profileDetailPad: 18
-    final readonly property int profileCardMin: 240
+    final readonly property int profileCardMin: 200
     final readonly property int profileThumb: 116
     final readonly property int profileDetailThumb: 190
     final readonly property int profileDetailLabel: 64
@@ -484,6 +492,7 @@ QtObject {
     final readonly property int runDuration: 70
     final readonly property real runNameShare: 0.45
     final readonly property int newTaskDialog: 600
+    final readonly property int taskExamplePreview: 540
     final readonly property int taskRunsDialog: 560
     final readonly property int runRecords: 420
     final readonly property int runFrameWidth: 150
@@ -510,6 +519,7 @@ QtObject {
     final readonly property int mirrorBar: 40
     final readonly property int capsule: 44
     final readonly property int capsuleButton: 34
+    final readonly property real capsuleShare: 0.46
     final readonly property int capsuleDrop: 10
     final readonly property int capsuleTop: 14
     final readonly property int noPictureWidth: 420

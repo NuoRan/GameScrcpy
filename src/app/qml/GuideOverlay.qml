@@ -415,7 +415,6 @@ T.Popup {
             anchors.top: parent.top
             anchors.right: parent.right
             anchors.margins: Theme.space.md + Theme.space.xxs
-            visible: guide.page < 2
             small: true
             tone: "ghost"
             text: qsTr("Skip")

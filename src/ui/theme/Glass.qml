@@ -169,7 +169,6 @@ QtObject {
     final readonly property var joySelectedGlow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.6), 0, 0, 22, -4)]
     final readonly property var aiBubbleGlow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.55), 0, 0, 24, -6)]
     final readonly property var aiBubbleHoverGlow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.75), 0, 0, 34, -4)]
-    final readonly property var previewKeyGlow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.8), 0, 0, 16, 0)]
     final readonly property color previewDim: "#66000000"
     final readonly property color previewRailDark: "#14FFFFFF"
     final readonly property color previewRailLight: "#0F000000"

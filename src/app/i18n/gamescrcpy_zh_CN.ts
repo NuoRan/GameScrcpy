@@ -5,7 +5,7 @@
     <name>AboutPage</name>
     <message>
         <source>Author on Bilibili</source>
-        <translation>作者的 B 站主页</translation>
+        <translation>B 站主页</translation>
     </message>
     <message>
         <source>GitHub</source>
@@ -6937,7 +6937,7 @@
     </message>
     <message>
         <source>Graphs</source>
-        <translation>图</translation>
+        <translation>图表</translation>
     </message>
     <message>
         <source>Files</source>
@@ -7671,7 +7671,7 @@
     </message>
     <message>
         <source>New variable</source>
-        <translation>新建变量</translation>
+        <translation>新变量</translation>
     </message>
     <message>
         <source>Type</source>
@@ -10234,20 +10234,24 @@
 <context>
     <name>ConnectionStepper</name>
     <message>
-        <source>Start server</source>
-        <translation>启动服务端</translation>
+        <source>Start the service</source>
+        <translation>启动服务</translation>
     </message>
     <message>
         <source>Handshake</source>
         <translation>握手</translation>
     </message>
     <message>
-        <source>Picture ready</source>
-        <translation>画面就绪</translation>
+        <source>Picture</source>
+        <translation>画面</translation>
+    </message>
+    <message>
+        <source>%1, step %2 of %3</source>
+        <translation>%1，第 %2 步，共 %3 步</translation>
     </message>
     <message>
         <source>Connect</source>
-        <translation>建立连接</translation>
+        <translation>连接</translation>
     </message>
 </context>
 <context>
@@ -10351,7 +10355,7 @@
     </message>
     <message>
         <source>Back to now</source>
-        <translation>回到现在</translation>
+        <translation>回到当前</translation>
     </message>
     <message>
         <source>Keep this part</source>
@@ -10944,10 +10948,6 @@
         <translation>采集卡没有分配</translation>
     </message>
     <message>
-        <source>Every phone connected to this computer gets a card here, and so do capture cards and the devices extensions add, such as touch boxes. A card shows up as soon as the device connects; there is nothing to refresh.</source>
-        <translation>连在这台电脑上的每台手机在这里都有一张卡片，采集卡和扩展添加的设备（比如触控盒）也一样。设备一连上卡片就出现，不用手动刷新。</translation>
-    </message>
-    <message>
         <source>Connect a phone</source>
         <translation>连接手机</translation>
     </message>
@@ -11288,10 +11288,6 @@
         <translation>预设</translation>
     </message>
     <message>
-        <source>By %1</source>
-        <translation>作者：%1</translation>
-    </message>
-    <message>
         <source>, </source>
         <comment>list separator</comment>
         <translation>、</translation>
@@ -11575,6 +11571,10 @@
         <translation>设置 › 扩展</translation>
     </message>
     <message>
+        <source>Community</source>
+        <translation>社区</translation>
+    </message>
+    <message>
         <source>Extensions</source>
         <translation>扩展</translation>
     </message>
@@ -11759,10 +11759,6 @@
     <message>
         <source>Version %1 is moved to Recently deleted. You can put it back from there, and its settings and data come back with it.</source>
         <translation>版本 %1 已移到“最近删除”，可以在那里放回，它的设置与数据会一起回来。</translation>
-    </message>
-    <message>
-        <source>Extensions add to GameScrcpy: new components, picture filters, themes, hardware such as a touch box, side panels, and new blocks for profiles and logic.</source>
-        <translation>扩展给 GameScrcpy 增加功能：新的组件、画面滤镜、主题、触控盒这样的硬件、侧边面板，以及方案和逻辑里用的新方块。</translation>
     </message>
     <message>
         <source>An extension card</source>
@@ -13695,7 +13691,7 @@
     </message>
     <message>
         <source>Rail selection</source>
-        <translation>导航选中块</translation>
+        <translation>导航选中</translation>
     </message>
     <message>
         <source>Slides to the new item, spring smooth 340</source>
@@ -13703,7 +13699,7 @@
     </message>
     <message>
         <source>Segment and tab slider</source>
-        <translation>分段 / 页签滑块</translation>
+        <translation>分段与页签滑块</translation>
     </message>
     <message>
         <source>Spring smooth 340, overshoot 1.25</source>
@@ -13715,7 +13711,7 @@
     </message>
     <message>
         <source>0.94 → 1, bouncy 420; leaves at base 200</source>
-        <translation>0.94 → 1，bouncy 420；退场 base 200</translation>
+        <translation>0.94 → 1，bouncy 420；离开 base 200</translation>
     </message>
     <message>
         <source>Assistant bubble → card</source>
@@ -14709,8 +14705,8 @@
         <translation>AI 小助手</translation>
     </message>
     <message>
-        <source>Help › Tours</source>
-        <translation>帮助 › 导览</translation>
+        <source>Help</source>
+        <translation>帮助</translation>
     </message>
     <message>
         <source>Tours</source>
@@ -14809,10 +14805,6 @@
         <source>, </source>
         <comment>list separator</comment>
         <translation>、</translation>
-    </message>
-    <message>
-        <source>Made for GameScrcpy %1</source>
-        <translation>为 GameScrcpy %1 编写</translation>
     </message>
     <message>
         <source>Replaces version %1</source>
@@ -15760,8 +15752,21 @@
         <translation>关闭</translation>
     </message>
     <message>
+        <source>Back to the logic of %1</source>
+        <translation>返回 %1 的逻辑</translation>
+    </message>
+    <message>
+        <source>%1 › %2</source>
+        <comment>profile logic breadcrumb</comment>
+        <translation>%1 › %2</translation>
+    </message>
+    <message>
         <source>Debug</source>
         <translation>调试</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>缩小</translation>
     </message>
     <message>
         <source>Save as…</source>
@@ -15949,10 +15954,6 @@
     <message>
         <source>Editing the key mapping</source>
         <translation>编辑键位</translation>
-    </message>
-    <message>
-        <source>Here you set up the keys for a game: drag components onto the phone picture and give each one a key. Every change can be undone, and Save writes them into the profile.</source>
-        <translation>在这里给游戏摆按键：把组件拖到手机画面上，再给每个组件配一个键。每一步都能撤销，点“保存”写进方案。</translation>
     </message>
     <message>
         <source>The component library</source>
@@ -16494,10 +16495,6 @@
     <message>
         <source>The logic view</source>
         <translation>逻辑视图</translation>
-    </message>
-    <message>
-        <source>Logic lets keys do more: a combo on one press, a tap when a picture shows up, a different move depending on what is happening. A blueprint draws the logic as blocks and is a file of its own; code files stay code.</source>
-        <translation>逻辑让按键能做更多事：按一下打出一套连招、画面出现时自动点一下、按当前情况做不同的动作。蓝图用方块把逻辑画出来，是一个单独的文件；代码文件仍然是代码。</translation>
     </message>
     <message>
         <source>Each event graph, function and state machine has a page of its own; switch between them here.</source>
@@ -17252,6 +17249,10 @@
         <source>View the draft</source>
         <translation>查看草稿</translation>
     </message>
+    <message>
+        <source>Refused automatically in %1</source>
+        <translation>%1 后自动拒绝</translation>
+    </message>
     <message numerus="yes">
         <source>%n file(s) changed in GameScrcpy after the AI made its draft; saving replaces them with the draft.</source>
         <translation>
@@ -17852,27 +17853,6 @@
         <source>Save the changes to “%1”?</source>
         <translation>保存对“%1”的更改？</translation>
     </message>
-    <message numerus="yes">
-        <source>%n key(s)</source>
-        <translation>
-            <numerusform>%n 个键位</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n logic file(s)</source>
-        <translation>
-            <numerusform>%n 个逻辑文件</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>%1 changed</source>
-        <translation>%1已修改</translation>
-    </message>
-    <message>
-        <source>, </source>
-        <comment>list separator</comment>
-        <translation>、</translation>
-    </message>
     <message>
         <source>Close the mirror window</source>
         <translation>关闭投屏窗口</translation>
@@ -17900,10 +17880,6 @@
     <message>
         <source>The mirror window</source>
         <translation>投屏窗口</translation>
-    </message>
-    <message>
-        <source>This is the phone&apos;s screen. Clicking, dragging and scrolling here taps, swipes and scrolls on the phone, and what you type goes into the phone. The toolbar shows when the mouse moves to the top of the window.</source>
-        <translation>这里就是手机屏幕。在这里点、拖、滚轮，就是在手机上点、滑、滚；打的字直接输入到手机里。鼠标移到窗口上方，工具栏就会出来。</translation>
     </message>
     <message>
         <source>Key mapping</source>
@@ -18162,7 +18138,7 @@
     </message>
     <message>
         <source>Search profile packs on GitHub</source>
-        <translation>在 GitHub 上搜索方案包</translation>
+        <translation>搜索 GitHub 上的方案包</translation>
     </message>
     <message>
         <source>Profile packs shared on GitHub will be listed here with their repository, author, game and stars. Before installing one you will see its keys and the permissions it needs.</source>
@@ -20031,27 +20007,6 @@
         <source>Save the changes to “%1”?</source>
         <translation>保存对“%1”的更改？</translation>
     </message>
-    <message numerus="yes">
-        <source>%n key(s)</source>
-        <translation>
-            <numerusform>%n 个键位</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n logic file(s)</source>
-        <translation>
-            <numerusform>%n 个逻辑文件</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>%1 changed</source>
-        <translation>%1已修改</translation>
-    </message>
-    <message>
-        <source>, </source>
-        <comment>list separator</comment>
-        <translation>、</translation>
-    </message>
     <message>
         <source>Save</source>
         <translation>保存</translation>
@@ -20776,10 +20731,6 @@
     <message>
         <source>Could not restore %1.</source>
         <translation>无法还原 %1。</translation>
-    </message>
-    <message>
-        <source>A profile is a set of keys: which key taps where on the screen and how it feels, optionally with logic and pictures to look for. A game can have several, and you can switch between them at any time.</source>
-        <translation>方案就是一套按键：哪个键点屏幕哪里、手感怎样，还可以带上逻辑和要找的图片。一个游戏可以有好几套方案，随时切换。</translation>
     </message>
     <message>
         <source>New profile</source>
@@ -26673,6 +26624,10 @@
         <translation>文件名，例如 helper.ts</translation>
     </message>
     <message>
+        <source>Can&apos;t be read</source>
+        <translation>无法读取</translation>
+    </message>
+    <message>
         <source>Default</source>
         <translation>默认</translation>
     </message>
@@ -28137,10 +28092,6 @@
         <translation>设置</translation>
     </message>
     <message>
-        <source>Every setting is here, and a change takes effect right away; there is nothing to save.</source>
-        <translation>所有设置都在这里，改了马上生效，不用保存。</translation>
-    </message>
-    <message>
         <source>Not sure where a setting is? Search for it, such as frame rate or key hints.</source>
         <translation>不知道某个设置在哪？直接搜，比如“帧率”“键位提示”。</translation>
     </message>
@@ -28225,10 +28176,6 @@
     <message>
         <source>%1 × %2 from %3, %4</source>
         <translation>%1 × %2，起点 %3, %4</translation>
-    </message>
-    <message>
-        <source>Adjust the area…</source>
-        <translation>调整范围…</translation>
     </message>
     <message>
         <source>Choose the part of the screen</source>
@@ -28332,7 +28279,7 @@
     </message>
     <message>
         <source>Restore this group&apos;s defaults</source>
-        <translation>恢复本组默认</translation>
+        <translation>恢复默认</translation>
     </message>
     <message>
         <source>%1 From %2; when it fails, touches go the normal way.</source>
@@ -28489,6 +28436,10 @@
     <message>
         <source>Hidden devices</source>
         <translation>隐藏的设备</translation>
+    </message>
+    <message>
+        <source>Select the area…</source>
+        <translation>框选…</translation>
     </message>
     <message>
         <source>Restore the whole picture</source>
@@ -29348,6 +29299,10 @@
         </translation>
     </message>
     <message>
+        <source>No steps were recorded in this run</source>
+        <translation>这次运行没有记下步骤</translation>
+    </message>
+    <message>
         <source>%1: %2</source>
         <translation>%1：%2</translation>
     </message>
@@ -29736,10 +29691,6 @@
     <message>
         <source>Added %1 to your tasks</source>
         <translation>已把 %1 加到你的任务</translation>
-    </message>
-    <message>
-        <source>A task is logic that runs by itself: check in every day, farm a level while you are away, remind you of something. It can run on the computer alone or work a phone that is mirroring.</source>
-        <translation>任务是一段自己会跑的逻辑：每天签到、人不在时刷关卡、到点提醒你。它可以只在电脑上跑，也可以操作一台正在投屏的手机。</translation>
     </message>
     <message>
         <source>A task card</source>
@@ -30524,6 +30475,34 @@
     </message>
 </context>
 <context>
+    <name>UnsavedChanges</name>
+    <message numerus="yes">
+        <source>%n key(s)</source>
+        <translation>
+            <numerusform>%n 个键位</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n logic file(s)</source>
+        <translation>
+            <numerusform>%n 个逻辑文件</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Vision resources</source>
+        <translation>识图资源</translation>
+    </message>
+    <message>
+        <source>%1 changed</source>
+        <translation>%1已修改</translation>
+    </message>
+    <message>
+        <source>, </source>
+        <comment>list separator</comment>
+        <translation>、</translation>
+    </message>
+</context>
+<context>
     <name>UsbPhones</name>
     <message>
         <source>Vision: finding pictures and colors, and the vision workbench</source>
@@ -30562,7 +30541,7 @@
     <name>VariableEditor</name>
     <message>
         <source>New variable</source>
-        <translation>新建变量</translation>
+        <translation>新变量</translation>
     </message>
     <message>
         <source>Variable</source>
@@ -30704,34 +30683,186 @@
     </message>
 </context>
 <context>
-    <name>VisionWorkbenchWindow</name>
+    <name>VisionStage</name>
+    <message>
+        <source>Mouse</source>
+        <translation>鼠标</translation>
+    </message>
+    <message>
+        <source>Select and adjust resources</source>
+        <translation>选择并调整资源</translation>
+    </message>
     <message>
         <source>Template</source>
         <translation>模板</translation>
+    </message>
+    <message>
+        <source>Drag a box on the frozen picture</source>
+        <translation>在冻结的画面上框选</translation>
     </message>
     <message>
         <source>Region</source>
         <translation>区域</translation>
     </message>
     <message>
+        <source>Drag a box</source>
+        <translation>框选</translation>
+    </message>
+    <message>
         <source>Point</source>
         <translation>点位</translation>
+    </message>
+    <message>
+        <source>Click the picture</source>
+        <translation>点击画面</translation>
     </message>
     <message>
         <source>Path</source>
         <translation>路径</translation>
     </message>
     <message>
+        <source>Click the points, double-click to finish</source>
+        <translation>依次点击各点，双击结束</translation>
+    </message>
+    <message>
+        <source>Pick a color</source>
+        <translation>取色</translation>
+    </message>
+    <message>
+        <source>Click the frozen picture</source>
+        <translation>点击冻结的画面</translation>
+    </message>
+    <message>
+        <source>Deleted %1</source>
+        <translation>已删除 %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1: found %n place(s)</source>
+        <translation>
+            <numerusform>%1：找到 %n 处</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1: not found; the closest place scores %2%</source>
+        <translation>%1：未找到；最接近的位置相似度 %2%</translation>
+    </message>
+    <message>
+        <source>%1: not found</source>
+        <translation>%1：未找到</translation>
+    </message>
+    <message>
         <source>Color</source>
         <translation>颜色</translation>
     </message>
     <message>
-        <source>%1 — Vision resources (AI draft)</source>
-        <translation>%1 — 识图资源（AI 草稿）</translation>
+        <source>New template</source>
+        <translation>新模板</translation>
     </message>
     <message>
-        <source>%1 — Vision resources</source>
-        <translation>%1 — 识图资源</translation>
+        <source>New region</source>
+        <translation>新区域</translation>
+    </message>
+    <message>
+        <source>New point</source>
+        <translation>新点位</translation>
+    </message>
+    <message>
+        <source>New path</source>
+        <translation>新路径</translation>
+    </message>
+    <message>
+        <source>New color</source>
+        <translation>新颜色</translation>
+    </message>
+    <message>
+        <source>Templates</source>
+        <translation>模板</translation>
+    </message>
+    <message>
+        <source>Regions</source>
+        <translation>区域</translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <translation>点位</translation>
+    </message>
+    <message>
+        <source>Paths</source>
+        <translation>路径</translation>
+    </message>
+    <message>
+        <source>Colors</source>
+        <translation>颜色</translation>
+    </message>
+    <message>
+        <source>px</source>
+        <translation>px</translation>
+    </message>
+    <message>
+        <source>%</source>
+        <translation>%</translation>
+    </message>
+    <message>
+        <source>Frozen</source>
+        <translation>已冻结</translation>
+    </message>
+    <message>
+        <source>Freeze</source>
+        <translation>冻结</translation>
+    </message>
+    <message>
+        <source>Freeze the picture</source>
+        <translation>冻结画面</translation>
+    </message>
+    <message>
+        <source>Test find</source>
+        <translation>测试找图</translation>
+    </message>
+    <message>
+        <source>Find the selected template or color in the picture</source>
+        <translation>在画面里找选中的模板或颜色</translation>
+    </message>
+    <message>
+        <source>Resources</source>
+        <translation>资源</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s)</source>
+        <translation>
+            <numerusform>%n 项</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Search resources</source>
+        <translation>搜索资源</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>No resource matches “%1”</source>
+        <translation>没有与“%1”匹配的资源</translation>
+    </message>
+    <message>
+        <source>No resources yet. Use the tools above the picture to add one.</source>
+        <translation>还没有资源。用画面上方的工具添加。</translation>
+    </message>
+    <message>
+        <source>%1 · %2 × %3</source>
+        <translation>%1 · %2 × %3</translation>
+    </message>
+    <message>
+        <source>%1 · %2%</source>
+        <translation>%1 · %2%</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
+        <source>%1 × %2</source>
+        <translation>%1 × %2</translation>
     </message>
     <message>
         <source>No phone is mirroring. Start mirroring a phone to see its picture here.</source>
@@ -30746,52 +30877,163 @@
         <translation>停止取值</translation>
     </message>
     <message>
-        <source>Saved</source>
-        <translation>已保存</translation>
+        <source>Try again</source>
+        <translation>重试</translation>
     </message>
     <message>
-        <source>Not saved</source>
-        <translation>未保存</translation>
+        <source>Details</source>
+        <translation>详情</translation>
     </message>
     <message>
-        <source>Frozen</source>
-        <translation>已冻结</translation>
+        <source>More</source>
+        <translation>更多</translation>
     </message>
     <message>
-        <source>Undo</source>
-        <translation>撤销</translation>
+        <source>Rename</source>
+        <translation>重命名</translation>
     </message>
     <message>
-        <source>Redo</source>
-        <translation>重做</translation>
+        <source>Delete</source>
+        <translation>删除</translation>
     </message>
     <message>
-        <source>Phone</source>
-        <translation>手机</translation>
+        <source>Del</source>
+        <translation>Del</translation>
     </message>
     <message>
-        <source>Test find</source>
-        <translation>测试找图</translation>
+        <source>Click a resource on the left or on the picture to adjust it here.</source>
+        <translation>点左边或画面上的资源，在这里调整。</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n block reference(s)</source>
+        <translation>
+            <numerusform>%n 个方块引用</numerusform>
+        </translation>
     </message>
     <message>
-        <source>Find the selected template or color in the picture</source>
-        <translation>在画面里找选中的模板或颜色</translation>
+        <source>Not used yet</source>
+        <translation>还没有用到</translation>
     </message>
     <message>
-        <source>Zoom out</source>
-        <translation>缩小</translation>
+        <source>Name</source>
+        <translation>名称</translation>
     </message>
     <message>
-        <source>%1%</source>
-        <translation>%1%</translation>
+        <source>Position and size</source>
+        <translation>位置与大小</translation>
     </message>
     <message>
-        <source>Fit the picture</source>
-        <translation>适应画面</translation>
+        <source>Position</source>
+        <translation>位置</translation>
     </message>
     <message>
-        <source>Zoom in</source>
-        <translation>放大</translation>
+        <source>The arrow keys move it by one pixel, Shift and an arrow key by ten.</source>
+        <translation>方向键每次移动 1 像素，按住 Shift 每次 10 像素。</translation>
+    </message>
+    <message>
+        <source>X</source>
+        <translation>X</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>左</translation>
+    </message>
+    <message>
+        <source>Y</source>
+        <translation>Y</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation>上</translation>
+    </message>
+    <message>
+        <source>W</source>
+        <comment>width</comment>
+        <translation>宽</translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation>宽</translation>
+    </message>
+    <message>
+        <source>H</source>
+        <comment>height</comment>
+        <translation>高</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>高</translation>
+    </message>
+    <message>
+        <source>Similarity threshold</source>
+        <translation>相似度阈值</translation>
+    </message>
+    <message>
+        <source>A place counts as found when it matches the template at least this well.</source>
+        <translation>与模板的相似度达到此值才算找到。</translation>
+    </message>
+    <message>
+        <source>Match by</source>
+        <translation>匹配方式</translation>
+    </message>
+    <message>
+        <source>Color</source>
+        <comment>match mode</comment>
+        <translation>彩色</translation>
+    </message>
+    <message>
+        <source>Grey</source>
+        <comment>match mode</comment>
+        <translation>灰度</translation>
+    </message>
+    <message>
+        <source>Write the color as #RRGGBB</source>
+        <translation>颜色要写成 #RRGGBB</translation>
+    </message>
+    <message>
+        <source>Tolerance</source>
+        <translation>容差</translation>
+    </message>
+    <message>
+        <source>How far a pixel&apos;s color may be from this color and still count.</source>
+        <translation>像素颜色与此颜色相差多少以内仍算匹配。</translation>
+    </message>
+    <message>
+        <source>Only in region</source>
+        <translation>只在区域里找</translation>
+    </message>
+    <message>
+        <source>Whole picture</source>
+        <translation>整个画面</translation>
+    </message>
+    <message>
+        <source>Swipe duration</source>
+        <translation>滑动时长</translation>
+    </message>
+    <message>
+        <source>ms</source>
+        <translation>ms</translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <comment>path</comment>
+        <translation>各点</translation>
+    </message>
+    <message>
+        <source>Dragging a point moves the whole path. The arrow keys move it by one pixel.</source>
+        <translation>拖动一个点即可移动整条路径；方向键每次移动 1 像素。</translation>
+    </message>
+    <message>
+        <source>#%1</source>
+        <translation>#%1</translation>
+    </message>
+    <message>
+        <source>Left of point %1</source>
+        <translation>第 %1 个点的左边</translation>
+    </message>
+    <message>
+        <source>Top of point %1</source>
+        <translation>第 %1 个点的上边</translation>
     </message>
     <message>
         <source>Results</source>
@@ -30857,114 +31099,59 @@
         <translation>另一类素材也叫 %1，这些地方有的可能指的是它</translation>
     </message>
     <message>
-        <source>Templates</source>
-        <translation>模板</translation>
+        <source>Undo</source>
+        <translation>撤销</translation>
+    </message>
+</context>
+<context>
+    <name>VisionWorkbenchWindow</name>
+    <message>
+        <source>%1 — Vision resources (AI draft)</source>
+        <translation>%1 — 识图资源（AI 草稿）</translation>
     </message>
     <message>
-        <source>Deleted %1</source>
-        <translation>已删除 %1</translation>
+        <source>%1 — Vision resources</source>
+        <translation>%1 — 识图资源</translation>
     </message>
     <message>
-        <source>Regions</source>
-        <translation>区域</translation>
+        <source>Saved</source>
+        <translation>已保存</translation>
     </message>
     <message>
-        <source>Points</source>
-        <translation>点位</translation>
+        <source>Not saved</source>
+        <translation>未保存</translation>
     </message>
     <message>
-        <source>Paths</source>
-        <translation>路径</translation>
+        <source>Undo</source>
+        <translation>撤销</translation>
     </message>
     <message>
-        <source>Colors</source>
-        <translation>颜色</translation>
+        <source>Redo</source>
+        <translation>重做</translation>
     </message>
     <message>
-        <source>Try again</source>
-        <translation>重试</translation>
+        <source>Phone</source>
+        <translation>手机</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation>名称</translation>
+        <source>Zoom out</source>
+        <translation>缩小</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
+        <source>Fit the picture</source>
+        <translation>适应画面</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>放大</translation>
     </message>
     <message>
         <source>More</source>
         <translation>更多</translation>
-    </message>
-    <message>
-        <source>Mouse</source>
-        <translation>鼠标</translation>
-    </message>
-    <message>
-        <source>Select and adjust resources</source>
-        <translation>选择并调整资源</translation>
-    </message>
-    <message>
-        <source>Drag a box on the frozen picture</source>
-        <translation>在冻结的画面上框选</translation>
-    </message>
-    <message>
-        <source>Drag a box</source>
-        <translation>框选</translation>
-    </message>
-    <message>
-        <source>Click the picture</source>
-        <translation>点击画面</translation>
-    </message>
-    <message>
-        <source>Click the points, double-click to finish</source>
-        <translation>依次点击各点，双击结束</translation>
-    </message>
-    <message>
-        <source>Click the frozen picture</source>
-        <translation>点击冻结的画面</translation>
-    </message>
-    <message>
-        <source>Pick a color</source>
-        <translation>取色</translation>
-    </message>
-    <message numerus="yes">
-        <source>%1: found %n place(s)</source>
-        <translation>
-            <numerusform>%1：找到 %n 处</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>%1: not found; the closest place scores %2%</source>
-        <translation>%1：未找到；最接近的位置相似度 %2%</translation>
-    </message>
-    <message>
-        <source>%1: not found</source>
-        <translation>%1：未找到</translation>
-    </message>
-    <message>
-        <source>New template</source>
-        <translation>新模板</translation>
-    </message>
-    <message>
-        <source>New region</source>
-        <translation>新区域</translation>
-    </message>
-    <message>
-        <source>New point</source>
-        <translation>新点位</translation>
-    </message>
-    <message>
-        <source>New path</source>
-        <translation>新路径</translation>
-    </message>
-    <message>
-        <source>New color</source>
-        <translation>新颜色</translation>
-    </message>
-    <message>
-        <source>px</source>
-        <translation>px</translation>
-    </message>
-    <message>
-        <source>%</source>
-        <translation>%</translation>
     </message>
     <message>
         <source>AI draft</source>
@@ -30987,201 +31174,16 @@
         <translation>编辑画面、逻辑或识图资源</translation>
     </message>
     <message>
+        <source>Choose a phone to edit the picture or the logic</source>
+        <translation>先选一台手机，再编辑画面或逻辑</translation>
+    </message>
+    <message>
+        <source>Could not open %1 in the editor</source>
+        <translation>无法在编辑器里打开 %1</translation>
+    </message>
+    <message>
         <source>Done</source>
         <translation>完成</translation>
-    </message>
-    <message>
-        <source>Freeze</source>
-        <translation>冻结</translation>
-    </message>
-    <message>
-        <source>Freeze the picture</source>
-        <translation>冻结画面</translation>
-    </message>
-    <message>
-        <source>Resources</source>
-        <translation>资源</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n item(s)</source>
-        <translation>
-            <numerusform>%n 项</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Search resources</source>
-        <translation>搜索资源</translation>
-    </message>
-    <message>
-        <source>%1 · %2</source>
-        <translation>%1 · %2</translation>
-    </message>
-    <message>
-        <source>No resource matches “%1”</source>
-        <translation>没有与“%1”匹配的资源</translation>
-    </message>
-    <message>
-        <source>No resources yet. Use the tools above the picture to add one.</source>
-        <translation>还没有资源。用画面上方的工具添加。</translation>
-    </message>
-    <message>
-        <source>%1 · %2 × %3</source>
-        <translation>%1 · %2 × %3</translation>
-    </message>
-    <message>
-        <source>%1 · %2%</source>
-        <translation>%1 · %2%</translation>
-    </message>
-    <message>
-        <source>%1 × %2</source>
-        <translation>%1 × %2</translation>
-    </message>
-    <message>
-        <source>Details</source>
-        <translation>详情</translation>
-    </message>
-    <message>
-        <source>Rename</source>
-        <translation>重命名</translation>
-    </message>
-    <message>
-        <source>Delete</source>
-        <translation>删除</translation>
-    </message>
-    <message>
-        <source>Del</source>
-        <translation>Del</translation>
-    </message>
-    <message>
-        <source>Click a resource on the left or on the picture to adjust it here.</source>
-        <translation>点左边或画面上的资源，在这里调整。</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n block reference(s)</source>
-        <translation>
-            <numerusform>%n 个方块引用</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Not used yet</source>
-        <translation>还没有用到</translation>
-    </message>
-    <message>
-        <source>Position and size</source>
-        <translation>位置与大小</translation>
-    </message>
-    <message>
-        <source>X</source>
-        <translation>X</translation>
-    </message>
-    <message>
-        <source>Y</source>
-        <translation>Y</translation>
-    </message>
-    <message>
-        <source>W</source>
-        <comment>width</comment>
-        <translation>宽</translation>
-    </message>
-    <message>
-        <source>H</source>
-        <comment>height</comment>
-        <translation>高</translation>
-    </message>
-    <message>
-        <source>Similarity threshold</source>
-        <translation>相似度阈值</translation>
-    </message>
-    <message>
-        <source>A place counts as found when it matches the template at least this well.</source>
-        <translation>与模板的相似度达到此值才算找到。</translation>
-    </message>
-    <message>
-        <source>Match by</source>
-        <translation>匹配方式</translation>
-    </message>
-    <message>
-        <source>Color</source>
-        <comment>match mode</comment>
-        <translation>彩色</translation>
-    </message>
-    <message>
-        <source>Grey</source>
-        <comment>match mode</comment>
-        <translation>灰度</translation>
-    </message>
-    <message>
-        <source>How far a pixel&apos;s color may be from this color and still count.</source>
-        <translation>像素颜色与此颜色相差多少以内仍算匹配。</translation>
-    </message>
-    <message>
-        <source>Only in region</source>
-        <translation>只在区域里找</translation>
-    </message>
-    <message>
-        <source>Whole picture</source>
-        <translation>整个画面</translation>
-    </message>
-    <message>
-        <source>Write the color as #RRGGBB</source>
-        <translation>颜色要写成 #RRGGBB</translation>
-    </message>
-    <message>
-        <source>Tolerance</source>
-        <translation>容差</translation>
-    </message>
-    <message>
-        <source>Left</source>
-        <translation>左</translation>
-    </message>
-    <message>
-        <source>Top</source>
-        <translation>上</translation>
-    </message>
-    <message>
-        <source>Width</source>
-        <translation>宽</translation>
-    </message>
-    <message>
-        <source>Height</source>
-        <translation>高</translation>
-    </message>
-    <message>
-        <source>Position</source>
-        <translation>位置</translation>
-    </message>
-    <message>
-        <source>The arrow keys move it by one pixel, Shift and an arrow key by ten.</source>
-        <translation>方向键每次移动 1 像素，按住 Shift 每次 10 像素。</translation>
-    </message>
-    <message>
-        <source>Swipe duration</source>
-        <translation>滑动时长</translation>
-    </message>
-    <message>
-        <source>ms</source>
-        <translation>ms</translation>
-    </message>
-    <message>
-        <source>Points</source>
-        <comment>path</comment>
-        <translation>各点</translation>
-    </message>
-    <message>
-        <source>Dragging a point moves the whole path. The arrow keys move it by one pixel.</source>
-        <translation>拖动一个点即可移动整条路径；方向键每次移动 1 像素。</translation>
-    </message>
-    <message>
-        <source>#%1</source>
-        <translation>#%1</translation>
-    </message>
-    <message>
-        <source>Left of point %1</source>
-        <translation>第 %1 个点的左边</translation>
-    </message>
-    <message>
-        <source>Top of point %1</source>
-        <translation>第 %1 个点的上边</translation>
     </message>
     <message>
         <source>Save the changes before closing?</source>

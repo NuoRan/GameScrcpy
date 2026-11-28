@@ -5,9 +5,9 @@ import GameScrcpy.Theme
 T.ScrollBar {
     id: control
 
-    readonly property bool shown: policy === T.ScrollBar.AlwaysOn
-                                  || (size < 1 && (active || hovered || pressed || around.hovered))
+    readonly property bool shown: policy === T.ScrollBar.AlwaysOn || size < 1
     readonly property bool engaged: hovered || pressed
+    readonly property real thickness: engaged ? Theme.size.scrollBarWide : Theme.size.scrollBar
 
     implicitWidth: vertical ? Theme.size.scrollBarHit : implicitContentWidth + leftPadding + rightPadding
     implicitHeight: horizontal ? Theme.size.scrollBarHit : implicitContentHeight + topPadding + bottomPadding
@@ -17,12 +17,6 @@ T.ScrollBar {
     minimumSize: Math.min(1, Theme.size.scrollBarThumbMin / Math.max(1, vertical ? height : width))
 
     Accessible.role: Accessible.ScrollBar
-
-    HoverHandler {
-        id: around
-
-        parent: control.parent
-    }
 
     contentItem: Item {
         id: track
@@ -34,10 +28,16 @@ T.ScrollBar {
         Rectangle {
             anchors.right: control.vertical ? parent.right : undefined
             anchors.bottom: control.horizontal ? parent.bottom : undefined
-            width: control.vertical ? Theme.size.scrollBar : parent.width
-            height: control.horizontal ? Theme.size.scrollBar : parent.height
-            radius: Theme.size.scrollBar / 2
+            width: control.vertical ? control.thickness : parent.width
+            height: control.horizontal ? control.thickness : parent.height
+            radius: control.thickness / 2
             color: control.engaged ? Theme.colors.textTertiary : Theme.colors.strokeStrong
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: Theme.motion.fast
+                }
+            }
         }
 
         states: State {

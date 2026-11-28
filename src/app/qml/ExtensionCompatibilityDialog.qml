@@ -34,7 +34,7 @@ Dialog {
     objectName: "extensionCompatibility"
     iconName: "alert"
     tone: "amber"
-    implicitWidth: Theme.size.mcpApprovalDialog
+    implicitWidth: Theme.size.noticeDialog
     title: dialog.list.length === 1
            ? qsTr("“%1” does not work with GameScrcpy %2").arg(dialog.list[0].name ?? "").arg(ExtensionHost.hostVersion)
            : qsTr("Some extensions do not work with GameScrcpy %1").arg(ExtensionHost.hostVersion)

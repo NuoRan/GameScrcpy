@@ -19,6 +19,7 @@ Item {
     property var tourChapters: []
     readonly property bool searching: HelpLibrary.query.trim() !== ""
     readonly property bool reading: page.current !== ""
+    readonly property bool touring: page.current === "tours"
     readonly property var shown: page.reading ? HelpLibrary.article(page.current, HelpLibrary.language) : ({})
     readonly property var homeData: !page.reading ? HelpLibrary.home(HelpLibrary.language) : ({})
     readonly property string problem: HelpLibrary.problem ?? ""
@@ -187,6 +188,8 @@ Item {
     }
 
     function focusSearch() {
+        if (page.touring)
+            page.open("")
         search.forceActiveFocus(Qt.ShortcutFocusReason)
     }
 
@@ -248,6 +251,7 @@ Item {
     Item {
         id: sideNav
 
+        visible: !page.touring
         width: Theme.size.helpNav
         anchors.top: parent.top
         anchors.bottom: parent.bottom
@@ -447,12 +451,12 @@ Item {
     Flickable {
         id: content
 
-        anchors.left: sideNav.right
+        anchors.left: page.touring ? parent.left : sideNav.right
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         contentWidth: width
-        contentHeight: column.y + column.implicitHeight + Theme.space.x4
+        contentHeight: column.y + column.implicitHeight + (page.touring ? Theme.size.pagePaddingV : Theme.space.x4)
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         onContentYChanged: page.track()
@@ -466,9 +470,10 @@ Item {
         Column {
             id: column
 
-            x: Theme.size.helpPadH
-            y: Theme.space.xxl
-            width: page.reading || page.searching ? Math.min(content.width - 2 * Theme.size.helpPadH, page.readable)
+            x: page.touring ? Theme.size.pagePaddingH : Theme.size.helpPadH
+            y: page.touring ? Theme.size.pagePaddingV : Theme.space.xxl
+            width: page.touring ? Math.min(content.width, Theme.size.helpToursPage) - 2 * Theme.size.pagePaddingH
+                 : page.reading || page.searching ? Math.min(content.width - 2 * Theme.size.helpPadH, page.readable)
                                                   : content.width - 2 * Theme.size.helpPadH
 
             Text {
@@ -512,6 +517,7 @@ Item {
                 width: parent.width
                 chapters: page.tourChapters
                 onTourWanted: key => page.tourRequested(key)
+                onHomeWanted: page.open("")
             }
         }
     }

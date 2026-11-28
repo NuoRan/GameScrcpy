@@ -51,8 +51,8 @@ Dialog {
     readonly property real sideWidth: Theme.size.newProfileSide
     readonly property real room: parent ? parent.width - 2 * Theme.space.xxl : 0
     readonly property bool narrow: room > 0 && room < Theme.size.newProfileDialog
-    readonly property real middleWidth: dialog.narrow ? scroller.width
-                                                      : scroller.width - navWidth - sideWidth - 2 * sideGap
+    readonly property real middleWidth: dialog.narrow ? body.width
+                                                      : body.width - navWidth - sideWidth - 2 * sideGap
     readonly property real tileWidth: (dialog.middleWidth - 2 * Theme.space.sm) / 3
     readonly property string runningOn: mirrors.filter(mirror => game !== "" && mirror.app === game)
                                                .map(mirror => mirror.name).join(qsTr(", ", "list separator"))
@@ -331,11 +331,13 @@ Dialog {
     Flickable {
         id: scroller
 
-        width: dialog.availableWidth
-        implicitHeight: dialog.narrow ? Math.min(body.implicitHeight, Theme.size.newProfileBody) : Theme.size.newProfileBody
-        height: implicitHeight
+        x: -Theme.size.ringRoom
+        y: -Theme.size.ringRoom
+        width: dialog.availableWidth + 2 * Theme.size.ringRoom
+        implicitHeight: Math.min(body.implicitHeight, Theme.size.newProfileBody)
+        height: implicitHeight + 2 * Theme.size.ringRoom
         contentWidth: width
-        contentHeight: body.implicitHeight
+        contentHeight: body.implicitHeight + 2 * Theme.size.ringRoom
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
@@ -344,7 +346,9 @@ Dialog {
         Flow {
             id: body
 
-            width: scroller.width
+            x: Theme.size.ringRoom
+            y: Theme.size.ringRoom
+            width: scroller.width - 2 * Theme.size.ringRoom
             spacing: dialog.sideGap
 
             Column {
@@ -448,20 +452,15 @@ Dialog {
                                 hovered: tile.hovered
                             }
 
-                            Rectangle {
-                                anchors.fill: parent
-                                anchors.margins: -Theme.size.strokeBold
-                                visible: tile.selected
-                                radius: Theme.radius.lg + Theme.size.strokeBold
-                                color: "transparent"
-                                border.width: Theme.size.strokeBold
-                                border.color: Theme.colors.accent
-                            }
-
                             FocusRing {
                                 visible: tile.visualFocus
                                 baseRadius: Theme.radius.lg
                             }
+                        }
+
+                        SelectRing {
+                            visible: tile.selected
+                            baseRadius: Theme.radius.lg
                         }
 
                         contentItem: Column {
@@ -515,8 +514,8 @@ Dialog {
             Column {
                 objectName: "communitySource"
                 visible: dialog.source === "community"
-                width: dialog.middleWidth
-                spacing: Theme.space.md
+                width: dialog.narrow ? body.width : body.width - dialog.navWidth - dialog.sideGap
+                spacing: Theme.space.sm
 
                 Row {
                     width: parent.width
@@ -809,6 +808,7 @@ Dialog {
             }
 
             Column {
+                visible: dialog.source !== "community"
                 width: dialog.narrow ? body.width : dialog.sideWidth
                 spacing: Theme.space.md - Theme.space.xxs
 
@@ -856,22 +856,6 @@ Dialog {
                     model: [qsTr("Landscape"), qsTr("Portrait")]
                     Accessible.name: qsTr("Orientation")
                     onActivated: index => currentIndex = index
-                }
-
-                Text {
-                    objectName: "templateIncludes"
-                    width: parent.width
-                    visible: dialog.source === "template" && text !== ""
-                    topPadding: Theme.space.xs
-                    textFormat: Text.PlainText
-                    text: dialog.current === null ? ""
-                          : dialog.current.controls === 0 ? qsTr("No keys yet")
-                                                          : dialog.current.includes.join(" · ")
-                    color: Theme.colors.textTertiary
-                    font: Theme.type.cap.font
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 4
-                    elide: Text.ElideRight
                 }
 
                 Checkbox {

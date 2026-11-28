@@ -51,8 +51,8 @@ Column {
                     topPadding: Theme.space.xxs + Theme.space.xxs / 2
                     textFormat: Text.PlainText
                     text: AppInfo.date !== ""
-                          ? qsTr("%1 (%2) · %3").arg(AppInfo.version).arg(AppInfo.revision).arg(AppInfo.date)
-                          : qsTr("%1 (%2)").arg(AppInfo.version).arg(AppInfo.revision)
+                          ? qsTr("%1 (%2) · %3").arg(AppInfo.version).arg(AppInfo.revision.slice(0, 7)).arg(AppInfo.date)
+                          : qsTr("%1 (%2)").arg(AppInfo.version).arg(AppInfo.revision.slice(0, 7))
                     color: Theme.colors.textTertiary
                     font: Theme.type.cap.figures
                     elide: Text.ElideRight

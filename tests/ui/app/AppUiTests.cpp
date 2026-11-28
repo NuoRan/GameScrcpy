@@ -8,6 +8,8 @@
 
 #include <vector>
 
+#include "../TestLanguage.h"
+
 Q_IMPORT_QML_PLUGIN(GameScrcpy_ThemePlugin)
 Q_IMPORT_QML_PLUGIN(GameScrcpy_IconsPlugin)
 Q_IMPORT_QML_PLUGIN(GameScrcpy_ControlsPlugin)
@@ -145,6 +147,7 @@ public slots:
         auto* search = new SearchStandIn;
         search->setParent(engine);
         engine->rootContext()->setContextProperty(QStringLiteral("GlobalSearch"), search);
+        engine->rootContext()->setContextProperty(QStringLiteral("TestLanguage"), new TestLanguage(engine));
     }
 };
 

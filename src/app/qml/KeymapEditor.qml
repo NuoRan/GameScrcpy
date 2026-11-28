@@ -21,7 +21,7 @@ Item {
     property int barTop
     property bool frozen: false
     property bool snapping: true
-    property bool showingNames: true
+    property bool showingNames: false
     property int ratioIndex: 0
     property real zoom: 1
     property real wheelTurn: 0
@@ -487,7 +487,7 @@ Item {
     onEditorChanged: {
         frozen = false
         snapping = true
-        showingNames = true
+        showingNames = false
         ratioIndex = 0
         zoom = 1
         wheelTurn = 0
@@ -590,13 +590,18 @@ Item {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(0, Math.min(implicitWidth, field.width - (fieldInfo.visible ? fieldInfo.width
+                                                                                             + parent.spacing : 0)))
                 textFormat: Text.PlainText
                 text: field.label
+                elide: Text.ElideRight
                 color: Theme.colors.textSecondary
                 font: Theme.type.capMedium.font
             }
 
             InfoButton {
+                id: fieldInfo
+
                 anchors.verticalCenter: parent.verticalCenter
                 visible: field.info !== ""
                 title: field.label
@@ -978,6 +983,42 @@ Item {
             names: keymapEditor.showingNames
             restingOpacity: keymapEditor.trying ? AppSettings.values["keymap.hintOpacity"] / 100 : 1
             intro: false
+        }
+
+        Rectangle {
+            id: selectionFrame
+
+            readonly property rect area: {
+                if (!keymapEditor.arranging || keymapEditor.selectedCount < 2)
+                    return Qt.rect(0, 0, 0, 0)
+                let left = Infinity
+                let top = Infinity
+                let right = -Infinity
+                let bottom = -Infinity
+                keymapEditor.markers.forEach((marker, index) => {
+                    if (!keymapEditor.selectedOf(marker))
+                        return
+                    const frame = keyHints.frameOf(index)
+                    if (frame.width <= 0 || frame.height <= 0)
+                        return
+                    left = Math.min(left, frame.x)
+                    top = Math.min(top, frame.y)
+                    right = Math.max(right, frame.x + frame.width)
+                    bottom = Math.max(bottom, frame.y + frame.height)
+                })
+                return right > left ? Qt.rect(left, top, right - left, bottom - top) : Qt.rect(0, 0, 0, 0)
+            }
+
+            objectName: "selectionFrame"
+            visible: area.width > 0
+            x: area.x - Theme.space.sm
+            y: area.y - Theme.space.sm
+            width: area.width + 2 * Theme.space.sm
+            height: area.height + 2 * Theme.space.sm
+            radius: Theme.radius.sm
+            color: "transparent"
+            border.width: Theme.size.stroke
+            border.color: Theme.colors.accent
         }
 
         Shape {
@@ -2597,7 +2638,7 @@ Item {
         height: Math.max(0, parent.height - y)
         asynchronous: true
         active: keymapEditor.logicShown
-        visible: keymapEditor.logicShown
+        visible: keymapEditor.logicShown && status === Loader.Ready
 
         sourceComponent: LogicView {
             objectName: "logicView"
@@ -2967,17 +3008,12 @@ Item {
         anchors.fill: parent
         objectName: "keymapTour"
         tourKey: "keymap"
+        title: qsTr("Editing the key mapping")
         settings: AppSettings
         startWhen: keymapEditor.editor !== null && !keymapEditor.logicShown && !keymapEditor.visionShown
                    && !keymapEditor.trying
                    && !AppSettings.toursQuiet
         steps: [
-            {
-                centered: true,
-                title: qsTr("Editing the key mapping"),
-                text: qsTr("Here you set up the keys for a game: drag components onto the phone picture and give "
-                           + "each one a key. Every change can be undone, and Save writes them into the profile.")
-            },
             {
                 target: libraryView,
                 title: qsTr("The component library"),

@@ -138,6 +138,7 @@ Item {
                 x: key.x,
                 y: key.y,
                 name: key.name ?? "",
+                type: key.type ?? "",
                 key: typeof key.inputs === "string" ? key.inputs : Array.from(key.inputs ?? []).join(" "),
                 change: after && (key.state === "changed" || key.state === "added") ? key.state : ""
             }))

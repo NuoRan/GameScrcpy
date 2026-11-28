@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
@@ -27,6 +28,7 @@ Column {
     ]
 
     signal tourWanted(string key)
+    signal homeWanted()
 
     function readSeen() {
         const marks = {}
@@ -50,12 +52,39 @@ Column {
         }
     }
 
-    Text {
-        width: parent.width
-        textFormat: Text.PlainText
-        text: qsTr("Help › Tours")
-        color: Theme.colors.textTertiary
-        font: Theme.type.cap.font
+    Row {
+        objectName: "helpToursCrumbs"
+        spacing: Theme.space.xs
+
+        T.AbstractButton {
+            id: helpCrumb
+
+            objectName: "helpToursHome"
+            hoverEnabled: true
+            focusPolicy: Qt.TabFocus
+            text: qsTr("Help")
+            Accessible.name: helpCrumb.text
+            onClicked: tours.homeWanted()
+
+            contentItem: Text {
+                textFormat: Text.PlainText
+                text: helpCrumb.text + " ›"
+                color: helpCrumb.hovered ? Theme.colors.textPrimary : Theme.colors.textTertiary
+                font: Theme.type.cap.font
+            }
+
+            background: FocusRing {
+                visible: helpCrumb.visualFocus
+                baseRadius: Theme.radius.xs
+            }
+        }
+
+        Text {
+            textFormat: Text.PlainText
+            text: qsTr("Tours")
+            color: Theme.colors.textTertiary
+            font: Theme.type.cap.font
+        }
     }
 
     Text {

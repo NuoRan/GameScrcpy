@@ -186,46 +186,50 @@ Column {
                 id: modelField
 
                 objectName: "aiModelField"
-                width: Theme.size.aiKeyField - modelChoices.width - Theme.space.xs
+                width: Theme.size.aiKeyField
+                rightPadding: modelField.edge + modelChoices.width
                 value: ai.modelName
                 placeholderText: qsTr("Type or choose a model")
                 Accessible.name: modelRow.title
                 onEdited: text => modelRow.commit(text.trim())
-            }
 
-            Button {
-                id: modelChoices
+                Button {
+                    id: modelChoices
 
-                objectName: "aiModelChoices"
-                small: true
-                tone: "ghost"
-                iconName: "cd"
-                description: qsTr("Choose from the models the service offers")
-                toolTip: description
-                enabled: AiAssistant.models.length > 0
-                onClicked: modelsMenu.popup(modelField, 0, modelField.height + Theme.space.xs)
+                    objectName: "aiModelChoices"
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.space.xxs
+                    anchors.verticalCenter: parent.verticalCenter
+                    tiny: true
+                    tone: "ghost"
+                    iconName: "cd"
+                    description: qsTr("Choose from the models the service offers")
+                    toolTip: description
+                    enabled: AiAssistant.models.length > 0
+                    onClicked: modelsMenu.popup(modelField, 0, modelField.height + Theme.space.xs)
 
-                Menu {
-                    id: modelsMenu
+                    Menu {
+                        id: modelsMenu
 
-                    objectName: "aiModelMenu"
+                        objectName: "aiModelMenu"
 
-                    Instantiator {
-                        model: AiAssistant.models
+                        Instantiator {
+                            model: AiAssistant.models
 
-                        delegate: MenuItem {
-                            id: modelItem
+                            delegate: MenuItem {
+                                id: modelItem
 
-                            required property string modelData
+                                required property string modelData
 
-                            text: AiAssistant.modelNames[modelItem.modelData] ?? modelItem.modelData
-                            checkable: true
-                            checked: modelItem.modelData === ai.modelName
-                            onTriggered: modelRow.commit(modelItem.modelData)
+                                text: AiAssistant.modelNames[modelItem.modelData] ?? modelItem.modelData
+                                checkable: true
+                                checked: modelItem.modelData === ai.modelName
+                                onTriggered: modelRow.commit(modelItem.modelData)
+                            }
+
+                            onObjectAdded: (index, object) => modelsMenu.insertItem(index, object as Item)
+                            onObjectRemoved: (index, object) => modelsMenu.removeItem(object as Item)
                         }
-
-                        onObjectAdded: (index, object) => modelsMenu.insertItem(index, object as Item)
-                        onObjectRemoved: (index, object) => modelsMenu.removeItem(object as Item)
                     }
                 }
             }

@@ -50,20 +50,15 @@ T.AbstractButton {
             color: control.hovered ? Theme.glass.cardHover : Theme.glass.card
         }
 
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: -Theme.size.selectRing
-            visible: control.selected
-            radius: Theme.radius.lg + Theme.size.selectRing
-            color: "transparent"
-            border.width: Theme.size.selectRing
-            border.color: Theme.colors.accent
-        }
-
         FocusRing {
             visible: control.visualFocus
             baseRadius: Theme.radius.lg
         }
+    }
+
+    SelectRing {
+        visible: control.selected
+        baseRadius: Theme.radius.lg
     }
 
     contentItem: Item {

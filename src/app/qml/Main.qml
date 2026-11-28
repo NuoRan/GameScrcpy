@@ -37,6 +37,7 @@ Window {
     property bool extensionsNoticeWanted: false
     property AiWindow assistantWindow: null
     readonly property bool narrow: root.width < Theme.size.narrowWindow
+    readonly property real bubbleClear: hubAi.bubbleShown && hubAi.spot === null ? Theme.size.aiBubbleClear : 0
     readonly property int updateCount: Object.values(ExtensionUpdates.states)
                                              .filter(state => (state?.version ?? "") !== "").length
     readonly property var pageNames: ["devices", "profiles", "tasks", "extensions", "settings", "help"]
@@ -395,7 +396,10 @@ Window {
             break
         case "S1.14":
             root.showSettings("video")
-            settingsPage.whenReady(item => (item as SettingsPage).searchFor(words))
+            settingsPage.whenReady(item => {
+                (item as SettingsPage).searchFor(words)
+                (item as SettingsPage).focusSearch()
+            })
             break
         case "DL1.20":
             root.showSettings("video")
@@ -404,6 +408,7 @@ Window {
         case "H1.5":
             root.showHelp("")
             HelpLibrary.query = words
+            (helpPage.ensure() as HelpPage).focusSearch()
             break
         case "TR1.1":
             setupGuide.show(0, "", "")
@@ -1271,6 +1276,7 @@ Window {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.margins: Theme.space.lg
+            anchors.rightMargin: Math.max(Theme.space.lg, root.bubbleClear)
         }
 
         BisectBar {
@@ -1307,7 +1313,9 @@ Window {
                 id: tasksPage
 
                 page: Component {
-                    TasksPage {}
+                    TasksPage {
+                        bubbleClear: root.bubbleClear
+                    }
                 }
             }
 
@@ -1510,20 +1518,17 @@ Window {
                 hovered: choice.hovered
             }
 
-            Rectangle {
-                anchors.fill: parent
-                anchors.margins: -Theme.size.strokeBold
-                visible: choice.hovered
-                radius: Theme.radius.option + Theme.size.strokeBold
-                color: "transparent"
-                border.width: Theme.size.strokeBold
-                border.color: Theme.colors.strokeStrong
-            }
-
             FocusRing {
                 visible: choice.visualFocus
                 baseRadius: Theme.radius.option
             }
+        }
+
+        SelectRing {
+            visible: choice.hovered
+            baseRadius: Theme.radius.option
+            thickness: Theme.size.strokeBold
+            ink: Theme.colors.strokeStrong
         }
 
         contentItem: Item {

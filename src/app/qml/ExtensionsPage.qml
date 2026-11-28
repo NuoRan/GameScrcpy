@@ -34,8 +34,8 @@ Item {
                                                          && (page.filter === ""
                                                              || ExtensionLook.capabilities(entry).includes(page.filter)))
     readonly property int gap: Theme.space.md
-    readonly property int columns: Math.max(1, Math.min(4, Math.floor((content.width + gap) / (Theme.size.extensionCard + gap))))
-    readonly property real cardWidth: (content.width - (columns - 1) * gap) / columns
+    readonly property int columns: Math.max(1, Math.min(4, Math.floor((cards.width + gap) / (Theme.size.extensionCard + gap))))
+    readonly property real cardWidth: (cards.width - (columns - 1) * gap) / columns
 
     signal packageChosen(string url)
     signal tourRequested(string key)
@@ -332,13 +332,11 @@ Item {
     }
 
     function byline(entry: var): string {
-        const parts = []
-        if ((entry.writtenFor ?? "") !== "")
-            parts.push(qsTr("Made for GameScrcpy %1").arg(entry.writtenFor))
-        if (entry.authors.length > 0)
-            parts.push(qsTr("By %1").arg(entry.authors.join(qsTr(", ", "list separator"))))
-        if (entry.license)
-            parts.push(entry.license)
+        if (entry.builtin === true)
+            return qsTr("Built-in")
+        const parts = [qsTr("Community")]
+        if ((entry.authors ?? []).length > 0)
+            parts.push(entry.authors.join(qsTr(", ", "list separator")))
         return parts.join(" · ")
     }
 
@@ -639,11 +637,11 @@ Item {
         anchors.right: parent.right
         anchors.top: alerts.bottom
         anchors.bottom: parent.bottom
-        anchors.leftMargin: Theme.size.pagePaddingH
-        anchors.rightMargin: Theme.size.pagePaddingH
-        anchors.topMargin: Theme.space.md + Theme.space.xxs
+        anchors.leftMargin: Theme.size.pagePaddingH - Theme.size.cardRoom
+        anchors.rightMargin: Theme.size.pagePaddingH - Theme.size.cardRoom
+        anchors.topMargin: Theme.space.md + Theme.space.xxs - Theme.size.ringRoom
         contentWidth: width
-        contentHeight: cards.implicitHeight + Theme.size.pagePaddingV
+        contentHeight: cards.implicitHeight + Theme.size.ringRoom + Theme.size.pagePaddingV
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
@@ -652,7 +650,9 @@ Item {
         Column {
             id: cards
 
-            width: content.width
+            x: Theme.size.cardRoom
+            y: Theme.size.ringRoom
+            width: content.width - 2 * Theme.size.cardRoom
             spacing: page.gap
 
             Column {
@@ -704,35 +704,50 @@ Item {
                 Accessible.name: text
             }
 
-            Column {
+            Card {
+                id: browseCard
+
                 objectName: "extensionBrowse"
                 width: cards.width
                 visible: page.tab === 1 && page.extensionCount > 0
-                topPadding: Theme.space.x4 + Theme.space.x4
-                spacing: Theme.space.md
+                padding: Theme.space.lg
 
-                Tile {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    huge: true
-                    iconName: "github"
-                    tone: "slate"
-                }
+                Item {
+                    width: browseCard.availableWidth
+                    implicitHeight: Math.max(browseTile.height, browseText.implicitHeight)
 
-                Chip {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    tone: "info"
-                    text: qsTr("Coming soon")
-                }
+                    Tile {
+                        id: browseTile
 
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: Math.min(implicitWidth, Theme.size.dialogWidth)
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
-                    textFormat: Text.PlainText
-                    text: qsTr("Extension packs shared on GitHub will be listed here by kind, ready to install in one click.")
-                    color: Theme.colors.textSecondary
-                    font: Theme.type.small.font
+                        anchors.verticalCenter: parent.verticalCenter
+                        huge: true
+                        iconName: "github"
+                        tone: "slate"
+                    }
+
+                    Column {
+                        id: browseText
+
+                        anchors.left: browseTile.right
+                        anchors.leftMargin: Theme.space.lg
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Theme.space.sm
+
+                        Chip {
+                            tone: "info"
+                            text: qsTr("Coming soon")
+                        }
+
+                        Text {
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            text: qsTr("Extension packs shared on GitHub will be listed here by kind, ready to install in one click.")
+                            color: Theme.colors.textSecondary
+                            font: Theme.type.small.font
+                        }
+                    }
                 }
             }
 
@@ -829,7 +844,7 @@ Item {
                                         text: qsTr("%1 → %2").arg(updateCard.offer.fromVersion ?? updateCard.modelData.version)
                                                              .arg(updateCard.offer.version ?? "")
                                         color: Theme.colors.textTertiary
-                                        font: Theme.type.monoSmall.font
+                                        font: Theme.type.cap.figures
                                     }
 
                                     Chip {
@@ -1032,7 +1047,7 @@ Item {
                                             textFormat: Text.PlainText
                                             text: cardRow.modelData.version
                                             color: Theme.colors.textTertiary
-                                            font: Theme.type.monoSmall.font
+                                            font: Theme.type.cap.figures
                                         }
                                     }
 
@@ -1048,7 +1063,7 @@ Item {
                                             width: Math.min(implicitWidth, parent.width - (signatureMark.visible
                                                                                            ? signatureMark.width + parent.spacing : 0))
                                             textFormat: Text.PlainText
-                                            text: cardRow.modelData.builtin ? qsTr("Built-in") : page.byline(cardRow.modelData)
+                                            text: page.byline(cardRow.modelData)
                                             color: cardRow.modelData.builtin ? Theme.colors.textTertiary : Theme.colors.accentText
                                             font: Theme.type.cap.font
                                             elide: Text.ElideRight
@@ -1276,7 +1291,9 @@ Item {
         tone: ExtensionLook.tone(detailsDialog.lead)
         title: detailsDialog.shown.name ?? ""
         subtitle: [qsTr("Extension"), detailsDialog.shown.version ?? "",
-                   detailsDialog.shown.builtin === true ? qsTr("Built-in") : page.byline(detailsDialog.shown),
+                   (detailsDialog.shown.writtenFor ?? "") !== ""
+                   ? qsTr("Made for GameScrcpy %1").arg(detailsDialog.shown.writtenFor) : "",
+                   detailsDialog.shown.name !== undefined ? page.byline(detailsDialog.shown) : "",
                    detailsDialog.shown.license ?? ""].filter(part => part !== "").join(" · ")
         acceptText: qsTr("Close")
         rejectText: ""
@@ -1783,15 +1800,10 @@ Item {
         anchors.fill: parent
         objectName: "extensionsTour"
         tourKey: "extensions"
+        title: qsTr("Extensions")
         settings: AppSettings
         startWhen: page.visible && !AppSettings.toursQuiet
         steps: [
-            {
-                centered: true,
-                title: qsTr("Extensions"),
-                text: qsTr("Extensions add to GameScrcpy: new components, picture filters, themes, hardware such as "
-                           + "a touch box, side panels, and new blocks for profiles and logic.")
-            },
             {
                 target: function() { return tour.findItem(page, "extensionCard") },
                 optional: true,

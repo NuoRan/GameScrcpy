@@ -64,7 +64,7 @@ T.MenuItem {
                     anchors.centerIn: parent
                     visible: control.marked
                     name: "check"
-                    color: Theme.colors.accentText
+                    color: Theme.colors.textSecondary
                 }
             }
 

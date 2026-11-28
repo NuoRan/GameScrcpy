@@ -11,6 +11,7 @@ Item {
     id: page
 
     property string chosen
+    property real bubbleClear: 0
     property double now: Date.now()
     property double dayStart: page.midnight(Date.now())
     readonly property var tasks: TaskLibrary.tasks
@@ -316,20 +317,22 @@ Item {
         anchors.right: page.current !== null ? panel.left : parent.right
         anchors.top: header.bottom
         anchors.bottom: parent.bottom
-        anchors.leftMargin: Theme.size.pagePaddingH
-        anchors.rightMargin: Theme.size.pagePaddingH
-        anchors.topMargin: Theme.space.lg + Theme.space.xxs
+        anchors.leftMargin: Theme.size.pagePaddingH - Theme.size.cardRoom
+        anchors.rightMargin: Theme.size.pagePaddingH - Theme.size.cardRoom
+        anchors.topMargin: Theme.space.lg + Theme.space.xxs - Theme.size.ringRoom
         visible: page.tasks.length > 0
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        contentHeight: listColumn.implicitHeight + Theme.size.pagePaddingV
+        contentHeight: listColumn.implicitHeight + Theme.size.ringRoom + Theme.size.pagePaddingV
 
         T.ScrollBar.vertical: ScrollBar {}
 
         Column {
             id: listColumn
 
-            width: list.width
+            x: Theme.size.cardRoom
+            y: Theme.size.ringRoom
+            width: list.width - 2 * Theme.size.cardRoom
             spacing: Theme.space.md - Theme.space.xxs
 
             Repeater {
@@ -612,6 +615,7 @@ Item {
             runs: page.current !== null ? page.runsOf(page.current.id) : []
             mirrors: page.mirrors
             dayNames: page.dayNames
+            bubbleClear: page.bubbleClear
             onNotify: (message, tone) => page.notify(message, tone)
         }
     }
@@ -672,16 +676,10 @@ Item {
         anchors.fill: parent
         objectName: "tasksTour"
         tourKey: "tasks"
+        title: qsTr("Tasks")
         settings: AppSettings
         startWhen: page.visible && !AppSettings.toursQuiet
         steps: [
-            {
-                centered: true,
-                title: qsTr("Tasks"),
-                text: qsTr("A task is logic that runs by itself: check in every day, farm a level while you are "
-                           + "away, remind you of something. It can run on the computer alone or work a phone that "
-                           + "is mirroring.")
-            },
             {
                 target: function() { return tour.findItem(page, page.tasks.length > 0 ? "newTask" : "newFirstTask") },
                 title: qsTr("New task"),

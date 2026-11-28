@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import GameScrcpy.Theme
 import GameScrcpy.App
+import "../TextFit.js" as TextFit
 
 Item {
     id: root
@@ -172,6 +173,27 @@ Item {
             tryVerify(() => card.height > card.topPadding + card.bottomPadding)
             verify(card.availableHeight >= Theme.size.deletedThumbHeight)
             Trash.items.clear()
+        }
+
+        function test_R12_profileCardsKeepTheirTextInside() {
+            ProfileLibrary.entries = [
+                { id: "racing", name: "Racing", app: "com.example.racing", error: "", controls: 3, readOnly: false,
+                  userEdits: 0, origin: "mine", modified: new Date() },
+                { id: "long", name: "A profile with a name far too long for any card in the grid", app: "", error: "",
+                  controls: 12, readOnly: true, userEdits: 2, origin: "community", modified: new Date() }
+            ]
+            DeviceManager.mirrors = [{ serial: "A1", name: "Pixel 8", profileName: "Racing", profileId: "racing" }]
+            test.page = test.makePage()
+            try {
+                for (const language of ["zh_CN", "en"]) {
+                    verify(TestLanguage.use(language))
+                    tryVerify(() => test.cardOf("long") !== null)
+                    waitForRendering(test.page)
+                    compare(TextFit.overflows(test.page), [], language)
+                }
+            } finally {
+                TestLanguage.use("en")
+            }
         }
     }
 }

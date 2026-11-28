@@ -23,6 +23,7 @@ Item {
     readonly property var takenAreas: overlay.cells.filter(entry => entry.separate === true)
                                           .map(entry => Qt.rect(entry.x, entry.y + overlay.headerHeight, entry.width,
                                                                 Math.max(0, entry.height - overlay.headerHeight)))
+    readonly property int syncGroups: overlay.cells.filter(entry => entry.syncRole === "master").length
     readonly property var syncHues: ["azure", "teal", "rose", "lime", "amber", "orange"].filter(
                                         hue => hue !== Theme.accentTone)
 
@@ -249,7 +250,8 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             name: "sync"
                             size: Theme.size.iconTiny
-                            color: syncChip.hue !== "" ? Theme.toneInk(syncChip.hue) : Theme.colors.textSecondary
+                            color: syncChip.hue !== "" && overlay.syncGroups > 1 ? Theme.toneInk(syncChip.hue)
+                                                                                   : Theme.colors.textSecondary
                         }
 
                         Text {
@@ -345,7 +347,16 @@ Item {
                 anchors.fill: parent
                 radius: Theme.radius.lg
                 color: Theme.glass.island
-                border.width: cell.chosen ? Theme.size.focusRing : 0
+            }
+
+            Rectangle {
+                objectName: "gridChosenRing"
+                anchors.fill: parent
+                anchors.margins: -Theme.size.focusRing
+                visible: cell.chosen
+                radius: Theme.radius.lg + Theme.size.focusRing
+                color: "transparent"
+                border.width: Theme.size.focusRing
                 border.color: Theme.colors.accent
             }
 
