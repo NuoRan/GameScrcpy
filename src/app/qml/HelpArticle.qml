@@ -208,6 +208,7 @@ Column {
         width: parent.width
         model: article.faq ? [] : article.shown.blocks ?? []
         baseUrl: article.shown.baseUrl ?? ""
+        memoryKey: article.shown.slug ?? ""
         onLinkActivated: link => article.linkActivated(link)
         onAnchorRegistered: anchor => article.anchorRegistered(anchor)
     }

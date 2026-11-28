@@ -64,5 +64,17 @@ Item {
             page.reveal("x")
             verify(page.pendingTarget === null)
         }
+
+        function test_R12_tabsRememberSelectionAcrossArticleVisits() {
+            page.open("a")
+            tryVerify(() => findChild(page, "helpTab") !== null)
+            page.reveal("x2")
+            tryVerify(() => !findChild(page, "helpTab").selected)
+            page.open("b")
+            tryVerify(() => findChild(page, "helpTab") === null)
+            page.open("a")
+            tryVerify(() => findChild(page, "helpTab") !== null)
+            verify(!findChild(page, "helpTab").selected)
+        }
     }
 }

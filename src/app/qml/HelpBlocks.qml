@@ -16,6 +16,9 @@ Column {
     property var targets: new Map()
     property var tabTargets: new Map()
 
+    property var tabMemory: ({})
+    property string memoryKey: ""
+
     signal linkActivated(string link)
     signal anchorRegistered(string anchor)
 
@@ -55,6 +58,19 @@ Column {
 
     function find(anchor: string): Item {
         return blocks.targets.get(anchor) ?? null
+    }
+
+    function tabKey(tabs: var): string {
+        return blocks.memoryKey + "/" + ((tabs && tabs.length > 0 && tabs[0].anchor) || "")
+    }
+
+    function rememberTab(tabs: var, current: int) {
+        blocks.tabMemory[blocks.tabKey(tabs)] = current
+    }
+
+    function recallTab(tabs: var): int {
+        const saved = blocks.tabMemory[blocks.tabKey(tabs)]
+        return saved === undefined ? 0 : saved
     }
 
     function copy(text: string) {
@@ -1529,8 +1545,12 @@ Column {
                     width: blocks.width
                     onLinkActivated: link => blocks.linkActivated(link)
                     onCopyRequested: text => blocks.copy(text)
-                    Component.onCompleted: blocks.registerTabs(tabsBlock.tabs, tabsBlock)
+                    Component.onCompleted: {
+                        blocks.registerTabs(tabsBlock.tabs, tabsBlock)
+                        tabsBlock.current = blocks.recallTab(tabsBlock.tabs)
+                    }
                     Component.onDestruction: blocks.forgetTabs(tabsBlock.tabs, tabsBlock)
+                    onCurrentChanged: blocks.rememberTab(tabsBlock.tabs, tabsBlock.current)
                 }
             }
             DelegateChoice {
