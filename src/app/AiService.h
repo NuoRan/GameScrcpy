@@ -162,7 +162,6 @@ public:
 };
 
 [[nodiscard]] QString aiServiceName(AiKind kind);
-[[nodiscard]] QString aiDefaultAddress(AiKind kind);
 [[nodiscard]] QUrl aiEndpoint(AiKind kind, const QString& address);
 [[nodiscard]] QUrl aiModelsEndpoint(AiKind kind, const QString& address);
 [[nodiscard]] QStringList aiModelsOf(const QByteArray& body);

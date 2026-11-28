@@ -1096,8 +1096,6 @@ struct Mcp {
 enum class AiService : std::uint8_t { OpenAi, Anthropic, OpenAiResponses, Extension };
 inline constexpr std::array<std::string_view, 4> kAiServiceNames{"openai", "anthropic", "openaiResponses",
                                                                  "extension"};
-inline constexpr std::string_view kOpenAiAddress = "https://api.openai.com/v1";
-inline constexpr std::string_view kAnthropicAddress = "https://api.anthropic.com";
 
 enum class AiEffort : std::uint8_t { Automatic, Minimal, Low, Medium, High, ExtraHigh, Max };
 inline constexpr std::array<std::string_view, 7> kAiEffortNames{"auto", "minimal", "low", "medium", "high",
@@ -1118,7 +1116,7 @@ struct AiEndpoint {
     {
         v.text("address", m.address, kMaxAddressLength,
                {.title = GS_TRANSLATE_NOOP("Settings", "Address"),
-                .description = GS_TRANSLATE_NOOP("Settings", "Empty uses the service's own address."),
+                .description = GS_TRANSLATE_NOOP("Settings", "The web address the service answers at."),
                 .keywords = GS_TRANSLATE_NOOP("Settings", "ai assistant address url endpoint base api server ollama "
                                                           "proxy"),
                 .live = true});

@@ -108,7 +108,6 @@ Column {
                 width: Theme.size.settingControl
                 mono: true
                 maximumLength: addressRow.entry && addressRow.entry.maxLength > 0 ? addressRow.entry.maxLength : 2048
-                placeholderText: AiAssistant.defaultAddress
                 value: addressRow.value === undefined ? "" : String(addressRow.value)
                 Accessible.name: addressRow.title
                 onEdited: entered => {

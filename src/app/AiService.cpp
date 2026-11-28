@@ -938,9 +938,7 @@ QString requestTail(AiKind kind)
 QUrl endpointWith(AiKind kind, const QString& address, const QString& tail)
 {
     QString given = address.trimmed();
-    if (given.isEmpty()) {
-        given = aiDefaultAddress(kind);
-    } else if (!given.contains(u"://")) {
+    if (!given.isEmpty() && !given.contains(u"://")) {
         const bool local = given.startsWith(u"localhost") || given.startsWith(u"127.");
         given.prepend(local ? u"http://"_s : u"https://"_s);
     }
@@ -995,11 +993,6 @@ QJsonArray providerContent(const QJsonArray& content, PictureBudget& pictures)
 QString aiServiceName(AiKind kind)
 {
     return toQString(settings::kAiServiceNames[static_cast<std::size_t>(kind)]);
-}
-
-QString aiDefaultAddress(AiKind kind)
-{
-    return toQString(kind == AiKind::Anthropic ? settings::kAnthropicAddress : settings::kOpenAiAddress);
 }
 
 QUrl aiEndpoint(AiKind kind, const QString& address)

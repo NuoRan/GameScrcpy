@@ -348,6 +348,10 @@ QString AiAssistant::missingText(bool withPlace) const
     if (external(current)) {
         return {};
     }
+    if (toQString(endpoint.address).trimmed().isEmpty()) {
+        return withPlace ? QCoreApplication::translate("AiAssistant", "Add the address in Settings > AI.")
+                         : QCoreApplication::translate("AiAssistant", "Add the address.");
+    }
     if (!aiEndpoint(kindOf(current), toQString(endpoint.address)).isValid()) {
         return withPlace
                    ? QCoreApplication::translate("AiAssistant", "The address in Settings > AI is not a web address.")
@@ -363,11 +367,6 @@ QString AiAssistant::missingText(bool withPlace) const
 QString AiAssistant::keyTarget() const
 {
     return m_keyPrefix + service();
-}
-
-QString AiAssistant::defaultAddress() const
-{
-    return external(setup()) ? QString() : aiDefaultAddress(kind());
 }
 
 QString AiAssistant::host() const
@@ -610,6 +609,13 @@ void AiAssistant::fetchModels()
     }
     const AiKind chosen = kindOf(current);
     const settings::AiEndpoint& endpoint = endpointOf(current);
+    if (toQString(endpoint.address).trimmed().isEmpty()) {
+        m_models.clear();
+        m_modelsState = u"failed"_s;
+        m_modelsProblem = QCoreApplication::translate("AiAssistant", "Add the address. Check it above.");
+        emit modelsChanged();
+        return;
+    }
     const QUrl url = aiModelsEndpoint(chosen, toQString(endpoint.address));
     if (!url.isValid()) {
         m_models.clear();
