@@ -74,7 +74,7 @@ TEST_CASE("R12: every settings group title comes from the one translated source 
     }
 
     const QVariantList groups = settingGroups();
-    REQUIRE(groups.size() == gs::app::settings::kGroups.size());
+    REQUIRE(static_cast<std::size_t>(groups.size()) == gs::app::settings::kGroups.size());
     for (std::size_t index = 0; index < gs::app::settings::kGroups.size(); ++index) {
         const QVariantMap group = groups.at(static_cast<int>(index)).toMap();
         const std::string source(gs::app::settings::groupTitle(gs::app::settings::kGroups.at(index)));
