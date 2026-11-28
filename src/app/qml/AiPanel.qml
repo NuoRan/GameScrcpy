@@ -473,7 +473,6 @@ Item {
                 objectName: "aiSetupAddress"
                 width: parent.width
                 mono: true
-                placeholderText: AiAssistant.defaultAddress
                 value: String(AppSettings.values["assistant." + setupForm.service + ".address"] ?? "")
                 Accessible.name: qsTr("Address")
                 onEdited: entered => AppSettings.setValue("assistant." + setupForm.service + ".address", entered.trim())

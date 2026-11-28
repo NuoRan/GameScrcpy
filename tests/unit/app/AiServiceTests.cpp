@@ -130,7 +130,6 @@ AiReply streamed(AiKind kind, const QByteArray& bytes, QStringList* deltas = nul
 
 TEST_CASE("the endpoint adds the path each service expects and refuses what is not a web address")
 {
-    CHECK(gs::app::aiEndpoint(AiKind::OpenAi, {}).toString() == u"https://api.openai.com/v1/chat/completions");
     CHECK(gs::app::aiEndpoint(AiKind::OpenAi, u" https://api.deepseek.com/ "_s).toString() ==
           u"https://api.deepseek.com/chat/completions");
     CHECK(gs::app::aiEndpoint(AiKind::OpenAi, u"http://localhost:11434/v1/"_s).toString() ==
@@ -141,27 +140,33 @@ TEST_CASE("the endpoint adds the path each service expects and refuses what is n
           u"https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions");
     CHECK(gs::app::aiEndpoint(AiKind::OpenAi, u"https://example.com/v1/chat/completions"_s).toString() ==
           u"https://example.com/v1/chat/completions");
-    CHECK(gs::app::aiEndpoint(AiKind::Anthropic, {}).toString() == u"https://api.anthropic.com/v1/messages");
     CHECK(gs::app::aiEndpoint(AiKind::Anthropic, u"https://api.anthropic.com/v1"_s).toString() ==
           u"https://api.anthropic.com/v1/messages");
     CHECK(gs::app::aiEndpoint(AiKind::Anthropic, u"https://api.deepseek.com/anthropic"_s).toString() ==
           u"https://api.deepseek.com/anthropic/v1/messages");
     CHECK_FALSE(gs::app::aiEndpoint(AiKind::OpenAi, u"ftp://example.com"_s).isValid());
     CHECK_FALSE(gs::app::aiEndpoint(AiKind::OpenAi, u"not a web address"_s).isValid());
-    CHECK(gs::app::aiDefaultAddress(AiKind::Anthropic) == u"https://api.anthropic.com");
     CHECK(gs::app::aiServiceName(AiKind::OpenAi) == u"openai");
     CHECK(gs::app::aiServiceName(AiKind::Anthropic) == u"anthropic");
 }
 
 TEST_CASE("the Responses path and the models path come from the same address rules")
 {
-    CHECK(gs::app::aiEndpoint(AiKind::OpenAiResponses, {}).toString() == u"https://api.openai.com/v1/responses");
     CHECK(gs::app::aiEndpoint(AiKind::OpenAiResponses, u"https://api.openai.com/v1"_s).toString() ==
           u"https://api.openai.com/v1/responses");
     CHECK(gs::app::aiServiceName(AiKind::OpenAiResponses) == u"openaiResponses");
     CHECK(gs::app::aiModelsEndpoint(AiKind::OpenAi, u"https://api.deepseek.com/chat/completions"_s).toString() ==
           u"https://api.deepseek.com/models");
-    CHECK(gs::app::aiModelsEndpoint(AiKind::Anthropic, {}).toString() == u"https://api.anthropic.com/v1/models");
+}
+
+TEST_CASE("R12: a service address that was never filled in makes no address at all")
+{
+    CHECK_FALSE(gs::app::aiEndpoint(AiKind::OpenAi, {}).isValid());
+    CHECK_FALSE(gs::app::aiEndpoint(AiKind::OpenAi, u"   "_s).isValid());
+    CHECK_FALSE(gs::app::aiEndpoint(AiKind::OpenAiResponses, {}).isValid());
+    CHECK_FALSE(gs::app::aiEndpoint(AiKind::Anthropic, {}).isValid());
+    CHECK_FALSE(gs::app::aiModelsEndpoint(AiKind::OpenAi, {}).isValid());
+    CHECK_FALSE(gs::app::aiModelsEndpoint(AiKind::Anthropic, u" "_s).isValid());
 }
 
 TEST_CASE("the headers carry the key the way each service wants it")

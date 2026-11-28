@@ -11,7 +11,6 @@ QtObject {
     property var providers: []
     property bool hasKey: false
     property string keyProblem: ""
-    property string defaultAddress: ""
     property var models: []
     property var modelNames: ({})
     property string modelsState: ""

@@ -620,8 +620,6 @@ Dialog {
                                 objectName: "aiDraftAddress"
                                 width: parent.width
                                 mono: true
-                                placeholderText: dialog.chosenService === AiAssistant.service
-                                                 ? AiAssistant.defaultAddress : ""
                                 Accessible.name: qsTr("Address")
                                 onAccepted: dialog.primaryAction()
                             }

@@ -41,7 +41,6 @@ class AiAssistant final : public QObject
     Q_PROPERTY(bool hasKey READ hasKey NOTIFY setupChanged FINAL)
     Q_PROPERTY(QString keyTarget READ keyTarget NOTIFY setupChanged FINAL)
     Q_PROPERTY(QString keyProblem READ keyProblem NOTIFY setupChanged FINAL)
-    Q_PROPERTY(QString defaultAddress READ defaultAddress NOTIFY setupChanged FINAL)
     Q_PROPERTY(QString host READ host NOTIFY setupChanged FINAL)
     Q_PROPERTY(QString testState READ testState NOTIFY testChanged FINAL)
     Q_PROPERTY(QString testMessage READ testMessage NOTIFY testChanged FINAL)
@@ -80,7 +79,6 @@ public:
     [[nodiscard]] bool hasKey() const noexcept { return m_hasKey; }
     [[nodiscard]] QString keyTarget() const;
     [[nodiscard]] QString keyProblem() const { return m_keyProblem; }
-    [[nodiscard]] QString defaultAddress() const;
     [[nodiscard]] QString host() const;
     [[nodiscard]] QString testState() const { return m_testState; }
     [[nodiscard]] QString testMessage() const { return m_testMessage; }

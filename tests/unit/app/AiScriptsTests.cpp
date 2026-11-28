@@ -452,6 +452,8 @@ TEST_CASE("SCR-022: Let logic call AI is off by default on the AI assistant page
     CHECK_FALSE(hooks.ready());
     CHECK(hooks.provider() == nullptr);
     REQUIRE(appSettings.setValue(u"assistant.openai.model"_s, u"gpt-test"_s));
+    CHECK_FALSE(hooks.ready());
+    REQUIRE(appSettings.setValue(u"assistant.openai.address"_s, u"https://example.com/v1"_s));
     CHECK(hooks.ready());
     CHECK(hooks.provider() != nullptr);
 

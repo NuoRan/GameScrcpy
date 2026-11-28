@@ -159,13 +159,15 @@ TEST_CASE("the assistant is ready with a model, a web address and, for Anthropic
     AiAssistant assistant(setup.settings, setup.prefix);
     CHECK(assistant.service() == u"openai");
     CHECK(assistant.keyTarget() == setup.prefix + u"openai"_s);
-    CHECK(assistant.defaultAddress() == u"https://api.openai.com/v1");
     CHECK_FALSE(assistant.ready());
     CHECK(assistant.missing().contains(u"model"));
     CHECK_FALSE(assistant.connection().has_value());
     CHECK(assistant.provider() == nullptr);
 
     REQUIRE(setup.settings.setValue(u"assistant.openai.model"_s, u"gpt-test"_s));
+    CHECK_FALSE(assistant.ready());
+    CHECK(assistant.missing().contains(u"address"));
+    REQUIRE(setup.settings.setValue(u"assistant.openai.address"_s, u"https://api.openai.com/v1"_s));
     CHECK(assistant.ready());
     const auto openAi = assistant.connection();
     REQUIRE(openAi.has_value());
@@ -185,9 +187,10 @@ TEST_CASE("the assistant is ready with a model, a web address and, for Anthropic
     REQUIRE(setup.settings.setValue(u"assistant.service"_s, u"anthropic"_s));
     CHECK(assistant.service() == u"anthropic");
     CHECK(assistant.keyTarget() == setup.prefix + u"anthropic"_s);
-    CHECK(assistant.defaultAddress() == u"https://api.anthropic.com");
     CHECK_FALSE(assistant.ready());
     REQUIRE(setup.settings.setValue(u"assistant.anthropic.model"_s, u"claude-test"_s));
+    CHECK(assistant.missing().contains(u"address"));
+    REQUIRE(setup.settings.setValue(u"assistant.anthropic.address"_s, u"https://api.anthropic.com"_s));
     CHECK_FALSE(assistant.ready());
     CHECK(assistant.missing().contains(u"API key"));
 
@@ -238,6 +241,7 @@ TEST_CASE("ADR-0099 2026-11-10: a conversation uses its own model on the same se
     AiAssistant assistant(setup.settings, setup.prefix);
     CHECK_FALSE(assistant.chatConnection({}).has_value());
     REQUIRE(setup.settings.setValue(u"assistant.openai.model"_s, u"gpt-5"_s));
+    REQUIRE(setup.settings.setValue(u"assistant.openai.address"_s, u"https://api.openai.com/v1"_s));
     REQUIRE(setup.settings.setValue(u"assistant.openai.effort"_s, u"high"_s));
     REQUIRE(setup.settings.setValue(u"assistant.openai.thinking"_s, true));
     CHECK(assistant.defaults() == gs::app::AiChoice{.model = u"gpt-5"_s,
@@ -320,6 +324,7 @@ TEST_CASE("R12: a model name typed by hand that the service never listed is used
 {
     Setup setup;
     AiAssistant assistant(setup.settings, setup.prefix);
+    REQUIRE(setup.settings.setValue(u"assistant.openai.address"_s, u"https://example.com/v1"_s));
     CHECK_FALSE(assistant.ready());
 
     REQUIRE(assistant.useModel(u"docker.io/library/qwen3:8b"_s));
@@ -378,6 +383,37 @@ TEST_CASE("R12: testing the connection without a model says what is missing, and
     CHECK(asked == 1);
 }
 
+TEST_CASE("R12: without an address the assistant asks for it and sends nothing")
+{
+    Setup setup;
+    AiAssistant assistant(setup.settings, setup.prefix);
+    REQUIRE(setup.settings.setValue(u"assistant.openai.model"_s, u"gpt-test"_s));
+    CHECK_FALSE(assistant.ready());
+    CHECK(assistant.missing() == u"Add the address in Settings > AI."_s);
+    CHECK(assistant.missingHere() == u"Add the address."_s);
+    CHECK_FALSE(assistant.connection().has_value());
+    CHECK_FALSE(assistant.chatConnection({}).has_value());
+    CHECK(assistant.provider() == nullptr);
+    CHECK(assistant.host().isEmpty());
+
+    assistant.testConnection();
+    CHECK(assistant.testState() == u"failed");
+    CHECK(assistant.testMessage() == u"Add the address."_s);
+
+    assistant.fetchModels();
+    CHECK(assistant.modelsState() == u"failed");
+    CHECK(assistant.modelsProblem() == u"Add the address above."_s);
+    CHECK(assistant.models().isEmpty());
+
+    REQUIRE(setup.settings.setValue(u"assistant.openai.address"_s, u"   "_s));
+    CHECK_FALSE(assistant.ready());
+    CHECK(assistant.missingHere() == u"Add the address."_s);
+
+    REQUIRE(setup.settings.setValue(u"assistant.openai.address"_s, u"https://example.com/v1"_s));
+    CHECK(assistant.ready());
+    CHECK(assistant.host() == u"example.com");
+}
+
 TEST_CASE("R12: the reasons shown inside the setup card do not point at the settings page")
 {
     Setup setup;
@@ -394,6 +430,9 @@ TEST_CASE("R12: the reasons shown inside the setup card do not point at the sett
 
     REQUIRE(setup.settings.setValue(u"assistant.service"_s, u"anthropic"_s));
     REQUIRE(setup.settings.setValue(u"assistant.anthropic.model"_s, u"claude-test"_s));
+    CHECK(assistant.missing() == u"Add the address in Settings > AI."_s);
+    CHECK(assistant.missingHere() == u"Add the address."_s);
+    REQUIRE(setup.settings.setValue(u"assistant.anthropic.address"_s, u"https://api.anthropic.com"_s));
     CHECK(assistant.missing() == u"Add the API key in Settings > AI."_s);
     CHECK(assistant.missingHere() == u"Add the API key."_s);
     CHECK_FALSE(assistant.ready());
