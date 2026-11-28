@@ -821,15 +821,28 @@ Item {
         implicitHeight: Theme.size.profileStepHeight
         enabled: commandState.enabled
         hoverEnabled: true
-        focusPolicy: Qt.NoFocus
+        focusPolicy: Qt.TabFocus
         text: commandState.title
         Accessible.name: text
         onClicked: commandState.trigger()
 
-        background: StateLayer {
+        background: Rectangle {
+            id: stepFace
+
             radius: Theme.radius.md
-            hovered: step.hovered
-            pressed: step.down
+            color: "transparent"
+
+            StateLayer {
+                anchors.fill: parent
+                radius: stepFace.radius
+                hovered: step.hovered
+                pressed: step.down
+            }
+
+            FocusRing {
+                visible: step.visualFocus
+                baseRadius: stepFace.radius
+            }
         }
 
         contentItem: Item {
@@ -2316,12 +2329,6 @@ Item {
             }
 
             TapHandler {
-                acceptedButtons: Qt.LeftButton
-                gesturePolicy: TapHandler.ReleaseWithinBounds
-                onTapped: diagnosticsCommand.trigger()
-            }
-
-            TapHandler {
                 acceptedButtons: Qt.RightButton
                 gesturePolicy: TapHandler.ReleaseWithinBounds
                 onTapped: capsuleMenu.open()
@@ -2332,6 +2339,21 @@ Item {
 
                 x: capsule.width - width
                 y: -height - Theme.space.xs
+            }
+
+            T.AbstractButton {
+                id: capsuleButton
+
+                objectName: "capsuleButton"
+                anchors.fill: parent
+                focusPolicy: Qt.TabFocus
+                hoverEnabled: false
+                Accessible.name: qsTr("Diagnostics overlay")
+                background: FocusRing {
+                    visible: capsuleButton.visualFocus
+                    baseRadius: capsule.height / 2
+                }
+                onClicked: diagnosticsCommand.trigger()
             }
         }
 
