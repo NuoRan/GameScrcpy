@@ -567,7 +567,6 @@ TEST_CASE("the Edit/Try switch belongs to the editor, has no default key, and wh
 {
     FakeHost host;
     host.add(QStringLiteral("B")).connected = true;
-    host.open(gs::app::mirrorEditorKey(QStringLiteral("B")));
     Commands commands(host);
     const QString id = QStringLiteral("editor.playtest");
     const QString key = gs::app::mirrorEditorKey(QStringLiteral("B"));
@@ -576,7 +575,12 @@ TEST_CASE("the Edit/Try switch belongs to the editor, has no default key, and wh
     CHECK(playtest->scope == gs::app::bothScopes(CommandScope::Mirror, CommandScope::Editor));
     CHECK(playtest->target == gs::app::CommandTarget::Editor);
     CHECK(playtest->shortcut == QKeyCombination());
+    CHECK_FALSE(commands.isEnabled(id, key));
+
+    host.open(key);
     CHECK(commands.isEnabled(id, key));
+    CHECK(commands.title(id, key) == QStringLiteral("Try the key mapping"));
+    CHECK(commands.trigger(id, key));
 
     host.sessions.back().trying = true;
     CHECK(commands.isChecked(id, key));
@@ -599,7 +603,8 @@ TEST_CASE("the Edit/Try switch belongs to the editor, has no default key, and wh
     CHECK_FALSE(commands.isEnabled(QStringLiteral("editor.delete"), key));
     host.sessions.back().selectable = true;
     CHECK(commands.isEnabled(QStringLiteral("editor.delete"), key));
-    CHECK(host.calls == QStringList{QStringLiteral("editor mirror/B edit"), QStringLiteral("editor mirror/B save")});
+    CHECK(host.calls == QStringList{QStringLiteral("editor mirror/B try"), QStringLiteral("editor mirror/B edit"),
+                                    QStringLiteral("editor mirror/B save")});
 }
 
 TEST_CASE("R12: an editor session opens and closes on its own, without a device, and its keys name that session alone")
