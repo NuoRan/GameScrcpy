@@ -402,6 +402,15 @@ QStringList SettingsCatalog::perDevicePages() const
     return m_perDevicePages;
 }
 
+QVariantList SettingsCatalog::taskRecordKeepDays() const
+{
+    QVariantList days;
+    for (const std::int64_t day : settings::kTaskRecordKeepDayChoices) {
+        days.append(static_cast<qlonglong>(day));
+    }
+    return days;
+}
+
 QString SettingsCatalog::query() const
 {
     return m_query;

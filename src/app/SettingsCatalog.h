@@ -51,6 +51,7 @@ class SettingsCatalog : public QObject
     Q_PROPERTY(QVariantList groups READ groups NOTIFY entriesChanged FINAL)
     Q_PROPERTY(QVariantList extensionGroups READ extensionGroups NOTIFY entriesChanged FINAL)
     Q_PROPERTY(QStringList perDevicePages READ perDevicePages NOTIFY entriesChanged FINAL)
+    Q_PROPERTY(QVariantList taskRecordKeepDays READ taskRecordKeepDays CONSTANT FINAL)
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged FINAL)
     Q_PROPERTY(bool searching READ searching NOTIFY queryChanged FINAL)
     Q_PROPERTY(QString scopeDevice READ scopeDevice NOTIFY scopeChanged FINAL)
@@ -71,6 +72,7 @@ public:
     [[nodiscard]] QVariantList groups() const;
     [[nodiscard]] QVariantList extensionGroups() const;
     [[nodiscard]] QStringList perDevicePages() const;
+    [[nodiscard]] QVariantList taskRecordKeepDays() const;
     [[nodiscard]] QString query() const;
     void setQuery(const QString& query);
     [[nodiscard]] bool searching() const;

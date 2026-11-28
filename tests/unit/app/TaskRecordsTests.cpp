@@ -161,27 +161,28 @@ TEST_CASE("R12: a run still going is not removed by the expiry pass")
     CHECK(records.summariesOf(QStringLiteral("farm")).size() == 1);
 }
 
-TEST_CASE("R12: keeping a number of runs drops the oldest of each task")
+TEST_CASE("R12: a retention that keeps a number of runs is no longer accepted, and reads as the days it keeps")
 {
     QTemporaryDir root;
     REQUIRE(root.isValid());
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     TaskRecords records(pathOf(root));
-    for (int i = 0; i < 4; ++i) {
-        const QString run = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
-                                          QStringLiteral("A"), now - (10 - i) * 1000);
-        records.end(run, QStringLiteral("done"), {}, {}, {}, {});
-    }
-    const QString other = records.begin(QStringLiteral("check-in"), QStringLiteral("Check-in"), QStringLiteral("a"),
-                                        QStringLiteral("A"), now - 5000);
-    records.end(other, QStringLiteral("done"), {}, {}, {}, {});
-    CHECK(records.runs()->count() == 5);
+    const QString old = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                      QStringLiteral("A"), now - 40 * kDay);
+    REQUIRE_FALSE(old.isEmpty());
+    records.end(old, QStringLiteral("done"), {}, {}, {}, {});
+    const QString fresh = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                        QStringLiteral("A"), now - kDay);
+    REQUIRE_FALSE(fresh.isEmpty());
+    records.end(fresh, QStringLiteral("done"), {}, {}, {}, {});
+    REQUIRE(records.runs()->count() == 2);
+
     TaskRetention keep;
     keep.mode = QStringLiteral("runs");
-    keep.count = 2;
+    keep.days = 30;
     records.setRetention(keep, now);
-    CHECK(records.summariesOf(QStringLiteral("farm")).size() == 2);
-    CHECK(records.summariesOf(QStringLiteral("check-in")).size() == 1);
+    CHECK(records.retention().mode == QStringLiteral("days"));
+    CHECK(records.summariesOf(QStringLiteral("farm")).size() == 1);
 }
 
 TEST_CASE("R12: keeping records forever removes nothing, not even runs older than any day limit")

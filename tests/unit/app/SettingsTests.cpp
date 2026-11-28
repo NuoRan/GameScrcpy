@@ -1,7 +1,13 @@
 #include "ControlChannel.h"
 #include "Settings.h"
+#include "SettingsCatalog.h"
 
 #include <doctest/doctest.h>
+
+#include <QMetaObject>
+#include <QMetaProperty>
+#include <QObject>
+#include <QVariantList>
 
 #include <algorithm>
 #include <array>
@@ -504,10 +510,45 @@ TEST_CASE("R12: task run records can be kept forever, and the segmented day choi
 {
     const Entry* keep = findSetting("taskHistory.keep");
     REQUIRE(keep != nullptr);
-    CHECK(keep->choices == std::vector<std::string_view>{"days", "runs", "forever"});
+    CHECK(keep->choices == std::vector<std::string_view>{"days", "forever"});
     CHECK(keep->defaultValue == Value(std::string("days")));
     CHECK(std::vector<std::int64_t>(kTaskRecordKeepDayChoices.begin(), kTaskRecordKeepDayChoices.end())
           == std::vector<std::int64_t>{7, 30, 90});
+}
+
+TEST_CASE("R12: an archive that kept a number of runs reads as thirty days, and the old count row is dropped")
+{
+    const Loaded<Settings> loaded = load<Settings>(
+        R"({"format": "gamescrcpy.settings", "version": 1,)"
+        R"( "taskHistory": {"keep": "runs", "keepDays": 90, "keepRuns": 5}})");
+    CHECK(loaded.usable);
+    CHECK(loaded.diagnostics.empty());
+    CHECK(loaded.document.taskRecords.keep == TaskRecordKeep::Days);
+    CHECK(loaded.document.taskRecords.keepDays == 30);
+    CHECK(findSetting("taskHistory.keepRuns") == nullptr);
+    CHECK(save(loaded.document).find("keepRuns") == std::string::npos);
+
+    const Loaded<Settings> byDays = load<Settings>(
+        R"({"format": "gamescrcpy.settings", "version": 1, "taskHistory": {"keep": "days", "keepDays": 7}})");
+    CHECK(byDays.diagnostics.empty());
+    CHECK(byDays.document.taskRecords.keep == TaskRecordKeep::Days);
+    CHECK(byDays.document.taskRecords.keepDays == 7);
+}
+
+TEST_CASE("R12: the settings catalog hands the task record day choices to the interface, as a constant list")
+{
+    gs::app::SettingsCatalog catalog;
+    const QMetaObject* meta = catalog.metaObject();
+    const QMetaProperty property = meta->property(meta->indexOfProperty("taskRecordKeepDays"));
+    REQUIRE(property.isValid());
+    CHECK(property.isConstant());
+    CHECK_FALSE(property.isWritable());
+
+    const QVariantList days = catalog.taskRecordKeepDays();
+    REQUIRE(days.size() == 3);
+    CHECK(days.at(0).toLongLong() == 7);
+    CHECK(days.at(1).toLongLong() == 30);
+    CHECK(days.at(2).toLongLong() == 90);
 }
 
 TEST_CASE("the catalog lists the settings the settings page shows, with their facets and defaults")

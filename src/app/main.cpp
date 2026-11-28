@@ -826,7 +826,6 @@ int main(int argc, char* argv[])
         gs::app::TaskRetention retention;
         retention.mode = values.value(QStringLiteral("taskHistory.keep"), QStringLiteral("days")).toString();
         retention.days = values.value(QStringLiteral("taskHistory.keepDays"), 30).toInt();
-        retention.count = values.value(QStringLiteral("taskHistory.keepRuns"), 100).toInt();
         taskRecords.setRetention(retention);
     };
     applyTaskRecords();
