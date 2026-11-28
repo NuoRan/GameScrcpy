@@ -547,6 +547,34 @@ Item {
             }
         }
 
+        function test_R12_dangerDialogHasCancelFocusedBeforeItFinishesOpening() {
+            const box = createTemporaryQmlObject('import QtQuick\nimport GameScrcpy.Controls\nDialog { property int runs: 0; danger: true; acceptText: "Run"; onAccepted: ++runs }', root)
+            box.open()
+            tryVerify(() => box.opened)
+            mouseClick(findChild(box.footer, "accept"))
+            tryVerify(() => !box.visible)
+            compare(box.runs, 1)
+            box.open()
+            verify(!box.opened)
+            verify(findChild(box.footer, "reject").activeFocus)
+            keyClick(Qt.Key_Return)
+            tryVerify(() => !box.visible)
+            compare(box.runs, 1)
+        }
+
+        function test_R12_returnPressesTheFocusedButtonOfAHandWrittenFooter() {
+            const box = createTemporaryQmlObject('import QtQuick\nimport GameScrcpy.Controls\nDialog { id: box; property int pressed: 0; footer: Item { implicitHeight: 40; Button { objectName: "mine"; text: "Go"; onClicked: ++box.pressed } } }', root)
+            box.open()
+            tryVerify(() => box.opened)
+            findChild(box.footer, "mine").forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Return)
+            compare(box.pressed, 1)
+            keyClick(Qt.Key_Enter)
+            compare(box.pressed, 2)
+            box.close()
+            tryVerify(() => !box.visible)
+        }
+
         function test_selectOpensAndPicksWithKeys() {
             select.forceActiveFocus(Qt.TabFocusReason)
             keyClick(Qt.Key_Space)

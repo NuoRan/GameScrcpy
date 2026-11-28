@@ -83,6 +83,8 @@ T.Button {
 
     Accessible.name: text !== "" ? text : description !== "" ? description : toolTip
     Accessible.description: text !== "" ? description : ""
+    Keys.onReturnPressed: control.click()
+    Keys.onEnterPressed: control.click()
 
     Tooltip {
         objectName: "toolTip"
