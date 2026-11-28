@@ -490,19 +490,19 @@ TEST_CASE("R12: the disclaimer is due again when its text has a new version, and
     }
 }
 
-TEST_CASE("ADR-0109: the sponsor question is due at the 10th, 50th, 100th and 200th launch, each once")
+TEST_CASE("ADR-0166: the sponsor question is due at every 10th launch, each once")
 {
     using gs::app::sponsorMilestoneDue;
     CHECK(sponsorMilestoneDue(0, 0) == 0);
     CHECK(sponsorMilestoneDue(9, 0) == 0);
     CHECK(sponsorMilestoneDue(10, 0) == 10);
     CHECK(sponsorMilestoneDue(10, 10) == 0);
-    CHECK(sponsorMilestoneDue(49, 10) == 0);
-    CHECK(sponsorMilestoneDue(50, 10) == 50);
+    CHECK(sponsorMilestoneDue(19, 10) == 0);
+    CHECK(sponsorMilestoneDue(20, 10) == 20);
     CHECK(sponsorMilestoneDue(57, 10) == 50);
-    CHECK(sponsorMilestoneDue(120, 0) == 100);
-    CHECK(sponsorMilestoneDue(200, 100) == 200);
-    CHECK(sponsorMilestoneDue(5000, 200) == 0);
+    CHECK(sponsorMilestoneDue(57, 50) == 0);
+    CHECK(sponsorMilestoneDue(210, 200) == 210);
+    CHECK(sponsorMilestoneDue(5004, 200) == 5000);
 }
 
 TEST_CASE("ADR-0109: launches are counted in settings.json, and the sponsor question comes once at each of its launches")
@@ -545,7 +545,11 @@ TEST_CASE("ADR-0109: launches are counted in settings.json, and the sponsor ques
             settings.markSponsorAsked(milestone);
         }
     }
-    CHECK(asked == std::vector<int>{10, 50, 100, 200});
+    std::vector<int> everyTenth;
+    for (int launch = 10; launch <= 260; launch += 10) {
+        everyTenth.push_back(launch);
+    }
+    CHECK(asked == everyTenth);
     settings.markSponsorAsked(50);
     CHECK(settings.sponsorMilestone() == 0);
     CHECK(settings.launches() == 260);

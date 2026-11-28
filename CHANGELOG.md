@@ -8,9 +8,14 @@
 
 - **脚本与扩展接口里的 `DeviceInfo`**：手机还没把 Android 版本和屏幕尺寸报上来之前，`android`、`width`、`height` 是 `null`，不再用 0 表示“还不知道”。读这三个字段之前先判断是否为空；`sdk/` 里的类型声明和接口说明已经同步。
 
+### 界面
+
+- **赞助对话框**：每启动 10 次问一次（第 10、20、30……次），不再只在第 10、50、100、200 次问。
+
 ### English summary
 
 - **Breaking**: in the script and extension API, `DeviceInfo.android`, `width` and `height` are `null` until the phone has reported them; 0 no longer stands for "not known yet". Check for `null` before using them; the types and the reference in `sdk/` say so.
+- The sponsor question now comes at every 10th launch instead of only at the 10th, 50th, 100th and 200th.
 
 ## [2.2.1] - 2026-11-17
 
