@@ -64,7 +64,6 @@ struct TaskRunRecord {
 struct TaskRetention {
     QString mode = QStringLiteral("days");
     int days = 30;
-    int count = 100;
 };
 
 struct TaskRecordsClear {

@@ -785,17 +785,15 @@ struct Screenshots {
     friend bool operator==(const Screenshots&, const Screenshots&) = default;
 };
 
-enum class TaskRecordKeep : std::uint8_t { Days, Runs, Forever };
-inline constexpr std::array<std::string_view, 3> kTaskRecordKeepNames{"days", "runs", "forever"};
+enum class TaskRecordKeep : std::uint8_t { Days, Forever };
+inline constexpr std::array<std::string_view, 2> kTaskRecordKeepNames{"days", "forever"};
 inline constexpr std::array<std::int64_t, 3> kTaskRecordKeepDayChoices{7, 30, 90};
 
 struct TaskRecordRetention {
     static constexpr std::int64_t kLongestKeepDays = 3650;
-    static constexpr std::int64_t kMostKeptRuns = 1000;
 
     TaskRecordKeep keep = TaskRecordKeep::Days;
     std::int64_t keepDays = 30;
-    std::int64_t keepRuns = 100;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -812,11 +810,6 @@ struct TaskRecordRetention {
                   {.title = GS_TRANSLATE_NOOP("Settings", "Days to keep task run records"),
                    .description = GS_TRANSLATE_NOOP("Settings", "Used when they are kept by time."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "task run record days keep expiry history"),
-                   .live = true});
-        v.integer("keepRuns", m.keepRuns, 1, kMostKeptRuns,
-                  {.title = GS_TRANSLATE_NOOP("Settings", "Runs to keep for each task"),
-                   .description = GS_TRANSLATE_NOOP("Settings", "Used when they are kept by count."),
-                   .keywords = GS_TRANSLATE_NOOP("Settings", "task run record count keep runs history"),
                    .live = true});
     }
 

@@ -893,6 +893,23 @@ void migrateTrayClose(Json& root)
     tray->erase("closeToTray");
 }
 
+void migrateTaskRecordKeep(Json& root)
+{
+    const auto history = root.find("taskHistory");
+    if (history == root.end() || !history->is_object()) {
+        return;
+    }
+    history->erase("keepRuns");
+    const auto keep = history->find("keep");
+    if (keep == history->end() || !keep->is_string() ||
+        keep->get_ref<const std::string&>() != "runs") {
+        return;
+    }
+    (*history)["keep"] =
+        std::string(kTaskRecordKeepNames[static_cast<std::size_t>(TaskRecordKeep::Days)]);
+    (*history)["keepDays"] = TaskRecordRetention{}.keepDays;
+}
+
 void migrateHiddenCaptures(Json& root)
 {
     const auto devices = root.find("devices");
@@ -1164,6 +1181,7 @@ Loaded<Document> load(std::string_view json)
     if constexpr (std::is_same_v<Document, Settings>) {
         migrateStatusCapsule(root);
         migrateTrayClose(root);
+        migrateTaskRecordKeep(root);
         dropMouseButtons(root);
         dropMcpClients(root);
         migrateSystemToggles(root);

@@ -415,11 +415,10 @@ void TaskRecords::setTrash(Trash* trash)
 void TaskRecords::setRetention(const TaskRetention& retention, qint64 nowMs)
 {
     m_retention = retention;
-    if (m_retention.mode != u"runs" && m_retention.mode != u"forever") {
+    if (m_retention.mode != u"forever") {
         m_retention.mode = QStringLiteral("days");
     }
     m_retention.days = std::clamp(m_retention.days, 1, 3650);
-    m_retention.count = std::clamp(m_retention.count, 1, 1000);
     prune(nowMs);
     publish();
 }
@@ -693,28 +692,15 @@ qint64 TaskRecords::usageBytes(const QString& task) const
 
 void TaskRecords::prune(qint64 nowMs)
 {
-    const qint64 now = nowOf(nowMs);
-    const qint64 cutoff = now - m_retention.days * 24LL * 60 * 60 * 1000;
-    std::map<QString, std::vector<int>> byTask;
-    for (std::size_t i = 0; i < m_runs.size(); ++i) {
-        byTask[m_runs[i].run.task].push_back(static_cast<int>(i));
+    if (m_retention.mode != u"days") {
+        return;
     }
+    const qint64 cutoff = nowOf(nowMs) - m_retention.days * 24LL * 60 * 60 * 1000;
     std::vector<std::size_t> doomed;
-    for (auto& [task, rows] : byTask) {
-        static_cast<void>(task);
-        std::ranges::sort(rows, [this](int left, int right) {
-            return m_runs[static_cast<std::size_t>(left)].run.startedMs >
-                   m_runs[static_cast<std::size_t>(right)].run.startedMs;
-        });
-        for (std::size_t rank = 0; rank < rows.size(); ++rank) {
-            const Summary& summary = m_runs[static_cast<std::size_t>(rows[rank])];
-            const bool live = m_live.contains(summary.run.id);
-            const bool tooOld = m_retention.mode == u"days" ? summary.run.startedMs < cutoff
-                                                           : m_retention.mode == u"runs"
-                                                                 && static_cast<int>(rank) >= m_retention.count;
-            if (tooOld && !live) {
-                doomed.push_back(static_cast<std::size_t>(rows[rank]));
-            }
+    for (std::size_t i = 0; i < m_runs.size(); ++i) {
+        const Summary& summary = m_runs[i];
+        if (summary.run.startedMs < cutoff && !m_live.contains(summary.run.id)) {
+            doomed.push_back(i);
         }
     }
     if (doomed.empty()) {
