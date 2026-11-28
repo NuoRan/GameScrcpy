@@ -8,10 +8,10 @@ Item {
     width: 900
     height: 700
 
-    property var brokenExtension: ({ name: "Turbo", version: "1.0", reason: "host-api-outdated",
-                                     writtenFor: "2.0.0", updates: true })
-    property var staleExtension: ({ name: "Turbo", version: "1.0", reason: "extension-outdated",
-                                    writtenFor: "2.3.0", updates: false })
+    property var newerHostExtension: ({ name: "Turbo", version: "1.0", reason: "host-api-version",
+                                        writtenFor: "2.3.0", updates: true })
+    property var olderHostExtension: ({ name: "Turbo", version: "1.0", reason: "host-api-outdated",
+                                        writtenFor: "2.0.0", updates: false })
 
     Loader {
         id: noticeLoader
@@ -64,8 +64,8 @@ Item {
             return dialog
         }
 
-        function test_R12_anOutdatedHostOffersTheReleaseDownload() {
-            const dialog = openWith(root.brokenExtension)
+        function test_R12_anExtensionThatNeedsANewerHostOffersTheReleaseDownload() {
+            const dialog = openWith(root.newerHostExtension)
             compare(dialog.title, "“Turbo” does not work with GameScrcpy 2.2.1")
             compare(dialog.subtitle, "Current version 2.2.1")
             compare(dialog.acceptText, "Download")
@@ -79,7 +79,7 @@ Item {
         }
 
         function test_R12_checkingForUpdatesStaysAvailable() {
-            const dialog = openWith(root.brokenExtension)
+            const dialog = openWith(root.newerHostExtension)
             mouseClick(findChild(dialog.footer, "alternative"))
             compare(checked.count, 1)
             compare(downloaded.count, 0)
@@ -88,7 +88,11 @@ Item {
         }
 
         function test_R12_withoutUpdatesTheAlternativeOpensExtensions() {
-            const dialog = openWith(root.staleExtension)
+            const dialog = noticeLoader.item
+            dialog.list = [{ name: "Turbo", version: "1.0", reason: "host-api-version", writtenFor: "2.3.0",
+                             updates: false }]
+            dialog.open()
+            tryVerify(() => dialog.opened)
             compare(dialog.acceptText, "Download")
             compare(dialog.alternativeText, "Open Extensions")
             mouseClick(findChild(dialog.footer, "alternative"))
@@ -96,6 +100,53 @@ Item {
             compare(checked.count, 0)
             compare(downloaded.count, 0)
             dialog.close()
+        }
+
+        function test_R12_anExtensionMadeForAnOlderHostDoesNotOfferTheDownload() {
+            const dialog = openWith(root.olderHostExtension)
+            compare(dialog.acceptText, "Open Extensions")
+            compare(dialog.alternativeText, "")
+            mouseClick(findChild(dialog.footer, "accept"))
+            compare(extensions.count, 1)
+            compare(checked.count, 0)
+            compare(downloaded.count, 0)
+            tryVerify(() => !dialog.visible)
+
+            dialog.list = [{ name: "Turbo", version: "1.0", reason: "host-api-outdated", writtenFor: "2.0.0",
+                             updates: true }]
+            dialog.open()
+            tryVerify(() => dialog.opened)
+            compare(dialog.acceptText, "Check for updates")
+            compare(dialog.alternativeText, "Open Extensions")
+            mouseClick(findChild(dialog.footer, "accept"))
+            compare(checked.count, 1)
+            compare(downloaded.count, 0)
+            tryVerify(() => !dialog.visible)
+
+            dialog.open()
+            tryVerify(() => dialog.opened)
+            mouseClick(findChild(dialog.footer, "alternative"))
+            compare(extensions.count, 2)
+            compare(downloaded.count, 0)
+            dialog.close()
+        }
+
+        function test_R12_aListThatNeedsANewerHostAnywhereOffersTheDownload() {
+            const dialog = noticeLoader.item
+            dialog.list = [
+                { name: "Old", version: "1.0", reason: "host-api-outdated", writtenFor: "2.0.0", updates: false },
+                { name: "Turbo", version: "2.0", reason: "host-api-missing", writtenFor: "", updates: false }
+            ]
+            dialog.open()
+            tryVerify(() => dialog.opened)
+            compare(dialog.title, "Some extensions do not work with GameScrcpy 2.2.1")
+            compare(dialog.acceptText, "Download")
+            compare(dialog.alternativeText, "Open Extensions")
+            mouseClick(findChild(dialog.footer, "accept"))
+            compare(downloaded.count, 1)
+            compare(checked.count, 0)
+            compare(extensions.count, 0)
+            tryVerify(() => !dialog.visible)
         }
     }
 }
