@@ -204,7 +204,7 @@ Item {
         if (made === "")
             page.failed(qsTr("Could not duplicate %1.").arg(name))
         else if (contributed)
-            page.notify(qsTr("Copied %1 to your profiles").arg(name), "ok")
+            page.notify(qsTr("Copied %1 to your profiles").arg(ProfileLibrary.nameOf(made)), "ok")
     }
 
     function startExport(entry: var) {

@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import GameScrcpy.Theme
+import GameScrcpy.App
 
 Item {
     id: root
@@ -87,6 +88,21 @@ Item {
             dialog.accept()
             compare(copied.count, 1)
             compare(copied.signalArguments[0][2], "Turbo")
+        }
+
+        function test_R12_theNameLengthComesFromTheLibrary() {
+            const dialog = copyLoader.item
+            const limit = ProfileLibrary.nameLimit
+            ProfileLibrary.nameLimit = 12
+            try {
+                dialog.ask("profile", "ext-racing", "Racing")
+                tryVerify(() => dialog.opened)
+                const field = findChild(dialog.contentItem, "copyToMineName")
+                compare(field.maximumLength, 12)
+            } finally {
+                ProfileLibrary.nameLimit = limit
+                dialog.close()
+            }
         }
 
         function test_R12_theBodyFitsTheDialog() {

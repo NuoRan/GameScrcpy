@@ -1117,6 +1117,26 @@ TEST_CASE("R12: a profile can be duplicated under a name the caller gives, with 
     CHECK(QFile::exists(root.filePath(again + QStringLiteral("/profile.json"))));
 }
 
+TEST_CASE("R12: a duplicated profile can be looked up by the name it was saved under")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QDir root(dir.path());
+    makeDemo(root, QStringLiteral("demo"));
+    QStringList discarded;
+    ProfileLibrary library(dir.path().toStdWString(), deletingFolders(discarded));
+
+    CHECK(library.nameOf(QStringLiteral("missing")).isEmpty());
+    CHECK(library.nameOf(QStringLiteral("demo")) == QStringLiteral("Logic demo"));
+
+    const QString first = library.duplicate(QStringLiteral("demo"), QStringLiteral("My pick"));
+    CHECK(library.nameOf(first) == QStringLiteral("My pick"));
+
+    const QString again = library.duplicate(QStringLiteral("demo"), QStringLiteral("My pick"));
+    CHECK(library.nameOf(again) == QStringLiteral("My pick (2)"));
+}
+
 TEST_CASE("a profile file becomes a folder of the same id when logic or pictures are added (ADR-0081)")
 {
     const Application app;

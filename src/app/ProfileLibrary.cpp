@@ -508,6 +508,11 @@ QString ProfileLibrary::folder() const
     return pathText(m_directory);
 }
 
+int ProfileLibrary::nameLimit() const noexcept
+{
+    return static_cast<int>(kMostNameChars);
+}
+
 const ProfileEntry* ProfileLibrary::find(const QString& id) const
 {
     const auto found = std::ranges::find(m_entries, id, &ProfileEntry::id);
@@ -1495,6 +1500,12 @@ QString ProfileLibrary::exportName(const QString& id) const
         return {};
     }
     return entry->id.section(u'/', -1) + (entry->folder.empty() ? QStringLiteral(".json") : QStringLiteral(".gsprofile"));
+}
+
+QString ProfileLibrary::nameOf(const QString& id) const
+{
+    const ProfileEntry* entry = find(id);
+    return entry == nullptr ? QString() : entry->displayName;
 }
 
 void ProfileLibrary::reveal(const QString& id) const

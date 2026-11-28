@@ -44,7 +44,7 @@ Dialog {
             objectName: "copyToMineName"
             width: parent.width
             visible: dialog.nameEditable
-            maximumLength: 64
+            maximumLength: ProfileLibrary.nameLimit
             selectByMouse: true
             Accessible.name: qsTr("Name")
             onAccepted: {
