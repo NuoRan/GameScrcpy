@@ -17,7 +17,7 @@ using Tone = DevicePresentation::Tone;
 
 TEST_CASE("a mirroring device is live, first, with nothing to step through")
 {
-    const auto shown = DevicePresentation::of(SessionPhase::Streaming, std::nullopt, DeviceReach::Online, DeviceState::Device);
+    const auto shown = DevicePresentation::of(SessionPhase::Streaming, std::nullopt, DeviceReach::Online);
     CHECK(shown.tone == Tone::Live);
     CHECK(shown.stage == -1);
     CHECK_FALSE(shown.failed);
@@ -34,7 +34,7 @@ TEST_CASE("connecting goes through the stepper's stages")
         {SessionPhase::Handshaking, 3},
     };
     for (const auto& [phase, stage] : stages) {
-        const auto shown = DevicePresentation::of(phase, std::nullopt, DeviceReach::Online, DeviceState::Device);
+        const auto shown = DevicePresentation::of(phase, std::nullopt, DeviceReach::Online);
         CHECK(shown.stage == stage);
         CHECK(shown.tone == Tone::Warn);
         CHECK(shown.rank == 1);
@@ -47,7 +47,7 @@ TEST_CASE("a failure points at the stage it stopped in")
     SessionFailure failure;
     failure.kind = FailureKind::TunnelFailed;
     failure.phase = SessionPhase::Connecting;
-    const auto shown = DevicePresentation::of(SessionPhase::Failed, failure, DeviceReach::Online, DeviceState::Device);
+    const auto shown = DevicePresentation::of(SessionPhase::Failed, failure, DeviceReach::Online);
     CHECK(shown.failed);
     CHECK(shown.stage == 2);
     CHECK(shown.tone == Tone::Bad);
@@ -55,82 +55,78 @@ TEST_CASE("a failure points at the stage it stopped in")
 
     failure.kind = FailureKind::ConnectionLost;
     failure.phase = SessionPhase::Streaming;
-    CHECK(DevicePresentation::of(SessionPhase::Failed, failure, DeviceReach::Online, DeviceState::Device).stage == -1);
+    CHECK(DevicePresentation::of(SessionPhase::Failed, failure, DeviceReach::Online).stage == -1);
 }
 
-TEST_CASE("without a session, adb's state decides")
+TEST_CASE("without a session, the reach says what the card shows")
 {
-    const auto online = DevicePresentation::of(SessionPhase::Idle, std::nullopt, DeviceReach::Online, DeviceState::Device);
+    using gs::app::deviceReachOf;
+    const auto online = DevicePresentation::of(SessionPhase::Idle, std::nullopt, DeviceReach::Online);
     CHECK(online.tone == Tone::Ok);
     CHECK(online.rank == 2);
-    CHECK(DevicePresentation::of(SessionPhase::Stopped, std::nullopt, DeviceReach::Online, DeviceState::Device).tone == Tone::Ok);
+    CHECK(DevicePresentation::of(SessionPhase::Stopped, std::nullopt, DeviceReach::Online).tone == Tone::Ok);
 
-    const auto unauthorized = DevicePresentation::of(SessionPhase::Idle, std::nullopt, DeviceReach::Online, DeviceState::Unauthorized);
+    const auto unauthorized = DevicePresentation::of(SessionPhase::Idle, std::nullopt, deviceReachOf(DeviceState::Unauthorized));
     CHECK(unauthorized.tone == Tone::Warn);
     CHECK(unauthorized.rank == 3);
 
-    const auto offline = DevicePresentation::of(SessionPhase::Idle, std::nullopt, DeviceReach::Online, DeviceState::Offline);
+    const auto offline = DevicePresentation::of(SessionPhase::Idle, std::nullopt, deviceReachOf(DeviceState::Offline));
     CHECK(offline.tone == Tone::Bad);
     CHECK(offline.rank == 4);
 
-    const auto gone = DevicePresentation::of(SessionPhase::Idle, std::nullopt, DeviceReach::Offline, DeviceState::Device);
+    const auto gone = DevicePresentation::of(SessionPhase::Idle, std::nullopt, DeviceReach::Missing);
     CHECK(gone.tone == Tone::Idle);
     CHECK(gone.rank == 4);
     CHECK(gone.stage == -1);
 }
 
-TEST_CASE("R12: a phone adb lists but cannot use shows adb's state instead of not detected")
+TEST_CASE("R12: adb's own state maps to one reach, so an unauthorized phone is not the same as a missing one")
 {
-    CHECK(gs::app::shownReach(DeviceReach::Offline, true) == DeviceReach::Online);
-    CHECK(gs::app::shownReach(DeviceReach::Offline, false) == DeviceReach::Offline);
-    CHECK(gs::app::shownReach(DeviceReach::Reconnecting, false) == DeviceReach::Reconnecting);
-    CHECK(gs::app::shownReach(DeviceReach::Online, true) == DeviceReach::Online);
+    using gs::app::deviceReachOf;
+    CHECK(deviceReachOf(DeviceState::Device) == DeviceReach::Online);
+    CHECK(deviceReachOf(DeviceState::Unauthorized) == DeviceReach::Unauthorized);
+    CHECK(deviceReachOf(DeviceState::Authorizing) == DeviceReach::Unauthorized);
+    CHECK(deviceReachOf(DeviceState::Offline) == DeviceReach::Offline);
+    for (const DeviceState other : {DeviceState::Connecting, DeviceState::Recovery, DeviceState::Sideload,
+                                    DeviceState::Bootloader, DeviceState::NoPermissions, DeviceState::Host,
+                                    DeviceState::Unknown}) {
+        CAPTURE(static_cast<int>(other));
+        CHECK(deviceReachOf(other) == DeviceReach::Unusable);
+    }
 
-    const DevicePresentation notDetected =
-        DevicePresentation::of(SessionPhase::Idle, std::nullopt, DeviceReach::Offline, DeviceState::Device);
-    const DevicePresentation waiting = DevicePresentation::of(
-        SessionPhase::Idle, std::nullopt, gs::app::shownReach(DeviceReach::Offline, true), DeviceState::Unauthorized);
+    const DevicePresentation notDetected = DevicePresentation::of(SessionPhase::Idle, std::nullopt, DeviceReach::Missing);
+    const DevicePresentation waiting =
+        DevicePresentation::of(SessionPhase::Idle, std::nullopt, deviceReachOf(DeviceState::Unauthorized));
+    CHECK(waiting.pill == QStringLiteral("Waiting for authorization"));
     CHECK(waiting.tone == Tone::Warn);
     CHECK(waiting.rank == 3);
     CHECK(waiting.pill != notDetected.pill);
-    CHECK(waiting.pill ==
-          DevicePresentation::of(SessionPhase::Idle, std::nullopt, DeviceReach::Online, DeviceState::Unauthorized).pill);
 
-    const DevicePresentation offline = DevicePresentation::of(
-        SessionPhase::Idle, std::nullopt, gs::app::shownReach(DeviceReach::Offline, true), DeviceState::Offline);
+    const DevicePresentation offline =
+        DevicePresentation::of(SessionPhase::Idle, std::nullopt, deviceReachOf(DeviceState::Offline));
     CHECK(offline.tone == Tone::Bad);
-}
+    CHECK(offline.pill == QStringLiteral("Offline"));
 
-TEST_CASE("R12: only a row adb lists as a phone counts as listed, not a demo, capture, AOA or extension row")
-{
-    CHECK(gs::app::listedByAdb(gs::app::RowSources{.listed = true}));
-    CHECK_FALSE(gs::app::listedByAdb(gs::app::RowSources{.listed = false}));
-    CHECK_FALSE(gs::app::listedByAdb(gs::app::RowSources{.listed = true, .demo = true}));
-    CHECK_FALSE(gs::app::listedByAdb(gs::app::RowSources{.listed = true, .aoaOnly = true}));
-    CHECK_FALSE(gs::app::listedByAdb(gs::app::RowSources{.listed = true, .capture = true}));
-    CHECK_FALSE(gs::app::listedByAdb(gs::app::RowSources{.listed = true, .provided = true}));
-    CHECK_FALSE(gs::app::listedByAdb(gs::app::RowSources{.listed = true, .transported = true}));
-    CHECK_FALSE(gs::app::listedByAdb(gs::app::RowSources{.listed = true, .demo = true, .capture = true}));
+    const DevicePresentation unusable =
+        DevicePresentation::of(SessionPhase::Idle, std::nullopt, deviceReachOf(DeviceState::NoPermissions));
+    CHECK(unusable.pill == QStringLiteral("Unavailable"));
+    CHECK(unusable.pill != notDetected.pill);
 }
 
 TEST_CASE("R12: an unauthorized phone that adb still lists waits for the tap that allows this computer")
 {
-    const ConnectionStage waiting = ConnectionStage::of(SessionPhase::Idle, std::nullopt,
-                                                        gs::app::shownReach(DeviceReach::Offline, true),
-                                                        DeviceState::Unauthorized, false);
+    using gs::app::deviceReachOf;
+    const ConnectionStage waiting =
+        ConnectionStage::of(SessionPhase::Idle, std::nullopt, deviceReachOf(DeviceState::Unauthorized), false);
     REQUIRE_FALSE(waiting.empty());
     CHECK(waiting.step == 0);
     CHECK(waiting.waiting);
     CHECK_FALSE(waiting.done);
     CHECK_FALSE(waiting.failed);
-    CHECK(waiting.text == ConnectionStage::of(SessionPhase::Idle, std::nullopt, DeviceReach::Online,
-                                              DeviceState::Unauthorized, false)
-                              .text);
+    CHECK(waiting.text == ConnectionStage::of(SessionPhase::Idle, std::nullopt, DeviceReach::Unauthorized, false).text);
 
-    const ConnectionStage gone = ConnectionStage::of(SessionPhase::Idle, std::nullopt,
-                                                     gs::app::shownReach(DeviceReach::Offline, false),
-                                                     DeviceState::Unauthorized, false);
-    CHECK(gone.empty());
+    CHECK(ConnectionStage::of(SessionPhase::Idle, std::nullopt, deviceReachOf(DeviceState::Offline), false).empty());
+    CHECK(ConnectionStage::of(SessionPhase::Idle, std::nullopt, deviceReachOf(DeviceState::Device), false).empty());
 }
 
 TEST_CASE("R12: a screenshot needs a phone whose control channel is open, and a demo or a capture card never has one")
@@ -166,7 +162,7 @@ TEST_CASE("a phone seen only over AOA is ready with its driver, asks for it with
     const auto ready = DevicePresentation::ofAoa(SessionPhase::Idle, std::nullopt, DeviceReach::Online, true);
     CHECK(ready.tone == Tone::Ok);
     CHECK(ready.rank == 2);
-    CHECK(ready.pill == DevicePresentation::of(SessionPhase::Idle, std::nullopt, DeviceReach::Online, DeviceState::Device).pill);
+    CHECK(ready.pill == DevicePresentation::of(SessionPhase::Idle, std::nullopt, DeviceReach::Online).pill);
     CHECK(DevicePresentation::ofAoa(SessionPhase::Stopped, std::nullopt, DeviceReach::Online, true).tone == Tone::Ok);
 
     const auto driverless = DevicePresentation::ofAoa(SessionPhase::Idle, std::nullopt, DeviceReach::Online, false);
@@ -175,7 +171,7 @@ TEST_CASE("a phone seen only over AOA is ready with its driver, asks for it with
     CHECK_FALSE(driverless.failed);
     CHECK(driverless.pill != ready.pill);
 
-    CHECK(DevicePresentation::ofAoa(SessionPhase::Idle, std::nullopt, DeviceReach::Offline, true).tone == Tone::Idle);
+    CHECK(DevicePresentation::ofAoa(SessionPhase::Idle, std::nullopt, DeviceReach::Missing, true).tone == Tone::Idle);
     CHECK(DevicePresentation::ofAoa(SessionPhase::Streaming, std::nullopt, DeviceReach::Online, true).tone == Tone::Live);
     CHECK(DevicePresentation::ofAoa(SessionPhase::Connecting, std::nullopt, DeviceReach::Online, true).stage == 2);
     SessionFailure failure;
@@ -192,9 +188,7 @@ TEST_CASE("R12: a session without a window says so, and is ready and live-toned 
     CHECK(shown.stage == -1);
     CHECK_FALSE(shown.failed);
     CHECK(shown.rank == 0);
-    CHECK(shown.pill != DevicePresentation::of(SessionPhase::Streaming, std::nullopt, DeviceReach::Online,
-                                               DeviceState::Device)
-                           .pill);
+    CHECK(shown.pill != DevicePresentation::of(SessionPhase::Streaming, std::nullopt, DeviceReach::Online).pill);
 }
 
 TEST_CASE("a device goes by its market name, else by its manufacturer and model")
@@ -220,20 +214,18 @@ TEST_CASE("a phone found by mDNS goes by the serial in its service name")
 
 TEST_CASE("R11: a wireless phone in the reconnecting stage says so instead of online, and is never shown as online")
 {
-    const auto graced = DevicePresentation::of(SessionPhase::Idle, std::nullopt, DeviceReach::Reconnecting,
-                                               DeviceState::Device);
-    CHECK(graced.pill ==
-          DevicePresentation::of(SessionPhase::Reconnecting, std::nullopt, DeviceReach::Online, DeviceState::Device).pill);
+    const auto graced = DevicePresentation::of(SessionPhase::Idle, std::nullopt, DeviceReach::Reconnecting);
+    CHECK(graced.pill == DevicePresentation::of(SessionPhase::Reconnecting, std::nullopt, DeviceReach::Online).pill);
     CHECK(graced.tone == Tone::Warn);
     CHECK(graced.rank == 2);
     CHECK_FALSE(graced.failed);
     CHECK(graced.stage == -1);
 
-    const auto online = DevicePresentation::of(SessionPhase::Idle, std::nullopt, DeviceReach::Online, DeviceState::Device);
+    const auto online = DevicePresentation::of(SessionPhase::Idle, std::nullopt, DeviceReach::Online);
     CHECK(online.tone == Tone::Ok);
     CHECK(online.pill != graced.pill);
 
-    const auto gone = DevicePresentation::of(SessionPhase::Idle, std::nullopt, DeviceReach::Offline, DeviceState::Device);
+    const auto gone = DevicePresentation::of(SessionPhase::Idle, std::nullopt, DeviceReach::Missing);
     CHECK(gone.tone == Tone::Idle);
     CHECK(gone.rank == 4);
 

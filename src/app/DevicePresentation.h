@@ -2,7 +2,6 @@
 
 #include "DeviceReach.h"
 
-#include <gs/adb/DeviceList.h>
 #include <gs/session/SessionState.h>
 
 #include <QCoreApplication>
@@ -22,8 +21,8 @@ struct DevicePresentation {
     int rank = 0;
 
     [[nodiscard]] static DevicePresentation of(session::SessionPhase phase,
-                                               const std::optional<session::SessionFailure>& failure, DeviceReach reach,
-                                               adb::DeviceState state);
+                                               const std::optional<session::SessionFailure>& failure,
+                                               DeviceReach reach);
     [[nodiscard]] static DevicePresentation withoutWindow();
     [[nodiscard]] static DevicePresentation ofAoa(session::SessionPhase phase,
                                                   const std::optional<session::SessionFailure>& failure,

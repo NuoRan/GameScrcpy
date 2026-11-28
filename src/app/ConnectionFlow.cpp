@@ -167,7 +167,7 @@ QStringList ConnectionStage::stepNames()
 
 ConnectionStage ConnectionStage::of(session::SessionPhase phase,
                                     const std::optional<session::SessionFailure>& failure, DeviceReach reach,
-                                    adb::DeviceState deviceState, bool pictureArrived)
+                                    bool pictureArrived)
 {
     ConnectionStage stage;
     stage.steps = stepNames();
@@ -194,7 +194,7 @@ ConnectionStage ConnectionStage::of(session::SessionPhase phase,
         stage.text = stage.steps.value(3);
         return stage;
     }
-    if (reach == DeviceReach::Online && deviceState == adb::DeviceState::Unauthorized) {
+    if (reach == DeviceReach::Unauthorized) {
         stage.step = 0;
         stage.waiting = true;
         stage.text = tr("Waiting for authorization");

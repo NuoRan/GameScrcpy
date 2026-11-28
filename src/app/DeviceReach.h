@@ -1,31 +1,33 @@
 #pragma once
 
+#include <gs/adb/DeviceList.h>
+
 #include <cstdint>
 
 namespace gs::app {
 
-enum class DeviceReach : std::uint8_t { Online, Reconnecting, Offline };
+enum class DeviceReach : std::uint8_t { Online, Reconnecting, Unauthorized, Offline, Unusable, Missing };
 
-struct RowSources {
-    bool listed = false;
-    bool demo = false;
-    bool aoaOnly = false;
-    bool capture = false;
-    bool provided = false;
-    bool transported = false;
-
-    friend bool operator==(const RowSources&, const RowSources&) = default;
-};
-
-[[nodiscard]] constexpr bool listedByAdb(RowSources sources) noexcept
+[[nodiscard]] constexpr DeviceReach deviceReachOf(adb::DeviceState state) noexcept
 {
-    return sources.listed && !sources.demo && !sources.aoaOnly && !sources.capture && !sources.provided &&
-           !sources.transported;
-}
-
-[[nodiscard]] constexpr DeviceReach shownReach(DeviceReach reach, bool listed) noexcept
-{
-    return listed && reach == DeviceReach::Offline ? DeviceReach::Online : reach;
+    switch (state) {
+    case adb::DeviceState::Device:
+        return DeviceReach::Online;
+    case adb::DeviceState::Unauthorized:
+    case adb::DeviceState::Authorizing:
+        return DeviceReach::Unauthorized;
+    case adb::DeviceState::Offline:
+        return DeviceReach::Offline;
+    case adb::DeviceState::Connecting:
+    case adb::DeviceState::Recovery:
+    case adb::DeviceState::Sideload:
+    case adb::DeviceState::Bootloader:
+    case adb::DeviceState::NoPermissions:
+    case adb::DeviceState::Host:
+    case adb::DeviceState::Unknown:
+        break;
+    }
+    return DeviceReach::Unusable;
 }
 
 struct ScreenshotChannel {
