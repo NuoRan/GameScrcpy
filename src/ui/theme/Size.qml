@@ -514,6 +514,7 @@ QtObject {
     final readonly property int mirrorBar: 40
     final readonly property int capsule: 44
     final readonly property int capsuleButton: 34
+    final readonly property real capsuleShare: 0.46
     final readonly property int capsuleDrop: 10
     final readonly property int capsuleTop: 14
     final readonly property int noPictureWidth: 420

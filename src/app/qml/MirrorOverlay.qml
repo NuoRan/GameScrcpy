@@ -45,6 +45,7 @@ Item {
     readonly property real titleStatusWidth: titleBarItem.menuButton.visible
                                              ? titleBarItem.menuButton.width + Theme.space.sm + Theme.space.xxs : 0
     readonly property int pinnedBarHeight: titleBarItem.titleHeight
+    readonly property real capsuleRoom: overlay.width * Theme.size.capsuleShare
     readonly property real capsuleDrop: (Theme.size.capsule - Theme.size.capsuleButton) / 2 + Theme.size.capsuleDrop
     property bool keymap: true
     property bool cameraLocked: false
@@ -346,23 +347,47 @@ Item {
         return chosen
     }
     readonly property var collapsed: {
-        let room = overlay.width - 2 * Theme.space.sm - floatingToolbar.fixedWidth
         const gap = floatingToolbar.gap
-        for (const key of overlay.keptOut) {
-            if (overlay.widgets.includes(key))
-                room -= overlay.widgetWidth(key) + gap
+        const divider = moreSeparator.implicitWidth + gap
+        let room = overlay.capsuleRoom - floatingToolbar.fixedWidth
+        let previous = -1
+        for (const key of overlay.widgets) {
+            if (!overlay.keptOut.includes(key))
+                continue
+            const band = overlay.widgetBands[key] ?? 3
+            room -= overlay.widgetWidth(key) + gap + (previous >= 0 && band !== previous ? divider : 0)
+            previous = band
         }
         const out = []
         for (const key of overlay.widgets) {
             if (overlay.keptOut.includes(key))
                 continue
-            const need = overlay.widgetWidth(key) + gap
-            if (out.length > 0 || need > room)
+            const band = overlay.widgetBands[key] ?? 3
+            const need = overlay.widgetWidth(key) + gap + (previous >= 0 && band !== previous ? divider : 0)
+            if (out.length > 0 || need > room) {
                 out.push(key)
-            else
+            } else {
                 room -= need
+                previous = band
+            }
         }
         return out
+    }
+    readonly property real keptOutWidth: {
+        const gap = floatingToolbar.gap
+        const divider = moreSeparator.implicitWidth + gap
+        let total = floatingToolbar.fixedWidth
+        let previous = -1
+        for (const key of overlay.widgets) {
+            if (!overlay.keptOut.includes(key))
+                continue
+            const band = overlay.widgetBands[key] ?? 3
+            for (const item of overlay.widgetItems(key))
+                total += item.fullWidth !== undefined ? item.fullWidth : item.implicitWidth > 0 ? item.implicitWidth : item.width
+            total += gap + (previous >= 0 && band !== previous ? divider : 0)
+            previous = band
+        }
+        return total
     }
 
     function widgetItems(key: string): var {
@@ -1235,8 +1260,8 @@ Item {
                                                                      + 2 * gap : 0)
                                            + moreSeparator.implicitWidth + moreButton.implicitWidth + 2 * gap
                                            + 2 * Theme.space.xs
-        readonly property bool compact: widthOf("full") > overlay.width - 2 * Theme.space.sm
-        readonly property bool tight: compact && widthOf("compact") > overlay.width - 2 * Theme.space.sm
+        readonly property bool compact: widthOf("full") > overlay.capsuleRoom
+        readonly property bool tight: compact && overlay.keptOutWidth > overlay.capsuleRoom
 
         visible: !overlay.mini && !overlay.editing && opacity > 0
 
@@ -1906,6 +1931,8 @@ Item {
 
                 x: Theme.size.capsulePadding - widgetLibrary.anchorSpot.rect.x
                 y: moreButton.height + overlay.capsuleDrop
+                most: overlay.height - floatingToolbar.y - widgetLibrary.anchorSpot.rect.y - moreButton.height
+                      - overlay.capsuleDrop - Theme.space.lg
                 catalog: overlay.widgetCatalog
                 groups: overlay.widgetGroups
                 chosen: overlay.widgets
