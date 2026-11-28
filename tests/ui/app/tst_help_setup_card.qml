@@ -35,6 +35,19 @@ Item {
             return found.sort((a, b) => a.index - b.index)
         }
 
+        function dots(): var {
+            const found = []
+            const walk = item => {
+                for (const child of item.children) {
+                    if (child.objectName === "helpDot")
+                        found.push(child)
+                    walk(child)
+                }
+            }
+            walk(card)
+            return found.sort((a, b) => a.index - b.index)
+        }
+
         function init() {
             failOnWarning(/.?/)
             const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/HelpSetupCard.qml"))
@@ -80,6 +93,59 @@ Item {
             tryCompare(card.steps, "length", 4)
             card.vendorId = "plain"
             tryCompare(card.steps, "length", 3)
+        }
+
+        function test_R12_choosingAVendorKeepsTheLeadBindingAlive() {
+            card.destroy()
+            const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/HelpSetupCard.qml"))
+            compare(component.status, Component.Ready, component.errorString())
+            card = component.createObject(host, { width: host.width })
+            verify(card !== null)
+            waitForItemPolished(card)
+
+            compare(card.vendorId, "switch")
+            DeviceManager.leadDevice = { vendor: "plain" }
+            tryCompare(card, "vendorId", "plain")
+
+            const chips = []
+            const walkChip = item => {
+                for (const child of item.children) {
+                    if (child.objectName === "helpVendor")
+                        chips.push(child)
+                    walkChip(child)
+                }
+            }
+            walkChip(card)
+            compare(chips.length, 2)
+            mouseClick(chips[0], chips[0].width / 2, chips[0].height / 2)
+
+            compare(card.chosenVendor, 0)
+            tryCompare(card, "vendorId", "switch")
+            compare(card.chosen, -1)
+
+            DeviceManager.leadDevice = { vendor: "plain" }
+            compare(card.vendorId, "switch")
+            compare(card.chosenVendor, 0)
+
+            DeviceManager.leadDevice = ({})
+        }
+
+        function test_R12_dotsAreChosenFromTheKeyboard() {
+            const list = dots()
+            compare(list.length, 3)
+            list[1].forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Return)
+            compare(card.chosen, 1)
+
+            keyClick(Qt.Key_Up)
+            compare(card.chosen, 0)
+            verify(list[0].activeFocus)
+
+            keyClick(Qt.Key_Space)
+            compare(card.chosen, 0)
+
+            keyClick(Qt.Key_Up)
+            compare(card.chosen, 0)
         }
     }
 }
