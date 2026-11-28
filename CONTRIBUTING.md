@@ -7,7 +7,7 @@
 ## 报告问题与提建议
 
 - 先在 [Issues](https://github.com/NuoRan/GameScrcpy/issues) 里搜一下有没有人提过。
-- 报告问题请用"问题反馈"模板，写清版本、Windows 版本、手机型号与 Android 版本、连接方式和复现步骤，并附上程序里"设置 > 关于 > 导出诊断包"生成的文件。
+- 报告问题请用"问题反馈"模板，写清版本、Windows 版本、手机型号与 Android 版本、连接方式和复现步骤，并附上程序里"设置 > 关于 > 诊断包 > 导出…"生成的文件。
 - 安全问题不要公开发 Issue，按 [SECURITY.md](SECURITY.md) 私下报告。
 
 ## 提交改动的流程

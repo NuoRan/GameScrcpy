@@ -264,7 +264,7 @@ DLL 自己回答服务时，服务的 `node` 指向一个只有一个 `json` 参
 
 ## 语音引擎
 
-语音引擎由清单把任务和节点组合起来，扩展的引擎 id 是 `<扩展 id>/<名字>`，出现在设置 › 音频 › “朗读与语音命令”的下拉里，逻辑的 `speech.*` 也能选它：
+语音引擎由清单把任务和节点组合起来，扩展的引擎 id 是 `<扩展 id>/<名字>`，出现在设置 › 声音 › “朗读与语音命令”的下拉里，逻辑的 `speech.*` 也能选它：
 
 ```json
 "speechEngines": [ { "name": "cloud", "title": "Cloud voice", "say": "speak", "voices": "voices",
@@ -335,7 +335,7 @@ const gs_ext_vision_engine kReader = {sizeof(gs_ext_vision_engine), "reader", 1u
 
 ## AI 服务提供者
 
-AI 服务提供者让设置 › AI 的“模型服务”里多一项：小助手和逻辑的 `ai.ask` 都能用它，模型列表与深度思考、思考强度、长上下文的选项也照它给的来。它没有自己的贡献种类，由清单把一个节点和一个长任务组合起来，要权限 `ai.provide`（要联网的另加 `network`，在 `hosts` 里列出服务的域名）：
+AI 服务提供者让设置 › AI 小助手的“服务”里多一项：小助手和逻辑的 `ai.ask` 都能用它，模型列表与深度思考、思考强度、长上下文的选项也照它给的来。它没有自己的贡献种类，由清单把一个节点和一个长任务组合起来，要权限 `ai.provide`（要联网的另加 `network`，在 `hosts` 里列出服务的域名）：
 
 ```json
 "aiProviders": [ { "name": "cloud", "title": "My model service", "models": "models", "chat": "chat" } ],

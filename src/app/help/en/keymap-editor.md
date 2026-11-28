@@ -146,4 +146,4 @@ The editor is read-only in that mode. A bar at the top says whose draft it is, w
 | <kbd>Ctrl</kbd>+<kbd>A</kbd> | Select every key |
 | <kbd>Delete</kbd> | Delete the selected keys |
 
-You can change these keys in **Settings > Keyboard shortcuts**.
+You can change these keys in **Settings > Keyboard shortcuts > Any window**.

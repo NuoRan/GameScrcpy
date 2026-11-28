@@ -19,7 +19,7 @@ An author can put a `gamescrcpy://` link on a web page; choosing it hands the li
 - :import: **Install links**: GameScrcpy first downloads the package; the bottom of the main window shows "Downloading an extension from …" with the progress, and **Cancel** stops it. Only when the package's SHA-256 matches the link does the usual install dialog open, saying "Downloaded from … · SHA-256 matches the link", and from there it is just like installing from a file; when it does not match, nothing is installed. Downloads use https only, and a package can be at most 200 MiB.
 - :link: **Extension links**: `gamescrcpy://extension/` followed by an extension's id opens the **Extensions** page at that extension's card.
 
-The installed version takes `gamescrcpy://` links by itself. A portable copy needs **Register gamescrcpy:// links** under **Settings > General > Extension links**. When that card says "Another copy of GameScrcpy opens these links now.", the links go to another copy on this computer; choose **Register gamescrcpy:// links** again to have this copy open them. To stop, choose **Remove gamescrcpy:// links**.
+The installed version takes `gamescrcpy://` links by itself. A portable copy needs **Register gamescrcpy:// links** under **Settings > Extensions > Extension links**. When that card says "Another copy of GameScrcpy opens these links now.", the links go to another copy on this computer; choose **Register gamescrcpy:// links** again to have this copy open them. To stop, choose **Remove gamescrcpy:// links**.
 
 > [!NOTE]
 > **A link goes to GameScrcpy on its own**: when you open a link from a command line or a shortcut, the link must be the only thing after `GameScrcpy.exe`. Given together with other arguments, GameScrcpy neither opens the link nor starts.
@@ -61,7 +61,7 @@ The help articles an extension brings are in the "Extensions" group of this help
 
 When an author names an update list in the extension, GameScrcpy can look for new versions for you:
 
-- :refresh-cw: **Check by itself**: turn on **Check extensions for updates** under **Settings > General > Updates** to check at most once a day at startup. It is off by default; a check only reads the lists the extensions name and sends nothing about what you have installed.
+- :refresh-cw: **Check by itself**: turn on **Check extensions for updates** under **Settings > Startup and tray > Updates** to check at most once a day at startup. It is off by default; a check only reads the lists the extensions name and sends nothing about what you have installed.
 - :search: **Check now**: choose **Check for updates** on the **Extensions** page at any time.
 - :circle-check: **Update**: when there is a new version, the card says "Update available: …"; choose **Update** to download it, with the progress shown and **Cancel** at hand. The usual install dialog then opens, saying "Downloaded from … · size and SHA-256 match the update list", together with "What changes from version …".
 - :x: **Skip**: to pass on this version, choose **Skip this version** in the extension's **Details**; a still newer version is offered again.
@@ -83,4 +83,4 @@ After GameScrcpy is updated, the first start that finishes with your extensions 
 - :search: **Find a problem extension**: when you do not know which extension causes a problem, choose **Find a problem extension** on the **Extensions** page. Each step loads only some of your extensions; try what went wrong and answer **Still happens** or **Gone**. After a few steps it names the extension, and you can **Turn it off** or **Keep it on**.
 - :shield: **Safe mode**: start `GameScrcpy.exe --safe-mode` to load no extension this time; start it without that argument to load them again.
 
-When GameScrcpy ends unexpectedly while extensions are loaded, the next start loads none and the Extensions page says "No extension is loaded this time", with **Find the extension** to look for the cause; the start after that loads them as usual. When reporting a problem, attach a diagnostics file (**Settings > About > Export diagnostics…**), which lists your extensions and their latest crash reports.
+When GameScrcpy ends unexpectedly while extensions are loaded, the next start loads none and the Extensions page says "No extension is loaded this time", with **Find the extension** to look for the cause; the start after that loads them as usual. When reporting a problem, attach a diagnostics file (**Settings > About > Diagnostics > Export…**), which lists your extensions and their latest crash reports.

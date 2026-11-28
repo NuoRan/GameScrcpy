@@ -335,7 +335,7 @@ In logic: `await vision.engine("alice.finder/reader").read(res.region("Chat"))`,
 
 ## AI providers
 
-An AI provider adds a model service to Settings › AI: the assistant and `ai.ask` in logic can use it, and the list of models and the options for thinking, thinking effort and long context follow what it says. It has no contribution kind of its own; the manifest builds it from a node and a job, and it needs the permission `ai.provide` (and `network` with the service's hosts when it uses the network):
+An AI provider adds a model service to Settings › AI assistant: the assistant and `ai.ask` in logic can use it, and the list of models and the options for thinking, thinking effort and long context follow what it says. It has no contribution kind of its own; the manifest builds it from a node and a job, and it needs the permission `ai.provide` (and `network` with the service's hosts when it uses the network):
 
 ```json
 "aiProviders": [ { "name": "cloud", "title": "My model service", "models": "models", "chat": "chat" } ],

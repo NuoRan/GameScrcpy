@@ -39,11 +39,11 @@ Logic cannot read or write the files on your computer as it likes. When it needs
 - :doc-page: **Open or save a file**: the file dialog says "Your logic wants to open a file" or "Your logic wants to save a file" (for an extension's logic, the extension's name). It can use only the one file you picked; Cancel gives it nothing.
 - :folder-open: **Use a folder**: the folder dialog says "Choose the folder … for your logic". A folder you chose is remembered, so it does not ask again.
 
-Remembered folders are listed under **Settings > General > Folders your own logic may use**, and an extension's under "Folders it may use" in its **Settings**; choose **Forget** to be asked again the next time. An extension that asks for these abilities shows "Open files you choose" or "Read and write folders you choose for it" in the install dialog.
+Remembered folders are listed under **Settings > Extensions > Folders your own logic may use**, and an extension's under "Folders it may use" in its **Settings**; choose **Forget** to be asked again the next time. An extension that asks for these abilities shows "Open files you choose" or "Read and write folders you choose for it" in the install dialog.
 
 ## AI model services {#ai}
 
-An extension that provides an AI model service shows up under **Model service** in **Settings > AI > AI model**, as "service (extension)". With it chosen, there is no address or API key to fill in; choose **Get** on the **Model** row to list the models the extension offers. The assistant and `ai.ask` in logic both use the service chosen here.
+An extension that provides an AI model service shows up under **Model service** in **Settings > AI assistant > Model**, as "service (extension)". With it chosen, there is no address or API key to fill in; choose **Get** on the **Model** row to list the models the extension offers. The assistant and `ai.ask` in logic both use the service chosen here.
 
 Once the extension is turned off or removed, the service shows "(not available)", and the assistant and logic that ask AI get an error until the extension is back or you choose another service.
 

@@ -218,7 +218,7 @@ for (const entry of await notes.list()) {
 ```
 
 - `files.pick({ save, filters, suggestedName })` shows the Windows dialog to open a file (to save one with `save`) and resolves with a handle to the file the user picked, or with `null` when the user cancels. The handle reads and writes only that file (up to 64 MiB) and lasts until the logic stops: `read()`, `text()`, `write(text or bytes)`, `close()`. The logic of an extension needs the permission `files.pick`.
-- `files.folder(name)` opens a folder chosen for this logic. The name is declared in `folders` of the permission `files.paths` in the manifest (the user's own logic may use any 1 to 32 lowercase letters, digits and hyphens). The first time, GameScrcpy asks the user to choose a real folder and remembers it (the dialog shows the `purpose`); the user can forget it in the extension's settings (for the user's own logic, in Settings › General). The handle lists, reads, writes and removes only what is inside that folder: `list(subfolder)` (up to 4096 entries), `read(path)`, `text(path)`, `write(path, data)` (making the missing folders), `remove(path)` and `close()`. Paths use `/`; `..`, drives and links that lead out of the folder are refused.
+- `files.folder(name)` opens a folder chosen for this logic. The name is declared in `folders` of the permission `files.paths` in the manifest (the user's own logic may use any 1 to 32 lowercase letters, digits and hyphens). The first time, GameScrcpy asks the user to choose a real folder and remembers it (the dialog shows the `purpose`); the user can forget it in the extension's settings (for the user's own logic, in Settings › Extensions). The handle lists, reads, writes and removes only what is inside that folder: `list(subfolder)` (up to 4096 entries), `read(path)`, `text(path)`, `write(path, data)` (making the missing folders), `remove(path)` and `close()`. Paths use `/`; `..`, drives and links that lead out of the folder are refused.
 - Each logic has at most 64 files and folders open and at most 8 requests waiting for the user; writes are atomic, replacing the old file only when complete.
 - Errors: `GS-API-160` (no permission, or the manifest does not declare the folder), `GS-API-161` (options, a name or a path that is not right), `GS-API-162` (Windows cannot do it, for example the file is in use or changed while it was read), `GS-API-163` (the file is too large, or too many are open or waiting), `GS-API-164` (the handle is closed, or the user closed the dialog without choosing a folder).
 
@@ -285,7 +285,7 @@ A complete example: [read-aloud](../../examples/extensions/read-aloud); writing 
 ## MCP tools and AI
 
 - An app script can offer tools to AI clients on this computer (through GameScrcpy's MCP server) with `mcp.tool(name, { description, input }, handler)`; clients see them as `ext_<extension id>_<name>` (dots and hyphens of the id written as underscores). The user confirms each call, the answer has to come within 60 seconds, and each extension offers at most 32 tools.
-- `ai.ask(question, { picture, timeoutMs })` asks the service set up in Settings › AI; it needs the permission `ai`, and the user has to turn on "Let logic call AI" there. Each logic asks at most 10 times a minute. App scripts cannot send a picture. The service chosen there may be a model service that another extension provides (see the [native guide](native.en.md#ai-providers)); when that extension is not installed, is off or may not provide AI, `ai.ask` gets `GS-API-150`.
+- `ai.ask(question, { picture, timeoutMs })` asks the service set up in Settings › AI assistant; it needs the permission `ai`, and the user has to turn on "Let logic call AI" there. Each logic asks at most 10 times a minute. App scripts cannot send a picture. The service chosen there may be a model service that another extension provides (see the [native guide](native.en.md#ai-providers)); when that extension is not installed, is off or may not provide AI, `ai.ask` gets `GS-API-150`.
 
 ## Converters
 
@@ -342,7 +342,7 @@ Previous and next only move between the articles of the same extension. A comple
 | `GS-API-110` to `GS-API-113` | Speech: the engine, the arguments, an engine failure, the permission |
 | `GS-API-120` to `GS-API-122` | Picture frames: the options, no picture, too many subscriptions |
 | `GS-API-145` to `GS-API-149` | Services: not declared, nobody offers it, no dependency, not matching the schemas, failed or too slow |
-| `GS-API-150` | The model service chosen in Settings › AI belongs to an extension that cannot be used |
+| `GS-API-150` | The model service chosen in Settings › AI assistant belongs to an extension that cannot be used |
 | `GS-API-155` to `GS-API-159` | The network: no permission or unlisted host, address or options not right, too many or too large, unreachable or too slow, socket closed |
 | `GS-API-160` to `GS-API-164` | Files: no permission or not declared, name or path not right, Windows cannot do it, too many or too large, handle closed or no folder chosen |
 | `GS-API-165` to `GS-API-168` | Converters: no function exported, a result that cannot be written, a result too large, a file that cannot be read |

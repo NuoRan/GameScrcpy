@@ -17,7 +17,7 @@ Without USB debugging, such as when AOA or a touch box controls the phone, scan 
 
 The four switches and the opacity of the key hints are this phone's settings in GameScrcpy. Change them on the computer or on the phone; a change on one side shows on the other.
 
-- **On the computer**: **Settings > Input & key mapping > GameScrcpy Companion on the phone** has "Type with this computer's keyboard", "Show key hints on the phone" with their opacity, "Show the cursor on the phone" and "Connect again by itself over Wi-Fi". With the phone connected, choose this phone to change them for it alone; a change made on the phone is kept for this phone too.
+- **On the computer**: **Settings > Keys and controls > Controls** has "Type with this computer's keyboard", "Show key hints on the phone" with their opacity, "Show the cursor on the phone" and "Connect again by itself over Wi-Fi". With the phone connected, choose this phone to change them for it alone; a change made on the phone is kept for this phone too.
 - **On the phone**: the Quick switches on the companion's **Home**, or the switch on each card of the **Features** page.
 
 A switch changed while the phone is not connected says "Sent when the computer connects" and syncs once it is. When GameScrcpy on the computer is older, the phone keeps what you changed and sends it to a computer that can take it.
@@ -27,7 +27,7 @@ A switch changed while the phone is not connected says "Sent when the computer c
 
 ## Opacity of the key hints {#opacity}
 
-The key hints on the phone show in full first, then fade to the opacity you set. On the computer it is **Opacity of the key hints on the phone**; on the phone it is **Features > Key hints > Opacity once faded**; both are the same value. The key hints in the mirror window have an opacity of their own, under **Settings > Input & key mapping > Key hints**.
+The key hints on the phone show in full first, then fade to the opacity you set. On the computer it is **Opacity of the key hints on the phone**; on the phone it is **Features > Key hints > Opacity once faded**; both are the same value. The key hints in the mirror window have an opacity of their own, under **Settings > Mirror window > On the picture**.
 
 ## Connect over Wi-Fi {#wifi}
 

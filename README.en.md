@@ -146,7 +146,7 @@ Issues and pull requests are welcome. Please read the [contributing guide](CONTR
 
 ## Support
 
-- **Bug reports**: [GitHub Issues](https://github.com/NuoRan/GameScrcpy/issues). Attach the file created by Settings > About > Export diagnostics.
+- **Bug reports**: [GitHub Issues](https://github.com/NuoRan/GameScrcpy/issues). Attach the file created by Settings > About > Diagnostics > Export….
 - **Security issues**: report them privately as described in [SECURITY.md](SECURITY.md), not in public.
 - **Community**: QQ group 762961615
 - **Sponsoring**: GameScrcpy is free and open source; development can be supported on [Afdian](https://afdian.com/a/GameScrcpy).

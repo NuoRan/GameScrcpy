@@ -146,7 +146,7 @@ cmake --workflow --preset msvc-debug
 
 ## 支持
 
-- **问题反馈**：[GitHub Issues](https://github.com/NuoRan/GameScrcpy/issues)。请附上“设置 > 关于 > 导出诊断包”生成的文件。
+- **问题反馈**：[GitHub Issues](https://github.com/NuoRan/GameScrcpy/issues)。请附上“设置 > 关于 > 诊断包 > 导出…”生成的文件。
 - **安全问题**：请按 [SECURITY.md](SECURITY.md) 私下报告，不要公开提交。
 - **交流群**：QQ 762961615
 - **赞助**：GameScrcpy 免费且开源，可通过 [爱发电](https://afdian.com/a/GameScrcpy) 支持项目开发。

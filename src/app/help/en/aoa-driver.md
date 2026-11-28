@@ -15,7 +15,7 @@ With AOA the phone takes GameScrcpy for a touch screen on the USB cable, togethe
 
 ## Choose AOA
 
-In Settings > Input & key mapping > Touch, set the touch method to AOA, for every phone or for one phone. While you choose, the features that do not work without a picture are listed; it takes effect once you confirm, the next time the phone connects.
+In **Settings > Keys and controls > Defaults > Touch method**, set the touch method to AOA, for every phone or for one phone. While you choose, the features that do not work without a picture are listed; it takes effect once you confirm, the next time the phone connects.
 
 ## With a picture, or without one
 

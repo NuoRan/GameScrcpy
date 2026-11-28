@@ -19,7 +19,7 @@ Then put the keys on the game's buttons: [The key mapping editor](help:keymap-ed
 
 ## Link a profile to a game
 
-When **Switch profiles with the game** is on (in **Settings > Input & key mapping**, on by default), the phone uses the profile linked to the game in front by itself. If you pick another profile for a game, the phone remembers your choice for that game.
+When **Switch profiles with the game** is on (in **Settings > Keys and controls > Profiles**, on by default), the phone uses the profile linked to the game in front by itself. If you pick another profile for a game, the phone remembers your choice for that game.
 
 ![Once a profile is linked to a game, it is used whenever that game comes to the front.](figure:profile-link)
 

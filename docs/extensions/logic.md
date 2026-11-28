@@ -218,7 +218,7 @@ for (const entry of await notes.list()) {
 ```
 
 - `files.pick({ save, filters, suggestedName })` 弹出 Windows 的打开对话框（`save` 时是保存对话框），给出用户选的这一个文件的句柄，用户取消时给 `null`。句柄只能读写这个文件（最大 64 MiB），逻辑停止前有效：`read()`、`text()`、`write(文字或字节)`、`close()`。扩展的逻辑要权限 `files.pick`。
-- `files.folder(名字)` 打开为这个逻辑选定的文件夹。名字要在清单 `files.paths` 权限的 `folders` 里声明（用户自己的逻辑可以用任何 1～32 个小写字母、数字或连字符）。第一次用时 GameScrcpy 请用户选一个真正的文件夹并记住它（对话框里写着 `purpose`），用户可以在扩展的设置里“忘记”它（用户自己的逻辑在设置 › 通用）。句柄只能列出、读、写、删这个文件夹里的东西：`list(子文件夹)`（最多 4096 项）、`read(路径)`、`text(路径)`、`write(路径, 数据)`（缺的文件夹一起建）、`remove(路径)`、`close()`。路径用 `/` 分隔，`..`、盘符和通到外面的链接都被拒绝。
+- `files.folder(名字)` 打开为这个逻辑选定的文件夹。名字要在清单 `files.paths` 权限的 `folders` 里声明（用户自己的逻辑可以用任何 1～32 个小写字母、数字或连字符）。第一次用时 GameScrcpy 请用户选一个真正的文件夹并记住它（对话框里写着 `purpose`），用户可以在扩展的设置里“忘记”它（用户自己的逻辑在设置 › 扩展）。句柄只能列出、读、写、删这个文件夹里的东西：`list(子文件夹)`（最多 4096 项）、`read(路径)`、`text(路径)`、`write(路径, 数据)`（缺的文件夹一起建）、`remove(路径)`、`close()`。路径用 `/` 分隔，`..`、盘符和通到外面的链接都被拒绝。
 - 每个逻辑同时最多开 64 个文件和文件夹，最多 8 个请求在等用户回答；写入是原子的，写完才换掉原来的文件。
 - 错误：`GS-API-160`（没有权限，或清单没声明这个文件夹）、`GS-API-161`（选项、名字或路径不对）、`GS-API-162`（Windows 做不到，例如文件被别的程序占着、读的时候变了）、`GS-API-163`（文件太大，或开着的、等着的已经太多）、`GS-API-164`（句柄已经关了，或用户没选文件夹就关了对话框）。
 
@@ -237,7 +237,7 @@ const listener = await speech.listen(["open map", "close map"], async ({ phrase,
 
 - `speech.say(文字, { engine, voice, rate, volume, interrupt })` 朗读 1～1000 个字符，读完给 `true`，被打断、`speech.stop()`、任务取消或逻辑停止时给 `false`。同一个引擎一次读一段，其余排队；`interrupt: true` 先停掉正在读的、清空队列。朗读不需要权限。
 - `speech.listen(命令, 处理函数, { engine, language, confidence, scope })` 听麦克风里的语音命令：1～256 条、每条 1～64 个字符；把握不低于 `confidence`（默认 0.6）时一条一条调处理函数，收到 `{ phrase, text, confidence }`。引擎能自由听写时命令可以是 `null`。要权限 `speech.listen`（否则 `GS-API-113`）。监听默认随打开它的任务关，写 `scope: "logic"` 则活到 `close()` 或逻辑停止；引擎停了也会关，日志写原因，`isOpen` 说明它还在不在听。改设置后重启监听的处理函数要写 `{ scope: "logic" }`。
-- `speech.engines()` 列出引擎：`system` 是 Windows 自带的（朗读用经典与 OneCore 声音，识别用装了的识别器、只认命令列表），其余是扩展提供的 `<扩展 id>/<名字>`。`speech.voices({ engine })` 列出声音。没给的选项用设置 › 音频 › “朗读与语音命令”里的。
+- `speech.engines()` 列出引擎：`system` 是 Windows 自带的（朗读用经典与 OneCore 声音，识别用装了的识别器、只认命令列表），其余是扩展提供的 `<扩展 id>/<名字>`。`speech.voices({ engine })` 列出声音。没给的选项用设置 › 声音 › “朗读与语音命令”里的。
 - 错误：`GS-API-110`（没有这个引擎，或它不能朗读、不能听、不认这种语言、没有这个声音）、`GS-API-111`（参数不对，或排队的文字、监听已经太多）、`GS-API-112`（引擎出错，例如没有麦克风）、`GS-API-113`（缺权限）。
 
 完整的例子见 [voice-commands](../../examples/extensions/voice-commands)。
@@ -285,7 +285,7 @@ for (const line of lines ?? []) {
 ## MCP 工具与 AI
 
 - 应用脚本可以用 `mcp.tool(名字, { description, input }, 处理函数)` 给本机的 AI 客户端（经 GameScrcpy 的 MCP 服务）提供工具，客户端看到的名字是 `ext_<扩展 id>_<名字>`（id 里的点和连字符写成下划线）；每次调用都要用户确认，60 秒内要回答，每个扩展最多 32 个。
-- `ai.ask(问题, { picture, timeoutMs })` 向设置 › AI 里配好的服务提问，要权限 `ai`，并且用户在那里打开了“允许逻辑调用 AI”；每个逻辑每分钟最多 10 次。应用脚本不能带画面。那里选的可以是别的扩展提供的模型服务（见[原生扩展指南](native.md#ai-服务提供者)）；它的扩展没装、关着或不能提供 AI 时得到 `GS-API-150`。
+- `ai.ask(问题, { picture, timeoutMs })` 向设置 › AI 小助手里配好的服务提问，要权限 `ai`，并且用户在那里打开了“允许逻辑调用 AI”；每个逻辑每分钟最多 10 次。应用脚本不能带画面。那里选的可以是别的扩展提供的模型服务（见[原生扩展指南](native.md#ai-服务提供者)）；它的扩展没装、关着或不能提供 AI 时得到 `GS-API-150`。
 
 ## 转换器
 
@@ -321,7 +321,7 @@ export function convert(input: ConvertInput): ConvertOutput {
 文章的写法和 GameScrcpy 自己的帮助相同：
 
 - `#` 标题、段落、`-` 列表、`1.` 编号列表（每项开头的 **粗体** 成为这一步的标题）、表格（第一列是 `<kbd>Ctrl</kbd>` 这样的按键时显示成快捷键表）、带语言的代码块（` ```ts `）。
-- 行内：`**粗体**`、`` `代码` ``、`<kbd>按键</kbd>`、`“名称”`、`**设置 > 音频**` 这样的路径。
+- 行内：`**粗体**`、`` `代码` ``、`<kbd>按键</kbd>`、`“名称”`、`**设置 > 声音**` 这样的路径。
 - 提示框：`> [!TIP]`、`> [!NOTE]`、`> [!WARNING]` 开头的引用块；最后一行只有一个链接时，它变成提示框上的按钮。
 - 链接：`help:<文章>` 打开 GameScrcpy 自己的文章，`help:ext/<扩展 id>/<id>` 打开扩展的文章，`action:tour:ext/<扩展 id>/<引导 id>` 重放扩展的引导，`action:settings:<分类>/<设置键>` 打开设置的那一行（分类如 `video`、`input`，设置键如 `video.cropWidth`，整串写成 `action:settings:video/video.cropWidth`；分类或设置键对不上时链接不动作），`https://` 打开浏览器。
 - 图片：`![说明](images/pic.png)` 只认扩展文件夹里的相对路径，带 `:` 或出文件夹的图片会被丢掉；程序自己的示意图（`figure:`）不能用。
@@ -342,7 +342,7 @@ export function convert(input: ConvertInput): ConvertOutput {
 | `GS-API-110`～`GS-API-113` | 语音：引擎、参数、引擎出错、缺权限 |
 | `GS-API-120`～`GS-API-122` | 画面帧：参数、没有画面、订阅太多 |
 | `GS-API-145`～`GS-API-149` | 服务：没声明、没人提供、没依赖、不符合 schema、失败或超时 |
-| `GS-API-150` | 设置 › AI 选的模型服务属于一个用不了的扩展 |
+| `GS-API-150` | 设置 › AI 小助手选的模型服务属于一个用不了的扩展 |
 | `GS-API-155`～`GS-API-159` | 联网：没权限或主机没列出、地址或选项不对、太多或太大、连不上或超时、连接已关 |
 | `GS-API-160`～`GS-API-164` | 文件：没权限或没声明、名字或路径不对、Windows 做不到、太多或太大、句柄已关或没选文件夹 |
 | `GS-API-165`～`GS-API-168` | 转换器：没导出函数、结果不能写、结果太大、文件读不出来 |
