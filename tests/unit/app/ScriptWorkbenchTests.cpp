@@ -29,6 +29,8 @@
 #include <QString>
 #include <QStringList>
 #include <QTemporaryDir>
+#include <QTextBlock>
+#include <QTextCursor>
 #include <QTextDocument>
 #include <QTranslator>
 #include <QVariantMap>
@@ -2022,4 +2024,28 @@ TEST_CASE("R10: an exported symbol is found on the line that declares it")
     CHECK(hidden.column == 1);
     CHECK(symbolPlace(text, QStringLiteral("absent")).line == 1);
     CHECK(symbolPlace(text, QString()).line == 1);
+}
+
+TEST_CASE("R12: the script editor lays every code line out at the mockup's fixed line height")
+{
+    QTextDocument text;
+    text.setPlainText("one\ntwo\nthree");
+    applyEditorLineHeight(text);
+    for (QTextBlock block = text.begin(); block.isValid(); block = block.next()) {
+        CHECK(block.blockFormat().lineHeight() == 21.0);
+        CHECK(block.blockFormat().lineHeightType() == QTextBlockFormat::FixedHeight);
+    }
+    QTextCursor tail(&text);
+    tail.movePosition(QTextCursor::End);
+    tail.insertBlock();
+    CHECK(tail.blockFormat().lineHeight() == 21.0);
+    CHECK(tail.blockFormat().lineHeightType() == QTextBlockFormat::FixedHeight);
+    text.setPlainText("four\nfive");
+    for (QTextBlock block = text.begin(); block.isValid(); block = block.next()) {
+        CHECK(block.blockFormat().lineHeight() == 0.0);
+    }
+    applyEditorLineHeight(text);
+    for (QTextBlock block = text.begin(); block.isValid(); block = block.next()) {
+        CHECK(block.blockFormat().lineHeight() == 21.0);
+    }
 }

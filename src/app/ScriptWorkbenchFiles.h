@@ -18,6 +18,8 @@
 #include <memory>
 #include <vector>
 
+class QTextDocument;
+
 namespace gs::bp {
 class Api;
 struct Context;
@@ -70,6 +72,8 @@ struct SourcePlace {
 };
 
 [[nodiscard]] SourcePlace symbolPlace(const QString& text, const QString& symbol);
+
+void applyEditorLineHeight(QTextDocument& text);
 
 struct ScriptProblem {
     QString file;

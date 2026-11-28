@@ -505,6 +505,7 @@ void ScriptDocument::replaceText(const QString& text)
         cursor.beginEditBlock();
         cursor.select(QTextCursor::Document);
         cursor.insertText(text);
+        applyEditorLineHeight(*m_edit);
         cursor.endEditBlock();
     }
     m_text = text;
@@ -589,7 +590,9 @@ void ScriptDocument::attach(QQuickTextDocument* document)
     }
     m_edit = text;
     text->setPlainText(m_text);
+    applyEditorLineHeight(*text);
     text->setModified(false);
+    text->clearUndoRedoStacks();
     if (script()) {
         m_highlighter = new ScriptHighlighter(text);
         m_highlighter->setColors(m_bench.colors());
