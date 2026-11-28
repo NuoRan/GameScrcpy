@@ -38,7 +38,6 @@ T.Popup {
     signal communityRequested(string id)
     signal importRequested()
     signal created(string id, bool editing)
-    signal focusReleased()
 
     function startBlank(ai: bool) {
         panel.failure = ""
@@ -77,18 +76,6 @@ T.Popup {
     padding: 0
     focus: true
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
-
-    onAboutToHide: {
-        const focused = panel.contentItem.Window.window?.activeFocusItem ?? null
-        let walk = focused
-        while (walk !== null) {
-            if (walk === panel.contentItem) {
-                panel.focusReleased()
-                break
-            }
-            walk = walk.parent
-        }
-    }
 
     background: PopupSurface {
         radius: Theme.radius.xxl

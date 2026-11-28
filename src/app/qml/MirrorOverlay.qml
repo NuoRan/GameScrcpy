@@ -2402,7 +2402,7 @@ Item {
             else
                 startPanel.close()
         }
-        onAboutToHide: {
+        onClosed: {
             if (overlay.startShown)
                 overlay.closeStart()
         }
@@ -2424,7 +2424,6 @@ Item {
             DialogFolders.open(startImport, "profiles")
         }
         onCreated: internal.startOpened = false
-        onFocusReleased: overlay.pictureFocusWanted()
     }
 
     FileDialog {

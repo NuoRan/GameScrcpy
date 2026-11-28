@@ -16,6 +16,24 @@ Item {
         root.panel = component.createObject(root, { width: Theme.size.startPanel })
     }
 
+    T.TextField {
+        id: pictureStandin
+
+        objectName: "pictureStandin"
+        x: 10
+        y: 10
+        width: 120
+    }
+
+    T.TextField {
+        id: outsideStandin
+
+        objectName: "outsideStandin"
+        x: 10
+        y: 40
+        width: 120
+    }
+
     TestCase {
         name: "StartPanel"
         when: windowShown
@@ -66,6 +84,41 @@ Item {
             mousePress(root, root.width - 5, root.height - 5)
             tryVerify(() => !panel.visible)
             mouseRelease(root, root.width - 5, root.height - 5)
+        }
+
+        function test_R12_closingGivesFocusBackToWhatHeldIt() {
+            const panel = root.panel
+            pictureStandin.forceActiveFocus()
+            tryVerify(() => pictureStandin.activeFocus)
+
+            panel.open()
+            tryVerify(() => panel.visible)
+            verify(!pictureStandin.activeFocus)
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !panel.visible)
+            tryVerify(() => pictureStandin.activeFocus)
+
+            panel.open()
+            tryVerify(() => panel.visible)
+            verify(!pictureStandin.activeFocus)
+            mousePress(root, root.width - 5, root.height - 5)
+            tryVerify(() => !panel.visible)
+            mouseRelease(root, root.width - 5, root.height - 5)
+            tryVerify(() => pictureStandin.activeFocus)
+
+            panel.open()
+            tryVerify(() => panel.visible)
+            verify(!pictureStandin.activeFocus)
+            panel.close()
+            tryVerify(() => !panel.visible)
+            tryVerify(() => pictureStandin.activeFocus)
+
+            panel.open()
+            tryVerify(() => panel.visible)
+            outsideStandin.forceActiveFocus()
+            panel.close()
+            tryVerify(() => !panel.visible)
+            tryVerify(() => outsideStandin.activeFocus)
         }
 
         function test_R12_thePanelFollowsTheAgreedClosePolicy() {
