@@ -25,6 +25,7 @@ QtObject {
     final readonly property int windowWidth: 1200
     final readonly property int windowHeight: 760
     final readonly property int windowMinWidth: 920
+    final readonly property int mainWindowMinWidth: 740
     final readonly property int windowMinHeight: 680
     final readonly property int closeDialogWidth: 600
     final readonly property int updateDialogWidth: 520

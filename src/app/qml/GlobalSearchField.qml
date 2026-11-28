@@ -13,7 +13,15 @@ FocusScope {
     readonly property string placeholderText: qsTr("Search commands, settings, profiles and phones")
 
     signal opened()
+    signal expandRequested()
     signal keyPressed(var event)
+
+    function activate() {
+        if (field.compact)
+            field.expandRequested()
+        else
+            field.begin()
+    }
 
     function begin() {
         editor.forceActiveFocus(Qt.ShortcutFocusReason)
@@ -25,9 +33,10 @@ FocusScope {
     implicitWidth: compact ? Theme.size.searchHeight : Theme.size.searchMax
     activeFocusOnTab: false
 
-    Accessible.role: Accessible.EditableText
+    Accessible.role: field.compact ? Accessible.Button : Accessible.EditableText
     Accessible.name: field.placeholderText
-    Accessible.searchEdit: true
+    Accessible.searchEdit: !field.compact
+    Accessible.onPressAction: field.activate()
 
     Rectangle {
         anchors.fill: parent
@@ -44,7 +53,7 @@ FocusScope {
     }
 
     TapHandler {
-        onTapped: field.begin()
+        onTapped: field.activate()
     }
 
     Icon {

@@ -12,7 +12,7 @@ Window {
 
     width: Theme.size.windowWidth
     height: Theme.size.windowHeight
-    minimumWidth: Theme.size.windowMinWidth
+    minimumWidth: Theme.size.mainWindowMinWidth
     minimumHeight: Theme.size.windowMinHeight
     visible: false
     title: qsTr("GameScrcpy")
@@ -1198,12 +1198,18 @@ Window {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        searchShown: !root.narrow || root.searchOpen
 
         GlobalSearchField {
             id: searchField
 
-            anchors.fill: parent
+            x: compact ? (parent.width - width) / 2 : 0
+            width: compact ? implicitWidth : parent.width
+            height: parent.height
+            compact: root.narrow && !root.searchOpen
+            onExpandRequested: {
+                root.searchOpen = true
+                searchField.begin()
+            }
             onSearchingChanged: {
                 if (!searching)
                     root.searchOpen = false
