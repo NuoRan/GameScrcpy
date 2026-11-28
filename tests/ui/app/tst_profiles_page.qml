@@ -37,6 +37,9 @@ Item {
                 test.page.destroy()
             test.page = null
             DeviceManager.mirrors = []
+            ProfileLibrary.removeWorks = true
+            Trash.lastProblem = ""
+            Trash.lastProblemDetail = ""
             AppSettings.toursQuiet = false
         }
 
@@ -51,6 +54,49 @@ Item {
             DeviceManager.mirrors = []
             tryVerify(() => !bar.visible)
             compare(bar.parent.height, 0)
+        }
+
+        function cardsNamed(item: var, name: string, found: var): var {
+            if (item.objectName === name)
+                found.push(item)
+            for (let i = 0; i < item.children.length; ++i)
+                test.cardsNamed(item.children[i], name, found)
+            return found
+        }
+
+        function cardOf(id: string): var {
+            return test.cardsNamed(test.page, "profileCard", []).find(card => card.modelData.id === id) ?? null
+        }
+
+        function test_R12_aFailedDeletionIsExplainedOnItsOwnCard() {
+            ProfileLibrary.entries = [
+                { id: "racing", name: "Racing", app: "", error: "", controls: 3, readOnly: false, userEdits: 0, origin: "mine", modified: new Date() },
+                { id: "puzzle", name: "Puzzle", app: "", error: "", controls: 2, readOnly: false, userEdits: 0, origin: "mine", modified: new Date() }
+            ]
+            ProfileLibrary.removeWorks = false
+            Trash.lastProblem = "Racing is open in another window"
+            Trash.lastProblemDetail = "EBUSY profiles/racing.json"
+            test.page = test.makePage()
+            let racing = null
+            let puzzle = null
+            tryVerify(() => (racing = test.cardOf("racing")) !== null && (puzzle = test.cardOf("puzzle")) !== null)
+            test.page.confirmRemoval(racing.modelData)
+            compare(test.page.failure, "")
+            const alert = findChild(racing, "profileRemovalProblem")
+            verify(alert !== null)
+            tryVerify(() => alert.visible)
+            compare(alert.title, "Racing is open in another window")
+            compare(alert.technicalDetail, "EBUSY profiles/racing.json")
+            verify(!findChild(puzzle, "profileRemovalProblem").visible)
+
+            Trash.lastProblem = ""
+            Trash.lastProblemDetail = ""
+            compare(alert.title, "Could not delete Racing.")
+            compare(alert.technicalDetail, "")
+
+            ProfileLibrary.removeWorks = true
+            test.page.confirmRemoval(racing.modelData)
+            tryVerify(() => !alert.visible)
         }
 
         function test_R12_aDeletedProfileCardIsAsTallAsItsThumbnail() {

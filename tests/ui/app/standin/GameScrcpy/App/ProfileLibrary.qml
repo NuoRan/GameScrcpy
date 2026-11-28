@@ -9,6 +9,7 @@ QtObject {
     property var usage: ({})
     property var stats: ({})
     property string renameProblem: ""
+    property bool removeWorks: true
 
     function lastWriteBusy() {
         return false
@@ -17,6 +18,11 @@ QtObject {
     function rename(id, name) {
         calls = calls.concat([{ call: "rename", id: id, name: name }])
         return renameProblem === ""
+    }
+
+    function remove(id) {
+        calls = calls.concat([{ call: "remove", id: id }])
+        return removeWorks
     }
 
     function lastRenameProblem() {
