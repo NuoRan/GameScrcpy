@@ -108,6 +108,12 @@ Item {
             mouseClick(list, list.width / 2, list.height - 12, Qt.RightButton)
             tryCompare(findChild(root.tree, "newFileMenu"), "visible", true)
             compare(findChild(root.tree, "fileMenu").visible, false)
+            findChild(root.tree, "newFileMenu").close()
+            tryCompare(findChild(root.tree, "newFileMenu"), "visible", false)
+            mouseClick(list, list.width / 2, list.height - 12)
+            wait(100)
+            compare(findChild(root.tree, "newFileMenu").visible, false)
+            compare(findChild(root.tree, "fileMenu").visible, false)
         }
 
         function test_R10_F2RenamesTheCurrentFile() {

@@ -87,6 +87,27 @@ Item {
             visionBench.requestItems = []
         }
 
+        function test_R12_aDragOnAPendingMaterialRowScrollsTheListAndChoosesNothing() {
+            const items = []
+            for (let i = 0; i < 20; ++i)
+                items.push({ name: "Item " + i, kind: "template", state: "pending", current: false, existing: [] })
+            visionBench.requestItems = items
+            visionBench.requesting = true
+            tryVerify(() => named(test.stage, "materialsList").length === 1)
+            const list = named(test.stage, "materialsList")[0]
+            tryVerify(() => list.count === items.length && list.itemAtIndex(1) !== null)
+            tryVerify(() => list.contentHeight > list.height)
+            const row = list.itemAtIndex(1)
+            mousePress(row, row.width / 2, row.height / 2)
+            mouseMove(row, row.width / 2, row.height / 2 - 35, 1, Qt.LeftButton)
+            mouseMove(row, row.width / 2, row.height / 2 - 70, 1, Qt.LeftButton)
+            mouseRelease(row, row.width / 2, row.height / 2 - 70, Qt.LeftButton)
+            tryVerify(() => list.contentY > 0)
+            compare(visionBench.requestCalls.length, 0)
+            visionBench.requesting = false
+            visionBench.requestItems = []
+        }
+
         function test_R12_aRegionIsChosenWhenThePressIsReleasedNotWhenItStarts() {
             visionBench.select("region", "Region A")
             const box = named(test.stage, "regionBox", item => item.modelData.name === "Region B")
