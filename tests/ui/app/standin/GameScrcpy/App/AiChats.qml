@@ -3,6 +3,8 @@ pragma Singleton
 import QtQuick
 
 QtObject {
+    signal toggleRequested()
+
     property var recent: []
     property var calls: []
     property string current: ""

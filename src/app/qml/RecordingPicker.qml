@@ -4,6 +4,7 @@ import QtQuick
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
+import GameScrcpy.App
 
 Dialog {
     id: picker

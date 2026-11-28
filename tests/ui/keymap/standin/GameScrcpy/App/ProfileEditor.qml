@@ -1,6 +1,9 @@
 import QtQuick
 
 QtObject {
+    signal logicActionWanted(string action)
+    signal deleteAsked(int uses)
+
     property var logic: null
     property bool trying: false
     property bool preview: false

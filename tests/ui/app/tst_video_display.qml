@@ -126,8 +126,8 @@ Item {
             compare([frame.area.x, frame.area.y, frame.area.width, frame.area.height], [0, 0, 1, 1])
 
             const corner = findChild(dialog.contentItem, "cropHandleBottomRight")
-            mouseDrag(corner, corner.width / 2, corner.height / 2,
-                      -picture.picture.width / 2, -picture.picture.height / 2)
+            const start = corner.mapToItem(frame, corner.width / 2, corner.height / 2)
+            mouseDrag(frame, start.x, start.y, -picture.picture.width / 2, -picture.picture.height / 2)
             compare(AppSettings.deviceValues["aid:1/video.cropX"], 0)
             compare(AppSettings.deviceValues["aid:1/video.cropY"], 0)
             fuzzyCompare(AppSettings.deviceValues["aid:1/video.cropWidth"], 540, 20)
