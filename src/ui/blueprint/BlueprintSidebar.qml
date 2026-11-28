@@ -639,6 +639,7 @@ Item {
                     width: column.width
 
                     Item {
+                        id: sectionRow
                         objectName: "bpSection_" + section.key
                         readonly property bool chosen: sidebar.currentItem !== null
                                                        && String(sidebar.currentItem.section ?? "") === section.key
@@ -656,7 +657,7 @@ Item {
                         Rectangle {
                             anchors.fill: parent
                             radius: Theme.radius.md
-                            color: chosen ? Theme.colors.stateSelected
+                            color: sectionRow.chosen ? Theme.colors.stateSelected
                                    : sectionArea.containsMouse ? Theme.colors.stateHover : "transparent"
                         }
 

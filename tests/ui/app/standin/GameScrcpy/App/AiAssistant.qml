@@ -31,7 +31,6 @@ QtObject {
 
     signal setupChanged()
     signal settingsWanted()
-    signal modelsChanged()
 
     onWindowOnTopChanged: setupChanged()
 

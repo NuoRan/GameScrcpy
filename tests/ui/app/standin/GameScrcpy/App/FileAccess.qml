@@ -7,8 +7,6 @@ QtObject {
     property var prompt: ({})
     property var calls: []
 
-    signal promptChanged()
-
     function choose(ticket, fileOrUrl) {
         calls = calls.concat([{ call: "choose", ticket: ticket, fileOrUrl: fileOrUrl }])
     }

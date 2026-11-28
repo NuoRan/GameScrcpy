@@ -116,7 +116,7 @@ Item {
             guide.show(0, "plain", "")
             tryVerify(() => guide.opened)
             tryVerify(() => {
-                const focus = test.page.Window.window.activeFocusItem
+                const focus = root.Window.window.activeFocusItem
                 return focus !== null && focus.objectName === "guideNext"
             })
             guide.finish()
@@ -128,10 +128,11 @@ Item {
             guide.show(1, "plain", "")
             tryVerify(() => guide.opened)
             settle()
-            tryVerify(() => findChild(guide, "guideVendor") !== null && findChild(guide, "guideVendor").visible)
+            tryVerify(() => findChild(guide.contentItem, "guideVendor") !== null
+                      && findChild(guide.contentItem, "guideVendor").visible)
 
             const seen = []
-            let item = findChild(guide, "guideSkip")
+            let item = findChild(guide.contentItem, "guideSkip")
             verify(item !== null)
             for (let i = 0; i < 30 && item !== null; ++i) {
                 item = item.nextItemInFocusChain(true)

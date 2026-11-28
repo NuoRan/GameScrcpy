@@ -11,10 +11,6 @@ QtObject {
     property var taskHistory: []
     property var onlineSerials: []
     property var leadDevice: ({})
-    property bool adbReady: false
-    property string setupProblem: ""
-    property string setupAction: ""
-    property string setupDetail: ""
 
     function startTask(id, serial) {
         calls = calls.concat([{ call: "startTask", id: id, serial: serial }])
@@ -85,15 +81,15 @@ QtObject {
         property size size: Qt.size(0, 0)
     }
 
-    property var pictures: ({})
+    property var pictureObjects: ({})
 
     function pictureOf(serial) {
         if (serial === "")
             return null
-        let found = pictures[serial]
+        let found = pictureObjects[serial]
         if (found === undefined) {
             found = pictureComponent.createObject(manager, { serial: serial })
-            pictures[serial] = found
+            pictureObjects[serial] = found
         }
         return found
     }

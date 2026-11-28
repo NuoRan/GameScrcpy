@@ -90,7 +90,7 @@ Item {
         if (rows[next] === fromIndex)
             return
         page.open(page.navGroups[rows[next]].name)
-        const item = groupList.itemAt(rows[next])
+        const item = groupList.itemAt(rows[next]) as GroupEntry
         if (item !== null)
             item.groupRow.forceActiveFocus(Qt.TabFocusReason)
     }
@@ -412,56 +412,7 @@ Item {
 
                 model: page.navGroups
 
-                delegate: Item {
-                    id: entry
-
-                    required property var modelData
-                    required property int index
-                    readonly property bool heading: modelData.label !== undefined
-                    readonly property int hits: SettingsCatalog.groupHits[entry.modelData.name ?? ""] ?? 0
-                    readonly property int own: (SettingsCatalog.pageOverrides[page.ownedPages[entry.modelData.name] ?? ""]
-                                                ?? []).length
-                    readonly property Item groupRow: groupButton
-
-                    width: parent ? parent.width : implicitWidth
-                    height: heading ? groupLabel.implicitHeight : groupButton.implicitHeight
-
-                    Keys.onUpPressed: page.stepCategory(-1, entry.index)
-                    Keys.onDownPressed: page.stepCategory(1, entry.index)
-
-                    Text {
-                        id: groupLabel
-
-                        visible: entry.heading
-                        leftPadding: Theme.space.sm + Theme.space.xxs
-                        topPadding: Theme.space.md + Theme.space.xxs
-                        bottomPadding: Theme.space.xs
-                        textFormat: Text.PlainText
-                        text: entry.modelData.label ?? ""
-                        color: Theme.colors.textTertiary
-                        font: Theme.type.micro.font
-                        Accessible.role: Accessible.Heading
-                        Accessible.name: entry.modelData.label ?? ""
-                        Accessible.ignored: !entry.heading
-                    }
-
-                    ListRow {
-                        id: groupButton
-
-                        objectName: "settingsGroup"
-                        visible: !entry.heading
-                        width: parent.width
-                        sideNav: true
-                        text: entry.modelData.title ?? ""
-                        iconName: entry.modelData.icon ?? ""
-                        current: !SettingsCatalog.searching && page.current === entry.modelData.name
-                        detail: SettingsCatalog.searching ? (entry.hits > 0 ? String(entry.hits) : "")
-                                                          : entry.own > 0 ? String(entry.own) : ""
-                        Accessible.role: Accessible.PageTab
-                        Accessible.description: entry.own > 0 ? qsTr("%n setting(s) of its own", "", entry.own) : ""
-                        onClicked: page.open(entry.modelData.name)
-                    }
-                }
+                delegate: GroupEntry {}
             }
         }
     }
@@ -2088,6 +2039,57 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    component GroupEntry: Item {
+        id: entry
+
+        required property var modelData
+        required property int index
+        readonly property bool heading: modelData.label !== undefined
+        readonly property int hits: SettingsCatalog.groupHits[entry.modelData.name ?? ""] ?? 0
+        readonly property int own: (SettingsCatalog.pageOverrides[page.ownedPages[entry.modelData.name] ?? ""]
+                                    ?? []).length
+        readonly property Item groupRow: groupButton
+
+        width: parent ? parent.width : implicitWidth
+        height: heading ? groupLabel.implicitHeight : groupButton.implicitHeight
+
+        Keys.onUpPressed: page.stepCategory(-1, entry.index)
+        Keys.onDownPressed: page.stepCategory(1, entry.index)
+
+        Text {
+            id: groupLabel
+
+            visible: entry.heading
+            leftPadding: Theme.space.sm + Theme.space.xxs
+            topPadding: Theme.space.md + Theme.space.xxs
+            bottomPadding: Theme.space.xs
+            textFormat: Text.PlainText
+            text: entry.modelData.label ?? ""
+            color: Theme.colors.textTertiary
+            font: Theme.type.micro.font
+            Accessible.role: Accessible.Heading
+            Accessible.name: entry.modelData.label ?? ""
+            Accessible.ignored: !entry.heading
+        }
+
+        ListRow {
+            id: groupButton
+
+            objectName: "settingsGroup"
+            visible: !entry.heading
+            width: parent.width
+            sideNav: true
+            text: entry.modelData.title ?? ""
+            iconName: entry.modelData.icon ?? ""
+            current: !SettingsCatalog.searching && page.current === entry.modelData.name
+            detail: SettingsCatalog.searching ? (entry.hits > 0 ? String(entry.hits) : "")
+                                              : entry.own > 0 ? String(entry.own) : ""
+            Accessible.role: Accessible.PageTab
+            Accessible.description: entry.own > 0 ? qsTr("%n setting(s) of its own", "", entry.own) : ""
+            onClicked: page.open(entry.modelData.name)
         }
     }
 

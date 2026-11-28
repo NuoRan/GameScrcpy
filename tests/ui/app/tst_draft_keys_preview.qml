@@ -24,7 +24,7 @@ Item {
 
         function init() {
             failOnWarning(/.?/)
-            DeviceManager.pictures = ({})
+            DeviceManager.pictureObjects = ({})
             DeviceManager.mirrors = []
         }
 

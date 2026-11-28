@@ -694,6 +694,12 @@ Item {
         onActivated: fullScreenCommand.trigger()
     }
     onForegroundAppChanged: internal.startOpened = false
+    onStartShownChanged: {
+        if (overlay.startShown)
+            startPanel.open()
+        else
+            startPanel.close()
+    }
     onTransportChanged: capsuleFlash.restart()
     onProfileNameChanged: capsuleFlash.restart()
     onCameraLockedChanged: capsuleFlash.restart()
@@ -2457,12 +2463,6 @@ Item {
         Component.onCompleted: {
             if (overlay.startShown)
                 startPanel.open()
-        }
-        onStartShownChanged: {
-            if (overlay.startShown)
-                startPanel.open()
-            else
-                startPanel.close()
         }
         onClosed: {
             if (overlay.startShown)

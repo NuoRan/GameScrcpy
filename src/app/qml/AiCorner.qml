@@ -199,11 +199,12 @@ Item {
         readonly property PopupFollower follower: PopupFollower {
             target: card
             dismissible: true
-            holdsInput: !tour.running
             pressOutside: tour.running ? PopupFollower.Stays : PopupFollower.Closes
         }
 
         objectName: "aiCard"
+        modal: !tour.running && !card.follower.passesInput
+        dim: false
         width: Math.max(0, Math.min(Theme.size.aiCard, corner.width - 2 * Theme.space.md))
         height: Math.max(0, Math.min(Theme.size.aiCardHeight, corner.height - 2 * Theme.space.md))
         x: Math.max(0, corner.width - card.width - Math.min(corner.rightGap, corner.width - card.width))

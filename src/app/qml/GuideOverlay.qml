@@ -774,6 +774,8 @@ T.Popup {
                 }
 
                 Button {
+                    id: guideNext
+
                     objectName: "guideNext"
                     tone: "primary"
                     iconName: guide.page === 2 && guide.canMirror ? "play" : ""
