@@ -74,6 +74,7 @@ struct TaskRecordsClear {
     };
 
     std::vector<Kept> runs;
+    quint64 serial = 0;
     QString problem;
 
     [[nodiscard]] bool ok() const noexcept { return problem.isEmpty(); }
@@ -181,6 +182,7 @@ class TaskRecords final : public QObject
     Q_PROPERTY(gs::app::TaskRunRecordsModel* runs READ runs CONSTANT FINAL)
     Q_PROPERTY(gs::app::TaskStepsModel* steps READ steps CONSTANT FINAL)
     Q_PROPERTY(QString keepProblem READ keepProblem NOTIFY keepProblemChanged FINAL)
+    Q_PROPERTY(bool canRestoreClearedRuns READ canRestoreClearedRuns NOTIFY canRestoreClearedRunsChanged FINAL)
 
 public:
     explicit TaskRecords(std::filesystem::path root, QObject* parent = nullptr);
@@ -196,6 +198,7 @@ public:
     [[nodiscard]] TaskRunRecordsModel* runs() { return &m_runsModel; }
     [[nodiscard]] TaskStepsModel* steps() { return &m_stepsModel; }
     [[nodiscard]] QString keepProblem() const { return m_keepProblem; }
+    [[nodiscard]] bool canRestoreClearedRuns() const noexcept { return !m_cleared.runs.empty(); }
 
     void setRetention(const TaskRetention& retention, qint64 nowMs = 0);
     [[nodiscard]] TaskRetention retention() const { return m_retention; }
@@ -216,16 +219,19 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE bool clearTask(const QString& task);
     Q_INVOKABLE bool clearAll();
+    Q_INVOKABLE QString restoreClearedRuns();
     Q_INVOKABLE void openRun(const QString& runId);
     Q_INVOKABLE QVariantMap summaryOf(const QString& runId) const;
 
     [[nodiscard]] TaskRecordsClear keepRuns(const QString& task);
     [[nodiscard]] QString restoreRuns(const TaskRecordsClear& kept);
+    [[nodiscard]] QString restoreClearedRunsAt(quint64 serial);
 
     void migrateLegacy(const QVariantList& history);
 
 signals:
     void keepProblemChanged();
+    void canRestoreClearedRunsChanged();
     void recordsChanged();
 
 private:
@@ -241,12 +247,16 @@ private:
     void reload();
     void publish();
     void setProblem(QString text);
+    [[nodiscard]] quint64 holdClearedRuns(TaskRecordsClear kept);
     [[nodiscard]] Summary* find(const QString& runId);
     [[nodiscard]] const Summary* find(const QString& runId) const;
 
     std::filesystem::path m_root;
     TaskRetention m_retention;
     QString m_keepProblem;
+    TaskRecordsClear m_cleared;
+    quint64 m_clearedSerial = 0;
+    QString m_clearedUndo;
     std::vector<Summary> m_runs;
     std::set<QString> m_live;
     quint64 m_lastRun = 0;
