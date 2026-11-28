@@ -39,7 +39,7 @@ Item {
     readonly property bool cameraGlow: AppSettings.values["display.cameraGlow"]
     readonly property bool toolbarPopupOpen: floatingToolbar.menuOpen || capsuleMenu.visible
     readonly property bool popupOpen: toolbarPopupOpen || pictureMenu.menuOpen || startPanel.visible || aiCorner.open
-                                      || scriptPrompt.visible
+                                      || scriptPrompt.visible || floatingToolbar.holdsFocus
     property bool closeChosen: false
     readonly property real captionsWidth: fullScreen ? 0 : titleBarItem.captionsWidth
     readonly property real titleStatusWidth: titleBarItem.menuButton.visible
@@ -170,6 +170,10 @@ Item {
         }
         if (startPanel.visible) {
             closeStart()
+            return true
+        }
+        if (floatingToolbar.holdsFocus) {
+            overlay.pictureFocusWanted()
             return true
         }
         return false
@@ -618,6 +622,16 @@ Item {
             floatingToolbar.conceal()
         else
             floatingToolbar.reveal()
+    }
+
+    function focusToolbar() {
+        if (overlay.mini || overlay.editing)
+            return
+        if (!floatingToolbar.shown)
+            floatingToolbar.reveal()
+        if (!floatingToolbar.shown)
+            return
+        floatingToolbar.focusFirst(Qt.TabFocusReason)
     }
 
     onToolbarPinnedChanged: {
@@ -1251,7 +1265,7 @@ Item {
         readonly property bool compact: widthOf("full") > overlay.width - 2 * Theme.space.sm
         readonly property bool tight: compact && widthOf("compact") > overlay.width - 2 * Theme.space.sm
 
-        visible: !overlay.mini && !overlay.editing && opacity > 0
+        visible: !overlay.mini && !overlay.editing && (floatingToolbar.shown || opacity > 0)
 
         x: Math.max(Theme.space.xs, (overlay.width - width) / 2)
         y: (overlay.fullScreen ? 0 : titleBarItem.height) + Theme.size.capsuleTop
