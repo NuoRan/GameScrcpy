@@ -16,7 +16,7 @@ QtObject {
 
     function article(slug: string, language: string): var {
         reads.articles += 1
-        return articles[slug] ?? ({})
+        return articles[slug + "." + language] ?? articles[slug] ?? ({})
     }
 
     function home(language: string): var {

@@ -54,7 +54,8 @@ Item {
     readonly property bool shown: tour.running && tour.visible
     readonly property bool quiet: tour.settings !== null
                                   && ((tour.settings.toursQuiet === true && !tour.contentsOpen)
-                                      || (tour.wholeApp !== true && tour.settings.wholeTourRunning === true))
+                                      || (tour.wholeApp !== true && tour.settings.wholeTourRunning === true)
+                                      || (tour.settings.toursRunning === true && !tour.running))
     readonly property bool hostShown: tour.parent !== null && tour.parent.visible && tour.width > 0
                                       && tour.height > 0
     readonly property bool waitingForClick: tour.current !== null && tour.current.waitForClick === true
@@ -780,6 +781,16 @@ Item {
                     Accessible.name: qsTr("Contents")
                     Accessible.onPressAction: tour.openContents()
 
+                    activeFocusOnTab: true
+                    Keys.onSpacePressed: tour.openContents()
+                    Keys.onReturnPressed: tour.openContents()
+                    Keys.onEnterPressed: tour.openContents()
+
+                    FocusRing {
+                        visible: contentsHint.activeFocus
+                        baseRadius: Theme.radius.md
+                    }
+
                     Keycap {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "T"
@@ -909,7 +920,7 @@ Item {
                         visible: tour.step > 0
                         tiny: true
                         tone: "ghost"
-                        focusPolicy: Qt.NoFocus
+                        focusPolicy: Qt.TabFocus
                         text: qsTr("Back")
                         onClicked: tour.previous()
                     }
@@ -919,7 +930,7 @@ Item {
                         visible: tour.wholeApp || !tour.last
                         tiny: true
                         tone: "ghost"
-                        focusPolicy: Qt.NoFocus
+                        focusPolicy: Qt.TabFocus
                         text: qsTr("Later")
                         onClicked: tour.wholeApp ? tour.later() : tour.cancel()
                     }
@@ -928,7 +939,7 @@ Item {
                         objectName: "skipStep"
                         visible: tour.waitingForClick
                         tiny: true
-                        focusPolicy: Qt.NoFocus
+                        focusPolicy: Qt.TabFocus
                         text: qsTr("Skip this step")
                         onClicked: tour.forward()
                     }
@@ -938,7 +949,7 @@ Item {
                         visible: !tour.waitingForClick
                         tiny: true
                         tone: "primary"
-                        focusPolicy: Qt.NoFocus
+                        focusPolicy: Qt.TabFocus
                         text: tour.nextText !== "" ? tour.nextText : tour.last ? qsTr("Done") : qsTr("Next")
                         onClicked: tour.forward()
                     }

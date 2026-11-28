@@ -11,10 +11,12 @@ import GameScrcpy.Icons
 Column {
     id: blocks
 
-    property var model: []
+    property var content: ({ key: "", blocks: [] })
     property url baseUrl
     property var targets: new Map()
-    property var tabTargets: ({})
+    property var tabTargets: new Map()
+
+    property var tabMemory: ({})
 
     signal linkActivated(string link)
     signal anchorRegistered(string anchor)
@@ -34,12 +36,20 @@ Column {
     function registerTabs(tabs: var, item: Item) {
         for (const tab of tabs) {
             blocks.register(tab.anchor, item)
-            blocks.tabTargets[tab.anchor] = item
+            blocks.tabTargets.set(tab.anchor, item)
+        }
+    }
+
+    function forgetTabs(tabs: var, item: Item) {
+        for (const tab of tabs) {
+            blocks.forget(tab.anchor, item)
+            if (blocks.tabTargets.get(tab.anchor) === item)
+                blocks.tabTargets.delete(tab.anchor)
         }
     }
 
     function target(anchor: string): Item {
-        const tabs = blocks.tabTargets[anchor]
+        const tabs = blocks.tabTargets.get(anchor)
         if (tabs !== undefined)
             tabs.select(anchor)
         return blocks.targets.get(anchor) ?? null
@@ -47,6 +57,19 @@ Column {
 
     function find(anchor: string): Item {
         return blocks.targets.get(anchor) ?? null
+    }
+
+    function tabKey(tabs: var): string {
+        return blocks.content.key + "/" + ((tabs && tabs.length > 0 && tabs[0].anchor) || "")
+    }
+
+    function rememberTab(tabs: var, current: int) {
+        blocks.tabMemory[blocks.tabKey(tabs)] = current
+    }
+
+    function recallTab(tabs: var): int {
+        const saved = blocks.tabMemory[blocks.tabKey(tabs)]
+        return saved === undefined ? 0 : saved
     }
 
     function copy(text: string) {
@@ -1400,7 +1423,7 @@ Column {
     }
 
     Repeater {
-        model: blocks.model
+        model: blocks.content.blocks
 
         delegate: DelegateChooser {
             role: "kind"
@@ -1521,7 +1544,12 @@ Column {
                     width: blocks.width
                     onLinkActivated: link => blocks.linkActivated(link)
                     onCopyRequested: text => blocks.copy(text)
-                    Component.onCompleted: blocks.registerTabs(tabsBlock.tabs, tabsBlock)
+                    Component.onCompleted: {
+                        blocks.registerTabs(tabsBlock.tabs, tabsBlock)
+                        tabsBlock.current = blocks.recallTab(tabsBlock.tabs)
+                    }
+                    Component.onDestruction: blocks.forgetTabs(tabsBlock.tabs, tabsBlock)
+                    onCurrentChanged: blocks.rememberTab(tabsBlock.tabs, tabsBlock.current)
                 }
             }
             DelegateChoice {

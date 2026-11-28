@@ -74,6 +74,25 @@ Item {
         content.contentY = 0
     }
 
+    function stepCategory(direction: int, fromIndex: int) {
+        if (SettingsCatalog.searching)
+            return
+        const rows = []
+        for (let i = 0; i < page.navGroups.length; ++i)
+            if (page.navGroups[i].label === undefined)
+                rows.push(i)
+        const at = rows.indexOf(fromIndex)
+        if (at < 0)
+            return
+        const next = Math.max(0, Math.min(at + direction, rows.length - 1))
+        if (rows[next] === fromIndex)
+            return
+        page.open(page.navGroups[rows[next]].name)
+        const item = groupList.itemAt(rows[next])
+        if (item !== null)
+            item.groupRow.forceActiveFocus(Qt.TabFocusReason)
+    }
+
     function showSetting(name: string, key: string) {
         search.clear()
         const row = page.rowFor(sections, key)
@@ -399,13 +418,18 @@ Item {
                     id: entry
 
                     required property var modelData
+                    required property int index
                     readonly property bool heading: modelData.label !== undefined
                     readonly property int hits: SettingsCatalog.groupHits[entry.modelData.name ?? ""] ?? 0
                     readonly property int own: (SettingsCatalog.pageOverrides[page.ownedPages[entry.modelData.name] ?? ""]
                                                 ?? []).length
+                    readonly property Item groupRow: groupButton
 
                     width: parent ? parent.width : implicitWidth
                     height: heading ? groupLabel.implicitHeight : groupButton.implicitHeight
+
+                    Keys.onUpPressed: page.stepCategory(-1, entry.index)
+                    Keys.onDownPressed: page.stepCategory(1, entry.index)
 
                     Text {
                         id: groupLabel

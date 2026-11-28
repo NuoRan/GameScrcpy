@@ -1153,7 +1153,8 @@ if(GS_BUILD_APP)
         "QT_QPA_FONTDIR=set:${GS_SYSTEM_FONTS}"
         "QT_FORCE_STDERR_LOGGING=set:1"
     )
-    add_executable(gs_controls_tests ui/controls/ControlsTests.cpp ui/controls/tst_controls.qml)
+    add_executable(gs_controls_tests ui/controls/ControlsTests.cpp ui/controls/tst_controls.qml
+                                   ui/controls/tst_page_host.qml)
     target_link_libraries(gs_controls_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin
@@ -1184,8 +1185,7 @@ if(GS_BUILD_APP)
     set_tests_properties(gs_soft_shadow PROPERTIES TIMEOUT 300 RESOURCE_LOCK gpu_window
         ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
-    add_executable(gs_tour_tests ui/tours/ToursTests.cpp ui/tours/tst_tour_overlay.qml
-                                 ui/tours/tst_tour_menu.qml)
+    add_executable(gs_tour_tests ui/tours/ToursTests.cpp ui/tours/tst_tour_overlay.qml)
     target_link_libraries(gs_tour_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin
@@ -1243,7 +1243,7 @@ if(GS_BUILD_APP)
                                    ui/app/tst_script_tree.qml ui/app/tst_console_access.qml
                                    ui/app/tst_recording_picker.qml ui/app/tst_help_faq.qml ui/app/tst_tab_order.qml
                                    ui/app/tst_lazy_page.qml ui/app/tst_setting_card.qml ui/app/tst_apps_page.qml
-                                   ui/app/tst_device_card.qml ui/app/tst_settings_scope.qml
+                                   ui/app/tst_device_card.qml ui/app/tst_settings_scope.qml ui/app/tst_settings_categories.qml
                                    ui/app/tst_video_display.qml
                                    ui/app/tst_component_settings.qml ui/app/tst_tasks_page.qml ui/app/tst_extension_page.qml
                                    ui/app/tst_speech_settings.qml ui/app/tst_device_facts.qml ui/app/tst_scroll_reveal.qml
@@ -1252,6 +1252,8 @@ if(GS_BUILD_APP)
                                    ui/app/tst_adb_console.qml ui/app/tst_task_runs.qml ui/app/tst_start_panel.qml
                                    ui/app/tst_help_home.qml ui/app/tst_help_page.qml ui/app/tst_profiles_page.qml
                                    ui/app/tst_wireless_section.qml ui/app/tst_rename_profile.qml
+                                   ui/app/tst_save_as_dialog.qml
+                                   ui/app/tst_guide_overlay.qml ui/app/tst_help_blocks.qml
                                    ui/app/tst_volume_panel.qml ui/app/tst_batch_bar.qml
                                    ui/app/tst_global_search_field.qml)
     target_link_libraries(gs_app_ui_tests PRIVATE

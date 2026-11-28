@@ -145,7 +145,10 @@ Item {
         return true
     }
 
-    onShownChanged: page.settleAnchor()
+    onShownChanged: {
+        page.pendingTarget = null
+        page.settleAnchor()
+    }
     onVisibleChanged: page.settleAnchor()
 
     function scrollTo(item: Item) {

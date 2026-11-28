@@ -9,10 +9,13 @@ Rectangle {
     id: card
 
     property string vendorId: {
+        if (card.chosenVendor >= 0 && card.chosenVendor < setup.vendors.length)
+            return setup.vendors[card.chosenVendor].id
         const lead = DeviceManager.leadDevice.vendor ?? ""
-        return lead !== "" ? lead : (SetupGuide.vendors[0]?.id ?? "other")
+        return lead !== "" ? lead : (setup.vendors[0]?.id ?? "other")
     }
     property int chosen: -1
+    property int chosenVendor: -1
     readonly property var steps: setup.steps
     readonly property int keyStep: {
         const input = card.steps.findIndex(entry => entry.screen === "input")
@@ -20,6 +23,18 @@ Rectangle {
     }
     readonly property int shown: card.chosen >= 0 ? card.chosen : card.keyStep
     readonly property var current: card.steps[Math.min(card.shown, card.steps.length - 1)]
+
+    function moveDot(by: int, from: int, event: KeyEvent) {
+        const next = from + by
+        if (next < 0 || next >= card.steps.length) {
+            event.accepted = false
+            return
+        }
+        card.chosen = next
+        const item = dotRepeater.itemAt(next)
+        if (item !== null)
+            item.forceActiveFocus(Qt.TabFocusReason)
+    }
 
     signal linkActivated(string link)
 
@@ -67,13 +82,14 @@ Rectangle {
                     id: chip
 
                     required property var modelData
+                    required property int index
 
                     objectName: "helpVendor"
                     text: setup.text(chip.modelData.name)
                     selected: chip.modelData.id === card.vendorId
                     onClicked: {
-                        card.vendorId = chip.modelData.id
                         card.chosen = -1
+                        card.chosenVendor = chip.index
                     }
                 }
             }
@@ -134,6 +150,8 @@ Rectangle {
             spacing: Theme.space.sm - Theme.space.xxs
 
             Repeater {
+                id: dotRepeater
+
                 model: card.steps.length
 
                 delegate: Rectangle {
@@ -141,6 +159,7 @@ Rectangle {
 
                     required property int index
 
+                    objectName: "helpDot"
                     width: dot.index === card.shown ? Theme.size.guideDotActive : Theme.size.guideDot
                     height: Theme.size.guideDot
                     radius: height / 2
@@ -154,8 +173,28 @@ Rectangle {
                         }
                     }
 
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Step %1").arg(dot.index + 1)
+                    Accessible.checked: dot.index === card.shown
+                    Accessible.onPressAction: card.chosen = dot.index
+                    Keys.onSpacePressed: card.chosen = dot.index
+                    Keys.onReturnPressed: card.chosen = dot.index
+                    Keys.onEnterPressed: card.chosen = dot.index
+                    Keys.onLeftPressed: event => card.moveDot(-1, dot.index, event)
+                    Keys.onRightPressed: event => card.moveDot(1, dot.index, event)
+
+                    FocusRing {
+                        visible: dot.activeFocus
+                        baseRadius: dot.radius
+                    }
+
                     TapHandler {
                         onTapped: card.chosen = dot.index
+                    }
+
+                    HoverHandler {
+                        cursorShape: Qt.PointingHandCursor
                     }
                 }
             }

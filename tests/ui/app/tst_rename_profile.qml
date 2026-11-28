@@ -54,5 +54,29 @@ Item {
             tryVerify(() => !dialog.visible)
             compare(dialog.problem, "")
         }
+
+        function test_R12_returnInTheNameFieldRenames() {
+            const dialog = loader.item
+            dialog.start("walk", "Walk")
+            tryVerify(() => dialog.opened)
+            const field = findChild(dialog.contentItem, "renameProfileName")
+            field.text = "Run"
+            verify(field.activeFocus)
+            keyClick(Qt.Key_Return)
+            compare(ProfileLibrary.calls.length, 1)
+            compare(ProfileLibrary.calls[0].name, "Run")
+            tryVerify(() => !dialog.visible)
+        }
+
+        function test_R12_returnWithTheSameNameDoesNothing() {
+            const dialog = loader.item
+            dialog.start("walk", "Walk")
+            tryVerify(() => dialog.opened)
+            const field = findChild(dialog.contentItem, "renameProfileName")
+            verify(field.activeFocus)
+            keyClick(Qt.Key_Return)
+            compare(ProfileLibrary.calls.length, 0)
+            verify(dialog.visible)
+        }
     }
 }

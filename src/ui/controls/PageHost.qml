@@ -20,11 +20,14 @@ Item {
             page.opacity = 1
             page.y = 0
             page.visible = true
+            page.enabled = true
             shown = page
             return
         }
         transition.from = shown
         transition.to = page
+        shown.enabled = false
+        page.enabled = true
         shown = page
         transition.start()
     }

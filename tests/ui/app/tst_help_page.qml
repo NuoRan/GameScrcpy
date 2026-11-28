@@ -37,6 +37,33 @@ Item {
             }
         }
 
+        function tabbed(language) {
+            const xx = language === "xx"
+            return {
+                slug: "a",
+                title: xx ? "Alfa XX" : "Article A",
+                layout: "guide",
+                sections: xx ? [{ anchor: "j", title: "J" }, { anchor: "x", title: "X" }]
+                             : [{ anchor: "k", title: "K" }, { anchor: "x", title: "X" }],
+                blocks: [{ kind: "heading", anchor: xx ? "j" : "k", html: xx ? "<h2>JJ tall</h2>" : "<h2>K</h2>", level: 2 },
+                         { kind: "tabs", tabs: [
+                              { anchor: "x", title: "X", blocks: [{ kind: "paragraph", html: xx ? "<p>xx one</p>" : "<p>one</p>" }] },
+                              { anchor: "x2", title: "X2", blocks: [{ kind: "paragraph", html: xx ? "<p>xx two</p>" : "<p>two</p>" }] }
+                          ] }]
+            }
+        }
+
+        function plain() {
+            return {
+                slug: "b",
+                title: "Article B",
+                layout: "guide",
+                sections: [{ anchor: "m", title: "M" }],
+                blocks: [{ kind: "heading", anchor: "m", html: "<h2>M</h2>", level: 2 },
+                         { kind: "paragraph", html: "<p>bee paragraph</p>" }]
+            }
+        }
+
         function heading(anchor) {
             const blocks = findChild(page, "helpBlocks")
             return blocks === null ? null : blocks.find(anchor)
@@ -52,8 +79,9 @@ Item {
         function init() {
             failOnWarning(/.?/)
             HelpLibrary.query = ""
+            HelpLibrary.language = "en"
             HelpLibrary.contents = [{ kind: "group", label: "Guides" }, { kind: "article", slug: "guide", title: "Guide" }]
-            HelpLibrary.articles = { guide: article(40) }
+            HelpLibrary.articles = { guide: article(40), a: tabbed("en"), "a.xx": tabbed("xx"), b: plain() }
             HelpLibrary.reads.articles = 0
             const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/HelpPage.qml"))
             compare(component.status, Component.Ready, component.errorString())
@@ -66,6 +94,7 @@ Item {
             page = null
             HelpLibrary.articles = ({})
             HelpLibrary.contents = []
+            HelpLibrary.language = "en"
         }
 
         function test_R12_returningToTheHelpPageKeepsTheArticleItBuilt() {
@@ -124,6 +153,23 @@ Item {
             page.visible = true
             waitForRendering(page)
             compare(view.contentY, end)
+        }
+
+        function test_R12_openingAnotherArticleWhileAnchorPendingKeepsPageQuiet() {
+            page.open("a#k")
+            verify(page.pendingTarget !== null)
+            page.open("b")
+            verify(page.pendingTarget === null)
+            tryVerify(() => findChild(page, "helpTitle") !== null)
+            compare(page.current, "b")
+        }
+
+        function test_R12_switchingLanguageWhileAnchorPendingKeepsPageQuiet() {
+            page.open("a#k")
+            verify(page.pendingTarget !== null)
+            HelpLibrary.language = "xx"
+            tryVerify(() => findChild(page, "helpHeading") !== null && page.pendingTarget === null)
+            compare(page.current, "a")
         }
     }
 }

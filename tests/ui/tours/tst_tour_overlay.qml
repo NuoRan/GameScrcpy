@@ -84,6 +84,16 @@ Item {
             onClicked: spot.clicks += 1
         }
 
+        TextInput {
+            id: pageField
+
+            objectName: "pageField"
+            x: 40
+            y: 120
+            width: 160
+            height: 32
+        }
+
         Item {
             id: other
 
@@ -921,6 +931,90 @@ Item {
             overlay.forward()
             compare(asked, [1, 2])
             overlay.pageWanted.disconnect(note)
+        }
+
+        function test_R12_aPageTourStaysQuietWhileAnotherPageTourRuns() {
+            store.holding = [{}]
+            overlay.startWhen = true
+            wait(20)
+            verify(!overlay.running)
+            compare(store.seen, [])
+
+            store.holding = []
+            tryVerify(() => overlay.running)
+        }
+
+        function test_R12_theCardButtonsTakeKeyboardFocus() {
+            overlay.steps = [
+                { target: spot, text: "First" },
+                { target: other, text: "Second" }
+            ]
+            overlay.start()
+
+            const next = findChild(overlay, "next")
+            spot.forceActiveFocus(Qt.TabFocusReason)
+            let guard = 0
+            while (!next.activeFocus && guard < 24) {
+                keyClick(Qt.Key_Tab)
+                ++guard
+            }
+            verify(next.activeFocus)
+            keyClick(Qt.Key_Return)
+            tryCompare(overlay, "step", 1)
+
+            overlay.previous()
+            waitForItemPolished(next.parent)
+            pageField.forceActiveFocus(Qt.TabFocusReason)
+            verify(pageField.activeFocus)
+            mouseClick(next)
+            tryCompare(overlay, "step", 1)
+            verify(pageField.activeFocus)
+        }
+
+        function test_R12_theContentsHintTakesKeyboardFocus() {
+            overlay.wholeApp = true
+            overlay.steps = [
+                { target: spot, text: "One, first", chapter: "One" },
+                { target: other, text: "Two, first", chapter: "Two" }
+            ]
+            overlay.start()
+            const hint = findChild(overlay, "contents")
+            verify(hint !== null)
+            verify(hint.activeFocusOnTab)
+
+            hint.forceActiveFocus(Qt.TabFocusReason)
+            verify(hint.activeFocus)
+            keyClick(Qt.Key_Space)
+            const sheet = findChild(overlay, "contentsSheet")
+            tryVerify(() => sheet.opened)
+
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !overlay.contentsOpen)
+            verify(overlay.running)
+        }
+
+        function test_R12_theCutOutFollowsTheScrollOfItsFlickable() {
+            const view = createTemporaryQmlObject('import QtQuick\nFlickable { x: 20; y: 30; width: 248; height: 300; '
+                                                  + 'clip: true; contentHeight: 20000; Item { objectName: "column"; '
+                                                  + 'width: 248; height: 20000; Rectangle { objectName: "deep"; x: 60; '
+                                                  + 'y: 260; width: 120; height: 40 } } }', page)
+            const deep = findChild(view, "deep")
+            verify(deep !== null)
+            overlay.steps = [{ target: deep, text: "The component" }]
+            overlay.start()
+            verify(overlay.running)
+            compare(overlay.hole.x, 80)
+            compare(overlay.hole.y, 290)
+            compare(overlay.hole.width, 120)
+            compare(overlay.hole.height, 40)
+
+            view.contentY = 200
+            tryVerify(() => overlay.hole.y === 90)
+            compare(overlay.hole.x, 80)
+            compare(overlay.hole.width, 120)
+
+            overlay.cancel()
+            view.destroy()
         }
     }
 }
