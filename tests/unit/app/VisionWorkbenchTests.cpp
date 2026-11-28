@@ -1,4 +1,5 @@
 #include "ProblemText.h"
+#include "Trash.h"
 #include "VisionSearch.h"
 #include "VisionWorkbench.h"
 
@@ -350,6 +351,24 @@ TEST_CASE("vision workbench: a frozen color picture gives templates at video siz
     CHECK(rig.bench->templates().size() == 1);
     CHECK(rig.bench->imageOf(QStringLiteral("开始按钮")).size() > 0);
     CHECK(rig.bench->colors().size() == 1);
+}
+
+TEST_CASE("R12: a profile open in the vision workbench can be deleted while the workbench watches its res folder")
+{
+    const Application app;
+    Bench rig;
+    REQUIRE(rig.bench->addPoint(0.5, 0.5) == QStringLiteral("Point 1"));
+    rig.reopen();
+    REQUIRE(rig.has(QStringLiteral("resources.json")));
+
+    QTemporaryDir elsewhere;
+    REQUIRE(elsewhere.isValid());
+    gs::app::Trash trash(std::filesystem::path(elsewhere.path().toStdWString()) / "trash");
+    const QString folder = QString::fromStdWString(rig.folder().wstring());
+    const gs::app::TrashPut put = trash.keep(folder, QStringLiteral("profile"), QStringLiteral("Daily"), QString());
+    CHECK(put.problem.isEmpty());
+    CHECK(put.detail.isEmpty());
+    CHECK_FALSE(QFileInfo::exists(folder));
 }
 
 TEST_CASE("vision workbench: a broken res/resources.json is reported and never written over (VIS-004)")

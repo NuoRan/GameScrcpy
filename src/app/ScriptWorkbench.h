@@ -2,6 +2,7 @@
 
 #include "BlueprintModel.h"
 #include "DebugRecord.h"
+#include "FolderWatcher.h"
 #include "LogicUsage.h"
 #include "RecordingConvert.h"
 #include "ScriptHighlighter.h"
@@ -13,7 +14,6 @@
 #include <QByteArray>
 #include <QColor>
 #include <QElapsedTimer>
-#include <QFileSystemWatcher>
 #include <QHash>
 #include <QImage>
 #include <QObject>
@@ -538,7 +538,7 @@ private:
     LogicTests m_tests;
     QTimer m_checkDelay;
     QTimer m_settle;
-    QFileSystemWatcher m_watcher;
+    FolderWatcher m_watcher;
     std::vector<LogicPhone> m_phoneStates;
     QVariantList m_phoneList;
     QString m_phone;

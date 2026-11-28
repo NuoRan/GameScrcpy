@@ -61,6 +61,7 @@ private:
 struct TrashPut {
     QString id;
     QString problem;
+    QString detail;
 
     [[nodiscard]] bool ok() const noexcept { return problem.isEmpty(); }
 };
@@ -82,6 +83,7 @@ class Trash final : public QObject
     Q_PROPERTY(int count READ count NOTIFY changed FINAL)
     Q_PROPERTY(int keepDays READ keepDays NOTIFY keepDaysChanged FINAL)
     Q_PROPERTY(QString lastProblem READ lastProblem NOTIFY lastProblemChanged FINAL)
+    Q_PROPERTY(QString lastProblemDetail READ lastProblemDetail NOTIFY lastProblemChanged FINAL)
 
 public:
     static constexpr int kDefaultKeepDays = 30;
@@ -102,6 +104,7 @@ public:
     [[nodiscard]] int count() const;
     [[nodiscard]] int keepDays() const noexcept { return m_keepDays; }
     [[nodiscard]] QString lastProblem() const { return m_lastProblem; }
+    [[nodiscard]] QString lastProblemDetail() const { return m_lastProblemDetail; }
     [[nodiscard]] QString root() const;
     [[nodiscard]] const std::vector<TrashEntry>& entries() const noexcept { return m_model.all(); }
 
@@ -130,7 +133,7 @@ private:
                             std::error_code& error) const;
     [[nodiscard]] bool readEntry(const std::filesystem::path& folder, TrashEntry& entry) const;
     [[nodiscard]] UndoActions* undoService() const;
-    void setLastProblem(QString text);
+    void setLastProblem(QString text, QString detail = {});
 
     static inline Trash* s_instance = nullptr;
 
@@ -138,6 +141,7 @@ private:
     int m_keepDays = kDefaultKeepDays;
     int m_lastSerial = 0;
     QString m_lastProblem;
+    QString m_lastProblemDetail;
     UndoActions* m_undo = nullptr;
     Mover m_mover;
     TrashModel m_model;

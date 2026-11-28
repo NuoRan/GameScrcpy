@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ControlChannel.h"
+#include "FolderWatcher.h"
 #include "InputHost.h"
 #include "InputReadGrants.h"
 #include "LogicServices.h"
@@ -12,7 +13,6 @@
 #include <gs/script/Report.h>
 #include <gs/script/Services.h>
 
-#include <QFileSystemWatcher>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -243,7 +243,7 @@ private:
     script::ScriptId m_script = 0;
     script::TaskId m_task = 0;
     bool m_ended = false;
-    QFileSystemWatcher m_watcher;
+    FolderWatcher m_watcher;
     QTimer m_settle;
     bool m_halted = false;
     bool m_debugging = false;

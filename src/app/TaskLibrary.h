@@ -2,9 +2,9 @@
 
 #include "Declarations.h"
 #include "ExtensionContent.h"
+#include "FolderWatcher.h"
 
 #include <QDateTime>
-#include <QFileSystemWatcher>
 #include <QJsonObject>
 #include <QList>
 #include <QObject>
@@ -199,7 +199,7 @@ private:
     std::vector<ExtensionTask> m_extensionTasks;
     std::vector<TaskEntry> m_entries;
     QVariantList m_list;
-    QFileSystemWatcher m_watcher;
+    FolderWatcher m_watcher;
     QTimer m_settle;
     std::filesystem::path m_examplesDirectory;
     std::vector<TaskExample> m_examples;

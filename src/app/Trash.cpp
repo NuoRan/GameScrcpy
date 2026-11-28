@@ -1,5 +1,6 @@
 #include "Trash.h"
 
+#include "FolderWatcher.h"
 #include "ProblemText.h"
 #include "UndoActions.h"
 
@@ -259,12 +260,13 @@ UndoActions* Trash::undoService() const
     return m_undo != nullptr ? m_undo : UndoActions::instance();
 }
 
-void Trash::setLastProblem(QString text)
+void Trash::setLastProblem(QString text, QString detail)
 {
-    if (m_lastProblem == text) {
+    if (m_lastProblem == text && m_lastProblemDetail == detail) {
         return;
     }
     m_lastProblem = std::move(text);
+    m_lastProblemDetail = std::move(detail);
     emit lastProblemChanged();
 }
 
@@ -332,7 +334,8 @@ TrashPut Trash::keep(const QString& path, const QString& kind, const QString& na
         qWarning("could not make %s for %s: %s", qUtf8Printable(QDir::toNativeSeparators(pathText(folder))),
                  qUtf8Printable(name), error.message().c_str());
         outcome.problem = ProblemText::of("trash.move-failed", {name}).summary;
-        setLastProblem(outcome.problem);
+        outcome.detail = QString::fromStdString(error.message());
+        setLastProblem(outcome.problem, outcome.detail);
         return outcome;
     }
     QJsonObject stored = extra;
@@ -345,16 +348,23 @@ TrashPut Trash::keep(const QString& path, const QString& kind, const QString& na
         qWarning("could not write the note of %s in the trash: %s",
                  qUtf8Printable(QDir::toNativeSeparators(clean)), written.message().c_str());
         outcome.problem = ProblemText::of("trash.move-failed", {name}).summary;
-        setLastProblem(outcome.problem);
+        outcome.detail = QString::fromStdString(written.message());
+        setLastProblem(outcome.problem, outcome.detail);
         return outcome;
     }
+    QStringList moving{clean};
+    for (auto each = also.constBegin(); each != also.constEnd(); ++each) {
+        moving.append(QDir::fromNativeSeparators(each.value().toString()));
+    }
+    const FolderWatcher::Release released = FolderWatcher::releaseInside(moving);
     if (!move(source, payload, error)) {
         std::error_code cleanup;
         std::filesystem::remove_all(folder, cleanup);
         qWarning("could not move %s into the trash: %s", qUtf8Printable(QDir::toNativeSeparators(clean)),
                  error.message().c_str());
         outcome.problem = ProblemText::of("trash.move-failed", {name}).summary;
-        setLastProblem(outcome.problem);
+        outcome.detail = QString::fromStdString(error.message());
+        setLastProblem(outcome.problem, outcome.detail);
         return outcome;
     }
     const auto putBack = [this, &folder, &source, &payload](const QJsonObject& moved) {
@@ -392,7 +402,8 @@ TrashPut Trash::keep(const QString& path, const QString& kind, const QString& na
                          qUtf8Printable(QDir::toNativeSeparators(pathText(folder))));
                 outcome.problem = ProblemText::of("trash.move-failed-kept", {name}).summary;
             }
-            setLastProblem(outcome.problem);
+            outcome.detail = QString::fromStdString(error.message());
+            setLastProblem(outcome.problem, outcome.detail);
             return outcome;
         }
         moved.insert(each.key(), each.value());

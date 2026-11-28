@@ -1,12 +1,12 @@
 #pragma once
 
 #include "ExtensionProfile.h"
+#include "FolderWatcher.h"
 #include "ProfileApply.h"
 
 #include <gs/input/Profile.h>
 
 #include <QDateTime>
-#include <QFileSystemWatcher>
 #include <QList>
 #include <QObject>
 #include <QPointer>
@@ -184,7 +184,7 @@ private:
     QVariantList m_list;
     QVariantMap m_stats;
     std::map<QString, QByteArray> m_contents;
-    QFileSystemWatcher m_watcher;
+    FolderWatcher m_watcher;
     quint64 m_statsGeneration = 0;
     bool m_statsBusy = false;
     bool m_statsPending = false;

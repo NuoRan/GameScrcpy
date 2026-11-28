@@ -2,8 +2,8 @@
 
 #include "Declarations.h"
 #include "ExtensionContent.h"
+#include "FolderWatcher.h"
 
-#include <QFileSystemWatcher>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -139,7 +139,7 @@ private:
     std::map<QString, QByteArray> m_stamps;
     bool m_loaded = false;
     QString m_scanProblem;
-    QFileSystemWatcher m_watcher;
+    FolderWatcher m_watcher;
     QTimer m_settle;
 };
 

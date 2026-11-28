@@ -354,6 +354,8 @@ qt_add_qml_module(GameScrcpy
         FileAccess.h
         FileTransfers.cpp
         FileTransfers.h
+        FolderWatcher.cpp
+        FolderWatcher.h
         FilterBudget.cpp
         FilterBudget.h
         GameStills.cpp

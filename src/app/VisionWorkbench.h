@@ -4,10 +4,10 @@
 #include <gs/render/FrameSlot.h>
 #include <gs/script/Resources.h>
 
+#include "FolderWatcher.h"
 #include "LogicUsage.h"
 
 #include <QByteArray>
-#include <QFileSystemWatcher>
 #include <QImage>
 #include <QObject>
 #include <QPointer>
@@ -306,7 +306,7 @@ private:
     std::filesystem::path m_res;
     State m_state;
     script::Resources m_base;
-    QFileSystemWatcher m_watcher;
+    FolderWatcher m_watcher;
     std::vector<State> m_undo;
     std::vector<State> m_redo;
     std::map<std::string, QByteArray> m_onDisk;

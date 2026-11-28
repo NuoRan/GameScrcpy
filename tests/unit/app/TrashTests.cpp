@@ -1,3 +1,4 @@
+#include "FolderWatcher.h"
 #include "ProblemText.h"
 #include "Trash.h"
 #include "TaskLibrary.h"
@@ -17,6 +18,7 @@
 #include <QTemporaryDir>
 #include <QTimeZone>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <filesystem>
@@ -64,6 +66,13 @@ QString makeFolder(const QDir& root, const QString& name)
 fs::path pathOf(const QString& text)
 {
     return {text.toStdWString()};
+}
+
+bool watches(const QStringList& watched, const QString& path)
+{
+    return std::ranges::any_of(watched, [&path](const QString& each) {
+        return QDir::cleanPath(each).compare(QDir::cleanPath(path), Qt::CaseInsensitive) == 0;
+    });
 }
 
 bool moveReal(const fs::path& from, const fs::path& to, std::error_code& error)
@@ -193,6 +202,93 @@ TEST_CASE("R12: an item that cannot be moved says so and stays where it was")
     CHECK_FALSE(trash.lastProblem().isEmpty());
     CHECK(QFileInfo::exists(folder));
     CHECK(trash.count() == 0);
+}
+
+TEST_CASE("R12: the program's watches inside a folder let go while it moves to the trash, and come back when it stays")
+{
+    const Application application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    const QDir root(directory.path());
+    const QString moving = makeFolder(root, QStringLiteral("profiles/Moving"));
+    const QString staying = makeFolder(root, QStringLiteral("profiles/Staying"));
+    const QString movingRes = makeFolder(QDir(moving), QStringLiteral("res"));
+    const QString stayingRes = makeFolder(QDir(staying), QStringLiteral("res"));
+    const QString profiles = QDir::cleanPath(root.filePath(QStringLiteral("profiles")));
+
+    gs::app::FolderWatcher watcher;
+    watcher.addPaths({moving, movingRes, staying, stayingRes, profiles});
+    watcher.addPath(QDir(moving).filePath(QStringLiteral("profile.json")));
+    REQUIRE(watcher.directories().size() == 5);
+
+    Trash trash(pathOf(root.filePath(QStringLiteral("trash"))));
+    const auto put = trash.keep(moving, QStringLiteral("profile"), QStringLiteral("Moving"), QString());
+    REQUIRE(put.ok());
+    CHECK(put.detail.isEmpty());
+    CHECK_FALSE(QFileInfo::exists(moving));
+    CHECK_FALSE(watches(watcher.directories(), moving));
+    CHECK_FALSE(watches(watcher.directories(), movingRes));
+    CHECK(watcher.files().isEmpty());
+    CHECK(watches(watcher.directories(), staying));
+    CHECK(watches(watcher.directories(), stayingRes));
+    CHECK(watches(watcher.directories(), profiles));
+
+    const std::error_code denied = std::make_error_code(std::errc::permission_denied);
+    QStringList duringMove;
+    trash.setMover([&](const fs::path&, const fs::path&, std::error_code& error) {
+        duringMove = watcher.directories();
+        error = denied;
+        return false;
+    });
+    const auto refused = trash.keep(staying, QStringLiteral("profile"), QStringLiteral("Staying"), QString());
+    CHECK_FALSE(refused.ok());
+    CHECK(refused.detail == QString::fromStdString(denied.message()));
+    CHECK(trash.lastProblem() == refused.problem);
+    CHECK(trash.lastProblemDetail() == refused.detail);
+    CHECK_FALSE(watches(duringMove, stayingRes));
+    CHECK(watches(duringMove, profiles));
+    CHECK(QFileInfo::exists(stayingRes));
+    CHECK(watches(watcher.directories(), staying));
+    CHECK(watches(watcher.directories(), stayingRes));
+}
+
+TEST_CASE("R12: the watches inside a folder and what goes with it come back when a part cannot move and all is put back")
+{
+    const Application application;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    const QDir root(directory.path());
+    const QString folder = makeFolder(root, QStringLiteral("Extension"));
+    const QString res = makeFolder(QDir(folder), QStringLiteral("res"));
+    const QString store = makeFolder(root, QStringLiteral("store"));
+    const QString storeData = makeFolder(QDir(store), QStringLiteral("data"));
+
+    gs::app::FolderWatcher watcher;
+    watcher.addPaths({folder, res, store, storeData});
+    REQUIRE(watcher.directories().size() == 4);
+
+    Trash trash(pathOf(root.filePath(QStringLiteral("trash"))));
+    QStringList whileStoreMoves;
+    trash.setMover([&](const fs::path& from, const fs::path& to, std::error_code& error) {
+        if (from.filename() == L"store") {
+            whileStoreMoves = watcher.directories();
+            error = std::make_error_code(std::errc::permission_denied);
+            return false;
+        }
+        return moveReal(from, to, error);
+    });
+    const auto put = trash.keep(folder, QStringLiteral("extension"), QStringLiteral("Extension"),
+                                QStringLiteral("alice.extension"), QJsonObject{}, false,
+                                {{QStringLiteral("store"), store}});
+    CHECK_FALSE(put.ok());
+    CHECK(put.problem == gs::app::ProblemText::of("trash.move-failed", {QStringLiteral("Extension")}).summary);
+    CHECK_FALSE(watches(whileStoreMoves, res));
+    CHECK_FALSE(watches(whileStoreMoves, storeData));
+    REQUIRE(QFileInfo::exists(res));
+    CHECK(watches(watcher.directories(), folder));
+    CHECK(watches(watcher.directories(), res));
+    CHECK(watches(watcher.directories(), store));
+    CHECK(watches(watcher.directories(), storeData));
 }
 
 TEST_CASE("R12: undo puts the deleted folder back and the trash keeps it too")
