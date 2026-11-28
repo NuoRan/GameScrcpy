@@ -923,14 +923,14 @@
     <name>RecordingPicker</name>
     <message numerus="yes">
         <source>%n recording(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n recording</numerusform>
             <numerusform>%n recordings</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n operation(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n operation</numerusform>
             <numerusform>%n operations</numerusform>
         </translation>
@@ -998,6 +998,23 @@
         <translation>
             <numerusform>and %n more</numerusform>
             <numerusform>and %n more</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>ScriptWorkbenchSidebar</name>
+    <message numerus="yes">
+        <source>Changed · %n more block(s) than the default</source>
+        <translation>
+            <numerusform>Changed · %n more block than the default</numerusform>
+            <numerusform>Changed · %n more blocks than the default</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Changed · %n fewer block(s) than the default</source>
+        <translation>
+            <numerusform>Changed · %n fewer block than the default</numerusform>
+            <numerusform>Changed · %n fewer blocks than the default</numerusform>
         </translation>
     </message>
 </context>
