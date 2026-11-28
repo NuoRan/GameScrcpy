@@ -28,18 +28,13 @@ T.Popup {
     modal: true
     dim: false
     focus: true
-    closePolicy: T.Popup.CloseOnEscape
+    closePolicy: T.Popup.NoAutoClose
 
     implicitWidth: widest
     implicitHeight: body.implicitHeight + topPadding + bottomPadding
     topPadding: Theme.space.md
     bottomPadding: Theme.space.md
     horizontalPadding: Theme.space.md + Theme.space.xxs
-
-    onAboutToHide: {
-        if (card.request !== "")
-            card.dismiss()
-    }
 
     onOpened: {
         if (card.kind === "ask")
@@ -96,6 +91,11 @@ T.Popup {
     contentItem: Column {
         id: body
 
+        focus: true
+        Keys.onEscapePressed: (event) => {
+            event.accepted = true
+            card.dismiss()
+        }
         Accessible.role: Accessible.Dialog
         Accessible.name: card.kind === "save" ? saveTitle.text : card.question
         spacing: Theme.space.sm + Theme.space.xxs

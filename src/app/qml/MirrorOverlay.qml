@@ -160,7 +160,7 @@ Item {
             aiCorner.open = false
             return true
         }
-        if (scriptPrompt.visible) {
+        if (scriptPrompt.request !== "") {
             scriptPrompt.dismiss()
             return true
         }
@@ -220,7 +220,7 @@ Item {
 
     function withdrawPrompt(request) {
         internal.prompts = internal.prompts.filter(waiting => waiting.request !== request)
-        if (scriptPrompt.visible && scriptPrompt.request === request) {
+        if (scriptPrompt.request === request) {
             scriptPrompt.request = ""
             scriptPrompt.close()
             overlay.nextPrompt()
@@ -228,8 +228,8 @@ Item {
     }
 
     function nextPrompt() {
-        if (scriptPrompt.visible || internal.prompts.length === 0) {
-            DeviceManager.setPrompting(overlay.serial, scriptPrompt.visible || extensionSide.typing)
+        if (scriptPrompt.request !== "" || internal.prompts.length === 0) {
+            DeviceManager.setPrompting(overlay.serial, scriptPrompt.request !== "" || extensionSide.typing)
             return
         }
         const waiting = internal.prompts.shift()
