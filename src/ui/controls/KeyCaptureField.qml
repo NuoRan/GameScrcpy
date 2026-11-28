@@ -221,14 +221,14 @@ T.Control {
                 objectName: "keyRemove"
                 anchors.verticalCenter: parent.verticalCenter
                 visible: control.bound && control.clearable
-                opacity: hover.hovered ? 1 : 0
+                opacity: hover.hovered || control.activeFocus ? 1 : 0
                 hoverEnabled: true
                 focusPolicy: Qt.NoFocus
                 implicitWidth: Theme.size.buttonTiny
                 implicitHeight: Theme.size.buttonTiny
                 text: qsTr("Remove the key")
                 Accessible.name: text
-                Accessible.ignored: !hover.hovered
+                Accessible.ignored: !hover.hovered && !control.activeFocus
                 onClicked: control.cleared()
 
                 contentItem: Item {

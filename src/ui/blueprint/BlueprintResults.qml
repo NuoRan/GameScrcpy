@@ -16,6 +16,7 @@ T.Popup {
 
     property var results: []
     property int current: -1
+    property int keyCurrent: -1
     property bool keyed: false
 
     readonly property int errors: results.filter(entry => (entry.severity ?? "") === "error").length
@@ -43,7 +44,8 @@ T.Popup {
 
     onOpened: {
         keyed = false
-        current = results.length > 0 ? 0 : -1
+        keyCurrent = results.length > 0 ? 0 : -1
+        current = keyCurrent
     }
 
     background: PopupSurface {}
@@ -55,11 +57,13 @@ T.Popup {
 
         Keys.onDownPressed: {
             panel.keyed = true
-            panel.current = Math.min(panel.results.length - 1, panel.current + 1)
+            panel.keyCurrent = Math.min(panel.results.length - 1, panel.current + 1)
+            panel.current = panel.keyCurrent
         }
         Keys.onUpPressed: {
             panel.keyed = true
-            panel.current = Math.max(0, panel.current - 1)
+            panel.keyCurrent = Math.max(0, panel.current - 1)
+            panel.current = panel.keyCurrent
         }
         Keys.onReturnPressed: panel.choose(panel.current)
         Keys.onEnterPressed: panel.choose(panel.current)
@@ -162,7 +166,7 @@ T.Popup {
                         Rectangle {
                             anchors.fill: parent
                             radius: Theme.radius.md
-                            color: panel.keyed && panel.current === row.index || area.containsMouse ? Theme.colors.stateSelected
+                            color: (panel.keyed || area.containsMouse) && panel.current === row.index ? Theme.colors.stateSelected
                                    : area.pressed ? Theme.colors.statePress : "transparent"
                         }
 
@@ -209,6 +213,12 @@ T.Popup {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
+                            onContainsMouseChanged: {
+                                if (containsMouse)
+                                    panel.current = row.index
+                                else if (panel.current === row.index)
+                                    panel.current = panel.keyCurrent
+                            }
                             onClicked: panel.choose(row.index)
                         }
                     }

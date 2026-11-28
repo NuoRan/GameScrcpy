@@ -10,6 +10,7 @@ QtObject {
     property var taskRuns: []
     property var taskHistory: []
     property var onlineSerials: []
+    property var leadDevice: ({})
 
     function startTask(id, serial) {
         calls = calls.concat([{ call: "startTask", id: id, serial: serial }])

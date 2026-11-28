@@ -231,9 +231,19 @@ Window {
                             color: recentRow.chosen ? Theme.colors.stateSelected
                                                     : rowHover.hovered ? Theme.colors.stateHover : "transparent"
 
+                            activeFocusOnTab: true
                             Accessible.role: Accessible.ListItem
                             Accessible.name: recentTitle.text
+                            Accessible.selected: recentRow.chosen
                             Accessible.onPressAction: AiChats.open(recentRow.modelData.id)
+                            Keys.onSpacePressed: AiChats.open(recentRow.modelData.id)
+                            Keys.onReturnPressed: AiChats.open(recentRow.modelData.id)
+                            Keys.onEnterPressed: AiChats.open(recentRow.modelData.id)
+
+                            FocusRing {
+                                visible: recentRow.activeFocus
+                                baseRadius: Theme.radius.md
+                            }
 
                             Column {
                                 anchors.left: parent.left
@@ -283,7 +293,7 @@ Window {
                                 anchors.right: parent.right
                                 anchors.rightMargin: Theme.space.xs
                                 anchors.verticalCenter: parent.verticalCenter
-                                visible: rowHover.hovered
+                                visible: rowHover.hovered || recentRow.activeFocus || removeButton.activeFocus
                                 compact: true
                                 iconName: "trash"
                                 text: qsTr("Delete this conversation")

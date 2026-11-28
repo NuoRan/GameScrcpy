@@ -275,9 +275,15 @@ Dialog {
 
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Theme.space.xs
-                opacity: row.hovered || rowMenu.visible || row.visualFocus ? 1 : 0
+                readonly property bool shown: row.hovered || rowMenu.visible || row.visualFocus
+                                              || openButton.activeFocus || showButton.activeFocus || more.activeFocus
+
+                opacity: actions.shown ? 1 : 0
+                enabled: actions.shown
 
                 Button {
+                    id: openButton
+
                     objectName: "recordingRowOpen"
                     tiny: true
                     text: qsTr("Open")
@@ -286,6 +292,8 @@ Dialog {
                 }
 
                 Button {
+                    id: showButton
+
                     objectName: "recordingRowShow"
                     tiny: true
                     tone: "ghost"

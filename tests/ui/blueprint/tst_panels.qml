@@ -1066,6 +1066,31 @@ Item {
             tryVerify(() => !results.opened)
         }
 
+        function test_R12_theResultsPanelHighlightsOneRowAtATime() {
+            mock.results = [
+                { severity: "error", code: "bp.requiredPin", node: "find", title: "找图", text: "“图片”没有接" },
+                { severity: "warning", code: "bp.maybeUncomputed", node: "flash", title: "在画面上闪一下",
+                  text: "“位置”不一定每次都会算出" }
+            ]
+            results.results = mock.results
+            results.open()
+            tryVerify(() => results.opened)
+            const first = findChild(results.contentItem, "bpResult_0")
+            const second = findChild(results.contentItem, "bpResult_1")
+            waitForItemPolished(first.parent)
+            const lit = row => Qt.colorEqual(row.children[0].color, Theme.colors.stateSelected)
+            keyClick(Qt.Key_Down)
+            verify(lit(second))
+            mouseMove(first, first.width / 2, first.height / 2)
+            verify(lit(first))
+            verify(!lit(second))
+            mouseMove(results.contentItem, -10, -10)
+            verify(lit(second))
+            verify(!lit(first))
+            results.close()
+            tryVerify(() => !results.opened)
+        }
+
         function test_theResultsPanelSaysWhenThereIsNothing() {
             results.results = []
             results.open()

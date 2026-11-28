@@ -147,11 +147,25 @@ Item {
             compare(keys.count, 0)
         }
 
+        function test_R12_theCrossShowsWhileTheFieldHasKeyboardFocus() {
+            field.keys = [{ text: "F" }]
+            const remove = findChild(field, "keyRemove")
+            other.forceActiveFocus()
+            mouseMove(root, root.width - 1, root.height - 1)
+            compare(remove.opacity, 0)
+            verify(remove.Accessible.ignored)
+            field.forceActiveFocus(Qt.TabFocusReason)
+            compare(remove.opacity, 1)
+            verify(!remove.Accessible.ignored)
+            other.forceActiveFocus()
+        }
+
         function test_theCrossRemovesABoundKeyUnlessTheFieldCannotBeCleared() {
             field.keys = [{ text: "Ctrl" }, { text: "F" }]
             verify(findChild(field, "keyCaps").visible)
             verify(!findChild(field, "keyPlaceholder").visible)
             const remove = findChild(field, "keyRemove")
+            other.forceActiveFocus()
             mouseMove(root, root.width - 1, root.height - 1)
             compare(remove.opacity, 0)
             mouseMove(field, field.width / 2, middle)

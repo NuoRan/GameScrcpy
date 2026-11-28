@@ -5,6 +5,7 @@ import QtQuick
 QtObject {
     property string location: ""
     property url locationUrl: ""
+    property var exporters: []
 
     function ensureLocation() {
         return location

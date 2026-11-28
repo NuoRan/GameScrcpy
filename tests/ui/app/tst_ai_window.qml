@@ -302,6 +302,24 @@ Item {
             verify(!notice.opened)
         }
 
+        function test_R12_aConversationRowWorksFromTheKeyboard() {
+            AiChats.recent = [{ id: "a", title: "Kept", updated: new Date(), today: true },
+                              { id: "b", title: "Other", updated: new Date(), today: true }]
+            AiChats.current = "a"
+            const window = makeWindow()
+            window.requestActivate()
+            tryVerify(() => window.active)
+            const rows = test.childrenNamed(window.contentItem, "aiWindowRecentRow")
+            const other = rows.find(row => row.modelData.id === "b")
+            verify(other !== undefined)
+            const remove = findChild(other, "aiWindowRemove")
+            verify(!remove.visible)
+            other.forceActiveFocus(Qt.TabFocusReason)
+            verify(remove.visible)
+            keyClick(Qt.Key_Return)
+            compare(AiChats.calls.filter(call => call.call === "open" && call.id === "b").length, 1)
+        }
+
         function test_R12_deletingAllThatFailsInTheSettingsCardShowsTheReason() {
             AiChats.recent = [{ id: "a", title: "Kept", updated: new Date(), today: true }]
             AiChats.clearProblem = "The archive of the conversation could not be deleted"

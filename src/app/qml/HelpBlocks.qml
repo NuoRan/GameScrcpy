@@ -228,7 +228,6 @@ Column {
         property int chosen: -1
         readonly property int keyStep: Math.min(Math.max(0, stepsBlock.art.focus ?? 0), stepsBlock.items.length - 1)
         readonly property int shown: !stepsBlock.framed ? -1
-                                   : stepList.hovered >= 0 ? stepList.hovered
                                    : stepsBlock.chosen >= 0 ? stepsBlock.chosen : stepsBlock.keyStep
         readonly property real pad: Theme.space.lg
 
@@ -769,10 +768,6 @@ Column {
                     onClicked: {
                         code.copyRequested(code.modelData.text ?? "")
                         code.copied = true
-                    }
-                    onHoveredChanged: {
-                        if (!hovered)
-                            code.copied = false
                     }
                 }
             }

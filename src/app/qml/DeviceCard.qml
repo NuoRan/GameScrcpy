@@ -922,9 +922,11 @@ Card {
                 }
 
                 Checkbox {
+                    id: selectBox
+
                     objectName: "deviceSelect"
                     Layout.alignment: Qt.AlignTop
-                    visible: card.selectable || DeviceManager.batch.selecting || cardHover.hovered
+                    opacity: card.selectable || DeviceManager.batch.selecting || cardHover.hovered || selectBox.activeFocus ? 1 : 0
                     checkState: DeviceManager.batch.selected.includes(card.serial) ? Qt.Checked : Qt.Unchecked
                     Accessible.name: qsTr("Select %1").arg(card.name)
                     onToggled: on => DeviceManager.batch.setSelected(card.serial, on)
