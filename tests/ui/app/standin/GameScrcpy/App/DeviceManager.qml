@@ -114,6 +114,31 @@ QtObject {
         calls = calls.concat([{ call: "switchTransport", serial: serial, transport: transport }])
     }
 
+    property var syncCandidateList: []
+    property var syncOptionMap: ({ syncing: false, touches: true, keys: true })
+
+    function syncOptions(master) {
+        return syncOptionMap
+    }
+
+    function syncCandidates(master) {
+        return syncCandidateList
+    }
+
+    function setSyncFollowers(master, followers) {
+        calls = calls.concat([{ call: "setSyncFollowers", master: master, followers: followers }])
+        return ""
+    }
+
+    function setSyncActions(master, touches, keys) {
+        calls = calls.concat([{ call: "setSyncActions", master: master, touches: touches, keys: keys }])
+        return ""
+    }
+
+    function stopSync(master) {
+        calls = calls.concat([{ call: "stopSync", master: master }])
+    }
+
     readonly property Component rowsComponent: Component {
         SettingRows {}
     }

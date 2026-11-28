@@ -149,10 +149,12 @@ Dialog {
                     spacing: Theme.space.sm + Theme.space.xxs
 
                     Checkbox {
+                        objectName: "syncCandidateMark"
                         anchors.verticalCenter: parent.verticalCenter
                         enabled: false
                         opacity: entry.enabled ? 1 : Theme.disabledOpacity
                         checkState: entry.picked ? Qt.Checked : Qt.Unchecked
+                        Accessible.ignored: true
                     }
 
                     Text {
