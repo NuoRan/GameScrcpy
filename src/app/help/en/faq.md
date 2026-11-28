@@ -35,7 +35,7 @@ Turn off **Settings > Security and privacy > Auto Blocker** first.
 
 - Sound needs Android 11 or later.
 - On Android 11, unlock the phone before you connect.
-- Check that **Settings > Audio > Sound** is on, and that the phone is not muted on the mirror window's toolbar.
+- Check that **Sound** in **Settings > Audio** is on, and that the phone is not muted on the mirror window's toolbar.
 
 ### WiFi direct does not connect {#wifi-direct}
 
@@ -44,7 +44,7 @@ The computer and the phone must be on the same network. Some routers keep their 
 ### The picture stutters or lags {#lag}
 
 - A USB cable is the steadiest connection.
-- In **Settings > Mirroring & quality**, lower **Maximum resolution** or **Bit rate limit**.
+- In **Settings > Mirrored picture > Quality**, lower **Maximum resolution** or **Bit rate limit**.
 - **Low-latency mode** in the same place gives the least delay, with occasional tearing.
 - On a weak network, **Picture priority** set to **Picture quality** keeps the picture sharp and accepts more delay; **Low latency** keeps it current instead.
 - The status capsule and the diagnostics overlay show the frame rate and the delay.
@@ -80,13 +80,13 @@ The camera is locked. Press the camera lock key again: the key above Tab, left o
 
 ### A keyboard shortcut does nothing {#shortcut-nothing}
 
-Look in **Settings > Keyboard shortcuts**; another command may use the same keys. In a mirror window, a key that the current profile uses goes to the game first.
+Look in **Settings > Keyboard shortcuts > Any window**; another command may use the same keys. In a mirror window, a key that the current profile uses goes to the game first.
 
 ## Other {icon=settings-2} {tone=gray}
 
 ### GameScrcpy closed unexpectedly {#crashed}
 
-At the next start, GameScrcpy offers to export diagnostics; you can also do it at any time in **Settings > About > Export diagnostics…**. The zip file holds the logs, the settings, the device list and the newest crash report; serial numbers, addresses, user names, Wi‑Fi names and clipboard text are taken out. Attach the file to your problem report.
+At the next start, GameScrcpy offers to export diagnostics; you can also do it at any time in **Settings > About > Diagnostics > Export…**. The zip file holds the logs, the settings, the device list and the newest crash report; serial numbers, addresses, user names, Wi‑Fi names and clipboard text are taken out. Attach the file to your problem report.
 
 ### An extension causes trouble {#extension-trouble}
 

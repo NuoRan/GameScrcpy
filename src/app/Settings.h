@@ -16,6 +16,23 @@ namespace gs::app::settings {
 
 enum class Page : std::uint8_t { None, General, Video, Audio, Input, Appearance, Advanced, Ai, Assistant };
 
+enum class Group : std::uint8_t {
+    None,
+    Video,
+    Window,
+    Audio,
+    Input,
+    Shortcuts,
+    Phone,
+    Recording,
+    Ai,
+    Mcp,
+    Appearance,
+    Startup,
+    Extensions,
+    About
+};
+
 enum class Scope : std::uint8_t { Global, Device };
 
 struct Facets {
@@ -23,6 +40,7 @@ struct Facets {
     std::string_view description;
     std::string_view keywords;
     Scope scope = Scope::Global;
+    Group group = Group::None;
     bool live = false;
 };
 
@@ -140,7 +158,8 @@ struct Connections {
                   {.title = GS_TRANSLATE_NOOP("Settings", "Connect to the last phone when GameScrcpy starts"),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "auto automatic connect startup launch last phone "
                                                              "remember reconnect"),
-                   .live = true});
+                   .live = true,
+                   .group = Group::Startup});
         v.text("lastPhone", m.lastPhone, kMaxPhoneIdentityLength);
     }
 
@@ -414,24 +433,28 @@ struct Display {
         v.boolean("cameraGlow", m.cameraGlow,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Glow while the camera is locked"),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "camera lock glow edge border outline orange frame"),
+                   .group = Group::Window,
                    .live = true});
         v.boolean("screenOffWhileMirroring", m.screenOffWhileMirroring,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Turn the phone's screen off while mirroring"),
                    .description = GS_TRANSLATE_NOOP("Settings", "The picture, touches and keys keep working."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "screen off dark sleep power saving turn off while "
                                                              "mirroring"),
-                   .scope = Scope::Device});
+                   .scope = Scope::Device,
+                   .group = Group::Phone});
         v.boolean("wakeOnConnect", m.wakeOnConnect,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Turn the screen on when connecting"),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "wake screen on light up unlock connect start power on"),
-                   .scope = Scope::Device});
+                   .scope = Scope::Device,
+                   .group = Group::Phone});
         v.boolean("stayAwake", m.stayAwake,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Keep the phone awake while mirroring"),
                    .description = GS_TRANSLATE_NOOP("Settings", "Only while the phone is charging, so long sessions "
                                                                 "and tasks are not frozen by the screen turning off."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "stay awake keep awake screen on sleep long session "
                                                              "charging idle afk"),
-                   .scope = Scope::Device});
+                   .scope = Scope::Device,
+                   .group = Group::Phone});
         v.boolean("showTouches", m.showTouches,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Show touches on the phone"),
                    .description = GS_TRANSLATE_NOOP("Settings", "The phone draws a dot wherever it is touched; the "
@@ -439,16 +462,19 @@ struct Display {
                    .keywords = GS_TRANSLATE_NOOP("Settings", "show touches touch dots circles pointer tap display "
                                                              "recording tutorial"),
                    .scope = Scope::Device,
+                   .group = Group::Phone,
                    .live = true});
         v.choice("closeWhileEditing", m.closeWhileEditing, kEditingCloseNames,
                  {.title = GS_TRANSLATE_NOOP("Settings", "Closing while editing keys"),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "close window edit editing key mapping exit leave ask "
                                                             "remember"),
+                  .group = Group::Window,
                   .live = true});
         v.text("widgets", m.widgets, kMaxWidgetsLength,
                {.title = GS_TRANSLATE_NOOP("Settings", "Toolbar widgets"),
                 .description = GS_TRANSLATE_NOOP("Settings", "Which widgets the mirror window's toolbar shows, in order."),
                 .keywords = GS_TRANSLATE_NOOP("Settings", "toolbar widgets buttons capsule customize order more"),
+                .group = Group::Window,
                 .live = true});
     }
 
@@ -567,19 +593,23 @@ struct Keymap {
         v.boolean("hints", m.hints,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Show key hints"),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "keymap overlay labels keys show"),
+                   .group = Group::Window,
                    .live = true});
         v.integer("hintOpacity", m.hintOpacity, 10, 100,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Opacity"),
                    .description = GS_TRANSLATE_NOOP("Settings", "After the hints fade."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "keymap hint transparency opacity fade"),
+                   .group = Group::Window,
                    .live = true});
         v.boolean("hintIntro", m.hintIntro,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Show in full when the profile changes"),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "keymap hint fade start"),
+                   .group = Group::Window,
                    .live = true});
         v.integer("hintIntroMs", m.hintIntroMs, 500, 10'000,
                   {.title = GS_TRANSLATE_NOOP("Settings", "How long to show in full"),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "keymap hint fade duration seconds"),
+                   .group = Group::Window,
                    .live = true});
     }
 
@@ -1172,10 +1202,10 @@ struct Assistant {
                   .keywords = GS_TRANSLATE_NOOP("Settings", "ai assistant llm chat model service openai anthropic "
                                                             "claude deepseek qwen kimi ollama api key"),
                   .live = true});
-        v.object("openai", m.openai, Page::Assistant);
-        v.object("anthropic", m.anthropic, Page::Assistant);
-        v.object("openaiResponses", m.openaiResponses, Page::Assistant);
-        v.object("extension", m.extension, Page::Assistant);
+        v.object("openai", m.openai, Page::Assistant, Group::Ai);
+        v.object("anthropic", m.anthropic, Page::Assistant, Group::Ai);
+        v.object("openaiResponses", m.openaiResponses, Page::Assistant, Group::Ai);
+        v.object("extension", m.extension, Page::Assistant, Group::Ai);
         v.boolean("explain", m.explain,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Explain what is sent"),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "ai assistant privacy data sent disclosure"),
@@ -1327,24 +1357,24 @@ struct Settings {
     {
         v.constantText("format", kFormat);
         v.constantInteger("version", kVersion);
-        v.object("general", m.general, Page::Appearance);
-        v.object("tray", m.tray, Page::General);
-        v.object("connections", m.connections, Page::General);
-        v.object("updates", m.updates, Page::General);
-        v.object("appearance", m.appearance, Page::Appearance);
-        v.object("video", m.video, Page::Video);
-        v.object("independentDisplay", m.independentDisplay, Page::Video);
-        v.object("display", m.display, Page::Video);
-        v.object("audio", m.audio, Page::Audio);
-        v.object("speech", m.speech, Page::Audio);
-        v.object("keymap", m.keymap, Page::Input);
-        v.object("touch", m.touch, Page::Input);
-        v.object("picture", m.picture, Page::Input);
-        v.object("capture", m.capture, Page::Video);
-        v.object("screenshots", m.screenshots, Page::Video);
-        v.object("taskHistory", m.taskRecords, Page::Video);
-        v.object("files", m.files, Page::General);
-        v.object("companion", m.companion, Page::Input);
+        v.object("general", m.general, Page::Appearance, Group::Appearance);
+        v.object("tray", m.tray, Page::General, Group::Startup);
+        v.object("connections", m.connections, Page::General, Group::Phone);
+        v.object("updates", m.updates, Page::General, Group::Startup);
+        v.object("appearance", m.appearance, Page::Appearance, Group::Appearance);
+        v.object("video", m.video, Page::Video, Group::Video);
+        v.object("independentDisplay", m.independentDisplay, Page::Video, Group::Video);
+        v.object("display", m.display, Page::Video, Group::Window);
+        v.object("audio", m.audio, Page::Audio, Group::Audio);
+        v.object("speech", m.speech, Page::Audio, Group::Audio);
+        v.object("keymap", m.keymap, Page::Input, Group::Input);
+        v.object("touch", m.touch, Page::Input, Group::Input);
+        v.object("picture", m.picture, Page::Input, Group::Input);
+        v.object("capture", m.capture, Page::Video, Group::Recording);
+        v.object("screenshots", m.screenshots, Page::Video, Group::Recording);
+        v.object("taskHistory", m.taskRecords, Page::Video, Group::Recording);
+        v.object("files", m.files, Page::General, Group::Phone);
+        v.object("companion", m.companion, Page::Input, Group::Input);
         v.object("hubWindow", m.hubWindow);
         v.object("assistantWindow", m.assistantWindow);
         v.object("adbConsoleWindow", m.adbConsoleWindow);
@@ -1357,10 +1387,10 @@ struct Settings {
         v.textMap("shortcuts", m.shortcuts, kMaxCommandIdLength, kMaxKeysLength);
         v.textList("globalShortcuts", m.globalShortcuts, kMaxCommandIdLength, kMaxCommandIdLength);
         v.map("extensions", m.extensions, kMaxExtensionIdLength);
-        v.object("mcp", m.mcp, Page::Ai);
-        v.object("assistant", m.assistant, Page::Assistant);
-        v.object("notifications", m.noticeSwitches, Page::General);
-        v.object("trash", m.trash, Page::General);
+        v.object("mcp", m.mcp, Page::Ai, Group::Mcp);
+        v.object("assistant", m.assistant, Page::Assistant, Group::Ai);
+        v.object("notifications", m.noticeSwitches, Page::General, Group::Startup);
+        v.object("trash", m.trash, Page::General, Group::Startup);
     }
 
     friend bool operator==(const Settings&, const Settings&) = default;
@@ -1373,6 +1403,7 @@ using Value = std::variant<bool, std::int64_t, std::string>;
 struct Entry {
     std::string path;
     Page page = Page::None;
+    Group group = Group::None;
     Kind kind = Kind::Boolean;
     Facets facets;
     std::vector<std::string_view> choices;
@@ -1386,6 +1417,14 @@ struct Entry {
 [[nodiscard]] const Entry* findSetting(std::string_view path);
 [[nodiscard]] std::optional<Value> valueOf(const Settings& settings, std::string_view path);
 [[nodiscard]] bool assign(Settings& settings, std::string_view path, const Value& value);
+
+inline constexpr std::array<Group, 13> kGroups{Group::Video,      Group::Window,    Group::Audio,    Group::Input,
+                                               Group::Shortcuts,  Group::Phone,     Group::Recording,
+                                               Group::Ai,         Group::Mcp,       Group::Appearance,
+                                               Group::Startup,    Group::Extensions, Group::About};
+
+[[nodiscard]] std::string_view groupName(Group group) noexcept;
+[[nodiscard]] std::string_view groupTitle(Group group) noexcept;
 
 inline constexpr std::string_view kDevicesFormat = "gamescrcpy.devices";
 inline constexpr int kDevicesVersion = 1;

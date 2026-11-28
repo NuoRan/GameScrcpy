@@ -19,11 +19,11 @@ While key mapping is on, the keys of the profile in use play the game instead. S
 
 ## Show the toolbar
 
-By default the toolbar is pinned in a bar above the picture, with the phone, profile and frame rate on its right. You can change this in **Settings > Mirroring & quality > Display > Toolbar**:
+By default the toolbar is pinned in a bar above the picture, with the phone, profile and frame rate on its right. You can change this in **Settings > Mirror window > Window > Toolbar**:
 
 - :pin: **Pinned above the picture**: the default. The pin at the right end of the toolbar unpins it.
 - :mouse-pointer-click: **Rest the pointer at the top**: the toolbar appears when the pointer rests at the top of the window, or when you touch the grip there.
-- :keyboard: **Shortcut only**: the toolbar appears only with the key of **Show or hide the toolbar**. This command has no key until you give it one in **Settings > Keyboard shortcuts**.
+- :keyboard: **Shortcut only**: the toolbar appears only with the key of **Show or hide the toolbar**. This command has no key until you give it one in **Settings > Keyboard shortcuts > Any window**.
 
 ## What the toolbar does
 
@@ -53,7 +53,7 @@ The capsule in the bottom right corner shows the frame rate, the delay and the c
 
 ## Key hints
 
-While key mapping is on, key hints show on the picture which key does what. When a profile opens, they show in full for a few seconds, then fade. Turn them off or change their opacity in **Key mapping options**, or in **Settings > Input & key mapping**. To see them all in full only while you hold a key, place the example component **Show all key hints while held** in the key editor.
+While key mapping is on, key hints show on the picture which key does what. When a profile opens, they show in full for a few seconds, then fade. Turn them off or change their opacity in **Key mapping options**, or in **Settings > Mirror window > On the picture**. To see them all in full only while you hold a key, place the example component **Show all key hints while held** in the key editor.
 
 ## Lock the camera
 
@@ -63,7 +63,7 @@ In shooting and action games, a profile with a **View** key turns the camera wit
 
 The camera lock key is the key above Tab, left of the 1 key. When the profile sets another key, that one counts; you can change it in the profile's **View** key.
 
-While the camera is locked, the edges of the window glow so you can tell; turn off **Glow while the camera is locked** in **Settings > Mirroring & quality > Display** if you do not want it. The pointer cannot leave the window while the camera is locked.
+While the camera is locked, the edges of the window glow so you can tell; turn off **Glow while the camera is locked** in **Settings > Mirror window > On the picture** if you do not want it. The pointer cannot leave the window while the camera is locked.
 
 ## Type into the phone
 
@@ -87,8 +87,8 @@ Choose **More > Measure the real latency**. While it runs, the phone shows a dot
 
 On the **Devices** page, **More > Apps** on a mirrored phone lists its apps and games. Start one on the phone or, where the phone supports it, on an independent display: it opens in its own window and the phone's screen is not affected.
 
-To fill your computer screen in full screen without stretching, choose **Match the computer screen** under **Settings > Mirroring & quality > Independent display resolution**, then start the game on an independent display. Some apps do not run on an independent display.
+To fill your computer screen in full screen without stretching, choose **Match the computer screen** under **Settings > Mirrored picture > Independent displays**, then start the game on an independent display. Some apps do not run on an independent display.
 
 ## Closing
 
-Closing the mirror window ends mirroring for that phone. While you edit the key mapping, the close button asks in the middle of the window whether to **Leave editing** (which saves, like **Done**, and keeps the window open) or **Close the mirror window**; tick **Don't ask again** and it stops asking, and you can change it back under **Closing while editing keys** in **Settings > Mirroring & quality > Display**. If you choose to close with changes that are not saved, GameScrcpy asks about saving first.
+Closing the mirror window ends mirroring for that phone. While you edit the key mapping, the close button asks in the middle of the window whether to **Leave editing** (which saves, like **Done**, and keeps the window open) or **Close the mirror window**; tick **Don't ask again** and it stops asking, and you can change it back under **Closing while editing keys** in **Settings > Mirror window > Window**. If you choose to close with changes that are not saved, GameScrcpy asks about saving first.

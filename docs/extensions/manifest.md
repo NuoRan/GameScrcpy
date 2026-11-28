@@ -174,7 +174,7 @@ GameScrcpy 载入扩展时对照上表检查 `requires`：不满足的扩展不�
 "updates": { "index": "https://example.com/gamescrcpy/index.json" }
 ```
 
-`index` 是更新列表的地址：`https://` 开头、有主机名、不带用户名、只用可打印的 ASCII 字符，最长 2048 个字符，否则报 `url-invalid`。GameScrcpy 只在用户打开了设置 › 通用的“检查扩展更新”（启动时每天最多一次）或在扩展页点“检查更新”时去取它，请求里不带扩展的 id。列表的格式和发布的做法见[打包与发布](publishing.md#更新列表)。
+`index` 是更新列表的地址：`https://` 开头、有主机名、不带用户名、只用可打印的 ASCII 字符，最长 2048 个字符，否则报 `url-invalid`。GameScrcpy 只在用户打开了设置 › 启动与托盘的“检查扩展更新”（启动时每天最多一次）或在扩展页点“检查更新”时去取它，请求里不带扩展的 id。列表的格式和发布的做法见[打包与发布](publishing.md#更新列表)。
 
 ## `contributes`
 
@@ -400,7 +400,7 @@ GameScrcpy 载入扩展时对照上表检查 `requires`：不满足的扩展不�
 | 字段 | 规则 |
 |:--|:--|
 | `locale` | 必填，语言代码，可以带地区，如 `ja`、`zh_TW`；`en` 与 `zh_CN` 是 GameScrcpy 自带的，不能用 |
-| `name` | 必填，最长 40 个字符，用这种语言写的语言名，出现在设置 › 通用的“界面语言”里 |
+| `name` | 必填，最长 40 个字符，用这种语言写的语言名，出现在设置 › 外观的“界面语言”里 |
 | `translations` | 必填，包里编好的 Qt 译文（`.qm`，最大 16 MiB）。GameScrcpy 和 `gs pack` 不编译 `.ts`，写 `.ts` 会报 `locale-invalid` |
 | `help` | 包里的一个文件夹，放这种语言的帮助文章（里面至少有一个 `.md`） |
 

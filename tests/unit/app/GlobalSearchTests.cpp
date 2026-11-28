@@ -281,7 +281,7 @@ TEST_CASE("R12: a disabled command is listed as unavailable and does nothing whe
     CHECK(host.calls.isEmpty());
 }
 
-TEST_CASE("R12: a setting result names its category and the key that opens and highlights the row")
+TEST_CASE("R12: a setting result names the group it sits in on the settings page")
 {
     const Application app;
     gs::app::SettingsCatalog catalog;
@@ -294,7 +294,7 @@ TEST_CASE("R12: a setting result names its category and the key that opens and h
     CHECK(search.data(search.index(row), GlobalSearch::KindRole).toString() == QStringLiteral("setting"));
     CHECK(search.data(search.index(row), GlobalSearch::PageRole).toString() == QStringLiteral("video"));
     CHECK(search.data(search.index(row), GlobalSearch::SubtitleRole).toString() ==
-          QStringLiteral("Mirroring & quality"));
+          QStringLiteral("Mirrored picture"));
     CHECK(search.data(search.index(row), GlobalSearch::TitleRole).toString() ==
           QStringLiteral("Frame rate limit"));
 
@@ -303,6 +303,116 @@ TEST_CASE("R12: a setting result names its category and the key that opens and h
                      [&asked](const QString& page, const QString& key) { asked.append(page + u'/' + key); });
     CHECK(search.activate(row));
     CHECK(asked == QStringList{QStringLiteral("video/video.maxFps")});
+}
+
+TEST_CASE("R12: the start-at-logon row is registered as a setting of its own that every search finds")
+{
+    const Application app;
+    gs::app::SettingsCatalog catalog;
+
+    const QVariantMap entry = catalog.entries().value(QStringLiteral("startup.startAtLogon")).toMap();
+    REQUIRE_FALSE(entry.isEmpty());
+    CHECK(entry.value(QStringLiteral("title")).toString() ==
+          QStringLiteral("Start GameScrcpy when you sign in to Windows"));
+    CHECK(entry.value(QStringLiteral("page")).toString() == QStringLiteral("general"));
+    CHECK(entry.value(QStringLiteral("group")).toString() == QStringLiteral("startup"));
+    CHECK_FALSE(entry.value(QStringLiteral("perDevice")).toBool());
+
+    catalog.setQuery(QStringLiteral("logon"));
+    CHECK(catalog.hits().value(QStringLiteral("startup.startAtLogon")).toBool());
+    CHECK(catalog.pageHits().value(QStringLiteral("general")).toInt() >= 1);
+    CHECK(catalog.groupHits().value(QStringLiteral("startup")).toInt() >= 1);
+
+    catalog.setQuery(QStringLiteral("sign in"));
+    CHECK(catalog.hits().value(QStringLiteral("startup.startAtLogon")).toBool());
+    catalog.setQuery(QStringLiteral("notification area"));
+    CHECK(catalog.hits().value(QStringLiteral("startup.startAtLogon")).toBool());
+
+    catalog.enterDevice(QStringLiteral("aid:1"), QStringLiteral("Pixel 8"));
+    catalog.setQuery(QStringLiteral("logon"));
+    CHECK_FALSE(catalog.hits().contains(QStringLiteral("startup.startAtLogon")));
+    catalog.enterGlobal();
+    catalog.setQuery(QStringLiteral("logon"));
+    CHECK(catalog.hits().value(QStringLiteral("startup.startAtLogon")).toBool());
+}
+
+TEST_CASE("R12: the start-at-logon setting is a result of the global search and opens its row in the settings page")
+{
+    const Application app;
+    gs::app::SettingsCatalog catalog;
+    GlobalSearch search;
+    search.useCatalog(&catalog);
+    search.setGroupLimit(50);
+
+    search.setQuery(QStringLiteral("logon"));
+    const int row = rowOfKey(search, QStringLiteral("startup.startAtLogon"));
+    REQUIRE(row >= 0);
+    CHECK(search.data(search.index(row), GlobalSearch::KindRole).toString() == QStringLiteral("setting"));
+    CHECK(search.data(search.index(row), GlobalSearch::PageRole).toString() == QStringLiteral("general"));
+    CHECK(search.data(search.index(row), GlobalSearch::SubtitleRole).toString() ==
+          QStringLiteral("Startup and tray"));
+    CHECK(search.data(search.index(row), GlobalSearch::TitleRole).toString() ==
+          QStringLiteral("Start GameScrcpy when you sign in to Windows"));
+
+    QStringList asked;
+    QObject::connect(&search, &GlobalSearch::settingRequested, &search,
+                     [&asked](const QString& page, const QString& key) { asked.append(page + u'/' + key); });
+    CHECK(search.activate(row));
+    CHECK(asked == QStringList{QStringLiteral("general/startup.startAtLogon")});
+}
+
+TEST_CASE("R12: every setting result names the group its row sits in, and the groups are listed once")
+{
+    const Application app;
+    gs::app::SettingsCatalog catalog;
+
+    const auto subtitleOf = [&catalog](const QString& query, const QString& key) {
+        GlobalSearch search;
+        search.useCatalog(&catalog);
+        search.setQuery(query);
+        const int row = rowOfKey(search, key);
+        return row < 0 ? QString() : search.data(search.index(row), GlobalSearch::SubtitleRole).toString();
+    };
+
+    const auto says = [&subtitleOf](const QString& key, const QString& expected) {
+        INFO(key.toStdString());
+        CHECK(subtitleOf(key, key) == expected);
+    };
+    says(QStringLiteral("video.maxFps"), QStringLiteral("Mirrored picture"));
+    says(QStringLiteral("video.maxSize"), QStringLiteral("Mirrored picture"));
+    says(QStringLiteral("display.titleBar"), QStringLiteral("Mirror window"));
+    says(QStringLiteral("keymap.hints"), QStringLiteral("Mirror window"));
+    says(QStringLiteral("capture.folder"), QStringLiteral("Recording and screenshots"));
+    says(QStringLiteral("general.language"), QStringLiteral("Appearance"));
+    says(QStringLiteral("mcp.enabled"), QStringLiteral("MCP connection"));
+    says(QStringLiteral("audio.bitrateKbps"), QStringLiteral("Audio"));
+    says(QStringLiteral("touch.method"), QStringLiteral("Keys and controls"));
+    says(QStringLiteral("connections.autoConnectLast"), QStringLiteral("Startup and tray"));
+
+    const QVariantList groups = catalog.groups();
+    REQUIRE(groups.size() == 13);
+    QStringList names;
+    for (const QVariant& group : groups) {
+        const QVariantMap map = group.toMap();
+        names.append(map.value(QStringLiteral("name")).toString());
+        CHECK_FALSE(map.value(QStringLiteral("title")).toString().isEmpty());
+    }
+    CHECK(names == QStringList{QStringLiteral("video"), QStringLiteral("window"), QStringLiteral("audio"),
+                               QStringLiteral("input"), QStringLiteral("shortcuts"), QStringLiteral("phone"),
+                               QStringLiteral("recording"), QStringLiteral("ai"), QStringLiteral("mcp"),
+                               QStringLiteral("appearance"), QStringLiteral("startup"), QStringLiteral("extensions"),
+                               QStringLiteral("about")});
+    CHECK(groups.value(0).toMap().value(QStringLiteral("title")).toString() == QStringLiteral("Mirrored picture"));
+    CHECK(groups.value(10).toMap().value(QStringLiteral("title")).toString() == QStringLiteral("Startup and tray"));
+
+    for (const auto& info : gs::app::settingInfos()) {
+        INFO(info.path.toStdString());
+        CHECK_FALSE(info.group.isEmpty());
+    }
+    for (const auto& entry : catalog.searchable()) {
+        INFO(entry.path.toStdString());
+        CHECK(entry.group != gs::app::settings::Group::None);
+    }
 }
 
 TEST_CASE("R12: the keyboard shortcut rows of the settings page are searchable too")

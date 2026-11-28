@@ -7,7 +7,7 @@ Thank you for helping! This guide covers reporting problems, setting up a develo
 ## Reporting problems and ideas
 
 - Search the [Issues](https://github.com/NuoRan/GameScrcpy/issues) first.
-- Use the bug report template: give the version, the Windows version, the phone model and Android version, the connection and the steps to reproduce, and attach the file made by "Settings > About > Export diagnostics".
+- Use the bug report template: give the version, the Windows version, the phone model and Android version, the connection and the steps to reproduce, and attach the file made by "Settings > About > Diagnostics > Export…".
 - Do not open public issues for security problems; report them privately as described in [SECURITY.md](SECURITY.md).
 
 ## Sending changes

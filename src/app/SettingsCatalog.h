@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Settings.h"
+
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -15,6 +17,7 @@ namespace gs::app {
 struct SettingInfo {
     QString path;
     QString section;
+    QString group;
     QString title;
     QString description;
     QString kind;
@@ -28,13 +31,16 @@ struct SettingInfo {
 struct SettingSearchEntry {
     QString path;
     QString page;
+    settings::Group group = settings::Group::None;
     bool perDevice = false;
     QStringList texts;
 };
 
 [[nodiscard]] std::vector<SettingInfo> settingInfos();
 
-[[nodiscard]] QString settingPageTitle(const QString& page);
+[[nodiscard]] QString settingGroupTitle(settings::Group group);
+
+[[nodiscard]] QVariantList settingGroups();
 
 class SettingsCatalog : public QObject
 {
@@ -42,6 +48,7 @@ class SettingsCatalog : public QObject
     QML_ELEMENT
     QML_SINGLETON
     Q_PROPERTY(QVariantMap entries READ entries NOTIFY entriesChanged FINAL)
+    Q_PROPERTY(QVariantList groups READ groups NOTIFY entriesChanged FINAL)
     Q_PROPERTY(QVariantList extensionGroups READ extensionGroups NOTIFY entriesChanged FINAL)
     Q_PROPERTY(QStringList perDevicePages READ perDevicePages NOTIFY entriesChanged FINAL)
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged FINAL)
@@ -52,6 +59,7 @@ class SettingsCatalog : public QObject
     Q_PROPERTY(QString device READ device NOTIFY scopeChanged FINAL)
     Q_PROPERTY(QVariantMap hits READ hits NOTIFY filterChanged FINAL)
     Q_PROPERTY(QVariantMap pageHits READ pageHits NOTIFY filterChanged FINAL)
+    Q_PROPERTY(QVariantMap groupHits READ groupHits NOTIFY filterChanged FINAL)
     Q_PROPERTY(int hitCount READ hitCount NOTIFY filterChanged FINAL)
     Q_PROPERTY(QVariantMap pageOverrides READ pageOverrides NOTIFY overridesChanged FINAL)
     Q_PROPERTY(QVariantMap invalidOverrides READ invalidOverrides NOTIFY overridesChanged FINAL)
@@ -60,6 +68,7 @@ public:
     explicit SettingsCatalog(QObject* parent = nullptr);
 
     [[nodiscard]] QVariantMap entries() const;
+    [[nodiscard]] QVariantList groups() const;
     [[nodiscard]] QVariantList extensionGroups() const;
     [[nodiscard]] QStringList perDevicePages() const;
     [[nodiscard]] QString query() const;
@@ -71,6 +80,7 @@ public:
     [[nodiscard]] QString device() const;
     [[nodiscard]] QVariantMap hits() const;
     [[nodiscard]] QVariantMap pageHits() const;
+    [[nodiscard]] QVariantMap groupHits() const;
     [[nodiscard]] int hitCount() const;
     [[nodiscard]] QVariantMap pageOverrides() const;
     [[nodiscard]] QVariantMap invalidOverrides() const;
@@ -92,6 +102,7 @@ signals:
 
 private:
     void rebuild();
+    void addStartAtLogon();
     void addExtensionSettings();
     void refilter();
     void recount();
@@ -99,6 +110,7 @@ private:
 
     std::vector<SettingSearchEntry> m_searchable;
     QVariantMap m_entries;
+    QVariantList m_groups;
     QVariantList m_extensionGroups;
     QStringList m_perDevicePages;
     QString m_query;
@@ -107,6 +119,7 @@ private:
     bool m_scoped = false;
     QVariantMap m_hits;
     QVariantMap m_pageHits;
+    QVariantMap m_groupHits;
     QVariantMap m_pageOverrides;
     QVariantMap m_invalidOverrides;
 };

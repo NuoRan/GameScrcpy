@@ -174,7 +174,7 @@ The keys are extension ids and the values version ranges, or `{ "version": range
 "updates": { "index": "https://example.com/gamescrcpy/index.json" }
 ```
 
-`index` is the address of the update list: `https://` with a host, without a user name, in printable ASCII, at most 2048 characters; anything else is `url-invalid`. GameScrcpy fetches it only when the user turned on "Check extensions for updates" in Settings › General (at most once a day, when it starts) or chooses "Check for updates" on the Extensions page, and the request does not carry the extension's id. The format of the list and how to publish it are in [Packing and publishing](publishing.en.md#update-lists).
+`index` is the address of the update list: `https://` with a host, without a user name, in printable ASCII, at most 2048 characters; anything else is `url-invalid`. GameScrcpy fetches it only when the user turned on "Check extensions for updates" in Settings › Startup and tray (at most once a day, when it starts) or chooses "Check for updates" on the Extensions page, and the request does not carry the extension's id. The format of the list and how to publish it are in [Packing and publishing](publishing.en.md#update-lists).
 
 ## `contributes`
 
@@ -400,7 +400,7 @@ The `params` of attachments and behaviors are what the user sets in the key mapp
 | Field | Rule |
 |:--|:--|
 | `locale` | Required, a language code with an optional region, such as `ja` or `zh_TW`; `en` and `zh_CN` come with GameScrcpy and cannot be used |
-| `name` | Required, at most 40 characters: the language's name in that language, listed under "Interface language" in Settings › General |
+| `name` | Required, at most 40 characters: the language's name in that language, listed under "Interface language" in Settings › Appearance |
 | `translations` | Required, a compiled Qt translation (`.qm`, at most 16 MiB) in the package. GameScrcpy and `gs pack` do not compile `.ts` files; a `.ts` here is `locale-invalid` |
 | `help` | A folder in the package with help articles in that language (at least one `.md`) |
 

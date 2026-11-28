@@ -99,6 +99,7 @@ std::vector<SettingInfo> settingInfos()
         const settings::Page page = entry.page == settings::Page::Assistant ? settings::Page::Ai : entry.page;
         infos.push_back(SettingInfo{.path = toQString(entry.path),
                                     .section = toQString(kPageNames[static_cast<std::size_t>(page)]),
+                                    .group = toQString(settings::groupName(entry.group)),
                                     .title = translated(entry.facets.title),
                                     .description = translated(entry.facets.description),
                                     .kind = toQString(kKindNames[static_cast<std::size_t>(entry.kind)]),
@@ -111,27 +112,19 @@ std::vector<SettingInfo> settingInfos()
     return infos;
 }
 
-QString settingPageTitle(const QString& page)
+QString settingGroupTitle(settings::Group group)
 {
-    if (page == QStringLiteral("shortcuts")) {
-        return QCoreApplication::translate("SettingsCatalog", "Keyboard shortcuts");
+    return QCoreApplication::translate("SettingsPage", std::string(settings::groupTitle(group)).c_str());
+}
+
+QVariantList settingGroups()
+{
+    QVariantList groups;
+    for (const settings::Group each : settings::kGroups) {
+        groups.append(QVariantMap{{QStringLiteral("name"), toQString(settings::groupName(each))},
+                                  {QStringLiteral("title"), settingGroupTitle(each)}});
     }
-    struct PageTitle {
-        const char* name;
-        const char* title;
-    };
-    static constexpr PageTitle kTitles[] = {
-        {"general", "General"},           {"video", "Mirroring & quality"},
-        {"audio", "Audio"},               {"input", "Input & key mapping"},
-        {"appearance", "Appearance"},     {"ai", "AI"},
-        {"assistant", "AI"},              {"extensions", "Extensions"},
-    };
-    for (const PageTitle& entry : kTitles) {
-        if (page == QString::fromLatin1(entry.name)) {
-            return QCoreApplication::translate("SettingsPage", entry.title);
-        }
-    }
-    return {};
+    return groups;
 }
 
 SettingsCatalog::SettingsCatalog(QObject* parent)
@@ -216,9 +209,11 @@ void SettingsCatalog::rebuild()
     m_entries.clear();
     m_searchable.clear();
     m_perDevicePages.clear();
+    m_groups = settingGroups();
     for (const settings::Entry& entry : settings::catalog()) {
         const QString path = toQString(entry.path);
         const QString page = toQString(kPageNames[static_cast<std::size_t>(entry.page)]);
+        const QString group = toQString(settings::groupName(entry.group));
         const QString title = translated(entry.facets.title);
         const QString description = translated(entry.facets.description);
         const bool perDevice = entry.facets.scope == settings::Scope::Device;
@@ -230,6 +225,7 @@ void SettingsCatalog::rebuild()
                                    {QStringLiteral("title"), title},
                                    {QStringLiteral("description"), description},
                                    {QStringLiteral("page"), page},
+                                   {QStringLiteral("group"), group},
                                    {QStringLiteral("kind"), toQString(kKindNames[static_cast<std::size_t>(entry.kind)])},
                                    {QStringLiteral("choices"), choices},
                                    {QStringLiteral("minimum"), static_cast<qint64>(entry.min)},
@@ -241,6 +237,7 @@ void SettingsCatalog::rebuild()
                                });
         m_searchable.push_back({path,
                                 page,
+                                entry.group,
                                 perDevice,
                                 {title, description, translated(entry.facets.keywords), toQString(entry.facets.title),
                                  toQString(entry.facets.description), toQString(entry.facets.keywords)}});
@@ -254,6 +251,7 @@ void SettingsCatalog::rebuild()
         const char* sectionKeywords = QT_TRANSLATE_NOOP("SettingsCatalog", "shortcut hotkey keys key binding");
         m_searchable.push_back({page,
                                 page,
+                                settings::Group::Shortcuts,
                                 false,
                                 {QCoreApplication::translate("SettingsCatalog", sectionTitle),
                                  QCoreApplication::translate("SettingsCatalog", sectionKeywords),
@@ -261,13 +259,42 @@ void SettingsCatalog::rebuild()
         for (const Command& command : commands->table().all()) {
             m_searchable.push_back({page + u'.' + command.id,
                                     page,
+                                    settings::Group::Shortcuts,
                                     false,
                                     {QCoreApplication::translate("Commands", command.title),
                                      QCoreApplication::translate("Commands", command.keywords),
                                      QString::fromUtf8(command.title), QString::fromUtf8(command.keywords)}});
         }
     }
+    addStartAtLogon();
     addExtensionSettings();
+}
+
+void SettingsCatalog::addStartAtLogon()
+{
+    const QString page = QStringLiteral("general");
+    const QString path = QStringLiteral("startup.startAtLogon");
+    const char* title = QT_TRANSLATE_NOOP("SettingsPage", "Start GameScrcpy when you sign in to Windows");
+    const char* description = QT_TRANSLATE_NOOP(
+        "SettingsPage", "Opens in the notification area, without the main window. Windows keeps this entry; "
+                        "GameScrcpy only follows it when the program folder moves.");
+    const char* keywords = QT_TRANSLATE_NOOP("SettingsCatalog", "startup sign in logon login boot autostart "
+                                                                 "automatically tray notification area launch");
+    m_entries.insert(path, QVariantMap{{QStringLiteral("title"), QCoreApplication::translate("SettingsPage", title)},
+                                       {QStringLiteral("description"),
+                                        QCoreApplication::translate("SettingsPage", description)},
+                                       {QStringLiteral("page"), page},
+                                       {QStringLiteral("group"),
+                                        toQString(settings::groupName(settings::Group::Startup))},
+                                       {QStringLiteral("perDevice"), false}});
+    m_searchable.push_back({path,
+                            page,
+                            settings::Group::Startup,
+                            false,
+                            {QCoreApplication::translate("SettingsPage", title),
+                             QCoreApplication::translate("SettingsPage", description),
+                             QCoreApplication::translate("SettingsCatalog", keywords), QString::fromUtf8(title),
+                             QString::fromUtf8(description), QString::fromUtf8(keywords)}});
 }
 
 void SettingsCatalog::addExtensionSettings()
@@ -280,6 +307,7 @@ void SettingsCatalog::addExtensionSettings()
     const AppSettings* appSettings = AppSettings::instance();
     const QString language = appSettings != nullptr ? appSettings->interfaceLanguage() : QStringLiteral("en");
     const QString page = QStringLiteral("extensions");
+    const settings::Group extensionGroup = settings::Group::Extensions;
     std::vector<QVariantMap> groups;
     for (const ext::Manifest* manifest : host->settingsManifests()) {
         const QString id = QString::fromStdString(manifest->id);
@@ -309,6 +337,7 @@ void SettingsCatalog::addExtensionSettings()
                 {QStringLiteral("title"), title},
                 {QStringLiteral("description"), description},
                 {QStringLiteral("page"), page},
+                {QStringLiteral("group"), toQString(settings::groupName(extensionGroup))},
                 {QStringLiteral("kind"), toQString(ext::kSettingTypeNames[static_cast<std::size_t>(setting.type)])},
                 {QStringLiteral("control"), control},
                 {QStringLiteral("choices"), choices},
@@ -331,6 +360,7 @@ void SettingsCatalog::addExtensionSettings()
             m_entries.insert(path, entry);
             m_searchable.push_back({path,
                                     page,
+                                    extensionGroup,
                                     perDevice,
                                     {title, description, keywords, QString::fromStdString(setting.title),
                                      QString::fromStdString(setting.description),
@@ -355,6 +385,11 @@ void SettingsCatalog::addExtensionSettings()
 QVariantMap SettingsCatalog::entries() const
 {
     return m_entries;
+}
+
+QVariantList SettingsCatalog::groups() const
+{
+    return m_groups;
 }
 
 QVariantList SettingsCatalog::extensionGroups() const
@@ -426,6 +461,11 @@ QVariantMap SettingsCatalog::hits() const
 QVariantMap SettingsCatalog::pageHits() const
 {
     return m_pageHits;
+}
+
+QVariantMap SettingsCatalog::groupHits() const
+{
+    return m_groupHits;
 }
 
 int SettingsCatalog::hitCount() const
@@ -605,11 +645,14 @@ void SettingsCatalog::refilter()
 {
     m_hits.clear();
     m_pageHits.clear();
+    m_groupHits.clear();
     if (searching()) {
         for (const SettingSearchEntry& item : m_searchable) {
             if ((!m_scoped || item.perDevice) && matchesQuery(item.texts, m_query)) {
                 m_hits.insert(item.path, true);
                 m_pageHits.insert(item.page, m_pageHits.value(item.page).toInt() + 1);
+                const QString group = toQString(settings::groupName(item.group));
+                m_groupHits.insert(group, m_groupHits.value(group).toInt() + 1);
             }
         }
     }
