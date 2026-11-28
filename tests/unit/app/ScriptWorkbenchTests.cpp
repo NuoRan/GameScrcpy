@@ -1812,7 +1812,7 @@ TEST_CASE("R12: a key file the profile already has is known as its default when 
     gs::bp::ReadResult read = gs::bp::readAsset(contentsOf(dir.filePath(path)).toStdString());
     REQUIRE(read.asset.has_value());
     gs::bp::Asset edited = *read.asset;
-    edited.graphs.front().comments.front().title = "Mine";
+    edited.graphs.front().nodes.front().x += 40;
     CHECK_FALSE(test(QString::fromStdString(gs::bp::writeAsset(edited))));
 
     CHECK_FALSE(defaultLogicTest(dir.path(), QStringLiteral("controls/fire.gsbp"), loaded.profile, *environment));

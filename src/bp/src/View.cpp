@@ -478,21 +478,6 @@ std::optional<PinRef> parsePinRef(std::string_view text)
     return PinRef{std::string(text.substr(0, colon)), std::string(text.substr(colon + 1))};
 }
 
-std::string commentTitleOf(const Comment& box, const Context& context)
-{
-    if (box.extra.is_object()) {
-        const std::string titleKey = stringMember(box.extra, "titleKey");
-        const std::string titleName = stringMember(box.extra, "titleName");
-        if (!titleKey.empty() && !titleName.empty()) {
-            const std::string pattern = knownLabel(context, titleKey);
-            if (!pattern.empty()) {
-                return fill(pattern, titleName, {});
-            }
-        }
-    }
-    return box.title;
-}
-
 }
 
 std::string wireKey(const Wire& wire)
@@ -756,7 +741,7 @@ Ordered Blueprint::graph(std::string_view page, const ViewState& state) const
                             {"y", box.y},
                             {"width", box.width},
                             {"height", box.height},
-                            {"title", commentTitleOf(box, context)},
+                            {"title", box.title},
                             {"color", box.color}});
     }
 
@@ -1362,7 +1347,7 @@ Ordered Blueprint::find(std::string_view query) const
             }
         }
         for (const Comment& box : graph.comments) {
-            add(graph, box.id, label(context, "node:comment"), commentTitleOf(box, context));
+            add(graph, box.id, label(context, "node:comment"), box.title);
         }
     }
     return list;

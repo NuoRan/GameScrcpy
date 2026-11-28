@@ -299,7 +299,6 @@ constexpr Entry kEntries[] = {
     {"color:purple", QT_TRANSLATE_NOOP("Blueprint", "Purple")},
 
     {"page:main", QT_TRANSLATE_NOOP("Blueprint", "Main")},
-    {"starter:defaultLogicTitle", QT_TRANSLATE_NOOP("Blueprint", "%1 · Default logic")},
     {"page:events", QT_TRANSLATE_NOOP("Blueprint", "Event Graph")},
     {"page:function", QT_TRANSLATE_NOOP("Blueprint", "Function")},
     {"page:machine", QT_TRANSLATE_NOOP("Blueprint", "State Machine")},

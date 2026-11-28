@@ -207,7 +207,7 @@ TEST_CASE("R12: a key file on disk says whether it is still its default logic")
     CHECK(gs::bp::keyFileIsDefault(scratch.path(), "按键/F 开火.gsbp", *context));
 
     gs::bp::Asset edited = fresh;
-    edited.graphs.front().comments.front().title = "Mine";
+    edited.graphs.front().nodes.front().x += 40;
     writeFile(scratch.path() / bp_test::utf8Path("按键/F 开火.gsbp"), gs::bp::writeAsset(edited));
     CHECK_FALSE(gs::bp::keyFileIsDefault(scratch.path(), "按键/F 开火.gsbp", *context));
 

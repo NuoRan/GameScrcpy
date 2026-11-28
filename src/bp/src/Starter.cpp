@@ -17,16 +17,6 @@ namespace {
 constexpr double kEventX = 40;
 constexpr double kActionX = 300;
 constexpr double kRowGap = 180;
-constexpr std::string_view kEnglishDefaultLogicTitle = "%1 · Default logic";
-
-std::string templateFilled(std::string_view pattern, std::string_view value)
-{
-    std::string made(pattern);
-    if (const std::size_t at = made.find("%1"); at != std::string::npos) {
-        made.replace(at, 2, value);
-    }
-    return made;
-}
 
 const ControlInfo* controlOf(const Context& environment, std::string_view id)
 {
@@ -136,19 +126,6 @@ Asset controlStarter(const Context& environment, std::string_view control)
     Graph canvas;
     canvas.id = "g1";
     canvas.kind = GraphKind::Event;
-    Comment box;
-    box.id = "c1";
-    box.x = 12;
-    box.y = 12;
-    box.width = 520;
-    box.height = events.empty() ? 96 : 56 + kRowGap * static_cast<double>(events.size() - 1);
-    const std::string displayName = info->name.empty() ? info->id : info->name;
-    box.title = templateFilled(kEnglishDefaultLogicTitle, displayName);
-    box.color = "neutral";
-    box.extra = nlohmann::json::object();
-    box.extra["titleKey"] = "starter:defaultLogicTitle";
-    box.extra["titleName"] = displayName;
-    canvas.comments.push_back(std::move(box));
     for (std::size_t index = 0; index < events.size(); ++index) {
         const std::string eventId = "n" + std::to_string(index * 2 + 1);
         const std::string actionId = "n" + std::to_string(index * 2 + 2);

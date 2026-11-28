@@ -297,37 +297,24 @@ TEST_CASE("R10: the starter writes the default graph of each kind")
     CHECK(pressed.graphs.front().nodes[2].type == "get.control");
 }
 
-TEST_CASE("R12: the default logic comment keeps an untranslated title in the file and shows it translated")
+TEST_CASE("R12: the default logic of every control shape is only its nodes, with no comment box over them")
 {
+    for (const std::string& module : {"controls/holdF.gsbp", "controls/tapG.gsbp", "controls/turboMouseLeft.gsbp",
+                                      "controls/moveWASD.gsbp", "controls/camera.gsbp"}) {
+        std::shared_ptr<Context> each = context(module);
+        const Asset made = Blueprint::starter(AssetKind::Control, *each);
+        REQUIRE(made.graphs.size() == 1);
+        CHECK(made.graphs.front().comments.empty());
+        CHECK_FALSE(made.graphs.front().nodes.empty());
+        CHECK(isControlStarter(made, *each));
+        CHECK(isControlStarter(parse(writeAsset(made)), *each));
+    }
+
     std::shared_ptr<Context> hold = context("controls/holdF.gsbp");
     const Asset plain = Blueprint::starter(AssetKind::Control, *hold);
-    REQUIRE(plain.graphs.size() == 1);
-    REQUIRE(plain.graphs.front().comments.size() == 1);
-    CHECK(plain.graphs.front().comments.front().title == "Fire · Default logic");
-    CHECK(plain.graphs.front().comments.front().extra["titleKey"] == "starter:defaultLogicTitle");
-    CHECK(plain.graphs.front().comments.front().extra["titleName"] == "Fire");
-
-    KeyLabels translated;
-    translated.texts["starter:defaultLogicTitle"] = "%1 · 默认逻辑";
-    std::shared_ptr<Context> localized = context("controls/holdF.gsbp");
-    localized->labels = &translated;
-    const nlohmann::ordered_json page =
-        Blueprint(std::make_shared<const Asset>(plain), localized).graph("g1", {});
-    REQUIRE(page["comments"].size() == 1);
-    CHECK(page["comments"][0]["title"] == "Fire · 默认逻辑");
-    CHECK(isControlStarter(plain, *localized));
-    CHECK(isControlStarter(parse(writeAsset(plain)), *localized));
-
-    Asset retitled = plain;
-    retitled.graphs.front().comments.front().title = "Mine";
-    CHECK_FALSE(isControlStarter(retitled, *localized));
-    CHECK_FALSE(isControlStarter(retitled, *hold));
-
-    const nlohmann::ordered_json found = Blueprint(std::make_shared<const Asset>(plain), localized).find("默认");
-    REQUIRE(found.size() == 1);
-    CHECK(found[0]["node"] == "c1");
-    CHECK(found[0]["text"] == "Fire · 默认逻辑");
-    CHECK(Blueprint(std::make_shared<const Asset>(plain), hold).find("默认").empty());
+    const Outcome boxed = Blueprint(std::make_shared<const Asset>(plain), hold).addComment("g1", {"n1", "n2"});
+    REQUIRE(boxed.asset != nullptr);
+    CHECK_FALSE(isControlStarter(*boxed.asset, *hold));
 }
 
 TEST_CASE("R11: the starter of each control shape is the same thing the profile does without a blueprint")
@@ -438,13 +425,14 @@ TEST_CASE("R11: a starter is recognised as unchanged, and any edit is not")
     CHECK(isControlStarter(looked, *camera));
     CHECK(writeAsset(looked) != writeAsset(made));
 
-    Asset retitled = looked;
-    retitled.graphs.front().comments.front().title = "Mine";
-    CHECK_FALSE(isControlStarter(retitled, *camera));
-
-    Asset widened = looked;
-    widened.graphs.front().comments.front().width = 900;
-    CHECK_FALSE(isControlStarter(widened, *camera));
+    Asset annotated = looked;
+    Comment note;
+    note.id = "c1";
+    note.width = 320;
+    note.height = 200;
+    note.title = "Mine";
+    annotated.graphs.front().comments.push_back(note);
+    CHECK_FALSE(isControlStarter(annotated, *camera));
 }
 
 TEST_CASE("R12: a starter made before the control field existed still counts as the default, for older files")
