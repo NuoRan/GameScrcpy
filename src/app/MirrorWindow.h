@@ -84,6 +84,7 @@ public:
     [[nodiscard]] settings::ToolbarMode toolbarMode() const noexcept { return m_toolbarMode; }
     void setTitleBarFixed(bool fixed);
     void toggleToolbar();
+    void focusToolbar();
     void setStatus(double framesPerSecond, double latencyMs, const QString& transport, const QString& problem);
     void setWatchOnly(bool on, const QString& reason);
     void setLatencyTest(const QVariantMap& state);

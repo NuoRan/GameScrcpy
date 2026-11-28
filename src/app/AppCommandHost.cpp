@@ -140,6 +140,11 @@ void AppCommandHost::toggleToolbar(const QString& serial)
     m_devices.toggleToolbar(serial);
 }
 
+void AppCommandHost::focusToolbar(const QString& serial)
+{
+    m_devices.focusToolbar(serial);
+}
+
 void AppCommandHost::setKeymap(const QString& serial, bool on)
 {
     m_devices.setKeymap(serial, on);

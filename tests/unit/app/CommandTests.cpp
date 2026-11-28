@@ -137,6 +137,10 @@ public:
     {
         calls.append(QStringLiteral("toolbar %1").arg(serial));
     }
+    void focusToolbar(const QString& serial) override
+    {
+        calls.append(QStringLiteral("focus %1").arg(serial));
+    }
     void setKeymap(const QString& serial, bool on) override
     {
         calls.append(QStringLiteral("keymap %1 %2").arg(serial).arg(on ? 1 : 0));
@@ -424,6 +428,44 @@ TEST_CASE("the toolbar command belongs to the mirror window, has no key until th
     CHECK_FALSE(commands.trigger(id, QStringLiteral("A")));
     CHECK(commands.trigger(id, QStringLiteral("B")));
     CHECK(host.calls == QStringList{QStringLiteral("toolbar B")});
+}
+
+TEST_CASE("R12: the focus toolbar command belongs to the mirror window, is on F6 by default and acts on its device")
+{
+    FakeHost host;
+    host.add(QStringLiteral("A"));
+    host.add(QStringLiteral("B")).connected = true;
+    Commands commands(host);
+    const QString id = QStringLiteral("device.focusToolbar");
+    const QKeyCombination f6(Qt::Key_F6);
+
+    const Command* focus = commands.table().find(id);
+    REQUIRE(focus != nullptr);
+    CHECK(focus->scope == CommandScope::Mirror);
+    CHECK(focus->target == gs::app::CommandTarget::Device);
+    CHECK(focus->shortcut == f6);
+    CHECK(commands.shortcutText(id) == QStringLiteral("F6"));
+    CHECK(commands.match(f6, CommandScope::Mirror) == id);
+    CHECK(commands.match(f6, CommandScope::Hub).isEmpty());
+    CHECK(commands.icon(id) == QStringLiteral("panel-top"));
+    CHECK(commands.title(id, QStringLiteral("B")) == QStringLiteral("Focus the toolbar"));
+    for (const Command& command : commands.table().all()) {
+        if (command.id != id) {
+            CHECK_MESSAGE(command.shortcut != f6, command.id.toStdString());
+        }
+    }
+
+    CHECK_FALSE(commands.isEnabled(id, QStringLiteral("A")));
+    CHECK_FALSE(commands.trigger(id, QStringLiteral("A")));
+    CHECK(commands.isEnabled(id, QStringLiteral("B")));
+    host.list.back().mini = true;
+    CHECK_FALSE(commands.isEnabled(id, QStringLiteral("B")));
+    host.list.back().mini = false;
+    host.list.back().editing = true;
+    CHECK_FALSE(commands.isEnabled(id, QStringLiteral("B")));
+    host.list.back().editing = false;
+    CHECK(commands.trigger(id, QStringLiteral("B")));
+    CHECK(host.calls == QStringList{QStringLiteral("focus B")});
 }
 
 TEST_CASE("full screen belongs to the mirror window, is on F11 by default and toggles for the device it acts on")

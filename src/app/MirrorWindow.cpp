@@ -1158,6 +1158,13 @@ void MirrorWindow::toggleToolbar()
     }
 }
 
+void MirrorWindow::focusToolbar()
+{
+    if (m_overlay != nullptr) {
+        QMetaObject::invokeMethod(m_overlay.data(), "focusToolbar");
+    }
+}
+
 void MirrorWindow::centerCursor()
 {
     const auto window = static_cast<std::uintptr_t>(winId());

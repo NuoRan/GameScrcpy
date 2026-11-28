@@ -2263,6 +2263,25 @@ void DeviceManager::toggleToolbar(const QString& serial)
     }
 }
 
+void DeviceManager::focusToolbar(const QString& serial)
+{
+    if (m_grid != nullptr && m_grid->holds(serial)) {
+        return;
+    }
+    MirrorWindow* mirror = mirrorOf(serial);
+    if (mirror == nullptr) {
+        return;
+    }
+    if (!platform::isInFront(static_cast<std::uintptr_t>(mirror->winId()))) {
+        showWindow(serial);
+        mirror = mirrorOf(serial);
+        if (mirror == nullptr) {
+            return;
+        }
+    }
+    mirror->focusToolbar();
+}
+
 void DeviceManager::setQmlEngine(QQmlEngine* engine)
 {
     m_engine = engine;
