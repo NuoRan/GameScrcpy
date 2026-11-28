@@ -151,11 +151,14 @@ Item {
             tryCompare(toolbar, "shown", true)
         }
 
-        function test_pressOnThePictureHidesTheShownToolbar() {
+        function test_R12_pressingThePictureKeepsTheShownToolbarUntilRelease() {
             showToolbar()
-            mouseClick(root, 100, 300)
+            mousePress(root, 100, 300)
             compare(picture.presses, 1)
+            verify(toolbar.shown)
+            mouseRelease(root, 100, 300)
             tryCompare(toolbar, "shown", false)
+            verify(area.cooling)
         }
 
         function test_buttonsKeepTheirClicks() {
@@ -193,16 +196,15 @@ Item {
             verify(!findChild(area, "grip").visible)
         }
 
-        function test_holdingKeepsTheToolbarFromComingBack() {
-            showToolbar()
+        function test_R12_holdingKeepsTheToolbarFromComingBack() {
             mousePress(root, 100, 300)
-            tryCompare(toolbar, "shown", false)
-            const middle = Qt.point(toolbar.x + toolbar.width / 2, toolbar.y + toolbar.height / 2)
-            mouseMove(root, middle.x, middle.y)
-            wait(quick)
+            hoverTop(100, 10)
             verify(!toolbar.shown)
-            mouseRelease(root, middle.x, middle.y)
+            wait(quick * 3)
             verify(!toolbar.shown)
+            mouseRelease(root, 100, 10)
+            verify(!toolbar.shown)
+            verify(area.cooling)
         }
     }
 }
