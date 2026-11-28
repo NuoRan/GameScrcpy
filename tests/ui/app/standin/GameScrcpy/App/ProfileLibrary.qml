@@ -4,6 +4,8 @@ import QtQuick
 
 QtObject {
     property var entries: []
+    property var names: ({})
+    property int nameLimit: 64
     property var allTemplates: []
     property var calls: []
     property var usage: ({})
@@ -23,6 +25,15 @@ QtObject {
     function remove(id) {
         calls = calls.concat([{ call: "remove", id: id }])
         return removeWorks
+    }
+
+    function duplicate(id, name) {
+        calls = calls.concat([{ call: "duplicate", id: id, name: name }])
+        return name === "" ? "" : "dup"
+    }
+
+    function nameOf(id) {
+        return names[id] ?? ""
     }
 
     function lastRenameProblem() {

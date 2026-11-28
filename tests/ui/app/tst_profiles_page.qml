@@ -39,6 +39,7 @@ Item {
             test.page = null
             DeviceManager.mirrors = []
             ProfileLibrary.removeWorks = true
+            ProfileLibrary.names = ({})
             Trash.lastProblem = ""
             Trash.lastProblemDetail = ""
             AppSettings.toursQuiet = false
@@ -194,6 +195,98 @@ Item {
             } finally {
                 TestLanguage.use("en")
             }
+        }
+
+        function test_R12_duplicatingAContributedProfileAsksForItsName() {
+            ProfileLibrary.entries = [
+                { id: "ext-racing", name: "Racing", app: "", error: "", controls: 3, readOnly: true,
+                  userEdits: 0, origin: "community", modified: new Date() }
+            ]
+            ProfileLibrary.calls = []
+            test.page = test.makePage()
+            test.page.chosen = "ext-racing"
+            const detail = findChild(test.page, "profileDetail")
+            let copy = null
+            tryVerify(() => detail.visible && (copy = findChild(test.page, "copyToMineDialog")) !== null)
+            const button = findChild(test.page, "duplicate")
+            verify(button !== null)
+            verify(button.enabled)
+            compare(button.text, "Copy to mine")
+            button.clicked()
+            tryVerify(() => copy.opened)
+            verify(copy.nameEditable)
+            compare(copy.source, "ext-racing")
+            compare(copy.sourceName, "Racing")
+            compare(ProfileLibrary.calls, [])
+            copy.confirmed("profile", "ext-racing", "My Racing")
+            compare(ProfileLibrary.calls.length, 1)
+            compare(ProfileLibrary.calls[0].call, "duplicate")
+            compare(ProfileLibrary.calls[0].id, "ext-racing")
+            compare(ProfileLibrary.calls[0].name, "My Racing")
+            compare(test.page.failure, "")
+        }
+
+        function test_R12_duplicatingAProfileOfMineKeepsItsName() {
+            ProfileLibrary.entries = [
+                { id: "racing", name: "Racing", app: "", error: "", controls: 3, readOnly: false,
+                  userEdits: 0, origin: "mine", modified: new Date() }
+            ]
+            ProfileLibrary.calls = []
+            test.page = test.makePage()
+            test.page.chosen = "racing"
+            const detail = findChild(test.page, "profileDetail")
+            let copy = null
+            tryVerify(() => detail.visible && (copy = findChild(test.page, "copyToMineDialog")) !== null)
+            const button = findChild(test.page, "duplicate")
+            verify(button !== null)
+            verify(button.enabled)
+            compare(button.text, "Duplicate")
+            button.clicked()
+            verify(!copy.opened)
+            compare(ProfileLibrary.calls.length, 1)
+            compare(ProfileLibrary.calls[0].call, "duplicate")
+            compare(ProfileLibrary.calls[0].id, "racing")
+            verify(ProfileLibrary.calls[0].name === undefined)
+            compare(test.page.failure, "")
+        }
+
+        function test_R12_theCopyIsAnnouncedUnderTheNameItWasSavedAs() {
+            ProfileLibrary.entries = [
+                { id: "ext-racing", name: "Racing", app: "", error: "", controls: 3, readOnly: true,
+                  userEdits: 0, origin: "community", modified: new Date() }
+            ]
+            ProfileLibrary.calls = []
+            ProfileLibrary.names = { dup: "Racing (2)" }
+            test.page = test.makePage()
+            const told = []
+            test.page.notify.connect(message => told.push(message))
+            test.page.chosen = "ext-racing"
+            const detail = findChild(test.page, "profileDetail")
+            let copy = null
+            tryVerify(() => detail.visible && (copy = findChild(test.page, "copyToMineDialog")) !== null)
+            const button = findChild(test.page, "duplicate")
+            verify(button !== null)
+            button.clicked()
+            tryVerify(() => copy.opened)
+            copy.confirmed("profile", "ext-racing", "Racing")
+            compare(told, ["Copied Racing (2) to your profiles"])
+        }
+
+        function test_R12_theDeletedViewShowsNoDetailPanel() {
+            ProfileLibrary.entries = [
+                { id: "racing", name: "Racing", app: "", error: "", controls: 3, readOnly: false,
+                  userEdits: 0, origin: "mine", modified: new Date() }
+            ]
+            test.page = test.makePage()
+            const detail = findChild(test.page, "profileDetail")
+            verify(detail !== null)
+            compare(detail.visible, false)
+            test.page.chosen = "racing"
+            tryVerify(() => detail.visible)
+            test.page.filter = "deleted"
+            tryVerify(() => !detail.visible)
+            test.page.filter = "mine"
+            tryVerify(() => detail.visible)
         }
     }
 }

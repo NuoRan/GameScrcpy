@@ -72,6 +72,7 @@ class ProfileLibrary : public QObject
     Q_PROPERTY(QVariantMap usage READ usage NOTIFY entriesChanged FINAL)
     Q_PROPERTY(QVariantMap stats READ stats NOTIFY statsChanged FINAL)
     Q_PROPERTY(QString folder READ folder CONSTANT FINAL)
+    Q_PROPERTY(int nameLimit READ nameLimit CONSTANT FINAL)
     Q_PROPERTY(QString scanProblem READ scanProblem NOTIFY scanProblemChanged FINAL)
 
 public:
@@ -90,6 +91,7 @@ public:
     [[nodiscard]] QVariantMap usage() const;
     [[nodiscard]] QVariantMap stats() const { return m_stats; }
     [[nodiscard]] QString folder() const;
+    [[nodiscard]] int nameLimit() const noexcept;
     [[nodiscard]] QString scanProblem() const { return m_scanProblem; }
     [[nodiscard]] const std::vector<ProfileEntry>& all() const noexcept { return m_entries; }
     [[nodiscard]] const ProfileEntry* find(const QString& id) const;
@@ -127,6 +129,7 @@ public:
                                        bool withVision);
     Q_INVOKABLE QVariantList usersOf(const QString& ref) const;
     Q_INVOKABLE QString exportName(const QString& id) const;
+    Q_INVOKABLE QString nameOf(const QString& id) const;
     Q_INVOKABLE void reveal(const QString& id) const;
     Q_INVOKABLE void openFolder() const;
     Q_INVOKABLE bool lastWriteBusy() const { return m_busy; }

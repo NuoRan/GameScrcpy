@@ -13,12 +13,15 @@ Dialog {
     property var list: []
 
     readonly property bool hasUpdates: dialog.list.some(entry => entry.updates === true)
+    readonly property bool needsNewerHost: dialog.list.some(entry => entry.reason === "host-api-missing"
+                                                                   || entry.reason === "host-api-version")
     readonly property real bodyLimit: (dialog.parent ? dialog.parent.height : 0) - 2 * Theme.space.x4
                                       - dialog.implicitHeaderHeight - dialog.implicitFooterHeight
                                       - dialog.topPadding - dialog.bottomPadding
 
     signal checkRequested()
     signal extensionsRequested()
+    signal downloadRequested()
 
     function reasonText(code: string, writtenFor: string): string {
         if (code === "host-api-outdated")
@@ -39,16 +42,27 @@ Dialog {
            ? qsTr("“%1” does not work with GameScrcpy %2").arg(dialog.list[0].name ?? "").arg(ExtensionHost.hostVersion)
            : qsTr("Some extensions do not work with GameScrcpy %1").arg(ExtensionHost.hostVersion)
     subtitle: qsTr("Current version %1").arg(ExtensionHost.hostVersion)
-    acceptText: dialog.hasUpdates ? qsTr("Check for updates") : qsTr("Open Extensions")
+    acceptText: dialog.needsNewerHost ? qsTr("Download")
+               : dialog.hasUpdates ? qsTr("Check for updates")
+                                   : qsTr("Open Extensions")
     rejectText: qsTr("Close")
-    alternativeText: dialog.hasUpdates ? qsTr("Open Extensions") : ""
+    alternativeText: dialog.needsNewerHost
+                     ? (dialog.hasUpdates ? qsTr("Check for updates") : qsTr("Open Extensions"))
+                     : (dialog.hasUpdates ? qsTr("Open Extensions") : "")
     onAccepted: {
-        if (dialog.hasUpdates)
+        if (dialog.needsNewerHost)
+            dialog.downloadRequested()
+        else if (dialog.hasUpdates)
             dialog.checkRequested()
         else
             dialog.extensionsRequested()
     }
-    onAlternativeChosen: dialog.extensionsRequested()
+    onAlternativeChosen: {
+        if (dialog.needsNewerHost && dialog.hasUpdates)
+            dialog.checkRequested()
+        else
+            dialog.extensionsRequested()
+    }
 
     Flickable {
         id: scroller

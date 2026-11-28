@@ -12,4 +12,5 @@ QtObject {
     ]
     readonly property string authorUrl: "https://space.bilibili.com/14198451"
     readonly property string sponsorUrl: "https://afdian.com/a/gamescrcpy"
+    readonly property string releasesUrl: "https://github.com/NuoRan/GameScrcpy/releases/latest"
 }

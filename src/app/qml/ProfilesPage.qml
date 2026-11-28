@@ -200,10 +200,11 @@ Item {
 
     function copyProfile(id: string, name: string, contributed: bool) {
         page.failure = ""
-        if (ProfileLibrary.duplicate(id) === "")
+        const made = contributed ? ProfileLibrary.duplicate(id, name) : ProfileLibrary.duplicate(id)
+        if (made === "")
             page.failed(qsTr("Could not duplicate %1.").arg(name))
         else if (contributed)
-            page.notify(qsTr("Copied %1 to your profiles").arg(name), "ok")
+            page.notify(qsTr("Copied %1 to your profiles").arg(ProfileLibrary.nameOf(made)), "ok")
     }
 
     function startExport(entry: var) {
@@ -1774,7 +1775,8 @@ Item {
     CopyToMineDialog {
         id: copyToMine
 
-        onConfirmed: (kind, source, sourceName) => page.copyProfile(source, sourceName, true)
+        nameEditable: true
+        onConfirmed: (kind, source, name) => page.copyProfile(source, name, true)
     }
 
     NewProfileDialog {
