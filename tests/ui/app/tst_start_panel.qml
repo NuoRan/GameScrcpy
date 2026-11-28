@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Templates as T
 import QtTest
 import GameScrcpy.Theme
+import GameScrcpy.Controls
 
 Item {
     id: root
@@ -134,9 +135,10 @@ Item {
 
         function test_R12_thePanelFollowsTheAgreedClosePolicy() {
             const panel = root.panel
-            compare(panel.closePolicy, T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside)
+            compare(panel.closePolicy, T.Popup.CloseOnEscape)
             verify(panel.follower !== null)
             verify(panel.follower.dismissible)
+            compare(panel.follower.pressOutside, PopupFollower.Closes)
         }
 
         function test_R12_clickingOutsideToCloseDoesNotReachThePicture() {

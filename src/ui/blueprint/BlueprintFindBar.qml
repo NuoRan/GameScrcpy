@@ -11,6 +11,7 @@ T.Popup {
     readonly property PopupFollower follower: PopupFollower {
         target: bar
         dismissible: true
+        pressOutside: PopupFollower.Closes
     }
 
     property var search: null
@@ -28,7 +29,7 @@ T.Popup {
     focus: true
     modal: !bar.follower.passesInput
     dim: false
-    closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+    closePolicy: T.Popup.CloseOnEscape
     implicitHeight: column.implicitHeight + topPadding + bottomPadding
 
     onOpened: {
