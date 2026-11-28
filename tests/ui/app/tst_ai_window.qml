@@ -69,10 +69,15 @@ Item {
             AiAssistant.providerMissing = false
             AiAssistant.missing = ""
             AiAssistant.missingHere = ""
+            AiChats.conversation.clear()
             AiChats.conversation.calls = []
             AiChats.conversation.asking = false
             AiChats.conversation.busy = false
             AiChats.conversation.waiting = false
+            AiChats.conversation.seesDevice = true
+            AiChats.conversation.seesProfile = true
+            AiChats.conversation.seesBlueprint = true
+            AiChats.conversation.seesLogs = true
         }
 
         function init() {
