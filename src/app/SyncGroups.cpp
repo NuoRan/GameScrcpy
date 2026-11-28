@@ -67,10 +67,13 @@ SyncReach syncReachOf(const SyncPhoneFacts& facts) noexcept
     if (facts.sessionActive) {
         return SyncReach::ControlOnly;
     }
-    if (!facts.online) {
+    if (!facts.adbReady) {
         return SyncReach::Unusable;
     }
-    return facts.authorized ? SyncReach::Online : SyncReach::Unauthorized;
+    if (facts.reach == DeviceReach::Online) {
+        return SyncReach::Online;
+    }
+    return facts.reach == DeviceReach::Unauthorized ? SyncReach::Unauthorized : SyncReach::Unusable;
 }
 
 bool syncCanLead(SyncReach reach) noexcept

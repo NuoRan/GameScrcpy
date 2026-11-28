@@ -113,6 +113,42 @@ TEST_CASE("R12: adb's own state maps to one reach, so an unauthorized phone is n
     CHECK(unusable.pill != notDetected.pill);
 }
 
+TEST_CASE("R12: a wireless phone that turns offline and then leaves adb's list keeps waiting until its grace is over")
+{
+    using gs::app::deviceReachOf;
+    using gs::app::ReachChange;
+    using gs::app::ReachStep;
+    using gs::app::reachStepOf;
+    const DeviceReach offline = deviceReachOf(DeviceState::Offline);
+
+    const ReachStep turnedOffline = reachStepOf(DeviceReach::Online, offline, true, false);
+    CHECK(turnedOffline == ReachStep{DeviceReach::Reconnecting, ReachChange::Waiting});
+    const ReachStep left = reachStepOf(turnedOffline.reach, DeviceReach::Missing, true, false);
+    CHECK(left == ReachStep{DeviceReach::Reconnecting, ReachChange::Waiting});
+    CHECK(reachStepOf(left.reach, deviceReachOf(DeviceState::Device), true, false) ==
+          ReachStep{DeviceReach::Online, ReachChange::Connected});
+    CHECK(reachStepOf(left.reach, DeviceReach::Missing, true, true) ==
+          ReachStep{DeviceReach::Missing, ReachChange::Disconnected});
+    CHECK(reachStepOf(left.reach, offline, true, true) == ReachStep{DeviceReach::Offline, ReachChange::Disconnected});
+    CHECK(reachStepOf(left.reach, DeviceReach::Missing, false, false) ==
+          ReachStep{DeviceReach::Missing, ReachChange::Disconnected});
+
+    CHECK(reachStepOf(DeviceReach::Online, offline, false, false) ==
+          ReachStep{DeviceReach::Offline, ReachChange::Disconnected});
+    CHECK(reachStepOf(DeviceReach::Online, deviceReachOf(DeviceState::Unauthorized), true, false) ==
+          ReachStep{DeviceReach::Unauthorized, ReachChange::Disconnected});
+    CHECK(reachStepOf(DeviceReach::Online, deviceReachOf(DeviceState::Recovery), true, false) ==
+          ReachStep{DeviceReach::Unusable, ReachChange::Disconnected});
+    CHECK(reachStepOf(DeviceReach::Online, DeviceReach::Online, true, false) ==
+          ReachStep{DeviceReach::Online, ReachChange::None});
+    CHECK(reachStepOf(DeviceReach::Missing, deviceReachOf(DeviceState::Device), false, false) ==
+          ReachStep{DeviceReach::Online, ReachChange::Connected});
+    CHECK(reachStepOf(DeviceReach::Unauthorized, offline, true, false) ==
+          ReachStep{DeviceReach::Offline, ReachChange::None});
+    CHECK(reachStepOf(DeviceReach::Missing, DeviceReach::Missing, true, false) ==
+          ReachStep{DeviceReach::Missing, ReachChange::None});
+}
+
 TEST_CASE("R12: an unauthorized phone that adb still lists waits for the tap that allows this computer")
 {
     using gs::app::deviceReachOf;

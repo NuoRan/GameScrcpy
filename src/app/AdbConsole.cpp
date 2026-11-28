@@ -792,7 +792,7 @@ QString AdbConsole::logProblemOf(bool ended, int exitCode, const QString& said)
         return tr("The phone stopped sending its log");
     }
     if (exitCode == 0) {
-        return said.isEmpty() ? QString() : said;
+        return said;
     }
     const QString failed = tr("The log ended with exit code %1").arg(exitCode);
     return said.isEmpty() ? failed : QStringLiteral("%1: %2").arg(failed, said);

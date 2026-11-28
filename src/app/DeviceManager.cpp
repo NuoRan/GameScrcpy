@@ -3795,33 +3795,30 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
         if (row.demo != nullptr || row.aoaOnly || row.capture != nullptr || isBoxRow(row) || row.transported) {
             continue;
         }
-        const DeviceReach next = row.listed ? deviceReachOf(row.state) : DeviceReach::Missing;
-        if (next == DeviceReach::Online) {
-            if (row.reach != DeviceReach::Online) {
-                publishPhoneEvent(AppTopic::DeviceConnected, row.serial, row.name());
-            }
-            row.reach = DeviceReach::Online;
-            row.graceUntil = {};
-            row.reconnectProblem.clear();
-            continue;
-        }
-        if (row.reach == DeviceReach::Online && wirelessRow(row.source, row.serial) && update.serverAvailable) {
+        const DeviceReach listed = row.listed ? deviceReachOf(row.state) : DeviceReach::Missing;
+        const bool waitOver = row.graceUntil != std::chrono::steady_clock::time_point{} && now >= row.graceUntil;
+        const ReachStep step =
+            reachStepOf(row.reach, listed, wirelessRow(row.source, row.serial) && update.serverAvailable, waitOver);
+        if (step.change == ReachChange::Waiting) {
             if (row.graceUntil == std::chrono::steady_clock::time_point{}) {
                 row.graceUntil = now + kOfflineGrace;
                 qWarning("wireless phone %s left adb's list; it stays in the reconnecting stage for %lld ms before it "
                          "counts as disconnected",
                          qUtf8Printable(row.name()), static_cast<long long>(kOfflineGrace.count()));
             }
-            if (now < row.graceUntil) {
-                row.reach = DeviceReach::Reconnecting;
-                graced = true;
-                continue;
-            }
+            row.reach = step.reach;
+            graced = true;
+            continue;
         }
-        if (row.reach == DeviceReach::Online) {
+        if (step.change == ReachChange::Connected) {
+            publishPhoneEvent(AppTopic::DeviceConnected, row.serial, row.name());
+        } else if (step.change == ReachChange::Disconnected) {
             publishPhoneEvent(AppTopic::DeviceDisconnected, row.serial, row.name());
         }
-        row.reach = next;
+        if (step.reach == DeviceReach::Online) {
+            row.reconnectProblem.clear();
+        }
+        row.reach = step.reach;
         row.graceUntil = {};
     }
     if (graced && !m_offlineGrace.isActive()) {
@@ -3861,7 +3858,8 @@ void DeviceManager::offlineGraceExpired()
             pending = true;
             continue;
         }
-        row.reach = DeviceReach::Missing;
+        row.reach = reachStepOf(row.reach, row.listed ? deviceReachOf(row.state) : DeviceReach::Missing, true, true)
+                        .reach;
         row.graceUntil = {};
         publishPhoneEvent(AppTopic::DeviceDisconnected, row.serial, row.name());
         qWarning("wireless phone %s did not come back on adb within the reconnecting stage", qUtf8Printable(row.name()));
@@ -3983,7 +3981,8 @@ void DeviceManager::autoConnectDecide()
 void DeviceManager::nameConnections()
 {
     for (const Row& row : m_rows) {
-        if (row.listed && wirelessRow(row.source, row.serial)) {
+        const bool reported = !DevicePresentation::nameOf(row.marketName, row.manufacturer, row.model).isEmpty();
+        if (reported && wirelessRow(row.source, row.serial)) {
             m_settings.nameConnection(row.serial, row.name());
         }
     }
@@ -8895,8 +8894,8 @@ SyncReach DeviceManager::syncReach(const Row& row) const
 {
     return syncReachOf({.local = row.host.isEmpty(),
                         .plainPhone = ownsTransport(row),
-                        .online = m_package && m_adbReady && row.reach == DeviceReach::Online,
-                        .authorized = row.state == adb::DeviceState::Device,
+                        .adbReady = m_package && m_adbReady,
+                        .reach = row.reach,
                         .sessionActive = active(row.session().phase),
                         .mirroring = row.mirror != nullptr && channelOf(row) != nullptr});
 }

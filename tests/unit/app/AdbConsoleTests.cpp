@@ -244,6 +244,11 @@ TEST_CASE("R12: a log that ends with an error keeps what the phone wrote and the
     REQUIRE(waitUntil([&console] { return !console.logging(); }));
     CHECK(console.logProblem().isEmpty());
 
+    storage.setShellReply(0, "logcat: buffer was cleared\n");
+    console.startLog();
+    REQUIRE(waitUntil([&console] { return !console.logging(); }));
+    CHECK(console.logProblem() == QStringLiteral("logcat: buffer was cleared"));
+
     const std::vector<std::string> commands = storage.commands();
-    CHECK(std::ranges::count(commands, std::string("logcat -v threadtime")) == 3);
+    CHECK(std::ranges::count(commands, std::string("logcat -v threadtime")) == 4);
 }

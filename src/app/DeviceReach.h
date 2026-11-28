@@ -30,6 +30,29 @@ enum class DeviceReach : std::uint8_t { Online, Reconnecting, Unauthorized, Offl
     return DeviceReach::Unusable;
 }
 
+enum class ReachChange : std::uint8_t { None, Connected, Waiting, Disconnected };
+
+struct ReachStep {
+    DeviceReach reach = DeviceReach::Missing;
+    ReachChange change = ReachChange::None;
+
+    friend bool operator==(const ReachStep&, const ReachStep&) = default;
+};
+
+[[nodiscard]] constexpr ReachStep reachStepOf(DeviceReach current, DeviceReach listed, bool mayWait,
+                                              bool waitOver) noexcept
+{
+    if (listed == DeviceReach::Online) {
+        return {DeviceReach::Online, current == DeviceReach::Online ? ReachChange::None : ReachChange::Connected};
+    }
+    const bool here = current == DeviceReach::Online || current == DeviceReach::Reconnecting;
+    const bool mayComeBack = listed == DeviceReach::Offline || listed == DeviceReach::Missing;
+    if (here && mayComeBack && mayWait && !waitOver) {
+        return {DeviceReach::Reconnecting, ReachChange::Waiting};
+    }
+    return {listed, here ? ReachChange::Disconnected : ReachChange::None};
+}
+
 struct ScreenshotChannel {
     bool phone = false;
     bool streaming = false;

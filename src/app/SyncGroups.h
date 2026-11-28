@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ControlChannel.h"
+#include "DeviceReach.h"
 
 #include <gs/input/Profile.h>
 
@@ -42,8 +43,8 @@ enum class SyncReach { Unusable, Unauthorized, Online, ControlOnly, Mirroring };
 struct SyncPhoneFacts {
     bool local = false;
     bool plainPhone = false;
-    bool online = false;
-    bool authorized = false;
+    bool adbReady = false;
+    DeviceReach reach = DeviceReach::Missing;
     bool sessionActive = false;
     bool mirroring = false;
 };
