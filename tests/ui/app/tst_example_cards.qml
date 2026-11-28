@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import GameScrcpy.Theme
 import GameScrcpy.App
 
 Item {
@@ -303,6 +304,31 @@ Item {
             tryVerify(() => !menu.visible)
             AiAssistant.models = []
             AiAssistant.modelsState = ""
+        }
+
+        function test_R12_theExamplePreviewUsesItsOwnWidth() {
+            const dialog = taskLoader.item
+            dialog.start()
+            tryVerify(() => dialog.opened)
+            compare(dialog.implicitWidth, Theme.size.newTaskDialog)
+            findChild(dialog.contentItem, "taskExampleLook").clicked()
+            compare(dialog.title, "Example: Find and tap")
+            tryCompare(dialog, "implicitWidth", Theme.size.taskExamplePreview)
+            dialog.close()
+        }
+
+        function test_R12_theExamplePreviewOffersOneWayToClose() {
+            const dialog = taskLoader.item
+            dialog.start()
+            tryVerify(() => dialog.opened)
+            compare(dialog.rejectText, "Cancel")
+            const reject = findChild(dialog.footer, "reject")
+            verify(reject !== null)
+            verify(reject.visible)
+            findChild(dialog.contentItem, "taskExampleLook").clicked()
+            compare(dialog.rejectText, "")
+            tryVerify(() => !reject.visible)
+            dialog.close()
         }
     }
 }
