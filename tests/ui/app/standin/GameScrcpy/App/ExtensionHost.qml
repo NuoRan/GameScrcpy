@@ -9,6 +9,11 @@ QtObject {
     property var themes: []
     property var touchMethods: []
     property var addOns: ({})
+    property string mode: ""
+    property string hostVersion: ""
+    property var tours: []
+    property bool installing: false
+    property var bisect: ({})
 
     function setValue(path, value) {
         const next = Object.assign({}, values)
@@ -39,5 +44,40 @@ QtObject {
     }
 
     function setGlobalAddOnParam(id, name, key, value) {
+    }
+
+    function clearHealth(id) {
+    }
+
+    function setLocalConnections(id, on) {
+        return true
+    }
+
+    function enable(id, on) {
+        return true
+    }
+
+    function remove(id, version) {
+        return true
+    }
+
+    function removeFolder(folder) {
+        return true
+    }
+
+    function additionsOf(id) {
+        return []
+    }
+
+    function exportTo(id, version, fileOrUrl) {
+        return true
+    }
+
+    function exportBundle(ids, name, fileOrUrl) {
+        return true
+    }
+
+    function startBisect() {
+        return true
     }
 }

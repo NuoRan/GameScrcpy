@@ -890,318 +890,357 @@ Item {
                 Repeater {
                     model: page.tab === 0 ? page.shown : []
 
-                    delegate: Card {
-                        id: card
+                    delegate: Item {
+                        id: cardRow
 
                         required property var modelData
 
-                        readonly property bool superseded: card.modelData.superseded === true
-                        readonly property var errors: card.modelData.problems.filter(item => item.severity === "error")
-                        readonly property bool failing: (!card.modelData.usable && !card.superseded) || card.errors.length > 0
-                        readonly property var kinds: ExtensionLook.capabilities(card.modelData)
-                        readonly property string lead: card.kinds.length > 0 ? card.kinds[0] : ""
-                        readonly property string stateText: card.superseded ? qsTr("Not used")
-                                                            : !card.modelData.usable ? ""
-                                                            : !card.modelData.enabled ? qsTr("Off")
-                                                            : !card.modelData.active && !card.failing ? qsTr("Not loaded")
-                                                            : ""
-                        readonly property var health: card.modelData.health ?? ({})
-                        readonly property string healthText: page.healthText(card.health)
-                        readonly property string noticeText: card.modelData.problems.some(item => item.code === "consent-required")
-                                                             ? qsTr("Turn it on again to allow what's new")
-                                                             : card.healthText
-                        readonly property var publisher: card.modelData.publisher ?? ({})
-                        readonly property string publisherState: card.publisher.state ?? ""
-                        readonly property string offered: card.modelData.builtin
-                                                          ? "" : ExtensionUpdates.states[card.modelData.id]?.version ?? ""
-                        readonly property bool fetching: card.offered !== ""
-                                                         && ExtensionUpdates.downloading === card.modelData.id
                         readonly property bool highlighted: page.highlighted !== ""
-                                                            && page.highlighted === card.modelData.id
+                                                            && page.highlighted === cardRow.modelData.id
 
                         objectName: "extensionCard"
                         width: page.cardWidth
                         height: Theme.size.extensionCardHeight
-                        topPadding: Theme.space.md + Theme.space.xxs
-                        bottomPadding: Theme.space.md
-                        leftPadding: Theme.space.md + Theme.space.xxs
-                        rightPadding: Theme.space.md + Theme.space.xxs
-                        active: card.highlighted
+
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.ListItem
+                        Accessible.name: cardRow.modelData.name
+                        Accessible.onPressAction: moreMenu.popup(moreButton, moreButton.width - moreMenu.width,
+                                                                moreButton.height + Theme.space.xs)
+                        Keys.onSpacePressed: event => {
+                            if (!event.isAutoRepeat)
+                                moreMenu.popup(moreButton, moreButton.width - moreMenu.width,
+                                               moreButton.height + Theme.space.xs)
+                        }
+                        Keys.onReturnPressed: moreMenu.popup(moreButton, moreButton.width - moreMenu.width,
+                                                              moreButton.height + Theme.space.xs)
+                        Keys.onEnterPressed: moreMenu.popup(moreButton, moreButton.width - moreMenu.width,
+                                                             moreButton.height + Theme.space.xs)
+                        Keys.onPressed: event => {
+                            if (event.key === Qt.Key_Menu
+                                || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
+                                moreMenu.popup(moreButton, moreButton.width - moreMenu.width,
+                                               moreButton.height + Theme.space.xs)
+                                event.accepted = true
+                            }
+                        }
+
                         onHighlightedChanged: {
-                            if (card.highlighted)
-                                revealer.request(card)
+                            if (cardRow.highlighted)
+                                revealer.request(cardRow)
                         }
                         Component.onCompleted: {
-                            if (card.highlighted)
-                                revealer.request(card)
+                            if (cardRow.highlighted)
+                                revealer.request(cardRow)
                         }
 
-                        TapHandler {
-                            acceptedButtons: Qt.RightButton
-                            gesturePolicy: TapHandler.ReleaseWithinBounds
-                            onTapped: eventPoint => {
-                                const spot = card.mapToItem(moreButton, eventPoint.position.x, eventPoint.position.y)
-                                moreMenu.popup(moreButton, spot.x, spot.y)
-                            }
+                        FocusRing {
+                            visible: cardRow.activeFocus
+                            baseRadius: Theme.radius.lg
                         }
 
-                        Item {
-                            width: card.availableWidth
-                            height: card.availableHeight
+                        Card {
+                            id: card
 
-                            Tile {
-                                id: cardTile
+                            width: cardRow.width
+                            height: cardRow.height
+                            active: cardRow.highlighted
+                            topPadding: Theme.space.md + Theme.space.xxs
+                            bottomPadding: Theme.space.md
+                            leftPadding: Theme.space.md + Theme.space.xxs
+                            rightPadding: Theme.space.md + Theme.space.xxs
 
-                                large: true
-                                iconName: ExtensionLook.icon(card.lead)
-                                tone: ExtensionLook.tone(card.lead)
-                            }
+                            readonly property bool superseded: cardRow.modelData.superseded === true
+                            readonly property var errors: cardRow.modelData.problems.filter(item => item.severity === "error")
+                            readonly property bool failing: (!cardRow.modelData.usable && !card.superseded) || card.errors.length > 0
+                            readonly property var kinds: ExtensionLook.capabilities(cardRow.modelData)
+                            readonly property string lead: card.kinds.length > 0 ? card.kinds[0] : ""
+                            readonly property string stateText: card.superseded ? qsTr("Not used")
+                                                                : !cardRow.modelData.usable ? ""
+                                                                : !cardRow.modelData.enabled ? qsTr("Off")
+                                                                : !cardRow.modelData.active && !card.failing ? qsTr("Not loaded")
+                                                                : ""
+                            readonly property var health: cardRow.modelData.health ?? ({})
+                            readonly property string healthText: page.healthText(card.health)
+                            readonly property string noticeText: cardRow.modelData.problems.some(item => item.code === "consent-required")
+                                                                 ? qsTr("Turn it on again to allow what's new")
+                                                                 : card.healthText
+                            readonly property var publisher: cardRow.modelData.publisher ?? ({})
+                            readonly property string publisherState: card.publisher.state ?? ""
+                            readonly property string offered: cardRow.modelData.builtin
+                                                              ? "" : ExtensionUpdates.states[cardRow.modelData.id]?.version ?? ""
+                            readonly property bool fetching: card.offered !== ""
+                                                             && ExtensionUpdates.downloading === cardRow.modelData.id
 
-                            Column {
-                                anchors.left: cardTile.right
-                                anchors.leftMargin: Theme.space.md
-                                anchors.right: toggle.left
-                                anchors.rightMargin: Theme.space.sm
-                                y: (cardTile.height - height) / 2
-
-                                Row {
-                                    width: parent.width
-                                    spacing: Theme.space.sm - Theme.space.xxs
-
-                                    Text {
-                                        id: nameText
-
-                                        width: Math.min(implicitWidth, parent.width - versionText.width - parent.spacing)
-                                        textFormat: Text.PlainText
-                                        text: card.modelData.name
-                                        color: Theme.colors.textPrimary
-                                        font: Theme.type.head.font
-                                        elide: Text.ElideRight
-
-                                        HoverHandler {
-                                            id: nameHover
-                                        }
-
-                                        Tooltip {
-                                            text: card.modelData.name
-                                            wanted: nameText.truncated && nameHover.hovered
-                                        }
-                                    }
-
-                                    Text {
-                                        id: versionText
-
-                                        anchors.baseline: nameText.baseline
-                                        visible: text !== ""
-                                        textFormat: Text.PlainText
-                                        text: card.modelData.version
-                                        color: Theme.colors.textTertiary
-                                        font: Theme.type.monoSmall.font
-                                    }
-                                }
-
-                                Row {
-                                    width: parent.width
-                                    topPadding: Theme.space.xxs
-                                    spacing: Theme.space.xs
-
-                                    Text {
-                                        id: bylineText
-
-                                        objectName: "publisherText"
-                                        width: Math.min(implicitWidth, parent.width - (signatureMark.visible
-                                                                                       ? signatureMark.width + parent.spacing : 0))
-                                        textFormat: Text.PlainText
-                                        text: card.modelData.builtin ? qsTr("Built-in") : page.byline(card.modelData)
-                                        color: card.modelData.builtin ? Theme.colors.textTertiary : Theme.colors.accentText
-                                        font: Theme.type.cap.font
-                                        elide: Text.ElideRight
-
-                                        HoverHandler {
-                                            id: bylineHover
-                                        }
-
-                                        Tooltip {
-                                            text: [bylineText.text, card.publisher.text ?? ""].filter(part => part !== "").join(" · ")
-                                            wanted: bylineHover.hovered && (bylineText.truncated || (card.publisher.text ?? "") !== "")
-                                        }
-                                    }
-
-                                    Icon {
-                                        id: signatureMark
-
-                                        anchors.verticalCenter: bylineText.verticalCenter
-                                        visible: card.publisherState !== ""
-                                        name: page.publisherIcon(card.publisherState)
-                                        size: Theme.size.iconTiny
-                                        color: page.publisherColor(card.publisherState)
-                                        Accessible.role: Accessible.StaticText
-                                        Accessible.name: card.publisher.text ?? ""
-                                    }
-                                }
-                            }
-
-                            Switch {
-                                id: toggle
-
-                                objectName: "extensionToggle"
-                                anchors.right: parent.right
-                                enabled: card.modelData.usable && !ExtensionHost.installing && !page.bisecting
-                                checked: card.modelData.enabled
-                                Accessible.name: card.modelData.name
-                                onToggled: on => ExtensionHost.enable(card.modelData.id, on)
-                            }
-
-                            Text {
-                                id: descriptionText
-
-                                y: cardTile.height + Theme.space.md - Theme.space.xxs
-                                width: parent.width
-                                height: Theme.size.extensionDescription
-                                textFormat: Text.PlainText
-                                text: card.modelData.description ?? ""
-                                color: Theme.colors.textSecondary
-                                font: Theme.type.cap.font
-                                lineHeight: Theme.size.extensionDescriptionLine
-                                lineHeightMode: Text.FixedHeight
-                                wrapMode: Text.Wrap
-                                maximumLineCount: 2
-                                elide: Text.ElideRight
-                            }
-
-                            Flow {
-                                y: descriptionText.y + descriptionText.height + Theme.space.md - Theme.space.xxs
-                                width: parent.width
-                                height: Theme.size.chip
-                                clip: true
-                                spacing: Theme.space.xs
-
-                                Repeater {
-                                    model: card.kinds
-
-                                    delegate: Chip {
-                                        required property string modelData
-
-                                        objectName: "capabilityBadge"
-                                        text: page.pointLabel(modelData)
-                                    }
+                            TapHandler {
+                                acceptedButtons: Qt.RightButton
+                                gesturePolicy: TapHandler.ReleaseWithinBounds
+                                onTapped: eventPoint => {
+                                    const spot = card.mapToItem(moreButton, eventPoint.position.x, eventPoint.position.y)
+                                    moreMenu.popup(moreButton, spot.x, spot.y)
                                 }
                             }
 
                             Item {
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                height: Theme.size.buttonTiny
+                                width: card.availableWidth
+                                height: card.availableHeight
 
-                                Row {
-                                    anchors.left: parent.left
-                                    anchors.right: cardButtons.left
+                                Tile {
+                                    id: cardTile
+
+                                    large: true
+                                    iconName: ExtensionLook.icon(card.lead)
+                                    tone: ExtensionLook.tone(card.lead)
+                                }
+
+                                Column {
+                                    anchors.left: cardTile.right
+                                    anchors.leftMargin: Theme.space.md
+                                    anchors.right: toggle.left
                                     anchors.rightMargin: Theme.space.sm
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    spacing: Theme.space.xs + Theme.size.stroke
-                                    visible: footNote.text !== ""
+                                    y: (cardTile.height - height) / 2
 
-                                    Icon {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        name: card.failing ? "xc" : card.noticeText !== "" ? "alert"
-                                              : card.offered !== "" ? "sparkles" : "pause"
-                                        size: Theme.size.iconSmall
-                                        color: footNote.color
+                                    Row {
+                                        width: parent.width
+                                        spacing: Theme.space.sm - Theme.space.xxs
+
+                                        Text {
+                                            id: nameText
+
+                                            width: Math.min(implicitWidth, parent.width - versionText.width - parent.spacing)
+                                            textFormat: Text.PlainText
+                                            text: cardRow.modelData.name
+                                            color: Theme.colors.textPrimary
+                                            font: Theme.type.head.font
+                                            elide: Text.ElideRight
+
+                                            HoverHandler {
+                                                id: nameHover
+                                            }
+
+                                            Tooltip {
+                                                text: cardRow.modelData.name
+                                                wanted: nameText.truncated && nameHover.hovered
+                                            }
+                                        }
+
+                                        Text {
+                                            id: versionText
+
+                                            anchors.baseline: nameText.baseline
+                                            visible: text !== ""
+                                            textFormat: Text.PlainText
+                                            text: cardRow.modelData.version
+                                            color: Theme.colors.textTertiary
+                                            font: Theme.type.monoSmall.font
+                                        }
                                     }
 
-                                    Text {
-                                        id: footNote
+                                    Row {
+                                        width: parent.width
+                                        topPadding: Theme.space.xxs
+                                        spacing: Theme.space.xs
 
-                                        objectName: "footNote"
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: parent.width - Theme.size.iconSmall - parent.spacing
-                                        textFormat: Text.PlainText
-                                        text: card.failing
-                                              ? page.failureText(card.errors, card.modelData.writtenFor ?? "")
-                                              : card.noticeText !== ""
-                                                ? card.noticeText
-                                                : card.fetching
-                                                  ? qsTr("Downloading %1… %2%").arg(card.offered)
-                                                        .arg(Math.round(ExtensionUpdates.progress * 100))
-                                                  : card.offered !== ""
-                                                    ? qsTr("Update available: %1").arg(card.offered)
-                                                    : card.stateText
-                                        color: card.failing ? Theme.colors.dangerText
-                                             : card.noticeText !== "" ? Theme.colors.warningText
-                                             : card.offered !== "" ? Theme.colors.infoText
-                                             : Theme.colors.textTertiary
-                                        font: Theme.type.cap.font
-                                        elide: Text.ElideRight
+                                        Text {
+                                            id: bylineText
+
+                                            objectName: "publisherText"
+                                            width: Math.min(implicitWidth, parent.width - (signatureMark.visible
+                                                                                           ? signatureMark.width + parent.spacing : 0))
+                                            textFormat: Text.PlainText
+                                            text: cardRow.modelData.builtin ? qsTr("Built-in") : page.byline(cardRow.modelData)
+                                            color: cardRow.modelData.builtin ? Theme.colors.textTertiary : Theme.colors.accentText
+                                            font: Theme.type.cap.font
+                                            elide: Text.ElideRight
+
+                                            HoverHandler {
+                                                id: bylineHover
+                                            }
+
+                                            Tooltip {
+                                                text: [bylineText.text, card.publisher.text ?? ""].filter(part => part !== "").join(" · ")
+                                                wanted: bylineHover.hovered && (bylineText.truncated || (card.publisher.text ?? "") !== "")
+                                            }
+                                        }
+
+                                        Icon {
+                                            id: signatureMark
+
+                                            anchors.verticalCenter: bylineText.verticalCenter
+                                            visible: card.publisherState !== ""
+                                            name: page.publisherIcon(card.publisherState)
+                                            size: Theme.size.iconTiny
+                                            color: page.publisherColor(card.publisherState)
+                                            Accessible.role: Accessible.StaticText
+                                            Accessible.name: card.publisher.text ?? ""
+                                        }
                                     }
                                 }
 
-                                Row {
-                                    id: cardButtons
+                                Switch {
+                                    id: toggle
 
+                                    objectName: "extensionToggle"
                                     anchors.right: parent.right
-                                    anchors.verticalCenter: parent.verticalCenter
+                                    enabled: cardRow.modelData.usable && !ExtensionHost.installing && !page.bisecting
+                                    checked: cardRow.modelData.enabled
+                                    Accessible.name: cardRow.modelData.name
+                                    onToggled: on => ExtensionHost.enable(cardRow.modelData.id, on)
+                                }
+
+                                Text {
+                                    id: descriptionText
+
+                                    y: cardTile.height + Theme.space.md - Theme.space.xxs
+                                    width: parent.width
+                                    height: Theme.size.extensionDescription
+                                    textFormat: Text.PlainText
+                                    text: cardRow.modelData.description ?? ""
+                                    color: Theme.colors.textSecondary
+                                    font: Theme.type.cap.font
+                                    lineHeight: Theme.size.extensionDescriptionLine
+                                    lineHeightMode: Text.FixedHeight
+                                    wrapMode: Text.Wrap
+                                    maximumLineCount: 2
+                                    elide: Text.ElideRight
+                                }
+
+                                Flow {
+                                    y: descriptionText.y + descriptionText.height + Theme.space.md - Theme.space.xxs
+                                    width: parent.width
+                                    height: Theme.size.chip
+                                    clip: true
                                     spacing: Theme.space.xs
 
-                                    Button {
-                                        objectName: "extensionSettings"
-                                        visible: ExtensionLook.showsSettings(card.modelData,
-                                                                             (HardwareAccess.grants[card.modelData.id] ?? []).length
-                                                                             + (FileAccess.folders[card.modelData.id] ?? []).length)
-                                                 || ExtensionPanels.panels.some(each => each.where === "extension"
-                                                                                        && each.extension === card.modelData.id)
-                                        tiny: true
-                                        tone: "ghost"
-                                        iconName: "sliders"
-                                        text: qsTr("Settings")
-                                        Accessible.description: card.modelData.name
-                                        onClicked: page.openSettings(card.modelData)
+                                    Repeater {
+                                        model: card.kinds
+
+                                        delegate: Chip {
+                                            required property string modelData
+
+                                            objectName: "capabilityBadge"
+                                            text: page.pointLabel(modelData)
+                                        }
+                                    }
+                                }
+
+                                Item {
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.bottom: parent.bottom
+                                    height: Theme.size.buttonTiny
+
+                                    Row {
+                                        anchors.left: parent.left
+                                        anchors.right: cardButtons.left
+                                        anchors.rightMargin: Theme.space.sm
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: Theme.space.xs + Theme.size.stroke
+                                        visible: footNote.text !== ""
+
+                                        Icon {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            name: card.failing ? "xc" : card.noticeText !== "" ? "alert"
+                                                  : card.offered !== "" ? "sparkles" : "pause"
+                                            size: Theme.size.iconSmall
+                                            color: footNote.color
+                                        }
+
+                                        Text {
+                                            id: footNote
+
+                                            objectName: "footNote"
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: parent.width - Theme.size.iconSmall - parent.spacing
+                                            textFormat: Text.PlainText
+                                            text: card.failing
+                                                  ? page.failureText(card.errors, cardRow.modelData.writtenFor ?? "")
+                                                  : card.noticeText !== ""
+                                                    ? card.noticeText
+                                                    : card.fetching
+                                                      ? qsTr("Downloading %1… %2%").arg(card.offered)
+                                                            .arg(Math.round(ExtensionUpdates.progress * 100))
+                                                      : card.offered !== ""
+                                                        ? qsTr("Update available: %1").arg(card.offered)
+                                                        : card.stateText
+                                            color: card.failing ? Theme.colors.dangerText
+                                                 : card.noticeText !== "" ? Theme.colors.warningText
+                                                 : card.offered !== "" ? Theme.colors.infoText
+                                                 : Theme.colors.textTertiary
+                                            font: Theme.type.cap.font
+                                            elide: Text.ElideRight
+                                        }
                                     }
 
-                                    Button {
-                                        id: moreButton
+                                    Row {
+                                        id: cardButtons
 
-                                        objectName: "extensionMore"
-                                        tiny: true
-                                        tone: "ghost"
-                                        iconName: "dots"
-                                        description: qsTr("More")
-                                        toolTip: description
-                                        onClicked: moreMenu.popup(moreButton, moreButton.width - moreMenu.width,
-                                                                  moreButton.height + Theme.space.xs)
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: Theme.space.xs
 
-                                        Menu {
-                                            id: moreMenu
+                                        Button {
+                                            objectName: "extensionSettings"
+                                            visible: ExtensionLook.showsSettings(cardRow.modelData,
+                                                                                 (HardwareAccess.grants[cardRow.modelData.id] ?? []).length
+                                                                                 + (FileAccess.folders[cardRow.modelData.id] ?? []).length)
+                                                     || ExtensionPanels.panels.some(each => each.where === "extension"
+                                                                                            && each.extension === cardRow.modelData.id)
+                                            tiny: true
+                                            tone: "ghost"
+                                            iconName: "sliders"
+                                            text: qsTr("Settings")
+                                            Accessible.description: cardRow.modelData.name
+                                            onClicked: page.openSettings(cardRow.modelData)
+                                        }
 
-                                            MenuItem {
-                                                objectName: "extensionDetailsItem"
-                                                iconName: "info"
-                                                text: qsTr("Details…")
-                                                onTriggered: page.showDetails(card.modelData)
-                                            }
+                                        Button {
+                                            id: moreButton
 
-                                            MenuItem {
-                                                objectName: "extensionUpdateItem"
-                                                visible: card.offered !== ""
-                                                iconName: "refresh"
-                                                text: qsTr("Update to %1").arg(card.offered)
-                                                onTriggered: ExtensionUpdates.update(card.modelData.id)
-                                            }
+                                            objectName: "extensionMore"
+                                            tiny: true
+                                            tone: "ghost"
+                                            iconName: "dots"
+                                            description: qsTr("More")
+                                            toolTip: description
+                                            onClicked: moreMenu.popup(moreButton, moreButton.width - moreMenu.width,
+                                                                      moreButton.height + Theme.space.xs)
 
-                                            MenuItem {
-                                                enabled: card.modelData.usable
-                                                iconName: "share"
-                                                text: qsTr("Export…")
-                                                onTriggered: page.startExport(card.modelData)
-                                            }
+                                            Menu {
+                                                id: moreMenu
 
-                                            MenuItem {
-                                                visible: !card.modelData.builtin
-                                                enabled: !ExtensionHost.installing
-                                                iconName: "trash"
-                                                danger: true
-                                                text: qsTr("Remove…")
-                                                onTriggered: page.confirmRemoval(card.modelData)
+                                                objectName: "extensionCardMenu"
+
+                                                MenuItem {
+                                                    objectName: "extensionDetailsItem"
+                                                    iconName: "info"
+                                                    text: qsTr("Details…")
+                                                    onTriggered: page.showDetails(cardRow.modelData)
+                                                }
+
+                                                MenuItem {
+                                                    objectName: "extensionUpdateItem"
+                                                    visible: card.offered !== ""
+                                                    iconName: "refresh"
+                                                    text: qsTr("Update to %1").arg(card.offered)
+                                                    onTriggered: ExtensionUpdates.update(cardRow.modelData.id)
+                                                }
+
+                                                MenuItem {
+                                                    enabled: cardRow.modelData.usable
+                                                    iconName: "share"
+                                                    text: qsTr("Export…")
+                                                    onTriggered: page.startExport(cardRow.modelData)
+                                                }
+
+                                                MenuItem {
+                                                    visible: !cardRow.modelData.builtin
+                                                    enabled: !ExtensionHost.installing
+                                                    iconName: "trash"
+                                                    danger: true
+                                                    text: qsTr("Remove…")
+                                                    onTriggered: page.confirmRemoval(cardRow.modelData)
+                                                }
                                             }
                                         }
                                     }
