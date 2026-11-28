@@ -2116,9 +2116,11 @@ void ScriptWorkbench::debug(bool on)
     if (on == m_debugging) {
         return;
     }
-    if (on && (!m_canRun || !m_task.isEmpty())) {
-        emit notify(m_task.isEmpty() ? m_runNote : tr("Tasks are debugged from their logic once they are running"),
-                    QStringLiteral("warn"));
+    if (on && !debugReadyOf(m_openingComplete, m_canRun, !m_task.isEmpty(), m_debugging)) {
+        if (m_openingComplete) {
+            emit notify(m_task.isEmpty() ? m_runNote : tr("Tasks are debugged from their logic once they are running"),
+                        QStringLiteral("warn"));
+        }
         return;
     }
     if (on) {
