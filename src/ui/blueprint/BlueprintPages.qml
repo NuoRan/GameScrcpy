@@ -30,11 +30,61 @@ Item {
     signal pageRenamed(string key, string name)
     signal pageDeleted(string key)
 
+    readonly property var currentPage: (pages ?? []).find(page => String(page.key ?? "") === current) ?? null
+
     objectName: "bpPages"
     implicitWidth: Theme.size.workbenchCenter
     implicitHeight: Theme.size.pageTabs
+    activeFocusOnTab: true
 
     Accessible.role: Accessible.PageTabList
+
+    Keys.onLeftPressed: if (tabs.visible) strip.step(-1)
+    Keys.onRightPressed: if (tabs.visible) strip.step(1)
+    Keys.onPressed: event => {
+        if (!tabs.visible)
+            return
+        if (event.key === Qt.Key_Home) {
+            strip.select(0)
+            event.accepted = true
+        } else if (event.key === Qt.Key_End) {
+            strip.select(tabRows.count - 1)
+            event.accepted = true
+            return
+        }
+        if (strip.renaming !== "")
+            return
+        const page = strip.currentPage
+        if (page === null || !strip.canEditPage(page))
+            return
+        if (event.key === Qt.Key_F2) {
+            strip.startRename(page)
+            event.accepted = true
+        } else if (event.key === Qt.Key_Delete) {
+            strip.pageDeleted(String(page.key))
+            event.accepted = true
+        }
+    }
+
+    function select(index: int) {
+        if (index < 0 || index >= tabRows.count)
+            return
+        if (tabRows.get(index).key !== strip.current)
+            strip.pageChosen(tabRows.get(index).key)
+    }
+
+    function step(direction: int) {
+        if (tabRows.count === 0)
+            return
+        let index = 0
+        for (let at = 0; at < tabRows.count; ++at) {
+            if (tabRows.get(at).key === strip.current) {
+                index = at
+                break
+            }
+        }
+        strip.select((index + direction + tabRows.count) % tabRows.count)
+    }
 
     function canEditPage(page: var): bool {
         return String(page.kind ?? "") === "events"
@@ -182,7 +232,7 @@ Item {
             implicitWidth: Math.max(label.implicitWidth, tab.renamingHere ? Theme.size.bpTabRename : 0)
                            + 2 * Theme.size.chipPaddingLarge
             hoverEnabled: true
-            focusPolicy: Qt.TabFocus
+            focusPolicy: Qt.NoFocus
             Accessible.role: Accessible.PageTab
             Accessible.name: title
             Accessible.selected: selected
@@ -195,17 +245,6 @@ Item {
             onWidthChanged: strip.noteTab(key, tab)
             Component.onCompleted: strip.noteTab(key, tab)
             Component.onDestruction: strip.forgetTab(key)
-            Keys.onPressed: event => {
-                if (tab.renamingHere || !strip.canEditPage(tab.page))
-                    return
-                if (event.key === Qt.Key_F2) {
-                    strip.startRename(tab.page)
-                    event.accepted = true
-                } else if (event.key === Qt.Key_Delete) {
-                    strip.pageDeleted(key)
-                    event.accepted = true
-                }
-            }
 
             background: Item {
                 Shadows {
@@ -398,17 +437,22 @@ Item {
                     Accessible.role: crumb.last ? Accessible.StaticText : Accessible.Link
                     Accessible.name: text
 
-                    MouseArea {
-                        id: crumbArea
+                MouseArea {
+                    id: crumbArea
 
-                        anchors.fill: parent
-                        enabled: !crumb.last
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: strip.crumbChosen(crumb.modelData.key ?? "")
-                    }
+                    anchors.fill: parent
+                    enabled: !crumb.last
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: strip.crumbChosen(crumb.modelData.key ?? "")
                 }
             }
         }
     }
+
+    FocusRing {
+        visible: Window.activeFocusItem === strip
+        baseRadius: Theme.radius.md
+    }
+}
 }
