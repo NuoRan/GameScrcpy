@@ -486,6 +486,20 @@ TEST_CASE("R12: the maximum resolution row carries a description that says what 
     CHECK_FALSE(maxSize->facets.description.empty());
 }
 
+TEST_CASE("R12: every settings row the mockup marks with an info icon carries a description")
+{
+    const std::array<std::string_view, 10> keys{
+        "video.maxSize", "video.cropX",   "video.cropY", "display.titleBar", "display.toolbar",
+        "display.cameraGlow", "keymap.hints", "tray.closeMainWindow", "capture.operations", "taskHistory.keep",
+    };
+    for (const std::string_view key : keys) {
+        CAPTURE(key);
+        const Entry* entry = findSetting(std::string(key));
+        REQUIRE(entry != nullptr);
+        CHECK_FALSE(entry->facets.description.empty());
+    }
+}
+
 TEST_CASE("the catalog lists the settings the settings page shows, with their facets and defaults")
 {
     const Entry* theme = findSetting("appearance.theme");

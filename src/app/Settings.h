@@ -90,6 +90,8 @@ struct Tray {
     {
         v.choice("closeMainWindow", m.closeMainWindow, kCloseMainWindowNames,
                  {.title = GS_TRANSLATE_NOOP("Settings", "When the main window closes"),
+                  .description = GS_TRANSLATE_NOOP("Settings", "Ask asks every time; the answer remembered in the "
+                                                               "close dialog lands here and can be changed."),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "tray notification area background keep running close "
                                                             "exit quit mirror window minimize"),
                   .live = true});
@@ -314,10 +316,14 @@ struct Video {
                    .scope = Scope::Device});
         v.integer("cropX", m.cropX, 0, 0xFFFF,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Crop left edge"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Where the mirrored piece starts, from the screen's "
+                                                                "left."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "crop cut left edge x offset"),
                    .scope = Scope::Device});
         v.integer("cropY", m.cropY, 0, 0xFFFF,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Crop top edge"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Where the mirrored piece starts, from the screen's "
+                                                                "top."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "crop cut top edge y offset"),
                    .scope = Scope::Device});
         v.integer("cropWidth", m.cropWidth, 0, 0xFFFF,
@@ -415,10 +421,15 @@ struct Display {
                    .live = true});
         v.choice("titleBar", m.titleBar, kTitleBarModeNames,
                  {.title = GS_TRANSLATE_NOOP("Settings", "Title bar"),
+                  .description = GS_TRANSLATE_NOOP("Settings", "Fixed pins it above the picture; auto shows it "
+                                                               "together with the toolbar."),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "title bar caption hide frame window buttons"),
                   .live = true});
         v.choice("toolbar", m.toolbar, kToolbarModeNames,
                  {.title = GS_TRANSLATE_NOOP("Settings", "Toolbar"),
+                  .description = GS_TRANSLATE_NOOP("Settings", "Pinned keeps it on the picture, dwell shows it while "
+                                                               "the pointer rests at the top edge, and shortcut only "
+                                                               "hides it."),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "toolbar title bar pin buttons"),
                   .live = true});
         v.choice("statusCapsule", m.statusCapsule, kStatusCapsuleNames,
@@ -435,6 +446,8 @@ struct Display {
                    .live = true});
         v.boolean("cameraGlow", m.cameraGlow,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Glow while the camera is locked"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Lights the edge of the picture while the camera is "
+                                                                "locked, so a locked aim is visible at a glance."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "camera lock glow edge border outline orange frame"),
                    .group = Group::Window,
                    .live = true});
@@ -595,6 +608,8 @@ struct Keymap {
                    .live = true});
         v.boolean("hints", m.hints,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Show key hints"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Overlays the keys of the current profile on the "
+                                                               "mirror window's picture."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "keymap overlay labels keys show"),
                    .group = Group::Window,
                    .live = true});
