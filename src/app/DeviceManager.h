@@ -352,7 +352,6 @@ public:
     Q_INVOKABLE bool saveEditing(const QString& serial);
     Q_INVOKABLE void finishEditing(const QString& serial, bool save);
     Q_INVOKABLE bool editProfile(const QString& serial, const QString& id);
-    Q_INVOKABLE gs::app::ProfileEditSession* editProfileAlone(const QString& id);
     Q_INVOKABLE bool openProfileEditor(const QString& id);
     bool editProfileIn(const QString& serial, const QString& id, QString* problem);
     Q_INVOKABLE bool openDraftPreview(const QString& target);

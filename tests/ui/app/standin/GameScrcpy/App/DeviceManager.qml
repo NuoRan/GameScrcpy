@@ -136,11 +136,6 @@ QtObject {
         return false
     }
 
-    function editProfileAlone(id) {
-        calls = calls.concat([{ call: "editProfileAlone", id: id }])
-        return null
-    }
-
     property bool profileEditorOpens: true
     property bool startsInTray: false
 

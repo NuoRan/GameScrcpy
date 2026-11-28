@@ -1679,15 +1679,6 @@ bool DeviceManager::editProfile(const QString& serial, const QString& id)
     return editProfileIn(serial, id, nullptr);
 }
 
-ProfileEditSession* DeviceManager::editProfileAlone(const QString& id)
-{
-    if (m_library == nullptr || m_library->profile(id) == nullptr) {
-        return nullptr;
-    }
-    return m_editWindows.open(id, [this, id] { return makeEditSession(id); }, {},
-                              [this](QObject& window) { raiseEditWindow(window); });
-}
-
 bool DeviceManager::openProfileEditor(const QString& id)
 {
     if (m_library == nullptr || m_library->profile(id) == nullptr) {
