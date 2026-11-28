@@ -1201,7 +1201,7 @@ if(GS_BUILD_APP)
     set_tests_properties(gs_tour_tests PROPERTIES TIMEOUT 900 ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
     add_executable(gs_keymap_tests ui/keymap/KeymapTests.cpp ui/keymap/tst_keymap_library.qml
-                                   ui/keymap/tst_keymap_profile_settings.qml)
+                                   ui/keymap/tst_keymap_profile_settings.qml ui/keymap/tst_keymap_vision.qml)
     target_link_libraries(gs_keymap_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin

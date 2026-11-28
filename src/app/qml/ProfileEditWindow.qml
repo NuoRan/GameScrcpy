@@ -17,6 +17,11 @@ Window {
         Qt.callLater(root.destroy)
     }
 
+    function say(text: string, icon: string, tone: string) {
+        notice.iconName = icon
+        notice.show(text, tone)
+    }
+
     objectName: "profileEditWindow"
     width: Theme.size.editWindowWidth
     height: Theme.size.editWindowHeight
@@ -119,7 +124,7 @@ Window {
                     picture: body.pictureRect
                     noPicture: !root.session.hasPicture
                     barTop: titleBarItem.height
-                    onNotify: (message, icon) => notice.show(message, "info")
+                    onNotify: (message, icon) => root.say(message, icon, "info")
                     onLeaveAlone: root.finish()
                 }
             }
@@ -129,7 +134,7 @@ Window {
                 x: body.area.x + Theme.space.md + Theme.space.xxs
                 y: body.area.y + Theme.space.md + Theme.space.xxs
                 visible: root.session.hasPicture && root.session.pictureNote !== ""
-                         && !(body.keymap !== null && body.keymap.logicShown)
+                         && !(body.keymap !== null && (body.keymap.logicShown || body.keymap.visionShown))
                 iconName: "image"
                 text: root.session.pictureNote
             }
@@ -138,7 +143,7 @@ Window {
                 target: root.session
 
                 function onProblem(text: string) {
-                    notice.show(text, "bad")
+                    root.say(text, "triangle-alert", "bad")
                 }
             }
         }
@@ -154,12 +159,10 @@ Window {
         tone: "slate"
         implicitWidth: Theme.size.unsavedDialog
         title: root.finished ? "" : qsTr("Save the changes to “%1”?").arg(root.session.profileName)
-        subtitle: {
-            const parts = [(leaveDialog.summary.keys ?? 0) > 0 ? qsTr("%n key(s)", "", leaveDialog.summary.keys) : "",
-                           (leaveDialog.summary.logicFiles ?? 0) > 0
-                           ? qsTr("%n logic file(s)", "", leaveDialog.summary.logicFiles) : ""].filter(part => part !== "")
-            return parts.length > 0 ? qsTr("%1 changed").arg(parts.join(qsTr(", ", "list separator"))) : ""
+        readonly property UnsavedChanges changes: UnsavedChanges {
+            summary: leaveDialog.summary
         }
+        subtitle: leaveDialog.changes.text
         acceptText: qsTr("Save")
         alternativeText: qsTr("Don't save")
         rejectText: qsTr("Keep editing")

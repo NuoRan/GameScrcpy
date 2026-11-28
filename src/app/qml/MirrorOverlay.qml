@@ -2529,12 +2529,10 @@ Item {
         tone: "slate"
         implicitWidth: Theme.size.unsavedDialog
         title: qsTr("Save the changes to “%1”?").arg(overlay.editor !== null ? overlay.editor.profileName : "")
-        subtitle: {
-            const parts = [(closeEditing.summary.keys ?? 0) > 0 ? qsTr("%n key(s)", "", closeEditing.summary.keys) : "",
-                           (closeEditing.summary.logicFiles ?? 0) > 0
-                           ? qsTr("%n logic file(s)", "", closeEditing.summary.logicFiles) : ""].filter(part => part !== "")
-            return parts.length > 0 ? qsTr("%1 changed").arg(parts.join(qsTr(", ", "list separator"))) : ""
+        readonly property UnsavedChanges changes: UnsavedChanges {
+            summary: closeEditing.summary
         }
+        subtitle: closeEditing.changes.text
         acceptText: qsTr("Save")
         rejectText: qsTr("Keep editing")
         alternativeText: qsTr("Don't save")
@@ -2793,9 +2791,10 @@ Item {
         id: aiCorner
 
         objectName: "mirrorAiCorner"
-        window: overlay.editing ? ((overlay.keymapItem !== null && overlay.keymapItem.logicShown) ? "logic"
-                                                                                          : "editor")
-                                : "mirror"
+        window: !overlay.editing ? "mirror"
+                : overlay.keymapItem !== null && overlay.keymapItem.visionShown ? "vision"
+                : overlay.keymapItem !== null && overlay.keymapItem.logicShown ? "logic"
+                : "editor"
         allowed: !overlay.mini && (overlay.editing || AppSettings.values["assistant.mirrorBubble"] === true)
         editorUnsaved: overlay.keymapItem !== null && overlay.keymapItem.unsaved
         context: {
