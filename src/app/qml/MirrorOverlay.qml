@@ -1446,7 +1446,7 @@ Item {
                         return
                     internal.focusStart = false
                     if (startPanel.visible)
-                        startPanel.forceActiveFocus(Qt.PopupFocusReason)
+                        startPanel.contentItem.forceActiveFocus(Qt.PopupFocusReason)
                 }
 
                 MenuLabel {
@@ -2380,14 +2380,6 @@ Item {
         }
     }
 
-    MouseArea {
-        objectName: "startOutside"
-        anchors.fill: parent
-        visible: overlay.startShown
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onPressed: overlay.closeStart()
-    }
-
     StartPanel {
         id: startPanel
 
@@ -2396,11 +2388,30 @@ Item {
         y: Math.round(overlay.pictureRect.y + Math.max(Theme.space.lg, (overlay.pictureRect.height - height) / 2))
         width: Math.min(implicitWidth, overlay.width - 2 * Theme.space.lg)
         height: implicitHeight
-        visible: overlay.startShown
         serial: overlay.serial
         game: overlay.startGame
         offered: overlay.startOffer !== "" && overlay.startGame === overlay.startOffer
         portrait: overlay.pictureRect.height > overlay.pictureRect.width
+        Component.onCompleted: {
+            if (overlay.startShown)
+                startPanel.open()
+        }
+        onStartShownChanged: {
+            if (overlay.startShown)
+                startPanel.open()
+            else
+                startPanel.close()
+        }
+        onAboutToHide: {
+            if (overlay.startShown)
+                overlay.closeStart()
+        }
+        onVisibleChanged: {
+            if (visible)
+                ModalStack.hold(startPanel)
+            else
+                ModalStack.release(startPanel)
+        }
         onTemplateRequested: newProfileDialog.start(startPanel.game)
         onDraftRequested: newProfileDialog.startDraft(startPanel.game)
         onCommunityRequested: id => {
@@ -2413,7 +2424,6 @@ Item {
             DialogFolders.open(startImport, "profiles")
         }
         onCreated: internal.startOpened = false
-        onCloseRequested: overlay.closeStart()
         onFocusReleased: overlay.pictureFocusWanted()
     }
 

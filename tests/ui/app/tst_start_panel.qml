@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Templates as T
 import QtTest
 import GameScrcpy.Theme
 
@@ -22,18 +23,57 @@ Item {
         function init() {
             failOnWarning(/.?/)
             verify(root.panel !== null)
+            if (root.panel.visible)
+                root.panel.close()
         }
 
         function test_theStartPanelIsTallEnoughForItsHeadingAndItsChoices() {
             const panel = root.panel
             waitForRendering(root)
             let bottom = 0
-            for (const child of panel.children) {
-                if (child.visible && child.anchors.fill !== panel)
+            for (const child of panel.contentItem.children) {
+                if (child.visible && child.anchors.fill !== panel.contentItem)
                     bottom = Math.max(bottom, child.y + child.height)
             }
             verify(bottom > 0)
             fuzzyCompare(panel.implicitHeight, bottom + Theme.space.lg, 0.5)
+        }
+
+        function test_R12_tabStaysInsideThePanel() {
+            const panel = root.panel
+            panel.open()
+            tryVerify(() => panel.visible)
+            panel.contentItem.forceActiveFocus()
+            for (let step = 0; step < 8; ++step)
+                keyClick(Qt.Key_Tab)
+            let inside = false
+            let walk = root.Window.window.activeFocusItem
+            while (walk !== null) {
+                if (walk === panel.contentItem) {
+                    inside = true
+                    break
+                }
+                walk = walk.parent
+            }
+            verify(inside)
+            panel.close()
+        }
+
+        function test_R12_clickingOutsideClosesThePanel() {
+            const panel = root.panel
+            panel.open()
+            tryVerify(() => panel.visible)
+            mousePress(root, root.width - 5, root.height - 5)
+            tryVerify(() => !panel.visible)
+            mouseRelease(root, root.width - 5, root.height - 5)
+        }
+
+        function test_R12_thePanelFollowsTheAgreedClosePolicy() {
+            const panel = root.panel
+            compare(panel.closePolicy, T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside)
+            verify(panel.follower !== null)
+            verify(panel.follower.dismissible)
+            verify(panel.follower.holdsInput)
         }
     }
 }

@@ -6,8 +6,14 @@ import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.App
 
-FocusScope {
+T.Popup {
     id: panel
+
+    readonly property PopupFollower follower: PopupFollower {
+        target: panel
+        dismissible: true
+        holdsInput: true
+    }
 
     property string serial
     property string game
@@ -32,7 +38,6 @@ FocusScope {
     signal communityRequested(string id)
     signal importRequested()
     signal created(string id, bool editing)
-    signal closeRequested()
     signal focusReleased()
 
     function startBlank(ai: bool) {
@@ -69,17 +74,175 @@ FocusScope {
     implicitWidth: Theme.size.startPanel
     implicitHeight: head.y + head.height + layout.implicitHeight + Theme.size.dialogBodyTop + Theme.space.lg
 
-    Accessible.role: Accessible.Grouping
-    Accessible.name: title.text
+    padding: 0
+    focus: true
+    closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
 
-    Keys.onEscapePressed: panel.closeRequested()
-    onVisibleChanged: {
-        if (!visible && activeFocus)
-            focusReleased()
+    onAboutToHide: {
+        const focused = panel.contentItem.Window.window?.activeFocusItem ?? null
+        let walk = focused
+        while (walk !== null) {
+            if (walk === panel.contentItem) {
+                panel.focusReleased()
+                break
+            }
+            walk = walk.parent
+        }
     }
-    onActiveFocusChanged: {
-        if (!activeFocus && !visible)
-            focusReleased()
+
+    background: PopupSurface {
+        radius: Theme.radius.xxl
+    }
+
+    contentItem: Item {
+        Accessible.role: Accessible.Grouping
+        Accessible.name: title.text
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onPressed: panel.contentItem.forceActiveFocus(Qt.MouseFocusReason)
+            onWheel: wheel => {
+                wheel.accepted = true
+            }
+        }
+
+        Item {
+            id: head
+
+            x: Theme.size.dialogPadding
+            y: Theme.size.dialogHeadTop
+            width: panel.width - 2 * Theme.size.dialogPadding
+            height: gameTile.height + Theme.size.dialogHeadBottom
+
+            Tile {
+                id: gameTile
+
+                large: true
+                iconName: "layers"
+                tone: "orange"
+            }
+
+            Text {
+                id: title
+
+                objectName: "startTitle"
+                anchors.left: gameTile.right
+                anchors.leftMargin: Theme.space.md
+                anchors.right: parent.right
+                anchors.verticalCenter: gameTile.verticalCenter
+                textFormat: Text.PlainText
+                text: {
+                    if (panel.offered && panel.game !== "")
+                        return qsTr("%1 has no profile yet").arg(panel.game)
+                    if (panel.game !== "")
+                        return qsTr("New profile for %1").arg(panel.game)
+                    return qsTr("New key mapping profile")
+                }
+                color: Theme.colors.textPrimary
+                font: Theme.type.dialogTitle.font
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                maximumLineCount: 2
+                elide: Text.ElideRight
+            }
+        }
+
+        Column {
+            id: layout
+
+            x: Theme.size.dialogPadding
+            anchors.top: head.bottom
+            anchors.topMargin: Theme.size.dialogBodyTop
+            width: panel.width - 2 * Theme.size.dialogPadding
+            spacing: Theme.space.sm
+
+            Grid {
+                objectName: "startChoices"
+                columns: 2
+                spacing: panel.gap
+
+                Choice {
+                    objectName: "startTemplate"
+                    glyph: "layout"
+                    text: qsTr("From a template")
+                    onClicked: panel.templateRequested()
+                }
+
+                Choice {
+                    objectName: "startDraft"
+                    glyph: "sparkles"
+                    text: qsTr("AI draft")
+                    onClicked: panel.startDraft()
+                }
+
+                Choice {
+                    objectName: "startBlank"
+                    glyph: "plus"
+                    text: qsTr("Blank")
+                    onClicked: panel.startBlank(false)
+                }
+
+                Choice {
+                    id: communityChoice
+
+                    objectName: "startCommunity"
+                    glyph: "import"
+                    text: qsTr("Import")
+                    onClicked: {
+                        if (panel.community.length > 0)
+                            communityMenu.open()
+                        else
+                            panel.importRequested()
+                    }
+
+                    Menu {
+                        id: communityMenu
+
+                        objectName: "startCommunityMenu"
+                        y: communityChoice.height + Theme.space.xs
+
+                        MenuLabel {
+                            text: qsTr("From installed extensions")
+                        }
+
+                        Instantiator {
+                            model: panel.community
+
+                            delegate: MenuItem {
+                                required property var modelData
+
+                                text: modelData.name
+                                shortcut: modelData.extensionName
+                                onTriggered: panel.communityRequested(modelData.id)
+                            }
+
+                            onObjectAdded: (index, object) => communityMenu.insertItem(index + 1, object as Item)
+                            onObjectRemoved: (index, object) => communityMenu.removeItem(object as Item)
+                        }
+
+                        MenuSeparator {}
+
+                        MenuItem {
+                            objectName: "startImport"
+                            iconName: "import"
+                            text: qsTr("Import profile file…")
+                            onTriggered: panel.importRequested()
+                        }
+                    }
+                }
+            }
+
+            Text {
+                objectName: "startFailure"
+                width: parent.width
+                visible: panel.failure !== ""
+                textFormat: Text.PlainText
+                text: panel.failure
+                color: Theme.colors.dangerText
+                font: Theme.type.cap.font
+                wrapMode: Text.Wrap
+            }
+        }
     }
 
     component Choice: T.AbstractButton {
@@ -131,157 +294,6 @@ FocusScope {
                 font: Theme.type.label.font
                 elide: Text.ElideRight
             }
-        }
-    }
-
-    PopupSurface {
-        anchors.fill: parent
-        radius: Theme.radius.xxl
-    }
-
-    MouseArea {
-        anchors.fill: parent
-        acceptedButtons: Qt.AllButtons
-        onPressed: panel.forceActiveFocus(Qt.MouseFocusReason)
-        onWheel: wheel => {
-            wheel.accepted = true
-        }
-    }
-
-    Item {
-        id: head
-
-        x: Theme.size.dialogPadding
-        y: Theme.size.dialogHeadTop
-        width: panel.width - 2 * Theme.size.dialogPadding
-        height: gameTile.height + Theme.size.dialogHeadBottom
-
-        Tile {
-            id: gameTile
-
-            large: true
-            iconName: "layers"
-            tone: "orange"
-        }
-
-        Text {
-            id: title
-
-            objectName: "startTitle"
-            anchors.left: gameTile.right
-            anchors.leftMargin: Theme.space.md
-            anchors.right: parent.right
-            anchors.verticalCenter: gameTile.verticalCenter
-            textFormat: Text.PlainText
-            text: {
-                if (panel.offered && panel.game !== "")
-                    return qsTr("%1 has no profile yet").arg(panel.game)
-                if (panel.game !== "")
-                    return qsTr("New profile for %1").arg(panel.game)
-                return qsTr("New key mapping profile")
-            }
-            color: Theme.colors.textPrimary
-            font: Theme.type.dialogTitle.font
-            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-            maximumLineCount: 2
-            elide: Text.ElideRight
-        }
-    }
-
-    Column {
-        id: layout
-
-        x: Theme.size.dialogPadding
-        anchors.top: head.bottom
-        anchors.topMargin: Theme.size.dialogBodyTop
-        width: panel.width - 2 * Theme.size.dialogPadding
-        spacing: Theme.space.sm
-
-        Grid {
-            objectName: "startChoices"
-            columns: 2
-            spacing: panel.gap
-
-            Choice {
-                objectName: "startTemplate"
-                glyph: "layout"
-                text: qsTr("From a template")
-                onClicked: panel.templateRequested()
-            }
-
-            Choice {
-                objectName: "startDraft"
-                glyph: "sparkles"
-                text: qsTr("AI draft")
-                onClicked: panel.startDraft()
-            }
-
-            Choice {
-                objectName: "startBlank"
-                glyph: "plus"
-                text: qsTr("Blank")
-                onClicked: panel.startBlank(false)
-            }
-
-            Choice {
-                id: communityChoice
-
-                objectName: "startCommunity"
-                glyph: "import"
-                text: qsTr("Import")
-                onClicked: {
-                    if (panel.community.length > 0)
-                        communityMenu.open()
-                    else
-                        panel.importRequested()
-                }
-
-                Menu {
-                    id: communityMenu
-
-                    objectName: "startCommunityMenu"
-                    y: communityChoice.height + Theme.space.xs
-
-                    MenuLabel {
-                        text: qsTr("From installed extensions")
-                    }
-
-                    Instantiator {
-                        model: panel.community
-
-                        delegate: MenuItem {
-                            required property var modelData
-
-                            text: modelData.name
-                            shortcut: modelData.extensionName
-                            onTriggered: panel.communityRequested(modelData.id)
-                        }
-
-                        onObjectAdded: (index, object) => communityMenu.insertItem(index + 1, object as Item)
-                        onObjectRemoved: (index, object) => communityMenu.removeItem(object as Item)
-                    }
-
-                    MenuSeparator {}
-
-                    MenuItem {
-                        objectName: "startImport"
-                        iconName: "import"
-                        text: qsTr("Import profile file…")
-                        onTriggered: panel.importRequested()
-                    }
-                }
-            }
-        }
-
-        Text {
-            objectName: "startFailure"
-            width: parent.width
-            visible: panel.failure !== ""
-            textFormat: Text.PlainText
-            text: panel.failure
-            color: Theme.colors.dangerText
-            font: Theme.type.cap.font
-            wrapMode: Text.Wrap
         }
     }
 }
