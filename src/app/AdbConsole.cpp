@@ -56,18 +56,6 @@ bool hasPair(const std::vector<QStringView>& words, QStringView first, QStringVi
     return false;
 }
 
-bool removes(QStringView word)
-{
-    if (!word.startsWith(u'-')) {
-        return false;
-    }
-    if (word == u"--recursive" || word == u"--force" || word == u"--no-preserve-root") {
-        return true;
-    }
-    const QStringView letters = word.mid(1);
-    return letters.contains(u'r') || letters.contains(u'R') || letters.contains(u'f');
-}
-
 bool digits(QStringView text)
 {
     return !text.isEmpty() && std::ranges::all_of(text, [](QChar c) { return c >= u'0' && c <= u'9'; });
@@ -114,7 +102,7 @@ DangerKind dangerOf(QStringView command)
     if (hasWord(words, u"reboot")) {
         return DangerKind::Reboot;
     }
-    if (hasWord(words, u"rm") && std::ranges::any_of(words, removes)) {
+    if (hasWord(words, u"rm")) {
         return DangerKind::Remove;
     }
     if (hasPair(words, u"pm", u"clear")) {
@@ -707,7 +695,9 @@ void AdbConsole::pumpLog(const std::stop_token& stop, std::string serial)
     if (!process) {
         qInfo("adb console on %s: logcat could not start: %s", serial.c_str(), process.error().message.c_str());
         const QString problem = summaryOf(process.error());
-        QMetaObject::invokeMethod(this, [this, problem] { logEnded(problem); }, Qt::QueuedConnection);
+        const QString said = QString::fromStdString(process.error().message).trimmed();
+        const QString text = said.isEmpty() || said == problem ? problem : QStringLiteral("%1 (%2)").arg(problem, said);
+        QMetaObject::invokeMethod(this, [this, text] { logEnded(text); }, Qt::QueuedConnection);
         return;
     }
     {
@@ -715,8 +705,10 @@ void AdbConsole::pumpLog(const std::stop_token& stop, std::string serial)
         m_logProcess = &*process;
     }
     std::string buffer;
+    std::string errors;
     std::vector<LogcatLine> lines;
     bool told = false;
+    int exitCode = 0;
     for (;;) {
         if (stop.stop_requested() || m_logStopped.load(std::memory_order_acquire)) {
             break;
@@ -728,7 +720,12 @@ void AdbConsole::pumpLog(const std::stop_token& stop, std::string serial)
         const auto id = static_cast<adb::ShellPacketId>(packet->id);
         if (id == adb::ShellPacketId::Exit) {
             told = true;
+            exitCode = packet->data.empty() ? 0 : static_cast<int>(packet->data.front());
             break;
+        }
+        if (id == adb::ShellPacketId::Stderr) {
+            errors.append(reinterpret_cast<const char*>(packet->data.data()), packet->data.size());
+            continue;
         }
         if (id != adb::ShellPacketId::Stdout) {
             continue;
@@ -767,8 +764,9 @@ void AdbConsole::pumpLog(const std::stop_token& stop, std::string serial)
         m_logProcess = nullptr;
     }
     const bool asked = stop.stop_requested() || m_logStopped.load(std::memory_order_acquire);
-    QMetaObject::invokeMethod(this, [this, asked, told] {
-        logEnded(asked || told ? QString() : tr("The phone stopped sending its log"));
+    const QString said = QString::fromUtf8(errors.data(), static_cast<qsizetype>(errors.size())).trimmed();
+    QMetaObject::invokeMethod(this, [this, asked, told, exitCode, said] {
+        logEnded(asked ? QString() : logProblemOf(told, exitCode, said));
     }, Qt::QueuedConnection);
 }
 
@@ -786,6 +784,18 @@ void AdbConsole::logEnded(const QString& problem)
     m_logProblem = problem;
     m_logging = false;
     emit loggingChanged();
+}
+
+QString AdbConsole::logProblemOf(bool ended, int exitCode, const QString& said)
+{
+    if (!ended) {
+        return tr("The phone stopped sending its log");
+    }
+    if (exitCode == 0) {
+        return said.isEmpty() ? QString() : said;
+    }
+    const QString failed = tr("The log ended with exit code %1").arg(exitCode);
+    return said.isEmpty() ? failed : QStringLiteral("%1: %2").arg(failed, said);
 }
 
 }

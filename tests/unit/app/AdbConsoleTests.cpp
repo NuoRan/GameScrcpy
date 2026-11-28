@@ -1,12 +1,27 @@
 #include "AdbConsole.h"
 
+#include "unit/adb/FakeAdbServer.h"
+
 #include <doctest/doctest.h>
 
+#include <QCoreApplication>
+#include <QEventLoop>
 #include <QString>
 
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <functional>
+#include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
+using gs::adb::AdbClient;
+using gs::adb::test::FakeAdbServer;
+using gs::adb::test::FakeConnection;
+using gs::adb::test::FakeStorage;
+using gs::app::AdbConsole;
 using gs::app::AdbLogModel;
 using gs::app::DangerKind;
 using gs::app::dangerOf;
@@ -27,6 +42,36 @@ LogcatLine lineOf(const char* level, const char* tag, const char* message)
     return line;
 }
 
+class ConsoleApplication
+{
+public:
+    ConsoleApplication()
+    {
+        if (QCoreApplication::instance() == nullptr) {
+            m_application = std::make_unique<QCoreApplication>(m_argc, m_argv.data());
+        }
+    }
+
+private:
+    int m_argc = 1;
+    std::string m_name = "gs_app_tests";
+    std::array<char*, 2> m_argv{m_name.data(), nullptr};
+    std::unique_ptr<QCoreApplication> m_application;
+};
+
+bool waitUntil(const std::function<bool()>& done)
+{
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (!done()) {
+        if (std::chrono::steady_clock::now() > deadline) {
+            return false;
+        }
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+        std::this_thread::yield();
+    }
+    return true;
+}
+
 }
 
 TEST_CASE("R12: the commands that lose data or restart the phone are known before they run")
@@ -38,7 +83,7 @@ TEST_CASE("R12: the commands that lose data or restart the phone are known befor
     CHECK(dangerOf(QString()) == DangerKind::None);
 }
 
-TEST_CASE("R12: rm is dangerous only with -r or -f, in any spelling or order")
+TEST_CASE("R12: any command that has rm in it asks before it runs, whatever its flags")
 {
     CHECK(dangerOf(u"rm -rf /sdcard/Download") == DangerKind::Remove);
     CHECK(dangerOf(u"rm -fr /sdcard/Download") == DangerKind::Remove);
@@ -46,11 +91,14 @@ TEST_CASE("R12: rm is dangerous only with -r or -f, in any spelling or order")
     CHECK(dangerOf(u"rm -f /sdcard/note.txt") == DangerKind::Remove);
     CHECK(dangerOf(u"rm --recursive /sdcard/old") == DangerKind::Remove);
     CHECK(dangerOf(u"rm --force /sdcard/old") == DangerKind::Remove);
-    CHECK(dangerOf(u"rm /sdcard/note.txt") == DangerKind::None);
-    CHECK(dangerOf(u"rm -v /sdcard/note.txt") == DangerKind::None);
+    CHECK(dangerOf(u"rm /sdcard/note.txt") == DangerKind::Remove);
+    CHECK(dangerOf(u"rm -v /sdcard/note.txt") == DangerKind::Remove);
+    CHECK(dangerOf(u"rm -i /sdcard/note.txt") == DangerKind::Remove);
     CHECK(dangerOf(u"echo rm -rf /sdcard") == DangerKind::Remove);
     CHECK(dangerOf(u"sh -c 'rm -rf /sdcard/old'") == DangerKind::Remove);
     CHECK(dangerOf(u"cd /sdcard;rm -rf old") == DangerKind::Remove);
+    CHECK(dangerOf(u"myrm /sdcard/note.txt") == DangerKind::None);
+    CHECK(dangerOf(u"ls /sdcard/rm") == DangerKind::None);
 }
 
 TEST_CASE("R12: clearing data, uninstalling, wiping, formatting, writing a disk, a persistent property and the "
@@ -171,4 +219,31 @@ TEST_CASE("R12: the level and the text filter hide lines without dropping them, 
     model.clear();
     CHECK(model.rowCount() == 0);
     CHECK(model.total() == 0);
+}
+
+TEST_CASE("R12: a log that ends with an error keeps what the phone wrote and the exit code it gave")
+{
+    const ConsoleApplication application;
+    FakeStorage storage;
+    FakeAdbServer server([&storage](FakeConnection& c) { storage.serve(c); });
+    AdbConsole console(AdbClient(server.port()), QStringLiteral("emulator-5556"), QStringLiteral("Pixel 8"),
+                       [] { return true; });
+
+    storage.setShellReply(1, "logcat: failed to open the log device\n");
+    console.startLog();
+    REQUIRE(waitUntil([&console] { return !console.logging(); }));
+    CHECK(console.logProblem() == QStringLiteral("The log ended with exit code 1: logcat: failed to open the log device"));
+
+    storage.setShellReply(1, {});
+    console.startLog();
+    REQUIRE(waitUntil([&console] { return !console.logging(); }));
+    CHECK(console.logProblem() == QStringLiteral("The log ended with exit code 1"));
+
+    storage.setShellReply(0, {});
+    console.startLog();
+    REQUIRE(waitUntil([&console] { return !console.logging(); }));
+    CHECK(console.logProblem().isEmpty());
+
+    const std::vector<std::string> commands = storage.commands();
+    CHECK(std::ranges::count(commands, std::string("logcat -v threadtime")) == 3);
 }

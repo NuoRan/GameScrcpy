@@ -3,7 +3,6 @@
 #include "DeviceReach.h"
 #include "Settings.h"
 
-#include <gs/adb/DeviceList.h>
 #include <gs/protocol/Enums.h>
 #include <gs/session/AdbServerHost.h>
 #include <gs/session/SessionState.h>
@@ -76,7 +75,7 @@ struct ConnectionStage {
     [[nodiscard]] static QStringList stepNames();
     [[nodiscard]] static ConnectionStage of(session::SessionPhase phase,
                                             const std::optional<session::SessionFailure>& failure, DeviceReach reach,
-                                            adb::DeviceState deviceState, bool pictureArrived);
+                                            bool pictureArrived);
     [[nodiscard]] bool empty() const noexcept { return step < 0; }
 
     Q_DECLARE_TR_FUNCTIONS(ConnectionStage)

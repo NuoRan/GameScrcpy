@@ -628,7 +628,7 @@ private:
         int instance = 0;
         QString model;
         adb::DeviceState state = adb::DeviceState::Unknown;
-        DeviceReach reach = DeviceReach::Offline;
+        DeviceReach reach = DeviceReach::Missing;
         bool listed = true;
         [[nodiscard]] const session::SessionState& session() const noexcept { return m_session; }
         QString manufacturer;
@@ -1017,7 +1017,6 @@ private:
     void finishProbe(const QString& captureSerial, bool compare);
     void matcherSuggested(int matcherTicket, const QString& captureSerial, const QString& deviceId, double score);
     [[nodiscard]] static bool isBoxRow(const Row& row) noexcept;
-    [[nodiscard]] static bool listedByAdb(const Row& row) noexcept;
     [[nodiscard]] static bool ownsTransport(const Row& row) noexcept;
     [[nodiscard]] session::TransportChoice transportOf(const Row& row, settings::ConnectionMethod method) const;
     [[nodiscard]] static bool settingsRow(const Row& row) noexcept;

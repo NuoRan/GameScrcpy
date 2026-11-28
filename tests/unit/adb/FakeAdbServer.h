@@ -216,6 +216,13 @@ public:
         m_readOnlyParent = readOnly;
     }
 
+    void setShellReply(int status, std::string error)
+    {
+        const std::lock_guard lock(m_mutex);
+        m_shellStatus = status;
+        m_shellError = std::move(error);
+    }
+
     void addFolder(const std::string& path, std::int64_t mtime = kTime)
     {
         const std::lock_guard lock(m_mutex);
@@ -661,6 +668,9 @@ private:
             m_nodes.merge(moved);
             return {0, {}};
         }
+        if (m_shellStatus >= 0) {
+            return {m_shellStatus, m_shellError};
+        }
         return {127, "not found\n"};
     }
 
@@ -669,6 +679,8 @@ private:
     std::string m_features;
     bool m_stall = false;
     bool m_readOnlyParent = false;
+    int m_shellStatus = -1;
+    std::string m_shellError;
     std::map<std::string, Node> m_nodes;
     std::vector<std::string> m_requests;
     std::vector<std::string> m_commands;

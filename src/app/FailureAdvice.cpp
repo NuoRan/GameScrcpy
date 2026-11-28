@@ -35,6 +35,21 @@ QString FailureAdvice::phase(session::SessionPhase phase)
 
 Advice FailureAdvice::forFailure(const session::SessionFailure& failure, bool wireless)
 {
+    Advice advice = adviceForFailure(failure, wireless);
+    const QString said = QString::fromStdString(failure.detail);
+    const std::string_view name =
+        failure.code == protocol::ErrorCode::None ? std::string_view{} : protocol::enumName(failure.code);
+    const QString named = QString::fromLatin1(name.data(), static_cast<qsizetype>(name.size()));
+    if (said.isEmpty()) {
+        advice.detail = named;
+    } else {
+        advice.detail = named.isEmpty() ? said : QStringLiteral("%1 (%2)").arg(said, named);
+    }
+    return advice;
+}
+
+Advice FailureAdvice::adviceForFailure(const session::SessionFailure& failure, bool wireless)
+{
     using session::FailureKind;
     switch (failure.kind) {
     case FailureKind::AdbUnavailable:
@@ -117,8 +132,9 @@ Advice FailureAdvice::forFailure(const session::SessionFailure& failure, bool wi
 
 Advice FailureAdvice::forReconnecting(const session::SessionFailure& failure)
 {
-    return {forFailure(failure).problem,
-            tr("Check the cable or the network. GameScrcpy reconnects by itself once the device is back.")};
+    Advice advice = forFailure(failure);
+    advice.action = tr("Check the cable or the network. GameScrcpy reconnects by itself once the device is back.");
+    return advice;
 }
 
 std::optional<Advice> FailureAdvice::forRefusal(protocol::ErrorCode code, std::string_view manufacturer)

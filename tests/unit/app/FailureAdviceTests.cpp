@@ -27,6 +27,28 @@ TEST_CASE("every failure says what happened and what to do (SES-001)")
     }
 }
 
+TEST_CASE("R12: the advice carries the phone's own words for the details the card shows")
+{
+    session::SessionFailure failure;
+    failure.kind = session::FailureKind::DeployFailed;
+    failure.detail = "unreadable adb shell answer while deploying";
+    CHECK(FailureAdvice::forFailure(failure).detail == QStringLiteral("unreadable adb shell answer while deploying"));
+    CHECK(FailureAdvice::forReconnecting(failure).detail ==
+          QStringLiteral("unreadable adb shell answer while deploying"));
+
+    failure.detail.clear();
+    failure.code = protocol::ErrorCode::VersionMismatch;
+    CHECK(FailureAdvice::forFailure(failure).detail == QStringLiteral("versionMismatch"));
+
+    failure.detail = "the server on the phone is 2.0.0 and this build is 2.1.0";
+    CHECK(FailureAdvice::forFailure(failure).detail ==
+          QStringLiteral("the server on the phone is 2.0.0 and this build is 2.1.0 (versionMismatch)"));
+
+    session::SessionFailure plain;
+    plain.kind = session::FailureKind::ConnectionLost;
+    CHECK(FailureAdvice::forFailure(plain).detail.isEmpty());
+}
+
 TEST_CASE("R12: a shell answer that cannot be read is told as it is, not as an offline device")
 {
     session::SessionFailure failure;
