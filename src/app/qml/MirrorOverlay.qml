@@ -221,8 +221,8 @@ Item {
     function withdrawPrompt(request) {
         internal.prompts = internal.prompts.filter(waiting => waiting.request !== request)
         if (scriptPrompt.visible && scriptPrompt.request === request) {
-            scriptPrompt.visible = false
             scriptPrompt.request = ""
+            scriptPrompt.close()
             overlay.nextPrompt()
         }
     }
@@ -233,7 +233,7 @@ Item {
             return
         }
         const waiting = internal.prompts.shift()
-        scriptPrompt.open(waiting.request, waiting.shown)
+        scriptPrompt.show(waiting.request, waiting.shown)
         DeviceManager.setPrompting(overlay.serial, true)
     }
 
@@ -546,7 +546,7 @@ Item {
             recordCommand.trigger()
             latencyCommand.trigger()
             if (MirrorRequests.words !== "")
-                scriptPrompt.open("0", { kind: "confirm", question: MirrorRequests.words })
+                scriptPrompt.show("0", { kind: "confirm", question: MirrorRequests.words })
         } else if (screen === "M1.9") {
             keymapMenu.open()
         } else if (screen === "DL1.2") {
@@ -2468,11 +2468,17 @@ Item {
         id: scriptPrompt
 
         objectName: "scriptPrompt"
-        anchors.horizontalCenter: parent.horizontalCenter
+        x: Math.round((parent.width - width) / 2)
         y: floatingToolbar.y + floatingToolbar.height + Theme.size.toastBelowCapsule
         onAnswered: (request, json) => {
             DeviceManager.answerPrompt(overlay.serial, Number(request), json)
             overlay.nextPrompt()
+        }
+        onVisibleChanged: {
+            if (visible)
+                ModalStack.hold(scriptPrompt)
+            else
+                ModalStack.release(scriptPrompt)
         }
     }
 

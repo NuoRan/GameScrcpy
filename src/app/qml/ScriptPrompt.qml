@@ -1,10 +1,11 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 
-Item {
+T.Popup {
     id: card
 
     property string request
@@ -24,7 +25,28 @@ Item {
 
     signal answered(string request, string json)
 
-    function open(shown: string, prompt: var) {
+    modal: true
+    dim: false
+    focus: true
+    closePolicy: T.Popup.CloseOnEscape
+
+    implicitWidth: widest
+    implicitHeight: body.implicitHeight + topPadding + bottomPadding
+    topPadding: Theme.space.md
+    bottomPadding: Theme.space.md
+    horizontalPadding: Theme.space.md + Theme.space.xxs
+
+    onAboutToHide: {
+        if (card.request !== "")
+            card.dismiss()
+    }
+
+    onOpened: {
+        if (card.kind === "ask")
+            answerField.forceActiveFocus()
+    }
+
+    function show(shown: string, prompt: var) {
         card.request = shown
         card.kind = prompt.kind ?? "confirm"
         card.question = prompt.question ?? ""
@@ -36,15 +58,13 @@ Item {
         card.changes = prompt.changes ?? []
         card.extensionName = prompt.extension ?? ""
         answerField.text = card.initial
-        card.visible = true
-        if (card.kind === "ask")
-            answerField.forceActiveFocus()
+        card.open()
     }
 
     function finish(json: string) {
         const shown = card.request
-        card.visible = false
         card.request = ""
+        card.close()
         card.answered(shown, json)
     }
 
@@ -69,24 +89,15 @@ Item {
         }
     }
 
-    visible: false
-    width: widest
-    height: body.implicitHeight + Theme.space.md + Theme.space.md
-
-    Accessible.role: Accessible.Dialog
-    Accessible.name: card.kind === "save" ? saveTitle.text : card.question
-
-    PopupSurface {
-        anchors.fill: parent
+    background: PopupSurface {
         radius: Theme.radius.lg
     }
 
-    Column {
+    contentItem: Column {
         id: body
 
-        x: Theme.space.md + Theme.space.xxs
-        y: Theme.space.md
-        width: card.width - 2 * x
+        Accessible.role: Accessible.Dialog
+        Accessible.name: card.kind === "save" ? saveTitle.text : card.question
         spacing: Theme.space.sm + Theme.space.xxs
 
         Text {
