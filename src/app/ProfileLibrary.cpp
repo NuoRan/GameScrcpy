@@ -946,13 +946,20 @@ QString ProfileLibrary::duplicate(const QString& id)
 {
     m_busy = false;
     const ProfileEntry* entry = find(id);
+    return entry == nullptr ? QString{} : duplicate(id, copyName(entry->name));
+}
+
+QString ProfileLibrary::duplicate(const QString& id, const QString& name)
+{
+    m_busy = false;
+    const ProfileEntry* entry = find(id);
     if (entry == nullptr || entry->profile == nullptr) {
         return {};
     }
     input::Profile copy = *entry->profile;
     const QString stem = entry->readOnly() ? entry->id.section(u'/', -1) : entry->id;
     const bool asFolder = !entry->folder.empty() || !entry->extensionFolder.empty();
-    return writeCopy(*entry, copy, copyName(entry->name), stem + QStringLiteral("-copy"), {}, asFolder);
+    return writeCopy(*entry, copy, name, stem + QStringLiteral("-copy"), {}, asFolder);
 }
 
 QString ProfileLibrary::writeCopy(const ProfileEntry& source, const input::Profile& profile, const QString& name,

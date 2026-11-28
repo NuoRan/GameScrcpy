@@ -1,5 +1,6 @@
 #include "ComponentLibrary.h"
 #include "ProfileLibrary.h"
+#include "Trash.h"
 
 #include <gs/ext/Archive.h>
 
@@ -1043,6 +1044,77 @@ TEST_CASE("a profile folder is listed with its logic, wins over a file of the sa
     CHECK_FALSE(QFileInfo::exists(root.filePath(QStringLiteral("demo-copy"))));
     CHECK(library.find(copy) == nullptr);
     CHECK(library.find(QStringLiteral("demo")) != nullptr);
+}
+
+TEST_CASE("R12: deleting a profile folder that the program is watching, as one in use is, moves it to the trash")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QDir root(dir.path());
+    makeDemo(root, QStringLiteral("demo"));
+    write(root.filePath(QStringLiteral("shooter.json")), kShooter);
+    QStringList discarded;
+    ProfileLibrary library(dir.path().toStdWString(), deletingFolders(discarded));
+    gs::app::Trash trash(std::filesystem::path(root.filePath(QStringLiteral("trash")).toStdWString()));
+    library.setKeep([&trash](const QString& path, const QString& name, const QString& owner) {
+        return trash.keep(path, QStringLiteral("profile"), name, owner).problem;
+    });
+
+    const QString demo = root.filePath(QStringLiteral("demo"));
+    gs::app::FolderWatcher inUse;
+    inUse.addPath(demo);
+    inUse.addPath(root.filePath(QStringLiteral("demo/res")));
+    inUse.addPath(root.filePath(QStringLiteral("demo/logic.ts")));
+    REQUIRE(inUse.directories().size() == 2);
+    REQUIRE(inUse.files().size() == 1);
+
+    CHECK(library.remove(QStringLiteral("demo")));
+    CHECK_FALSE(QFileInfo::exists(demo));
+    CHECK(library.find(QStringLiteral("demo")) == nullptr);
+    REQUIRE(trash.count() == 1);
+    CHECK(library.find(QStringLiteral("shooter")) != nullptr);
+
+    CHECK(inUse.addPath(root.filePath(QStringLiteral("shooter.json"))));
+    CHECK(library.remove(QStringLiteral("shooter")));
+    CHECK_FALSE(QFileInfo::exists(root.filePath(QStringLiteral("shooter.json"))));
+    CHECK(trash.count() == 2);
+}
+
+TEST_CASE("R12: a profile can be duplicated under a name the caller gives, with clear results for the awkward cases")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QDir root(dir.path());
+    makeDemo(root, QStringLiteral("demo"));
+    write(root.filePath(QStringLiteral("racer.json")), kRacer);
+    QStringList discarded;
+    ProfileLibrary library(dir.path().toStdWString(), deletingFolders(discarded));
+
+    CHECK(library.duplicate(QStringLiteral("missing"), QStringLiteral("Whatever")).isEmpty());
+    CHECK(library.duplicate(QStringLiteral("demo"), QStringLiteral("   ")).isEmpty());
+
+    const QString first = library.duplicate(QStringLiteral("demo"), QStringLiteral("My pick"));
+    REQUIRE(library.find(first) != nullptr);
+    CHECK(library.find(first)->name == QStringLiteral("My pick"));
+    REQUIRE(QFile::exists(root.filePath(first + QStringLiteral("/profile.json"))));
+
+    const QString again = library.duplicate(QStringLiteral("demo"), QStringLiteral("My pick"));
+    CHECK(library.find(again)->name == QStringLiteral("My pick (2)"));
+    CHECK(QFile::exists(root.filePath(again + QStringLiteral("/profile.json"))));
+
+    const QString asRacer = library.duplicate(QStringLiteral("racer"), QStringLiteral("Racer"));
+    REQUIRE(library.find(asRacer) != nullptr);
+    CHECK(library.find(asRacer)->name == QStringLiteral("Racer (2)"));
+
+    const QString third = library.duplicate(QStringLiteral("demo"), QStringLiteral("Third"));
+    REQUIRE(library.find(third) != nullptr);
+    CHECK(library.find(third)->name == QStringLiteral("Third"));
+    CHECK(third != first);
+    CHECK(third != again);
+    CHECK(QFile::exists(root.filePath(first + QStringLiteral("/profile.json"))));
+    CHECK(QFile::exists(root.filePath(again + QStringLiteral("/profile.json"))));
 }
 
 TEST_CASE("a profile file becomes a folder of the same id when logic or pictures are added (ADR-0081)")

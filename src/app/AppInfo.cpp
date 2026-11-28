@@ -1,5 +1,6 @@
 #include "AppInfo.h"
 
+#include "ConnectionFlow.h"
 #include "QtConversions.h"
 #include "SponsorPrompt.h"
 
@@ -74,6 +75,11 @@ QString AppInfo::authorUrl() const
 QString AppInfo::sourceUrl() const
 {
     return QStringLiteral("https://github.com/NuoRan/GameScrcpy");
+}
+
+QString AppInfo::releasesUrl() const
+{
+    return QString::fromLatin1(kReinstallPage.data(), static_cast<qsizetype>(kReinstallPage.size()));
 }
 
 }

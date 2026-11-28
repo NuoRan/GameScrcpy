@@ -110,6 +110,7 @@ public:
     Q_INVOKABLE QString copyName(const QString& name) const;
     QString add(const input::Profile& profile);
     Q_INVOKABLE QString duplicate(const QString& id);
+    Q_INVOKABLE QString duplicate(const QString& id, const QString& name);
     QString writeCopy(const ProfileEntry& source, const input::Profile& profile, const QString& name,
                       const QString& stem = {}, const Fill& fill = {}, bool asFolder = false);
     Q_INVOKABLE QString ensureFolder(const QString& id);
