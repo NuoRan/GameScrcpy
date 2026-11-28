@@ -8312,6 +8312,7 @@ void DeviceManager::endTask(quint64 number, const QString& result, const QString
     const bool retry = result == u"failed" && entry != nullptr && entry->onError == u"retry" && run->attempt == 0;
     const ProblemText::Message scriptProblem = ProblemText::forScript(message);
     const QString shown = scriptProblem.summary.isEmpty() ? message : scriptProblem.summary;
+    const QString recordId = run->record;
     finishTaskRecord(*run, result, shown, scriptProblem);
     qInfo("task %s on %s: %s%s%s", qUtf8Printable(run->name), qUtf8Printable(run->phone), qUtf8Printable(result),
           message.isEmpty() ? "" : ": ", qUtf8Printable(message));
@@ -8319,6 +8320,7 @@ void DeviceManager::endTask(quint64 number, const QString& result, const QString
                               {QStringLiteral("serial"), run->serial},
                               {QStringLiteral("name"), run->name},
                               {QStringLiteral("phone"), run->phone},
+                              {QStringLiteral("record"), recordId},
                               {QStringLiteral("result"), result},
                               {QStringLiteral("message"), shown},
                               {QStringLiteral("detail"), scriptProblem.detail},
