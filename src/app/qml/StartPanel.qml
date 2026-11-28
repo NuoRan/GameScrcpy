@@ -12,7 +12,6 @@ T.Popup {
     readonly property PopupFollower follower: PopupFollower {
         target: panel
         dismissible: true
-        holdsInput: true
     }
 
     property string serial
@@ -75,6 +74,8 @@ T.Popup {
 
     padding: 0
     focus: true
+    modal: !follower.passesInput
+    dim: false
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
 
     background: PopupSurface {

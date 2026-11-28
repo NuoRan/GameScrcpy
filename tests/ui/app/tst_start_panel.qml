@@ -34,6 +34,17 @@ Item {
         width: 120
     }
 
+    MouseArea {
+        id: pressRecorder
+
+        objectName: "pressRecorder"
+        anchors.fill: parent
+        property int presses: 0
+        onPressed: (mouse) => {
+            ++pressRecorder.presses
+        }
+    }
+
     TestCase {
         name: "StartPanel"
         when: windowShown
@@ -126,7 +137,17 @@ Item {
             compare(panel.closePolicy, T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside)
             verify(panel.follower !== null)
             verify(panel.follower.dismissible)
-            verify(panel.follower.holdsInput)
+        }
+
+        function test_R12_clickingOutsideToCloseDoesNotReachThePicture() {
+            const panel = root.panel
+            pressRecorder.presses = 0
+            panel.open()
+            tryVerify(() => panel.visible)
+            mousePress(root, root.width - 5, root.height - 5)
+            tryVerify(() => !panel.visible)
+            mouseRelease(root, root.width - 5, root.height - 5)
+            compare(pressRecorder.presses, 0)
         }
     }
 }
