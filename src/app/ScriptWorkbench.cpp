@@ -3240,12 +3240,8 @@ void ScriptWorkbench::refreshLive()
 
 void ScriptWorkbench::setComponent(const QString& ref, bool locked)
 {
-    const bool changed = ref != m_component;
     m_component = ref;
     m_locked = locked;
-    if (changed) {
-        refreshDebugReady();
-    }
     emit componentChanged();
 }
 
