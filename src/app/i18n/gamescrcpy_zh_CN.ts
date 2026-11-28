@@ -15764,6 +15764,18 @@
         <translation>还原原版…</translation>
     </message>
     <message>
+        <source>Orientation</source>
+        <translation>画面方向</translation>
+    </message>
+    <message>
+        <source>Landscape</source>
+        <translation>横屏</translation>
+    </message>
+    <message>
+        <source>Portrait</source>
+        <translation>竖屏</translation>
+    </message>
+    <message>
         <source>The phone sees a gamepad; keys on the screen ignore it</source>
         <translation>手机看到的是手柄，屏幕上的键位不再响应它</translation>
     </message>
@@ -16247,12 +16259,12 @@
         <translation>、</translation>
     </message>
     <message>
-        <source>Import with its logic</source>
+        <source>Import and turn on the logic</source>
         <translation>导入并启用逻辑</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>取消</translation>
+        <source>Import only the keys</source>
+        <translation>只导入键位</translation>
     </message>
     <message>
         <source>Logic can tap the screen and read the picture by itself.</source>
@@ -20767,12 +20779,40 @@
 <context>
     <name>RecordingPicker</name>
     <message>
-        <source>Choose a recording</source>
-        <translation>选择一段录像</translation>
+        <source>Run “%1” on a recording</source>
+        <translation>在录像上运行“%1”</translation>
     </message>
     <message>
-        <source>Recordings (*.media session.json)</source>
-        <translation>录像 (*.media session.json)</translation>
+        <source>Run on a recording</source>
+        <translation>在录像上运行</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n recording(s)</source>
+        <translation>
+            <numerusform>%n 段录像</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Record a run</source>
+        <translation>录制一段</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>运行</translation>
+    </message>
+    <message>
+        <source>Looking for recordings…</source>
+        <translation>正在查找录像…</translation>
+    </message>
+    <message>
+        <source>This phone has no recordings yet.</source>
+        <translation>这台手机还没有录像。</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n operation(s)</source>
+        <translation>
+            <numerusform>操作 %n 条</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -20891,10 +20931,6 @@
 </context>
 <context>
     <name>RenameProfileDialog</name>
-    <message>
-        <source>Not saved: another program is using the file</source>
-        <translation>没保存上：文件被别的程序占用</translation>
-    </message>
     <message>
         <source>Could not rename %1.</source>
         <translation>没能给 %1 改名。</translation>
@@ -27587,16 +27623,20 @@
         <translation>调整范围…</translation>
     </message>
     <message>
+        <source>Choose the part of the screen</source>
+        <translation>框选画面范围</translation>
+    </message>
+    <message>
+        <source>%1 × %2</source>
+        <translation>%1 × %2</translation>
+    </message>
+    <message>
         <source>In pixels of the phone screen; 0 sends the whole screen</source>
         <translation>按手机屏幕的像素计；为 0 时发送整个屏幕</translation>
     </message>
     <message>
         <source>Done</source>
         <translation>完成</translation>
-    </message>
-    <message>
-        <source>Whole screen</source>
-        <translation>恢复整个画面</translation>
     </message>
     <message>
         <source>Independent displays</source>
@@ -27837,6 +27877,26 @@
     <message>
         <source>Hidden devices</source>
         <translation>隐藏的设备</translation>
+    </message>
+    <message>
+        <source>Restore the whole picture</source>
+        <translation>恢复整个画面</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>左</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation>上</translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation>宽</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>高</translation>
     </message>
     <message>
         <source>Controls</source>

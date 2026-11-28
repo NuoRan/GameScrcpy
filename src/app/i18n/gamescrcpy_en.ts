@@ -920,6 +920,23 @@
     </message>
 </context>
 <context>
+    <name>RecordingPicker</name>
+    <message numerus="yes">
+        <source>%n recording(s)</source>
+        <translation type="unfinished">
+            <numerusform>%n recording</numerusform>
+            <numerusform>%n recordings</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n operation(s)</source>
+        <translation type="unfinished">
+            <numerusform>%n operation</numerusform>
+            <numerusform>%n operations</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>Recordings</name>
     <message numerus="yes">
         <source>The capture and the encoder together dropped %n frame(s) from the recording</source>
