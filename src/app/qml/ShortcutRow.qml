@@ -250,13 +250,19 @@ Item {
 
                         anchors.centerIn: parent
                         textFormat: Text.PlainText
-                        text: qsTr("Cancel")
+                        text: escapeHint.text
                         color: escapeHint.hovered ? Theme.colors.textSecondary : Theme.colors.textTertiary
                         font: Theme.type.cap.font
                     }
                 }
 
                 background: Item {}
+
+                FocusRing {
+                    objectName: "cancelCaptureFocus"
+                    visible: escapeHint.visualFocus
+                    baseRadius: Theme.radius.sm
+                }
             }
         }
 
