@@ -273,6 +273,7 @@ Item {
             remapped.clear()
             root.edgeShown = false
             root.surfaceShown = true
+            backdrop.frostSource = true
             across.visible = false
             holder.x = 40
             lineup.listed = false
@@ -390,6 +391,57 @@ Item {
             waitForRendering(root)
             const after = pixelAt(grabImage(root), 10, 10)
             verify(after.r < data.under, "the page next to the dialog is not dimmed: " + Math.round(after.r * 255))
+        }
+
+        function test_R12_aDialogOnTheOverlayReadsWhatTheWindowShowsBehindIt() {
+            Theme.dark = true
+            root.surfaceShown = false
+            root.edgeShown = true
+            waitForRendering(root)
+            dialog.open()
+            opened.wait()
+            tryVerify(() => findChild(dialog.background, "frostBlur") !== null, 5000,
+                      "the dialog never builds its glass")
+            const frosted = findChild(dialog.background, "frostBlur").parent
+            tryVerify(() => grabsOf(frosted).length > 0, 5000, "the dialog on the overlay reads nothing behind it")
+            const read = grabsOf(frosted).map(grab => grab.sourceItem)
+            verify(read.indexOf(backdrop) >= 0, "the dialog on the overlay does not read the backdrop behind it")
+            verify(read.indexOf(edge) >= 0, "the dialog on the overlay does not read the edge behind it")
+        }
+
+        function test_R12_aDialogOnTheOverlayDrawsWhatTheWindowShowsBehindIt() {
+            needsShaders()
+            Theme.dark = true
+            root.surfaceShown = false
+            root.edgeShown = true
+            waitForRendering(root)
+            dialog.open()
+            opened.wait()
+            waitForRendering(root)
+            const middle = dialog.y + dialog.height / 2
+            const sample = () => {
+                const image = grabImage(root)
+                return {
+                    glass: shade(image, dialog.x + 14, middle) - shade(image, dialog.x + dialog.width - 14, middle),
+                    scene: shade(image, 10, middle) - shade(image, root.width - 10, middle)
+                }
+            }
+            tryVerify(() => sample().glass > 0, 5000, "the dialog on the overlay never draws the light half behind it")
+            const withSource = sample()
+            root.edgeShown = false
+            backdrop.frostSource = false
+            tryVerify(() => !findChild(dialog.background, "frostBase").visible, 5000,
+                      "the dialog still reads a source after the window lost them")
+            waitForRendering(root)
+            const withoutSource = sample()
+            verify(Math.abs(withoutSource.scene - withSource.scene) < withSource.scene * 0.1,
+                   "the scene behind the dialog changed while the glass lost its source: " + withSource.scene
+                   + " then " + withoutSource.scene)
+            verify(withoutSource.glass > 0,
+                   "the dialog without a source hides the light half behind it: " + withoutSource.glass)
+            verify(withSource.glass > withoutSource.glass * 1.5,
+                   "the dialog gains too little from the glass: " + withSource.glass + " with a source, "
+                   + withoutSource.glass + " without")
         }
 
         function test_aSharpEdgeBehindTheGlassIsBlurred() {

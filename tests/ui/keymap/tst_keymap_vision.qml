@@ -141,5 +141,18 @@ Item {
             changes.summary = { keys: 0, logicFiles: 0, vision: false }
             compare(changes.text, "")
         }
+
+        function test_R12_theLogicAndVisionTabsHandTheirBackdropToTheGlass() {
+            for (const name of ["logicBackdrop", "visionBackdrop"]) {
+                const holder = findChild(test.editor, name)
+                verify(holder !== null, "the editor has no " + name)
+                let offered = false
+                for (const child of holder.children) {
+                    if (child.frostSource === true)
+                        offered = true
+                }
+                verify(offered, name + " does not offer its backdrop to the glass")
+            }
+        }
     }
 }

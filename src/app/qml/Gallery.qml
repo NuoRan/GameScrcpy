@@ -196,6 +196,7 @@ Window {
                 style: mock.backdropStyle
                 seed: mock.seed
                 pinnedTime: mock.pinnedTime
+                frostSource: true
             }
 
             TitleBar {
