@@ -738,9 +738,6 @@ bool TaskRecords::clearTask(const QString& task)
 
 bool TaskRecords::clearAll()
 {
-    if (m_runs.empty()) {
-        return false;
-    }
     TaskRecordsClear kept = keepRuns({});
     if (!kept.ok()) {
         return false;
