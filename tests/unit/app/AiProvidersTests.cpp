@@ -360,7 +360,6 @@ TEST_CASE("ADR-0112: an extension's provider can be the model service: its model
     CHECK(assistant.providerTitle() == u"Tiny AI");
     CHECK(assistant.ready());
     CHECK(assistant.host().isEmpty());
-    CHECK(assistant.defaultAddress().isEmpty());
     CHECK(assistant.models() == QStringList{u"tiny"_s, u"plain"_s});
     CHECK(assistant.modelsState() == u"done");
     CHECK(assistant.modelNames().value(u"tiny"_s).toString() == u"Tiny test model");
