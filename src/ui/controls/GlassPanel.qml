@@ -98,16 +98,6 @@ Item {
         border.color: Theme.colors.strokeDefault
     }
 
-    Rectangle {
-        anchors.fill: parent
-        anchors.margins: -Theme.size.strokeBold
-        visible: panel.selected
-        radius: panel.radius + Theme.size.strokeBold
-        color: "transparent"
-        border.width: Theme.size.strokeBold
-        border.color: Theme.glass.select
-    }
-
     Item {
         id: inner
 

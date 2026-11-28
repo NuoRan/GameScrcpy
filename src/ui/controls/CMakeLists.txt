@@ -76,6 +76,7 @@ qt_add_qml_module(gs_ui_controls
         SectionLabel.qml
         SegmentedControl.qml
         Select.qml
+        SelectRing.qml
         SettingsGroup.qml
         SettingsRow.qml
         SettingsSheet.qml

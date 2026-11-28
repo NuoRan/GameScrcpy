@@ -310,20 +310,22 @@ Item {
         anchors.right: page.current !== null ? panel.left : parent.right
         anchors.top: header.bottom
         anchors.bottom: parent.bottom
-        anchors.leftMargin: Theme.size.pagePaddingH
-        anchors.rightMargin: Theme.size.pagePaddingH
-        anchors.topMargin: Theme.space.lg + Theme.space.xxs
+        anchors.leftMargin: Theme.size.pagePaddingH - Theme.size.cardRoom
+        anchors.rightMargin: Theme.size.pagePaddingH - Theme.size.cardRoom
+        anchors.topMargin: Theme.space.lg + Theme.space.xxs - Theme.size.ringRoom
         visible: page.tasks.length > 0
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        contentHeight: listColumn.implicitHeight + Theme.size.pagePaddingV
+        contentHeight: listColumn.implicitHeight + Theme.size.ringRoom + Theme.size.pagePaddingV
 
         T.ScrollBar.vertical: ScrollBar {}
 
         Column {
             id: listColumn
 
-            width: list.width
+            x: Theme.size.cardRoom
+            y: Theme.size.ringRoom
+            width: list.width - 2 * Theme.size.cardRoom
             spacing: Theme.space.md - Theme.space.xxs
 
             Repeater {

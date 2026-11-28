@@ -28,8 +28,8 @@ Item {
     readonly property bool detailShown: page.chosenEntry !== null && page.width >= Theme.size.detailPageMin
     readonly property real listWidth: page.detailShown ? page.width - Theme.size.profileDetail : page.width
     readonly property var inUse: page.profiles.filter(entry => page.mirrors.some(mirror => mirror.profileId === entry.id))
-    readonly property int columns: Math.max(1, Math.min(4, Math.floor((content.width + gap) / (Theme.size.profileCardMin + gap))))
-    readonly property real cardWidth: (content.width - (columns - 1) * gap) / columns
+    readonly property int columns: Math.max(1, Math.min(4, Math.floor((listColumn.width + gap) / (Theme.size.profileCardMin + gap))))
+    readonly property real cardWidth: (listColumn.width - (columns - 1) * gap) / columns
     readonly property var gameProfiles: profiles.filter(entry => running.includes(entry.app))
     readonly property var contributed: profiles.filter(entry => entry.readOnly)
     readonly property var troubled: profiles.filter(entry => entry.error !== "" || entry.warnings > 0)
@@ -840,12 +840,12 @@ Item {
         anchors.left: parent.left
         anchors.top: alerts.bottom
         anchors.bottom: parent.bottom
-        anchors.leftMargin: Theme.size.pagePaddingH
-        width: page.listWidth - 2 * Theme.size.pagePaddingH
-        anchors.topMargin: Theme.space.md + Theme.space.xxs
+        anchors.leftMargin: Theme.size.pagePaddingH - Theme.size.cardRoom
+        width: page.listWidth - 2 * Theme.size.pagePaddingH + 2 * Theme.size.cardRoom
+        anchors.topMargin: Theme.space.md + Theme.space.xxs - Theme.size.ringRoom
         visible: page.profiles.length > 0
         contentWidth: width
-        contentHeight: listColumn.implicitHeight + Theme.size.pagePaddingV
+        contentHeight: listColumn.implicitHeight + Theme.size.ringRoom + Theme.size.pagePaddingV
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
@@ -854,7 +854,9 @@ Item {
         Column {
             id: listColumn
 
-            width: content.width
+            x: Theme.size.cardRoom
+            y: Theme.size.ringRoom
+            width: content.width - 2 * Theme.size.cardRoom
             spacing: Theme.space.md
 
             Text {

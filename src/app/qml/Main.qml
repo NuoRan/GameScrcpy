@@ -1518,20 +1518,17 @@ Window {
                 hovered: choice.hovered
             }
 
-            Rectangle {
-                anchors.fill: parent
-                anchors.margins: -Theme.size.strokeBold
-                visible: choice.hovered
-                radius: Theme.radius.option + Theme.size.strokeBold
-                color: "transparent"
-                border.width: Theme.size.strokeBold
-                border.color: Theme.colors.strokeStrong
-            }
-
             FocusRing {
                 visible: choice.visualFocus
                 baseRadius: Theme.radius.option
             }
+        }
+
+        SelectRing {
+            visible: choice.hovered
+            baseRadius: Theme.radius.option
+            thickness: Theme.size.strokeBold
+            ink: Theme.colors.strokeStrong
         }
 
         contentItem: Item {

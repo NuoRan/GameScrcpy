@@ -34,8 +34,8 @@ Item {
                                                          && (page.filter === ""
                                                              || ExtensionLook.capabilities(entry).includes(page.filter)))
     readonly property int gap: Theme.space.md
-    readonly property int columns: Math.max(1, Math.min(4, Math.floor((content.width + gap) / (Theme.size.extensionCard + gap))))
-    readonly property real cardWidth: (content.width - (columns - 1) * gap) / columns
+    readonly property int columns: Math.max(1, Math.min(4, Math.floor((cards.width + gap) / (Theme.size.extensionCard + gap))))
+    readonly property real cardWidth: (cards.width - (columns - 1) * gap) / columns
 
     signal packageChosen(string url)
     signal tourRequested(string key)
@@ -637,11 +637,11 @@ Item {
         anchors.right: parent.right
         anchors.top: alerts.bottom
         anchors.bottom: parent.bottom
-        anchors.leftMargin: Theme.size.pagePaddingH
-        anchors.rightMargin: Theme.size.pagePaddingH
-        anchors.topMargin: Theme.space.md + Theme.space.xxs
+        anchors.leftMargin: Theme.size.pagePaddingH - Theme.size.cardRoom
+        anchors.rightMargin: Theme.size.pagePaddingH - Theme.size.cardRoom
+        anchors.topMargin: Theme.space.md + Theme.space.xxs - Theme.size.ringRoom
         contentWidth: width
-        contentHeight: cards.implicitHeight + Theme.size.pagePaddingV
+        contentHeight: cards.implicitHeight + Theme.size.ringRoom + Theme.size.pagePaddingV
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
@@ -650,7 +650,9 @@ Item {
         Column {
             id: cards
 
-            width: content.width
+            x: Theme.size.cardRoom
+            y: Theme.size.ringRoom
+            width: content.width - 2 * Theme.size.cardRoom
             spacing: page.gap
 
             Column {

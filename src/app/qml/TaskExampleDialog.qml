@@ -212,20 +212,15 @@ Dialog {
                             hovered: card.hovered
                         }
 
-                        Rectangle {
-                            anchors.fill: parent
-                            anchors.margins: -Theme.size.strokeBold
-                            visible: card.chosen
-                            radius: Theme.radius.lg + Theme.size.strokeBold
-                            color: "transparent"
-                            border.width: Theme.size.strokeBold
-                            border.color: Theme.colors.accent
-                        }
-
                         FocusRing {
                             visible: card.visualFocus
                             baseRadius: Theme.radius.lg
                         }
+                    }
+
+                    SelectRing {
+                        visible: card.chosen
+                        baseRadius: Theme.radius.lg
                     }
 
                     contentItem: Row {

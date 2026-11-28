@@ -17,6 +17,13 @@ T.Pane {
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset, contentWidth + leftPadding + rightPadding)
     implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset, contentHeight + topPadding + bottomPadding)
 
+    readonly property Item selectionRing: SelectRing {
+        parent: control
+        visible: control.active
+        baseRadius: control.radius
+        ink: Theme.glass.select
+    }
+
     background: GlassPanel {
         level: GlassPanel.Card
         radius: control.radius

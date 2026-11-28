@@ -127,6 +127,7 @@ Card {
     signal syncRequested()
 
     lifts: true
+    active: DeviceManager.batch.selected.includes(card.serial)
     glinted: true
     padding: card.featured || card.wide ? 0 : card.row ? Theme.space.md : Theme.space.md + Theme.space.xxs
     topPadding: card.featured || card.wide ? 0 : card.row ? Theme.space.md : Theme.space.md + Theme.space.xxs

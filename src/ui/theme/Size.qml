@@ -5,6 +5,8 @@ QtObject {
     final readonly property real strokeBold: 1.5
     final readonly property int focusRing: 2
     final readonly property int focusOffset: 2
+    final readonly property int ringRoom: focusOffset + focusRing
+    final readonly property int cardRoom: 16
 
     final readonly property int icon: 16
     final readonly property real iconStroke: 1.8
