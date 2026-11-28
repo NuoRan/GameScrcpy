@@ -55,6 +55,7 @@ Column {
 
     spacing: 0
     Component.onCompleted: section.choose(section.mode)
+    Component.onDestruction: WirelessController.hideQrCode()
 
     Binding {
         target: WirelessController

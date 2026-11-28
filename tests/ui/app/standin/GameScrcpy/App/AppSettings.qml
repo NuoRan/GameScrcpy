@@ -17,6 +17,11 @@ QtObject {
     property var holding: []
     property var wholeHolding: []
     property bool welcomeTourDue: false
+    property var recentConnections: []
+
+    function forgetConnection(address) {
+        recentConnections = recentConnections.filter(entry => entry.address !== address)
+    }
     property int welcomePostponed: 0
 
     function holdTour(tour, running, wholeApp) {
