@@ -479,6 +479,37 @@ TEST_CASE("remembering a connection keeps its name and only the latest eight")
     CHECK(wireless.recent.size() == Wireless::kMaxRecent);
 }
 
+TEST_CASE("R12: the maximum resolution row carries a description that says what the limit costs")
+{
+    const Entry* maxSize = findSetting("video.maxSize");
+    REQUIRE(maxSize != nullptr);
+    CHECK_FALSE(maxSize->facets.description.empty());
+}
+
+TEST_CASE("R12: every settings row the mockup marks with an info icon carries a description")
+{
+    const std::array<std::string_view, 10> keys{
+        "video.maxSize", "video.cropX",   "video.cropY", "display.titleBar", "display.toolbar",
+        "display.cameraGlow", "keymap.hints", "tray.closeMainWindow", "capture.operations", "taskHistory.keep",
+    };
+    for (const std::string_view key : keys) {
+        CAPTURE(key);
+        const Entry* entry = findSetting(std::string(key));
+        REQUIRE(entry != nullptr);
+        CHECK_FALSE(entry->facets.description.empty());
+    }
+}
+
+TEST_CASE("R12: task run records can be kept forever, and the segmented day choices come from Settings")
+{
+    const Entry* keep = findSetting("taskHistory.keep");
+    REQUIRE(keep != nullptr);
+    CHECK(keep->choices == std::vector<std::string_view>{"days", "runs", "forever"});
+    CHECK(keep->defaultValue == Value(std::string("days")));
+    CHECK(std::vector<std::int64_t>(kTaskRecordKeepDayChoices.begin(), kTaskRecordKeepDayChoices.end())
+          == std::vector<std::int64_t>{7, 30, 90});
+}
+
 TEST_CASE("the catalog lists the settings the settings page shows, with their facets and defaults")
 {
     const Entry* theme = findSetting("appearance.theme");

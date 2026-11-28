@@ -216,7 +216,7 @@ public:
     [[nodiscard]] QVariantList summariesOf(const QString& task) const;
     [[nodiscard]] QStringList tasksWithRecords() const;
     [[nodiscard]] QString folderOf(const QString& task) const;
-    [[nodiscard]] qint64 usageBytes(const QString& task = {}) const;
+    Q_INVOKABLE [[nodiscard]] qint64 usageBytes(const QString& task = {}) const;
 
     Q_INVOKABLE void refresh();
     Q_INVOKABLE bool clearTask(const QString& task);

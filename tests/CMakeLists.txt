@@ -646,6 +646,7 @@ if(GS_BUILD_APP)
             unit/app/ScreenshotWaitsTests.cpp
             unit/app/SessionMetricsTests.cpp
             unit/app/SettingsCatalogExtensionTests.cpp
+            unit/app/SettingsGroupTitlesTests.cpp
             unit/app/SettingsPerDeviceTests.cpp
             unit/app/SettingsSearchTests.cpp
             unit/app/SettingsRestoreTests.cpp

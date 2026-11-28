@@ -90,6 +90,8 @@ struct Tray {
     {
         v.choice("closeMainWindow", m.closeMainWindow, kCloseMainWindowNames,
                  {.title = GS_TRANSLATE_NOOP("Settings", "When the main window closes"),
+                  .description = GS_TRANSLATE_NOOP("Settings", "Ask asks every time; the answer remembered in the "
+                                                               "close dialog lands here and can be changed."),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "tray notification area background keep running close "
                                                             "exit quit mirror window minimize"),
                   .live = true});
@@ -276,6 +278,9 @@ struct Video {
     {
         v.integer("maxSize", m.maxSize, 0, 8192,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Maximum resolution"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "The longest edge of the picture, in pixels. "
+                                                               "A larger limit is sharper and takes more bandwidth "
+                                                               "and decoding."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "size resolution scale 1080p 1920"),
                    .scope = Scope::Device});
         v.integer("maxFps", m.maxFps, 0, 240,
@@ -311,10 +316,14 @@ struct Video {
                    .scope = Scope::Device});
         v.integer("cropX", m.cropX, 0, 0xFFFF,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Crop left edge"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Where the mirrored piece starts, from the screen's "
+                                                                "left."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "crop cut left edge x offset"),
                    .scope = Scope::Device});
         v.integer("cropY", m.cropY, 0, 0xFFFF,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Crop top edge"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Where the mirrored piece starts, from the screen's "
+                                                                "top."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "crop cut top edge y offset"),
                    .scope = Scope::Device});
         v.integer("cropWidth", m.cropWidth, 0, 0xFFFF,
@@ -412,10 +421,15 @@ struct Display {
                    .live = true});
         v.choice("titleBar", m.titleBar, kTitleBarModeNames,
                  {.title = GS_TRANSLATE_NOOP("Settings", "Title bar"),
+                  .description = GS_TRANSLATE_NOOP("Settings", "Fixed pins it above the picture; auto shows it "
+                                                               "together with the toolbar."),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "title bar caption hide frame window buttons"),
                   .live = true});
         v.choice("toolbar", m.toolbar, kToolbarModeNames,
                  {.title = GS_TRANSLATE_NOOP("Settings", "Toolbar"),
+                  .description = GS_TRANSLATE_NOOP("Settings", "Pinned keeps it on the picture, dwell shows it while "
+                                                               "the pointer rests at the top edge, and shortcut only "
+                                                               "hides it."),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "toolbar title bar pin buttons"),
                   .live = true});
         v.choice("statusCapsule", m.statusCapsule, kStatusCapsuleNames,
@@ -432,6 +446,8 @@ struct Display {
                    .live = true});
         v.boolean("cameraGlow", m.cameraGlow,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Glow while the camera is locked"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Lights the edge of the picture while the camera is "
+                                                                "locked, so a locked aim is visible at a glance."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "camera lock glow edge border outline orange frame"),
                    .group = Group::Window,
                    .live = true});
@@ -592,6 +608,8 @@ struct Keymap {
                    .live = true});
         v.boolean("hints", m.hints,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Show key hints"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Overlays the keys of the current profile on the "
+                                                               "mirror window's picture."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "keymap overlay labels keys show"),
                    .group = Group::Window,
                    .live = true});
@@ -766,8 +784,9 @@ struct Screenshots {
     friend bool operator==(const Screenshots&, const Screenshots&) = default;
 };
 
-enum class TaskRecordKeep : std::uint8_t { Days, Runs };
-inline constexpr std::array<std::string_view, 2> kTaskRecordKeepNames{"days", "runs"};
+enum class TaskRecordKeep : std::uint8_t { Days, Runs, Forever };
+inline constexpr std::array<std::string_view, 3> kTaskRecordKeepNames{"days", "runs", "forever"};
+inline constexpr std::array<std::int64_t, 3> kTaskRecordKeepDayChoices{7, 30, 90};
 
 struct TaskRecordRetention {
     static constexpr std::int64_t kLongestKeepDays = 3650;
@@ -784,9 +803,9 @@ struct TaskRecordRetention {
                  {.title = GS_TRANSLATE_NOOP("Settings", "Keep task run records for"),
                   .description = GS_TRANSLATE_NOOP("Settings", "Each run of a task keeps its steps and a picture of "
                                                                "each step. Older records are removed when GameScrcpy "
-                                                               "starts."),
+                                                               "starts; forever keeps everything."),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "task run record history keep days expiry steps pictures "
-                                                            "disk"),
+                                                            "disk forever"),
                   .live = true});
         v.integer("keepDays", m.keepDays, 1, kLongestKeepDays,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Days to keep task run records"),
