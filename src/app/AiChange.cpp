@@ -1,5 +1,7 @@
 #include "AiChange.h"
 
+#include "KeyLabels.h"
+
 #include <gs/input/Geometry.h>
 #include <gs/input/Profile.h>
 
@@ -8,6 +10,7 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace gs::app {
@@ -16,16 +19,22 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-QStringList inputsOf(const input::Control& control)
+std::pair<QStringList, QString> labeledInputsOf(const input::Control& control)
 {
     input::Profile single;
     single.controls.push_back(control);
-    QStringList chords;
+    std::vector<std::pair<QString, QString>> bound;
     for (const input::Chord& chord : input::boundInputs(single)) {
-        chords.append(QString::fromStdString(input::chordName(chord)));
+        bound.emplace_back(QString::fromStdString(input::chordName(chord)), keyLabel(chord).text);
     }
-    chords.sort();
-    return chords;
+    std::ranges::sort(bound);
+    QStringList inputs;
+    QStringList labels;
+    for (const auto& [code, label] : bound) {
+        inputs.append(code);
+        labels.append(label);
+    }
+    return {inputs, labels.join(u' ')};
 }
 
 QString typeOf(const input::Control& control)
@@ -65,12 +74,14 @@ std::vector<AiPreviewKey> aiKeysOf(const QString& profileJson)
     keys.reserve(loaded.profile.controls.size());
     for (const input::Control& control : loaded.profile.controls) {
         const input::Vec2 at = map.position(control.anchor, control.offset);
+        const auto [inputs, key] = labeledInputsOf(control);
         keys.push_back(AiPreviewKey{.id = QString::fromStdString(control.id),
                                     .name = QString::fromStdString(control.name),
                                     .type = typeOf(control),
                                     .x = at.x,
                                     .y = at.y,
-                                    .inputs = inputsOf(control)});
+                                    .inputs = inputs,
+                                    .key = key});
     }
     return keys;
 }
@@ -90,6 +101,7 @@ QVariantList aiKeysMarked(const std::vector<AiPreviewKey>& before, const std::ve
                                   {u"x"_s, key.x},
                                   {u"y"_s, key.y},
                                   {u"inputs"_s, key.inputs},
+                                  {u"key"_s, key.key},
                                   {u"state"_s, was == before.end() ? u"added"_s : same(*was, key) ? u"same"_s
                                                                                                  : u"changed"_s}});
     }
@@ -101,6 +113,7 @@ QVariantList aiKeysMarked(const std::vector<AiPreviewKey>& before, const std::ve
                                       {u"x"_s, key.x},
                                       {u"y"_s, key.y},
                                       {u"inputs"_s, key.inputs},
+                                      {u"key"_s, key.key},
                                       {u"state"_s, u"removed"_s}});
         }
     }
