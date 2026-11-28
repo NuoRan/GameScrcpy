@@ -249,11 +249,11 @@
       "channel": "control",
       "direction": "toClient",
       "fields": {
-        "package": "com.tencent.tmgp.pubgmhd",
-        "activity": "com.epicgames.ue4.GameActivity",
+        "package": "com.example.shooter",
+        "activity": "com.example.shooter.GameActivity",
         "game": true
       },
-      "hex": "83040000003918636f6d2e74656e63656e742e746d67702e707562676d68641e636f6d2e6570696367616d65732e7565342e47616d65416374697669747901"
+      "hex": "83040000003613636f6d2e6578616d706c652e73686f6f74657220636f6d2e6578616d706c652e73686f6f7465722e47616d65416374697669747901"
     },
     {
       "name": "foreground-app-not-game",

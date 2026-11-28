@@ -149,11 +149,11 @@
       "channel": "control",
       "direction": "toServer",
       "fields": {
-        "package": "com.tencent.tmgp.pubgmhd",
+        "package": "com.example.shooter",
         "forceStop": true,
         "onVideoDisplay": false
       },
-      "hex": "03050000001a18636f6d2e74656e63656e742e746d67702e707562676d686401"
+      "hex": "03050000001513636f6d2e6578616d706c652e73686f6f74657201"
     },
     {
       "name": "start-app-video-display",
@@ -161,11 +161,11 @@
       "channel": "control",
       "direction": "toServer",
       "fields": {
-        "package": "com.miHoYo.Yuanshen",
+        "package": "com.example.adventure",
         "forceStop": false,
         "onVideoDisplay": true
       },
-      "hex": "03050000001513636f6d2e6d69486f596f2e5975616e7368656e02"
+      "hex": "03050000001715636f6d2e6578616d706c652e616476656e7475726502"
     },
     {
       "name": "start-app-max",

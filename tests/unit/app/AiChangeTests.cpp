@@ -23,7 +23,7 @@ namespace {
 const QString kBefore = QStringLiteral(R"({
   "format": "gamescrcpy.profile",
   "version": 3,
-  "meta": {"name": "Shooter", "app": "com.tencent.tmgp.pubgmhd", "orientation": "landscape", "reference": [1920, 1080]},
+  "meta": {"name": "Shooter", "app": "com.example.shooter", "orientation": "landscape", "reference": [1920, 1080]},
   "screen": {"scaleMode": "shortSide", "safeArea": "ignore"},
   "controls": [
     {"id": "fire", "name": "Fire", "type": "tap", "anchor": "center", "offset": [0.2, 0.0],
@@ -37,7 +37,7 @@ const QString kBefore = QStringLiteral(R"({
 const QString kAfter = QStringLiteral(R"({
   "format": "gamescrcpy.profile",
   "version": 3,
-  "meta": {"name": "Shooter", "app": "com.tencent.tmgp.pubgmhd", "orientation": "landscape", "reference": [1920, 1080]},
+  "meta": {"name": "Shooter", "app": "com.example.shooter", "orientation": "landscape", "reference": [1920, 1080]},
   "screen": {"scaleMode": "shortSide", "safeArea": "ignore"},
   "controls": [
     {"id": "fire", "name": "Fire", "type": "turbo", "anchor": "center", "offset": [0.2, 0.0],

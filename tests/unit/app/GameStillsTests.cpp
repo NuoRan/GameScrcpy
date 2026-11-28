@@ -80,10 +80,10 @@ TEST_CASE("R12: a still picture of a game is kept at a long side of 1280 in the 
     QTemporaryDir root;
     REQUIRE(root.isValid());
     GameStills stills(std::filesystem::path(root.path().toStdWString()) / "game-pictures");
-    const QString package = QStringLiteral("com.tencent.tmgp.pubgmhd");
+    const QString package = QStringLiteral("com.example.shooter");
     REQUIRE(stills.store(package, picture(2560, 1440, Qt::darkGreen), 1'000));
 
-    CHECK(stills.urlOf(QStringLiteral("com.tencent.tmgm.pubgmhd")).isEmpty());
+    CHECK(stills.urlOf(QStringLiteral("com.example.shootor")).isEmpty());
     REQUIRE(drain([&] { return stills.urlOf(package).isLocalFile(); }));
     const QUrl kept = stills.urlOf(package);
     REQUIRE(drain([&] { return QFileInfo::exists(localFileOf(kept)) && QFileInfo(localFileOf(kept)).size() > 0; }));
@@ -93,7 +93,7 @@ TEST_CASE("R12: a still picture of a game is kept at a long side of 1280 in the 
     CHECK(image.height() == 720);
     CHECK(stills.takenAtOf(package) > 0);
     CHECK_FALSE(stills.noteOf(package).isEmpty());
-    CHECK(std::filesystem::path(localFileOf(kept).toStdWString()).filename().wstring() == L"com.tencent.tmgp.pubgmhd.jpg");
+    CHECK(std::filesystem::path(localFileOf(kept).toStdWString()).filename().wstring() == L"com.example.shooter.jpg");
 }
 
 TEST_CASE("R12: a still is not written again within 30 seconds, and a newer picture replaces it afterwards")
@@ -154,7 +154,7 @@ TEST_CASE("R12: a picture that has not changed is not written again, and a force
 
 TEST_CASE("R12: a package name becomes a file name that Windows can keep")
 {
-    CHECK(stillStem(QStringLiteral("com.tencent.tmgp.pubgmhd")) == QStringLiteral("com.tencent.tmgp.pubgmhd"));
+    CHECK(stillStem(QStringLiteral("com.example.shooter")) == QStringLiteral("com.example.shooter"));
     CHECK(stillStem(QStringLiteral("a/b:c")) == QStringLiteral("a_b_c"));
     CHECK(stillStem(QString()) == QStringLiteral("game"));
 }

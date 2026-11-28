@@ -508,8 +508,8 @@ TEST_CASE("ADR-0107: a capture card's summary line names the picture size it wou
     CHECK_FALSE(captureResolution({}, {}).isValid());
     CHECK_FALSE(captureResolution({QStringLiteral("not a format")}, "garbage").isValid());
 
-    CHECK(captureSummary(QSize(1920, 1080), QStringLiteral("Desk box"), QStringLiteral("Genshin · Default")) ==
-          QStringLiteral("Capture card · 1920 × 1080 · Touch: Desk box · Profile: Genshin · Default"));
+    CHECK(captureSummary(QSize(1920, 1080), QStringLiteral("Desk box"), QStringLiteral("Adventure · Default")) ==
+          QStringLiteral("Capture card · 1920 × 1080 · Touch: Desk box · Profile: Adventure · Default"));
     CHECK(captureSummary({}, QStringLiteral("No touch"), {}) == QStringLiteral("Capture card · Touch: No touch"));
     CHECK(captureSummary(QSize(1280, 720), {}, QStringLiteral("Shooter")) ==
           QStringLiteral("Capture card · 1280 × 720 · Profile: Shooter"));

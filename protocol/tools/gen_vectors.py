@@ -990,9 +990,9 @@ def device_vectors() -> list[dict]:
         ok("set-orientation-lock270", "SetOrientation", {"mode": "lock270"}),
         ok("start-app-typical", "StartApp", {"package": "com.example.game",
                                              "forceStop": False, "onVideoDisplay": False}),
-        ok("start-app-force-stop", "StartApp", {"package": "com.tencent.tmgp.pubgmhd",
+        ok("start-app-force-stop", "StartApp", {"package": "com.example.shooter",
                                                 "forceStop": True, "onVideoDisplay": False}),
-        ok("start-app-video-display", "StartApp", {"package": "com.miHoYo.Yuanshen",
+        ok("start-app-video-display", "StartApp", {"package": "com.example.adventure",
                                                    "forceStop": False, "onVideoDisplay": True}),
         ok("start-app-max", "StartApp", {"package": "p" * 255, "forceStop": True,
                                          "onVideoDisplay": True}),
@@ -1075,8 +1075,8 @@ def event_vectors() -> list[dict]:
             DISPLAY_PHONE, width=2400, height=1080, rotation=1, safeLeft=110, safeTop=0)}),
         ok("display-changed-max", "DisplayChanged", {"display": DISPLAY_MAX}),
         ok("foreground-app-game", "ForegroundAppChanged", {
-            "package": "com.tencent.tmgp.pubgmhd",
-            "activity": "com.epicgames.ue4.GameActivity", "game": True}),
+            "package": "com.example.shooter",
+            "activity": "com.example.shooter.GameActivity", "game": True}),
         ok("foreground-app-not-game", "ForegroundAppChanged", {
             "package": "com.android.settings",
             "activity": "com.android.settings.Settings", "game": False}),

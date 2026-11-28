@@ -570,8 +570,8 @@ TEST_CASE("SCR-019: a damaged list is set aside and starts empty, and a list fro
         CHECK_FALSE(grants.readOnly());
         CHECK(grants.listed(InputReader::Profile).isEmpty());
         CHECK(QFileInfo::exists(list + QStringLiteral(".bad")));
-        grants.allow(profileGrant(QStringLiteral("pubg")));
-        CHECK(listedIn(list, QStringLiteral("profiles")) == QStringList{QStringLiteral("pubg")});
+        grants.allow(profileGrant(QStringLiteral("shooter")));
+        CHECK(listedIn(list, QStringLiteral("profiles")) == QStringList{QStringLiteral("shooter")});
     }
 
     constexpr std::string_view later = R"({"format":"gamescrcpy.inputRead","version":2,"profiles":["moba"]})";
@@ -580,8 +580,8 @@ TEST_CASE("SCR-019: a damaged list is set aside and starts empty, and a list fro
         InputReadGrants grants(pathOf(list));
         CHECK(grants.readOnly());
         CHECK_FALSE(grants.allows(profileGrant(QStringLiteral("moba"))));
-        grants.allow(profileGrant(QStringLiteral("pubg")));
-        CHECK(grants.allows(profileGrant(QStringLiteral("pubg"))));
+        grants.allow(profileGrant(QStringLiteral("shooter")));
+        CHECK(grants.allows(profileGrant(QStringLiteral("shooter"))));
         grants.allow(InputGrant{.reader = InputReader::Run, .id = QStringLiteral("run")});
         CHECK_FALSE(grants.allows(InputGrant{.reader = InputReader::Run, .id = QStringLiteral("run")}));
     }

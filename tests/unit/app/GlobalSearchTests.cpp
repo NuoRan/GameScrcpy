@@ -498,8 +498,8 @@ TEST_CASE("R12: a profile result names the game it is for and opens it by id")
     const Application app;
     const QTemporaryDir folder;
     REQUIRE(folder.isValid());
-    write(folder.filePath(QStringLiteral("chicken.json")),
-          R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"吃鸡","app":"com.tencent.tmgp.pubgmhd"},"controls":[]})");
+    write(folder.filePath(QStringLiteral("shooter.json")),
+          R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"射击","app":"com.example.gunfight"},"controls":[]})");
     gs::app::ProfileLibrary library(std::filesystem::path(folder.path().toStdWString()),
                                     [](const QString&) { return false; });
 
@@ -508,20 +508,20 @@ TEST_CASE("R12: a profile result names the game it is for and opens it by id")
     QObject::connect(&search, &GlobalSearch::profileRequested, &search,
                      [&asked](const QString& id) { asked.append(id); });
 
-    search.setQuery(QStringLiteral("吃鸡"));
-    const int byTitle = rowOfKey(search, QStringLiteral("chicken"));
+    search.setQuery(QStringLiteral("射击"));
+    const int byTitle = rowOfKey(search, QStringLiteral("shooter"));
     REQUIRE(byTitle >= 0);
     CHECK(search.data(search.index(byTitle), GlobalSearch::SubtitleRole).toString() ==
-          QStringLiteral("com.tencent.tmgp.pubgmhd"));
+          QStringLiteral("com.example.gunfight"));
 
-    search.setQuery(QStringLiteral("pubgmhd"));
-    CHECK(rowOfKey(search, QStringLiteral("chicken")) >= 0);
+    search.setQuery(QStringLiteral("gunfight"));
+    CHECK(rowOfKey(search, QStringLiteral("shooter")) >= 0);
 
-    search.setQuery(QStringLiteral("吃鸡"));
-    const int row = rowOfKey(search, QStringLiteral("chicken"));
+    search.setQuery(QStringLiteral("射击"));
+    const int row = rowOfKey(search, QStringLiteral("shooter"));
     REQUIRE(row >= 0);
     CHECK(search.activate(row));
-    CHECK(asked == QStringList{QStringLiteral("chicken")});
+    CHECK(asked == QStringList{QStringLiteral("shooter")});
 }
 
 TEST_CASE("R12: the model reports a new count when the query finds nothing and again when it finds something")

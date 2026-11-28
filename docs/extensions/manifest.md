@@ -206,8 +206,8 @@ GameScrcpy 载入扩展时对照上表检查 `requires`：不满足的扩展不�
 
 ### `profiles` 与 `profilePatches`（扩展点 `profile`，各最多 256 个）
 
-- `profiles`：`{ "name": "pubg-default", "file": "profiles/pubg.json" }`，`name` 是方案名，`file` 是方案页导出的方案文件（`gamescrcpy.profile` 格式，最大 1 MiB）。
-- `profilePatches`：`{ "target": "alice.pubg/pubg-default", "file": "patches/left-hand.json" }`，`target` 是“扩展 id/方案名”，`file` 是补丁（`"format": "gamescrcpy.profile-patch", "version": 1`）：`meta` 与 `screen` 合并进目标方案，`controls` 与 `vars` 各自用 `remove`（id 列表）、`change`（带 `id` 的对象）、`add`（新的对象）修改，`gamepad` 整个替换。目标方案没装时补丁不生效。`gs validate` 检查补丁的格式；目标是本扩展自己的方案时，还检查补丁提到的控件在不在（不在只给警告）。
+- `profiles`：`{ "name": "shooter-default", "file": "profiles/shooter.json" }`，`name` 是方案名，`file` 是方案页导出的方案文件（`gamescrcpy.profile` 格式，最大 1 MiB）。
+- `profilePatches`：`{ "target": "alice.shooter/shooter-default", "file": "patches/left-hand.json" }`，`target` 是“扩展 id/方案名”，`file` 是补丁（`"format": "gamescrcpy.profile-patch", "version": 1`）：`meta` 与 `screen` 合并进目标方案，`controls` 与 `vars` 各自用 `remove`（id 列表）、`change`（带 `id` 的对象）、`add`（新的对象）修改，`gamepad` 整个替换。目标方案没装时补丁不生效。`gs validate` 检查补丁的格式；目标是本扩展自己的方案时，还检查补丁提到的控件在不在（不在只给警告）。
 
 ### `components` 与 `tasks`（扩展点 `component` / `task`，各最多 256 个）
 

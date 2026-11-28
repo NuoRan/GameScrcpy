@@ -148,7 +148,7 @@ signals:
 };
 
 constexpr std::string_view kProfile = R"({"format":"gamescrcpy.profile","version":3,
-    "meta":{"name":"Shooter","app":"com.tencent.tmgp.pubgmhd","orientation":"landscape"},
+    "meta":{"name":"Shooter","app":"com.example.shooter","orientation":"landscape"},
     "controls":[]})";
 
 gs::input::Profile loadedProfile()

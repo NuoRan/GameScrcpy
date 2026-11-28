@@ -13099,7 +13099,7 @@
     </message>
     <message>
         <source>Shooter · on foot</source>
-        <translation>吃鸡 · 步行</translation>
+        <translation>射击 · 步行</translation>
     </message>
     <message>
         <source>Focused</source>
@@ -13351,7 +13351,7 @@
     </message>
     <message>
         <source>Deleted “Shooter · Driving”</source>
-        <translation>已删除“吃鸡 · 驾驶”</translation>
+        <translation>已删除“射击 · 驾驶”</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -24465,8 +24465,8 @@
         <translation>在手机上启动一个应用；现在没法通知手机时返回 false。</translation>
     </message>
     <message>
-        <source>The app&apos;s package name, such as &quot;com.tencent.tmgp.pubgmhd&quot;.</source>
-        <translation>应用的包名，如 &quot;com.tencent.tmgp.pubgmhd&quot;。</translation>
+        <source>The app&apos;s package name, such as &quot;com.example.game&quot;.</source>
+        <translation>应用的包名，如 &quot;com.example.game&quot;。</translation>
     </message>
     <message>
         <source>Whether to stop the app first.</source>

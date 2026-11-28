@@ -2746,7 +2746,7 @@ constexpr Function kTouch[] = {
 
 constexpr Param kTypeParams[] = {{"text", "string", "The text to type into the focused box on the phone."}};
 constexpr Param kLaunchParams[] = {
-    {"packageName", "string", "The app's package name, such as \"com.tencent.tmgp.pubgmhd\"."},
+    {"packageName", "string", "The app's package name, such as \"com.example.game\"."},
     {"options", "LaunchOptions", "Whether to stop the app first.", true},
 };
 constexpr Param kForegroundParams[] = {

@@ -176,17 +176,17 @@ TEST_CASE("INP-006: key hints can be turned off and their resting opacity set fr
 
 TEST_CASE("INP-021: each phone keeps the profile it last used and its own choice per game, apart from the others")
 {
-    constexpr const char* kGame = "com.tencent.tmgp.pubgmhd";
+    constexpr const char* kGame = "com.example.shooter";
     const TemporaryDirectory directory;
     {
         AppSettings settings(directory.path());
         DeviceSettings first = settings.device(kPhone.toStdString());
         first.profile = "shooter";
-        first.apps[kGame] = "pubg-phone";
+        first.apps[kGame] = "shooter-phone";
         CHECK(settings.setDevice(kPhone.toStdString(), first));
         DeviceSettings second = settings.device(kOtherPhone.toStdString());
         second.profile = "racer";
-        second.apps[kGame] = "pubg-tablet";
+        second.apps[kGame] = "shooter-tablet";
         CHECK(settings.setDevice(kOtherPhone.toStdString(), second));
     }
     AppSettings reopened(directory.path());
@@ -196,8 +196,8 @@ TEST_CASE("INP-021: each phone keeps the profile it last used and its own choice
     CHECK(second.profile == "racer");
     REQUIRE(first.apps.contains(kGame));
     REQUIRE(second.apps.contains(kGame));
-    CHECK(first.apps.at(kGame) == "pubg-phone");
-    CHECK(second.apps.at(kGame) == "pubg-tablet");
+    CHECK(first.apps.at(kGame) == "shooter-phone");
+    CHECK(second.apps.at(kGame) == "shooter-tablet");
     CHECK(reopened.device("unknown").profile.empty());
 }
 

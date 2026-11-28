@@ -206,8 +206,8 @@ The shader can use `Original`, `Source`, `Linear`, `Point`, `SourceSize`, `Origi
 
 ### `profiles` and `profilePatches` (extension point `profile`, up to 256 each)
 
-- `profiles`: `{ "name": "pubg-default", "file": "profiles/pubg.json" }`, where `name` is a profile name and `file` a profile as the Profiles page exports it (the `gamescrcpy.profile` format, at most 1 MiB).
-- `profilePatches`: `{ "target": "alice.pubg/pubg-default", "file": "patches/left-hand.json" }`, where `target` is "extension id/profile name" and `file` a patch (`"format": "gamescrcpy.profile-patch", "version": 1`): `meta` and `screen` are merged into the target profile, `controls` and `vars` are changed with `remove` (a list of ids), `change` (objects with an `id`) and `add` (new objects), and `gamepad` is replaced. A patch whose target is not installed has no effect. `gs validate` checks the patch's format, and for a target that is a profile of the same extension also that the controls it names exist (a warning when they do not).
+- `profiles`: `{ "name": "shooter-default", "file": "profiles/shooter.json" }`, where `name` is a profile name and `file` a profile as the Profiles page exports it (the `gamescrcpy.profile` format, at most 1 MiB).
+- `profilePatches`: `{ "target": "alice.shooter/shooter-default", "file": "patches/left-hand.json" }`, where `target` is "extension id/profile name" and `file` a patch (`"format": "gamescrcpy.profile-patch", "version": 1`): `meta` and `screen` are merged into the target profile, `controls` and `vars` are changed with `remove` (a list of ids), `change` (objects with an `id`) and `add` (new objects), and `gamepad` is replaced. A patch whose target is not installed has no effect. `gs validate` checks the patch's format, and for a target that is a profile of the same extension also that the controls it names exist (a warning when they do not).
 
 ### `components` and `tasks` (extension points `component` / `task`, up to 256 each)
 

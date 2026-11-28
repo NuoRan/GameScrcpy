@@ -98,11 +98,11 @@ ProfileLibrary::Discard removing()
 }
 
 constexpr std::string_view kProfile = R"({"format":"gamescrcpy.profile","version":3,
-    "meta":{"name":"Shooter","app":"com.tencent.tmgp.pubgmhd","orientation":"landscape"},
+    "meta":{"name":"Shooter","app":"com.example.shooter","orientation":"landscape"},
     "controls":[]})";
 
 constexpr std::string_view kProfileWithOneKey = R"({"format":"gamescrcpy.profile","version":3,
-    "meta":{"name":"Shooter","app":"com.tencent.tmgp.pubgmhd","orientation":"landscape"},
+    "meta":{"name":"Shooter","app":"com.example.shooter","orientation":"landscape"},
     "controls":[{"id":"fire","type":"hold","inputs":{"press":"Mouse.Left"}}]})";
 
 ProfileEditor* editorFor(const gs::app::ProfileEntry& entry)
@@ -240,7 +240,7 @@ TEST_CASE("R12: a profile can be edited without a phone, and the editor shows th
         });
     CHECK(session.profileId() == entry->id);
     CHECK(session.profileName() == QStringLiteral("Shooter"));
-    CHECK(session.gamePackage() == QStringLiteral("com.tencent.tmgp.pubgmhd"));
+    CHECK(session.gamePackage() == QStringLiteral("com.example.shooter"));
     CHECK(session.editor() != nullptr);
     CHECK_FALSE(session.readOnly());
 

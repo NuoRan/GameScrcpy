@@ -236,13 +236,13 @@ TEST_CASE("R12: a task remembers the profile it runs with, and the old task.json
     const QString id = library.add(QStringLiteral("Farm"));
     REQUIRE_FALSE(id.isEmpty());
     CHECK(library.find(id)->profile.isEmpty());
-    CHECK(library.setProfile(id, QStringLiteral("pubg-walk")));
-    CHECK(library.find(id)->profile == QStringLiteral("pubg-walk"));
-    CHECK(library.tasks().front().toMap().value(QStringLiteral("profile")).toString() == QStringLiteral("pubg-walk"));
+    CHECK(library.setProfile(id, QStringLiteral("shooter-walk")));
+    CHECK(library.find(id)->profile == QStringLiteral("shooter-walk"));
+    CHECK(library.tasks().front().toMap().value(QStringLiteral("profile")).toString() == QStringLiteral("shooter-walk"));
 
     TaskLibrary reread(pathOf(root));
     REQUIRE(reread.find(id) != nullptr);
-    CHECK(reread.find(id)->profile == QStringLiteral("pubg-walk"));
+    CHECK(reread.find(id)->profile == QStringLiteral("shooter-walk"));
     CHECK(reread.setProfile(id, {}));
     CHECK(reread.find(id)->profile.isEmpty());
 
