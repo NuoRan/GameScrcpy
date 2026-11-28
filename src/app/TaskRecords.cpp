@@ -199,7 +199,7 @@ QVariant TaskRunRecordsModel::data(const QModelIndex& index, int role) const
     if (!index.isValid() || index.row() < 0 || index.row() >= count()) {
         return {};
     }
-    const TaskRunRecord& run = m_rows[static_cast<std::size_t>(index.row())];
+    const TaskRunRecord& run = m_records[m_rows[static_cast<std::size_t>(index.row())]];
     switch (role) {
     case RunIdRole:
         return run.id;
@@ -249,16 +249,23 @@ void TaskRunRecordsModel::setTask(const QString& task)
         return;
     }
     m_task = task;
+    filter();
     emit taskChanged();
 }
 
-void TaskRunRecordsModel::setRecords(const std::vector<TaskRunRecord>& records)
+void TaskRunRecordsModel::setRecords(std::vector<TaskRunRecord> records)
+{
+    m_records = std::move(records);
+    filter();
+}
+
+void TaskRunRecordsModel::filter()
 {
     beginResetModel();
     m_rows.clear();
-    for (const TaskRunRecord& run : records) {
-        if (m_task.isEmpty() || run.task == m_task) {
-            m_rows.push_back(run);
+    for (std::size_t i = 0; i < m_records.size(); ++i) {
+        if (m_task.isEmpty() || m_records[i].task == m_task) {
+            m_rows.push_back(i);
         }
     }
     endResetModel();
@@ -342,6 +349,21 @@ QVariantMap TaskStepsModel::stepAt(int row) const
                        {QStringLiteral("code"), step.code},
                        {QStringLiteral("message"), step.message},
                        {QStringLiteral("frame"), step.frame}};
+}
+
+QString TaskStepsModel::leadFrame() const
+{
+    const auto framed = [](const TaskRunStep& step) { return !step.frame.isEmpty(); };
+    if (!m_steps.empty() && framed(m_steps.front())) {
+        return m_steps.front().frame;
+    }
+    const auto failed = std::ranges::find_if(
+        m_steps, [&](const TaskRunStep& step) { return step.result == QStringLiteral("failed") && framed(step); });
+    if (failed != m_steps.end()) {
+        return failed->frame;
+    }
+    const auto first = std::ranges::find_if(m_steps, framed);
+    return first != m_steps.end() ? first->frame : QString{};
 }
 
 void TaskStepsModel::setSteps(const QString& run, std::vector<TaskRunStep> steps)
@@ -906,9 +928,17 @@ QString TaskRecords::restoreRuns(const TaskRecordsClear& kept)
 
 void TaskRecords::openRun(const QString& runId)
 {
-    if (const Summary* summary = find(runId); summary != nullptr) {
-        m_stepsModel.setSteps(runId, summary->run.steps);
+    const Summary* summary = find(runId);
+    if (summary == nullptr) {
+        closeRun();
+        return;
     }
+    m_stepsModel.setSteps(runId, summary->run.steps);
+}
+
+void TaskRecords::closeRun()
+{
+    m_stepsModel.setSteps({}, {});
 }
 
 void TaskRecords::refresh()
@@ -1023,7 +1053,7 @@ void TaskRecords::publish()
     for (const Summary& summary : m_runs) {
         runs.push_back(summary.run);
     }
-    m_runsModel.setRecords(runs);
+    m_runsModel.setRecords(std::move(runs));
     emit recordsChanged();
 }
 

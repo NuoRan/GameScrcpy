@@ -8349,7 +8349,7 @@ void DeviceManager::stopTask(const QString& id, const QString& serial)
 
 void DeviceManager::clearTaskHistory()
 {
-    if (m_taskHistory.isEmpty() && (m_records == nullptr || m_records->runs()->count() == 0)) {
+    if (m_taskHistory.isEmpty() && (m_records == nullptr || m_records->tasksWithRecords().isEmpty())) {
         return;
     }
     std::optional<TaskRecordsClear> kept;

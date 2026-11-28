@@ -66,6 +66,11 @@ Dialog {
         if (!TaskRecords.clearTask(dialog.taskId))
             dialog.notify(qsTr("Could not clear the records"), "bad")
     }
+    onClosed: {
+        dialog.openRun = ""
+        dialog.shownFrame = ""
+        TaskRecords.closeRun()
+    }
 
     Column {
         width: parent.width
@@ -102,17 +107,21 @@ Dialog {
                 T.AbstractButton {
                     id: head
 
+                    objectName: "taskRunHead"
                     width: parent.width
                     implicitHeight: Theme.size.settingCompact
                     hoverEnabled: true
                     Accessible.name: [Qt.formatDateTime(new Date(run.startedMs), "yyyy-MM-dd HH:mm"), run.phone,
                                       dialog.resultText(run.result)].join(", ")
                     onClicked: {
-                        dialog.openRun = run.expanded ? "" : run.runId
-                        dialog.shownFrame = ""
-                        if (!run.expanded)
-                            return
-                        TaskRecords.openRun(run.runId)
+                        const opening = !run.expanded
+                        dialog.openRun = ""
+                        if (opening)
+                            TaskRecords.openRun(run.runId)
+                        else
+                            TaskRecords.closeRun()
+                        dialog.shownFrame = opening ? TaskRecords.steps.leadFrame : ""
+                        dialog.openRun = opening ? run.runId : ""
                     }
 
                     background: Rectangle {
@@ -170,13 +179,19 @@ Dialog {
                 }
 
                 Item {
+                    id: detail
+
+                    readonly property bool pictured: run.expanded && TaskRecords.steps.leadFrame !== ""
+
                     width: parent.width
-                    height: Math.max(bigFrame.height, stepColumn.implicitHeight) + Theme.space.sm
+                    height: Math.max(bigFrame.visible ? bigFrame.height : 0, stepColumn.implicitHeight) + Theme.space.sm
                     visible: run.expanded
 
                     Rectangle {
                         id: bigFrame
 
+                        objectName: "taskRunFrame"
+                        visible: detail.pictured
                         x: Theme.space.sm
                         width: Theme.size.runFrameWidth
                         height: Theme.size.runFrameHeight
@@ -196,10 +211,22 @@ Dialog {
                     Column {
                         id: stepColumn
 
-                        anchors.left: bigFrame.right
-                        anchors.leftMargin: Theme.space.md
+                        objectName: "taskRunSteps"
+                        anchors.left: detail.pictured ? bigFrame.right : parent.left
+                        anchors.leftMargin: detail.pictured ? Theme.space.md : Theme.space.sm
                         anchors.right: parent.right
                         spacing: Theme.space.xs
+
+                        Text {
+                            objectName: "taskRunNoSteps"
+                            width: parent.width
+                            visible: run.expanded && TaskRecords.steps.count === 0
+                            textFormat: Text.PlainText
+                            text: qsTr("No steps were recorded in this run")
+                            wrapMode: Text.Wrap
+                            color: Theme.colors.textTertiary
+                            font: Theme.type.small.font
+                        }
 
                         Repeater {
                             model: run.expanded ? TaskRecords.steps : null
@@ -212,7 +239,6 @@ Dialog {
                                 required property string result
                                 required property string message
                                 required property string frame
-                                required property int index
 
                                 readonly property bool failed: step.result === "failed"
 
@@ -222,28 +248,29 @@ Dialog {
                                 radius: Theme.radius.md
                                 color: step.failed ? Theme.colors.dangerSubtle
                                      : stepHover.hovered ? Theme.colors.stateHover : "transparent"
-                                Component.onCompleted: {
-                                    if (dialog.shownFrame === "" && (step.failed || step.index === 0) && step.frame !== "")
-                                        dialog.shownFrame = step.frame
-                                }
 
                                 HoverHandler {
                                     id: stepHover
                                 }
 
                                 TapHandler {
+                                    enabled: step.frame !== ""
                                     onTapped: dialog.shownFrame = step.frame
                                 }
 
                                 Rectangle {
                                     id: stepThumb
 
+                                    objectName: "taskRunStepThumb"
+                                    visible: detail.pictured
                                     x: Theme.space.sm - Theme.space.xxs
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: Theme.size.stepThumbWidth
+                                    width: visible ? Theme.size.stepThumbWidth : 0
                                     height: Theme.size.stepThumbHeight
                                     radius: Theme.radius.frame
-                                    color: Theme.colors.videoBackdrop
+                                    color: step.frame !== "" ? Theme.colors.videoBackdrop : Theme.colors.bgSunken
+                                    border.width: step.frame !== "" ? 0 : Theme.size.stroke
+                                    border.color: Theme.colors.strokeSubtle
                                     clip: true
 
                                     Image {
@@ -260,7 +287,7 @@ Dialog {
                                     id: stepMark
 
                                     anchors.left: stepThumb.right
-                                    anchors.leftMargin: Theme.space.sm
+                                    anchors.leftMargin: stepThumb.visible ? Theme.space.sm : 0
                                     anchors.verticalCenter: parent.verticalCenter
                                     name: step.failed ? "xc" : "okc"
                                     color: step.failed ? Theme.colors.dangerText : Theme.colors.successText

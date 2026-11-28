@@ -31,6 +31,7 @@ using gs::app::TaskEntry;
 using gs::app::TaskLibrary;
 using gs::app::TaskRecords;
 using gs::app::TaskRetention;
+using gs::app::TaskRunRecordsModel;
 using gs::app::TaskRunStep;
 using gs::app::Trash;
 using gs::app::UndoActions;
@@ -1041,4 +1042,97 @@ TEST_CASE("R12: a record put back whose run.json cannot be rewritten with its ne
     records.openRun(run);
     REQUIRE(records.steps()->count() == 1);
     CHECK(QFile::exists(records.steps()->stepAt(0).value(QStringLiteral("frame")).toString()));
+}
+
+TEST_CASE("R12: the run list shows the runs of the task it is set to, and setting another task lists that task's")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    TaskRecords records(pathOf(root));
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const QString farm = startRun(records, QStringLiteral("farm"), now - 2'000);
+    const QString check = startRun(records, QStringLiteral("check-in"), now - 1'000);
+    REQUIRE_FALSE(farm.isEmpty());
+    REQUIRE_FALSE(check.isEmpty());
+    records.end(farm, QStringLiteral("done"), {}, {}, {}, {});
+    records.end(check, QStringLiteral("done"), {}, {}, {}, {});
+    TaskRunRecordsModel* runs = records.runs();
+    REQUIRE(runs->count() == 2);
+
+    runs->setTask(QStringLiteral("farm"));
+    REQUIRE(runs->count() == 1);
+    CHECK(runs->data(runs->index(0), TaskRunRecordsModel::RunIdRole).toString() == farm);
+
+    runs->setTask(QStringLiteral("check-in"));
+    REQUIRE(runs->count() == 1);
+    CHECK(runs->data(runs->index(0), TaskRunRecordsModel::RunIdRole).toString() == check);
+
+    runs->setTask({});
+    CHECK(runs->count() == 2);
+}
+
+TEST_CASE("R12: opening a run that is not in the records, or closing the open run, leaves no steps of the run before")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    TaskRecords records(pathOf(root));
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const QString run = startRun(records, QStringLiteral("farm"), now - 1'000);
+    REQUIRE_FALSE(run.isEmpty());
+    TaskRunStep step;
+    step.name = QStringLiteral("Only step");
+    step.startedMs = now - 900;
+    REQUIRE(records.step(run, step, smallPicture()));
+    records.end(run, QStringLiteral("done"), {}, {}, {}, {});
+
+    records.openRun(run);
+    REQUIRE(records.steps()->count() == 1);
+    CHECK(records.steps()->run() == run);
+
+    records.openRun(QStringLiteral("not-a-run"));
+    CHECK(records.steps()->count() == 0);
+    CHECK(records.steps()->run().isEmpty());
+    CHECK(records.steps()->leadFrame().isEmpty());
+
+    records.openRun(run);
+    REQUIRE(records.steps()->count() == 1);
+    records.closeRun();
+    CHECK(records.steps()->count() == 0);
+    CHECK(records.steps()->run().isEmpty());
+}
+
+TEST_CASE("R12: a run opens on the picture of its first step, else of the step that failed, else of the first step "
+          "that has one, and on none when no step has a picture")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    TaskRecords records(pathOf(root));
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const auto record = [&](qint64 at, const std::vector<std::pair<QString, bool>>& steps) {
+        const QString run = startRun(records, QStringLiteral("farm"), at);
+        REQUIRE_FALSE(run.isEmpty());
+        for (const auto& [result, pictured] : steps) {
+            TaskRunStep step;
+            step.name = result;
+            step.result = result;
+            step.startedMs = at;
+            REQUIRE(records.step(run, step, pictured ? smallPicture() : QImage{}));
+        }
+        records.end(run, QStringLiteral("done"), {}, {}, {}, {});
+        records.openRun(run);
+        REQUIRE(records.steps()->count() == static_cast<int>(steps.size()));
+    };
+    const auto frameOf = [&](int row) { return records.steps()->stepAt(row).value(QStringLiteral("frame")).toString(); };
+
+    record(now - 4'000, {{QStringLiteral("done"), true}, {QStringLiteral("failed"), true}});
+    CHECK(records.steps()->leadFrame() == frameOf(0));
+
+    record(now - 3'000, {{QStringLiteral("done"), false}, {QStringLiteral("done"), true}, {QStringLiteral("failed"), true}});
+    CHECK(records.steps()->leadFrame() == frameOf(2));
+
+    record(now - 2'000, {{QStringLiteral("done"), false}, {QStringLiteral("done"), true}, {QStringLiteral("failed"), false}});
+    CHECK(records.steps()->leadFrame() == frameOf(1));
+
+    record(now - 1'000, {{QStringLiteral("done"), false}, {QStringLiteral("failed"), false}});
+    CHECK(records.steps()->leadFrame().isEmpty());
 }
