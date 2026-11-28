@@ -55,5 +55,14 @@ Item {
             tryVerify(() => findChild(page, "helpHeading") !== null && page.pendingTarget === null)
             compare(page.current, "a")
         }
+
+        function test_R12_leavingTabbedArticleKeepsTargetsUsable() {
+            page.open("a")
+            tryVerify(() => findChild(page, "helpTab") !== null)
+            page.open("b")
+            tryVerify(() => findChild(page, "helpTab") === null && findChild(page, "helpHeading") !== null)
+            page.reveal("x")
+            verify(page.pendingTarget === null)
+        }
     }
 }

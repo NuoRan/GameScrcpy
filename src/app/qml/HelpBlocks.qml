@@ -14,7 +14,7 @@ Column {
     property var model: []
     property url baseUrl
     property var targets: new Map()
-    property var tabTargets: ({})
+    property var tabTargets: new Map()
 
     signal linkActivated(string link)
     signal anchorRegistered(string anchor)
@@ -34,12 +34,20 @@ Column {
     function registerTabs(tabs: var, item: Item) {
         for (const tab of tabs) {
             blocks.register(tab.anchor, item)
-            blocks.tabTargets[tab.anchor] = item
+            blocks.tabTargets.set(tab.anchor, item)
+        }
+    }
+
+    function forgetTabs(tabs: var, item: Item) {
+        for (const tab of tabs) {
+            blocks.forget(tab.anchor, item)
+            if (blocks.tabTargets.get(tab.anchor) === item)
+                blocks.tabTargets.delete(tab.anchor)
         }
     }
 
     function target(anchor: string): Item {
-        const tabs = blocks.tabTargets[anchor]
+        const tabs = blocks.tabTargets.get(anchor)
         if (tabs !== undefined)
             tabs.select(anchor)
         return blocks.targets.get(anchor) ?? null
@@ -1522,6 +1530,7 @@ Column {
                     onLinkActivated: link => blocks.linkActivated(link)
                     onCopyRequested: text => blocks.copy(text)
                     Component.onCompleted: blocks.registerTabs(tabsBlock.tabs, tabsBlock)
+                    Component.onDestruction: blocks.forgetTabs(tabsBlock.tabs, tabsBlock)
                 }
             }
             DelegateChoice {
