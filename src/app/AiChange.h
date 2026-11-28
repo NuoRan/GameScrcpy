@@ -18,6 +18,7 @@ struct AiPreviewKey {
     double x = 0.0;
     double y = 0.0;
     QStringList inputs;
+    QString key;
 };
 
 [[nodiscard]] std::vector<AiPreviewKey> aiKeysOf(const QString& profileJson);

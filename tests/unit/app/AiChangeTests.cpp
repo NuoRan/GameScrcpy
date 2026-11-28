@@ -1,8 +1,11 @@
 #include "AiChange.h"
 #include "AiDrafts.h"
+#include "KeyLabels.h"
 #include "McpTestSupport.h"
 
 #include <doctest/doctest.h>
+
+#include <gs/input/InputSource.h>
 
 #include <QString>
 #include <QStringList>
@@ -11,6 +14,7 @@
 #include <QVariantMap>
 
 #include <map>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -46,6 +50,18 @@ const QString kAfter = QStringLiteral(R"({
      "inputs": {"press": "KeyC"}},
     {"id": "jump", "name": "Jump", "type": "tap", "anchor": "center", "offset": [0.0, 0.3],
      "inputs": {"press": "Space"}}
+  ],
+  "vars": []
+})");
+
+const QString kWalk = QStringLiteral(R"({
+  "format": "gamescrcpy.profile",
+  "version": 3,
+  "meta": {"name": "Walk", "app": "com.example.walk", "orientation": "landscape", "reference": [1920, 1080]},
+  "screen": {"scaleMode": "shortSide", "safeArea": "ignore"},
+  "controls": [
+    {"id": "move", "name": "Move", "type": "wasd", "anchor": "center", "offset": [0.0, 0.0], "radius": 0.1,
+     "inputs": {"up": "KeyW", "down": "KeyS", "left": "KeyA", "right": "KeyD"}}
   ],
   "vars": []
 })");
@@ -157,6 +173,34 @@ TEST_CASE("R12: a change preview marks the keys it adds, changes and removes, wi
     REQUIRE(files.size() == 1);
     CHECK(files.at(0).toMap().value(u"added"_s).toInt() == 12);
     CHECK(files.at(0).toMap().value(u"removed"_s).toInt() == 3);
+}
+
+TEST_CASE("R12: a change preview labels each key the way the mirror hints do, not with the raw input code")
+{
+    gs::test::McpApplication application;
+    const QVariantMap shown = gs::app::aiChangePreview(u"profile:shooter"_s, u"Shooter"_s, kBefore, kAfter, {});
+    std::map<QString, QVariantMap> byId;
+    for (const QVariant& entry : shown.value(u"keys"_s).toList()) {
+        byId.insert_or_assign(entry.toMap().value(u"id"_s).toString(), entry.toMap());
+    }
+    CHECK(byId.at(u"fire"_s).value(u"key"_s).toString() == u"LMB"_s);
+    CHECK(byId.at(u"jump"_s).value(u"key"_s).toString() == u"Space"_s);
+    const auto crouch = gs::input::parseChord("KeyC");
+    REQUIRE(crouch.has_value());
+    CHECK(byId.at(u"crouch"_s).value(u"key"_s).toString() == gs::app::keyLabel(*crouch).text);
+    CHECK(byId.at(u"crouch"_s).value(u"key"_s).toString() != u"KeyC"_s);
+    CHECK(byId.at(u"crouch"_s).value(u"inputs"_s).toStringList() == QStringList{u"KeyC"_s});
+
+    const QVariantMap walking = gs::app::aiChangePreview(u"profile:walk"_s, u"Walk"_s, kWalk, kWalk, {});
+    const QVariantList walkingKeys = walking.value(u"keys"_s).toList();
+    REQUIRE(walkingKeys.size() == 1);
+    QStringList wasd;
+    for (const std::string_view name : {"KeyW", "KeyA", "KeyS", "KeyD"}) {
+        const auto chord = gs::input::parseChord(name);
+        REQUIRE(chord.has_value());
+        wasd.append(gs::app::keyLabel(*chord).text);
+    }
+    CHECK(walkingKeys.at(0).toMap().value(u"key"_s).toString() == wasd.join(u' '));
 }
 
 TEST_CASE("R12: a key taken away shows as removed with the place it had")

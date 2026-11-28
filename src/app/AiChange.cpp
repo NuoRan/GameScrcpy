@@ -1,6 +1,9 @@
 #include "AiChange.h"
 
+#include "KeyLabels.h"
+
 #include <gs/input/Geometry.h>
+#include <gs/input/KeyHints.h>
 #include <gs/input/Profile.h>
 
 #include <QStringList>
@@ -8,6 +11,7 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace gs::app {
@@ -16,16 +20,33 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-QStringList inputsOf(const input::Control& control)
+input::ScreenGeometry screenOf(const input::Profile& profile)
+{
+    int width = static_cast<int>(profile.meta.reference[0]);
+    int height = static_cast<int>(profile.meta.reference[1]);
+    if (width <= 0 || height <= 0) {
+        width = profile.meta.orientation == input::Orientation::Portrait ? 1080 : 1920;
+        height = profile.meta.orientation == input::Orientation::Portrait ? 1920 : 1080;
+    }
+    return input::ScreenGeometry{.width = static_cast<double>(width), .height = static_cast<double>(height)};
+}
+
+std::pair<QStringList, QString> labeledInputsOf(const input::Control& control, const input::ScreenGeometry& screen)
 {
     input::Profile single;
     single.controls.push_back(control);
-    QStringList chords;
+    QStringList inputs;
     for (const input::Chord& chord : input::boundInputs(single)) {
-        chords.append(QString::fromStdString(input::chordName(chord)));
+        inputs.append(QString::fromStdString(input::chordName(chord)));
     }
-    chords.sort();
-    return chords;
+    inputs.sort();
+    QStringList labels;
+    for (const input::KeyHint& hint : input::keyHints(single, screen, {}, true)) {
+        for (const input::HintKey& key : hint.keys) {
+            labels.append(keyLabel(key.input).text);
+        }
+    }
+    return {inputs, labels.join(u' ')};
 }
 
 QString typeOf(const input::Control& control)
@@ -38,15 +59,7 @@ QString typeOf(const input::Control& control)
 
 input::CoordinateMapper mapperOf(const input::Profile& profile)
 {
-    int width = static_cast<int>(profile.meta.reference[0]);
-    int height = static_cast<int>(profile.meta.reference[1]);
-    if (width <= 0 || height <= 0) {
-        width = profile.meta.orientation == input::Orientation::Portrait ? 1080 : 1920;
-        height = profile.meta.orientation == input::Orientation::Portrait ? 1920 : 1080;
-    }
-    return input::CoordinateMapper(
-        input::ScreenGeometry{.width = static_cast<double>(width), .height = static_cast<double>(height)},
-        profile.screen.scaleMode, profile.screen.safeArea);
+    return input::CoordinateMapper(screenOf(profile), profile.screen.scaleMode, profile.screen.safeArea);
 }
 
 }
@@ -62,15 +75,18 @@ std::vector<AiPreviewKey> aiKeysOf(const QString& profileJson)
         return keys;
     }
     const input::CoordinateMapper map = mapperOf(loaded.profile);
+    const input::ScreenGeometry screen = screenOf(loaded.profile);
     keys.reserve(loaded.profile.controls.size());
     for (const input::Control& control : loaded.profile.controls) {
         const input::Vec2 at = map.position(control.anchor, control.offset);
+        const auto [inputs, key] = labeledInputsOf(control, screen);
         keys.push_back(AiPreviewKey{.id = QString::fromStdString(control.id),
                                     .name = QString::fromStdString(control.name),
                                     .type = typeOf(control),
                                     .x = at.x,
                                     .y = at.y,
-                                    .inputs = inputsOf(control)});
+                                    .inputs = inputs,
+                                    .key = key});
     }
     return keys;
 }
@@ -90,6 +106,7 @@ QVariantList aiKeysMarked(const std::vector<AiPreviewKey>& before, const std::ve
                                   {u"x"_s, key.x},
                                   {u"y"_s, key.y},
                                   {u"inputs"_s, key.inputs},
+                                  {u"key"_s, key.key},
                                   {u"state"_s, was == before.end() ? u"added"_s : same(*was, key) ? u"same"_s
                                                                                                  : u"changed"_s}});
     }
@@ -101,6 +118,7 @@ QVariantList aiKeysMarked(const std::vector<AiPreviewKey>& before, const std::ve
                                       {u"x"_s, key.x},
                                       {u"y"_s, key.y},
                                       {u"inputs"_s, key.inputs},
+                                      {u"key"_s, key.key},
                                       {u"state"_s, u"removed"_s}});
         }
     }
