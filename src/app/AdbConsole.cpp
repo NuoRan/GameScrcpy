@@ -56,18 +56,6 @@ bool hasPair(const std::vector<QStringView>& words, QStringView first, QStringVi
     return false;
 }
 
-bool removes(QStringView word)
-{
-    if (!word.startsWith(u'-')) {
-        return false;
-    }
-    if (word == u"--recursive" || word == u"--force" || word == u"--no-preserve-root") {
-        return true;
-    }
-    const QStringView letters = word.mid(1);
-    return letters.contains(u'r') || letters.contains(u'R') || letters.contains(u'f');
-}
-
 bool digits(QStringView text)
 {
     return !text.isEmpty() && std::ranges::all_of(text, [](QChar c) { return c >= u'0' && c <= u'9'; });
@@ -114,7 +102,7 @@ DangerKind dangerOf(QStringView command)
     if (hasWord(words, u"reboot")) {
         return DangerKind::Reboot;
     }
-    if (hasWord(words, u"rm") && std::ranges::any_of(words, removes)) {
+    if (hasWord(words, u"rm")) {
         return DangerKind::Remove;
     }
     if (hasPair(words, u"pm", u"clear")) {
