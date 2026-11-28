@@ -145,7 +145,7 @@ Item {
         return true
     }
 
-    onShownChanged: page.settleAnchor()
+    onShownChanged: page.pendingTarget = null
 
     function scrollTo(item: Item) {
         const point = item.mapToItem(column, 0, 0)

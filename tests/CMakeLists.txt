@@ -1252,7 +1252,7 @@ if(GS_BUILD_APP)
                                    ui/app/tst_help_home.qml ui/app/tst_profiles_page.qml
                                    ui/app/tst_wireless_section.qml ui/app/tst_rename_profile.qml
                                    ui/app/tst_save_as_dialog.qml
-                                   ui/app/tst_guide_overlay.qml
+                                   ui/app/tst_guide_overlay.qml ui/app/tst_help_page.qml
                                    ui/app/tst_volume_panel.qml ui/app/tst_devices_selection.qml)
     target_link_libraries(gs_app_ui_tests PRIVATE
         Qt6::QuickTest
