@@ -128,23 +128,38 @@ Dialog {
         }
 
         contentItem: Item {
-            Row {
+            Column {
                 x: Theme.space.md
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.space.sm + Theme.space.xxs
+                spacing: Theme.space.xxs
 
-                Tile {
-                    anchors.verticalCenter: parent.verticalCenter
-                    iconName: card.iconName
-                    tone: card.tone
+                Row {
+                    spacing: Theme.space.sm + Theme.space.xxs
+
+                    Tile {
+                        anchors.verticalCenter: parent.verticalCenter
+                        iconName: card.iconName
+                        tone: card.tone
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: card.text
+                        color: Theme.colors.textPrimary
+                        font: Theme.type.label.font
+                    }
                 }
 
                 Text {
-                    anchors.verticalCenter: parent.verticalCenter
+                    objectName: "cardReason"
+                    visible: !card.enabled && card.description !== ""
+                    width: card.width - 2 * Theme.space.md
                     textFormat: Text.PlainText
-                    text: card.text
-                    color: Theme.colors.textPrimary
-                    font: Theme.type.label.font
+                    text: card.description
+                    elide: Text.ElideRight
+                    color: Theme.colors.textTertiary
+                    font: Theme.type.cap.font
                 }
             }
         }
@@ -221,7 +236,7 @@ Dialog {
                 description: (dialog.info.profileName ?? "") !== ""
                              ? qsTr("Runs the logic of %1 on this recording, vision included, without the phone.")
                                .arg(dialog.info.profileName)
-                             : qsTr("No profile was in use while recording, so there is no logic to run on it.")
+                             : qsTr("No profile was in use while recording.")
                 enabled: (dialog.info.profileId ?? "") !== ""
                 onClicked: {
                     dialog.close()
