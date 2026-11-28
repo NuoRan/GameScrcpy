@@ -13,6 +13,7 @@ Item {
     property var runs: []
     property var mirrors: []
     property var dayNames: []
+    property real bubbleClear: 0
     readonly property bool readOnly: settings.task !== null && settings.task.readOnly === true
     readonly property var modes: ["manual", "daily", "weekly", "once"]
     readonly property string taskId: settings.task !== null ? settings.task.id : ""
@@ -644,7 +645,7 @@ Item {
 
             objectName: "taskDetailMore"
             anchors.right: parent.right
-            anchors.rightMargin: Theme.space.lg
+            anchors.rightMargin: Math.max(Theme.space.lg, settings.bubbleClear)
             anchors.verticalCenter: parent.verticalCenter
             small: true
             tone: "ghost"

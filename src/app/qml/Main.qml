@@ -37,6 +37,7 @@ Window {
     property bool extensionsNoticeWanted: false
     property AiWindow assistantWindow: null
     readonly property bool narrow: root.width < Theme.size.narrowWindow
+    readonly property real bubbleClear: hubAi.bubbleShown && hubAi.spot === null ? Theme.size.aiBubbleClear : 0
     readonly property int updateCount: Object.values(ExtensionUpdates.states)
                                              .filter(state => (state?.version ?? "") !== "").length
     readonly property var pageNames: ["devices", "profiles", "tasks", "extensions", "settings", "help"]
@@ -1271,6 +1272,7 @@ Window {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.margins: Theme.space.lg
+            anchors.rightMargin: Math.max(Theme.space.lg, root.bubbleClear)
         }
 
         BisectBar {
@@ -1307,7 +1309,9 @@ Window {
                 id: tasksPage
 
                 page: Component {
-                    TasksPage {}
+                    TasksPage {
+                        bubbleClear: root.bubbleClear
+                    }
                 }
             }
 

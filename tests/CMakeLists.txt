@@ -1252,7 +1252,7 @@ if(GS_BUILD_APP)
                                    ui/app/tst_help_home.qml ui/app/tst_profiles_page.qml
                                    ui/app/tst_wireless_section.qml ui/app/tst_rename_profile.qml
                                    ui/app/tst_volume_panel.qml ui/app/tst_batch_bar.qml
-                                   ui/app/tst_global_search_field.qml)
+                                   ui/app/tst_global_search_field.qml ui/app/tst_ai_corner.qml)
     target_link_libraries(gs_app_ui_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin

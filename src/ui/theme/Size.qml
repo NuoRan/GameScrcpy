@@ -73,6 +73,7 @@ QtObject {
 
     final readonly property int aiBubble: 44
     final readonly property int aiBubbleInset: 22
+    final readonly property int aiBubbleClear: aiBubble + aiBubbleInset
     final readonly property real aiBubbleHover: 1.08
     final readonly property real aiBubbleShare: 0.82
     final readonly property int aiCard: 400

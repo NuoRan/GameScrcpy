@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
@@ -189,222 +190,323 @@ Item {
         }
     }
 
-    Item {
+    T.Popup {
         id: card
 
         readonly property bool wanted: corner.open && corner.allowed
+        readonly property real closedScale: Math.max(Theme.motion.bubbleScale,
+                                                     Theme.size.aiBubble / Math.max(Theme.size.aiBubble, card.width))
+        readonly property PopupFollower follower: PopupFollower {
+            target: card
+            dismissible: true
+            holdsInput: !tour.running
+        }
 
         objectName: "aiCard"
-        visible: opacity > 0
-        opacity: card.wanted ? 1 : 0
-        scale: card.wanted ? 1 : Math.max(Theme.motion.bubbleScale, Theme.size.aiBubble / Math.max(Theme.size.aiBubble, card.width))
-        transformOrigin: Item.BottomRight
-        width: Math.min(Theme.size.aiCard, corner.width - 2 * Theme.space.md)
-        height: Math.min(Theme.size.aiCardHeight, corner.height - 2 * Theme.space.md)
+        width: Math.max(0, Math.min(Theme.size.aiCard, corner.width - 2 * Theme.space.md))
+        height: Math.max(0, Math.min(Theme.size.aiCardHeight, corner.height - 2 * Theme.space.md))
         x: Math.max(0, corner.width - card.width - Math.min(corner.rightGap, corner.width - card.width))
         y: Math.max(0, corner.height - card.height - Math.min(corner.bottomGap, corner.height - card.height))
+        padding: 0
+        focus: true
+        closePolicy: tour.running ? T.Popup.NoAutoClose : T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+        onWantedChanged: {
+            if (card.wanted)
+                card.open()
+            else
+                card.close()
+        }
+        onAboutToHide: corner.open = false
 
-        Behavior on opacity {
+        enter: Transition {
             NumberAnimation {
-                duration: card.wanted ? Theme.motion.snappy : Theme.motion.snappy
+                property: "opacity"
+                from: 0
+                to: 1
+                duration: Theme.motion.snappy
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: card.wanted ? Theme.motion.standard : Theme.motion.exit
+                easing.bezierCurve: Theme.motion.standard
+            }
+            NumberAnimation {
+                target: face
+                property: "scale"
+                from: card.closedScale
+                to: 1
+                duration: Theme.motion.bouncy
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.motion.spring
             }
         }
 
-        Behavior on scale {
+        exit: Transition {
             NumberAnimation {
-                duration: card.wanted ? Theme.motion.bouncy : Theme.motion.snappy
+                property: "opacity"
+                to: 0
+                duration: Theme.motion.snappy
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: card.wanted ? Theme.motion.spring : Theme.motion.exit
+                easing.bezierCurve: Theme.motion.exit
+            }
+            NumberAnimation {
+                target: face
+                property: "scale"
+                to: card.closedScale
+                duration: Theme.motion.snappy
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.motion.exit
             }
         }
 
-        GlassPanel {
-            anchors.fill: parent
-            level: GlassPanel.Thick
-            radius: Theme.radius.xl
-        }
+        contentItem: Item {
+            id: body
 
-        Item {
-            id: header
+            Item {
+                id: face
 
-            objectName: "aiCardHeader"
-            width: parent.width
-            height: Theme.size.aiHeader
+                objectName: "aiCardFace"
+                anchors.fill: parent
+                transformOrigin: Item.BottomRight
 
-            DragHandler {
-                id: drag
+                GlassPanel {
+                    anchors.fill: parent
+                    level: GlassPanel.Thick
+                    radius: Theme.radius.xl
+                }
 
-                property real startRight: 0
-                property real startBottom: 0
+                Item {
+                    id: header
 
-                target: null
-                onActiveChanged: {
-                    if (drag.active) {
-                        drag.startRight = corner.rightGap
-                        drag.startBottom = corner.bottomGap
+                    objectName: "aiCardHeader"
+                    width: parent.width
+                    height: Theme.size.aiHeader
+
+                    DragHandler {
+                        id: drag
+
+                        property real startRight: 0
+                        property real startBottom: 0
+
+                        target: null
+                        onActiveChanged: {
+                            if (drag.active) {
+                                drag.startRight = corner.rightGap
+                                drag.startBottom = corner.bottomGap
+                            }
+                        }
+                        onTranslationChanged: {
+                            if (!drag.active)
+                                return
+                            corner.rightGap = Math.max(0, Math.min(corner.width - card.width,
+                                                                   drag.startRight - drag.translation.x))
+                            corner.bottomGap = Math.max(0, Math.min(corner.height - card.height,
+                                                                    drag.startBottom - drag.translation.y))
+                        }
+                    }
+
+                    Icon {
+                        id: headerIcon
+
+                        x: Theme.space.md + Theme.space.xxs
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "sparkles"
+                        color: Theme.colors.accentText
+                    }
+
+                    Text {
+                        anchors.left: headerIcon.right
+                        anchors.leftMargin: Theme.space.sm
+                        anchors.right: actions.left
+                        anchors.rightMargin: Theme.space.sm
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: qsTr("AI assistant")
+                        elide: Text.ElideRight
+                        color: Theme.colors.textPrimary
+                        font: Theme.type.strong13.font
+                    }
+
+                    Row {
+                        id: actions
+
+                        anchors.right: parent.right
+                        anchors.rightMargin: Theme.space.sm - Theme.space.xxs
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        ToolbarButton {
+                            objectName: "aiNewConversation"
+                            iconName: "plus"
+                            text: qsTr("New conversation")
+                            onClicked: AiChats.newConversation()
+                        }
+
+                        ToolbarButton {
+                            id: recentButton
+
+                            objectName: "aiRecent"
+                            iconName: "history"
+                            text: qsTr("Recent conversations")
+                            onClicked: recentMenu.popup(recentButton, recentButton.width - recentMenu.width, recentButton.height)
+                        }
+
+                        ToolbarButton {
+                            objectName: "aiPopout"
+                            iconName: "ext"
+                            text: qsTr("Open in a separate window")
+                            onClicked: {
+                                corner.open = false
+                                corner.noteNow()
+                                AiChats.openWindow()
+                            }
+                        }
+
+                        ToolbarButton {
+                            objectName: "aiCollapse"
+                            iconName: "cd"
+                            text: qsTr("Collapse")
+                            shortcut: assistantCommand.shortcut
+                            onClicked: corner.open = false
+                        }
+                    }
+
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+                        height: Theme.size.stroke
+                        color: Theme.glass.divider
                     }
                 }
-                onTranslationChanged: {
-                    if (!drag.active)
-                        return
-                    corner.rightGap = Math.max(0, Math.min(corner.width - card.width,
-                                                           drag.startRight - drag.translation.x))
-                    corner.bottomGap = Math.max(0, Math.min(corner.height - card.height,
-                                                            drag.startBottom - drag.translation.y))
+
+                AiPanel {
+                    id: chat
+
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: header.bottom
+                    anchors.bottom: parent.bottom
+                    context: corner.shownContext
+                    shown: card.wanted
+                    editorUnsaved: corner.editorUnsaved
                 }
             }
 
-            Icon {
-                id: headerIcon
+            Menu {
+                id: recentMenu
 
-                x: Theme.space.md + Theme.space.xxs
-                anchors.verticalCenter: parent.verticalCenter
-                name: "sparkles"
-                color: Theme.colors.accentText
-            }
+                objectName: "aiRecentMenu"
 
-            Text {
-                anchors.left: headerIcon.right
-                anchors.leftMargin: Theme.space.sm
-                anchors.right: actions.left
-                anchors.rightMargin: Theme.space.sm
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: qsTr("AI assistant")
-                elide: Text.ElideRight
-                color: Theme.colors.textPrimary
-                font: Theme.type.strong13.font
-            }
+                Instantiator {
+                    model: AiChats.recent.slice(0, AiChats.menuShown)
 
-            Row {
-                id: actions
+                    delegate: MenuItem {
+                        required property var modelData
 
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.space.sm - Theme.space.xxs
-                anchors.verticalCenter: parent.verticalCenter
+                        objectName: "aiRecentItem"
+                        choice: true
+                        chosen: modelData.id === AiChats.current
+                        text: modelData.title !== "" ? modelData.title : qsTr("Untitled conversation")
+                        description: Qt.formatDateTime(modelData.updated, "yyyy-MM-dd hh:mm")
+                        onTriggered: AiChats.open(modelData.id)
+                    }
 
-                ToolbarButton {
-                    objectName: "aiNewConversation"
-                    iconName: "plus"
-                    text: qsTr("New conversation")
-                    onClicked: AiChats.newConversation()
+                    onObjectAdded: (index, object) => recentMenu.insertItem(index, object as Item)
+                    onObjectRemoved: (index, object) => recentMenu.removeItem(object as Item)
                 }
 
-                ToolbarButton {
-                    id: recentButton
+                MenuItem {
+                    objectName: "aiRecentEmpty"
+                    visible: AiChats.recent.length === 0
+                    enabled: false
+                    text: qsTr("No saved conversations yet")
+                }
 
-                    objectName: "aiRecent"
+                MenuItem {
+                    objectName: "aiRecentAll"
+                    visible: AiChats.recent.length > 0
                     iconName: "history"
-                    text: qsTr("Recent conversations")
-                    onClicked: recentMenu.popup(recentButton, recentButton.width - recentMenu.width, recentButton.height)
-                }
-
-                ToolbarButton {
-                    objectName: "aiPopout"
-                    iconName: "ext"
-                    text: qsTr("Open in a separate window")
-                    onClicked: {
+                    text: AiChats.recent.length > AiChats.menuShown
+                          ? qsTr("Show all %n conversations…", "", AiChats.recent.length) : qsTr("Show all…")
+                    onTriggered: {
                         corner.open = false
                         corner.noteNow()
                         AiChats.openWindow()
                     }
                 }
 
-                ToolbarButton {
-                    objectName: "aiCollapse"
-                    iconName: "cd"
-                    text: qsTr("Collapse")
-                    shortcut: assistantCommand.shortcut
-                    onClicked: corner.open = false
-                }
-            }
-
-            Rectangle {
-                anchors.bottom: parent.bottom
-                width: parent.width
-                height: Theme.size.stroke
-                color: Theme.glass.divider
-            }
-        }
-
-        AiPanel {
-            id: chat
-
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: header.bottom
-            anchors.bottom: parent.bottom
-            context: corner.shownContext
-            shown: card.wanted
-            editorUnsaved: corner.editorUnsaved
-        }
-
-        Menu {
-            id: recentMenu
-
-            objectName: "aiRecentMenu"
-
-            Instantiator {
-                model: AiChats.recent.slice(0, AiChats.menuShown)
-
-                delegate: MenuItem {
-                    required property var modelData
-
-                    objectName: "aiRecentItem"
-                    choice: true
-                    chosen: modelData.id === AiChats.current
-                    text: modelData.title !== "" ? modelData.title : qsTr("Untitled conversation")
-                    description: Qt.formatDateTime(modelData.updated, "yyyy-MM-dd hh:mm")
-                    onTriggered: AiChats.open(modelData.id)
+                MenuSeparator {
+                    visible: AiChats.recent.length > 0
                 }
 
-                onObjectAdded: (index, object) => recentMenu.insertItem(index, object as Item)
-                onObjectRemoved: (index, object) => recentMenu.removeItem(object as Item)
-            }
-
-            MenuItem {
-                objectName: "aiRecentEmpty"
-                visible: AiChats.recent.length === 0
-                enabled: false
-                text: qsTr("No saved conversations yet")
-            }
-
-            MenuItem {
-                objectName: "aiRecentAll"
-                visible: AiChats.recent.length > 0
-                iconName: "history"
-                text: AiChats.recent.length > AiChats.menuShown
-                      ? qsTr("Show all %n conversations…", "", AiChats.recent.length) : qsTr("Show all…")
-                onTriggered: {
-                    corner.open = false
-                    corner.noteNow()
-                    AiChats.openWindow()
-                }
-            }
-
-            MenuSeparator {
-                visible: AiChats.recent.length > 0
-            }
-
-            MenuItem {
-                objectName: "aiClearAll"
-                visible: AiChats.recent.length > 0
-                danger: true
-                iconName: "trash"
-                text: qsTr("Delete all conversations")
-                onTriggered: {
-                    const cleared = AiChats.clearAllWithUndo()
-                    if ((cleared.undo ?? "") === "") {
-                        if (AiChats.problem !== "")
-                            notice.show(AiChats.problem, "bad")
-                        return
+                MenuItem {
+                    objectName: "aiClearAll"
+                    visible: AiChats.recent.length > 0
+                    danger: true
+                    iconName: "trash"
+                    text: qsTr("Delete all conversations")
+                    onTriggered: {
+                        const cleared = AiChats.clearAllWithUndo()
+                        if ((cleared.undo ?? "") === "") {
+                            if (AiChats.problem !== "")
+                                notice.show(AiChats.problem, "bad")
+                            return
+                        }
+                        undoNotice.undoId = cleared.undo
+                        undoNotice.text = qsTr("Deleted %n conversation(s)", "", cleared.count)
+                        undoNotice.open()
                     }
-                    undoNotice.undoId = cleared.undo
-                    undoNotice.text = qsTr("Deleted %n conversation(s)", "", cleared.count)
-                    undoNotice.open()
                 }
+            }
+
+            TourOverlay {
+                id: tour
+
+                x: -card.x - card.leftPadding
+                y: -card.y - card.topPadding
+                width: corner.width
+                height: corner.height
+                objectName: "assistantTour"
+                tourKey: "assistant"
+                settings: AppSettings
+                startWhen: card.wanted && !AppSettings.toursQuiet
+                steps: [
+                    {
+                        target: face,
+                        title: qsTr("The AI assistant"),
+                        text: qsTr("It knows which window you are in and which profile you are looking at. Ask it to set "
+                                   + "up keys, write blueprints and scripts, explain blocks or find out why a phone does not "
+                                   + "connect. Whatever it changes goes into a draft first and only counts once you agree.")
+                    },
+                    {
+                        target: function() { return tour.findItem(face, "aiNewConversation") },
+                        title: qsTr("New conversation"),
+                        text: qsTr("Start a new conversation for a new topic; the earlier ones are kept.")
+                    },
+                    {
+                        target: recentButton,
+                        title: qsTr("Recent conversations"),
+                        text: qsTr("Every conversation is kept on this computer. The newest %n are listed here; Show all "
+                                   + "opens the rest in a separate window. Pick one up again or delete them.", "",
+                                   AiChats.menuShown)
+                    },
+                    {
+                        target: function() { return tour.findItem(face, "aiPopout") },
+                        title: qsTr("A separate window"),
+                        text: qsTr("Chat in a window of its own, with the recent conversations on the left; it remembers "
+                                   + "its size and place.")
+                    },
+                    {
+                        target: function() { return tour.findItem(face, "aiCollapse") },
+                        title: qsTr("Collapse"),
+                        text: qsTr("The card folds away and the bubble stays in the corner. The shortcut brings it back in "
+                                   + "any window."),
+                        keys: assistantCommand.shortcut
+                    },
+                    {
+                        target: chat,
+                        title: qsTr("Ask"),
+                        text: qsTr("Type a question below and press Enter. While it answers you can follow its thinking and "
+                                   + "the tools it uses. If no service is set up yet, set one up under AI in Settings "
+                                   + "first.")
+                    }
+                ]
             }
         }
     }
@@ -434,56 +536,5 @@ Item {
         id: notice
 
         objectName: "aiCornerNotice"
-    }
-
-    TourOverlay {
-        id: tour
-
-        anchors.fill: parent
-        objectName: "assistantTour"
-        tourKey: "assistant"
-        settings: AppSettings
-        startWhen: card.wanted && !AppSettings.toursQuiet
-        steps: [
-            {
-                target: card,
-                title: qsTr("The AI assistant"),
-                text: qsTr("It knows which window you are in and which profile you are looking at. Ask it to set "
-                           + "up keys, write blueprints and scripts, explain blocks or find out why a phone does not "
-                           + "connect. Whatever it changes goes into a draft first and only counts once you agree.")
-            },
-            {
-                target: function() { return tour.findItem(card, "aiNewConversation") },
-                title: qsTr("New conversation"),
-                text: qsTr("Start a new conversation for a new topic; the earlier ones are kept.")
-            },
-            {
-                target: recentButton,
-                title: qsTr("Recent conversations"),
-                text: qsTr("Every conversation is kept on this computer. The newest %n are listed here; Show all "
-                           + "opens the rest in a separate window. Pick one up again or delete them.", "",
-                           AiChats.menuShown)
-            },
-            {
-                target: function() { return tour.findItem(card, "aiPopout") },
-                title: qsTr("A separate window"),
-                text: qsTr("Chat in a window of its own, with the recent conversations on the left; it remembers "
-                           + "its size and place.")
-            },
-            {
-                target: function() { return tour.findItem(card, "aiCollapse") },
-                title: qsTr("Collapse"),
-                text: qsTr("The card folds away and the bubble stays in the corner. The shortcut brings it back in "
-                           + "any window."),
-                keys: assistantCommand.shortcut
-            },
-            {
-                target: chat,
-                title: qsTr("Ask"),
-                text: qsTr("Type a question below and press Enter. While it answers you can follow its thinking and "
-                           + "the tools it uses. If no service is set up yet, set one up under AI in Settings "
-                           + "first.")
-            }
-        ]
     }
 }

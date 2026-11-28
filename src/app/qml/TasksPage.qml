@@ -11,6 +11,7 @@ Item {
     id: page
 
     property string chosen
+    property real bubbleClear: 0
     property double now: Date.now()
     property double dayStart: page.midnight(Date.now())
     readonly property var tasks: TaskLibrary.tasks
@@ -573,6 +574,7 @@ Item {
             runs: page.current !== null ? page.runsOf(page.current.id) : []
             mirrors: page.mirrors
             dayNames: page.dayNames
+            bubbleClear: page.bubbleClear
             onNotify: (message, tone) => page.notify(message, tone)
         }
     }
