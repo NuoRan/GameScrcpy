@@ -104,7 +104,7 @@ public:
     [[nodiscard]] bool recorded() const noexcept { return m_recorded; }
     void markRecorded() noexcept;
     [[nodiscard]] QString folder() const { return m_folder; }
-    [[nodiscard]] QObject* bench() { return &m_bench; }
+    [[nodiscard]] QObject* bench();
     [[nodiscard]] bool script() const noexcept { return m_kind == ScriptFileKind::Code; }
     [[nodiscard]] bool blueprint() const noexcept { return m_kind == ScriptFileKind::Blueprint; }
     [[nodiscard]] QUrl source() const;

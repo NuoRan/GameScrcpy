@@ -43,7 +43,7 @@ Item {
     }
 
     Connections {
-        target: editor.document.bench
+        target: editor.document !== null ? editor.document.bench : null
 
         function onFilesChanged() {
             editor.refreshBlueprintReferences()

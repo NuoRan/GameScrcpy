@@ -124,6 +124,8 @@ QVariant variantOf(const Json& value)
     return {};
 }
 
+}
+
 nlohmann::json jsonOf(const QVariant& value)
 {
     if (value.metaType() == QMetaType::fromType<QJSValue>()) {
@@ -172,6 +174,8 @@ nlohmann::json jsonOf(const QVariant& value)
     }
     return utf8(value.toString());
 }
+
+namespace {
 
 std::vector<std::string> keysOf(const QStringList& keys)
 {

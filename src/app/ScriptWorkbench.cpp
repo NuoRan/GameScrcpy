@@ -250,6 +250,11 @@ ScriptDocument::ScriptDocument(ScriptWorkbench& bench, QString folder, QString p
 
 ScriptDocument::~ScriptDocument() = default;
 
+QObject* ScriptDocument::bench()
+{
+    return &m_bench;
+}
+
 QString ScriptDocument::name() const
 {
     return m_path.section(u'/', -1);
